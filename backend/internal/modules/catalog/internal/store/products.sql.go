@@ -1455,6 +1455,24 @@ func (q *Queries) LockOwnProduct(ctx context.Context, arg LockOwnProductParams) 
 	return i, err
 }
 
+const lockProductForEvidence = `-- name: LockProductForEvidence :one
+SELECT id, store_id FROM catalog.products
+WHERE id = $1 AND deleted_at IS NULL
+FOR NO KEY UPDATE
+`
+
+type LockProductForEvidenceRow struct {
+	ID      uuid.UUID
+	StoreID int64
+}
+
+func (q *Queries) LockProductForEvidence(ctx context.Context, id uuid.UUID) (LockProductForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, lockProductForEvidence, id)
+	var i LockProductForEvidenceRow
+	err := row.Scan(&i.ID, &i.StoreID)
+	return i, err
+}
+
 const ownProductDeleted = `-- name: OwnProductDeleted :one
 SELECT EXISTS (SELECT 1 FROM catalog.products WHERE id = $1 AND store_id = $2 AND deleted_at IS NOT NULL)
 `

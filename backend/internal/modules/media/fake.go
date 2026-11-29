@@ -245,6 +245,9 @@ func (f *Fake) CopyToSecure(ctx context.Context, u Uploader, sourceID uuid.UUID)
 	id := uuid.New()
 	f.confirmed[id] = ConfirmedAsset{ID: id, Visibility: VisibilitySecure, SizeBytes: 1}
 	f.copied[id] = true
+	if data, ok := f.secure[sourceID]; ok {
+		f.secure[id] = bytes.Clone(data)
+	}
 	return id, nil
 }
 

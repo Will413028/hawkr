@@ -55,7 +55,7 @@ func setup(t *testing.T) (*fixture, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{m: catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return now }, Media: media.NewFake(), Events: events.NewBus(), Restock: noopNotifier{}}), storeID: storeID, accountID: accountID}, ctx
+	return &fixture{m: catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return now }, Media: media.NewFake(), Events: events.NewBus(), Restock: noopNotifier{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }}), storeID: storeID, accountID: accountID}, ctx
 }
 
 func product(t *testing.T, f *fixture, ctx context.Context, stock int32) catalog.Product {

@@ -37,11 +37,12 @@ const (
 
 // Deps 是商品的依賴。
 type Deps struct {
-	DB     *db.DB
-	NewID  func() uuid.UUID
-	Now    func() time.Time
-	Media  model.Media
-	Events *events.Bus
+	DB               *db.DB
+	NewID            func() uuid.UUID
+	Now              func() time.Time
+	Media            model.Media
+	Events           *events.Bus
+	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
 	// Restock 在商品切成 ACTIVE 時排補貨通知，並在商品或 SKU 刪除時排清訂閱的 job（都在寫入的 transaction 內）。
 	Restock *restock.Service
 }
@@ -278,6 +279,19 @@ func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.U
 	return out, err
 }
 
+func (s *Service) LockForEvidence(ctx context.Context, productID uuid.UUID) (model.Product, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return model.Product{}, errors.New("catalog: evidence product lock requires a transaction")
+	}
+	q := s.q(ctx)
+	if _, err := q.LockProductForEvidence(ctx, productID); errors.Is(err, pgx.ErrNoRows) {
+		return model.Product{}, model.ErrProductNotFound
+	} else if err != nil {
+		return model.Product{}, err
+	}
+	return s.loadScoped(ctx, q, productID, scope{admin: true})
+}
+
 func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) error {
 	q := s.q(ctx)
 	cur, err := s.lock(ctx, q, storeID, productID)
@@ -303,6 +317,13 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		return model.ErrVersionConflict
 	}
 	if to == model.StatusActive {
+		covered, err := s.d.HasActiveMeasure(ctx, productID)
+		if err != nil {
+			return err
+		}
+		if covered {
+			return model.ErrActiveMeasure
+		}
 		imgs, err := q.ListProductImages(ctx, productID)
 		if err != nil {
 			return err

@@ -158,7 +158,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	subscribeBuyerLifecycle(bus, f.buyers)
 	f.sellers = seller.NewReader(d, clock)
 	med := media.NewFake()
-	f.catalog = newCatalog(d, bus, med, f.buyers)
+	f.catalog = newCatalog(d, bus, med, f.buyers, func(context.Context, uuid.UUID) (bool, error) { return false, nil })
 	f.social = newSocial(
 		d, bus, jc, f.buyers, testSocialSellers{f.sellers}, med, socialProducts{catalog: f.catalog},
 		social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }),

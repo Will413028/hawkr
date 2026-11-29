@@ -37,6 +37,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+const ContentSnapshotRetention = model.ContentSnapshotRetention
+
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 

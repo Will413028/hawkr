@@ -23,6 +23,10 @@ service CatalogAdminService {
   rpc GetProduct(GetProductRequest) returns (GetProductResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  rpc GetEvidenceSnapshot(GetEvidenceSnapshotRequest) returns (GetEvidenceSnapshotResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message ListProductsRequest {
@@ -49,6 +53,63 @@ message GetProductRequest {
 
 message GetProductResponse {
   Product product = 1;
+}
+
+message GetEvidenceSnapshotRequest {
+  EvidenceSource source = 1 [(google.api.field_behavior) = REQUIRED];
+  string source_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string product_id = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetEvidenceSnapshotResponse {
+  EvidenceSnapshot snapshot = 1;
+}
+
+message EvidenceSnapshot {
+  EvidenceSource source = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string source_id = 2 [(google.api.field_behavior) = IDENTIFIER];
+  string product_id = 3 [(google.api.field_behavior) = IDENTIFIER];
+  string store_id = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 content_version = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp captured_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp retain_until = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string title = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string category_id = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 min_price = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 max_price = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceImage gallery = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceBlock description = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.catalog.v1alpha1.OptionAxis axes = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceSku skus = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum EvidenceSource {
+  EVIDENCE_SOURCE_UNSPECIFIED = 0;
+  EVIDENCE_SOURCE_MEASURE = 1;
+  EVIDENCE_SOURCE_AUTHORITY_ORDER = 2;
+}
+
+message EvidenceImage {
+  string original_asset_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string secure_asset_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string alt = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message EvidenceBlock {
+  oneof block {
+    string paragraph = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+    EvidenceImage image = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+    hawkr.catalog.v1alpha1.BulletList bullet_list = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+    hawkr.catalog.v1alpha1.Table table = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+}
+
+message EvidenceSku {
+  string option1 = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string option2 = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 price = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 compare_at_price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ProductSummary 是後台列表的一列。

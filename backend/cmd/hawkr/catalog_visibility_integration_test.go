@@ -35,6 +35,7 @@ type visibilityFixture struct {
 	d       *db.DB
 	catalog *catalog.Module
 	seller  *seller.Module
+	media   *media.Fake
 	now     time.Time
 	seq     int
 }
@@ -56,6 +57,8 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f := &visibilityFixture{t: t, d: d, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return f.now }
+	f.media = media.NewFake()
+	f.media.Now = clock
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	f.seller = seller.New(seller.Deps{
@@ -63,7 +66,9 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
-	f.catalog = catalog.New(catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Media: media.NewFake(), Restock: catalogRestock{buyer: buyers}})
+	lookup := &sellerMeasureLookup{module: f.seller}
+	f.catalog = catalog.New(catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Media: f.media, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: lookup.hasActive})
+	subscribeCatalogMeasures(bus, f.catalog)
 	return f
 }
 
@@ -339,5 +344,175 @@ func TestArchivedProductPageStaysViewableButNotVisible(t *testing.T) {
 	}
 	if cards, err := f.catalog.ProductCards(ctx, f.now, []uuid.UUID{p.ID}, true); err != nil || cards[p.ID].Visible {
 		t.Fatalf("被措施下架的卡片 visible 必須是 false：%+v err=%v", cards[p.ID], err)
+	}
+}
+
+func TestMeasureCreatedHidesProductAndSellerCannotReactivate(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusArchived, 5)
+	measure := f.takedown(storeID, p.ID)
+	if _, err := f.catalog.PublicProduct(ctx, p.ID, f.now); !errors.Is(err, catalog.ErrProductNotFound) {
+		t.Fatalf("措施期間公開商品頁應為 NotFound：%v", err)
+	}
+	if _, err := f.catalog.SetProductStatus(ctx, storeID, p.ID, p.Version, catalog.StatusActive, nil); !errors.Is(err, catalog.ErrActiveMeasure) {
+		t.Fatalf("措施期間切回 ACTIVE 應拒絕：%v", err)
+	}
+	in := catalog.ProductInput{Title: "措施期間仍可編輯", CategoryID: p.CategoryID, Gallery: p.Gallery, Skus: []catalog.SkuInput{{Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
+	updated, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil)
+	if err != nil || updated.Status != catalog.StatusArchived || updated.Title != in.Title {
+		t.Fatalf("措施期間仍可編輯且狀態不變：product=%+v err=%v", updated, err)
+	}
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	if err != nil || snapshot.Content.Title != p.Title {
+		t.Fatalf("建立時快照沒有保留原標題：snapshot=%+v err=%v", snapshot, err)
+	}
+}
+
+func TestRevokeMakesActiveProductVisibleAgain(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	measure := f.takedown(storeID, p.ID)
+	f.revoke(measure)
+	got, err := f.catalog.PublicProduct(ctx, p.ID, f.now)
+	if err != nil || got.Status != catalog.StatusActive {
+		t.Fatalf("撤銷後原 ACTIVE 商品應立即恢復可見：product=%+v err=%v", got, err)
+	}
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	wantRetainUntil := f.now.Add(seller.ContentSnapshotRetention)
+	if err != nil || snapshot.RetainUntil == nil || !snapshot.RetainUntil.Equal(wantRetainUntil) {
+		t.Fatalf("撤銷時間起算的保留期限錯誤：snapshot=%+v err=%v", snapshot, err)
+	}
+}
+
+func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeA, _ := f.store()
+	storeB, accountB := f.store()
+	p := f.product(storeB, accountB, catalog.StatusActive, 5)
+	_, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
+		AdminID: 7, StoreID: storeA, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
+	})
+	if !errors.Is(err, catalog.ErrEvidenceStoreMismatch) {
+		t.Fatalf("跨店措施應在 catalog ownership check 失敗：%v", err)
+	}
+	var count int64
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", storeA).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("ownership check 失敗仍留下了措施：%d", count)
+	}
+}
+
+func TestSnapshotEqualsContentAtCreationAndSurvivesEdits(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	measure := f.takedown(storeID, p.ID)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.ContentVersion != p.Version || !snapshot.CapturedAt.Equal(f.now) || snapshot.Content.Title != p.Title || snapshot.Content.CategoryID != p.CategoryID || len(snapshot.Content.Skus) != 1 || snapshot.Content.Skus[0].Price != p.Skus[0].Price || len(snapshot.Content.Gallery) != 1 || snapshot.Content.Gallery[0].OriginalAssetID != p.Gallery[0].AssetID || snapshot.Content.Gallery[0].SecureAssetID == uuid.Nil() {
+		t.Fatalf("快照不等於措施建立當下的商品內容：snapshot=%+v product=%+v", snapshot, p)
+	}
+	in := catalog.ProductInput{
+		Title: "編輯後標題", CategoryID: p.CategoryID, Gallery: p.Gallery,
+		Description: []catalog.Block{{Kind: catalog.BlockParagraph, Text: "編輯後描述"}},
+		Skus:        []catalog.SkuInput{{Price: p.Skus[0].Price + 10, StockQty: p.Skus[0].StockQty}}, Hashtags: []string{"edited"},
+	}
+	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	if err != nil || after.ContentVersion != snapshot.ContentVersion || after.Content.Title != p.Title || after.Content.Skus[0].Price != p.Skus[0].Price || len(after.Content.Description) != 0 {
+		t.Fatalf("修改商品不應改變不可變快照：snapshot=%+v err=%v", after, err)
+	}
+}
+
+func TestOriginalImageDeletedAfterEditButSecureCopyKept(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	originalID := p.Gallery[0].AssetID
+	content := []byte("evidence-image")
+	f.media.PutSecure(originalID, content)
+	measure := f.takedown(storeID, p.ID)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secureID := snapshot.Content.Gallery[0].SecureAssetID
+	f.seq++
+	in := catalog.ProductInput{Title: p.Title, CategoryID: p.CategoryID, Gallery: []catalog.Image{{Token: fmt.Sprintf("replacement-%d", f.seq)}}, Skus: []catalog.SkuInput{{Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
+	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !f.media.IsDeleted(originalID) || f.media.IsDeleted(secureID) || !f.media.IsConfirmed(secureID) {
+		t.Fatalf("編輯後原圖應刪除、SECURE 副本仍保留：original=%v secureDeleted=%v secureConfirmed=%v", f.media.IsDeleted(originalID), f.media.IsDeleted(secureID), f.media.IsConfirmed(secureID))
+	}
+	status, err := f.media.CopyStatus(ctx, secureID)
+	if err != nil || status != media.CopyCompleted {
+		t.Fatalf("SECURE 副本未完成：status=%v err=%v", status, err)
+	}
+	reader, _, err := f.media.ReadSecure(ctx, secureID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := reader.Close(); err != nil {
+			t.Errorf("關閉 SECURE 副本讀取器：%v", err)
+		}
+	})
+	got, err := io.ReadAll(reader)
+	if err != nil || string(got) != string(content) {
+		t.Fatalf("SECURE 副本不可讀或內容不同：%q err=%v", got, err)
+	}
+}
+
+func TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	measure := f.takedown(storeID, p.ID)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secureID := snapshot.Content.Gallery[0].SecureAssetID
+	if !f.media.IsHeld(secureID) {
+		t.Fatal("措施期間 SECURE 副本應保全")
+	}
+	f.now = f.now.Add(2 * 24 * time.Hour)
+	f.revoke(measure)
+	retained, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	if err != nil || retained.RetainUntil == nil || !retained.RetainUntil.Equal(f.now.Add(seller.ContentSnapshotRetention)) {
+		t.Fatalf("撤銷後快照未設定 184 天期限：snapshot=%+v err=%v", retained, err)
+	}
+	f.now = retained.RetainUntil.Add(time.Nanosecond)
+	count, err := f.catalog.RunEvidenceCleanup(ctx)
+	if err != nil || count != 1 {
+		t.Fatalf("清理快照數=%d err=%v，預期清理 1 筆", count, err)
+	}
+	if _, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID); !errors.Is(err, catalog.ErrEvidenceSnapshotNotFound) {
+		t.Fatalf("過期快照仍存在：%v", err)
+	}
+	if f.media.IsHeld(secureID) || !f.media.IsDeleted(secureID) || f.media.IsDeleted(p.Gallery[0].AssetID) {
+		t.Fatalf("清理應解除副本保全、刪除副本、保留公開原圖：held=%v copyDeleted=%v originalDeleted=%v", f.media.IsHeld(secureID), f.media.IsDeleted(secureID), f.media.IsDeleted(p.Gallery[0].AssetID))
 	}
 }

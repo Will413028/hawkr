@@ -5,6 +5,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
@@ -27,8 +28,17 @@ func TestNewRequiresEvents(t *testing.T) {
 	New(Deps{Restock: stubNotifier{}})
 }
 
+func TestNewRequiresHasActiveMeasure(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("沒有 HasActiveMeasure：應該 panic")
+		}
+	}()
+	New(Deps{Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake()})
+}
+
 func TestNewAcceptsRestockAndEvents(t *testing.T) {
-	New(Deps{Restock: stubNotifier{}, Events: events.NewBus()})
+	New(Deps{Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
 }
 
 type stubNotifier struct{}

@@ -36,6 +36,7 @@ var (
 	ErrProductNotFound = errors.New("catalog: product not found")
 	// ErrActiveRequiresGalleryImage 表示 ACTIVE 的商品必須至少有一張主圖：切成 ACTIVE 或寫入 ACTIVE 商品的內容時主圖是空的。
 	ErrActiveRequiresGalleryImage = errors.New("catalog: an active product needs at least one gallery image")
+	ErrActiveMeasure              = errors.New("catalog: product is covered by an active measure")
 	// ErrInvalidInput 表示輸入不合法；具體的欄位與原因在 *InvalidInputError。
 	ErrInvalidInput = errors.New("catalog: invalid input")
 	// ErrVersionConflict 表示呼叫端依據的版本（etag）已經過時：與目前的不符，沒有寫入。
@@ -177,10 +178,13 @@ func Invalid(field, reason string) *InvalidInputError {
 	return &InvalidInputError{Field: field, Reason: reason}
 }
 
-// Media 是 catalog 對 media 的依賴：圖片在寫入的 transaction 內 Confirm，被換掉或移除的資產 MarkDeleted。兩個方法的 ctx 都必須帶 transaction。
+// Media 是 catalog 對 media 的依賴：商品圖片在寫入的 transaction 內 Confirm／MarkDeleted；證據快照在措施 transaction 內 CopyToSecure／Hold／ReleaseHold。所有方法的 ctx 都必須帶 transaction。
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
 	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
+	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
+	Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.Time) error
+	ReleaseHold(context.Context, string, uuid.UUID) error
 }
 
 // Image 是一張圖片的引用。輸入時給 Token（新上傳的 staged token）或 AssetID（商品現有的圖）其中一個；讀取時 AssetID 與 ObjectKey 有值。

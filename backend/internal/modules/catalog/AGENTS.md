@@ -4,11 +4,11 @@
 
 ## 職責
 
-商品、規格（選項軸與 SKU）、庫存與平台分類樹；行為規格唯一來源 `backend/docs/modules/catalog.md`，決策 `backend/docs/plans/2026-11-24-b4-catalog.md` 的 D1–D26。
+商品、規格（選項軸與 SKU）、庫存、平台分類樹與商品措施證據快照；行為規格唯一來源 `backend/docs/modules/catalog.md`，決策 `backend/docs/plans/2026-11-24-b4-catalog.md` 的 D1–D34。
 
 ## 擁有的資料
 
-schema `catalog`（`db/schema.sql`）：`categories`、`products`、`product_option_axes`、`product_option_values`、`product_skus`、`stock_operations`、`stock_movements`、`product_images`、`product_hashtags`、`sales_orders`、`restock_queue`、`restock_purge_queue`。讀取模型：無。依賴擴充 `pg_trgm`（平台安裝）。
+schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無。依賴擴充 `pg_trgm`（平台安裝）。
 
 ## 發布的讀取介面
 
@@ -17,9 +17,9 @@ schema `catalog`（`db/schema.sql`）：`categories`、`products`、`product_opt
 ## 模組內部結構
 
 - 根套件只有 `Module`、`New`、轉呼叫方法、型別別名與錯誤。
-- 子領域分工見 `backend/docs/modules/catalog.md` 第 10 節；`restock` 的 River worker 不經 `platform/jobs`。
-- 依賴 media（圖片 `Confirm`／`MarkDeleted`）與 seller 的 `pub_exposable_stores`、`pub_content_takedowns`（只有內嵌的可見性條件讀；`sqlc.yaml` 讀 seller 的 `pub.sql`）；hashtag 規則在 `platform/hashtag`，與 social 共用。
-- 依賴圖唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`，增加子領域時同步改；各子領域宣告最小的 `Deps`，由根套件逐欄組裝。
+- 子領域分工見 `backend/docs/modules/catalog.md` 第 11 節；`restock` worker 不經 `platform/jobs`。
+- 依賴 media（圖片 `Confirm`／`MarkDeleted`、`CopyToSecure`／`Hold`）與 seller 的措施事件、`ActiveTakedownOfContent`、`pub_exposable_stores`、`pub_content_takedowns`；`sqlc.yaml` 讀 seller 的 `pub.sql`；hashtag 規則在 `platform/hashtag`，與 social 共用。
+- 依賴圖唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；各子領域宣告最小的 `Deps`，由根套件逐欄組裝。
 
 ## 不變量
 
@@ -28,6 +28,7 @@ schema `catalog`（`db/schema.sql`）：`categories`、`products`、`product_opt
 - 同一個冪等鍵以不同內容重送回 `ErrIdempotencyKeyReused`，內容相同回成功且不改庫存。`DeductStock`／`RestoreStock` 在呼叫方的 transaction 內失敗時，呼叫方必須整個回滾。
 - 分類只在 migration 變動，兩層；商品只掛葉節點（`IsLeafCategory`）；名稱 `LocalizedText`（必有 zh-TW）。守門：`TestSeedTaxonomyShape`、`TestOnlyLeafCategoriesTakeProducts`、`categories_name_check`。
 - 商品狀態是 `DRAFT`／`ACTIVE`／`ARCHIVED`，`ACTIVE` 必有 `first_published_at`；刪除是 `deleted_at`，列保留。可見性只有 `arch.CatalogVisibilityPredicate` 一份條件文字（visible＝ACTIVE，viewable 含 ARCHIVED）：狀態 ∧ 店家可曝光 ∧ 無生效中的 `PRODUCT` 措施，不寫進狀態欄；買家面（`arch.CatalogBuyerFacingQueries`）逐字內嵌，其餘讀 `products` 的登記 `arch.CatalogNonBuyerProductQueries`；不建 DB 函式（規則 2、6）。守門：`TestProductUnderMeasureIsNotVisible`。
+- 措施不寫商品狀態，措施期間 `SetProductStatus` 拒絕切成 `ACTIVE`；證據快照規則見規格第 10 節。守門：`TestMeasureCreatedHidesProductAndSellerCannotReactivate`、`TestMeasureForProductOfOtherStoreRollsBackWhole`。
 - 商品寫入在新圖 `Confirm` 後從 `LockOwnProduct`（以 `storeID` 限定）的列鎖開始，既有 SKU 列接著依 ID 升序鎖住（`LockLiveSkus`，與 `DeductStock` 同序）。守門：`TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder`、`TestUpdateConfirmsNewImagesBeforeLockingTheProductRow`。
 - 讀取：商品列與子表一句 SQL 讀出（一份快照；會被別模組呼叫，規則 3 不開 `InReadSnapshot`）。守門：`TestReadIsOneSnapshotWhileAWriteCommitsBetweenItsParts`。
 - 圖片：新 token 在鎖商品列之前 `Confirm`，退場資產在鎖住之後 `MarkDeleted`（media 只 INSERT），都在寫入的 transaction 內，失敗整筆回滾；描述圖片區塊只存 `asset_id`。守門：`TestImagesConfirmedInTheWriteAndMarkedDeletedWhenRemoved`、`TestMediaFailuresRollBackTheProductWrite`。
@@ -42,7 +43,7 @@ schema `catalog`（`db/schema.sql`）：`categories`、`products`、`product_opt
 - 運費與配送方式（D10）、運費設定與報價：seller（B3）。
 - 結帳的扣庫存呼叫與訂單快照保存：ordering（B8）；catalog 只提供 `DeductStock`／`RestoreStock` 與結帳商品快照。
 - 評分與則數：review，經 `SetRating` 寫絕對值（B4-4e）；收藏：buyer。
-- 商品限制措施（平台下架）的事實：seller 擁有措施，catalog 讀取（B4-5）。
+- 商品限制措施的事實：seller（B4-5）。
 - 媒體檔案的儲存與刪除：media；catalog 只存引用。
 
 ## 決策紀錄

@@ -53,7 +53,7 @@ func setup(t *testing.T) (*fixture, context.Context) {
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 	))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	m := catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return now }, Media: media.NewFake(), Events: events.NewBus(), Restock: noopNotifier{}})
+	m := catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return now }, Media: media.NewFake(), Events: events.NewBus(), Restock: noopNotifier{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, d, now)
 	if err != nil {

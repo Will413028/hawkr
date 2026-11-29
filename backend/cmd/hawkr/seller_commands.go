@@ -69,9 +69,11 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	}
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	catalogModule := newCatalog(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}))
+	measureLookup := &sellerMeasureLookup{}
+	catalogModule := newCatalog(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), measureLookup.hasActive)
 	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, nil, log)
 	module := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
+	measureLookup.bind(module)
 	owners.bind(module)
 	subscribeSellerPayout(bus, module)
 	subscribeSellerRelay(bus, jc)

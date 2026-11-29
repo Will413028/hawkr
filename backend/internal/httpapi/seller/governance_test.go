@@ -27,6 +27,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -1136,6 +1137,30 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 		}},
 	}
 	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &social.TakedownContentError{Kind: model.ContentComment, ID: bad})}
+	h := NewTestGovernance(t, m)
+	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+		return h.CreateMeasure(ctx, connect.NewRequest(req))
+	})
+	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
+	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
+		t.Fatalf("err=%v fields=%v", err, got)
+	}
+}
+
+func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.T) {
+	first, bad := uuid.NewV7(), uuid.NewV7()
+	req := &adminpb.CreateMeasureRequest{
+		StoreId: "12", Statement: "s", Note: "d",
+		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
+			Contents: []*pb.ContentRef{
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: first.String()},
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: bad.String()},
+			},
+			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+		}},
+	}
+	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.TakedownContentError{Kind: model.ContentProduct, ID: bad})}
 	h := NewTestGovernance(t, m)
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))

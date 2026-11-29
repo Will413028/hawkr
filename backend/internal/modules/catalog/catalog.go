@@ -13,12 +13,14 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/counter"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/product"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/stock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/taxonomy"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -50,7 +52,15 @@ type (
 	// ProductInput 是建立與修改商品的完整內容。
 	ProductInput = model.ProductInput
 	// Product 是商品的完整內容。
-	Product = model.Product
+	Product                 = model.Product
+	EvidenceSnapshot        = evidence.Snapshot
+	EvidenceSnapshotContent = evidence.SnapshotContent
+	EvidenceSnapshotImage   = evidence.SnapshotImage
+	EvidenceSnapshotBlock   = evidence.SnapshotBlock
+	EvidenceSnapshotAxis    = evidence.SnapshotAxis
+	EvidenceSnapshotSKU     = evidence.SnapshotSku
+	EvidenceSnapshotHashtag = evidence.SnapshotTag
+	TakedownContentError    = evidence.TakedownContentError
 	// ProductSummary 是列表的一列。
 	ProductSummary = model.ProductSummary
 	ProductCard    = model.ProductCard
@@ -158,6 +168,9 @@ var (
 	ErrProductNotFound = model.ErrProductNotFound
 	// ErrActiveRequiresGalleryImage 見 model.ErrActiveRequiresGalleryImage。
 	ErrActiveRequiresGalleryImage = model.ErrActiveRequiresGalleryImage
+	ErrActiveMeasure              = model.ErrActiveMeasure
+	ErrEvidenceSnapshotNotFound   = evidence.ErrNotFound
+	ErrEvidenceStoreMismatch      = evidence.ErrProductStoreMismatch
 	ErrInvalidInput               = model.ErrInvalidInput
 	// ErrVersionConflict 表示依據的版本（etag）已過時，沒有寫入。
 	ErrVersionConflict = model.ErrVersionConflict
@@ -192,9 +205,10 @@ type Deps struct {
 	NewID func() uuid.UUID
 	// Now 是目前時間；測試注入固定值。
 	Now func() time.Time
-	// Media 是 media 模組；新圖的 Confirm 與退場資產的 MarkDeleted 在商品寫入的 transaction 內呼叫。
-	Media  Media
-	Events *events.Bus
+	// Media 是 media 模組；商品寫入與證據快照在 transaction 內呼叫它。
+	Media            Media
+	Events           *events.Bus
+	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
 	// Restock 是補貨通知的下游：catalog 的週期 worker 在 transaction 外呼叫它（B4-4 接 buyer，之前由組裝點給替身）。
 	Restock RestockNotifier
 }
@@ -206,6 +220,7 @@ type Module struct {
 	product  *product.Service
 	counter  *counter.Service
 	restock  *restock.Service
+	evidence *evidence.Service
 }
 
 // New 建立模組；Restock 是必要的（缺了，補貨與清訂閱的 worker 會在執行時 nil 解參考），沒給就 panic，和 coupon.New 一樣在組裝時失敗。
@@ -216,13 +231,21 @@ func New(d Deps) *Module {
 	if d.Events == nil {
 		panic("catalog：Events 是必要的")
 	}
+	if d.HasActiveMeasure == nil {
+		panic("catalog：HasActiveMeasure 是必要的")
+	}
+	if d.Media == nil {
+		panic("catalog：Media 是必要的")
+	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, Notifier: d.Restock})
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure})
 	return &Module{
 		stock:    stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs}),
 		taxonomy: taxonomy.New(taxonomy.Deps{DB: d.DB}),
-		product:  product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs}),
+		product:  products,
 		counter:  counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
 		restock:  rs,
+		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID, products),
 	}
 }
 
@@ -231,6 +254,26 @@ func (m *Module) AddWorkers(workers *river.Workers) { restock.AddWorkers(workers
 
 // PeriodicJobs 回傳補貨佇列的排程（每 restock.Interval 處理一輪到期的補貨與清訂閱列）；組裝點在 B4-6 接線。
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return restock.PeriodicJobs() }
+
+func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorkers(workers, m.evidence) }
+
+func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
+
+func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
+	return m.evidence.OnMeasureCreated(ctx, event)
+}
+
+func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
+	return m.evidence.OnMeasureRevoked(ctx, event)
+}
+
+func (m *Module) GetEvidenceSnapshot(ctx context.Context, source string, sourceID, productID uuid.UUID) (EvidenceSnapshot, error) {
+	return m.evidence.Get(ctx, source, sourceID, productID)
+}
+
+func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {
+	return m.evidence.Cleanup(ctx)
+}
 
 // LockProduct 在呼叫方的 transaction 內鎖住商品列（FOR NO KEY UPDATE，不看 deleted_at）並回目前的評分與則數，讓之後的 SetRating 與其他寫入者序列化；
 // review 的評分 worker 先呼叫它、再讀自己的統計（鎖順序 catalog → review，D3），並以回傳值略過沒有變的寫入。

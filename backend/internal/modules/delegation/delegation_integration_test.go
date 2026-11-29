@@ -105,7 +105,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 			NewID:               uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		})
 		f.social = f.realSocial
-		f.catalog = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}})
+		f.catalog = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
 	}
 	f.m = f.newDelegation()
 	events.Subscribe(f.bus, f.m.OnAdminRoleRevoked)

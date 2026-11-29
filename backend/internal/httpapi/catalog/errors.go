@@ -109,6 +109,8 @@ func failure(err error, paths rpc.FieldPaths) error {
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{field}, "%s", fieldLabel(field)+text), paths)
 	case errors.Is(err, catalog.ErrProductNotFound):
 		return apperr.NotFound("找不到這個商品")
+	case errors.Is(err, catalog.ErrEvidenceSnapshotNotFound):
+		return apperr.NotFound("找不到商品證據快照")
 	case errors.Is(err, catalog.ErrSkuNotFound):
 		return apperr.NotFound("找不到這個規格")
 	case errors.Is(err, catalog.ErrProductNotPurchasable):
@@ -135,6 +137,8 @@ func failure(err error, paths rpc.FieldPaths) error {
 		return apperr.VersionConflict("商品已經被修改，請重新讀取後再送出")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):
 		return apperr.FailedPrecondition("上架中的商品至少要有一張主圖")
+	case errors.Is(err, catalog.ErrActiveMeasure):
+		return apperr.FailedPrecondition("商品有進行中的下架措施，暫時不能重新上架").WithReason(apperr.ReasonProductHasActiveMeasure)
 	case errors.Is(err, catalog.ErrIdempotencyKeyReused):
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求"), paths)
 	case errors.As(err, &shortage):

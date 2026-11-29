@@ -67,8 +67,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 114 {
-		t.Fatalf("declarations=%d methods=%d，預期 114", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 115 {
+		t.Fatalf("declarations=%d methods=%d，預期 115", got, want)
 	}
 
 	for procedure := range declarations {

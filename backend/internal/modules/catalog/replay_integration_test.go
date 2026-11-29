@@ -20,7 +20,7 @@ import (
 )
 
 type racingMedia struct {
-	Media
+	*media.Fake
 	once   sync.Once
 	before func()
 }
@@ -31,7 +31,7 @@ func (r *racingMedia) Confirm(ctx context.Context, u media.Uploader, token strin
 	if ran {
 		return media.ConfirmedAsset{}, errors.Join(apperr.FailedPrecondition("used"), media.ErrUploadAlreadyConfirmed)
 	}
-	return r.Media.Confirm(ctx, u, token, want)
+	return r.Fake.Confirm(ctx, u, token, want)
 }
 
 func TestCreateLoserReadsBackTheWinnerWhenItsImageTokenWasConfirmedElsewhere(t *testing.T) {
@@ -43,7 +43,7 @@ func TestCreateLoserReadsBackTheWinnerWhenItsImageTokenWasConfirmedElsewhere(t *
 	key := uuid.NewV7()
 
 	var winner Product
-	rm := &racingMedia{Media: f.media}
+	rm := &racingMedia{Fake: f.media}
 	rm.before = func() {
 		w, err := f.m.CreateProduct(f.ct, storeID, up, key, in, nil)
 		if err != nil {
@@ -125,7 +125,7 @@ func TestMigrationBackfillsTheRequestHashOfPreexistingAdjustOperations(t *testin
 	f.must(f.exec(`INSERT INTO catalog.stock_movements (operation_id, sku_id, delta) VALUES ($1, $2, 7)`, op, sku))
 
 	apply(targetFile)
-	f.m = New(Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return epoch }, Events: events.NewBus(), Restock: stubNotifier{}})
+	f.m = New(Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return epoch }, Media: media.NewFake(), Events: events.NewBus(), Restock: stubNotifier{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
 
 	f.must(f.m.AdjustStock(ctx, 501, "legacy:1", sku, 7))
 	if got := f.stockOf(sku); got != 12 {

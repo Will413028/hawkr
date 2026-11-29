@@ -203,11 +203,14 @@ func runServe(ctx context.Context) error {
 		Media: med, Now: time.Now, Logger: log,
 	})
 	subscribeBuyerLifecycle(bus, buyerModule)
-	catalogModule := newCatalog(d, bus, med, buyerModule)
+	measureLookup := &sellerMeasureLookup{}
+	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive)
 	subscribeCatalogFavorites(bus, catalogModule)
+	subscribeCatalogMeasures(bus, catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
+	measureLookup.bind(sellerModule)
 	owners.bind(sellerModule)
 	subscribeSellerPayout(bus, sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
@@ -406,11 +409,14 @@ func runWorker(ctx context.Context) error {
 		Media: med, Now: time.Now, Logger: log,
 	})
 	subscribeBuyerLifecycle(bus, buyerModule)
-	catalogModule := newCatalog(d, bus, med, buyerModule)
+	measureLookup := &sellerMeasureLookup{}
+	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive)
 	subscribeCatalogFavorites(bus, catalogModule)
+	subscribeCatalogMeasures(bus, catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
+	measureLookup.bind(sellerModule)
 	owners.bind(sellerModule)
 	subscribeSellerPayout(bus, sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
@@ -456,6 +462,7 @@ func runWorker(ctx context.Context) error {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, revalidate.NewWorker(rv, log))
 	med.AddWorkers(workers)
+	catalogModule.AddEvidenceWorkers(workers)
 	procurementModule := newProcurementWorker(d, jc, buyerModule, bus, llm.New(llm.Procurement, llmConfig, log), catalogModule, sellerModule, procurementOrders{orders}, log)
 	addProcurementWorkers(workers, procurementModule)
 	buyerModule.AddWorkers(workers)
@@ -492,6 +499,7 @@ func runWorker(ctx context.Context) error {
 	periodic = append(periodic, notificationModule.PeriodicJobs()...)
 	periodic = append(periodic, discoveryModule.PeriodicJobs()...)
 	periodic = append(periodic, med.PeriodicJobs()...)
+	periodic = append(periodic, catalogModule.EvidencePeriodicJobs()...)
 	periodic = append(periodic, procurementModule.PeriodicJobs()...)
 	periodic = append(periodic, procurementModule.OrderPeriodicJobs()...)
 	periodic = append(periodic, bizcalendarrelay.PeriodicJobs()...)
