@@ -19,7 +19,6 @@ auditConfig:
     - GHSA-9wx9-5pv9-3349
     - GHSA-f86p-h4j2-7qgj
     - GHSA-g3hv-75wg-m249
-    - GHSA-mrhx-c7xc-m3w5
     - GHSA-w74x-v6f9-j3xg
     - GHSA-wjr9-j795-jxcr
     - GHSA-xhq7-xmqj-769h
