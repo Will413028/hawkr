@@ -54,7 +54,7 @@ binding，見 `src/index.ts` 的 `negotiateFormat` 註解）。
 npm install
 npm run dev          # wrangler dev，本地跑（無 R2/Images 遠端連線時走 miniflare 模擬）
 npm run typecheck    # tsc --noEmit（會先跑 wrangler types 產生 worker-configuration.d.ts）
-npm test             # vitest run，跑在 workerd runtime（@cloudflare/vitest-pool-workers）
+npm test             # vitest run，跑在 workerd runtime（@cloudflare/vitest-plugin）
 ```
 
 `worker-configuration.d.ts` 是 `wrangler types` 產生的型別檔（依 `wrangler.toml` 的
