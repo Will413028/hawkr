@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * routing key 與 event type 是兩個獨立參數，所以 enum 的 {@code value()} 對應
  * {@code ROUTING_KEY_SHIPMENT_*}、{@code code()} 對應 {@code EVENT_TYPE_SHIPMENT_*}，兩軸各驗一次。
  *
- * @see <a href="../../../../../../../../../../docs/detailed-design/36-MQ 與事件總覽（MQ &amp; Event Catalog）.md">36 號 §3.3／§8.1</a>
+ * @see <a href="../../../../../../../../../../docs/detailed-design/36-mq-and-event-catalog.md">36 號 §3.3／§8.1</a>
  */
 class ShippingEventTypeMqConstantsContractTest {
 
