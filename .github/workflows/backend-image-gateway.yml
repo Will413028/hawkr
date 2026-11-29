@@ -1,21 +1,18 @@
-name: image-gateway
-
-# backend/workers/image-gateway（Cloudflare Worker）的 vitest（跑在 workerd）與 tsc。
-# 這個 Worker 用自己的 npm lockfile，不在 pnpm workspace 內，其他 workflow 不跑它的測試。
+name: backend image-gateway
 
 on:
   pull_request:
     paths: &image_gateway_paths
       - 'backend/workers/image-gateway/**'
       - '.nvmrc'
-      - '.github/workflows/image-gateway.yml'
+      - '.github/workflows/backend-image-gateway.yml'
   push:
     branches: [main, dev]
     paths: *image_gateway_paths
   workflow_dispatch:
 
 concurrency:
-  group: image-gateway-${{ github.ref }}
+  group: backend-image-gateway-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -36,6 +33,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run typecheck
