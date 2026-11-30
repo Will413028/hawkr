@@ -578,3 +578,38 @@ class AtlasSumTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GoTestStackTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        self.pkg = self.repo / "backend" / "internal" / "x"
+        self.pkg.mkdir(parents=True)
+        (self.pkg / "a_integration_test.go").write_text(
+            "//go:build integration\n\npackage x\n\nfunc TestOnlyIntegration(t *testing.T) {}\n"
+        )
+        (self.pkg / "b_test.go").write_text("package x\n\nfunc TestPlainOne(t *testing.T) {}\nfunc TestPlainTwo(t *testing.T) {}\n")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def mutant(self, stack, test):
+        return run.Mutant("m", stack, "backend/internal/x/x.go", "a", "b", test, "why", "m.json")
+
+    def test_go_stack_rejects_integration_only_test(self):
+        problem = run.go_test_stack_problem(self.mutant("go", "internal/x ^TestOnlyIntegration$"), self.repo)
+        self.assertIsNotNone(problem)
+        self.assertIn("go-integration", problem)
+
+    def test_go_integration_stack_accepts_integration_test(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestOnlyIntegration$"), self.repo))
+
+    def test_go_integration_stack_accepts_untagged_test(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestPlainOne$"), self.repo))
+
+    def test_alternation_selector_matches_any_named_test(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestPlain(One|Two)$"), self.repo))
+
+    def test_selector_matching_nothing_is_rejected(self):
+        self.assertIsNotNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestMissing$"), self.repo))

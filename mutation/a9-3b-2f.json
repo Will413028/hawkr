@@ -191,7 +191,7 @@
     },
     {
       "id": "serve-no-entitlements",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)",
       "new": "procurementServeDeps(deps.DB, deps.Jobs, nil, deps.Seller, deps.Events.Bus, deps.Logger)",

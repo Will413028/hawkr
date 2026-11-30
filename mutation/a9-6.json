@@ -2,7 +2,7 @@
   "mutants": [
     {
       "id": "order-reconciler-periodic-dropped",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "\tregistry.addPeriodic(module.OrderPeriodicJobs())\n",
       "new": "\t_ = module.OrderPeriodicJobs()\n",
@@ -11,7 +11,7 @@
     },
     {
       "id": "order-workers-not-registered",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "\tregistry.addWorkers(module.AddOrderWorkers)\n",
       "new": "\t_ = module.AddOrderWorkers\n",
@@ -20,7 +20,7 @@
     },
     {
       "id": "order-port-not-wired",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
       "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, nil, deps.Logger)",
@@ -29,7 +29,7 @@
     },
     {
       "id": "procurement-order-worker-not-registered",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "\tregistry.addWorkers(module.AddOrderWorkers)\n",
       "new": "\t_ = module.AddOrderWorkers\n",
@@ -47,7 +47,7 @@
     },
     {
       "id": "serve-registers-order-workers",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "workers: river.NewWorkers(),",
       "new": "workers: func() *river.Workers {\n\t\t\tregistry := newWorkerRegistry()\n\t\t\tregisterProcurementWorkers(registry, procurementModule)\n\t\t\treturn registry.workers\n\t\t}(),\n\t\tperiodic: func() []*river.PeriodicJob {\n\t\t\tregistry := newWorkerRegistry()\n\t\t\tregisterProcurementWorkers(registry, procurementModule)\n\t\t\treturn registry.periodic\n\t\t}(),",

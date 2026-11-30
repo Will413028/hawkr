@@ -155,7 +155,7 @@
     },
     {
       "id": "wiring-serve-subscribe-removed",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/module_events.go",
       "old": "\t\tsubscribeBizCalendarRelay(w.Bus, w.Jobs)\n",
       "new": "",
@@ -164,7 +164,7 @@
     },
     {
       "id": "wiring-worker-add-removed",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "registry.addPeriodic(bizcalendarrelay.PeriodicJobs())\n",
@@ -173,7 +173,7 @@
     },
     {
       "id": "wiring-worker-periodic-removed",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "registry.addWorkers(bizcalendarrelay.NewWorker(deps.Calendar, deps.Invoices, time.Now, deps.Logger).AddWorkers)\n",
@@ -182,7 +182,7 @@
     },
     {
       "id": "subscribe-handler-removed",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/bizcalendar_events.go",
       "old": "\tevents.SubscribeNamed(bus, \"bizcalendar.relay_imported\", bizcalendarrelay.OnCalendarImported(queue))\n",
       "new": "\t_ = bizcalendarrelay.OnCalendarImported(queue)\n",
@@ -227,7 +227,7 @@
     },
     {
       "id": "wiring-worker-built-not-registered",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "_ = bizcalendarrelay.NewWorker(deps.Calendar, deps.Invoices, time.Now, deps.Logger)\n",
@@ -236,7 +236,7 @@
     },
     {
       "id": "wiring-worker-periodic-discarded",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "_ = bizcalendarrelay.PeriodicJobs()\n",

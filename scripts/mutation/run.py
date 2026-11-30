@@ -371,6 +371,27 @@ def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
     return None
 
 
+def go_test_stack_problem(m: Mutant, repo: Path) -> str | None:
+    g = go_stack(m.stack)
+    if g is None:
+        return None
+    package = test_file(m.stack, m.test, repo)
+    pattern = split_selector(m.test)[1].split("/")[0]
+    try:
+        wanted = re.compile(pattern)
+    except re.error:
+        return f"{m.source}: mutant {m.id}: test selector {pattern!r} is not a valid regex"
+    with_integration = g[0]
+    for source in package.glob("*_test.go"):
+        content = source.read_text(encoding="utf-8")
+        if not with_integration and re.search(r"(?m)^//go:build\s+.*\bintegration\b", content):
+            continue
+        for name in re.findall(r"(?m)^func\s+(Test\w+)\s*\(", content):
+            if wanted.search(name):
+                return None
+    return f"{m.source}: mutant {m.id}: no test matching {pattern} compiles under stack {m.stack}; use go-integration if it lives in an integration-tagged file"
+
+
 def run_test(cmd: Command) -> str:
     try:
         proc = subprocess.Popen(
@@ -581,6 +602,8 @@ def main(argv: list[str] | None = None) -> int:
             bad = 0
             for m in mutants:
                 problem = check_mutant(m, REPO)
+                if problem is None:
+                    problem = go_test_stack_problem(m, REPO)
                 if problem is None and m.stack in EXPECTED_SHAPE:
                     try:
                         build_command(m.stack, m.test, REPO)

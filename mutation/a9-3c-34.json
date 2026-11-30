@@ -128,7 +128,7 @@
     },
     {
       "id": "serve-procurement-without-seller-module",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)",
       "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, nil, deps.Events.Bus, deps.Logger)",
@@ -137,7 +137,7 @@
     },
     {
       "id": "worker-procurement-without-seller-module",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
       "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, nil, deps.Orders, deps.Logger)",

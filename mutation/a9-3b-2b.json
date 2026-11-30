@@ -74,7 +74,7 @@
     },
     {
       "id": "p9",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerProcurementWorkers(registry, procurementModule)\n",
       "new": "registry.addWorkers(procurementModule.AddOrderWorkers)\n",
@@ -83,7 +83,7 @@
     },
     {
       "id": "p10",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "hub: procurementModule, procurement: procurementModule,",
       "new": "procurement: procurementModule,",

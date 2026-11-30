@@ -272,7 +272,7 @@
     },
     {
       "id": "assembly-drops-the-event-bus",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/procurement.go",
       "old": "\treturn procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Events: bus}\n",
       "new": "\treturn procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Events: nil}\n",

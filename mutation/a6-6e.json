@@ -2,7 +2,7 @@
   "mutants": [
     {
       "id": "review-relay-not-subscribed",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/review.go",
       "old": "subscribeReviewRelay(bus, jc)\n",
       "new": "_ = reviewrelay.OnReviewCreated(jc)\n",
@@ -11,7 +11,7 @@
     },
     {
       "id": "review-relay-worker-not-registered",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
       "new": "",
@@ -20,7 +20,7 @@
     },
     {
       "id": "review-relay-worker-referenced-not-called",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
       "new": "_ = deps.Review\n",
@@ -29,7 +29,7 @@
     },
     {
       "id": "crm-consumer-not-run",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "\treturn []workerConsumer{{name: \"buyer\", run: buyerRun}, {name: \"crm\", run: crmRun}, {name: \"coupon\", run: couponRun}}\n",
       "new": "\t_ = crmRun\n\treturn []workerConsumer{{name: \"buyer\", run: buyerRun}, {name: \"coupon\", run: couponRun}}\n",
@@ -38,7 +38,7 @@
     },
     {
       "id": "crm-consumer-workers-not-registered",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerCRMConsumer(registry, deps.CRMConsumer)\n",
       "new": "_ = deps.CRMConsumer\n",
@@ -47,7 +47,7 @@
     },
     {
       "id": "crm-lifecycle-subscribers-removed",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/crm.go",
       "old": "events.SubscribeNamed(bus, \"crm.store_retired\", m.OnStoreRetired)\n",
       "new": "_ = m.OnStoreRetired\n",
@@ -56,7 +56,7 @@
     },
     {
       "id": "crm-module-workers-not-registered",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registry.addWorkers(deps.CRM.AddWorkers)\n",
       "new": "_ = deps.CRM.AddWorkers\n",
@@ -92,7 +92,7 @@
     },
     {
       "id": "buyer-vip-not-from-crm",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "deps.HandlerDeps.BuyerPorts.CRM = deps.CRM\n",
       "new": "deps.HandlerDeps.BuyerPorts.CRM = nil\n",
