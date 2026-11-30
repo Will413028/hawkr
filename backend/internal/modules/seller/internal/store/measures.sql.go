@@ -786,6 +786,42 @@ func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]SellerG
 	return items, nil
 }
 
+const caseSnapshotRetention = `-- name: CaseSnapshotRetention :many
+SELECT c.case_snapshot_id::uuid AS case_snapshot_id,
+       bool_or(m.status = 'ENFORCED')::bool AS enforced,
+       max(m.revoked_at)::timestamptz AS last_revoked_at
+FROM seller.measure_contents c
+JOIN seller.measures m ON m.id = c.measure_id
+WHERE c.case_snapshot_id = ANY($1::uuid[])
+GROUP BY c.case_snapshot_id
+`
+
+type CaseSnapshotRetentionRow struct {
+	CaseSnapshotID uuid.UUID
+	Enforced       bool
+	LastRevokedAt  time.Time
+}
+
+func (q *Queries) CaseSnapshotRetention(ctx context.Context, ids []uuid.UUID) ([]CaseSnapshotRetentionRow, error) {
+	rows, err := q.db.Query(ctx, caseSnapshotRetention, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CaseSnapshotRetentionRow{}
+	for rows.Next() {
+		var i CaseSnapshotRetentionRow
+		if err := rows.Scan(&i.CaseSnapshotID, &i.Enforced, &i.LastRevokedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeEndedRemediations = `-- name: CloseEndedRemediations :many
 UPDATE seller.measure_requests r
 SET state = 'CLOSED',

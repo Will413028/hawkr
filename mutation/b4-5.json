@@ -44,6 +44,15 @@
    "new": "WHERE author_kind = $1 AND author_id = $2 AND $3::timestamptz IS NOT NULL\nORDER BY id",
    "test": "internal/modules/social ^TestOwnerPurgeSkipsHeldSnapshot$",
    "why": "作者或店家清除不看保全，把保全中的快照一起刪掉"
+  },
+  {
+   "id": "moderation-purge-deletes-measure-held-snapshot",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/retention/retention.go",
+   "old": "if !held || (until != nil && !until.After(now)) {",
+   "new": "if true {",
+   "test": "internal/modules/moderation ^TestCaseSnapshotReferencedByMeasureSurvivesCasePurge$",
+   "why": "移除措施保留條件後，ENFORCED 措施引用的案件快照會被刪除"
   }
  ]
 }

@@ -8,6 +8,7 @@ package measure
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 // Identity 是撤銷終止合作需要的 identity API：恢復營業會授予 SELLER，所以要先依 account_id 升序鎖帳號列（鎖順序：帳號列先於店家列）。
@@ -428,4 +430,24 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []model.Measu
 		}
 	}
 	return nil
+}
+
+func (s *Service) CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*time.Time, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]*time.Time{}, nil
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).CaseSnapshotRetention(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("seller：讀取案件快照保留期限：%w", err)
+	}
+	holds := make(map[uuid.UUID]*time.Time, len(rows))
+	for _, row := range rows {
+		if row.Enforced {
+			holds[row.CaseSnapshotID] = nil
+			continue
+		}
+		until := row.LastRevokedAt.Add(platformretention.Period(platformretention.Appeal))
+		holds[row.CaseSnapshotID] = &until
+	}
+	return holds, nil
 }

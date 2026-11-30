@@ -501,3 +501,11 @@ WHERE r.request_id = ANY(sqlc.arg(ids)::uuid[]);
 SELECT r.measure_id::uuid AS measure_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
 FROM seller.review_measure_review(sqlc.arg(at)::timestamptz) r
 WHERE r.measure_id = ANY(sqlc.arg(ids)::uuid[]);
+-- name: CaseSnapshotRetention :many
+SELECT c.case_snapshot_id::uuid AS case_snapshot_id,
+       bool_or(m.status = 'ENFORCED')::bool AS enforced,
+       max(m.revoked_at)::timestamptz AS last_revoked_at
+FROM seller.measure_contents c
+JOIN seller.measures m ON m.id = c.measure_id
+WHERE c.case_snapshot_id = ANY(sqlc.arg(ids)::uuid[])
+GROUP BY c.case_snapshot_id;

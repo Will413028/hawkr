@@ -580,3 +580,37 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 		t.Fatalf("沒送過檢舉的店：%+v", none)
 	}
 }
+
+func TestCaseSnapshotReferencedByMeasureSurvivesCasePurge(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	w := f.world(t)
+	caseWithMeasure := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
+	closed := mustV[CaseDetail](t)(f.decide(t, caseWithMeasure, ActionTakedown, policy.Spam))
+	var snapshotID uuid.UUID
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.case_snapshots WHERE case_id = $1", caseWithMeasure.ID).Scan(&snapshotID); err != nil {
+		t.Fatal(err)
+	}
+	unreferenced := f.openCase(t, commentTarget(f.comment(t, w.post.ID, w.author, "unreferenced")))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: unreferenced.ID, Version: unreferenced.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	f.advance(retention.Period(retention.Appeal) + time.Hour)
+	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {
+		t.Fatalf("只應刪除未被措施引用的快照，刪除數 %d", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE id = $1", snapshotID); n != 1 {
+		t.Fatal("ENFORCED 措施引用的案件快照應保留")
+	}
+	measureID := *closed.Case.MeasureID
+	f.revokeMeasure(t, measureID)
+	f.advance(retention.Period(retention.Appeal) - time.Hour)
+	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
+	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE id = $1", snapshotID); n != 1 {
+		t.Fatal("撤銷後申覆保留期未滿的快照應保留")
+	}
+	f.advance(2 * time.Hour)
+	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
+	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE id = $1", snapshotID); n != 0 {
+		t.Fatal("撤銷後申覆保留期已滿的快照應刪除")
+	}
+}

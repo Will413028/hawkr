@@ -452,7 +452,7 @@ func runWorker(ctx context.Context) error {
 		AdvanceStore: sellerModule.AdvanceTerminations,
 		Jobs:         jc,
 	}
-	moderationModule := newModerationRetention(d, buyerModule, med, log)
+	moderationModule := newModerationRetention(d, buyerModule, sellerModule, med, log)
 	subscribeProcurement(bus, d, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	subscribeImageAI(bus, imageAIModule)

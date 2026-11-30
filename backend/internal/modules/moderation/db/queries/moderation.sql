@@ -142,6 +142,7 @@ WHERE id = sqlc.arg(id) AND closed_at IS NOT NULL AND decision_action = 'HIDE' A
 SELECT s.id FROM moderation.case_snapshots s
 JOIN moderation.cases c ON c.id = s.case_id
 WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
+  AND s.id > sqlc.arg(after_id)::uuid
 ORDER BY s.id
 LIMIT sqlc.arg(max_rows)::int
 FOR UPDATE OF s SKIP LOCKED;

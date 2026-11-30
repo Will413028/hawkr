@@ -358,18 +358,20 @@ const expiredSnapshotsBatch = `-- name: ExpiredSnapshotsBatch :many
 SELECT s.id FROM moderation.case_snapshots s
 JOIN moderation.cases c ON c.id = s.case_id
 WHERE c.closed_at IS NOT NULL AND c.closed_at < $1
+  AND s.id > $2::uuid
 ORDER BY s.id
-LIMIT $2::int
+LIMIT $3::int
 FOR UPDATE OF s SKIP LOCKED
 `
 
 type ExpiredSnapshotsBatchParams struct {
 	Cutoff  *time.Time
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
 func (q *Queries) ExpiredSnapshotsBatch(ctx context.Context, arg ExpiredSnapshotsBatchParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, expiredSnapshotsBatch, arg.Cutoff, arg.MaxRows)
+	rows, err := q.db.Query(ctx, expiredSnapshotsBatch, arg.Cutoff, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

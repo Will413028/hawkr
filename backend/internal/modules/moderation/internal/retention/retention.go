@@ -27,9 +27,14 @@ const batchSize = 500
 type Deps struct {
 	DB     *db.DB
 	Buyer  *buyer.Module
+	Seller Seller
 	Media  Media
 	Now    func() time.Time
 	Logger *slog.Logger
+}
+
+type Seller interface {
+	CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*time.Time, error)
 }
 
 // Media 是保留期清理對 media 的依賴（*media.Module）：刪除過期快照時把它擁有的圖片複本 MarkDeleted，ctx 必須帶 transaction。
@@ -47,15 +52,17 @@ func New(d Deps) *Service { return &Service{d: d} }
 func (s *Service) PurgeSnapshots(ctx context.Context) (int64, error) {
 	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
 	var total int64
+	after := uuid.Nil()
 	for {
-		n, err := s.purgeBatch(ctx, cutoff)
+		n, selected, last, err := s.purgeBatch(ctx, cutoff, after)
 		if err != nil {
 			return total, err
 		}
 		total += n
-		if n < batchSize {
+		if selected < batchSize {
 			break
 		}
+		after = last
 	}
 	if err := s.drain(ctx, "清除過期的檢舉說明", func(q *store.Queries) (int64, error) {
 		return q.ClearExpiredDescriptionsBatch(ctx, store.ClearExpiredDescriptionsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
@@ -84,15 +91,34 @@ func (s *Service) drain(ctx context.Context, what string, batch func(q *store.Qu
 	}
 }
 
-func (s *Service) purgeBatch(ctx context.Context, cutoff time.Time) (int64, error) {
-	var deleted int64
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+func (s *Service) purgeBatch(ctx context.Context, cutoff time.Time, after uuid.UUID) (deleted int64, selected int, last uuid.UUID, err error) {
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		rows, err := q.ExpiredSnapshotsBatch(ctx, store.ExpiredSnapshotsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
+		rows, err := q.ExpiredSnapshotsBatch(ctx, store.ExpiredSnapshotsBatchParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
 		if err != nil {
 			return err
 		}
-		owned, err := q.DeleteSnapshots(ctx, rows)
+		selected = len(rows)
+		if selected == 0 {
+			return nil
+		}
+		last = rows[len(rows)-1]
+		holds, err := s.d.Seller.CaseSnapshotHoldUntil(ctx, rows)
+		if err != nil {
+			return err
+		}
+		now := s.d.Now().UTC()
+		kept := make([]uuid.UUID, 0, len(rows))
+		for _, id := range rows {
+			until, held := holds[id]
+			if !held || (until != nil && !until.After(now)) {
+				kept = append(kept, id)
+			}
+		}
+		if len(kept) == 0 {
+			return nil
+		}
+		owned, err := q.DeleteSnapshots(ctx, kept)
 		if err != nil {
 			return err
 		}
@@ -100,9 +126,9 @@ func (s *Service) purgeBatch(ctx context.Context, cutoff time.Time) (int64, erro
 		return s.retireAssets(ctx, owned)
 	})
 	if err != nil {
-		return 0, fmt.Errorf("moderation：清除過期的快照：%w", err)
+		return 0, selected, last, fmt.Errorf("moderation：清除過期的快照：%w", err)
 	}
-	return deleted, nil
+	return deleted, selected, last, nil
 }
 
 func (s *Service) retireAssets(ctx context.Context, owned [][]uuid.UUID) error {
