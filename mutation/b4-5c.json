@@ -25,8 +25,8 @@
    "test": "cmd/hawkr ^TestMeasureForProductOfOtherStoreRollsBackWhole$",
    "why": "措施與商品店家相同時錯誤分支會觸發、不同店家反而通過，跨店 rollback 整合測試要紅。"},
   {"id": "takedown-unavailable-image-mapping-returns-false", "stack": "go", "file": "backend/internal/httpapi/seller/governance_measures.go",
-   "old": "message := catalog.EvidenceImageUnavailableText(ctx)\n\t\t\treturn rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField(\"Takedown.Contents\", i)}, message), createTakedownPaths), true",
-   "new": "return err, false",
+   "old": "if c.Kind == model.ContentProduct && c.ID == bad.ContentID {\n\t\t\tmessage := catalog.EvidenceImageUnavailableText(ctx)",
+   "new": "if false && c.ID == bad.ContentID {\n\t\t\tmessage := catalog.EvidenceImageUnavailableText(ctx)",
    "test": "internal/httpapi/seller ^TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem$",
    "why": "略過圖片不可用型別錯誤的欄位映射後，專屬 handler 測試應失敗。"}
 ]}
