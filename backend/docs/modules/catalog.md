@@ -100,6 +100,8 @@
 - `MeasureCreated` 與 `MeasureRevoked` 由 catalog 在原 seller transaction 內同步訂閱。建立時只處理 `PRODUCT` 對象，鎖商品列並確認商品所屬店家等於措施店家；不符時整筆措施交易回滾。每個措施、商品只保存一份快照，內容包括商品文字、分類、價格、圖片引用、描述、選項、SKU 與 hashtag。
 - 快照鍵為 `(source, source_id, product_id)`。建立後快照內容不可變；撤銷只寫 `retain_until = revoked_at + 184 days`。圖片先複製到 SECURE，再只對副本登記保全；清理 job 在期限後釋放保全、刪除副本並刪除快照列。
 - `GetEvidenceSnapshot` 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。`AUTHORITY_ORDER` 來源供 B4-5e 使用；本步只建立 `MEASURE` 快照。
+- 建立快照時，`CopyToSecure` 回 NotFound 代表引用的證據圖片無法使用，回傳帶商品 ID 的 `EvidenceImageUnavailableError`；seller handler 把錯誤映射到對應的 `Takedown.Contents[i]`，使用 catalog `internal/text` 的句子。這與商品不存在或不屬於措施店家的 `TakedownContentError` 分開處理。
+- admin 轉換證據描述時，缺少圖片資料的圖片區塊或未知區塊種類都回內部錯誤，不輸出未設定 oneof 的 `EvidenceBlock`。
 
 ## 11. 內部結構
 

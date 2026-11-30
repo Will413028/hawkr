@@ -31,8 +31,7 @@ const (
 )
 
 var (
-	ErrNotFound             = errors.New("catalog: evidence snapshot not found")
-	ErrProductStoreMismatch = errors.New("catalog: measure product belongs to another store")
+	ErrNotFound = errors.New("catalog: evidence snapshot not found")
 )
 
 type TakedownContentError struct {
@@ -42,6 +41,14 @@ type TakedownContentError struct {
 
 func (e *TakedownContentError) Error() string {
 	return fmt.Sprintf("catalog：商品下架措施的對象不存在或不屬於該店家：%s %s", e.Kind, e.ID)
+}
+
+type EvidenceImageUnavailableError struct {
+	ContentID uuid.UUID
+}
+
+func (e *EvidenceImageUnavailableError) Error() string {
+	return fmt.Sprintf("catalog: evidence image unavailable for content %s", e.ContentID)
 }
 
 type Media interface {
@@ -162,7 +169,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 			secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)
 			if err != nil {
 				if apperr.KindOf(err) == apperr.KindNotFound {
-					return &TakedownContentError{Kind: contentkind.Product, ID: p.ID}
+					return &EvidenceImageUnavailableError{ContentID: p.ID}
 				}
 				return fmt.Errorf("catalog: copy evidence image %s: %w", originalID, err)
 			}

@@ -16,6 +16,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -1169,6 +1170,47 @@ func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
+}
+
+func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *testing.T) {
+	first, bad := uuid.NewV7(), uuid.NewV7()
+	req := &adminpb.CreateMeasureRequest{
+		StoreId: "12", Statement: "s", Note: "d",
+		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
+			Contents: []*pb.ContentRef{
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: first.String()},
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: bad.String()},
+			},
+			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+		}},
+	}
+	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.EvidenceImageUnavailableError{ContentID: bad})}
+	h := NewTestGovernance(t, m)
+	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+		return h.CreateMeasure(ctx, connect.NewRequest(req))
+	})
+	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
+	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
+		t.Fatalf("err=%v fields=%v", err, got)
+	}
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("err=%v", err)
+	}
+	for _, detail := range ce.Details() {
+		value, detailErr := detail.Value()
+		if detailErr != nil {
+			t.Fatal(detailErr)
+		}
+		if badRequest, ok := value.(*errdetails.BadRequest); ok && len(badRequest.GetFieldViolations()) == 1 {
+			if got := badRequest.GetFieldViolations()[0].GetDescription(); got != "商品圖片目前無法作為下架證據，請確認圖片仍可使用" {
+				t.Fatalf("field message=%q", got)
+			}
+			return
+		}
+	}
+	t.Fatal("missing BadRequest field violation")
 }
 
 // 標為已檢視：帶措施 id、帳號 id 與管理員 id 照轉；id 格式不對不呼叫模組；模組回 NotFound 原樣回傳。

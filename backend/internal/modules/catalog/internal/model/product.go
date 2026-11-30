@@ -178,7 +178,6 @@ func Invalid(field, reason string) *InvalidInputError {
 	return &InvalidInputError{Field: field, Reason: reason}
 }
 
-// Media 是 catalog 對 media 的依賴：商品圖片在寫入的 transaction 內 Confirm／MarkDeleted；證據快照在措施 transaction 內 CopyToSecure／Hold／ReleaseHold。所有方法的 ctx 都必須帶 transaction。
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
 	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error

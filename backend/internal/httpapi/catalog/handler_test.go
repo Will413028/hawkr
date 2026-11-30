@@ -726,6 +726,33 @@ func TestAdminGetEvidenceSnapshotRejectsUnspecifiedSourceOnSourceField(t *testin
 	}
 }
 
+func TestAdminGetEvidenceSnapshotRejectsMalformedDescriptionBlock(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		block catalog.EvidenceSnapshotBlock
+	}{
+		{name: "image without image data", block: catalog.EvidenceSnapshotBlock{Kind: catalog.BlockImage}},
+		{name: "unknown kind", block: catalog.EvidenceSnapshotBlock{Kind: "UNKNOWN"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			r.m.evidence = catalog.EvidenceSnapshot{
+				Source: "MEASURE", SourceID: uuid.UUID{1}, ProductID: uuid.UUID{2},
+				Content: catalog.EvidenceSnapshotContent{Description: []catalog.EvidenceSnapshotBlock{tc.block}},
+			}
+			wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				return r.adm.GetEvidenceSnapshot(ctx, connect.NewRequest(req.Any().(*adminpb.GetEvidenceSnapshotRequest)))
+			})
+			req := &adminpb.GetEvidenceSnapshotRequest{Source: adminpb.EvidenceSource_EVIDENCE_SOURCE_MEASURE, SourceId: uuid.UUID{1}.String(), ProductId: uuid.UUID{2}.String()}
+			_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot", message: req})
+			if connect.CodeOf(err) != connect.CodeInternal {
+				t.Fatalf("err=%v code=%v", err, connect.CodeOf(err))
+			}
+		})
+	}
+}
+
 // 寫入請求的必填欄位與格式在入口檢查，不碰模組：request_id 要 UUIDv4、etag 必填、狀態不得是 UNSPECIFIED。
 func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 	t.Parallel()

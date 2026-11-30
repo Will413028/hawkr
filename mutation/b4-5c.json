@@ -13,11 +13,20 @@
    "test": "cmd/hawkr ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
    "why": "對原公開圖片保全會讓商品編輯刪圖時無法驗證副本獨立存續。"},
   {"id": "skip-secure-image-copy", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)", "new": "secureID, err := originalID, nil",
+   "old": "secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)", "new": "secureID, err := originalID, error(nil)",
    "test": "cmd/hawkr ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
    "why": "不建立 SECURE 副本後，快照保全與原圖刪除無法保持分離。"},
   {"id": "retention-from-created-at", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
    "old": "retainUntil := event.OccurredAt.UTC().Add(seller.ContentSnapshotRetention)", "new": "retainUntil := row.CreatedAt.UTC().Add(seller.ContentSnapshotRetention)",
    "test": "cmd/hawkr ^TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention$",
-   "why": "保存期限若從建立時計算，撤銷後副本會在 184 天前被清除。"}
+   "why": "保存期限若從建立時計算，撤銷後副本會在 184 天前被清除。"},
+  {"id": "measure-product-store-check-always-matches", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "if p.StoreID != event.StoreID {", "new": "if p.StoreID == event.StoreID {",
+   "test": "cmd/hawkr ^TestMeasureForProductOfOtherStoreRollsBackWhole$",
+   "why": "措施與商品店家相同時錯誤分支會觸發、不同店家反而通過，跨店 rollback 整合測試要紅。"},
+  {"id": "takedown-unavailable-image-mapping-returns-false", "stack": "go", "file": "backend/internal/httpapi/seller/governance_measures.go",
+   "old": "return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField(\"Takedown.Contents\", i)}, message), createTakedownPaths), true",
+   "new": "return err, false",
+   "test": "internal/httpapi/seller ^TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem$",
+   "why": "略過圖片不可用型別錯誤的欄位映射後，專屬 handler 測試應失敗。"}
 ]}

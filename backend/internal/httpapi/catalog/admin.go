@@ -144,9 +144,10 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 		case catalog.BlockParagraph:
 			view.Block = &adminpb.EvidenceBlock_Paragraph{Paragraph: block.Text}
 		case catalog.BlockImage:
-			if block.Image != nil {
-				view.Block = &adminpb.EvidenceBlock_Image{Image: image(block.Image.OriginalAssetID.String(), block.Image.SecureAssetID.String(), block.Image.Alt)}
+			if block.Image == nil {
+				return nil, fmt.Errorf("httpapi/catalog: evidence image block is missing its image")
 			}
+			view.Block = &adminpb.EvidenceBlock_Image{Image: image(block.Image.OriginalAssetID.String(), block.Image.SecureAssetID.String(), block.Image.Alt)}
 		case catalog.BlockList:
 			view.Block = &adminpb.EvidenceBlock_BulletList{BulletList: &pb.BulletList{Items: slices.Clone(block.Items)}}
 		case catalog.BlockTable:
@@ -155,6 +156,8 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 				rows = append(rows, &pb.TableRow{Cells: slices.Clone(row)})
 			}
 			view.Block = &adminpb.EvidenceBlock_Table{Table: &pb.Table{Rows: rows}}
+		default:
+			return nil, fmt.Errorf("httpapi/catalog: unsupported evidence block kind %q", block.Kind)
 		}
 		description = append(description, view)
 	}

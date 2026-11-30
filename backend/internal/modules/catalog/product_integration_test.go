@@ -58,7 +58,7 @@ func newProductFixture(t *testing.T) *productFixture {
 }
 
 func (f *productFixture) deps(d *db.DB, m Media) Deps {
-	return Deps{DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn}
+	return Deps{DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }}
 }
 
 func (f *productFixture) clock() time.Time {

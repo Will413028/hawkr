@@ -356,6 +356,9 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 			if mapped, ok := productTakedownContentError(err, in.Takedown.Contents); ok {
 				return nil, mapped
 			}
+			if mapped, ok := evidenceImageUnavailableError(ctx, err, in.Takedown.Contents); ok {
+				return nil, mapped
+			}
 		}
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
@@ -410,6 +413,20 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 	for i, c := range contents {
 		if bad.Kind == contentkind.Product && c.Kind == model.ContentProduct && c.ID == bad.ID {
 			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "商品不存在、已刪除，或不屬於這家店"), createTakedownPaths), true
+		}
+	}
+	return err, false
+}
+
+func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
+	var bad *catalog.EvidenceImageUnavailableError
+	if !errors.As(err, &bad) {
+		return err, false
+	}
+	for i, c := range contents {
+		if c.Kind == model.ContentProduct && c.ID == bad.ContentID {
+			message := catalog.EvidenceImageUnavailableText(ctx)
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
 		}
 	}
 	return err, false

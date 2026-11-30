@@ -401,7 +401,8 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
 		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
 	})
-	if !errors.Is(err, catalog.ErrEvidenceStoreMismatch) {
+	var mismatch *catalog.TakedownContentError
+	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID {
 		t.Fatalf("跨店措施應在 catalog ownership check 失敗：%v", err)
 	}
 	var count int64

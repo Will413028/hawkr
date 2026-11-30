@@ -19,11 +19,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/stock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/taxonomy"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -52,15 +54,16 @@ type (
 	// ProductInput 是建立與修改商品的完整內容。
 	ProductInput = model.ProductInput
 	// Product 是商品的完整內容。
-	Product                 = model.Product
-	EvidenceSnapshot        = evidence.Snapshot
-	EvidenceSnapshotContent = evidence.SnapshotContent
-	EvidenceSnapshotImage   = evidence.SnapshotImage
-	EvidenceSnapshotBlock   = evidence.SnapshotBlock
-	EvidenceSnapshotAxis    = evidence.SnapshotAxis
-	EvidenceSnapshotSKU     = evidence.SnapshotSku
-	EvidenceSnapshotHashtag = evidence.SnapshotTag
-	TakedownContentError    = evidence.TakedownContentError
+	Product                       = model.Product
+	EvidenceSnapshot              = evidence.Snapshot
+	EvidenceSnapshotContent       = evidence.SnapshotContent
+	EvidenceSnapshotImage         = evidence.SnapshotImage
+	EvidenceSnapshotBlock         = evidence.SnapshotBlock
+	EvidenceSnapshotAxis          = evidence.SnapshotAxis
+	EvidenceSnapshotSKU           = evidence.SnapshotSku
+	EvidenceSnapshotHashtag       = evidence.SnapshotTag
+	TakedownContentError          = evidence.TakedownContentError
+	EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
 	// ProductSummary 是列表的一列。
 	ProductSummary = model.ProductSummary
 	ProductCard    = model.ProductCard
@@ -170,7 +173,6 @@ var (
 	ErrActiveRequiresGalleryImage = model.ErrActiveRequiresGalleryImage
 	ErrActiveMeasure              = model.ErrActiveMeasure
 	ErrEvidenceSnapshotNotFound   = evidence.ErrNotFound
-	ErrEvidenceStoreMismatch      = evidence.ErrProductStoreMismatch
 	ErrInvalidInput               = model.ErrInvalidInput
 	// ErrVersionConflict 表示依據的版本（etag）已過時，沒有寫入。
 	ErrVersionConflict = model.ErrVersionConflict
@@ -198,14 +200,17 @@ func ParseEtag(etag string) (int64, error) { return model.ParseEtag(etag) }
 // SuggestedSafetyStock 是依最近 8 週每週銷量（舊到新）建議的安全庫存：備貨兩週的平均需求、下限 5，沒有銷量是 10。
 func SuggestedSafetyStock(weeklySales []int32) int32 { return model.SuggestedSafetyStock(weeklySales) }
 
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
+
 // Deps 是模組需要的外部依賴，全部在組裝點提供。
 type Deps struct {
 	DB *db.DB
 	// NewID 產生實體的主鍵，組裝點給 uuid.NewV7（ADR 2026-09-25-row-identity-by-data-kind）。
 	NewID func() uuid.UUID
 	// Now 是目前時間；測試注入固定值。
-	Now func() time.Time
-	// Media 是 media 模組；商品寫入與證據快照在 transaction 內呼叫它。
+	Now              func() time.Time
 	Media            Media
 	Events           *events.Bus
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
