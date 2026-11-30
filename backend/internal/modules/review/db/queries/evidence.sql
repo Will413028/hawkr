@@ -47,3 +47,9 @@ DELETE FROM review.evidence_snapshots WHERE id = sqlc.arg(id);
 SELECT id, store_id, reply_content, replied_at
 FROM review.reviews
 WHERE id = sqlc.arg(id);
+-- name: LockHeldEvidenceSnapshotsOfStore :many
+SELECT id, content, retain_until
+FROM review.evidence_snapshots
+WHERE store_id = sqlc.arg(store_id) AND retain_until IS NULL
+ORDER BY id
+FOR UPDATE;

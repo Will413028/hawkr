@@ -139,6 +139,29 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 	}
 }
 
+func TestRetiredStoreHeldSnapshotGetsClosureRetention(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	td := f.takedowns(t)
+	w := f.takedownWorld(t)
+	held := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	unchanged := td.create(t, w.storeID, ref(seller.ContentComment, w.comment.ID))
+	later := f.clock().Add(2 * retention.Period(retention.StoreClosure))
+	f.exec(t, "UPDATE social.evidence_snapshots SET retain_until = $2 WHERE source_id = $1", unchanged, later)
+	at := f.clock()
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.OnStoreRetired(ctx, seller.StoreRetired{StoreID: w.storeID, OccurredAt: at})
+	}))
+	want := at.Add(retention.Period(retention.StoreClosure))
+	if got := f.retainUntil(t, held, "POST"); got == nil || !got.Equal(want.Truncate(time.Microsecond)) {
+		t.Fatalf("保全中的 owner 快照應於退場保留至 %s，實際 %v", want, got)
+	}
+	if got := f.retainUntil(t, unchanged, "COMMENT"); got == nil || !got.Equal(later.Truncate(time.Microsecond)) {
+		t.Fatalf("已有期限的快照應維持 %s，實際 %v", later, got)
+	}
+}
+
 func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

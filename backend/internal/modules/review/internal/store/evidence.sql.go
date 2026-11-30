@@ -228,6 +228,40 @@ func (q *Queries) LockEvidenceSnapshotsForSource(ctx context.Context, arg LockEv
 	return items, nil
 }
 
+const lockHeldEvidenceSnapshotsOfStore = `-- name: LockHeldEvidenceSnapshotsOfStore :many
+SELECT id, content, retain_until
+FROM review.evidence_snapshots
+WHERE store_id = $1 AND retain_until IS NULL
+ORDER BY id
+FOR UPDATE
+`
+
+type LockHeldEvidenceSnapshotsOfStoreRow struct {
+	ID          uuid.UUID
+	Content     []byte
+	RetainUntil *time.Time
+}
+
+func (q *Queries) LockHeldEvidenceSnapshotsOfStore(ctx context.Context, storeID int64) ([]LockHeldEvidenceSnapshotsOfStoreRow, error) {
+	rows, err := q.db.Query(ctx, lockHeldEvidenceSnapshotsOfStore, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockHeldEvidenceSnapshotsOfStoreRow{}
+	for rows.Next() {
+		var i LockHeldEvidenceSnapshotsOfStoreRow
+		if err := rows.Scan(&i.ID, &i.Content, &i.RetainUntil); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const replyForEvidence = `-- name: ReplyForEvidence :one
 SELECT id, store_id, reply_content, replied_at
 FROM review.reviews

@@ -614,3 +614,34 @@ func TestCaseSnapshotReferencedByMeasureSurvivesCasePurge(t *testing.T) {
 		t.Fatal("撤銷後申覆保留期已滿的快照應刪除")
 	}
 }
+
+func TestCaseSnapshotHoldUntilIncludesRetiredStore(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	c := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
+	detail := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.takedownInput(c)))
+	var snapshotID uuid.UUID
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT case_snapshot_id FROM seller.measure_contents WHERE measure_id = $1", *detail.Case.MeasureID).Scan(&snapshotID); err != nil {
+		t.Fatal(err)
+	}
+	ids := []uuid.UUID{snapshotID}
+	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got != nil {
+		t.Fatalf("未退場的 ENFORCED 措施應無限期保留，實際 %v", got)
+	}
+	retiredAt := f.clock()
+	f.exec(t, "UPDATE seller.stores SET status = 'CLOSED', retired_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, cover_key = NULL WHERE store_id = $1", w.storeID, retiredAt)
+	want := retiredAt.Add(retention.Period(retention.StoreClosure))
+	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got == nil || !got.Equal(want) {
+		t.Fatalf("退場店家的 ENFORCED 措施應保留至 %s，實際 %v", want, got)
+	}
+	f.revokeMeasure(t, *detail.Case.MeasureID)
+	var revokedAt time.Time
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT revoked_at FROM seller.measures WHERE id = $1", *detail.Case.MeasureID).Scan(&revokedAt); err != nil {
+		t.Fatal(err)
+	}
+	want = revokedAt.Add(retention.Period(retention.Appeal))
+	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got == nil || !got.Equal(want) {
+		t.Fatalf("撤銷後應保留至申覆期限 %s，實際 %v", want, got)
+	}
+}

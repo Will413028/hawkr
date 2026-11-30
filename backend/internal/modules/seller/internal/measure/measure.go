@@ -441,13 +441,27 @@ func (s *Service) CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (m
 		return nil, fmt.Errorf("seller：讀取案件快照保留期限：%w", err)
 	}
 	holds := make(map[uuid.UUID]*time.Time, len(rows))
+	indefinite := make(map[uuid.UUID]bool, len(rows))
 	for _, row := range rows {
-		if row.Enforced {
-			holds[row.CaseSnapshotID] = nil
+		if row.CaseSnapshotID == nil {
 			continue
 		}
-		until := row.LastRevokedAt.Add(platformretention.Period(platformretention.Appeal))
-		holds[row.CaseSnapshotID] = &until
+		id := *row.CaseSnapshotID
+		var until *time.Time
+		switch {
+		case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced && row.RetiredAt == nil:
+			indefinite[id] = true
+		case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced:
+			t := row.RetiredAt.Add(platformretention.Period(platformretention.StoreClosure))
+			until = &t
+		case row.RevokedAt != nil:
+			t := row.RevokedAt.Add(platformretention.Period(platformretention.Appeal))
+			until = &t
+		}
+		holds[id] = platformretention.Later(holds[id], until)
+	}
+	for id := range indefinite {
+		holds[id] = nil
 	}
 	return holds, nil
 }

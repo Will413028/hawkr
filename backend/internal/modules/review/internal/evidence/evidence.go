@@ -154,6 +154,25 @@ func (s *Service) Revoked(ctx context.Context, measureID uuid.UUID, at time.Time
 	return nil
 }
 
+func (s *Service) StoreRetired(ctx context.Context, storeID int64, at time.Time) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("review: evidence retention requires the caller's transaction")
+	}
+	q := s.q(ctx)
+	rows, err := q.LockHeldEvidenceSnapshotsOfStore(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	closure, _ := retention.Until(retention.Applicable{Reason: retention.StoreClosure, From: at})
+	for _, row := range rows {
+		retainUntil := retention.Later(row.RetainUntil, &closure)
+		if err := q.UpdateEvidenceSnapshotRetention(ctx, store.UpdateEvidenceSnapshotRetentionParams{ID: row.ID, RetainUntil: retainUntil}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) Snapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]Snapshot, error) {
 	if len(sourceIDs) == 0 {
 		return nil, nil

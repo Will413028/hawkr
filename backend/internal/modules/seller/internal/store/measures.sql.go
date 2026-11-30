@@ -787,19 +787,19 @@ func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]SellerG
 }
 
 const caseSnapshotRetention = `-- name: CaseSnapshotRetention :many
-SELECT c.case_snapshot_id::uuid AS case_snapshot_id,
-       bool_or(m.status = 'ENFORCED')::bool AS enforced,
-       max(m.revoked_at)::timestamptz AS last_revoked_at
+SELECT c.case_snapshot_id, m.status, m.revoked_at, s.retired_at
 FROM seller.measure_contents c
 JOIN seller.measures m ON m.id = c.measure_id
+JOIN seller.stores s ON s.store_id = m.store_id
 WHERE c.case_snapshot_id = ANY($1::uuid[])
-GROUP BY c.case_snapshot_id
+ORDER BY c.case_snapshot_id, m.id
 `
 
 type CaseSnapshotRetentionRow struct {
-	CaseSnapshotID uuid.UUID
-	Enforced       bool
-	LastRevokedAt  time.Time
+	CaseSnapshotID *uuid.UUID
+	Status         string
+	RevokedAt      *time.Time
+	RetiredAt      *time.Time
 }
 
 func (q *Queries) CaseSnapshotRetention(ctx context.Context, ids []uuid.UUID) ([]CaseSnapshotRetentionRow, error) {
@@ -811,7 +811,12 @@ func (q *Queries) CaseSnapshotRetention(ctx context.Context, ids []uuid.UUID) ([
 	items := []CaseSnapshotRetentionRow{}
 	for rows.Next() {
 		var i CaseSnapshotRetentionRow
-		if err := rows.Scan(&i.CaseSnapshotID, &i.Enforced, &i.LastRevokedAt); err != nil {
+		if err := rows.Scan(
+			&i.CaseSnapshotID,
+			&i.Status,
+			&i.RevokedAt,
+			&i.RetiredAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

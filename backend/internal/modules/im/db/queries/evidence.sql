@@ -56,3 +56,9 @@ SELECT m.id, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.creat
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
 WHERE m.id = sqlc.arg(id);
+-- name: LockHeldEvidenceSnapshotsOfStore :many
+SELECT id, content, retain_until
+FROM im.evidence_snapshots
+WHERE store_id = sqlc.arg(store_id) AND retain_until IS NULL
+ORDER BY id
+FOR UPDATE;

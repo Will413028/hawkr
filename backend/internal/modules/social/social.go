@@ -705,6 +705,9 @@ func takedownContents(refs []seller.ContentRef) []stats.Content {
 
 // OnStoreRetired 是店家退場時同 transaction 的訂閱者：只排清除 job；可見性由 seller.pub_exposable_stores 在讀取時擋住。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	if err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {
+		return err
+	}
 	return purge.EnqueueStore(ctx, m.jobs, e.StoreID)
 }
 

@@ -233,6 +233,39 @@ func (s *Service) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevo
 	return nil
 }
 
+func (s *Service) StoreRetired(ctx context.Context, storeID int64, at time.Time) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("catalog: evidence retention requires the caller's transaction")
+	}
+	q := s.q(ctx)
+	rows, err := q.LockHeldEvidenceSnapshotsOfStore(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	closure, _ := retention.Until(retention.Applicable{Reason: retention.StoreClosure, From: at})
+	for _, row := range rows {
+		retainUntil := retention.Later(row.RetainUntil, &closure)
+		ids, err := secureImageIDs(row.Content)
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if err := s.media.ReleaseHold(ctx, holdSource, row.ID); err != nil {
+				return err
+			}
+			if retainUntil.After(s.now()) {
+				if err := s.media.Hold(ctx, ids, holdSource, row.ID, *retainUntil); err != nil {
+					return err
+				}
+			}
+		}
+		if err := q.UpdateEvidenceSnapshotRetention(ctx, store.UpdateEvidenceSnapshotRetentionParams{ID: row.ID, RetainUntil: retainUntil}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) Get(ctx context.Context, source string, sourceID, productID uuid.UUID) (Snapshot, error) {
 	if (source != sourceMeasure && source != sourceAuthorityOrder) || sourceID == uuid.Nil() || productID == uuid.Nil() {
 		return Snapshot{}, ErrNotFound

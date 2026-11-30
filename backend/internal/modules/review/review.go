@@ -239,6 +239,10 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
 }
 
+func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	return m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt)
+}
+
 // PurgeAuthor 刪除買家的評價（分批，冪等）。它是 review.purge_author job 的內容，給 worker 與測試呼叫。
 func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
 	return m.purge.Purge(ctx, buyerID)

@@ -53,6 +53,24 @@
    "new": "if true {",
    "test": "internal/modules/moderation ^TestCaseSnapshotReferencedByMeasureSurvivesCasePurge$",
    "why": "移除措施保留條件後，ENFORCED 措施引用的案件快照會被刪除"
+  },
+  {
+   "id": "social-store-retirement-skips-evidence-retention",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/social.go",
+   "old": "\tif err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {\n\t\treturn err\n\t}\n",
+   "new": "",
+   "test": "internal/modules/social ^TestRetiredStoreHeldSnapshotGetsClosureRetention$",
+   "why": "退場時略過店家擁有的措施證據快照保留更新"
+  },
+  {
+   "id": "seller-case-snapshot-retention-ignores-retired-at",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/measure.go",
+   "old": "case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced && row.RetiredAt == nil:\n\t\t\tindefinite[id] = true\n\t\tcase model.MeasureStatus(row.Status) == model.MeasureStatusEnforced:\n",
+   "new": "case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced:\n\t\t\tindefinite[id] = true\n",
+   "test": "internal/modules/moderation ^TestCaseSnapshotHoldUntilIncludesRetiredStore$",
+   "why": "ENFORCED 措施不再依店家退場時間結束無限保留"
   }
  ]
 }

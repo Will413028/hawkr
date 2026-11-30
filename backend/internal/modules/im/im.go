@@ -299,6 +299,9 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 // OnStoreRetired 是店家退場時同 transaction 的訂閱者：排 im.erase_party job（店家退場的事實在 seller，以 LockNotRetired 與 pub_retired_stores() 為準）。
 // 只抹店家身分寄出的訊息；同一個帳號的買家身分由 OnBuyerDeleted 負責。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	if err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {
+		return err
+	}
 	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID)
 }
 
