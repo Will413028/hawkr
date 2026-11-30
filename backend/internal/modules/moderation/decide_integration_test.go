@@ -35,8 +35,12 @@ func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
 
 func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Category) (CaseDetail, error) {
 	t.Helper()
+	severity := ""
+	if action == ActionTakedown {
+		severity = string(seller.SeverityValues()[0])
+	}
 	return f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: string(seller.SeverityValues()[0]),
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: severity,
 	})
 }
 
