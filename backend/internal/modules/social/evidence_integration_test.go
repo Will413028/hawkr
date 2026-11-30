@@ -203,7 +203,7 @@ func TestEvidenceExcerptsReturnsPrefixAndImageCount(t *testing.T) {
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	id := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(jsonb_set(content, '{body}', to_jsonb($1::text)), '{images}', '[{}]'::jsonb) WHERE source_id=$2", "abcdef", id); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(jsonb_set(content, '{body}', to_jsonb($1::text)), '{images}', '[{}]'::jsonb) WHERE source_id=$2::uuid", "abcdef", id.String()); err != nil {
 		t.Fatal(err)
 	}
 	rows := mustV[[]social.EvidenceExcerpt](t)(f.module.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, []uuid.UUID{id}, 3))

@@ -36,7 +36,7 @@ func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
 func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Category) (CaseDetail, error) {
 	t.Helper()
 	return f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範",
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: string(seller.SeverityValues()[0]),
 	})
 }
 
@@ -423,7 +423,7 @@ func TestCaseSnapshotExcerptsTruncatesBody(t *testing.T) {
 	if len(rows) != 1 || rows[0].Body != "abc" {
 		t.Fatalf("snapshot excerpts=%+v", rows)
 	}
-	f.exec(t, "UPDATE moderation.case_snapshots SET content = content #- '{social,authored_at}' WHERE id=$1", snapshotID)
+	f.exec(t, "UPDATE moderation.case_snapshots SET content = (content::jsonb #- '{social,authored_at}')::text WHERE id=$1", snapshotID)
 	rows, err = f.module.CaseSnapshotExcerpts(context.Background(), []uuid.UUID{snapshotID}, 3)
 	if err != nil || len(rows) != 1 || !rows[0].AuthoredAt.IsZero() {
 		t.Fatalf("snapshot without authored_at: rows=%+v err=%v", rows, err)

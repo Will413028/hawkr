@@ -630,7 +630,7 @@ func TestCaseSnapshotHoldUntilIncludesRetiredStore(t *testing.T) {
 		t.Fatalf("未退場的 ENFORCED 措施應無限期保留，實際 %v", got)
 	}
 	retiredAt := f.clock()
-	f.exec(t, "UPDATE seller.stores SET status = 'CLOSED', retired_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, cover_key = NULL WHERE store_id = $1", w.storeID, retiredAt)
+	f.exec(t, "UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, retired_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, cover_key = NULL WHERE store_id = $1", w.storeID, retiredAt)
 	want := retiredAt.Add(retention.Period(retention.StoreClosure))
 	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got == nil || !got.Equal(want) {
 		t.Fatalf("退場店家的 ENFORCED 措施應保留至 %s，實際 %v", want, got)

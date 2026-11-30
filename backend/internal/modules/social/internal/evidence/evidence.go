@@ -168,6 +168,22 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) error 
 	if exists {
 		return nil
 	}
+	var gone store.GoneTakedownContentsParams
+	switch kind {
+	case model.TargetPost:
+		gone.PostIds = []uuid.UUID{ref.ID}
+	case model.TargetComment:
+		gone.CommentIds = []uuid.UUID{ref.ID}
+	case model.TargetForumEntry:
+		gone.ForumEntryIds = []uuid.UUID{ref.ID}
+	}
+	deleted, err := q.GoneTakedownContents(ctx, gone)
+	if err != nil {
+		return fmt.Errorf("social: check whether evidence content was deleted: %w", err)
+	}
+	if len(deleted) > 0 {
+		return nil
+	}
 	current, err := s.reader.Snapshot(ctx, model.Target{Kind: kind, ID: ref.ID})
 	if err != nil {
 		return err
