@@ -344,6 +344,18 @@ func (o ownerMedia) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
 	return o.m.MarkDeleted(ctx, ids)
 }
 
+func (o ownerMedia) CopyToSecure(ctx context.Context, u media.Uploader, id uuid.UUID) (uuid.UUID, error) {
+	return o.m.CopyToSecure(ctx, u, id)
+}
+
+func (o ownerMedia) Hold(ctx context.Context, ids []uuid.UUID, source string, sourceID uuid.UUID, until time.Time) error {
+	return o.m.Hold(ctx, ids, source, sourceID, until)
+}
+
+func (o ownerMedia) ReleaseHold(ctx context.Context, source string, sourceID uuid.UUID) error {
+	return o.m.ReleaseHold(ctx, source, sourceID)
+}
+
 func (o ownerMedia) ReadSecure(ctx context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
 	return o.m.ReadSecure(ctx, id)
 }

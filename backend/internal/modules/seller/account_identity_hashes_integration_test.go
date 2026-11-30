@@ -10,6 +10,7 @@ import (
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 )
 
@@ -27,7 +28,7 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 	}
 	_, err := f.module.CloseCurrent(ctx, account)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
@@ -46,7 +47,7 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 }
 
 // 來源 stint 關店滿 5 年才刪：差一小時不刪，滿了刪；營業中的 stint 不論多久都不刪；被主管機關來函的保存擋下的不刪。
-// mutation：清理 job 不刪（拿掉第三階段）→ 滿 5 年仍有列；時間條件少一年或寫成 StoreRetention → 差一小時就被刪；不看關店（只看建立時間）→ 營業中的 stint 被刪。
+// mutation：清理 job 不刪（拿掉第三階段）→ 滿 5 年仍有列；時間條件少一年或寫成 retention.Period(retention.StoreClosure) → 差一小時就被刪；不看關店（只看建立時間）→ 營業中的 stint 被刪。
 func TestIdentityHashesExpireFiveYearsAfterTheStintCloses(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -65,18 +66,18 @@ func TestIdentityHashesExpireFiveYearsAfterTheStintCloses(t *testing.T) {
 	rows := func() int64 {
 		return f.count(t, "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1", closed.StoreID)
 	}
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
-	f.now = closedAt.Add(IdentityHashRetention - time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.IdentityHash) - time.Hour)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if rows() != 1 {
 		t.Fatalf("關店滿 5 年之前不刪：%d", rows())
 	}
-	f.now = closedAt.Add(IdentityHashRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.IdentityHash) + time.Hour)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestStartupKeyCheckCoversTheAccountIdentityHashes(t *testing.T) {
 	account, _ := f.loadedStore(t, true)
 	_, err := f.module.CloseCurrent(ctx, account)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}

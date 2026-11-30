@@ -23,6 +23,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -1414,7 +1415,7 @@ func TestKYCDocumentAccessOfAPurgedApplicationIsNotFound(t *testing.T) {
 	accountID, _, sub := f.submittedWithDocuments(t)
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {

@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -2102,7 +2103,7 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	if _, err := f.module.CloseCurrent(ctx, accountB); err != nil {
 		t.Fatal(err)
 	}
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("清理：n=%d err=%v", n, err)
 	}

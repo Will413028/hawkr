@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -36,7 +36,7 @@ func (f *fixture) retireLocked(ctx context.Context, storeID int64) error {
 	if _, err := f.gate.CloseCurrent(ctx, store.AccountID); err != nil {
 		return err
 	}
-	f.tick.Add(int64((seller.StoreRetention + time.Second) / time.Second))
+	f.tick.Add(int64((retention.Period(retention.StoreClosure) + time.Second) / time.Second))
 	_, err = f.gate.PurgePII(ctx)
 	return err
 }

@@ -39,7 +39,13 @@ type Deps struct {
 	Cache readcache.Cache
 	// Cancel 取消店家貼文的待發布排程（貼文被清除軟刪的同一個 transaction）。
 	Cancel schedule.Canceler
-	Now    func() time.Time
+	// Evidence 清掉作者已過保存期限的證據快照；保全中的快照不動。
+	Evidence EvidencePurger
+	Now      func() time.Time
+}
+
+type EvidencePurger interface {
+	PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind, authorID int64) (int64, error)
 }
 
 // Service 執行清除。
@@ -273,6 +279,9 @@ func (s *Service) PurgeBuyer(ctx context.Context, buyerID int64) error {
 			break
 		}
 	}
+	if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorBuyer, buyerID); err != nil {
+		return fmt.Errorf("social：清除買家未保全的證據快照：%w", err)
+	}
 	return s.scrubBodies(ctx, buyerID)
 }
 
@@ -395,6 +404,9 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 			return err
 		}
 		if b.n == 0 {
+			if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorStore, storeID); err != nil {
+				return fmt.Errorf("social：清除店家未保全的證據快照：%w", err)
+			}
 			return nil
 		}
 	}

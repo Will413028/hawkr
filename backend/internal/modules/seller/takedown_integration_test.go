@@ -26,16 +26,10 @@ func takedownContents(n int) []ContentRef {
 	return out
 }
 
-var snapshotAuthored = time.Date(2026, 11, 1, 3, 4, 5, 123456000, time.UTC)
-
-func withSnapshots(refs []ContentRef) []TakedownContent {
+func targetsOf(refs []ContentRef) []TakedownContent {
 	out := make([]TakedownContent, len(refs))
 	for i, r := range refs {
-		sn := &ContentSnapshot{Body: "本文 " + r.ID.String(), AuthoredAt: snapshotAuthored, ImageCount: 1, Link: ContentLink{PostID: uuid.NewV7()}}
-		if r.Kind == ContentForumEntry {
-			sn.Link = ContentLink{StoreID: 7, ThreadID: uuid.NewV7()}
-		}
-		out[i] = TakedownContent{ContentRef: r, Snapshot: sn}
+		out[i] = TakedownContent{ContentRef: r}
 	}
 	return out
 }
@@ -49,7 +43,7 @@ func refsOf(contents []MeasureContent) []ContentRef {
 }
 
 func (f *fixture) takedownFrom(storeID int64, contents []ContentRef) CreateMeasureInput {
-	return f.takedownWith(storeID, withSnapshots(contents))
+	return f.takedownWith(storeID, targetsOf(contents))
 }
 
 func (f *fixture) takedownWith(storeID int64, contents []TakedownContent) CreateMeasureInput {
@@ -62,10 +56,10 @@ func (f *fixture) takedownWith(storeID int64, contents []TakedownContent) Create
 
 func (f *fixture) takedown(t *testing.T, storeID int64, contents []ContentRef) Measure {
 	t.Helper()
-	return f.takedownSnapshots(t, storeID, withSnapshots(contents))
+	return f.takedownTargets(t, storeID, targetsOf(contents))
 }
 
-func (f *fixture) takedownSnapshots(t *testing.T, storeID int64, contents []TakedownContent) Measure {
+func (f *fixture) takedownTargets(t *testing.T, storeID int64, contents []TakedownContent) Measure {
 	t.Helper()
 	r, err := f.module.CreateMeasure(context.Background(), f.takedownWith(storeID, contents))
 	must(t, err)
@@ -126,10 +120,10 @@ func TestCreateContentTakedownValidates(t *testing.T) {
 	for name, mutate := range map[string]func(in *CreateMeasureInput){
 		"沒有對象":   func(in *CreateMeasureInput) { in.Takedown = nil },
 		"對象為空":   func(in *CreateMeasureInput) { in.Takedown.Contents = nil },
-		"對象重複":   func(in *CreateMeasureInput) { in.Takedown.Contents = withSnapshots(append(slices.Clone(dup), dup...)) },
-		"對象超過上限": func(in *CreateMeasureInput) { in.Takedown.Contents = withSnapshots(takedownContents(21)) },
+		"對象重複":   func(in *CreateMeasureInput) { in.Takedown.Contents = targetsOf(append(slices.Clone(dup), dup...)) },
+		"對象超過上限": func(in *CreateMeasureInput) { in.Takedown.Contents = targetsOf(takedownContents(21)) },
 		"對象種類不合法": func(in *CreateMeasureInput) {
-			in.Takedown.Contents = withSnapshots([]ContentRef{{Kind: "STORE", ID: uuid.NewV7()}})
+			in.Takedown.Contents = targetsOf([]ContentRef{{Kind: "STORE", ID: uuid.NewV7()}})
 		},
 		"有結束時間": func(in *CreateMeasureInput) { in.EndsAt = &ends },
 		"有複審期限": func(in *CreateMeasureInput) { in.ReviewBy = &review },

@@ -637,6 +637,17 @@ func (q *Queries) LatestSnapshotContentsOfCases(ctx context.Context, caseIds []u
 	return items, nil
 }
 
+const latestSnapshotID = `-- name: LatestSnapshotID :one
+SELECT id FROM moderation.case_snapshots WHERE case_id = $1 ORDER BY captured_at DESC, id DESC LIMIT 1
+`
+
+func (q *Queries) LatestSnapshotID(ctx context.Context, caseID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, latestSnapshotID, caseID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listAllCases = `-- name: ListAllCases :many
 SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at, measure_id, reversed_at, reversed_by_admin_id, reverse_reason
 FROM moderation.cases
@@ -1207,6 +1218,35 @@ func (q *Queries) SnapshotContent(ctx context.Context, id uuid.UUID) (string, er
 	var content string
 	err := row.Scan(&content)
 	return content, err
+}
+
+const snapshotContentsByIDs = `-- name: SnapshotContentsByIDs :many
+SELECT id, content FROM moderation.case_snapshots WHERE id = ANY($1::uuid[]) ORDER BY id
+`
+
+type SnapshotContentsByIDsRow struct {
+	ID      uuid.UUID
+	Content string
+}
+
+func (q *Queries) SnapshotContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]SnapshotContentsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, snapshotContentsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SnapshotContentsByIDsRow{}
+	for rows.Next() {
+		var i SnapshotContentsByIDsRow
+		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const snapshotIDByHash = `-- name: SnapshotIDByHash :one

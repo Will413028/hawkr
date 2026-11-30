@@ -14,6 +14,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 )
 
@@ -107,7 +108,7 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	must(t, err)
 	m := f.terminate(t, second.StoreID, GroundOtherSerious)
 	f.effect(t, m)
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	writer, err := f.db.Pool().Begin(ctx)
 	must(t, err)
@@ -300,7 +301,7 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	_, err = f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
 	f.effect(t, source)
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	done := make(chan struct{})
 	f.module.SetPurgeBeforePurgeBatch(func() {
@@ -349,7 +350,7 @@ func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testi
 	_, err = f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
 	f.effect(t, source)
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	locked, proceed, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var once sync.Once

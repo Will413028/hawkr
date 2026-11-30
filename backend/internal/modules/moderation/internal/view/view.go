@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"uuid"
 
@@ -268,6 +269,48 @@ func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.
 	}
 	if more {
 		out.Next = rows[len(rows)-1].ReporterID
+	}
+	return out, nil
+}
+
+type SnapshotView struct {
+	ID         uuid.UUID
+	Body       string
+	AuthoredAt time.Time
+	ImageCount int32
+	PostID     uuid.UUID
+	ThreadID   uuid.UUID
+	StoreID    int64
+}
+
+func (r Reader) SnapshotViews(ctx context.Context, ids []uuid.UUID) ([]SnapshotView, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := store.New(r.DB.Conn(ctx)).SnapshotContentsByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("moderation：讀取案件快照：%w", err)
+	}
+	out := make([]SnapshotView, 0, len(rows))
+	for _, row := range rows {
+		c, err := snapshot.Decode(row.Content)
+		if err != nil {
+			return nil, fmt.Errorf("moderation：解讀案件快照 %s：%w", row.ID, err)
+		}
+		v := SnapshotView{ID: row.ID}
+		switch {
+		case c.Social != nil:
+			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Social.Body, c.Social.AuthoredAt, int32(len(c.Social.MediaRefs)), c.Social.StoreID //nolint:gosec // 一則內容的圖片張數遠小於 int32
+			v.PostID, _ = uuid.Parse(c.Social.PostID)
+			v.ThreadID, _ = uuid.Parse(c.Social.ThreadID)
+		case c.Chat != nil:
+			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Chat.Body, c.Chat.AuthoredAt, int32(len(c.Chat.MediaRefs)), c.Chat.StoreID //nolint:gosec // 一則內容的圖片張數遠小於 int32
+		case c.ReviewReply != nil:
+			v.Body, v.AuthoredAt, v.StoreID = c.ReviewReply.Body, c.ReviewReply.AuthoredAt, c.ReviewReply.StoreID
+		default:
+			continue
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }

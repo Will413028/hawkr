@@ -28,12 +28,18 @@ const SweepInterval = 15 * time.Minute
 
 // Deps 是抹除的依賴。
 type Deps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Media  model.Media
-	NewID  func() uuid.UUID
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB    *db.DB
+	Jobs  jobs.Enqueuer
+	Media model.Media
+	// Evidence 清掉寄件人已過保存期限的證據快照；保全中的快照不動。
+	Evidence EvidencePurger
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
+}
+
+type EvidencePurger interface {
+	PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind, authorID int64) (int64, error)
 }
 
 // Service 執行抹除。
@@ -119,6 +125,9 @@ func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) err
 			return err
 		}
 		if n == 0 {
+			if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, kind, id); err != nil {
+				return fmt.Errorf("im：清除寄件人未保全的證據快照：%w", err)
+			}
 			return nil
 		}
 	}

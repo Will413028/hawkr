@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func (f *fixture) seedBuyerEverywhere(buyerID int64) {
@@ -48,7 +48,7 @@ func (f *fixture) retireStoreErr(storeID int64) error {
 	if _, err := f.gate.CloseCurrent(ctx, store.AccountID); err != nil {
 		return err
 	}
-	f.tick.Add(int64((seller.StoreRetention + time.Second) / time.Second))
+	f.tick.Add(int64((retention.Period(retention.StoreClosure) + time.Second) / time.Second))
 	if _, err := f.gate.PurgePII(ctx); err != nil {
 		return err
 	}

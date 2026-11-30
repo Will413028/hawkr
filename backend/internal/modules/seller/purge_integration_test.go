@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 var (
@@ -134,7 +135,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 		_, err := f.module.CloseCurrent(ctx, st.account)
 		must(t, err)
 	}
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 2 {
@@ -166,7 +167,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	}
 }
 
-// 只清已關閉、關閉嚴格超過保留期（StoreRetention）的 stint：營業中的、還沒滿保留期的、剛好滿保留期的都不動；差一秒不動、晚一秒才清。
+// 只清已關閉、關閉嚴格超過保留期（retention.Period(retention.StoreClosure)）的 stint：營業中的、還沒滿保留期的、剛好滿保留期的都不動；差一秒不動、晚一秒才清。
 // 拿掉候選查詢的期限條件，這個測試的「保留期前一秒」與「剛好保留期」會被清掉；資料庫的 stores_pii_purged_check 另外擋下直接寫入。
 func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) {
 	t.Parallel()
@@ -182,15 +183,15 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 	_, err = f.module.CloseCurrent(ctx, midAccount)
 	must(t, err)
 	recentAccount, recentStore := f.loadedStore(t, false)
-	f.now = closedAt.Add(StoreRetention - 24*time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - 24*time.Hour)
 	_, err = f.module.CloseCurrent(ctx, recentAccount)
 	must(t, err)
 
-	f.now = closedAt.Add(StoreRetention - time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 0 {
 		t.Fatalf("保留期前一秒不該清：n=%d err=%v", n, err)
 	}
-	f.now = closedAt.Add(StoreRetention)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure))
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 0 {
 		t.Fatalf("剛好保留期不該清：n=%d err=%v", n, err)
 	}
@@ -236,7 +237,7 @@ func TestSanctionSnapshotSurvivesThePurgeOfItsSourceKYC(t *testing.T) {
 	}
 	_, err := f.module.CloseCurrent(ctx, account)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
@@ -266,7 +267,7 @@ func TestPurgeIsIdempotent(t *testing.T) {
 	account, s := f.loadedStore(t, false)
 	_, err := f.module.CloseCurrent(ctx, account)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
@@ -285,7 +286,7 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	closedAt := f.now.Add(-StoreRetention - 24*time.Hour)
+	closedAt := f.now.Add(-retention.Period(retention.StoreClosure) - 24*time.Hour)
 	_, err := f.db.Conn(ctx).Exec(ctx, `
 		WITH s AS (
 			INSERT INTO seller.stores (store_code, account_id, status, store_name, created_at, updated_at, current_closed_at)
@@ -320,7 +321,7 @@ func TestPurgeAsksPaymentToForgetThePurgedStoreOnly(t *testing.T) {
 	}
 	_, err := f.module.CloseCurrent(ctx, gone)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {

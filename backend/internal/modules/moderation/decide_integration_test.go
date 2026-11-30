@@ -247,7 +247,6 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.MisleadingInfo, Severity: seller.Severity(seller.SeverityValues()[0])}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
 			ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: w.post.ID},
-			Snapshot:   &seller.ContentSnapshot{Body: "後台先下架的本文", AuthoredAt: f.clock(), Link: seller.ContentLink{PostID: w.post.ID}},
 		}}},
 	}))
 	in := DecideInput{
@@ -298,12 +297,12 @@ DELETE FROM social.posts WHERE id = $1`, w.post.ID)
 	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND snapshot_state = 'CAPTURED' AND link_post_id = $1", w.post.ID); n != 1 {
-		t.Fatalf("貼文已清除時措施仍帶案件快照（連結是貼文）：%d", n)
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND case_snapshot_id IS NOT NULL", w.post.ID); n != 1 {
+		t.Fatalf("貼文已清除時措施仍帶案件快照參照：%d", n)
 	}
 }
 
-// 決議下架時措施存的是案件最近一份凍結的內容（檢舉當下的版本），不是決議當下社群的現況，也不是最早那份；存入發文時間、圖片張數與貼文連結。
+// 決議下架時措施存的是案件最近一份凍結的內容（檢舉當下的版本），不是決議當下社群的現況，也不是最早那份；措施以參照指向它。
 // mutation：LatestSnapshotContent 改成 ORDER BY captured_at ASC → 存到第一版本文；改成讀 social 現況 → 存到「決議前再改的本文」。
 func TestTakedownStoresTheLatestCaseSnapshot(t *testing.T) {
 	t.Parallel()
@@ -327,14 +326,11 @@ func TestTakedownStoresTheLatestCaseSnapshot(t *testing.T) {
 	if d.Case.MeasureID == nil {
 		t.Fatalf("%+v", d)
 	}
-	var body string
-	var images int
-	var post uuid.UUID
-	var authored time.Time
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT snapshot_body, snapshot_image_count, link_post_id, snapshot_authored_at FROM seller.measure_contents WHERE measure_id = $1", *d.Case.MeasureID).Scan(&body, &images, &post, &authored))
-	if body != "第二版本文" || post != w.post.ID || images != 1 || authored.IsZero() {
-		t.Fatalf("措施的快照 body=%q images=%d post=%s authored=%s", body, images, post, authored)
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents c JOIN moderation.case_snapshots s ON s.id = c.case_snapshot_id WHERE c.measure_id = $1 AND s.content LIKE '%第二版本文%'", *d.Case.MeasureID); n != 1 {
+		t.Fatalf("措施要參照案件最近一份快照（第二版本文）：%d", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1", *d.Case.MeasureID); n != 0 {
+		t.Fatalf("帶案件快照參照的對象，擁有模組不在措施當下另凍結：%d", n)
 	}
 }
 

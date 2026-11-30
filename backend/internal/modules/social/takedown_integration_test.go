@@ -81,13 +81,7 @@ func (d takedowns) input(t *testing.T, storeID int64, refs []seller.ContentRef) 
 	t.Helper()
 	contents := make([]seller.TakedownContent, len(refs))
 	for i, r := range refs {
-		content, err := d.f.module.ContentSnapshot(context.Background(), social.Target{Kind: social.TargetKind(r.Kind), ID: r.ID})
-		must(t, err)
-		if !content.Exists {
-			t.Fatalf("內容 %s %s 不存在", r.Kind, r.ID)
-		}
-		snapshot := seller.NewContentSnapshot(r.Kind, content.Body, content.AuthoredAt, len(content.MediaRefs), content.StoreID, content.PostID, content.ThreadID)
-		contents[i] = seller.TakedownContent{ContentRef: r, Snapshot: &snapshot}
+		contents[i] = seller.TakedownContent{ContentRef: r}
 	}
 	return seller.CreateMeasureInput{
 		AdminID: 9, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試處置",

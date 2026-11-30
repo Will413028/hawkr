@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -210,7 +211,7 @@ func (s *Service) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevo
 		return err
 	}
 	for _, row := range rows {
-		retainUntil := event.OccurredAt.UTC().Add(seller.ContentSnapshotRetention)
+		retainUntil, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: event.OccurredAt})
 		ids, err := secureImageIDs(row.Content)
 		if err != nil {
 			return err

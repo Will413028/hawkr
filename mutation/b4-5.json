@@ -1,0 +1,49 @@
+{
+ "mutants": [
+  {
+   "id": "retention-takes-earliest",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/retention/retention.go",
+   "old": "\tcase b.After(*a):",
+   "new": "\tcase b.Before(*a):",
+   "test": "internal/modules/social ^TestRetentionUsesLatestApplicableReason$",
+   "why": "保存期限取較早的日期而不是各適用理由的最晚日期"
+  },
+  {
+   "id": "retention-until-takes-earliest",
+   "stack": "go",
+   "file": "backend/internal/platform/retention/retention.go",
+   "old": "\t\tif !found || end.After(latest) {",
+   "new": "\t\tif !found || end.Before(latest) {",
+   "test": "internal/platform/retention ^TestUntilTakesTheLatestApplicableReason$",
+   "why": "理由表的多個適用理由取最早日期"
+  },
+  {
+   "id": "social-freeze-async",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/social.go",
+   "old": "\treturn m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})\n}",
+   "new": "\tin := evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs}\n\tgo func() { _ = m.evidence.Freeze(context.Background(), in) }()\n\treturn nil\n}",
+   "test": "internal/modules/social ^TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction$",
+   "why": "social 的證據快照不在措施的 transaction 內寫，改成非同步"
+  },
+  {
+   "id": "social-snapshot-reads-live-content",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+   "old": "\t\t\treturn nil, fmt.Errorf(\"social: decode evidence snapshot: %w\", err)\n\t\t}\n",
+   "new": "\t\t\treturn nil, fmt.Errorf(\"social: decode evidence snapshot: %w\", err)\n\t\t}\n\t\tif live, liveErr := s.reader.Snapshot(ctx, model.Target{Kind: model.TargetKind(row.ContentKind), ID: row.ContentID}); liveErr == nil && live.Exists {\n\t\t\tcontent.Body = live.Body\n\t\t}\n",
+   "test": "internal/modules/social ^TestSocialSnapshotSurvivesAuthorEdit$",
+   "why": "快照讀回時改讀作者編輯後的現況內容，而不是措施當下凍結的版本"
+  },
+  {
+   "id": "social-purge-ignores-hold",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/store/evidence.sql.go",
+   "old": "WHERE author_kind = $1 AND author_id = $2 AND retain_until IS NOT NULL AND retain_until <= $3\nORDER BY id",
+   "new": "WHERE author_kind = $1 AND author_id = $2 AND $3::timestamptz IS NOT NULL\nORDER BY id",
+   "test": "internal/modules/social ^TestOwnerPurgeSkipsHeldSnapshot$",
+   "why": "作者或店家清除不看保全，把保全中的快照一起刪掉"
+  }
+ ]
+}

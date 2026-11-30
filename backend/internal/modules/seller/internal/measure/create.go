@@ -442,10 +442,17 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 	}
 	var contents []model.ContentRef
+	var caseSnapshots map[model.ContentRef]uuid.UUID
 	if in.Takedown != nil {
 		sorted := sortedContents(in.Takedown.Contents)
 		for _, c := range sorted {
 			contents = append(contents, c.ContentRef)
+			if c.CaseSnapshotID != nil {
+				if caseSnapshots == nil {
+					caseSnapshots = make(map[model.ContentRef]uuid.UUID)
+				}
+				caseSnapshots[c.ContentRef] = *c.CaseSnapshotID
+			}
 		}
 		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
 			return model.CreateMeasureResult{}, err
@@ -458,7 +465,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	}
 	created := model.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
-		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents,
+		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, CaseSnapshots: caseSnapshots,
 	}
 	if in.Risk != nil {
 		created.RiskGround = &in.Risk.Ground
@@ -479,18 +486,13 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 func insertContentsParams(measureID uuid.UUID, contents []model.TakedownContent) store.InsertMeasureContentsParams {
 	n := len(contents)
 	p := store.InsertMeasureContentsParams{
-		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), States: make([]string, n), Bodies: make([]string, n),
-		AuthoredAts: make([]time.Time, n), ImageCounts: make([]int32, n), LinkPostIds: make([]uuid.UUID, n), LinkStoreIds: make([]int64, n), LinkThreadIds: make([]uuid.UUID, n),
+		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), CaseSnapshotIds: make([]uuid.UUID, n),
 	}
 	for i, c := range contents {
-		if c.Kind == model.ContentProduct {
-			p.Kinds[i], p.Ids[i], p.States[i] = string(c.Kind), c.ID, string(model.SnapshotOwnerHeld)
-			continue
+		p.Kinds[i], p.Ids[i] = string(c.Kind), c.ID
+		if c.CaseSnapshotID != nil {
+			p.CaseSnapshotIds[i] = *c.CaseSnapshotID
 		}
-		sn := c.Snapshot
-		p.Kinds[i], p.Ids[i], p.States[i] = string(c.Kind), c.ID, string(model.SnapshotCaptured)
-		p.Bodies[i], p.AuthoredAts[i], p.ImageCounts[i] = sn.Body, sn.AuthoredAt.UTC(), sn.ImageCount
-		p.LinkPostIds[i], p.LinkStoreIds[i], p.LinkThreadIds[i] = sn.Link.PostID, sn.Link.StoreID, sn.Link.ThreadID
 	}
 	return p
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
@@ -180,7 +181,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int6
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		params := store.RetireDueStoresParams{
-			SecondStage: true, Now: now, AppealWindowHours: model.AppealWindowHours, Hours: model.StoreRetentionHours, BatchLimit: batchSize, AfterStoreID: after,
+			SecondStage: true, Now: now, AppealWindowHours: model.AppealWindowHours, Hours: retention.Hours(retention.StoreClosure), BatchLimit: batchSize, AfterStoreID: after,
 		}
 		rows, err := q.RetireDueStores(ctx, params)
 		if err != nil {
@@ -251,9 +252,6 @@ func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int6
 				return err
 			}
 		}
-		if _, err := q.ClearContentSnapshotsOfStores(ctx, purged); err != nil {
-			return err
-		}
 		if _, err := q.PurgeAgreementSources(ctx, store.PurgeAgreementSourcesParams{StoreIds: purged, Now: &now}); err != nil {
 			return err
 		}
@@ -269,7 +267,7 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *int64) (in
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		ids, err := q.ExpiredIdentityHashStores(ctx, store.ExpiredIdentityHashStoresParams{
-			Now: now, Hours: model.IdentityHashRetentionHours, AfterStoreID: after, BatchLimit: batchSize,
+			Now: now, Hours: retention.Hours(retention.IdentityHash), AfterStoreID: after, BatchLimit: batchSize,
 		})
 		if err != nil {
 			return err
@@ -292,7 +290,7 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *int64) (in
 		if len(due) == 0 {
 			return nil
 		}
-		if _, err := q.DeleteExpiredAccountIdentityHashes(ctx, store.DeleteExpiredAccountIdentityHashesParams{StoreIds: due, Now: now, Hours: model.IdentityHashRetentionHours}); err != nil {
+		if _, err := q.DeleteExpiredAccountIdentityHashes(ctx, store.DeleteExpiredAccountIdentityHashesParams{StoreIds: due, Now: now, Hours: retention.Hours(retention.IdentityHash)}); err != nil {
 			return err
 		}
 		deleted = len(due)

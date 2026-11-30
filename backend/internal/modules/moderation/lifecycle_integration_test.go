@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func (f *fixture) deleteComment(t *testing.T, buyerID int64, id uuid.UUID) {
@@ -171,7 +172,7 @@ func TestASnapshotKeepsItsOwnConfirmedCopyOfTheImage(t *testing.T) {
 	}
 
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(SnapshotRetention + time.Hour)
+	f.advance(retention.Period(retention.Appeal) + time.Hour)
 	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {
 		t.Fatalf("刪了 %d 份快照", n)
 	}
@@ -227,7 +228,7 @@ func TestASnapshotKeepsItsOwnCopyOfTheReportedBuyersAvatar(t *testing.T) {
 	}
 
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(SnapshotRetention + time.Hour)
+	f.advance(retention.Period(retention.Appeal) + time.Hour)
 	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {
 		t.Fatalf("刪了 %d 份快照", n)
 	}
@@ -274,7 +275,7 @@ func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	closed := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明"}))
 	open := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明"}))
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(SnapshotRetention - time.Hour)
+	f.advance(retention.Period(retention.Appeal) - time.Hour)
 	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE description IS NOT NULL"); n != 2 {
 		t.Fatalf("未滿保留期說明都要留著：%d", n)
@@ -397,7 +398,7 @@ func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	closed := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明", RequestID: &closedRID}))
 	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明", RequestID: &openRID}))
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(SnapshotRetention - time.Hour)
+	f.advance(retention.Period(retention.Appeal) - time.Hour)
 	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id = $1", reporter); n != 2 {
 		t.Fatalf("未滿保留期冪等紀錄都要留著：%d", n)
@@ -493,7 +494,7 @@ func TestRetiredStoreCannotSubmitAsReporter(t *testing.T) {
 	if _, err := f.seller.CloseCurrent(ctx, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
 	}
-	f.advance(seller.StoreRetention + time.Second)
+	f.advance(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := f.seller.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}

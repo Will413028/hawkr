@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type authorityModule struct {
@@ -76,7 +77,7 @@ func authorityFixture(completed bool) model.AdminAuthorityOrder {
 	recheck := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
 	o := model.AuthorityOrder{
 		ID: uuid.NewV7(), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: model.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
-		HoldUntil: governanceNow.Add(model.AuthorityHold), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
+		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
 		Targets: []model.AuthorityOrderTarget{
 			{AccountID: 5, StoreID: &store, ProductIDs: []string{"p1"}, Stores: []model.AuthorityTargetStore{{StoreID: 12, StoreName: &name, Coverage: model.CoverageHeld}}},
 			{Position: 1, AccountID: 6, NoSellerData: true},

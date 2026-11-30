@@ -115,6 +115,12 @@ SELECT count(*) FROM moderation.reports WHERE case_id = sqlc.arg(case_id);
 -- name: LatestSnapshotContent :one
 SELECT content FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER BY captured_at DESC, id DESC LIMIT 1;
 
+-- name: LatestSnapshotID :one
+SELECT id FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER BY captured_at DESC, id DESC LIMIT 1;
+
+-- name: SnapshotContentsByIDs :many
+SELECT id, content FROM moderation.case_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
+
 -- name: ReportWithOutcome :one
 SELECT sqlc.embed(r), c.decision, c.decision_category, c.decision_action, c.closed_at
 FROM moderation.reports r

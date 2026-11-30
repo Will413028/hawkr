@@ -1,4 +1,4 @@
-// Package retention 是檢舉資料的保留期（A7-D20、A7-D21）：結案滿 model.SnapshotRetention 之後由排程 job 刪除內容快照（快照的圖片複本是 moderation 自己 Confirm 的資產，由擁有者的刪除不會 MarkDeleted，只有這裡在快照過保留期時 MarkDeleted，B1-D20）並清除檢舉的說明文字與冪等紀錄（request_hash 是說明的雜湊）；
+// Package retention 是檢舉資料的保留期（A7-D20、A7-D21）：結案滿 platformretention.Period(platformretention.Appeal) 之後由排程 job 刪除內容快照（快照的圖片複本是 moderation 自己 Confirm 的資產，由擁有者的刪除不會 MarkDeleted，只有這裡在快照過保留期時 MarkDeleted，B1-D20）並清除檢舉的說明文字與冪等紀錄（request_hash 是說明的雜湊）；
 // 檢舉人刪帳時（買家的刪除事件）或店家退場時（seller.StoreRetired），同 transaction 清掉他（該店）全部檢舉的說明、冪等紀錄與每日計數列。檢舉的 snapshot_id 由 ON DELETE SET NULL 清空，案件與檢舉列
 // （含 reporter_buyer_id、reporter_store_id，業務鍵）留著。進行中的案件（沒有結案時間）的快照與說明不清。
 package retention
@@ -14,11 +14,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const batchSize = 500
@@ -45,7 +45,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 // PurgeSnapshots 刪除結案超過保留期的案件的快照並清掉檢舉的說明與冪等紀錄，回傳刪除的快照數；冪等。
 func (s *Service) PurgeSnapshots(ctx context.Context) (int64, error) {
-	cutoff := s.d.Now().UTC().Add(-model.SnapshotRetention)
+	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
 	var total int64
 	for {
 		n, err := s.purgeBatch(ctx, cutoff)

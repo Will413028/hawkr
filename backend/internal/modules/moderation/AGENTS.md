@@ -24,7 +24,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 - 去重是 `UNIQUE (case_id, reporter_buyer_id)`：進行中案件重送回傳既有檢舉、不吃額度、不論內容看不看得到，結案後可再檢舉（`TestResendAfterTheContentIsHiddenReturnsTheExistingReport`）。
 - 冪等：檢舉帶 `request_id` 時，`report_requests` 表以 `(reporter_buyer_id, request_id)` 為主鍵記下對應的檢舉與 `request_hash`（新建與併入既有檢舉都記，並行搶先時整輪重試）；同一位檢舉人的同一個 `request_id` 一律回第一次的檢舉，先於案件去重與每日額度，不看案件狀態（A7-D28 第 3 點）；內容不同是 InvalidInput。對外只回檢舉 ID 與收件時間，不露案件 ID。
 - 每日上限（`model.DailyReportLimit`）是單一 upsert（`BumpDailyCount`），重送已檢舉過的對象在扣額度之前回傳（`TestConcurrentSubmitsAreCappedAtTheDailyLimit`、`TestAtTheLimitAResendSucceedsButANewTargetIsRefused`）。
-- 快照每案每份內容一列，`UNIQUE (case_id, content_sha256)`；雜湊取 `snapshot.Encode` 正規化後的內容；結案滿 `model.SnapshotRetention` 後由 `moderation.purge_snapshots` 刪除（`TestSnapshotsArePurgedAfterTheRetentionAndCasesStay`）並清說明與冪等紀錄（`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
+- 快照每案每份內容一列，`UNIQUE (case_id, content_sha256)`；雜湊取 `snapshot.Encode` 正規化後的內容；結案滿 保存理由表的申覆列（`platform/retention`） 後由 `moderation.purge_snapshots` 刪除（`TestSnapshotsArePurgedAfterTheRetentionAndCasesStay`）並清說明與冪等紀錄（`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
 - 快照的圖片複本由送出時 `CopyPublic` 建立，只有保留期清理會 `MarkDeleted`，見 `internal/retention/AGENTS.md`。
 - 對象必須存在而且公開可讀，不能檢舉自己（含同一帳號的其他身分）；檢舉原因只能是 `policy.CommunityReporterSelectable()` 的八個值。
 - `OpenReportCounts` 只算進行中案件（`closed_at IS NULL`）的檢舉，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（`TestOpenReportCountsCountsOnlyReportsInOpenCases`）；`SocialAdminService.ListPosts` 在 `httpapi/social` 組合它與 social 的 `ListAdminPosts`，moderation 不依賴 social 的後台讀取。

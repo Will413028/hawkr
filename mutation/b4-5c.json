@@ -17,7 +17,7 @@
    "test": "cmd/hawkr ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
    "why": "不建立 SECURE 副本後，快照保全與原圖刪除無法保持分離。"},
   {"id": "retention-from-created-at", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "retainUntil := event.OccurredAt.UTC().Add(seller.ContentSnapshotRetention)", "new": "retainUntil := row.CreatedAt.UTC().Add(seller.ContentSnapshotRetention)",
+   "old": "retainUntil, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: event.OccurredAt})", "new": "retainUntil, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: row.CreatedAt})",
    "test": "cmd/hawkr ^TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention$",
    "why": "保存期限若從建立時計算，撤銷後副本會在 184 天前被清除。"},
   {"id": "measure-product-store-check-always-matches", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",

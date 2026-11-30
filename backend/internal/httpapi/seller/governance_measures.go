@@ -134,11 +134,6 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	}
 	for _, c := range m.Contents {
 		out.Contents = append(out.Contents, toContentRef(c))
-		if c.FullBody {
-			out.ContentBodies = append(out.ContentBodies, &adminpb.MeasureContentBody{
-				Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String(), Body: c.Snapshot.Body, ImageCount: c.Snapshot.ImageCount,
-			})
-		}
 	}
 	for _, r := range m.Revisions {
 		out.Revisions = append(out.Revisions, toRevision(r))
@@ -386,8 +381,7 @@ func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs [
 		if !sn.Exists || sn.StoreID != storeID || sn.Author.Kind != social.ActorStore || sn.Author.ID != storeID {
 			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths)
 		}
-		snap := model.NewContentSnapshot(c.Kind, sn.Body, sn.AuthoredAt, len(sn.MediaRefs), sn.StoreID, sn.PostID, sn.ThreadID)
-		out = append(out, model.TakedownContent{ContentRef: c, Snapshot: &snap})
+		out = append(out, model.TakedownContent{ContentRef: c})
 	}
 	return out, nil
 }

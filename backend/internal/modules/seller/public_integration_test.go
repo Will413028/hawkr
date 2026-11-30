@@ -11,6 +11,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func (f *fixture) reconcile(t *testing.T) int {
@@ -216,7 +217,7 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	}
 	_, err := f.module.CloseCurrent(ctx, closer)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {
@@ -330,7 +331,7 @@ func TestStoreCardHasNoNameAfterThePIIPurge(t *testing.T) {
 	if got := f.card(t, s.StoreID); got.Name == nil {
 		t.Fatalf("清除之前應該有店名：%+v", got)
 	}
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
