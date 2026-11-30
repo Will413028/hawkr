@@ -104,6 +104,9 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
+		migrate.Module{Name: "review", Dir: review.Migrations()},
+		migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {

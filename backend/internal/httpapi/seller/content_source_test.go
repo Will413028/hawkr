@@ -76,10 +76,8 @@ func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
 	if e.Body != "short" || e.ImageCount != 1 {
 		t.Fatalf("mapped evidence=%+v", e)
 	}
-	for _, c := range calls {
-		if c.excerpts != 1 || c.snapshots != 0 {
-			t.Fatalf("list methods: %+v", c)
-		}
+	if calls[0].excerpts != 1 || calls[1].excerpts != 0 || calls[2].excerpts != 0 || calls[3].excerpts != 0 {
+		t.Fatalf("list methods: %+v", calls)
 	}
 	for _, c := range calls {
 		*c = evidenceCalls{}
@@ -87,9 +85,37 @@ func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
 	if _, err = src.MeasureEvidence(context.Background(), []model.Measure{m}, true); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range calls {
-		if c.snapshots != 1 || c.excerpts != 0 {
-			t.Fatalf("detail methods: %+v", c)
-		}
+	if calls[0].snapshots != 1 || calls[1].snapshots != 0 || calls[2].snapshots != 0 || calls[3].snapshots != 0 {
+		t.Fatalf("detail methods: %+v", calls)
+	}
+}
+
+func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
+	id := uuid.NewV7()
+	calls := []*evidenceCalls{{}, {}, {}, {}}
+	src := NewContentSource(socialSourceFake{c: calls[0]}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, casesSourceFake{calls[3]})
+	for _, tc := range []struct {
+		name string
+		kind model.ContentKind
+		want int
+	}{{name: "social", kind: model.ContentPost, want: 0}, {name: "im", kind: model.ContentKind(contentkind.ChatMessage), want: 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, c := range calls {
+				*c = evidenceCalls{}
+			}
+			m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: tc.kind, ID: id}}}}
+			if _, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, false); err != nil {
+				t.Fatal(err)
+			}
+			for i, c := range calls {
+				want := 0
+				if i == tc.want {
+					want = 1
+				}
+				if c.excerpts != want || c.snapshots != 0 {
+					t.Fatalf("owner %d calls = %+v, want excerpts %d", i, c, want)
+				}
+			}
+		})
 	}
 }

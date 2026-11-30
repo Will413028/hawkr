@@ -587,12 +587,12 @@ func TestCaseSnapshotReferencedByMeasureSurvivesCasePurge(t *testing.T) {
 	ctx := context.Background()
 	w := f.world(t)
 	caseWithMeasure := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
+	unreferenced := f.openCase(t, commentTarget(f.comment(t, w.post.ID, w.author, "unreferenced")))
 	closed := mustV[CaseDetail](t)(f.decide(t, caseWithMeasure, ActionTakedown, policy.Spam))
 	var snapshotID uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.case_snapshots WHERE case_id = $1", caseWithMeasure.ID).Scan(&snapshotID); err != nil {
 		t.Fatal(err)
 	}
-	unreferenced := f.openCase(t, commentTarget(f.comment(t, w.post.ID, w.author, "unreferenced")))
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: unreferenced.ID, Version: unreferenced.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 	f.advance(retention.Period(retention.Appeal) + time.Hour)
 	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {

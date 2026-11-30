@@ -135,6 +135,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
