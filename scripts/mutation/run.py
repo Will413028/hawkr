@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import base64
 import contextlib
+import contextlib
 import hashlib
 import json
 import os
@@ -33,6 +34,8 @@ FIXED_STACKS = (
 GO_MODULE_PREFIXES = ("go-integration:", "go:")
 
 KILLED = "KILLED"
+PASS = "PASS"
+SKIPPED = "SKIPPED"
 SURVIVED = "SURVIVED"
 TIMEOUT = "TIMEOUT"
 BASELINE_FAILED = "BASELINE-FAILED"
@@ -349,6 +352,31 @@ def atlas_sum(directory: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+@contextlib.contextmanager
+def applied_mutant(m: Mutant, repo: Path):
+    if not inside(repo, repo / m.file):
+        print(f"    檔案在 repo 之外：{m.file}")
+        raise ManifestError(APPLY_FAILED)
+    path = repo / m.file
+    original = path.read_bytes()
+    count = original.decode("utf-8").count(m.old)
+    if count != 1:
+        print(f"    old 出現 {count} 次（必須剛好 1 次）")
+        raise ManifestError(APPLY_FAILED)
+    mutated = original.decode("utf-8").replace(m.old, m.new, 1).encode("utf-8")
+    sum_path = path.parent / "atlas.sum"
+    sum_original = sum_path.read_bytes() if path.suffix == ".sql" and sum_path.is_file() else None
+    try:
+        path.write_bytes(mutated)
+        if sum_original is not None:
+            sum_path.write_text(atlas_sum(path.parent), encoding="utf-8")
+        yield
+    finally:
+        path.write_bytes(original)
+        if sum_original is not None:
+            sum_path.write_bytes(sum_original)
+
+
 def run_mutant(m: Mutant, repo: Path, builder, runner, build_builder=None) -> str:
     if not inside(repo, repo / m.file):
         print(f"    檔案在 repo 之外：{m.file}")
@@ -357,31 +385,18 @@ def run_mutant(m: Mutant, repo: Path, builder, runner, build_builder=None) -> st
     baseline = runner(cmd)
     if baseline != "PASS":
         return BASELINE_FAILED
-    path = repo / m.file
-    original = path.read_bytes()
-    count = original.decode("utf-8").count(m.old)
-    if count != 1:
-        print(f"    old 出現 {count} 次（必須剛好 1 次）")
-        return APPLY_FAILED
-    mutated = original.decode("utf-8").replace(m.old, m.new, 1).encode("utf-8")
-    sum_path = path.parent / "atlas.sum"
-    sum_original = sum_path.read_bytes() if path.suffix == ".sql" and sum_path.is_file() else None
     try:
-        path.write_bytes(mutated)
-        if sum_original is not None:
-            sum_path.write_text(atlas_sum(path.parent), encoding="utf-8")
-        build = build_builder(m.stack, m.test, m.file, repo) if build_builder else None
-        if build is not None:
-            built = runner(build)
-            if built in (TIMEOUT, ERROR):
-                return built
-            if built != "PASS":
-                return BUILD_FAILED
-        outcome = runner(cmd)
-    finally:
-        path.write_bytes(original)
-        if sum_original is not None:
-            sum_path.write_bytes(sum_original)
+        with applied_mutant(m, repo):
+            build = build_builder(m.stack, m.test, m.file, repo) if build_builder else None
+            if build is not None:
+                built = runner(build)
+                if built in (TIMEOUT, ERROR):
+                    return built
+                if built != "PASS":
+                    return BUILD_FAILED
+            outcome = runner(cmd)
+    except ManifestError:
+        return APPLY_FAILED
     if outcome == TIMEOUT:
         return TIMEOUT
     if outcome == BUILD_ERROR:
@@ -405,13 +420,19 @@ def shard(mutants: list[Mutant], spec: str) -> list[Mutant]:
     return mutants[int(k) - 1::int(n)]
 
 
-def summarize(results: list[tuple[Mutant, str]]) -> str:
+def summarize(results: list[tuple[Mutant, str]], compile_mode: bool = False) -> str:
     lines = ["| 結果 | id | 檔案 | 測試 |", "|---|---|---|---|"]
     for m, r in results:
         lines.append(f"| {r} | {m.id} | `{m.file}` | `{m.test}` |")
-    killed = sum(1 for _, r in results if r == KILLED)
     lines.append("")
-    lines.append(f"{killed}/{len(results)} KILLED")
+    if compile_mode:
+        passed = sum(1 for _, r in results if r == PASS)
+        skipped = sum(1 for _, r in results if r == SKIPPED)
+        suffix = f"，略過 {skipped}" if skipped else ""
+        lines.append(f"{passed}/{len(results)} 編譯通過{suffix}")
+    else:
+        killed = sum(1 for _, r in results if r == KILLED)
+        lines.append(f"{killed}/{len(results)} KILLED")
     return "\n".join(lines)
 
 
@@ -432,6 +453,37 @@ def execute(mutants: list[Mutant], repo: Path = REPO, builder=build_command, run
     return 0 if results and all(r == KILLED for _, r in results) else 1
 
 
+def compile_mutant(m: Mutant, repo: Path, runner, build_builder=build_check_command) -> str:
+    build = build_builder(m.stack, m.test, m.file, repo)
+    if build is None:
+        return SKIPPED
+    try:
+        with applied_mutant(m, repo):
+            outcome = runner(build)
+    except ManifestError:
+        return APPLY_FAILED
+    if outcome in (TIMEOUT, ERROR):
+        return outcome
+    return PASS if outcome == "PASS" else "BUILD_FAILED"
+
+
+def execute_compile(mutants: list[Mutant], repo: Path = REPO, runner=run_test,
+                    build_builder=build_check_command) -> int:
+    results: list[tuple[Mutant, str]] = []
+    for m in mutants:
+        print(f"== {m.id} [{m.stack}] {m.file}", flush=True)
+        result = compile_mutant(m, repo, runner, build_builder)
+        print(f"{result}: {m.id}  ({m.why})", flush=True)
+        results.append((m, result))
+    summary = summarize(results, compile_mode=True)
+    print("\n" + summary)
+    out = os.environ.get("GITHUB_STEP_SUMMARY")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write(summary + "\n")
+    return 1 if any(r not in (PASS, SKIPPED) for _, r in results) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("manifests", nargs="+")
@@ -439,6 +491,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stack-counts", action="store_true", help="印出每個 stack 的 mutant 數（JSON 物件）")
     ap.add_argument("--shard", help="只跑第 k 份（k/n，依清單順序輪流分配）")
     ap.add_argument("--validate", action="store_true", help="只檢查格式、old 恰好一次與測試路徑，不執行")
+    ap.add_argument("--compile", action="store_true", help="逐一套用 mutant 並只執行建置檢查")
     args = ap.parse_args(argv)
     try:
         if args.stack_counts:
@@ -465,6 +518,22 @@ def main(argv: list[str] | None = None) -> int:
         if not mutants:
             print("沒有符合的 mutant", file=sys.stderr)
             return 1
+        if args.compile:
+            bad = 0
+            for m in mutants:
+                problem = check_mutant(m, REPO)
+                if problem is not None:
+                    print(f"FAIL: {m.id}  {problem}")
+                    bad += 1
+                if m.stack in EXPECTED_SHAPE:
+                    try:
+                        build_command(m.stack, m.test, REPO)
+                    except ManifestError as e:
+                        print(f"FAIL: {m.id}  {e}")
+                        bad += 1
+            if bad:
+                return 1
+            return execute_compile(mutants)
         return execute(mutants)
     except ManifestError as e:
         print(f"清單錯誤：{e}", file=sys.stderr)

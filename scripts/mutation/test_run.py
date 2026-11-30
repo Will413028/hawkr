@@ -458,6 +458,41 @@ class BuildCheckOutcomeTest(Base):
         self.assertEqual(self.outcome(run.ERROR), run.ERROR)
         self.assertEqual(self.outcome("FAIL"), run.BUILD_FAILED)
 
+    def test_compile_reports_build_failed_and_restores(self):
+        bb = lambda stack, sel, file, repo: run.Command(["build"], repo, {})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            result = run.execute_compile([self.mutant()], self.repo, lambda cmd: "FAIL", bb)
+        self.assertEqual(result, 1)
+        self.assertIn("BUILD_FAILED: m", out.getvalue())
+        self.assertIn("| BUILD_FAILED | m |", out.getvalue())
+        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
+
+    def test_compile_passes_without_running_tests_and_restores(self):
+        calls = []
+        bb = lambda stack, sel, file, repo: run.Command(["build"], repo, {})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            result = run.execute_compile([self.mutant()], self.repo,
+                                         lambda cmd: calls.append(cmd.argv[0]) or "PASS", bb)
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ["build"])
+        self.assertIn("PASS: m", out.getvalue())
+        self.assertIn("1/1 編譯通過", out.getvalue())
+        self.assertNotIn("KILLED", out.getvalue())
+        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
+
+    def test_compile_skips_stack_without_build_check(self):
+        m = self.mutant(stack="no-build")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            result = run.execute_compile([m], self.repo, lambda cmd: self.fail("runner called"),
+                                         lambda *args: None)
+        self.assertEqual(result, 0)
+        self.assertIn("SKIPPED: m", out.getvalue())
+        self.assertIn("0/1 編譯通過，略過 1", out.getvalue())
+        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
+
 
 class AtlasSumTest(Base):
     def migration_dir(self):
