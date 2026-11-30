@@ -63,3 +63,7 @@
 - **D39 證據版本**：擁有模組快照＝下架當下版本，moderation 案件快照保留為被檢舉版本，兩者並存（建議）；替代：擁有模組快照改存檢舉當下版本（擁有模組讀不到已清除內容，不可行）、或下架時要求版本未變否則失敗（檢舉後被編輯就無法下架，違反目的）。
 - **D40 im、review 是否納入**：D37 寫「一律由擁有模組」，計畫範圍只點名 social。`measure_contents` 要退掉 `snapshot_*`，CHAT_MESSAGE（im）與 REVIEW_REPLY（review）也必須改由擁有模組凍結，否則留兩條路徑。建議：一併納入 B4-5f（訂閱者已存在，加寫快照表）；擋住 B4-5f 的 seller 欄位退場。
 - **D41 理由表範圍**：建議 `StoreRetention`（詐欺犯罪危害防制條例 §37 I）與 `AuthorityHold`（來函預設）也成為理由表的列，arch 守門照字面成立；替代：只換三處，守門只掃快照相關常數。
+
+## 拍板結果（2026-11-30 Will）
+
+D39 改為單一來源：快照只在擁有模組存一份，檢舉當下或措施當下凍結並保全，案件與措施只存參照，moderation `case_snapshots` 與 seller `snapshot_*` 都退場（取代 §① 的並存建議）。D40、D41 照建議。商品不能被檢舉（`rg -n "PRODUCT" internal/modules/moderation/db/schema.sql` 無結果），catalog 不加檢舉當下入口。步驟拆成 B4-5f1、B4-5f2，見計畫。
