@@ -90,8 +90,8 @@ func TestEveryPublicQueryCarriesThePublicPredicate(t *testing.T) {
 
 var nonPublicReads = map[string]bool{
 	"InsertReview": true, "ListMyReviews": true, "ReplyToReview": true, "GetReviewForDiagnosis": true, "GetReviewStore": true, "LockReview": true,
-	"LockReviewsForTakedown": true,
-	"InsertReviewImage":      true, "ListReviewImages": true,
+	"LockReviewsForTakedown": true, "ReplyForEvidence": true,
+	"InsertReviewImage": true, "ListReviewImages": true,
 	"LockBuyerReviewBatch": true, "DeleteReviewsByID": true, "ListInactiveBuyersWithReviews": true, "GetReviewByID": true, "IsReviewPublic": true,
 	"RequestRatingReconcileBatch": true,
 }

@@ -297,3 +297,26 @@ CREATE TABLE social.post_shares (
     CONSTRAINT post_shares_buyer_check CHECK (buyer_id > 0)
 );
 CREATE INDEX post_shares_buyer ON social.post_shares (buyer_id, post_id);
+
+CREATE TABLE social.evidence_snapshots (
+    id           UUID        PRIMARY KEY,
+    source       TEXT        NOT NULL,
+    source_id    UUID        NOT NULL,
+    content_kind TEXT        NOT NULL,
+    content_id   UUID        NOT NULL,
+    store_id     BIGINT      NOT NULL,
+    author_kind  TEXT        NOT NULL,
+    author_id    BIGINT      NOT NULL,
+    captured_at  TIMESTAMPTZ NOT NULL,
+    content      JSONB       NOT NULL,
+    retain_until TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL,
+    CONSTRAINT evidence_snapshots_source_check CHECK (source IN ('MEASURE', 'REPORT')),
+    CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY')),
+    CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE') AND author_id > 0),
+    CONSTRAINT evidence_snapshots_store_check CHECK (store_id > 0),
+    CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
+    UNIQUE (source, source_id, content_kind, content_id)
+);
+CREATE INDEX evidence_snapshots_retain_idx ON social.evidence_snapshots (retain_until, id) WHERE retain_until IS NOT NULL;
+CREATE INDEX evidence_snapshots_author ON social.evidence_snapshots (author_kind, author_id);

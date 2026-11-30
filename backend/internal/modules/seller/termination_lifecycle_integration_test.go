@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -127,10 +128,6 @@ func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *te
 	}
 }
 
-// 保留期依關閉原因：賣家自己關店，關店後 StoreRetention 前一秒、剛好都不清，晚 1µs 清；因終止而關閉的，店家在終止生效時關閉，關店後的保留期與終止的申覆期限
-// （生效後 184 天）同一刻到期，過了才清；訂單拖過申覆期限才關店的，關閉滿保留期才清；關店之後才生效的另一筆終止把保留期延到它自己的申覆期限
-// （greatest 的第二項），已撤銷的不延長。
-// mutation：TERMINATION 也只用關店後的保留期 → 最後一條失敗；拿掉 greatest 的第二項 → 最後一條失敗；保留期用 30 天 → 各條的「剛好」與「前一秒」失敗。
 func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -144,15 +141,15 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	closedAt := f.now
 	_, err := f.module.CloseCurrent(ctx, ownerAccount)
 	must(t, err)
-	f.now = closedAt.Add(StoreRetention - time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - time.Second)
 	if purge() != 0 || f.purged(t, owner.StoreID) {
 		t.Fatal("保留期前一秒不清")
 	}
-	f.now = closedAt.Add(StoreRetention)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure))
 	if purge() != 0 || f.purged(t, owner.StoreID) {
 		t.Fatal("剛好保留期不清")
 	}
-	f.now = closedAt.Add(StoreRetention + time.Microsecond)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Microsecond)
 	if purge() != 1 || !f.purged(t, owner.StoreID) {
 		t.Fatal("保留期＋1µs 要清")
 	}
@@ -185,11 +182,11 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	}
 	_ = account3
 	closedLate := f.now
-	f.now = closedLate.Add(StoreRetention)
+	f.now = closedLate.Add(retention.Period(retention.StoreClosure))
 	if purge() != 0 {
 		t.Fatal("申覆期限之後才關店：關閉剛好保留期不清")
 	}
-	f.now = closedLate.Add(StoreRetention + time.Microsecond)
+	f.now = closedLate.Add(retention.Period(retention.StoreClosure) + time.Microsecond)
 	if purge() != 1 || !f.purged(t, s3.StoreID) {
 		t.Fatal("關閉滿保留期要清")
 	}
@@ -198,7 +195,7 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	f.now = m4.StartsAt.Add(10 * 24 * time.Hour)
 	extra := f.terminate(t, s4.StoreID, GroundFraud)
 	extraDeadline := extra.StartsAt.Add(4416 * time.Hour)
-	f.now = m4.StartsAt.Add(StoreRetention + time.Second)
+	f.now = m4.StartsAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if !f.now.Before(extraDeadline) {
 		t.Fatalf("前提：關店後的保留期先到期（%v），另一筆終止的申覆期限（%v）還沒到", f.now, extraDeadline)
 	}
@@ -231,7 +228,7 @@ func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 	f.effect(t, m)
 	f.now = f.now.Add(24 * time.Hour)
 	f.appeal(t, accountID, f.measureOf(t, m.ID), "異議")
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 0 || f.purged(t, old.StoreID) || len(retired.all()) != 0 {
@@ -939,7 +936,7 @@ func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	f.revoke(t, res.Measure)
 	f.now = f.now.Add(24 * time.Hour)
 	f.appeal(t, accountA, f.measureOf(t, source.ID), "異議")
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if !f.purged(t, sB.StoreID) || f.purged(t, sA.StoreID) || n != 1 {

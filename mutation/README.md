@@ -60,6 +60,8 @@ mutant 的目標是 `*.sql` 檔，且同目錄有 `atlas.sum` 時，套用後 ru
 
 每個選取的 mutant 都 `KILLED` 才算通過；摘要也寫進 job summary。
 
+`--compile` 在 repo 複本裡逐一套用 mutant 並只編譯，用來在推之前找出編譯不過的 mutant。
+
 ## 新增一份清單
 
 1. 找出要驗的行為與鎖住它的測試名稱；`old` 取最小但唯一的片段。

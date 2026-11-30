@@ -22,7 +22,7 @@ func (s *Server) AdminURL() string { return s.adminURL }
 type RunFunc = runFunc
 
 // StartWith 以替身起 container。
-func StartWith(ctx context.Context, run RunFunc) (*Server, error) { return start(ctx, run) }
+func StartWith(ctx context.Context, run RunFunc) (*Server, error) { return start(ctx, run, "") }
 
 // RealRun 是真的 tcpostgres.Run。
 func RealRun(ctx context.Context, img string, opts ...testcontainers.ContainerCustomizer) (*tcpostgres.PostgresContainer, error) {

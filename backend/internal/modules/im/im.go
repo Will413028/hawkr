@@ -16,16 +16,26 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/read"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/write"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
+
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
@@ -93,6 +103,12 @@ type (
 	Hide                = model.Hide
 	// TakedownContentError 是內容下架的對象不成立；OnMeasureCreated 回這個錯誤讓措施回滾。
 	TakedownContentError = write.TakedownContentError
+	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
+	EvidenceContent      = evidence.Content
+	EvidenceImage        = evidence.Image
+	EvidenceRef          = evidence.Ref
+	EvidenceFreezeInput  = evidence.FreezeInput
 	MessageSent          = model.MessageSent
 	MessageHidden        = model.MessageHidden
 	MessageRestored      = model.MessageRestored
@@ -109,8 +125,10 @@ type (
 )
 
 const (
-	PartyBuyer = model.PartyBuyer
-	PartyStore = model.PartyStore
+	EvidenceSourceMeasure = evidence.SourceMeasure
+	EvidenceSourceReport  = evidence.SourceReport
+	PartyBuyer            = model.PartyBuyer
+	PartyStore            = model.PartyStore
 
 	TypeText  = model.TypeText
 	TypeImage = model.TypeImage
@@ -153,6 +171,7 @@ type Module struct {
 	write     *write.Service
 	read      *read.Service
 	purge     *purge.Service
+	evidence  *evidence.Service
 	hub       *live.Hub
 	listenCfg *pgx.ConnConfig
 	pool      *db.DB
@@ -177,14 +196,16 @@ func New(d Deps) *Module {
 	if lc.Logger == nil {
 		lc.Logger = d.Logger
 	}
+	ev := evidence.New(d.DB, d.Media, d.Now, d.NewID)
 	return &Module{
-		hub: live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), listenCfg: d.ListenConnConfig, pool: d.DB,
+		evidence: ev,
+		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), listenCfg: d.ListenConnConfig, pool: d.DB,
 		write: write.New(write.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 		read:  rd,
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
 	}
 }
 
@@ -287,6 +308,9 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 // OnStoreRetired 是店家退場時同 transaction 的訂閱者：排 im.erase_party job（店家退場的事實在 seller，以 LockNotRetired 與 pub_retired_stores() 為準）。
 // 只抹店家身分寄出的訊息；同一個帳號的買家身分由 OnBuyerDeleted 負責。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	if err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {
+		return err
+	}
 	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID)
 }
 
@@ -301,22 +325,67 @@ func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.S
 // AddWorkers 登記 River worker（抹除與其保底掃描、存活標記清理）。由 cmd/hawkr 接上。
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)
+	evidence.AddWorkers(workers, m.evidence)
 	live.AddWorkers(workers, live.DBStreams{DB: m.pool})
 }
 
 // PeriodicJobs 回傳保底掃描的排程（抹除、存活標記清理）。
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return slices.Concat(purge.PeriodicJobs(), live.PeriodicJobs())
+	return slices.Concat(purge.PeriodicJobs(), live.PeriodicJobs(), evidence.PeriodicJobs())
 }
 
 // OnMeasureCreated 是 seller 建立內容下架措施時同 transaction 的訂閱者（單體規則 4 的原子狀態變更）：只處理店家寄出的聊天訊息（Contents 裡種類是 CHAT_MESSAGE 的對象），
 // 鎖住列並核對歸屬、發可見度改變的 NOTIFY，不存複本（讀取述詞 join seller.pub_content_takedowns()，A6-D21）；對象不是措施的店家寄的訊息時回 *TakedownContentError 讓措施回滾。
 // 鎖的順序 seller → im（moderation 的 Decide 先建立措施、後寫案件列）。
 func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	return m.write.TakedownCreated(ctx, e)
+	if err := m.write.TakedownCreated(ctx, e); err != nil {
+		return err
+	}
+	var refs []evidence.Ref
+	for _, c := range e.Contents {
+		if c.Kind != contentkind.ChatMessage {
+			continue
+		}
+		if _, referenced := e.CaseSnapshots[c]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 }
+
+func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	return m.evidence.Freeze(ctx, in)
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, source, sourceIDs)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
 // OnMeasureRevoked 是 seller 撤銷措施時同 transaction 的訂閱者：鎖住列並發 NOTIFY，內容立即回到可見（另一個生效中的措施仍下架它時，讀取述詞照樣遮住）。
 func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	return m.write.TakedownRevoked(ctx, e)
+	if err := m.write.TakedownRevoked(ctx, e); err != nil {
+		return err
+	}
+	if !hasChatTakedownContent(e.Contents) {
+		return nil
+	}
+	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
+}
+
+func hasChatTakedownContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == contentkind.ChatMessage {
+			return true
+		}
+	}
+	return false
 }

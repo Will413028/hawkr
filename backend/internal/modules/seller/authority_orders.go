@@ -96,8 +96,6 @@ const (
 	AuthorityBlockCompleted         = model.AuthorityBlockCompleted
 	AuthorityBlockNoticeNotWithheld = model.AuthorityBlockNoticeNotWithheld
 
-	// AuthorityHold 是來函保存期限的預設長度：收文後 184 天。
-	AuthorityHold = model.AuthorityHold
 	// MaxSourceAuthorityOrders 是一個認定最多引用的來函數。
 	MaxSourceAuthorityOrders = model.MaxSourceAuthorityOrders
 	// MaxAuthorityTargets 與 MaxAuthorityTargetProducts 是一份來函最多指名的對象數與每個對象最多的商品數。

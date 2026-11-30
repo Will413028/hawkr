@@ -15,6 +15,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -229,7 +230,7 @@ func TestAuthorityHoldStopsThePurgeOnlyForTheNamedStoreOrAccount(t *testing.T) {
 	old.ReceivedAt = f.now.Add(-200 * 24 * time.Hour)
 	f.createOrder(t, old)
 
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 3 || f.purged(t, wholeStore.StoreID) || f.purged(t, firstStint.StoreID) ||
@@ -296,7 +297,7 @@ func TestPurgeStageTwoRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testi
 	if !f.retired(t, s.StoreID) {
 		t.Fatal("要先退場")
 	}
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	writer, err := f.db.Pool().Begin(ctx)
 	must(t, err)
@@ -327,7 +328,7 @@ func TestPurgeStageTwoRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.
 		t.Fatal("要先退場")
 	}
 	m := f.terminate(t, s.StoreID, GroundOtherSerious)
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	writer, err := f.db.Pool().Begin(ctx)
 	must(t, err)
@@ -369,7 +370,7 @@ func TestAuthorityOrderRegisteredAfterThePurgeShowsAlreadyPurged(t *testing.T) {
 	if !f.retired(t, s.StoreID) {
 		t.Fatal("關店 30 天後要已退場")
 	}
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	mac := sealtest.MAC(t)
 	registrar := f.newModuleClock(t, f.jobs, mac, func() time.Time { return f.now.Add(-time.Hour) })
 	h := f.holdPurgeStageTwoAfterCandidates(t)
@@ -925,7 +926,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 		}
 		f.holdOrderAt(t, sc.account, storeID, sc.receivedOffset)
 	}
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}

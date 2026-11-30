@@ -1,4 +1,4 @@
-h1:B7m329qwA9lFFAyoswx8nw1KvZXLhhNTha3a8+EZqvI=
+h1:Oyjn9Oem5z2GJB9qru4UK3hc0BW2VuKXbLFTM+wyxis=
 20261023070203_social_baseline.sql h1:fwvs6Jd4QmmSNtRjf1zcGlo2wDCgjQFjWjn85Fkv1BM=
 20261023070227_social_objects.sql h1:EnZ1CHva5C6YdyVV2Y16R1M1CEO6BTey1/cOZoTnMbo=
 20261029121848_social_content_takedowns.sql h1:ZAC3feHzIJIj7VmAOpEwpGLc/FALoYW6sc03tBWRdrw=
@@ -14,3 +14,4 @@ h1:B7m329qwA9lFFAyoswx8nw1KvZXLhhNTha3a8+EZqvI=
 20261119124308_social_content_takedowns_one_per_content.sql h1:weOlHp7IE3vJqaMresG9fYuMiwl+JjiuA+R5+iCyjLE=
 20261123042230_social_media_port.sql h1:Sv9V6++LfZqbvnS8Ug8jAhc0+I6s4QFQRjDi8XRru4k=
 20261127135617_post_product_uuid.sql h1:ASDvZYbnoNSwUps3wCB4gxjn7rbYdlvFSYz+cdYcxgU=
+20261130023236_social_evidence_snapshots.sql h1:eGEn92AnX3heGMZJVsuYIqX9NIDh9cIVOFi0AQN1xyo=

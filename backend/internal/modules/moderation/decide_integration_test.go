@@ -35,8 +35,12 @@ func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
 
 func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Category) (CaseDetail, error) {
 	t.Helper()
+	severity := ""
+	if action == ActionTakedown {
+		severity = string(seller.SeverityValues()[0])
+	}
 	return f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範",
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: severity,
 	})
 }
 
@@ -247,7 +251,6 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.MisleadingInfo, Severity: seller.Severity(seller.SeverityValues()[0])}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
 			ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: w.post.ID},
-			Snapshot:   &seller.ContentSnapshot{Body: "後台先下架的本文", AuthoredAt: f.clock(), Link: seller.ContentLink{PostID: w.post.ID}},
 		}}},
 	}))
 	in := DecideInput{
@@ -298,12 +301,11 @@ DELETE FROM social.posts WHERE id = $1`, w.post.ID)
 	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND snapshot_state = 'CAPTURED' AND link_post_id = $1", w.post.ID); n != 1 {
-		t.Fatalf("貼文已清除時措施仍帶案件快照（連結是貼文）：%d", n)
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND case_snapshot_id IS NOT NULL", w.post.ID); n != 1 {
+		t.Fatalf("貼文已清除時措施仍帶案件快照參照：%d", n)
 	}
 }
 
-// 決議下架時措施存的是案件最近一份凍結的內容（檢舉當下的版本），不是決議當下社群的現況，也不是最早那份；存入發文時間、圖片張數與貼文連結。
 // mutation：LatestSnapshotContent 改成 ORDER BY captured_at ASC → 存到第一版本文；改成讀 social 現況 → 存到「決議前再改的本文」。
 func TestTakedownStoresTheLatestCaseSnapshot(t *testing.T) {
 	t.Parallel()
@@ -327,14 +329,11 @@ func TestTakedownStoresTheLatestCaseSnapshot(t *testing.T) {
 	if d.Case.MeasureID == nil {
 		t.Fatalf("%+v", d)
 	}
-	var body string
-	var images int
-	var post uuid.UUID
-	var authored time.Time
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT snapshot_body, snapshot_image_count, link_post_id, snapshot_authored_at FROM seller.measure_contents WHERE measure_id = $1", *d.Case.MeasureID).Scan(&body, &images, &post, &authored))
-	if body != "第二版本文" || post != w.post.ID || images != 1 || authored.IsZero() {
-		t.Fatalf("措施的快照 body=%q images=%d post=%s authored=%s", body, images, post, authored)
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents c JOIN moderation.case_snapshots s ON s.id = c.case_snapshot_id WHERE c.measure_id = $1 AND s.content LIKE '%第二版本文%'", *d.Case.MeasureID); n != 1 {
+		t.Fatalf("措施要參照案件最近一份快照（第二版本文）：%d", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1", *d.Case.MeasureID); n != 0 {
+		t.Fatalf("帶案件快照參照的對象，擁有模組不在措施當下另凍結：%d", n)
 	}
 }
 
@@ -406,5 +405,31 @@ func TestTakedownWithoutSnapshotWhileContentExistsSaysSo(t *testing.T) {
 	})
 	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), text.DecideTakedownSnapshotMissing().Text) {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestCaseSnapshotExcerptsTruncatesBody(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	body := "abcdefgh"
+	f.exec(t, "UPDATE social.posts SET body=$1 WHERE id=$2", body, w.post.ID)
+	reporter, _ := f.newBuyer(t)
+	result := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo)
+	var snapshotID uuid.UUID
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM moderation.case_snapshots WHERE case_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1", result.Case.ID).Scan(&snapshotID); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := f.module.CaseSnapshotExcerpts(context.Background(), []uuid.UUID{snapshotID}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Body != "abc" {
+		t.Fatalf("snapshot excerpts=%+v", rows)
+	}
+	f.exec(t, "UPDATE moderation.case_snapshots SET content = (content::jsonb #- '{social,authored_at}')::text WHERE id=$1", snapshotID)
+	rows, err = f.module.CaseSnapshotExcerpts(context.Background(), []uuid.UUID{snapshotID}, 3)
+	if err != nil || len(rows) != 1 || !rows[0].AuthoredAt.IsZero() {
+		t.Fatalf("snapshot without authored_at: rows=%+v err=%v", rows, err)
 	}
 }

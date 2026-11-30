@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -204,13 +205,16 @@ func (s *Service) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevo
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: MeasureRevoked requires the seller transaction")
 	}
+	if !hasProductTakedown(event.Contents) {
+		return nil
+	}
 	q := s.q(ctx)
 	rows, err := q.ListEvidenceSnapshotsForSource(ctx, store.ListEvidenceSnapshotsForSourceParams{Source: sourceMeasure, SourceID: event.MeasureID})
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		retainUntil := event.OccurredAt.UTC().Add(seller.ContentSnapshotRetention)
+		retainUntil, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: event.OccurredAt})
 		ids, err := secureImageIDs(row.Content)
 		if err != nil {
 			return err
@@ -226,6 +230,48 @@ func (s *Service) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevo
 			}
 		}
 		if err := q.UpdateEvidenceSnapshotRetention(ctx, store.UpdateEvidenceSnapshotRetentionParams{ID: row.ID, RetainUntil: &retainUntil}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasProductTakedown(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == contentkind.Product {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) StoreRetired(ctx context.Context, storeID int64, at time.Time) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("catalog: evidence retention requires the caller's transaction")
+	}
+	q := s.q(ctx)
+	rows, err := q.LockHeldEvidenceSnapshotsOfStore(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	closure, _ := retention.Until(retention.Applicable{Reason: retention.StoreClosure, From: at})
+	for _, row := range rows {
+		retainUntil := retention.Later(row.RetainUntil, &closure)
+		ids, err := secureImageIDs(row.Content)
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if err := s.media.ReleaseHold(ctx, holdSource, row.ID); err != nil {
+				return err
+			}
+			if retainUntil.After(s.now()) {
+				if err := s.media.Hold(ctx, ids, holdSource, row.ID, *retainUntil); err != nil {
+					return err
+				}
+			}
+		}
+		if err := q.UpdateEvidenceSnapshotRetention(ctx, store.UpdateEvidenceSnapshotRetentionParams{ID: row.ID, RetainUntil: retainUntil}); err != nil {
 			return err
 		}
 	}

@@ -81,7 +81,8 @@ type (
 	// Reversal 是案件上 HIDE 決定的撤銷紀錄。
 	Reversal = model.Reversal
 	// Snapshot 是案件凍結的內容快照（依對象種類的 tagged union：Social、Buyer、Review、Chat 恰好一個有值）。
-	Snapshot = snapshot.Content
+	Snapshot         = snapshot.Content
+	CaseSnapshotView = view.SnapshotView
 	// SocialSnapshot 是貼文、留言與討論區留言的快照。
 	SocialSnapshot = snapshot.Social
 	// BuyerSnapshot 是被檢舉買家的公開檔案快照。
@@ -138,8 +139,6 @@ const (
 	ChatContextWindow = model.ChatContextWindow
 	// DailyReportLimit 是每位檢舉人每個台北日最多新增的檢舉數。
 	DailyReportLimit = model.DailyReportLimit
-	// SnapshotRetention 是結案後保留內容快照的期間。
-	SnapshotRetention = model.SnapshotRetention
 	// SourceRefPrefix 是寫進各處分紀錄的來源參照的前綴，後面接案件 ID。
 	SourceRefPrefix = handle.SourceRefPrefix
 )
@@ -180,7 +179,7 @@ func New(d Deps) *Module {
 	if d.DB == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.Media == nil || d.NewID == nil || d.Now == nil {
 		panic("moderation: missing dependency")
 	}
-	ret := NewRetention(RetentionDeps{DB: d.DB, Buyer: d.Buyer, Media: d.Media, Now: d.Now, Logger: d.Logger})
+	ret := NewRetention(RetentionDeps{DB: d.DB, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Media: d.Media, NewID: d.NewID, Now: d.Now}),
@@ -190,10 +189,10 @@ func New(d Deps) *Module {
 	}
 }
 
-// RetentionDeps 是只做保留期與檢舉人資料清除的依賴（不需要 social、seller、accountsuspension）。
 type RetentionDeps struct {
 	DB     *db.DB
 	Buyer  *buyer.Module
+	Seller *seller.Module
 	Media  RetentionMedia
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -208,13 +207,12 @@ type Retention struct{ svc *retention.Service }
 
 // NewRetention 建立 Retention。
 func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Buyer == nil || d.Media == nil || d.Now == nil {
+	if d.DB == nil || d.Buyer == nil || d.Seller == nil || d.Media == nil || d.Now == nil {
 		panic("moderation: missing retention dependency")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Buyer: d.Buyer, Media: d.Media, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Now: d.Now, Logger: d.Logger})}
 }
 
-// PurgeSnapshots 刪除結案超過 SnapshotRetention 的案件的內容快照並清掉檢舉說明，回傳刪除的快照數。它是 moderation.purge_snapshots job 的內容，給 worker 與測試呼叫；冪等。
 func (r *Retention) PurgeSnapshots(ctx context.Context) (int64, error) {
 	return r.svc.PurgeSnapshots(ctx)
 }
@@ -291,6 +289,14 @@ func (m *Module) Case(ctx context.Context, id uuid.UUID) (CaseDetail, error) {
 }
 
 // CaseWithSnapshot 同一個唯讀快照裡讀案件（含檢舉）與最近一份凍結的內容快照（沒有回 nil）；後台 `GetCase` 用，兩者不會來自不同時間點。案件不存在回 NotFound。
+func (m *Module) CaseSnapshotViews(ctx context.Context, ids []uuid.UUID) ([]CaseSnapshotView, error) {
+	return m.view.SnapshotViews(ctx, ids)
+}
+
+func (m *Module) CaseSnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]CaseSnapshotView, error) {
+	return m.view.SnapshotExcerpts(ctx, ids, excerptRunes)
+}
+
 func (m *Module) CaseWithSnapshot(ctx context.Context, id uuid.UUID) (CaseDetail, *Snapshot, error) {
 	return m.view.CaseWithSnapshot(ctx, id)
 }

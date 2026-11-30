@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 // Identity 是撤銷終止合作需要的 identity API：恢復營業會授予 SELLER，所以要先依 account_id 升序鎖帳號列（鎖順序：帳號列先於店家列）。
@@ -133,7 +134,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Se
 		at := index[f.MeasureID]
 		out[at].Findings = append(out[at].Findings, violations[i])
 	}
-	if err := loadContents(ctx, q, out, index, level == detailAdmin); err != nil {
+	if err := loadContents(ctx, q, out, index); err != nil {
 		return nil, err
 	}
 	requests, err := q.RequestsByMeasures(ctx, ids)
@@ -189,12 +190,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Se
 	return out, nil
 }
 
-type contentKey struct {
-	measureID uuid.UUID
-	ref       model.ContentRef
-}
-
-func loadContents(ctx context.Context, q *store.Queries, measures []model.Measure, index map[uuid.UUID]int, fullBody bool) error {
+func loadContents(ctx context.Context, q *store.Queries, measures []model.Measure, index map[uuid.UUID]int) error {
 	var ids []uuid.UUID
 	for _, m := range measures {
 		if m.Kind == model.MeasureContentTakedown {
@@ -204,34 +200,15 @@ func loadContents(ctx context.Context, q *store.Queries, measures []model.Measur
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := q.MeasureContents(ctx, store.MeasureContentsParams{MeasureIds: ids, ExcerptRunes: model.ExcerptRunes})
+	rows, err := q.MeasureContents(ctx, ids)
 	if err != nil {
 		return err
 	}
-	at := make(map[contentKey]*model.MeasureContent, len(rows))
 	for _, r := range rows {
 		i := index[r.MeasureID]
-		measures[i].Contents = append(measures[i].Contents, contentOf(r))
-	}
-	if !fullBody {
-		return nil
-	}
-	for i := range measures {
-		for j := range measures[i].Contents {
-			c := &measures[i].Contents[j]
-			at[contentKey{measures[i].ID, c.ContentRef}] = c
-		}
-	}
-	bodies, err := q.MeasureContentBodies(ctx, ids)
-	if err != nil {
-		return err
-	}
-	for _, b := range bodies {
-		c := at[contentKey{b.MeasureID, model.ContentRef{Kind: model.ContentKind(b.ContentKind), ID: b.ContentID}}]
-		if c == nil || c.Snapshot == nil {
-			return fmt.Errorf("seller：措施 %s 的內容 %s 有全文卻沒有對應的快照列", b.MeasureID, b.ContentID)
-		}
-		c.Snapshot.Body, c.FullBody = b.Body, true
+		measures[i].Contents = append(measures[i].Contents, model.MeasureContent{
+			ContentRef: model.ContentRef{Kind: model.ContentKind(r.ContentKind), ID: r.ContentID}, CaseSnapshotID: r.CaseSnapshotID,
+		})
 	}
 	return nil
 }
@@ -455,22 +432,36 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []model.Measu
 	return nil
 }
 
-func contentOf(r store.MeasureContentsRow) model.MeasureContent {
-	c := model.MeasureContent{ContentRef: model.ContentRef{Kind: model.ContentKind(r.ContentKind), ID: r.ContentID}, State: model.SnapshotState(r.SnapshotState)}
-	if c.State != model.SnapshotCaptured {
-		return c
+func (s *Service) CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*time.Time, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]*time.Time{}, nil
 	}
-	c.Excerpt = model.ExcerptOf(r.SnapshotExcerpt, r.SnapshotTruncated)
-	sn := &model.ContentSnapshot{AuthoredAt: *r.SnapshotAuthoredAt, ImageCount: *r.SnapshotImageCount}
-	if r.LinkPostID != nil {
-		sn.Link.PostID = *r.LinkPostID
+	rows, err := store.New(s.d.DB.Conn(ctx)).CaseSnapshotRetention(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("seller：讀取案件快照保留期限：%w", err)
 	}
-	if r.LinkStoreID != nil {
-		sn.Link.StoreID = *r.LinkStoreID
+	holds := make(map[uuid.UUID]*time.Time, len(rows))
+	indefinite := make(map[uuid.UUID]bool, len(rows))
+	for _, row := range rows {
+		if row.CaseSnapshotID == nil {
+			continue
+		}
+		id := *row.CaseSnapshotID
+		var until *time.Time
+		switch {
+		case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced && row.RetiredAt == nil:
+			indefinite[id] = true
+		case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced:
+			t := row.RetiredAt.Add(platformretention.Period(platformretention.StoreClosure))
+			until = &t
+		case row.RevokedAt != nil:
+			t := row.RevokedAt.Add(platformretention.Period(platformretention.Appeal))
+			until = &t
+		}
+		holds[id] = platformretention.Later(holds[id], until)
 	}
-	if r.LinkThreadID != nil {
-		sn.Link.ThreadID = *r.LinkThreadID
+	for id := range indefinite {
+		holds[id] = nil
 	}
-	c.Snapshot = sn
-	return c
+	return holds, nil
 }

@@ -81,13 +81,7 @@ func (d takedowns) input(t *testing.T, storeID int64, refs []seller.ContentRef) 
 	t.Helper()
 	contents := make([]seller.TakedownContent, len(refs))
 	for i, r := range refs {
-		content, err := d.f.module.ContentSnapshot(context.Background(), social.Target{Kind: social.TargetKind(r.Kind), ID: r.ID})
-		must(t, err)
-		if !content.Exists {
-			t.Fatalf("內容 %s %s 不存在", r.Kind, r.ID)
-		}
-		snapshot := seller.NewContentSnapshot(r.Kind, content.Body, content.AuthoredAt, len(content.MediaRefs), content.StoreID, content.PostID, content.ThreadID)
-		contents[i] = seller.TakedownContent{ContentRef: r, Snapshot: &snapshot}
+		contents[i] = seller.TakedownContent{ContentRef: r}
 	}
 	return seller.CreateMeasureInput{
 		AdminID: 9, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試處置",
@@ -247,6 +241,35 @@ func TestTakedownCopyRollsBackWithTheCallersTransaction(t *testing.T) {
 	_ = td
 }
 
+func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	td := f.takedowns(t)
+	storeID, _ := f.exposableStore(t)
+	p := f.publishedPost(t, storeID, "含圖片的貼文", "organic")
+	assetID := f.postAsset(t, p.ID)
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.media.MarkDeleted(ctx, []uuid.UUID{assetID})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.media.ApplyDeletions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.media.DeleteAssets(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.sellerMod.CreateMeasure(ctx, td.input(t, storeID, []seller.ContentRef{ref(seller.ContentPost, p.ID)}))
+	var unavailable *social.EvidenceImageUnavailableError
+	if !errors.As(err, &unavailable) || unavailable.ContentID != p.ID {
+		t.Fatalf("create measure error = %v, want EvidenceImageUnavailableError for %s", err, p.ID)
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM seller.measures"); n != 0 {
+		t.Fatalf("failed takedown persisted %d measures", n)
+	}
+}
+
 // 其他種類的措施事件（Contents 為空）不碰複本。
 func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	t.Parallel()
@@ -346,7 +369,7 @@ l AS (DELETE FROM social.comments WHERE post_id = $1)
 DELETE FROM social.posts WHERE id = $1`, purged.ID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 			Contents: []seller.ContentRef{ref(seller.ContentPost, purged.ID), ref(seller.ContentComment, uuid.NewV7()), ref(seller.ContentForumEntry, uuid.NewV7()), ref(seller.ContentPost, w.post.ID)},
 		})
 	}))
@@ -394,7 +417,7 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	} {
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, seller.MeasureCreated{
-				MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+				MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 				Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), tc},
 			})
 		})
@@ -424,7 +447,7 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	must(t, f.module.DeleteComment(ctx, f.asStore(t, w.storeID), deletedComment.ID, 0))
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentComment, deletedComment.ID)},
 		})
 	}))
@@ -433,7 +456,7 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentPost, w.post.ID)},
 		})
 	}))

@@ -226,9 +226,9 @@ func runServe(ctx context.Context) error {
 	subscribePaymentRelay(bus, jc)
 	subscribeBizCalendarRelay(bus, jc)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
@@ -431,9 +431,9 @@ func runWorker(ctx context.Context) error {
 	subscribeSellerRelay(bus, jc)
 	subscribePaymentRelay(bus, jc)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	newDelegation(bus, delegationDeps)
@@ -452,7 +452,7 @@ func runWorker(ctx context.Context) error {
 		AdvanceStore: sellerModule.AdvanceTerminations,
 		Jobs:         jc,
 	}
-	moderationModule := newModerationRetention(d, buyerModule, med, log)
+	moderationModule := newModerationRetention(d, buyerModule, sellerModule, med, log)
 	subscribeProcurement(bus, d, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	subscribeImageAI(bus, imageAIModule)

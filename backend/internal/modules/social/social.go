@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/comment"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/engage"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/forum"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
@@ -30,11 +31,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
+
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
@@ -149,23 +158,31 @@ type (
 	// TakedownContentError 是內容下架的對象不成立（不存在、已刪除、不是措施的店家寫的）；OnMeasureCreated 回這個錯誤讓措施回滾。
 	TakedownContentError = stats.TakedownContentError
 	Viewer               = engage.Viewer
+	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
+	EvidenceContent      = evidence.Content
+	EvidenceImage        = evidence.Image
+	EvidenceRef          = evidence.Ref
+	EvidenceFreezeInput  = evidence.FreezeInput
 	RecountReport        = stats.Report
 	CountDrift           = stats.Drift
 )
 
 const (
-	StatusDraft       = model.StatusDraft
-	StatusPublished   = model.StatusPublished
-	StatusUnpublished = model.StatusUnpublished
-	ActorBuyer        = model.ActorBuyer
-	ActorStore        = model.ActorStore
-	CommentVisible    = model.CommentVisible
-	CommentDeleted    = model.CommentDeleted
-	CommentHidden     = model.CommentHidden
-	TargetComment     = model.TargetComment
-	TargetForumEntry  = model.TargetForumEntry
-	TargetPost        = model.TargetPost
-	SanctionWarning   = model.SanctionWarning
+	EvidenceSourceMeasure = evidence.SourceMeasure
+	EvidenceSourceReport  = evidence.SourceReport
+	StatusDraft           = model.StatusDraft
+	StatusPublished       = model.StatusPublished
+	StatusUnpublished     = model.StatusUnpublished
+	ActorBuyer            = model.ActorBuyer
+	ActorStore            = model.ActorStore
+	CommentVisible        = model.CommentVisible
+	CommentDeleted        = model.CommentDeleted
+	CommentHidden         = model.CommentHidden
+	TargetComment         = model.TargetComment
+	TargetForumEntry      = model.TargetForumEntry
+	TargetPost            = model.TargetPost
+	SanctionWarning       = model.SanctionWarning
 	// MaxTopPosts 是 TopPosts 能回的篇數上限。
 	MaxTopPosts = model.MaxTopPosts
 	// DefaultTrendingWindow 是熱門標籤呼叫端沒給時間窗時用的長度，也是時間窗的上限。
@@ -229,6 +246,7 @@ type Module struct {
 	forum    *forum.Service
 	engage   *engage.Service
 	sanction *sanction.Service
+	evidence *evidence.Service
 	stats    *stats.Service
 	purge    *purge.Service
 	jobs     jobs.Enqueuer
@@ -256,6 +274,8 @@ func New(d Deps) *Module {
 	}
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
+	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
+	ev := evidence.New(d.DB, d.Media, sanctions, d.Now, d.NewID)
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Authorizers: authorizers,
@@ -264,9 +284,10 @@ func New(d Deps) *Module {
 		comment:  comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
 		forum:    forum.New(forum.Deps{DB: d.DB, Actors: actors, NewID: d.NewID, Now: d.Now}),
 		engage:   engage.New(engage.Deps{DB: d.DB, Events: d.Events, Actors: actors, Now: d.Now}),
-		sanction: sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now}),
+		sanction: sanctions,
+		evidence: ev,
 		stats:    st,
-		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Now: d.Now}),
+		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Now: d.Now}),
 		jobs:     d.Jobs,
 		cancel:   cancel,
 		now:      d.Now,
@@ -644,16 +665,58 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	if len(contents) == 0 {
 		return nil
 	}
-	return m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, contents)
+	if err := m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, contents); err != nil {
+		return err
+	}
+	var refs []evidence.Ref
+	for _, c := range contents {
+		if _, referenced := e.CaseSnapshots[seller.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 }
+
+func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	return m.evidence.Freeze(ctx, in)
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, source, sourceIDs)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
 // OnMeasureRevoked 是 seller 撤銷措施時同 transaction 的訂閱者：刪除該措施的複本並讓內容重新求值，內容立即回到公開讀取。同一則內容被另一個未撤銷的措施
 // 下架時仍然隱藏。
 func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	if len(takedownContents(e.Contents)) == 0 {
+	contents := takedownContents(e.Contents)
+	if len(contents) == 0 {
 		return nil
 	}
-	return m.stats.ReleaseTakedowns(ctx, e.MeasureID)
+	if err := m.stats.ReleaseTakedowns(ctx, e.MeasureID); err != nil {
+		return err
+	}
+	if !hasSocialTakedownContent(e.Contents) {
+		return nil
+	}
+	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
+}
+
+func hasSocialTakedownContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind.Social() {
+			return true
+		}
+	}
+	return false
 }
 
 func takedownContents(refs []seller.ContentRef) []stats.Content {
@@ -668,17 +731,21 @@ func takedownContents(refs []seller.ContentRef) []stats.Content {
 
 // OnStoreRetired 是店家退場時同 transaction 的訂閱者：只排清除 job；可見性由 seller.pub_exposable_stores 在讀取時擋住。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	if err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {
+		return err
+	}
 	return purge.EnqueueStore(ctx, m.jobs, e.StoreID)
 }
 
 // AddWorkers 登記本模組的 River worker：清除、瀏覽資料清理、每日對帳與排程發布。
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)
+	evidence.AddWorkers(workers, m.evidence)
 	stats.AddWorkers(workers, m.stats)
 	post.AddWorkers(workers, m.post)
 }
 
 // PeriodicJobs 回傳週期 job：瀏覽資料清理、每日對帳。
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return append(purge.PeriodicJobs(), stats.PeriodicJobs()...)
+	return slices.Concat(purge.PeriodicJobs(), stats.PeriodicJobs(), evidence.PeriodicJobs())
 }

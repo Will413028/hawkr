@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -659,7 +660,7 @@ func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	}
 	f.wantAsset(t, logo, "ACTIVE")
 	f.wantAsset(t, cover, "ACTIVE")
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {

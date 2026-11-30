@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type world struct {
@@ -282,7 +283,7 @@ func TestSnapshotsArePurgedAfterTheRetentionAndCasesStay(t *testing.T) {
 	closedCase := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
 	openCase := f.submit(t, reporter, commentTarget(other), policy.Spam)
 	must(t, errOf(f.module.DecideCase(context.Background(), DecideInput{CaseID: closedCase.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
-	f.advance(SnapshotRetention - time.Hour)
+	f.advance(retention.Period(retention.Appeal) - time.Hour)
 	if n := mustV[int64](t)(f.module.PurgeSnapshots(context.Background())); n != 0 {
 		t.Fatalf("未滿保留期不能刪，刪了 %d", n)
 	}

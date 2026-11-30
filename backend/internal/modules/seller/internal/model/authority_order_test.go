@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 var authorityEpoch = time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
@@ -17,8 +19,8 @@ func openOrder() AuthorityOrder {
 }
 
 func TestAuthorityHoldIsOneHundredEightyFourDays(t *testing.T) {
-	if AuthorityHold != 4416*time.Hour {
-		t.Fatalf("AuthorityHold=%v", AuthorityHold)
+	if retention.Period(retention.AuthorityOrder) != 4416*time.Hour {
+		t.Fatalf("retention.Period(retention.AuthorityOrder)=%v", retention.Period(retention.AuthorityOrder))
 	}
 	if got := DefaultHoldUntil(authorityEpoch); !got.Equal(authorityEpoch.Add(4416 * time.Hour)) {
 		t.Fatalf("DefaultHoldUntil=%v", got)
@@ -58,8 +60,8 @@ func TestHoldAfterProvisionTakesTheLater(t *testing.T) {
 		extend  bool
 	}{
 		"提供時間就是收文": {authorityEpoch, current, false},
-		"提供比收文晚":   {authorityEpoch.Add(3 * 24 * time.Hour), authorityEpoch.Add(3*24*time.Hour + AuthorityHold), true},
-		"晚一微秒":     {authorityEpoch.Add(time.Microsecond), authorityEpoch.Add(time.Microsecond + AuthorityHold), true},
+		"提供比收文晚":   {authorityEpoch.Add(3 * 24 * time.Hour), authorityEpoch.Add(3*24*time.Hour + retention.Period(retention.AuthorityOrder)), true},
+		"晚一微秒":     {authorityEpoch.Add(time.Microsecond), authorityEpoch.Add(time.Microsecond + retention.Period(retention.AuthorityOrder)), true},
 	} {
 		got, extended := HoldAfterProvision(current, tt.provide)
 		if !got.Equal(tt.want) || extended != tt.extend {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 // 啟動即執行、每小時補跑，同一小時的排程與重啟合併（同 buyer 的清理）。
@@ -26,7 +27,7 @@ func TestPeriodicConfiguration(t *testing.T) {
 	if opts := (Args{}).InsertOpts(); opts.UniqueOpts.ByPeriod != time.Hour {
 		t.Fatalf("uniqueness=%+v", opts.UniqueOpts)
 	}
-	if model.StoreRetention != 4416*time.Hour || model.StoreRetentionHours != 4416 || model.AppealWindowHours != 4416 {
-		t.Fatalf("retention=%s hours=%d appeal=%d", model.StoreRetention, model.StoreRetentionHours, model.AppealWindowHours)
+	if retention.Period(retention.StoreClosure) != 4416*time.Hour || retention.Hours(retention.StoreClosure) != 4416 || model.AppealWindowHours != 4416 {
+		t.Fatalf("retention=%s hours=%d appeal=%d", retention.Period(retention.StoreClosure), retention.Hours(retention.StoreClosure), model.AppealWindowHours)
 	}
 }

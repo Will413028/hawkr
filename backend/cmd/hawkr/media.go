@@ -6,11 +6,12 @@ import (
 	"log/slog"
 	"time"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"uuid"
 )
 
 type mediaSettings struct {
@@ -23,6 +24,9 @@ type mediaPort interface {
 	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
 	ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
 	CopyPublic(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (media.PutPublicResult, error)
+	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (uuid.UUID, error)
+	Hold(ctx context.Context, assetIDs []uuid.UUID, source string, sourceID uuid.UUID, until time.Time) error
+	ReleaseHold(ctx context.Context, source string, sourceID uuid.UUID) error
 }
 
 var (

@@ -6,7 +6,6 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"uuid"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
@@ -194,18 +193,5 @@ func toMeasure(l uitext.Locale, m model.Measure) *pb.Measure {
 }
 
 func toContentRef(c model.MeasureContent) *pb.ContentRef {
-	out := &pb.ContentRef{
-		Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String(), SnapshotState: rpc.EnumToProto[pb.ContentSnapshotState](c.State),
-	}
-	sn := c.Snapshot
-	if sn == nil {
-		return out
-	}
-	out.Excerpt, out.AuthoredTime = c.Excerpt, timestamppb.New(sn.AuthoredAt)
-	if sn.Link.PostID != uuid.Nil() {
-		out.Link = &pb.ContentRef_PostId{PostId: sn.Link.PostID.String()}
-	} else {
-		out.Link = &pb.ContentRef_ForumThread{ForumThread: &pb.ForumThreadLink{StoreId: rpc.FormatID(sn.Link.StoreID), ThreadId: sn.Link.ThreadID.String()}}
-	}
-	return out
+	return &pb.ContentRef{Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String(), SnapshotState: pb.ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CLEARED}
 }

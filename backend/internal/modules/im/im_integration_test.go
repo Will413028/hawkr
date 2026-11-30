@@ -17,10 +17,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -351,7 +351,7 @@ func (f *fixture) storeRetired(t *testing.T, storeID int64) {
 	if _, err := f.stores.owner.CloseCurrent(ctx, store.AccountID); err != nil {
 		t.Fatal(err)
 	}
-	f.advance(seller.StoreRetention + time.Second)
+	f.advance(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := f.stores.owner.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -182,7 +183,7 @@ func TestCreateInquiryIsBlockedOnlyOnceTheStoreWasPurged(t *testing.T) {
 	_, err = f.module.WithdrawCaseInquiry(ctx, WithdrawCaseInquiryInput{InquiryID: r.Inquiry.ID, AdminID: inquiryWithdraw})
 	must(t, err)
 
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 || !f.purged(t, s.StoreID) {

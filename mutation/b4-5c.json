@@ -17,7 +17,7 @@
    "test": "cmd/hawkr ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
    "why": "不建立 SECURE 副本後，快照保全與原圖刪除無法保持分離。"},
   {"id": "retention-from-created-at", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "retainUntil := event.OccurredAt.UTC().Add(seller.ContentSnapshotRetention)", "new": "retainUntil := row.CreatedAt.UTC().Add(seller.ContentSnapshotRetention)",
+   "old": "retainUntil, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: event.OccurredAt})", "new": "retainUntil, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: row.CreatedAt})",
    "test": "cmd/hawkr ^TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention$",
    "why": "保存期限若從建立時計算，撤銷後副本會在 184 天前被清除。"},
   {"id": "measure-product-store-check-always-matches", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
@@ -25,8 +25,8 @@
    "test": "cmd/hawkr ^TestMeasureForProductOfOtherStoreRollsBackWhole$",
    "why": "措施與商品店家相同時錯誤分支會觸發、不同店家反而通過，跨店 rollback 整合測試要紅。"},
   {"id": "takedown-unavailable-image-mapping-returns-false", "stack": "go", "file": "backend/internal/httpapi/seller/governance_measures.go",
-   "old": "if c.Kind == model.ContentProduct && c.ID == bad.ContentID {\n\t\t\tmessage := catalog.EvidenceImageUnavailableText(ctx)",
-   "new": "if false && c.ID == bad.ContentID {\n\t\t\tmessage := catalog.EvidenceImageUnavailableText(ctx)",
+   "old": "if c.ID == id && slices.Contains(kinds, c.Kind) {",
+   "new": "if false && c.ID == id && slices.Contains(kinds, c.Kind) {",
    "test": "internal/httpapi/seller ^TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem$",
    "why": "略過圖片不可用型別錯誤的欄位映射後，專屬 handler 測試應失敗。"}
 ]}

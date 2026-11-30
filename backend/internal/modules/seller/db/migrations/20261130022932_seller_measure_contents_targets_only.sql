@@ -1,0 +1,4 @@
+-- Drop index "measure_contents_captured" from table: "measure_contents"
+DROP INDEX "seller"."measure_contents_captured";
+-- Modify "measure_contents" table
+ALTER TABLE "seller"."measure_contents" DROP CONSTRAINT "measure_contents_link_check", DROP CONSTRAINT "measure_contents_product_owner_held_check", DROP CONSTRAINT "measure_contents_snapshot_fields_check", DROP CONSTRAINT "measure_contents_snapshot_image_count_check", DROP CONSTRAINT "measure_contents_snapshot_state_check", ADD CONSTRAINT "measure_contents_case_snapshot_check" CHECK ((case_snapshot_id IS NULL) OR (content_kind <> 'PRODUCT'::text)), DROP COLUMN "snapshot_state", DROP COLUMN "snapshot_body", DROP COLUMN "snapshot_authored_at", DROP COLUMN "snapshot_image_count", DROP COLUMN "link_post_id", DROP COLUMN "link_store_id", DROP COLUMN "link_thread_id", ADD COLUMN "case_snapshot_id" uuid NULL;

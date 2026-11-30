@@ -375,6 +375,8 @@ func TestReadAndDeleteSignalsCarryNoItemIDs(t *testing.T) {
 	listen(t, f.module)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
+	sub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
+	nextEvent(t, sub)
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "r1", PostID: "p1", ActorID: other})
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "r2", PostID: "p2", ActorID: other})
 	f.run(t)
@@ -391,8 +393,16 @@ func TestReadAndDeleteSignalsCarryNoItemIDs(t *testing.T) {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	sub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
-	nextEvent(t, sub)
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	for len(seen) < len(ids) {
+		ev := nextEvent(t, sub)
+		if ev.Inbox == nil {
+			t.Fatalf("新通知應透過收件匣訊號送達：%+v", ev)
+		}
+		for _, id := range ev.Inbox.NewItemIDs {
+			seen[id] = struct{}{}
+		}
+	}
 	ctx := context.Background()
 	if err := f.module.MarkInboxItemRead(ctx, acct, ids[0]); err != nil {
 		t.Fatal(err)
