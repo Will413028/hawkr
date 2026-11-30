@@ -404,3 +404,24 @@ func TestTakedownWithoutSnapshotWhileContentExistsSaysSo(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestCaseSnapshotExcerptsTruncatesBody(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	body := "abcdefgh"
+	f.exec(t, "UPDATE social.posts SET body=$1 WHERE id=$2", body, w.post.ID)
+	reporter, _ := f.newBuyer(t)
+	result := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo)
+	var snapshotID uuid.UUID
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM moderation.case_snapshots WHERE case_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1", result.Case.ID).Scan(&snapshotID); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := f.module.CaseSnapshotExcerpts(context.Background(), []uuid.UUID{snapshotID}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Body != "abc" {
+		t.Fatalf("snapshot excerpts=%+v", rows)
+	}
+}

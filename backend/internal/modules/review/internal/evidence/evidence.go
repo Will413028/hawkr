@@ -45,6 +45,17 @@ type Content struct {
 	AuthoredAt time.Time `json:"authored_at"`
 }
 
+type Excerpt struct {
+	Source     string
+	SourceID   uuid.UUID
+	Kind       contentkind.Kind
+	ContentID  uuid.UUID
+	StoreID    int64
+	Excerpt    string
+	ImageCount int32
+	AuthoredAt time.Time
+}
+
 type Snapshot struct {
 	Source      string
 	SourceID    uuid.UUID
@@ -171,6 +182,21 @@ func (s *Service) StoreRetired(ctx context.Context, storeID int64, at time.Time)
 		}
 	}
 	return nil
+}
+
+func (s *Service) Excerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]Excerpt, error) {
+	if len(sourceIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.q(ctx).ListEvidenceExcerpts(ctx, store.ListEvidenceExcerptsParams{Source: source, SourceIds: sourceIDs, ExcerptRunes: int32(excerptRunes)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Excerpt, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Excerpt{Source: row.Source, SourceID: row.SourceID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: row.AuthoredAt})
+	}
+	return out, nil
 }
 
 func (s *Service) Snapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]Snapshot, error) {

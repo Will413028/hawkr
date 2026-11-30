@@ -15,18 +15,22 @@ import (
 type SocialEvidence interface {
 	AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threads []social.ForumThread) (social.LinkAvailability, error)
 	EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]social.EvidenceSnapshot, error)
+	EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]social.EvidenceExcerpt, error)
 }
 
 type IMEvidence interface {
 	EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]im.EvidenceSnapshot, error)
+	EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]im.EvidenceExcerpt, error)
 }
 
 type ReviewEvidence interface {
 	EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]review.EvidenceSnapshot, error)
+	EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]review.EvidenceExcerpt, error)
 }
 
 type CaseSnapshots interface {
 	CaseSnapshotViews(ctx context.Context, ids []uuid.UUID) ([]moderation.CaseSnapshotView, error)
+	CaseSnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int) ([]moderation.CaseSnapshotView, error)
 }
 
 type OwnerContents struct {
@@ -44,7 +48,7 @@ func (o *OwnerContents) AvailableLinks(ctx context.Context, postIDs []uuid.UUID,
 	return o.social.AvailableLinks(ctx, postIDs, threads)
 }
 
-func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure) (map[EvidenceKey]Evidence, error) {
+func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure, full bool) (map[EvidenceKey]Evidence, error) {
 	out := make(map[EvidenceKey]Evidence)
 	var measureIDs, caseIDs []uuid.UUID
 	caseOf := make(map[uuid.UUID][]EvidenceKey)
@@ -66,7 +70,13 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure)
 	if len(measureIDs) == 0 {
 		return out, nil
 	}
-	views, err := o.cases.CaseSnapshotViews(ctx, caseIDs)
+	var views []moderation.CaseSnapshotView
+	var err error
+	if full {
+		views, err = o.cases.CaseSnapshotViews(ctx, caseIDs)
+	} else {
+		views, err = o.cases.CaseSnapshotExcerpts(ctx, caseIDs, model.ExcerptRunes)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -78,35 +88,61 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure)
 			}
 		}
 	}
-	socialRows, err := o.social.EvidenceSnapshots(ctx, social.EvidenceSourceMeasure, measureIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range socialRows {
-		e := Evidence{State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt, ImageCount: int32(len(r.Content.Images))} //nolint:gosec // 一則內容的圖片張數遠小於 int32
-		if r.Kind == contentkind.ForumEntry {
-			e.Link = EvidenceLink{StoreID: r.StoreID, ThreadID: r.Content.ThreadID}
-		} else {
-			e.Link = EvidenceLink{PostID: r.Content.PostID}
+	if full {
+		socialRows, err := o.social.EvidenceSnapshots(ctx, social.EvidenceSourceMeasure, measureIDs)
+		if err != nil {
+			return nil, err
 		}
-		out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = e
-	}
-	imRows, err := o.im.EvidenceSnapshots(ctx, im.EvidenceSourceMeasure, measureIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range imRows {
-		out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{
-			State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt, ImageCount: int32(len(r.Content.Images)), //nolint:gosec // 一則訊息最多一張圖
+		for _, r := range socialRows {
+			e := Evidence{State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt, ImageCount: int32(len(r.Content.Images))}
+			if r.Kind == contentkind.ForumEntry {
+				e.Link = EvidenceLink{StoreID: r.StoreID, ThreadID: r.Content.ThreadID}
+			} else {
+				e.Link = EvidenceLink{PostID: r.Content.PostID}
+			}
+			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = e
 		}
-	}
-	reviewRows, err := o.review.EvidenceSnapshots(ctx, review.EvidenceSourceMeasure, measureIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range reviewRows {
-		out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{
-			State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt,
+		imRows, err := o.im.EvidenceSnapshots(ctx, im.EvidenceSourceMeasure, measureIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range imRows {
+			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt, ImageCount: int32(len(r.Content.Images))}
+		}
+		reviewRows, err := o.review.EvidenceSnapshots(ctx, review.EvidenceSourceMeasure, measureIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range reviewRows {
+			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt}
+		}
+	} else {
+		socialRows, err := o.social.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, measureIDs, model.ExcerptRunes)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range socialRows {
+			e := Evidence{State: model.SnapshotCaptured, Body: r.Excerpt, AuthoredAt: r.AuthoredAt, ImageCount: r.ImageCount}
+			if r.Kind == contentkind.ForumEntry {
+				e.Link = EvidenceLink{StoreID: r.StoreID, ThreadID: r.ThreadID}
+			} else {
+				e.Link = EvidenceLink{PostID: r.PostID}
+			}
+			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = e
+		}
+		imRows, err := o.im.EvidenceExcerpts(ctx, im.EvidenceSourceMeasure, measureIDs, model.ExcerptRunes)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range imRows {
+			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{State: model.SnapshotCaptured, Body: r.Excerpt, AuthoredAt: r.AuthoredAt, ImageCount: r.ImageCount}
+		}
+		reviewRows, err := o.review.EvidenceExcerpts(ctx, review.EvidenceSourceMeasure, measureIDs, model.ExcerptRunes)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range reviewRows {
+			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{State: model.SnapshotCaptured, Body: r.Excerpt, AuthoredAt: r.AuthoredAt}
 		}
 	}
 	return out, nil

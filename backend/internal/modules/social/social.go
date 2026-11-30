@@ -159,6 +159,7 @@ type (
 	TakedownContentError = stats.TakedownContentError
 	Viewer               = engage.Viewer
 	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
 	EvidenceContent      = evidence.Content
 	EvidenceImage        = evidence.Image
 	EvidenceRef          = evidence.Ref
@@ -684,6 +685,10 @@ func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) err
 // EvidenceSnapshots 讀取指定來源（措施或檢舉）的證據快照。
 func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
 	return m.evidence.Snapshots(ctx, source, sourceIDs)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
 }
 
 // CleanupEvidence 刪除保存期限已過的證據快照並釋放圖片副本的保全，給 worker 與測試呼叫。

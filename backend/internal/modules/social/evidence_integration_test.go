@@ -195,3 +195,17 @@ func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 		t.Fatal("沒有呼叫方的 transaction 必須失敗")
 	}
 }
+
+func TestEvidenceExcerptsReturnsPrefixAndImageCount(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	td := f.takedowns(t)
+	w := f.takedownWorld(t)
+	id := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	f.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(jsonb_set(content, '{body}', to_jsonb($1::text)), '{images}', '[{}]'::jsonb) WHERE source_id=$2", "abcdef", id)
+	rows := mustV[[]social.EvidenceExcerpt](t)(f.module.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, []uuid.UUID{id}, 3))
+	if len(rows) != 1 || rows[0].Excerpt != "abc" || len([]rune(rows[0].Excerpt)) != 3 || rows[0].ImageCount != 1 {
+		t.Fatalf("excerpts=%+v", rows)
+	}
+}

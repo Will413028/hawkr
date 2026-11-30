@@ -14,6 +14,14 @@ SELECT EXISTS (
     WHERE source = sqlc.arg(source) AND source_id = sqlc.arg(source_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id)
 );
 
+-- name: ListEvidenceExcerpts :many
+SELECT source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, (content->>'authored_at')::timestamptz AS authored_at,
+       left(content->>'body', sqlc.arg(excerpt_runes)::int) AS excerpt,
+       jsonb_array_length(coalesce(content->'images', '[]'::jsonb)) AS image_count
+FROM review.evidence_snapshots
+WHERE source = sqlc.arg(source) AND source_id = ANY(sqlc.arg(source_ids)::uuid[])
+ORDER BY source_id, content_kind COLLATE "C", content_id;
+
 -- name: ListEvidenceSnapshots :many
 SELECT source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, retain_until
 FROM review.evidence_snapshots

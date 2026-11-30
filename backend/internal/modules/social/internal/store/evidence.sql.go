@@ -179,6 +179,71 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 	return result.RowsAffected(), nil
 }
 
+const listEvidenceExcerpts = `-- name: ListEvidenceExcerpts :many
+SELECT source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, (content->>'authored_at')::timestamptz AS authored_at,
+       left(content->>'body', $1::int) AS excerpt,
+       jsonb_array_length(coalesce(content->'images', '[]'::jsonb)) AS image_count, content->>'post_id' AS post_id, content->>'thread_id' AS thread_id
+FROM social.evidence_snapshots
+WHERE source = $2 AND source_id = ANY($3::uuid[])
+ORDER BY source_id, content_kind COLLATE "C", content_id
+`
+
+type ListEvidenceExcerptsParams struct {
+	ExcerptRunes int32
+	Source       string
+	SourceIds    []uuid.UUID
+}
+
+type ListEvidenceExcerptsRow struct {
+	Source      string
+	SourceID    uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+	StoreID     int64
+	AuthorKind  string
+	AuthorID    int64
+	CapturedAt  time.Time
+	AuthoredAt  time.Time
+	Excerpt     string
+	ImageCount  int32
+	PostID      interface{}
+	ThreadID    interface{}
+}
+
+func (q *Queries) ListEvidenceExcerpts(ctx context.Context, arg ListEvidenceExcerptsParams) ([]ListEvidenceExcerptsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceExcerpts, arg.ExcerptRunes, arg.Source, arg.SourceIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEvidenceExcerptsRow{}
+	for rows.Next() {
+		var i ListEvidenceExcerptsRow
+		if err := rows.Scan(
+			&i.Source,
+			&i.SourceID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.StoreID,
+			&i.AuthorKind,
+			&i.AuthorID,
+			&i.CapturedAt,
+			&i.AuthoredAt,
+			&i.Excerpt,
+			&i.ImageCount,
+			&i.PostID,
+			&i.ThreadID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEvidenceSnapshots = `-- name: ListEvidenceSnapshots :many
 SELECT source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, retain_until
 FROM social.evidence_snapshots

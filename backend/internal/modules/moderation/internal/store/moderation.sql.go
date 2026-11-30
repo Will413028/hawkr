@@ -1251,6 +1251,62 @@ func (q *Queries) SnapshotContentsByIDs(ctx context.Context, ids []uuid.UUID) ([
 	return items, nil
 }
 
+const snapshotExcerptsByIDs = `-- name: SnapshotExcerptsByIDs :many
+SELECT s.id,
+       left(coalesce(j->'social'->>'body', j->'chat'->>'body', j->'review_reply'->>'body'), $1::int)::text AS excerpt,
+       coalesce(jsonb_array_length(coalesce(j->'social'->'media_refs', j->'chat'->'media_refs')), 0)::int AS image_count,
+       (coalesce(j->'social'->>'authored_at', j->'chat'->>'authored_at', j->'review_reply'->>'authored_at'))::text AS authored_at,
+       coalesce((coalesce(j->'social'->>'store_id', j->'chat'->>'store_id', j->'review_reply'->>'store_id'))::bigint, 0)::bigint AS store_id,
+       coalesce(j->'social'->>'post_id', '')::text AS post_id,
+       coalesce(j->'social'->>'thread_id', '')::text AS thread_id
+FROM moderation.case_snapshots s, LATERAL (SELECT s.content::jsonb AS j) x
+WHERE s.id = ANY($2::uuid[]) AND (j ? 'social' OR j ? 'chat' OR j ? 'review_reply')
+ORDER BY s.id
+`
+
+type SnapshotExcerptsByIDsParams struct {
+	ExcerptRunes int32
+	Ids          []uuid.UUID
+}
+
+type SnapshotExcerptsByIDsRow struct {
+	ID         uuid.UUID
+	Excerpt    string
+	ImageCount int32
+	AuthoredAt string
+	StoreID    int64
+	PostID     string
+	ThreadID   string
+}
+
+func (q *Queries) SnapshotExcerptsByIDs(ctx context.Context, arg SnapshotExcerptsByIDsParams) ([]SnapshotExcerptsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, snapshotExcerptsByIDs, arg.ExcerptRunes, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SnapshotExcerptsByIDsRow{}
+	for rows.Next() {
+		var i SnapshotExcerptsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Excerpt,
+			&i.ImageCount,
+			&i.AuthoredAt,
+			&i.StoreID,
+			&i.PostID,
+			&i.ThreadID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const snapshotIDByHash = `-- name: SnapshotIDByHash :one
 SELECT id FROM moderation.case_snapshots WHERE case_id = $1 AND content_sha256 = $2
 `

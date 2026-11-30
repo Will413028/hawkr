@@ -296,6 +296,10 @@ func (m *Module) CaseSnapshotViews(ctx context.Context, ids []uuid.UUID) ([]Case
 	return m.view.SnapshotViews(ctx, ids)
 }
 
+func (m *Module) CaseSnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int) ([]CaseSnapshotView, error) {
+	return m.view.SnapshotExcerpts(ctx, ids, excerptRunes)
+}
+
 func (m *Module) CaseWithSnapshot(ctx context.Context, id uuid.UUID) (CaseDetail, *Snapshot, error) {
 	return m.view.CaseWithSnapshot(ctx, id)
 }

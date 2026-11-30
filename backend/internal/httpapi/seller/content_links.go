@@ -19,7 +19,7 @@ import (
 // 與 moderation 轉交的案件快照（f2 退場）。seller 模組不讀這些模組，由這一層在讀取措施時把兩邊接起來（A7-D29、D37、D39）。
 type ContentSource interface {
 	AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threads []social.ForumThread) (social.LinkAvailability, error)
-	MeasureEvidence(ctx context.Context, ms []model.Measure) (map[EvidenceKey]Evidence, error)
+	MeasureEvidence(ctx context.Context, ms []model.Measure, full bool) (map[EvidenceKey]Evidence, error)
 }
 
 type EvidenceKey struct {
@@ -60,7 +60,7 @@ func applyEvidence(ctx context.Context, src ContentSource, ms []model.Measure, r
 	if src == nil {
 		return errLinksRequired
 	}
-	evidence, err := src.MeasureEvidence(ctx, ms)
+	evidence, err := src.MeasureEvidence(ctx, ms, bodies != nil)
 	if err != nil {
 		return err
 	}

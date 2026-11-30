@@ -283,6 +283,34 @@ type SnapshotView struct {
 	StoreID    int64
 }
 
+func (r Reader) SnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int) ([]SnapshotView, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := store.New(r.DB.Conn(ctx)).SnapshotExcerptsByIDs(ctx, store.SnapshotExcerptsByIDsParams{Ids: ids, ExcerptRunes: int32(excerptRunes)})
+	if err != nil {
+		return nil, fmt.Errorf("moderation：讀取案件快照摘要：%w", err)
+	}
+	out := make([]SnapshotView, 0, len(rows))
+	for _, row := range rows {
+		v := SnapshotView{ID: row.ID, Body: row.Excerpt, ImageCount: row.ImageCount, StoreID: row.StoreID}
+		if row.AuthoredAt != "" {
+			v.AuthoredAt, err = time.Parse(time.RFC3339Nano, row.AuthoredAt)
+			if err != nil {
+				return nil, fmt.Errorf("moderation：解讀案件快照時間 %s：%w", row.ID, err)
+			}
+		}
+		if row.PostID != "" {
+			v.PostID, _ = uuid.Parse(row.PostID)
+		}
+		if row.ThreadID != "" {
+			v.ThreadID, _ = uuid.Parse(row.ThreadID)
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
 func (r Reader) SnapshotViews(ctx context.Context, ids []uuid.UUID) ([]SnapshotView, error) {
 	if len(ids) == 0 {
 		return nil, nil

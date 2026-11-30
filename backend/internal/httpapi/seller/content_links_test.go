@@ -12,10 +12,11 @@ import (
 )
 
 type fakeLinks struct {
-	posts    map[uuid.UUID]bool
-	threads  map[social.ForumThread]bool
-	calls    *[][]uuid.UUID
-	evidence map[EvidenceKey]Evidence
+	posts     map[uuid.UUID]bool
+	threads   map[social.ForumThread]bool
+	calls     *[][]uuid.UUID
+	evidence  map[EvidenceKey]Evidence
+	fullCalls *[]bool
 }
 
 func (f fakeLinks) AvailableLinks(_ context.Context, postIDs []uuid.UUID, threads []social.ForumThread) (social.LinkAvailability, error) {
@@ -32,7 +33,10 @@ func (f fakeLinks) AvailableLinks(_ context.Context, postIDs []uuid.UUID, thread
 	return out, nil
 }
 
-func (f fakeLinks) MeasureEvidence(context.Context, []model.Measure) (map[EvidenceKey]Evidence, error) {
+func (f fakeLinks) MeasureEvidence(_ context.Context, _ []model.Measure, full bool) (map[EvidenceKey]Evidence, error) {
+	if f.fullCalls != nil {
+		*f.fullCalls = append(*f.fullCalls, full)
+	}
 	return f.evidence, nil
 }
 
@@ -145,5 +149,24 @@ func TestSellerMeasureCarriesExcerptAuthoredTimeAndLink(t *testing.T) {
 	}
 	if c[1].GetPostId() != "" || c[1].GetForumThread().GetStoreId() != "12" || c[1].GetForumThread().GetThreadId() != thread.String() {
 		t.Errorf("討論區留言 %v", c[1])
+	}
+}
+
+func TestListReadsUseExcerptsAndDetailUsesSnapshots(t *testing.T) {
+	ev := map[EvidenceKey]Evidence{}
+	m := riskMeasureFixture()
+	m.Kind = model.MeasureContentTakedown
+	c := linkedContent(m, ev, model.ContentPost, EvidenceLink{PostID: uuid.NewV7()})
+	m.Contents = []model.MeasureContent{c}
+	var calls []bool
+	src := fakeLinks{evidence: ev, fullCalls: &calls}
+	if _, err := adminMeasures(context.Background(), src, []model.Measure{m}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminMeasure(context.Background(), src, m); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 || calls[0] || !calls[1] {
+		t.Fatalf("MeasureEvidence full calls = %v", calls)
 	}
 }

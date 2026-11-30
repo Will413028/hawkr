@@ -1,0 +1,95 @@
+package seller
+
+import (
+	"context"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"testing"
+	"time"
+	"uuid"
+)
+
+type evidenceCalls struct{ snapshots, excerpts int }
+type socialSourceFake struct {
+	c   *evidenceCalls
+	row social.EvidenceExcerpt
+}
+
+func (f socialSourceFake) AvailableLinks(context.Context, []uuid.UUID, []social.ForumThread) (social.LinkAvailability, error) {
+	return social.LinkAvailability{}, nil
+}
+func (f socialSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([]social.EvidenceSnapshot, error) {
+	f.c.snapshots++
+	return nil, nil
+}
+func (f socialSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int) ([]social.EvidenceExcerpt, error) {
+	f.c.excerpts++
+	return []social.EvidenceExcerpt{f.row}, nil
+}
+
+type imSourceFake struct{ c *evidenceCalls }
+
+func (f imSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([]im.EvidenceSnapshot, error) {
+	f.c.snapshots++
+	return nil, nil
+}
+func (f imSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int) ([]im.EvidenceExcerpt, error) {
+	f.c.excerpts++
+	return nil, nil
+}
+
+type reviewSourceFake struct{ c *evidenceCalls }
+
+func (f reviewSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([]review.EvidenceSnapshot, error) {
+	f.c.snapshots++
+	return nil, nil
+}
+func (f reviewSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int) ([]review.EvidenceExcerpt, error) {
+	f.c.excerpts++
+	return nil, nil
+}
+
+type casesSourceFake struct{ c *evidenceCalls }
+
+func (f casesSourceFake) CaseSnapshotViews(context.Context, []uuid.UUID) ([]moderation.CaseSnapshotView, error) {
+	f.c.snapshots++
+	return nil, nil
+}
+func (f casesSourceFake) CaseSnapshotExcerpts(context.Context, []uuid.UUID, int) ([]moderation.CaseSnapshotView, error) {
+	f.c.excerpts++
+	return nil, nil
+}
+func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
+	id := uuid.NewV7()
+	calls := []*evidenceCalls{{}, {}, {}, {}}
+	src := NewContentSource(socialSourceFake{c: calls[0], row: social.EvidenceExcerpt{SourceID: id, Kind: contentkind.Kind("POST"), ContentID: id, Excerpt: "short", ImageCount: 1, AuthoredAt: time.Now(), PostID: id}}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, casesSourceFake{calls[3]})
+	m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: id}}}}
+	got, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := got[EvidenceKey{MeasureID: id, Kind: model.ContentPost, ID: id}]
+	if e.Body != "short" || e.ImageCount != 1 {
+		t.Fatalf("mapped evidence=%+v", e)
+	}
+	for _, c := range calls {
+		if c.excerpts != 1 || c.snapshots != 0 {
+			t.Fatalf("list methods: %+v", c)
+		}
+	}
+	for _, c := range calls {
+		*c = evidenceCalls{}
+	}
+	if _, err = src.MeasureEvidence(context.Background(), []model.Measure{m}, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range calls {
+		if c.snapshots != 1 || c.excerpts != 0 {
+			t.Fatalf("detail methods: %+v", c)
+		}
+	}
+}

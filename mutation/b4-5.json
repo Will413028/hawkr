@@ -80,6 +80,15 @@
    "new": "return fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.NotFound(\"media asset not found\"))",
    "test": "internal/modules/social ^TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable$",
    "why": "凍結證據圖無法複製時回裸 NotFound，措施建立沒有欄位錯誤"
+  },
+  {
+   "id": "seller-owner-contents-ignores-full",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/content_source.go",
+   "old": "if full {\n\t\tsocialRows, err := o.social.EvidenceSnapshots",
+   "new": "if !full {\n\t\tsocialRows, err := o.social.EvidenceSnapshots",
+   "test": "internal/httpapi/seller ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
+   "why": "OwnerContents 不依 full 選擇 excerpt 或完整快照路徑"
   }
  ]
 }
