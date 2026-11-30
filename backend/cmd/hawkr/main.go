@@ -57,6 +57,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -328,17 +329,22 @@ func runServe(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	legacyMux := http.NewServeMux()
+	legacyMux := newLegacyMux(couponModule, log)
 	legacyMux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
 	legacyMux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
 	legacyMux.Handle(paymentconnect.NewPaymentServiceHandler(paymentserver.New(payments)))
 	legacyMux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, legacySellerRatings{reviewModule}, buyerModule, log)))
-	legacyMux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))
 	legacyMux.Handle(accountconnect.NewDelegationServiceHandler(delegationservice.New(del, log)))
 	serveErr := serveWithRun(ctx, joinRuns(imModule.Run, notificationModule.Run), listening{ln, newServer(h)}, listening{legacyLn, newServer(legacyMux)})
 	sc, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return errors.Join(serveErr, assistantModule.Shutdown(sc))
+}
+
+func newLegacyMux(couponModule *coupon.Module, log *slog.Logger) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))
+	return mux
 }
 
 const workerConcurrency = 10

@@ -4,18 +4,18 @@
       "id": "coupon-legacy-server-not-mounted",
       "stack": "go",
       "file": "backend/cmd/hawkr/main.go",
-      "old": "legacyMux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))",
-      "new": "couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log))",
+      "old": "mux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))",
+      "new": "_ = couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log))",
       "test": "cmd/hawkr ^TestCouponLegacyGRPCAdapterIsMounted$",
       "why": "移除單體 legacy gRPC 的 coupon server 註冊後接線測試應失敗。"
     },
     {
       "id": "coupon-buyer-deleted-subscription-missing",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/cmd/hawkr/coupon.go",
       "old": "events.Subscribe(bus, m.OnBuyerDeleted)",
       "new": "",
-      "test": "cmd/hawkr ^TestCouponBuyerDeletionIsSubscribedForBothRoles$",
+      "test": "cmd/hawkr ^TestProductionLifecycleEventsRespectLockOrder$",
       "why": "移除 BuyerDeleted 訂閱後接線測試應失敗。"
     },
     {
@@ -83,7 +83,7 @@
     },
     {
       "id": "coupon-buyer-deleted-subscription-order",
-      "stack": "go",
+      "stack": "go-integration",
       "file": "backend/cmd/hawkr/module_events.go",
       "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)",
       "new": "subscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)",

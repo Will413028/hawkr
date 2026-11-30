@@ -6,7 +6,8 @@ import (
 )
 
 func TestCouponLegacyGRPCAdapterIsMounted(t *testing.T) {
-	requireCalls(t, "main.go", "runServe", "couponconnect.NewCouponServiceHandler", "couponserver.New")
+	requireCalls(t, "main.go", "runServe", "newLegacyMux")
+	requireCalls(t, "main.go", "newLegacyMux", "couponconnect.NewCouponServiceHandler")
 }
 
 func TestCouponBuyerDeletionIsSubscribedForBothRoles(t *testing.T) {
