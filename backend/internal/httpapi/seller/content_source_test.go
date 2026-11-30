@@ -98,23 +98,31 @@ func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
 		name string
 		kind model.ContentKind
 		want int
-	}{{name: "social", kind: model.ContentPost, want: 0}, {name: "im", kind: model.ContentKind(contentkind.ChatMessage), want: 1}} {
+	}{{name: "social", kind: model.ContentPost, want: 0}, {name: "im", kind: model.ContentKind(contentkind.ChatMessage), want: 1}, {name: "review reply", kind: model.ContentKind(contentkind.ReviewReply), want: 2}} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, c := range calls {
-				*c = evidenceCalls{}
-			}
-			m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: tc.kind, ID: id}}}}
-			if _, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, false); err != nil {
-				t.Fatal(err)
-			}
-			for i, c := range calls {
-				want := 0
-				if i == tc.want {
-					want = 1
-				}
-				if c.excerpts != want || c.snapshots != 0 {
-					t.Fatalf("owner %d calls = %+v, want excerpts %d", i, c, want)
-				}
+			for _, full := range []bool{false, true} {
+				t.Run(map[bool]string{false: "list", true: "detail"}[full], func(t *testing.T) {
+					for _, c := range calls {
+						*c = evidenceCalls{}
+					}
+					m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: tc.kind, ID: id}}}}
+					if _, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, full); err != nil {
+						t.Fatal(err)
+					}
+					for i, c := range calls {
+						want := 0
+						if i == tc.want {
+							want = 1
+						}
+						if full {
+							if c.snapshots != want || c.excerpts != 0 {
+								t.Fatalf("owner %d calls = %+v, want snapshots %d", i, c, want)
+							}
+						} else if c.excerpts != want || c.snapshots != 0 {
+							t.Fatalf("owner %d calls = %+v, want excerpts %d", i, c, want)
+						}
+					}
+				})
 			}
 		})
 	}
