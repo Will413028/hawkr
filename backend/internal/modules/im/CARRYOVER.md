@@ -2,7 +2,7 @@
 
 <!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
 
-來源：`backend/docs/plans/2026-11-19-a6-review-im-crm/domain-inventory.md` §2 的 M 列（只列與 im 有關的）與 §6.2 的 ID 列；實作設計 `step-2a-design.md` v1，Will 的決定 A6-D14（W1–W6）。本檔對應 A6-2a1（資料與送出、已讀、刪帳與退場的抹除、`legacy/imrelay`）；即時通道與 presence 在 A6-2b（見〈即時通道的沿用盤點〉），Connect 與 handler 在 A6-5，隱藏的決定在 A6-4。
+來源：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/domain-inventory.md` §2 的 M 列（只列與 im 有關的）與 §6.2 的 ID 列；實作設計 `step-2a-design.md` v1，Will 的決定 A6-D14（W1–W6）。本檔對應 A6-2a1（資料與送出、已讀、刪帳與退場的抹除、`legacy/imrelay`）；即時通道與 presence 在 A6-2b（見〈即時通道的沿用盤點〉），Connect 與 handler 在 A6-5，隱藏的決定在 A6-4。
 
 ## 沿用盤點
 
@@ -38,7 +38,7 @@ im-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 
 ## 即時通道的沿用盤點
 
-來源：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-2b-design.md` §9（H1–H26）、決定 A6-D15、A6-D16。舊機制的出處是該設計書重新讀 im-service 原始碼的行號。
+來源：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-2b-design.md` §9（H1–H26）、決定 A6-D15、A6-D16。舊機制的出處是該設計書重新讀 im-service 原始碼的行號。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
@@ -114,7 +114,7 @@ im-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 
 ## A6-3c 停用身分改由擁有者守門的沿用盤點
 
-設計：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-design.md` §9.2、§9.5。
+設計：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-design.md` §9.2、§9.5。
 
 | 照搬的機制 | 從零設計 | 結論 |
 |---|---|---|

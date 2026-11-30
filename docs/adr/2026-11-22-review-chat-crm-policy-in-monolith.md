@@ -5,7 +5,7 @@
 | 狀態 | accepted |
 | 日期 | 2026-11-19 至 2026-11-21（Will 決定） |
 | 影響範圍 | 單體 `review`、`im`、`crm`、`moderation`、`seller` 模組；website、admin、buyer-app、seller-app 的評價、聊天、CRM 與檢舉畫面 |
-| 執行計畫 | `backend/docs/plans/2026-11-19-a6-review-im-crm.md`（決定 A6-D1、D2、D4、D6、D7、D8、D9、D11、D14、D18、D21、D22、D23 W2、W5、W6） |
+| 執行計畫 | A6 計畫（已刪除，取回：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm.md`；其餘決定在 `2026-11-23-review-im-crm-a6-execution-decisions.md`）（決定 A6-D1、D2、D4、D6、D7、D8、D9、D11、D14、D18、D21、D22、D23 W2、W5、W6） |
 
 ## 脈絡
 
