@@ -31,5 +31,6 @@ func RealRun(ctx context.Context, img string, opts ...testcontainers.ContainerCu
 
 // NewDBReporting 是 NewDB，但鎖順序的倒退與無法解析的 SQL 交給 report，不讓測試失敗。
 func (s *Server) NewDBReporting(t *testing.T, report func(...any), steps ...Step) *db.DB {
-	return s.newDB(t, report, steps...)
+	d, _ := s.newDB(t, report, steps...)
+	return d
 }

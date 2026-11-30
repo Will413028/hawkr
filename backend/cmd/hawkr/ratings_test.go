@@ -109,7 +109,7 @@ func TestBuyerPortsVIPComesFromTheCRMModule(t *testing.T) {
 		}
 		return true
 	})
-	if found != 3 {
-		t.Fatalf("main.go 的 CRM 欄位收到 crmModule 的次數是 %d，預期 3（Deps.CRM、Ports.CRM、crmconsumer.Consumer.CRM）", found)
+	if found != 5 {
+		t.Fatalf("main.go 的 CRM 欄位收到 crmModule 的次數是 %d，預期 5（兩個角色的事件 wiring、Deps.CRM、Ports.CRM、crmconsumer.Consumer.CRM）", found)
 	}
 }

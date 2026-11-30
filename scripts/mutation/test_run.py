@@ -459,6 +459,48 @@ class BuildCheckOutcomeTest(Base):
         self.assertEqual(self.outcome("FAIL"), run.BUILD_FAILED)
 
 
+class CompileCheckTest(Base):
+    def go_repo(self):
+        package = self.repo / "backend" / "internal" / "sample"
+        package.mkdir(parents=True)
+        (self.repo / "backend" / "go.mod").write_text("module example\n", encoding="utf-8")
+        (package / "sample.go").write_text("package sample\nconst State = \"before\"\n", encoding="utf-8")
+        (package / "sample_test.go").write_text("package sample\n", encoding="utf-8")
+        m = self.mutant(
+            stack="go-integration",
+            file="backend/internal/sample/sample.go",
+            old="before",
+            new="after",
+            test="internal/sample ^TestSample$",
+        )
+        return package, m
+
+    def test_compiles_integration_and_untagged_variants_in_ignored_copy(self):
+        package, mutant = self.go_repo()
+        commands = []
+
+        def runner(cmd):
+            commands.append(cmd)
+            self.assertTrue((cmd.cwd / "internal/sample/sample.go").read_text().find("after") > 0)
+            self.assertTrue(str(cmd.cwd).startswith(str(self.repo / "backend" / "tmp")))
+            return "PASS"
+
+        self.assertEqual(run.run_compile_check(mutant, self.repo, runner), "COMPILED")
+        self.assertEqual(len(commands), 2)
+        self.assertIn("integration", commands[0].argv)
+        self.assertNotIn("integration", commands[1].argv)
+        self.assertTrue(all("-c" in cmd.argv and "-vet=off" in cmd.argv and "-run" not in cmd.argv for cmd in commands))
+        self.assertEqual((package / "sample.go").read_text(), "package sample\nconst State = \"before\"\n")
+        self.assertFalse(commands[0].cwd.exists())
+
+    def test_compile_failure_is_reported(self):
+        _, mutant = self.go_repo()
+        self.assertEqual(run.run_compile_check(mutant, self.repo, lambda cmd: "FAIL"), run.BUILD_FAILED)
+
+    def test_non_go_is_skipped(self):
+        self.assertEqual(run.run_compile_check(self.mutant(stack="website"), self.repo), "SKIP")
+
+
 class AtlasSumTest(Base):
     def migration_dir(self):
         d = self.repo / "db" / "migrations"

@@ -40,6 +40,7 @@ type fakeAdminModule struct {
 	voidIn     coupon.VoidVoucherInput
 	quotaStore int64
 	quotaMax   int32
+	quotaValue int32
 	listIn     coupon.AdminListInput
 	vouchersIn coupon.VoucherListInput
 
@@ -77,6 +78,11 @@ func (f *fakeAdminModule) AdminVoidVoucher(_ context.Context, a adminaudit.Actor
 func (f *fakeAdminModule) AdminSetSellerQuota(_ context.Context, a adminaudit.Actor, storeID int64, maxCount int32) error {
 	f.calls, f.actor, f.quotaStore, f.quotaMax = append(f.calls, "Quota"), a, storeID, maxCount
 	return f.err
+}
+
+func (f *fakeAdminModule) AdminGetSellerQuota(_ context.Context, storeID int64) (int32, error) {
+	f.calls, f.quotaStore = append(f.calls, "GetQuota"), storeID
+	return f.quotaValue, f.err
 }
 
 func (f *fakeAdminModule) AdminListCampaigns(_ context.Context, in coupon.AdminListInput) (coupon.AdminCampaignPage, error) {
@@ -142,7 +148,6 @@ func platformCampaign() coupon.Campaign {
 
 func campaignIDString() string { return campID.String() }
 
-// 九支方法每一支：缺能力的呼叫者（顧客帳號）被擋下，模組一次都沒有被呼叫。
 func TestAdminMethodsRejectNonAdminCallersBeforeAnyModuleCall(t *testing.T) {
 	r := newAdminRig(t, identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})
 	ctx := context.Background()
@@ -172,6 +177,10 @@ func TestAdminMethodsRejectNonAdminCallersBeforeAnyModuleCall(t *testing.T) {
 			_, e := r.client.SetSellerQuota(ctx, connect.NewRequest(&adminpb.SetSellerQuotaRequest{StoreId: "11", MaxActiveCampaigns: 3}))
 			return e
 		},
+		"GetSellerQuota": func() error {
+			_, e := r.client.GetSellerQuota(ctx, connect.NewRequest(&adminpb.GetSellerQuotaRequest{StoreId: "11"}))
+			return e
+		},
 		"ListCampaigns": func() error {
 			_, e := r.client.ListCampaigns(ctx, connect.NewRequest(&adminpb.ListCampaignsRequest{}))
 			return e
@@ -195,6 +204,18 @@ func TestAdminMethodsRejectNonAdminCallersBeforeAnyModuleCall(t *testing.T) {
 	}
 	if len(r.module.calls) != 0 {
 		t.Fatalf("被擋下的呼叫不能碰模組：%v", r.module.calls)
+	}
+}
+
+func TestAdminGetSellerQuotaReturnsTheRequestedStoreQuota(t *testing.T) {
+	r := newAdminRig(t, adminPrincipal())
+	r.module.quotaValue = 13
+	res, err := r.client.GetSellerQuota(context.Background(), connect.NewRequest(&adminpb.GetSellerQuotaRequest{StoreId: "502"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetMaxActiveCampaigns() != 13 || r.module.quotaStore != 502 {
+		t.Fatalf("配額 = %d、店家 = %d，預期 13、502", res.Msg.GetMaxActiveCampaigns(), r.module.quotaStore)
 	}
 }
 
@@ -390,6 +411,10 @@ func TestAdminWriteInputValidation(t *testing.T) {
 		},
 		"配額店家 ID 格式錯誤": func() error {
 			_, e := r.client.SetSellerQuota(ctx, connect.NewRequest(&adminpb.SetSellerQuotaRequest{StoreId: "x", MaxActiveCampaigns: 1}))
+			return e
+		},
+		"讀取配額店家 ID 格式錯誤": func() error {
+			_, e := r.client.GetSellerQuota(ctx, connect.NewRequest(&adminpb.GetSellerQuotaRequest{StoreId: "x"}))
 			return e
 		},
 	} {

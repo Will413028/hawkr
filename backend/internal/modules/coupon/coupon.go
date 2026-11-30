@@ -136,6 +136,7 @@ const (
 	DefaultSellerQuota    = model.DefaultSellerQuota
 
 	ReasonCampaignNotFound          = model.ReasonCampaignNotFound
+	ReasonStoreNotFound             = model.ReasonStoreNotFound
 	ReasonVoucherNotFound           = model.ReasonVoucherNotFound
 	ReasonCampaignNotActive         = model.ReasonCampaignNotActive
 	ReasonOutsideWindow             = model.ReasonOutsideWindow
@@ -178,10 +179,13 @@ func New(d Deps) *Module {
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
 	vouch := voucher.New(voucher.Deps{DB: d.DB, Qualify: q, Buyers: d.Buyers, NewID: d.NewID, Now: d.Now})
 	return &Module{
-		admin:       admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
-		campaign:    camp,
-		voucher:     vouch,
-		read:        read.New(read.Deps{DB: d.DB, Qualify: q, Now: d.Now}),
+		admin:    admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
+		campaign: camp,
+		voucher:  vouch,
+		read: read.New(read.Deps{DB: d.DB, Qualify: q, StoreExists: func(ctx context.Context, storeID int64) (bool, error) {
+			state, err := d.StoreDirectory.StoreState(ctx, storeID)
+			return state.Exists, err
+		}, Now: d.Now}),
 		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
 		expiryReady: d.Events != nil,
 		member:      membership.New(membership.Deps{DB: d.DB, Buyers: d.Buyers, Now: d.Now}),

@@ -16,9 +16,12 @@ func newIM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers im.Buyers, seller
 		DB: d, Events: bus, Jobs: jc, Media: med, Buyers: buyers, Stores: sellers, Orders: orders,
 		NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
+	return m
+}
+
+func subscribeIM(bus *events.Bus, m *im.Module) {
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnStoreRetired)
 	events.Subscribe(bus, m.OnMeasureCreated)
 	events.Subscribe(bus, m.OnMeasureRevoked)
-	return m
 }

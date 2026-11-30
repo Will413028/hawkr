@@ -59,6 +59,9 @@ const (
 	// CouponAdminServiceSetSellerQuotaProcedure is the fully-qualified name of the CouponAdminService's
 	// SetSellerQuota RPC.
 	CouponAdminServiceSetSellerQuotaProcedure = "/hawkr.admin.coupon.v1alpha1.CouponAdminService/SetSellerQuota"
+	// CouponAdminServiceGetSellerQuotaProcedure is the fully-qualified name of the CouponAdminService's
+	// GetSellerQuota RPC.
+	CouponAdminServiceGetSellerQuotaProcedure = "/hawkr.admin.coupon.v1alpha1.CouponAdminService/GetSellerQuota"
 	// CouponAdminServiceListCampaignsProcedure is the fully-qualified name of the CouponAdminService's
 	// ListCampaigns RPC.
 	CouponAdminServiceListCampaignsProcedure = "/hawkr.admin.coupon.v1alpha1.CouponAdminService/ListCampaigns"
@@ -86,8 +89,10 @@ type CouponAdminServiceClient interface {
 	GrantVouchers(context.Context, *connect.Request[v1alpha1.GrantVouchersRequest]) (*connect.Response[v1alpha1.GrantVouchersResponse], error)
 	// VoidVoucher 作廢單張券：AVAILABLE，或因釋放漏送而卡住的 LOCKED。已核銷與已作廢的券回 failed_precondition；券不存在回 not_found。
 	VoidVoucher(context.Context, *connect.Request[v1alpha1.VoidVoucherRequest]) (*connect.Response[v1alpha1.VoidVoucherResponse], error)
-	// SetSellerQuota 設定店家同時進行的活動數上限（沒有設定的店家用預設值）。
+	// SetSellerQuota 設定店家同時進行的活動數上限（沒有設定的店家用預設值）；店家不存在回 not_found 與 COUPON_STORE_NOT_FOUND。
 	SetSellerQuota(context.Context, *connect.Request[v1alpha1.SetSellerQuotaRequest]) (*connect.Response[v1alpha1.SetSellerQuotaResponse], error)
+	// GetSellerQuota 回傳店家的同時進行活動數上限；未設定配額時回傳預設值，店家不存在回 not_found。
+	GetSellerQuota(context.Context, *connect.Request[v1alpha1.GetSellerQuotaRequest]) (*connect.Response[v1alpha1.GetSellerQuotaResponse], error)
 	// ListCampaigns 列出平台與店家的活動，新到舊，不含系統建立的補償活動。可依狀態與發行者篩選；page_token 只能用在同一組篩選。
 	ListCampaigns(context.Context, *connect.Request[v1alpha1.ListCampaignsRequest]) (*connect.Response[v1alpha1.ListCampaignsResponse], error)
 	// GetCampaign 讀一個活動的明細：規則、發行者、已發數量、上限、狀態、DESIGNATED 的名單與各狀態的券數。補償活動也讀得到。
@@ -147,6 +152,13 @@ func NewCouponAdminServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		getSellerQuota: connect.NewClient[v1alpha1.GetSellerQuotaRequest, v1alpha1.GetSellerQuotaResponse](
+			httpClient,
+			baseURL+CouponAdminServiceGetSellerQuotaProcedure,
+			connect.WithSchema(couponAdminServiceMethods.ByName("GetSellerQuota")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listCampaigns: connect.NewClient[v1alpha1.ListCampaignsRequest, v1alpha1.ListCampaignsResponse](
 			httpClient,
 			baseURL+CouponAdminServiceListCampaignsProcedure,
@@ -179,6 +191,7 @@ type couponAdminServiceClient struct {
 	grantVouchers     *connect.Client[v1alpha1.GrantVouchersRequest, v1alpha1.GrantVouchersResponse]
 	voidVoucher       *connect.Client[v1alpha1.VoidVoucherRequest, v1alpha1.VoidVoucherResponse]
 	setSellerQuota    *connect.Client[v1alpha1.SetSellerQuotaRequest, v1alpha1.SetSellerQuotaResponse]
+	getSellerQuota    *connect.Client[v1alpha1.GetSellerQuotaRequest, v1alpha1.GetSellerQuotaResponse]
 	listCampaigns     *connect.Client[v1alpha1.ListCampaignsRequest, v1alpha1.ListCampaignsResponse]
 	getCampaign       *connect.Client[v1alpha1.GetCampaignRequest, v1alpha1.GetCampaignResponse]
 	listBuyerVouchers *connect.Client[v1alpha1.ListBuyerVouchersRequest, v1alpha1.ListBuyerVouchersResponse]
@@ -214,6 +227,11 @@ func (c *couponAdminServiceClient) SetSellerQuota(ctx context.Context, req *conn
 	return c.setSellerQuota.CallUnary(ctx, req)
 }
 
+// GetSellerQuota calls hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota.
+func (c *couponAdminServiceClient) GetSellerQuota(ctx context.Context, req *connect.Request[v1alpha1.GetSellerQuotaRequest]) (*connect.Response[v1alpha1.GetSellerQuotaResponse], error) {
+	return c.getSellerQuota.CallUnary(ctx, req)
+}
+
 // ListCampaigns calls hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns.
 func (c *couponAdminServiceClient) ListCampaigns(ctx context.Context, req *connect.Request[v1alpha1.ListCampaignsRequest]) (*connect.Response[v1alpha1.ListCampaignsResponse], error) {
 	return c.listCampaigns.CallUnary(ctx, req)
@@ -245,8 +263,10 @@ type CouponAdminServiceHandler interface {
 	GrantVouchers(context.Context, *connect.Request[v1alpha1.GrantVouchersRequest]) (*connect.Response[v1alpha1.GrantVouchersResponse], error)
 	// VoidVoucher 作廢單張券：AVAILABLE，或因釋放漏送而卡住的 LOCKED。已核銷與已作廢的券回 failed_precondition；券不存在回 not_found。
 	VoidVoucher(context.Context, *connect.Request[v1alpha1.VoidVoucherRequest]) (*connect.Response[v1alpha1.VoidVoucherResponse], error)
-	// SetSellerQuota 設定店家同時進行的活動數上限（沒有設定的店家用預設值）。
+	// SetSellerQuota 設定店家同時進行的活動數上限（沒有設定的店家用預設值）；店家不存在回 not_found 與 COUPON_STORE_NOT_FOUND。
 	SetSellerQuota(context.Context, *connect.Request[v1alpha1.SetSellerQuotaRequest]) (*connect.Response[v1alpha1.SetSellerQuotaResponse], error)
+	// GetSellerQuota 回傳店家的同時進行活動數上限；未設定配額時回傳預設值，店家不存在回 not_found。
+	GetSellerQuota(context.Context, *connect.Request[v1alpha1.GetSellerQuotaRequest]) (*connect.Response[v1alpha1.GetSellerQuotaResponse], error)
 	// ListCampaigns 列出平台與店家的活動，新到舊，不含系統建立的補償活動。可依狀態與發行者篩選；page_token 只能用在同一組篩選。
 	ListCampaigns(context.Context, *connect.Request[v1alpha1.ListCampaignsRequest]) (*connect.Response[v1alpha1.ListCampaignsResponse], error)
 	// GetCampaign 讀一個活動的明細：規則、發行者、已發數量、上限、狀態、DESIGNATED 的名單與各狀態的券數。補償活動也讀得到。
@@ -301,6 +321,13 @@ func NewCouponAdminServiceHandler(svc CouponAdminServiceHandler, opts ...connect
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	couponAdminServiceGetSellerQuotaHandler := connect.NewUnaryHandler(
+		CouponAdminServiceGetSellerQuotaProcedure,
+		svc.GetSellerQuota,
+		connect.WithSchema(couponAdminServiceMethods.ByName("GetSellerQuota")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	couponAdminServiceListCampaignsHandler := connect.NewUnaryHandler(
 		CouponAdminServiceListCampaignsProcedure,
 		svc.ListCampaigns,
@@ -336,6 +363,8 @@ func NewCouponAdminServiceHandler(svc CouponAdminServiceHandler, opts ...connect
 			couponAdminServiceVoidVoucherHandler.ServeHTTP(w, r)
 		case CouponAdminServiceSetSellerQuotaProcedure:
 			couponAdminServiceSetSellerQuotaHandler.ServeHTTP(w, r)
+		case CouponAdminServiceGetSellerQuotaProcedure:
+			couponAdminServiceGetSellerQuotaHandler.ServeHTTP(w, r)
 		case CouponAdminServiceListCampaignsProcedure:
 			couponAdminServiceListCampaignsHandler.ServeHTTP(w, r)
 		case CouponAdminServiceGetCampaignProcedure:
@@ -373,6 +402,10 @@ func (UnimplementedCouponAdminServiceHandler) VoidVoucher(context.Context, *conn
 
 func (UnimplementedCouponAdminServiceHandler) SetSellerQuota(context.Context, *connect.Request[v1alpha1.SetSellerQuotaRequest]) (*connect.Response[v1alpha1.SetSellerQuotaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota is not implemented"))
+}
+
+func (UnimplementedCouponAdminServiceHandler) GetSellerQuota(context.Context, *connect.Request[v1alpha1.GetSellerQuotaRequest]) (*connect.Response[v1alpha1.GetSellerQuotaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota is not implemented"))
 }
 
 func (UnimplementedCouponAdminServiceHandler) ListCampaigns(context.Context, *connect.Request[v1alpha1.ListCampaignsRequest]) (*connect.Response[v1alpha1.ListCampaignsResponse], error) {

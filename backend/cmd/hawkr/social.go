@@ -78,7 +78,6 @@ func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 		ScheduleAuthorizers: scheduleAuthorizers(delegationAuthorizer),
 		NewID:               uuid.NewV7, Now: time.Now, Logger: log,
 	})
-	subscribeSocial(bus, m)
 	return m
 }
 

@@ -147,6 +147,7 @@ type Reason string
 
 const (
 	ReasonCampaignNotFound          Reason = "COUPON_CAMPAIGN_NOT_FOUND"
+	ReasonStoreNotFound             Reason = "COUPON_STORE_NOT_FOUND"
 	ReasonVoucherNotFound           Reason = "COUPON_VOUCHER_NOT_FOUND"
 	ReasonCampaignNotActive         Reason = "COUPON_CAMPAIGN_NOT_ACTIVE"
 	ReasonOutsideWindow             Reason = "COUPON_OUTSIDE_WINDOW"
@@ -187,6 +188,7 @@ func ReasonOf(err error) Reason {
 
 var reasonText = map[Reason]func(uitext.Locale) uitext.Message{
 	ReasonCampaignNotFound:          text.ReasonCampaignNotFound,
+	ReasonStoreNotFound:             text.ReasonStoreNotFound,
 	ReasonVoucherNotFound:           text.ReasonVoucherNotFound,
 	ReasonCampaignNotActive:         text.ReasonCampaignNotActive,
 	ReasonOutsideWindow:             text.ReasonOutsideWindow,
@@ -216,6 +218,17 @@ func message(ctx context.Context, r Reason) uitext.Message {
 // NotFound 回傳 NotFound 分類、帶業務原因與該原因的句子的錯誤。
 func NotFound(ctx context.Context, r Reason) error {
 	return WithReason(apperr.NotFound("%s", message(ctx, r)), r)
+}
+
+func RequireStoreExists(ctx context.Context, exists func(context.Context, int64) (bool, error), storeID int64) error {
+	ok, err := exists(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return NotFound(ctx, ReasonStoreNotFound)
+	}
+	return nil
 }
 
 // Precondition 回傳 FailedPrecondition 分類、帶業務原因與該原因的句子的錯誤。

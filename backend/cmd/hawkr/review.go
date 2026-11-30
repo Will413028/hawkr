@@ -23,12 +23,15 @@ func newReview(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 		DB: d, Events: bus, Media: med, Jobs: jc, Buyers: buyers, Stores: sellers, Orders: reviewOrders{orders}, Catalog: cat,
 		NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
+	return m
+}
+
+func subscribeReview(bus *events.Bus, m *review.Module, jc jobs.Enqueuer) {
 	events.Subscribe(bus, m.OnBuyerDeletionRequested)
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnMeasureCreated)
 	events.Subscribe(bus, m.OnMeasureRevoked)
 	subscribeReviewRelay(bus, jc)
-	return m
 }
 
 func subscribeReviewRelay(bus *events.Bus, queue jobs.Enqueuer) {

@@ -121,6 +121,7 @@ var reasons = map[coupon.Reason]apperr.Reason{
 	coupon.ReasonStoreSuspended:    apperr.ReasonCouponStoreSuspended,
 	coupon.ReasonIssueLimitReached: apperr.ReasonCouponIssueLimitReached,
 	coupon.ReasonQuotaExceeded:     apperr.ReasonCouponQuotaExceeded,
+	coupon.ReasonStoreNotFound:     apperr.ReasonCouponStoreNotFound,
 }
 
 func (h *App) failure(err error, paths rpc.FieldPaths) error {

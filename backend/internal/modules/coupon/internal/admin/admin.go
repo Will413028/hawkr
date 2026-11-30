@@ -218,6 +218,15 @@ func (s *Service) VoidVoucher(ctx context.Context, actor adminaudit.Actor, in vo
 
 // SetSellerQuota 設定店家同時進行的活動數上限。
 func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error {
+	if storeID <= 0 {
+		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
+	}
+	if err := model.RequireStoreExists(ctx, func(ctx context.Context, id int64) (bool, error) {
+		state, err := s.d.Directory.StoreState(ctx, id)
+		return state.Exists, err
+	}, storeID); err != nil {
+		return err
+	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Campaign.SetQuota(ctx, storeID, maxCount); err != nil {
 			return err

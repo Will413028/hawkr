@@ -35,11 +35,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
+	"github.com/Will413028/hawkr/backend/internal/legacy/couponconsumer"
+	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/crmconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/delegationservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
@@ -223,23 +226,25 @@ func runServe(ctx context.Context) error {
 	subscribePaymentRelay(bus, jc)
 	subscribeBizCalendarRelay(bus, jc)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
+	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, med, log)
-	subscribeProcurement(bus, d, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.NewImage(llmConfig, log).Generator(), med, log)
-	subscribeImageAI(bus, imageAIModule)
 	procurementModule := newProcurement(d, jc, buyerModule, sellerModule, bus, log)
 	stopProcurementHub := startProcurementHub(ctx, procurementModule, log)
 	defer stopProcurementHub()
-	subscribeModeration(bus, moderationModule.Retention())
-	couponModule := newCoupon(d, sellerModule, buyerModule)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderationModule, jc, box, notificationConfig, images, log)
-	subscribeNotification(bus, notificationModule)
+	subscribeModuleEvents(moduleEventWiring{
+		Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,
+		CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
+		Moderation: moderationModule.Retention(), Notification: notificationModule,
+	})
 	discoveryModule := newDiscovery(d, orders, catalogModule, reviewModule, sellerModule, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
 		p, ok := rpc.PrincipalFrom(ctx)
@@ -253,7 +258,6 @@ func runServe(ctx context.Context) error {
 		return err
 	}
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	del := newDelegation(bus, delegationDeps)
 	assistantModule := assistant.New(assistant.Deps{DB: d, LLM: llm.New(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders}, Now: time.Now})
 	stopAssistant := context.AfterFunc(ctx, func() {
 		sc, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
@@ -326,6 +330,7 @@ func runServe(ctx context.Context) error {
 	legacyMux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
 	legacyMux.Handle(paymentconnect.NewPaymentServiceHandler(paymentserver.New(payments)))
 	legacyMux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, legacySellerRatings{reviewModule}, buyerModule, log)))
+	legacyMux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))
 	legacyMux.Handle(accountconnect.NewDelegationServiceHandler(delegationservice.New(del, log)))
 	serveErr := serveWithRun(ctx, joinRuns(imModule.Run, notificationModule.Run), listening{ln, newServer(h)}, listening{legacyLn, newServer(legacyMux)})
 	sc, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
@@ -425,12 +430,13 @@ func runWorker(ctx context.Context) error {
 	subscribeSellerRelay(bus, jc)
 	subscribePaymentRelay(bus, jc)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
-	newDelegation(bus, delegationDeps)
+	del := newDelegation(bus, delegationDeps)
 	discoveryModule := newDiscovery(d, orders, catalogModule, reviewModule, sellerModule, log)
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	consumer := buyerconsumer.Consumer{
@@ -447,12 +453,13 @@ func runWorker(ctx context.Context) error {
 		Jobs:         jc,
 	}
 	moderationModule := newModerationRetention(d, buyerModule, med, log)
-	subscribeProcurement(bus, d, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
-	subscribeImageAI(bus, imageAIModule)
-	subscribeModeration(bus, moderationModule)
-	notificationModule := newNotification(d, id, buyerModule, sellerModule, newCoupon(d, sellerModule, buyerModule), moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
-	subscribeNotification(bus, notificationModule)
+	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
+	subscribeModuleEvents(moduleEventWiring{
+		Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,
+		CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
+		Moderation: moderationModule, Notification: notificationModule,
+	})
 	workers := river.NewWorkers()
 	river.AddWorker(workers, revalidate.NewWorker(rv, log))
 	med.AddWorkers(workers)
@@ -466,6 +473,7 @@ func runWorker(ctx context.Context) error {
 	reviewModule.AddWorkers(workers)
 	imModule.AddWorkers(workers)
 	crmModule.AddWorkers(workers)
+	couponModule.AddWorkers(workers)
 	moderationModule.AddWorkers(workers)
 	notificationModule.AddWorkers(workers)
 	discoveryModule.AddWorkers(workers)
@@ -473,6 +481,7 @@ func runWorker(ctx context.Context) error {
 	consumer.AddWorkers(workers)
 	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
 	crmConsumer.AddWorkers(workers)
+	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
 	publisher := rabbitmq.NewWorker(pub)
 	river.AddWorker(workers, publisher)
 	buyerrelay.NewWorker(jc).AddWorkers(workers)
@@ -488,6 +497,7 @@ func runWorker(ctx context.Context) error {
 	periodic = append(periodic, reviewModule.PeriodicJobs()...)
 	periodic = append(periodic, imModule.PeriodicJobs()...)
 	periodic = append(periodic, crmModule.PeriodicJobs()...)
+	periodic = append(periodic, couponModule.PeriodicJobs()...)
 	periodic = append(periodic, moderationModule.PeriodicJobs()...)
 	periodic = append(periodic, notificationModule.PeriodicJobs()...)
 	periodic = append(periodic, discoveryModule.PeriodicJobs()...)
@@ -507,6 +517,7 @@ func runWorker(ctx context.Context) error {
 	defer stopConsumer()
 	consumerDone := make(chan struct{})
 	crmDone := make(chan struct{})
+	couponDone := make(chan struct{})
 	go func() {
 		defer close(consumerDone)
 		consumer.Run(consumerCtx, rabbitURL, log)
@@ -515,10 +526,15 @@ func runWorker(ctx context.Context) error {
 		defer close(crmDone)
 		crmConsumer.Run(consumerCtx, rabbitURL, log)
 	}()
+	go func() {
+		defer close(couponDone)
+		couponConsumer.Run(consumerCtx, rabbitURL, log)
+	}()
 	err = c.Run(ctx)
 	stopConsumer()
 	<-consumerDone
 	<-crmDone
+	<-couponDone
 	return err
 }
 

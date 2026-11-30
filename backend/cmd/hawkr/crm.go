@@ -15,7 +15,10 @@ import (
 
 func newCRM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, log *slog.Logger) *crm.Module {
 	m := crm.New(crm.Deps{DB: d, Jobs: jc, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	return m
+}
+
+func subscribeCRM(bus *events.Bus, m *crm.Module) {
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnStoreRetired)
-	return m
 }

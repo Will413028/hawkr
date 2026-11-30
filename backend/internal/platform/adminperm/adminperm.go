@@ -44,6 +44,7 @@ const (
 	CouponVouchersList                     Permission = "coupon.vouchers.list"
 	CouponVouchersGrant                    Permission = "coupon.vouchers.grant"
 	CouponVouchersVoid                     Permission = "coupon.vouchers.void"
+	CouponSellerQuotasGet                  Permission = "coupon.seller_quotas.get"
 	CouponSellerQuotasUpdate               Permission = "coupon.seller_quotas.update"
 	DelegationSessionsCreate               Permission = "delegation.sessions.create"
 	IdentityAccountsList                   Permission = "identity.accounts.list"
@@ -151,7 +152,7 @@ func Catalog() []Permission {
 		ContentBannersList, ContentBannersGet, ContentBannersCreate, ContentBannersUpdate, ContentBannersDelete,
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
-		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasUpdate,
+		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
 		DelegationSessionsCreate,
 		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,

@@ -82,6 +82,7 @@ var declarations = map[string]declaration{
 	couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure:     requires(adminperm.CouponVouchersGrant, auditAudited),
 	couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure:       requires(adminperm.CouponVouchersVoid, auditAudited),
 	couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure:    requires(adminperm.CouponSellerQuotasUpdate, auditAudited),
+	couponv1alpha1connect.CouponAdminServiceGetSellerQuotaProcedure:    requires(adminperm.CouponSellerQuotasGet, auditReadOnly),
 	couponv1alpha1connect.CouponAdminServiceListCampaignsProcedure:     requires(adminperm.CouponCampaignsList, auditReadOnly),
 	couponv1alpha1connect.CouponAdminServiceGetCampaignProcedure:       requires(adminperm.CouponCampaignsGet, auditReadOnly),
 	couponv1alpha1connect.CouponAdminServiceListBuyerVouchersProcedure: requires(adminperm.CouponVouchersList, auditReadOnly),

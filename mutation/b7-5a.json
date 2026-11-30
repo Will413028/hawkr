@@ -1,0 +1,112 @@
+{
+  "mutants": [
+    {
+      "id": "coupon-legacy-server-not-mounted",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/main.go",
+      "old": "legacyMux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))",
+      "new": "couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log))",
+      "test": "cmd/hawkr ^TestCouponLegacyGRPCAdapterIsMounted$",
+      "why": "移除單體 legacy gRPC 的 coupon server 註冊後接線測試應失敗。"
+    },
+    {
+      "id": "coupon-buyer-deleted-subscription-missing",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/coupon.go",
+      "old": "events.Subscribe(bus, m.OnBuyerDeleted)",
+      "new": "",
+      "test": "cmd/hawkr ^TestCouponBuyerDeletionIsSubscribedForBothRoles$",
+      "why": "移除 BuyerDeleted 訂閱後接線測試應失敗。"
+    },
+    {
+      "id": "coupon-subscription-missing-from-serve",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/main.go",
+      "old": "subscribeModuleEvents(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule.Retention(), Notification: notificationModule,\n\t})",
+      "new": "_ = moduleEventWiring(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule.Retention(), Notification: notificationModule,\n\t})",
+      "test": "cmd/hawkr ^TestCouponBuyerDeletionIsSubscribedForBothRoles$",
+      "why": "serve 未訂閱 coupon 的 BuyerDeleted 時接線測試應失敗。"
+    },
+    {
+      "id": "coupon-subscription-missing-from-worker",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/main.go",
+      "old": "subscribeModuleEvents(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule, Notification: notificationModule,\n\t})",
+      "new": "_ = moduleEventWiring(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule, Notification: notificationModule,\n\t})",
+      "test": "cmd/hawkr ^TestCouponBuyerDeletionIsSubscribedForBothRoles$",
+      "why": "worker 未訂閱 coupon 的 BuyerDeleted 時接線測試應失敗。"
+    },
+    {
+      "id": "coupon-expiry-worker-not-registered",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/main.go",
+      "old": "couponModule.AddWorkers(workers)",
+      "new": "",
+      "test": "cmd/hawkr ^TestCouponWorkerRunsProjectionConsumerAndExpiryReminder$",
+      "why": "移除 coupon 到期提醒 worker 註冊後接線測試應失敗。"
+    },
+    {
+      "id": "coupon-expiry-periodic-job-not-registered",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/main.go",
+      "old": "periodic = append(periodic, couponModule.PeriodicJobs()...)",
+      "new": "",
+      "test": "cmd/hawkr ^TestCouponWorkerRunsProjectionConsumerAndExpiryReminder$",
+      "why": "移除 coupon 到期提醒週期排程後接線測試應失敗。"
+    },
+    {
+      "id": "coupon-order-completed-consumer-not-run",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/main.go",
+      "old": "couponConsumer.Run(consumerCtx, rabbitURL, log)",
+      "new": "_ = couponConsumer",
+      "test": "cmd/hawkr ^TestCouponWorkerRunsProjectionConsumerAndExpiryReminder$",
+      "why": "移除 order.completed consumer 執行後接線測試應失敗。"
+    },
+    {
+      "id": "seller-quota-read-crosses-store-boundary",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/read/read.go",
+      "old": "return s.quota(ctx, s.q(ctx), storeID)",
+      "new": "return s.quota(ctx, s.q(ctx), storeID+1)",
+      "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
+      "why": "將配額查詢改為相鄰店家的 ID 後整合測試應發現回傳錯誤店家的現值。"
+    },
+    {
+      "id": "seller-quota-read-permission-missing",
+      "stack": "go",
+      "file": "backend/internal/httpapi/adminauth/adminauth.go",
+      "old": "couponv1alpha1connect.CouponAdminServiceGetSellerQuotaProcedure:    requires(adminperm.CouponSellerQuotasGet, auditReadOnly),",
+      "new": "",
+      "test": "internal/httpapi/adminauth ^TestCouponAdminMethodsDeclareTheirOwnPermission$",
+      "why": "移除 GetSellerQuota 的權限與唯讀稽核宣告後 adminauth 測試應失敗。"
+    },
+    {
+      "id": "coupon-buyer-deleted-subscription-order",
+      "stack": "go",
+      "file": "backend/cmd/hawkr/module_events.go",
+      "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)",
+      "new": "subscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)",
+      "test": "cmd/hawkr ^TestProductionLifecycleEventsRespectLockOrder$",
+      "why": "將 coupon 的 BuyerDeleted 訂閱移到 moderation 之後時排序測試應失敗。"
+    },
+    {
+      "id": "seller-quota-read-does-not-check-store-existence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/read/read.go",
+      "old": "if err := model.RequireStoreExists(ctx, s.d.StoreExists, storeID); err != nil {\n\t\treturn 0, err\n\t}",
+      "new": "_ = model.RequireStoreExists(ctx, s.d.StoreExists, storeID)",
+      "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
+      "why": "略過店家存在檢查後，未知店家不再回 not_found，整合測試應失敗。"
+    },
+    {
+      "id": "seller-quota-set-does-not-check-store-existence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/admin/admin.go",
+      "old": "if err := model.RequireStoreExists(ctx, func(ctx context.Context, id int64) (bool, error) {\n\t\tstate, err := s.d.Directory.StoreState(ctx, id)\n\t\treturn state.Exists, err\n\t}, storeID); err != nil {\n\t\treturn err\n\t}",
+      "new": "if false {\n\t\treturn model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
+      "why": "略過配額寫入前的店家存在檢查後，未知店家設定配額的整合測試應失敗。"
+    }
+  ]
+}

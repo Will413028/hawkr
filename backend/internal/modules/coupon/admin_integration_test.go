@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 func actor(action string) adminaudit.Actor { return adminaudit.Actor{AdminID: adminID, Action: action} }
@@ -128,8 +129,40 @@ func TestAdminReadsWriteNoAuditRow(t *testing.T) {
 	if _, err := f.m.ListVouchers(ctx, coupon.VoucherListInput{BuyerID: buyer1}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.m.AdminGetSellerQuota(ctx, storeA); err != nil {
+		t.Fatal(err)
+	}
 	if after := f.scalar("SELECT count(*) FROM adminaudit.records"); after != before {
 		t.Fatalf("唯讀方法留下了 %d 筆後台紀錄", after-before)
+	}
+}
+
+func TestAdminGetSellerQuotaIsScopedToStore(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for storeID, quota := range map[int64]int32{storeA: 8, storeB: 13} {
+		if err := f.m.AdminSetSellerQuota(ctx, actor("set-quota"), storeID, quota); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for storeID, want := range map[int64]int32{storeA: 8, storeB: 13} {
+		got, err := f.m.AdminGetSellerQuota(ctx, storeID)
+		if err != nil || got != want {
+			t.Errorf("店家 %d 配額 = %d，err=%v，預期 %d", storeID, got, err, want)
+		}
+	}
+	f.dir.missing[503] = true
+	if got, err := f.m.AdminGetSellerQuota(ctx, 503); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound || got != 0 {
+		t.Errorf("不存在的店家配額 = %d，err=%v，預期 not_found", got, err)
+	}
+	if err := f.m.AdminSetSellerQuota(ctx, actor("missing-quota"), 503, 8); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound {
+		t.Errorf("不存在的店家設定配額 err=%v，預期 not_found", err)
+	}
+	if n := f.auditRows("missing-quota"); n != 0 {
+		t.Errorf("不存在的店家設定配額留下 %d 筆稽核紀錄", n)
+	}
+	if got, err := f.m.AdminGetSellerQuota(ctx, 504); err != nil || got != coupon.DefaultSellerQuota {
+		t.Errorf("未設定配額的既有店家 = %d，err=%v，預期預設值 %d", got, err, coupon.DefaultSellerQuota)
 	}
 }
 

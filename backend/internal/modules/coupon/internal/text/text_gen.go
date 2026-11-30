@@ -466,6 +466,15 @@ func ReasonQuotaExceeded(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "同時進行的活動數已達上限", Locale: uitext.ZhTW}
 }
 
+// ReasonStoreNotFound 是模組句子 reason.store_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ReasonStoreNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Store not found", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這家店", Locale: uitext.ZhTW}
+}
+
 // ReasonStoreSuspended 是模組句子 reason.store_suspended；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonStoreSuspended(l uitext.Locale) uitext.Message {
 	switch l {

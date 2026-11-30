@@ -4,6 +4,8 @@
 
 mutation 不在開發機跑（機器共用，Go integration 需要資料庫容器）。工作流程是：寫清單、推上去，由 `.github/workflows/mutation.yml` 執行；結果出來之前，計畫的進度標「待 CI」。
 
+`python3 scripts/mutation/run.py --compile-check mutation/<步驟>.json` 只編譯清單裡的 Go mutant，不跑測試。每個 mutant 都套用在 repo 內 `backend/tmp/` 的忽略複本，再以 integration tag 編譯；也不帶 tag 編譯，確認一般測試檔的組合。編譯失敗回報 `BUILD-FAILED`。非 Go 項目標為 `SKIP`。
+
 清單是該步驟的一次性證據，不是回歸防線：CI 只在清單或 runner 變動時跑，之後測試被改弱不會被發現。步驟結案後清單可以刪；要長期守住的行為寫成一般測試或守門檢查。
 
 ## 格式

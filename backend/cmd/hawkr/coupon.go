@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 type couponStores struct{ sellers storeReader }
@@ -59,7 +60,11 @@ func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error
 	return out, nil
 }
 
-func newCoupon(d *db.DB, sellers *seller.Module, buyers *buyer.Module) *coupon.Module {
+func newCoupon(d *db.DB, sellers *seller.Module, buyers *buyer.Module, bus *events.Bus) *coupon.Module {
 	stores := couponStores{sellers}
-	return coupon.New(coupon.Deps{DB: d, Stores: stores, Buyers: couponBuyers{buyers}, StoreDirectory: stores, NewID: uuid.NewV7, Now: time.Now})
+	return coupon.New(coupon.Deps{DB: d, Stores: stores, Buyers: couponBuyers{buyers}, StoreDirectory: stores, Events: bus, NewID: uuid.NewV7, Now: time.Now})
+}
+
+func subscribeCouponEvents(bus *events.Bus, m *coupon.Module) {
+	events.Subscribe(bus, m.OnBuyerDeleted)
 }

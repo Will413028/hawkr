@@ -153,6 +153,9 @@
     "reason.quota_exceeded": {
       "message": "You have reached the limit of concurrent campaigns"
     },
+    "reason.store_not_found": {
+      "message": "Store not found"
+    },
     "reason.store_suspended": {
       "message": "Coupons from this store are unavailable right now"
     },

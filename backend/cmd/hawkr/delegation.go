@@ -17,7 +17,10 @@ import (
 
 func newDelegation(bus *events.Bus, d delegation.Deps) *delegation.Module {
 	d.Events = bus
-	m := delegation.New(d)
+	return delegation.New(d)
+}
+
+func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 	events.Subscribe(bus, m.OnAdminRoleRevoked)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnPostPublished)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnPostCreated)
@@ -36,7 +39,6 @@ func newDelegation(bus *events.Bus, d delegation.Deps) *delegation.Module {
 	events.Subscribe(bus, m.OnStoreSuspended)
 	events.Subscribe(bus, m.OnStoreClosed)
 	events.Subscribe(bus, m.OnStorePendingDeletion)
-	return m
 }
 
 func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *slog.Logger) (*delegation.Module, error) {
@@ -51,5 +53,7 @@ func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *s
 		ScheduleAuthorizers: scheduleAuthorizers(delegation.NewScheduleAuthorizer(deps)),
 		NewID:               uuid.NewV7, Now: time.Now, Logger: log,
 	})
-	return newDelegation(bus, deps), nil
+	m := newDelegation(bus, deps)
+	subscribeDelegation(bus, m)
+	return m, nil
 }

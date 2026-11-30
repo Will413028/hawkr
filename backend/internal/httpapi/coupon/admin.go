@@ -27,6 +27,7 @@ type AdminModule interface {
 	AdminIssue(ctx context.Context, actor adminaudit.Actor, in coupon.IssueInput) (coupon.IssueResult, error)
 	AdminVoidVoucher(ctx context.Context, actor adminaudit.Actor, in coupon.VoidVoucherInput) error
 	AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error
+	AdminGetSellerQuota(ctx context.Context, storeID int64) (int32, error)
 	AdminListCampaigns(ctx context.Context, in coupon.AdminListInput) (coupon.AdminCampaignPage, error)
 	AdminGetCampaign(ctx context.Context, id uuid.UUID) (coupon.CampaignDetail, error)
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
@@ -244,6 +245,18 @@ func (h *Admin) SetSellerQuota(ctx context.Context, req *connect.Request[adminpb
 		return nil, h.failure(err, adminQuotaPaths)
 	}
 	return connect.NewResponse(&adminpb.SetSellerQuotaResponse{}), nil
+}
+
+func (h *Admin) GetSellerQuota(ctx context.Context, req *connect.Request[adminpb.GetSellerQuotaRequest]) (*connect.Response[adminpb.GetSellerQuotaResponse], error) {
+	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	if err != nil {
+		return nil, err
+	}
+	maxCount, err := h.m.AdminGetSellerQuota(ctx, storeID)
+	if err != nil {
+		return nil, h.failure(err, noFieldPaths)
+	}
+	return connect.NewResponse(&adminpb.GetSellerQuotaResponse{MaxActiveCampaigns: maxCount}), nil
 }
 
 func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.ListCampaignsRequest]) (*connect.Response[adminpb.ListCampaignsResponse], error) {

@@ -27,7 +27,8 @@ type noSocial struct{ delegation.Social }
 // 所以這個測試確認正式組裝真的接了這些事件，兩條路徑各一次。
 func TestNewDelegationSubscribesEveryPostAndProductWriteEvent(t *testing.T) {
 	bus := events.NewBus()
-	newDelegation(bus, delegation.Deps{Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})
+	m := newDelegation(bus, delegation.Deps{Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})
+	subscribeDelegation(bus, m)
 	assertAuditHandlers(t, bus)
 }
 

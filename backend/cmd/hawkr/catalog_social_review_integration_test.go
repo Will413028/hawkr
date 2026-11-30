@@ -164,6 +164,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 		social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }),
 		logger,
 	)
+	subscribeSocial(bus, f.social)
 	f.gate = &gatedCatalog{Catalog: f.catalog}
 	f.review = review.New(review.Deps{
 		DB: d, Events: bus, Media: med, Jobs: jc, Buyers: f.buyers, Stores: f.sellers, Orders: f.orders, Catalog: f.gate,

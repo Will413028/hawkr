@@ -37,6 +37,10 @@ func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor
 	return m.admin.SetSellerQuota(ctx, actor, storeID, maxCount)
 }
 
+func (m *Module) AdminGetSellerQuota(ctx context.Context, storeID int64) (int32, error) {
+	return m.read.GetSellerQuota(ctx, storeID)
+}
+
 // AdminListCampaigns 列出平台與店家的活動（後台），不含補償活動。
 func (m *Module) AdminListCampaigns(ctx context.Context, in AdminListInput) (AdminCampaignPage, error) {
 	return m.read.ListCampaigns(ctx, in)

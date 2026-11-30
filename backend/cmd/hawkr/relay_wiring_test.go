@@ -78,15 +78,15 @@ func requireNames(t *testing.T, got []string, file, fn string, want []string) {
 	}
 }
 
-// 並行期單一生效者（遷移計畫 A6 不變量）：舊 review 的 REST 路由刪除後，單體是 review.created 唯一的 producer，
-// relay 的訂閱在 serve 與 worker 共用的 newReview 內接上。
 func TestReviewRelayIsSubscribedByNewReview(t *testing.T) {
-	requireCalls(t, "review.go", "newReview", "subscribeReviewRelay")
+	requireCalls(t, "module_events.go", "subscribeModuleEvents", "subscribeReview")
+	requireCalls(t, "review.go", "subscribeReview", "subscribeReviewRelay")
 	requireRefs(t, "review.go", "subscribeReviewRelay", "reviewrelay.OnReviewCreated")
 }
 
 func TestCRMModuleSubscribesTheLifecycleEvents(t *testing.T) {
-	requireRefs(t, "crm.go", "newCRM", "m.OnBuyerDeleted", "m.OnStoreRetired")
+	requireCalls(t, "module_events.go", "subscribeModuleEvents", "subscribeCRM")
+	requireRefs(t, "crm.go", "subscribeCRM", "m.OnBuyerDeleted", "m.OnStoreRetired")
 }
 
 // 兩個角色都建立三個模組（serve 的刪帳與退場、worker 的 CompletePending 都會發事件，訂閱要在兩邊）。

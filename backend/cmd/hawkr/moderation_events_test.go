@@ -45,7 +45,6 @@ func TestModerationSubscribesTheBuyerAndStoreRetentionEvents(t *testing.T) {
 	}
 }
 
-// 每個建 events.Bus 的啟動路徑（serve 與 worker）都要呼叫 subscribeModeration：少一條路徑，該行程發出的事件就不會在同 transaction 清檢舉人資料。
 func TestEveryBusConstructionPathSubscribesModeration(t *testing.T) {
 	file, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
 	if err != nil {
@@ -69,7 +68,7 @@ func TestEveryBusConstructionPathSubscribesModeration(t *testing.T) {
 					newBus = true
 				}
 			case *ast.Ident:
-				if f.Name == "subscribeModeration" {
+				if f.Name == "subscribeModuleEvents" {
 					subscribes = true
 				}
 			}
@@ -80,10 +79,11 @@ func TestEveryBusConstructionPathSubscribesModeration(t *testing.T) {
 		}
 		paths++
 		if !subscribes {
-			t.Errorf("%s 建了 events.Bus 卻沒有呼叫 subscribeModeration", fn.Name.Name)
+			t.Errorf("%s 建了 events.Bus 卻沒有呼叫 subscribeModuleEvents", fn.Name.Name)
 		}
 	}
 	if paths < 2 {
 		t.Fatalf("main.go 只找到 %d 條建 events.Bus 的路徑，預期至少 serve 與 worker 兩條", paths)
 	}
+	requireRefs(t, "module_events.go", "subscribeModuleEvents", "subscribeModeration")
 }
