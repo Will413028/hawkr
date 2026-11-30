@@ -1,6 +1,13 @@
 {
   "enums": [
     {
+      "name": "hawkr.admin.catalog.v1alpha1.EvidenceSource",
+      "tsName": "EvidenceSource",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.moderation.v1alpha1.CaseAction",
       "tsName": "CaseAction",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",

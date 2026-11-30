@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 實作在 `internal/modules/catalog`，自己的 `catalog` schema 與 migration，登記在 `cmd/hawkr/modules.go` 的 `modules()`。不依賴 fulfillment（D10：運費與配送方式歸 seller 的運費設定，B3）。
-- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`Product`、`PublicProduct`、`AdminProduct`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListAdminProducts`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`、`SuggestedSafetyStock`。
+- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListAdminProducts`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`、`SuggestedSafetyStock`。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 2. 資料
@@ -21,6 +21,7 @@
 | `product_hashtags` | 商品的 hashtag 值集合 |
 | `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
 | `restock_queue`、`restock_purge_queue` | 補貨通知與清訂閱的佇列（D26）：`sku_id` 主鍵，`due_at`、`requested_at`、`claimed_until`（租約）、`attempts`、`last_error`、`failed_at` |
+| `evidence_snapshots` | 措施來源、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(source, source_id, product_id)`，建立後不可改內容，撤銷後只設定 `retain_until` |
 
 ## 3. 庫存
 
@@ -46,7 +47,7 @@
 呼叫端（B4-3 的 handler）從登入身分推導 `storeID` 與 `media.Uploader`（店家所屬帳號），不信任 client 送的店家；這一層每個寫入與賣家讀取都以 `storeID` 限定，商品不是這家店的或已刪除回 `ErrProductNotFound`。輸入不合法回 `*InvalidInputError{Field, Reason}`（`errors.Is(err, ErrInvalidInput)`），使用者面文字由呼叫端依欄位與原因產生。
 
 - `CreateProduct` 建立草稿；`UpdateProduct` 整體取代內容（狀態不變）；`SetProductStatus` 切換狀態；`DeleteProduct` 設 `deleted_at` 並把它還在的 SKU 一併標刪除（不可還原，列與圖片引用保留；刪除後扣減與賣家調整找不到這些 SKU，歸還原扣減仍可，D2）。全部在一個 transaction，並以 `LockOwnProduct` 鎖商品列。鎖順序：新圖的 `Confirm` 在鎖商品列之前，既有 SKU 列在商品列之後一次依 ID 升序鎖住（與 `DeductStock` 同序）；`MarkDeleted` 要比對寫入前後的圖，在商品列鎖住之後（media 只 INSERT 不鎖既有列，見 media.md）。讀取（`Product`、`PublicProduct`）以一句 SQL 讀出商品列與全部子表，是一份快照（會被別的模組呼叫，不開 `InReadSnapshot`，backend/AGENTS.md 規則 3）。
-- 狀態（D22）：`DRAFT`、`ACTIVE`、`ARCHIVED` 任兩個都能互切，目標不是有效狀態回 `*InvalidInputError`，切成目前狀態是 no-op。切成 `ACTIVE` 時商品必須至少有 1 張主圖，ACTIVE 的商品每次 `UpdateProduct` 也一樣，否則 `ErrActiveRequiresGalleryImage`。`first_published_at` 只在第一次設成 `ACTIVE` 時填，之後不變、切回其他狀態也不清除。分類必須是葉節點。
+- 狀態（D22）：`DRAFT`、`ACTIVE`、`ARCHIVED` 任兩個都能互切，目標不是有效狀態回 `*InvalidInputError`，切成目前狀態是 no-op。切成 `ACTIVE` 時商品必須至少有 1 張主圖，ACTIVE 的商品每次 `UpdateProduct` 也一樣，否則 `ErrActiveRequiresGalleryImage`；有生效中的 `PRODUCT` 措施時，切成 `ACTIVE` 回 `ErrActiveMeasure`。`first_published_at` 只在第一次設成 `ACTIVE` 時填，之後不變、切回其他狀態也不清除。分類必須是葉節點。措施不修改商品狀態，撤銷後原狀態立即恢復可見性。
 - 選項與 SKU（D18）：0–2 個軸，軸名稱不重複，每軸 1–50 個值且不重複；SKU 以組合辨識，每個位置的值必須在該軸的值內、沒有軸的位置為空、組合不重複；沒有軸的商品剛好一個預設 SKU；SKU 最多 100 個。價格為正整數新台幣元，`compare_at_price` 必須大於售價。更新時組合還在就更新價格（庫存不動）、新組合新增（庫存給初始值）、不在輸入的組合以 `deleted_at` 刪除。
 - 價格區間（D19）：每次 SKU 寫入的同 transaction 以沒刪除 SKU 的最小與最大價重算 `min_price`／`max_price`。
 - 描述（D17 A）：`paragraph`（純文字）、`image`（新 token 或現有 `AssetID`，alt）、`list`（項目）、`table`（列的儲存格）。上限（D21）：區塊 100、描述圖片 20、整份描述的總字數 3000（段落、清單、表格文字合計）、清單 50 項、表格 50 列 × 10 欄、清單項與儲存格 200 字；上限寫在 `api/` 商品寫入訊息欄位的自訂 option，`uitext-gen` 生成 Go／TS／Dart 常數，DB CHECK 保留並由 drift 測試對齊。JSON 存在 `products.description`，圖片區塊只含 `asset_id`。
@@ -65,7 +66,7 @@
 - `ListAdminProducts(AdminFilter{StoreID, Query}, after, size)`：全站沒刪除的商品，最新建立在前，回傳符合篩選的總數（每頁相同）。
 - 分頁是 keyset（`ListCursor{Key, ID}`）：賣家與後台的 `Key` 是建立時間的微秒數，公開列表依排序決定（`LATEST` 是首次上架的微秒數，價格低到高取負值，評分乘 1000 取整，相關度乘 10^6 取整），同鍵依 ID 遞減；頁大小預設與上限 100。游標的編碼與跟請求參數的綁定在對外層（B4-3b）。列帶主圖庫第一張的 object key、沒刪除 SKU 的庫存總和（上限 int32）。
 - 公開排序依排序拆成各自的 query，各有對應的索引（§10）；`searchable_text` 的 ILIKE 有 GIN 索引。
-- 還沒有：有效限制措施（D7）的排除（B4-5）。
+- 生效中的商品限制措施依 `seller.pub_content_takedowns()` 排除於可見性之外，不寫入 `products.status`；賣家措施期間不能重新切成 `ACTIVE`（B4-5c）。
 
 ## 7. 評分、銷量與補貨通知（B4-3b）
 
@@ -94,8 +95,16 @@
 - `UnpublishProducts`（D29）原子批次下架：商品依 ID 升序鎖列，任一項版本與目前不符整批回 `*BatchVersionConflictError`（`errors.Is(err, ErrVersionConflict)` 成立，列出全部衝突的商品）、沒有寫入；已經下架的項目視為成功（不改版本，`VersionBefore` 與 `VersionAfter` 都是目前版本）；代行者的批次裡有草稿商品整批回 `*BatchNotPublishedError`（`errors.Is(err, ErrNotPublished)`，列出全部草稿）、沒有寫入；別家或不存在的商品整批回 `ErrProductNotFound`；成功發一個 `ProductsUnpublished`（項目依商品 ID 升序），並把同一份項目回給呼叫方（呼叫方據它組回應，不再讀商品）。
 - 代行者不得把商品切成草稿（回 `*InvalidInputError`，`Field` 是 `Status`），也不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
 
-## 10. 內部結構
+## 10. 商品措施證據（B4-5c）
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `MeasureCreated` 與 `MeasureRevoked` 由 catalog 在原 seller transaction 內同步訂閱。建立時只處理 `PRODUCT` 對象，鎖商品列並確認商品所屬店家等於措施店家；不符時整筆措施交易回滾。每個措施、商品只保存一份快照，內容包括商品文字、分類、價格、圖片引用、描述、選項、SKU 與 hashtag。
+- 快照鍵為 `(source, source_id, product_id)`。建立後快照內容不可變；撤銷只寫 `retain_until = revoked_at + 184 days`。圖片先複製到 SECURE，再只對副本登記保全；清理 job 在期限後釋放保全、刪除副本並刪除快照列。
+- `GetEvidenceSnapshot` 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。`AUTHORITY_ORDER` 來源供 B4-5e 使用；本步只建立 `MEASURE` 快照。
+- 建立快照時，`CopyToSecure` 回 NotFound 代表引用的證據圖片無法使用，回傳帶商品 ID 的 `EvidenceImageUnavailableError`；seller handler 把錯誤映射到對應的 `Takedown.Contents[i]`，使用 catalog `internal/text` 的句子。這與商品不存在或不屬於措施店家的 `TakedownContentError` 分開處理。
+- admin 轉換證據描述時，缺少圖片資料的圖片區塊或未知區塊種類都回內部錯誤，不輸出未設定 oneof 的 `EvidenceBlock`。
+
+## 11. 內部結構
+
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/evidence` 是措施快照、媒體副本保全與清理 worker；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `cmd/hawkr` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。

@@ -1,0 +1,8 @@
+{
+  "default": {
+    "evidence.image_unavailable": {
+      "message": "商品圖片目前無法作為下架證據，請確認圖片仍可使用",
+      "description": "建立商品下架措施時，商品圖片已無法從 media 複製成證據副本。"
+    }
+  }
+}

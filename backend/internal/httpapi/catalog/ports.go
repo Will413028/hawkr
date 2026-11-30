@@ -42,6 +42,7 @@ type SellerModule interface {
 type AdminModule interface {
 	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
 	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
+	GetEvidenceSnapshot(ctx context.Context, source string, sourceID, productID uuid.UUID) (catalog.EvidenceSnapshot, error)
 }
 
 // StoreSource 是店家卡片的來源（*seller.Module）：商品卡片上的店家。

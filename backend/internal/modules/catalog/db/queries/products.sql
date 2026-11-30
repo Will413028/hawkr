@@ -30,6 +30,11 @@ SET status = sqlc.arg(status)::text, content_version = content_version + 1,
     updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id);
 
+-- name: LockProductForEvidence :one
+SELECT id, store_id FROM catalog.products
+WHERE id = sqlc.arg(id) AND deleted_at IS NULL
+FOR NO KEY UPDATE;
+
 -- name: SoftDeleteProduct :exec
 UPDATE catalog.products SET deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
 

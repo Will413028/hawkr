@@ -23,6 +23,7 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"ListAdminProducts":         "後台清單（任何狀態）",
 	"ListSellerProducts":        "賣家自己的清單",
 	"LockOwnProduct":            "賣家寫入前鎖自己的商品列",
+	"LockProductForEvidence":    "措施事件凍結商品內容前鎖商品列",
 	"OwnProductDeleted":         "賣家確認自己的商品是否已刪",
 	"RecomputePriceRange":       "價格區間重算",
 	"SetProductStatus":          "賣家切換自己商品的狀態",

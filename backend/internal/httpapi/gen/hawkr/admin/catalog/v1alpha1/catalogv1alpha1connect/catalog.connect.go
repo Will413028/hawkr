@@ -43,6 +43,9 @@ const (
 	// CatalogAdminServiceGetProductProcedure is the fully-qualified name of the CatalogAdminService's
 	// GetProduct RPC.
 	CatalogAdminServiceGetProductProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetProduct"
+	// CatalogAdminServiceGetEvidenceSnapshotProcedure is the fully-qualified name of the
+	// CatalogAdminService's GetEvidenceSnapshot RPC.
+	CatalogAdminServiceGetEvidenceSnapshotProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot"
 )
 
 // CatalogAdminServiceClient is a client for the hawkr.admin.catalog.v1alpha1.CatalogAdminService
@@ -52,6 +55,7 @@ type CatalogAdminServiceClient interface {
 	ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error)
 	// GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
 	GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error)
+	GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error)
 }
 
 // NewCatalogAdminServiceClient constructs a client for the
@@ -80,13 +84,21 @@ func NewCatalogAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getEvidenceSnapshot: connect.NewClient[v1alpha1.GetEvidenceSnapshotRequest, v1alpha1.GetEvidenceSnapshotResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceGetEvidenceSnapshotProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("GetEvidenceSnapshot")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // catalogAdminServiceClient implements CatalogAdminServiceClient.
 type catalogAdminServiceClient struct {
-	listProducts *connect.Client[v1alpha1.ListProductsRequest, v1alpha1.ListProductsResponse]
-	getProduct   *connect.Client[v1alpha1.GetProductRequest, v1alpha1.GetProductResponse]
+	listProducts        *connect.Client[v1alpha1.ListProductsRequest, v1alpha1.ListProductsResponse]
+	getProduct          *connect.Client[v1alpha1.GetProductRequest, v1alpha1.GetProductResponse]
+	getEvidenceSnapshot *connect.Client[v1alpha1.GetEvidenceSnapshotRequest, v1alpha1.GetEvidenceSnapshotResponse]
 }
 
 // ListProducts calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts.
@@ -99,6 +111,11 @@ func (c *catalogAdminServiceClient) GetProduct(ctx context.Context, req *connect
 	return c.getProduct.CallUnary(ctx, req)
 }
 
+// GetEvidenceSnapshot calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot.
+func (c *catalogAdminServiceClient) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error) {
+	return c.getEvidenceSnapshot.CallUnary(ctx, req)
+}
+
 // CatalogAdminServiceHandler is an implementation of the
 // hawkr.admin.catalog.v1alpha1.CatalogAdminService service.
 type CatalogAdminServiceHandler interface {
@@ -106,6 +123,7 @@ type CatalogAdminServiceHandler interface {
 	ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error)
 	// GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
 	GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error)
+	GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error)
 }
 
 // NewCatalogAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -129,12 +147,21 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogAdminServiceGetEvidenceSnapshotHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceGetEvidenceSnapshotProcedure,
+		svc.GetEvidenceSnapshot,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("GetEvidenceSnapshot")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogAdminServiceListProductsProcedure:
 			catalogAdminServiceListProductsHandler.ServeHTTP(w, r)
 		case CatalogAdminServiceGetProductProcedure:
 			catalogAdminServiceGetProductHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceGetEvidenceSnapshotProcedure:
+			catalogAdminServiceGetEvidenceSnapshotHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -150,4 +177,8 @@ func (UnimplementedCatalogAdminServiceHandler) ListProducts(context.Context, *co
 
 func (UnimplementedCatalogAdminServiceHandler) GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot is not implemented"))
 }

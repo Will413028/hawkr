@@ -13,6 +13,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -333,8 +334,8 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 				return nil, err
 			}
 			kind := rpc.EnumFromProto[model.ContentKind](ref.GetKind())
-			if k := contentkind.Kind(kind); k.Valid() && !k.Social() {
-				return nil, apperr.InvalidInputOn([]string{apperr.IndexedField("content_takedown.contents", i) + ".kind"}, "只有貼文、留言與討論區留言可以從這裡建立下架；聊天訊息與評價回覆只經檢舉案件，商品經商品的下架流程")
+			if k := contentkind.Kind(kind); k.Valid() && !k.Social() && k != contentkind.Product {
+				return nil, apperr.InvalidInputOn([]string{apperr.IndexedField("content_takedown.contents", i) + ".kind"}, "只有貼文、留言、討論區留言與商品可以從這裡建立下架；聊天訊息與評價回覆只經檢舉案件")
 			}
 			refs = append(refs, model.ContentRef{Kind: kind, ID: id})
 		}
@@ -350,6 +351,12 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		if in.Takedown != nil {
 			if mapped, ok := takedownContentError(err, in.Takedown.Contents); ok {
+				return nil, mapped
+			}
+			if mapped, ok := productTakedownContentError(err, in.Takedown.Contents); ok {
+				return nil, mapped
+			}
+			if mapped, ok := evidenceImageUnavailableError(ctx, err, in.Takedown.Contents); ok {
 				return nil, mapped
 			}
 		}
@@ -368,6 +375,10 @@ func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs [
 	}
 	out := make([]model.TakedownContent, 0, len(refs))
 	for i, c := range refs {
+		if c.Kind == model.ContentProduct {
+			out = append(out, model.TakedownContent{ContentRef: c})
+			continue
+		}
 		sn, err := h.snapshots.ContentSnapshot(ctx, social.Target{Kind: social.TargetKind(c.Kind), ID: c.ID})
 		if err != nil {
 			return nil, err
@@ -389,6 +400,33 @@ func takedownContentError(err error, contents []model.TakedownContent) (error, b
 	for i, c := range contents {
 		if c.Kind == bad.Kind && c.ID == bad.ID {
 			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths), true
+		}
+	}
+	return err, false
+}
+
+func productTakedownContentError(err error, contents []model.TakedownContent) (error, bool) {
+	var bad *catalog.TakedownContentError
+	if !errors.As(err, &bad) {
+		return err, false
+	}
+	for i, c := range contents {
+		if bad.Kind == contentkind.Product && c.Kind == model.ContentProduct && c.ID == bad.ID {
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "商品不存在、已刪除，或不屬於這家店"), createTakedownPaths), true
+		}
+	}
+	return err, false
+}
+
+func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
+	var bad *catalog.EvidenceImageUnavailableError
+	if !errors.As(err, &bad) {
+		return err, false
+	}
+	for i, c := range contents {
+		if c.Kind == model.ContentProduct && c.ID == bad.ContentID {
+			message := catalog.EvidenceImageUnavailableText(ctx)
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
 		}
 	}
 	return err, false

@@ -28,6 +28,7 @@ const (
 	BuyerBuyerStatsGet                     Permission = "buyer.buyer_stats.get"
 	CatalogProductsList                    Permission = "catalog.products.list"
 	CatalogProductsGet                     Permission = "catalog.products.get"
+	CatalogEvidenceSnapshotsGet            Permission = "catalog.evidence_snapshots.get"
 	ContentBannersList                     Permission = "content.banners.list"
 	ContentBannersGet                      Permission = "content.banners.get"
 	ContentBannersCreate                   Permission = "content.banners.create"
@@ -148,7 +149,7 @@ func Catalog() []Permission {
 	return []Permission{
 		BizcalendarHolidayCalendarsImport, BizcalendarHolidayCalendarsPreview, BizcalendarHolidayCalendarCoveragesGet,
 		BuyerBuyerStatsGet,
-		CatalogProductsList, CatalogProductsGet,
+		CatalogProductsList, CatalogProductsGet, CatalogEvidenceSnapshotsGet,
 		ContentBannersList, ContentBannersGet, ContentBannersCreate, ContentBannersUpdate, ContentBannersDelete,
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,

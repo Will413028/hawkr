@@ -18,6 +18,19 @@ type CatalogCategory struct {
 	Position          int32
 }
 
+type CatalogEvidenceSnapshot struct {
+	ID             uuid.UUID
+	Source         string
+	SourceID       uuid.UUID
+	ProductID      uuid.UUID
+	StoreID        int64
+	CapturedAt     time.Time
+	ContentVersion int64
+	Content        []byte
+	RetainUntil    *time.Time
+	CreatedAt      time.Time
+}
+
 type CatalogProduct struct {
 	ID                uuid.UUID
 	StoreID           int64

@@ -54,7 +54,7 @@ func New(t *testing.T, pg *testdb.Server) *World {
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 	))
 	w := &World{T: t, DB: d, Media: media.NewFake(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
-	w.Module = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}})
+	w.Module = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
 	return w
 }
 

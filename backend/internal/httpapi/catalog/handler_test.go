@@ -47,10 +47,11 @@ type fakeModule struct {
 	calls    []string
 	queries  []string
 
-	product catalog.Product
-	sku     catalog.SkuState
-	page    catalog.ProductPage
-	err     error
+	product  catalog.Product
+	sku      catalog.SkuState
+	page     catalog.ProductPage
+	evidence catalog.EvidenceSnapshot
+	err      error
 }
 
 func (f *fakeModule) rec(name string) { f.calls = append(f.calls, name) }
@@ -158,6 +159,11 @@ func (f *fakeModule) ListAdminProducts(context.Context, catalog.AdminFilter, *ca
 	return f.page, 0, f.err
 }
 
+func (f *fakeModule) GetEvidenceSnapshot(context.Context, string, uuid.UUID, uuid.UUID) (catalog.EvidenceSnapshot, error) {
+	f.rec("GetEvidenceSnapshot")
+	return f.evidence, f.err
+}
+
 type fakeActing struct {
 	asked []seller.Capability
 	err   error
@@ -246,6 +252,15 @@ func reasonAndFields(err error) (reason string, fields []string) {
 	}
 	return reason, fields
 }
+
+type catalogTestRequest struct {
+	connect.AnyRequest
+	procedure string
+	message   any
+}
+
+func (r catalogTestRequest) Spec() connect.Spec { return connect.Spec{Procedure: r.procedure} }
+func (r catalogTestRequest) Any() any           { return r.message }
 
 func sampleProduct() catalog.Product {
 	return catalog.Product{ID: uuid.UUID{1}, StoreID: callerStore, CategoryID: uuid.UUID{2}, Title: "山藥", Status: catalog.StatusActive,
@@ -562,6 +577,7 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"規格不存在", catalog.ErrSkuNotFound, noPaths, connect.CodeNotFound, "", nil},
 		{"版本衝突", catalog.ErrVersionConflict, noPaths, connect.CodeAborted, "VERSION_CONFLICT", nil},
 		{"上架沒有主圖", catalog.ErrActiveRequiresGalleryImage, noPaths, connect.CodeFailedPrecondition, "", nil},
+		{"商品有進行中的措施", catalog.ErrActiveMeasure, noPaths, connect.CodeFailedPrecondition, "PRODUCT_HAS_ACTIVE_MEASURE", nil},
 		{"request_id 內容不同", catalog.ErrIdempotencyKeyReused, createPaths, connect.CodeInvalidArgument, "", []string{"request_id"}},
 		{"庫存不足", &catalog.InsufficientStockError{}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
 		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
@@ -642,6 +658,98 @@ func TestAdminMethodsRequireAnAdmin(t *testing.T) {
 	}
 	if _, err := r.adm.GetProduct(adminCtx(), connect.NewRequest(&adminpb.GetProductRequest{ProductId: "not-a-uuid"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("壞 ID：%v", err)
+	}
+}
+
+func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	sourceID, productID, categoryID, originalID, secureID := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}, uuid.UUID{4}, uuid.UUID{5}
+	retainUntil := fixedNow.Add(184 * 24 * time.Hour)
+	compareAt := int64(250)
+	r.m.evidence = catalog.EvidenceSnapshot{
+		Source: "MEASURE", SourceID: sourceID, ProductID: productID, StoreID: callerStore, CapturedAt: fixedNow,
+		ContentVersion: 9, RetainUntil: &retainUntil,
+		Content: catalog.EvidenceSnapshotContent{
+			Title: "凍結標題", CategoryID: categoryID, MinPrice: 100, MaxPrice: 200,
+			Gallery: []catalog.EvidenceSnapshotImage{{OriginalAssetID: originalID, SecureAssetID: secureID, Alt: "封面"}},
+			Description: []catalog.EvidenceSnapshotBlock{
+				{Kind: catalog.BlockParagraph, Text: "描述"},
+				{Kind: catalog.BlockList, Items: []string{"項目"}},
+				{Kind: catalog.BlockTable, Rows: [][]string{{"欄位"}}},
+			},
+			Axes:     []catalog.EvidenceSnapshotAxis{{Name: "顏色", Values: []string{"紅"}}},
+			Skus:     []catalog.EvidenceSnapshotSKU{{Option1: "紅", Price: 200, CompareAtPrice: &compareAt}},
+			Hashtags: []catalog.EvidenceSnapshotHashtag{{Name: "tag", Display: "標籤"}},
+		},
+	}
+	response, err := r.adm.GetEvidenceSnapshot(adminCtx(), connect.NewRequest(&adminpb.GetEvidenceSnapshotRequest{
+		Source: adminpb.EvidenceSource_EVIDENCE_SOURCE_MEASURE, SourceId: sourceID.String(), ProductId: productID.String(),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := response.Msg.GetSnapshot()
+	if snapshot.GetSource() != adminpb.EvidenceSource_EVIDENCE_SOURCE_MEASURE || snapshot.GetSourceId() != sourceID.String() || snapshot.GetProductId() != productID.String() || snapshot.GetStoreId() != rpc.FormatID(callerStore) || snapshot.GetContentVersion() != 9 || !snapshot.GetCapturedAt().AsTime().Equal(fixedNow) || !snapshot.GetRetainUntil().AsTime().Equal(retainUntil) {
+		t.Fatalf("快照中繼資料錯誤：%+v", snapshot)
+	}
+	if snapshot.GetTitle() != "凍結標題" || snapshot.GetCategoryId() != categoryID.String() || snapshot.GetMinPrice() != 100 || snapshot.GetMaxPrice() != 200 || len(snapshot.GetGallery()) != 1 || snapshot.GetGallery()[0].GetOriginalAssetId() != originalID.String() || snapshot.GetGallery()[0].GetSecureAssetId() != secureID.String() || snapshot.GetGallery()[0].GetAlt() != "封面" || len(snapshot.GetDescription()) != 3 || snapshot.GetDescription()[0].GetParagraph() != "描述" || snapshot.GetDescription()[1].GetBulletList().GetItems()[0] != "項目" || snapshot.GetDescription()[2].GetTable().GetRows()[0].GetCells()[0] != "欄位" || len(snapshot.GetAxes()) != 1 || snapshot.GetAxes()[0].GetValues()[0] != "紅" || len(snapshot.GetSkus()) != 1 || snapshot.GetSkus()[0].GetCompareAtPrice() != compareAt || len(snapshot.GetHashtags()) != 1 || snapshot.GetHashtags()[0].GetDisplay() != "標籤" {
+		t.Fatalf("快照內容錯誤：%+v", snapshot)
+	}
+}
+
+func TestAdminGetEvidenceSnapshotRejectsUnspecifiedSourceOnSourceField(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		return r.adm.GetEvidenceSnapshot(ctx, connect.NewRequest(req.Any().(*adminpb.GetEvidenceSnapshotRequest)))
+	})
+	req := &adminpb.GetEvidenceSnapshotRequest{SourceId: uuid.UUID{1}.String(), ProductId: uuid.UUID{2}.String()}
+	_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot", message: req})
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("err=%v", err)
+	}
+	var fields []string
+	for _, detail := range ce.Details() {
+		value, err := detail.Value()
+		if err == nil {
+			if bad, ok := value.(*errdetails.BadRequest); ok {
+				for _, violation := range bad.GetFieldViolations() {
+					fields = append(fields, violation.GetField())
+				}
+			}
+		}
+	}
+	if !slices.Equal(fields, []string{"source"}) {
+		t.Fatalf("err=%v fields=%v", err, fields)
+	}
+}
+
+func TestAdminGetEvidenceSnapshotRejectsMalformedDescriptionBlock(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		block catalog.EvidenceSnapshotBlock
+	}{
+		{name: "image without image data", block: catalog.EvidenceSnapshotBlock{Kind: catalog.BlockImage}},
+		{name: "unknown kind", block: catalog.EvidenceSnapshotBlock{Kind: "UNKNOWN"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			r.m.evidence = catalog.EvidenceSnapshot{
+				Source: "MEASURE", SourceID: uuid.UUID{1}, ProductID: uuid.UUID{2},
+				Content: catalog.EvidenceSnapshotContent{Description: []catalog.EvidenceSnapshotBlock{tc.block}},
+			}
+			wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				return r.adm.GetEvidenceSnapshot(ctx, connect.NewRequest(req.Any().(*adminpb.GetEvidenceSnapshotRequest)))
+			})
+			req := &adminpb.GetEvidenceSnapshotRequest{Source: adminpb.EvidenceSource_EVIDENCE_SOURCE_MEASURE, SourceId: uuid.UUID{1}.String(), ProductId: uuid.UUID{2}.String()}
+			_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot", message: req})
+			if connect.CodeOf(err) != connect.CodeInternal {
+				t.Fatalf("err=%v code=%v", err, connect.CodeOf(err))
+			}
+		})
 	}
 }
 

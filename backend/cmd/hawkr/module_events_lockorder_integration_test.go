@@ -63,7 +63,8 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: logger})
 	subscribeBuyerLifecycle(bus, buyers)
 	med := media.NewFake()
-	catalogModule := newCatalog(d, bus, med, buyers)
+	measureLookup := &sellerMeasureLookup{}
+	catalogModule := newCatalog(d, bus, med, buyers, measureLookup.hasActive)
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true
@@ -73,6 +74,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	sellers := newSeller(d, bus, queue, accounts, med, noOrders{}, sellerProducts{catalog: catalogModule}, sealtest.MAC(t), payments, registry, logger)
+	measureLookup.bind(sellers)
 	owners.bind(sellers)
 	subscribeSellerPayout(bus, sellers)
 	subscribeSellerViews(bus, sellers)
