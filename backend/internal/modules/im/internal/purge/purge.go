@@ -28,10 +28,9 @@ const SweepInterval = 15 * time.Minute
 
 // Deps 是抹除的依賴。
 type Deps struct {
-	DB    *db.DB
-	Jobs  jobs.Enqueuer
-	Media model.Media
-	// Evidence 清掉寄件人已過保存期限的證據快照；保全中的快照不動。
+	DB       *db.DB
+	Jobs     jobs.Enqueuer
+	Media    model.Media
 	Evidence EvidencePurger
 	NewID    func() uuid.UUID
 	Now      func() time.Time

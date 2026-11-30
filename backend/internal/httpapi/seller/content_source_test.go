@@ -26,7 +26,7 @@ func (f socialSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID
 	f.c.snapshots++
 	return nil, nil
 }
-func (f socialSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int) ([]social.EvidenceExcerpt, error) {
+func (f socialSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int32) ([]social.EvidenceExcerpt, error) {
 	f.c.excerpts++
 	return []social.EvidenceExcerpt{f.row}, nil
 }
@@ -37,7 +37,7 @@ func (f imSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([
 	f.c.snapshots++
 	return nil, nil
 }
-func (f imSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int) ([]im.EvidenceExcerpt, error) {
+func (f imSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int32) ([]im.EvidenceExcerpt, error) {
 	f.c.excerpts++
 	return nil, nil
 }
@@ -48,7 +48,7 @@ func (f reviewSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID
 	f.c.snapshots++
 	return nil, nil
 }
-func (f reviewSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int) ([]review.EvidenceExcerpt, error) {
+func (f reviewSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int32) ([]review.EvidenceExcerpt, error) {
 	f.c.excerpts++
 	return nil, nil
 }
@@ -59,7 +59,7 @@ func (f casesSourceFake) CaseSnapshotViews(context.Context, []uuid.UUID) ([]mode
 	f.c.snapshots++
 	return nil, nil
 }
-func (f casesSourceFake) CaseSnapshotExcerpts(context.Context, []uuid.UUID, int) ([]moderation.CaseSnapshotView, error) {
+func (f casesSourceFake) CaseSnapshotExcerpts(context.Context, []uuid.UUID, int32) ([]moderation.CaseSnapshotView, error) {
 	f.c.excerpts++
 	return nil, nil
 }

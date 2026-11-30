@@ -81,8 +81,7 @@ type (
 	// Reversal 是案件上 HIDE 決定的撤銷紀錄。
 	Reversal = model.Reversal
 	// Snapshot 是案件凍結的內容快照（依對象種類的 tagged union：Social、Buyer、Review、Chat 恰好一個有值）。
-	Snapshot = snapshot.Content
-	// CaseSnapshotView 是案件快照給措施讀取用的摘要欄位（f2 退場）。
+	Snapshot         = snapshot.Content
 	CaseSnapshotView = view.SnapshotView
 	// SocialSnapshot 是貼文、留言與討論區留言的快照。
 	SocialSnapshot = snapshot.Social
@@ -190,7 +189,6 @@ func New(d Deps) *Module {
 	}
 }
 
-// RetentionDeps 是只做保留期與檢舉人資料清除的依賴。
 type RetentionDeps struct {
 	DB     *db.DB
 	Buyer  *buyer.Module
@@ -215,7 +213,6 @@ func NewRetention(d RetentionDeps) *Retention {
 	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Now: d.Now, Logger: d.Logger})}
 }
 
-// PurgeSnapshots 刪除結案超過保存期限（理由表的申覆列）的案件的內容快照並清掉檢舉說明，回傳刪除的快照數。它是 moderation.purge_snapshots job 的內容，給 worker 與測試呼叫；冪等。
 func (r *Retention) PurgeSnapshots(ctx context.Context) (int64, error) {
 	return r.svc.PurgeSnapshots(ctx)
 }
@@ -296,7 +293,7 @@ func (m *Module) CaseSnapshotViews(ctx context.Context, ids []uuid.UUID) ([]Case
 	return m.view.SnapshotViews(ctx, ids)
 }
 
-func (m *Module) CaseSnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int) ([]CaseSnapshotView, error) {
+func (m *Module) CaseSnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]CaseSnapshotView, error) {
 	return m.view.SnapshotExcerpts(ctx, ids, excerptRunes)
 }
 

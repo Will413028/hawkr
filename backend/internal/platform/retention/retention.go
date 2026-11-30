@@ -72,7 +72,7 @@ func Period(reason Reason) time.Duration {
 }
 
 func Hours(reason Reason) int32 {
-	return int32(Period(reason) / time.Hour) //nolint:gosec // a retention period is a few years of hours at most
+	return int32(Period(reason) / time.Hour) //nolint:gosec
 }
 
 type Applicable struct {

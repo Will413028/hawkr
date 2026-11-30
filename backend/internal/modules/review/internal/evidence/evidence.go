@@ -184,11 +184,11 @@ func (s *Service) StoreRetired(ctx context.Context, storeID int64, at time.Time)
 	return nil
 }
 
-func (s *Service) Excerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]Excerpt, error) {
+func (s *Service) Excerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]Excerpt, error) {
 	if len(sourceIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := s.q(ctx).ListEvidenceExcerpts(ctx, store.ListEvidenceExcerptsParams{Source: source, SourceIds: sourceIDs, ExcerptRunes: int32(excerptRunes)})
+	rows, err := s.q(ctx).ListEvidenceExcerpts(ctx, store.ListEvidenceExcerptsParams{Source: source, SourceIds: sourceIDs, ExcerptRunes: excerptRunes})
 	if err != nil {
 		return nil, err
 	}

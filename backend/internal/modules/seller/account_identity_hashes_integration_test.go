@@ -47,7 +47,6 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 }
 
 // 來源 stint 關店滿 5 年才刪：差一小時不刪，滿了刪；營業中的 stint 不論多久都不刪；被主管機關來函的保存擋下的不刪。
-// mutation：清理 job 不刪（拿掉第三階段）→ 滿 5 年仍有列；時間條件少一年或寫成 retention.Period(retention.StoreClosure) → 差一小時就被刪；不看關店（只看建立時間）→ 營業中的 stint 被刪。
 func TestIdentityHashesExpireFiveYearsAfterTheStintCloses(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -302,7 +302,6 @@ DELETE FROM social.posts WHERE id = $1`, w.post.ID)
 	}
 }
 
-// 決議下架時措施存的是案件最近一份凍結的內容（檢舉當下的版本），不是決議當下社群的現況，也不是最早那份；措施以參照指向它。
 // mutation：LatestSnapshotContent 改成 ORDER BY captured_at ASC → 存到第一版本文；改成讀 social 現況 → 存到「決議前再改的本文」。
 func TestTakedownStoresTheLatestCaseSnapshot(t *testing.T) {
 	t.Parallel()

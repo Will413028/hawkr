@@ -677,21 +677,18 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 }
 
-// FreezeEvidence 在呼叫方的 transaction 內為內容凍結證據快照並保全圖片副本（措施當下由 OnMeasureCreated 呼叫；檢舉當下由 moderation 呼叫）；內容不存在或已刪除時沒有東西可凍結，不是錯誤。
 func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
 	return m.evidence.Freeze(ctx, in)
 }
 
-// EvidenceSnapshots 讀取指定來源（措施或檢舉）的證據快照。
 func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
 	return m.evidence.Snapshots(ctx, source, sourceIDs)
 }
 
-func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int) ([]EvidenceExcerpt, error) {
+func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
 	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
 }
 
-// CleanupEvidence 刪除保存期限已過的證據快照並釋放圖片副本的保全，給 worker 與測試呼叫。
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
 // OnMeasureRevoked 是 seller 撤銷措施時同 transaction 的訂閱者：刪除該措施的複本並讓內容重新求值，內容立即回到公開讀取。同一則內容被另一個未撤銷的措施

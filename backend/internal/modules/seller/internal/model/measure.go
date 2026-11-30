@@ -64,18 +64,14 @@ type ContentRef struct {
 	ID   uuid.UUID
 }
 
-// SnapshotState 是內容下架對象上處分依據快照在讀取時的狀態：由擁有模組的快照推導（有快照 CAPTURED、沒有 CLEARED、商品 OWNER_HELD），不存在 seller 的資料表。
 type SnapshotState string
 
 const (
-	// SnapshotCaptured 擁有模組的快照在。
-	SnapshotCaptured SnapshotState = "CAPTURED"
-	// SnapshotCleared 快照已依保存期限或店家退場清空，或擁有模組在措施當下沒有內容可凍結。
+	SnapshotCaptured  SnapshotState = "CAPTURED"
 	SnapshotCleared   SnapshotState = "CLEARED"
 	SnapshotOwnerHeld SnapshotState = "OWNER_HELD"
 )
 
-// SnapshotStateValues 回傳全部快照狀態，與 API 的 ContentSnapshotState 對得上。
 func SnapshotStateValues() []SnapshotState {
 	return []SnapshotState{SnapshotCaptured, SnapshotCleared, SnapshotOwnerHeld}
 }
@@ -83,7 +79,6 @@ func SnapshotStateValues() []SnapshotState {
 // ExcerptRunes 是對外摘要的長度上限（Unicode 字元數）。
 const ExcerptRunes = 120
 
-// Excerpt 回傳本文的前 ExcerptRunes 個字元，超過時加「…」；未超過回原文。摘要規則只在這裡。
 func Excerpt(body string) string {
 	r := []rune(body)
 	if len(r) <= ExcerptRunes {
@@ -97,7 +92,6 @@ type TakedownContent struct {
 	CaseSnapshotID *uuid.UUID
 }
 
-// MeasureContent 是已建立措施的一個內容對象：只有對象本身與（moderation 轉交時）案件快照的參照；內容快照在擁有內容的模組，讀取時由 httpapi 組裝。
 type MeasureContent struct {
 	ContentRef
 	CaseSnapshotID *uuid.UUID
@@ -1382,8 +1376,7 @@ type MeasureCreated struct {
 	StartsAt           time.Time
 	EndsAt             *time.Time
 	// Contents 是內容下架的對象（其他種類是空）。
-	Contents []ContentRef
-	// CaseSnapshots 是帶 moderation 案件快照參照的對象；擁有內容的模組不為這些對象在措施當下凍結（f2 刪除）。
+	Contents      []ContentRef
 	CaseSnapshots map[ContentRef]uuid.UUID
 }
 

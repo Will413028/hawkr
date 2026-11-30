@@ -123,7 +123,6 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &closeEndedWorker{service: s})
 }
 
-// PeriodicJobs 回傳啟動即執行、每 5 分鐘一次的結案掃描。
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(
 		river.PeriodicInterval(closeEndedInterval),

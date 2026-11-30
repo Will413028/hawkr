@@ -167,7 +167,6 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	}
 }
 
-// 只清已關閉、關閉嚴格超過保留期（retention.Period(retention.StoreClosure)）的 stint：營業中的、還沒滿保留期的、剛好滿保留期的都不動；差一秒不動、晚一秒才清。
 // 拿掉候選查詢的期限條件，這個測試的「保留期前一秒」與「剛好保留期」會被清掉；資料庫的 stores_pii_purged_check 另外擋下直接寫入。
 func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) {
 	t.Parallel()

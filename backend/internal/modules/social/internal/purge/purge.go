@@ -38,8 +38,7 @@ type Deps struct {
 	Stats *stats.Service
 	Cache readcache.Cache
 	// Cancel 取消店家貼文的待發布排程（貼文被清除軟刪的同一個 transaction）。
-	Cancel schedule.Canceler
-	// Evidence 清掉作者已過保存期限的證據快照；保全中的快照不動。
+	Cancel   schedule.Canceler
 	Evidence EvidencePurger
 	Now      func() time.Time
 }

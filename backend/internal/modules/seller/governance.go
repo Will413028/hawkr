@@ -323,7 +323,6 @@ func RevokeReasonValues() []RevokeReason { return model.RevokeReasonValues() }
 // ManualRevokeReasonValues 回傳管理員撤銷措施時可以選的原因（契約的 AdminRevokeReason）。
 func ManualRevokeReasonValues() []RevokeReason { return model.ManualRevokeReasonValues() }
 
-// Excerpt 回傳本文的前 ExcerptRunes 個字元，超過時加「…」。
 func Excerpt(body string) string { return model.Excerpt(body) }
 
 // SnapshotStateValues 回傳全部內容快照狀態。
@@ -542,11 +541,9 @@ type (
 	// ContentTakedown 是內容下架措施的對象。
 	ContentTakedown = model.ContentTakedown
 	// ContentRef 是內容下架措施的一個對象（種類加 social 的列 ID）。
-	ContentRef = model.ContentRef
-	// TakedownContent 是建立內容下架時的一個對象：內容參照，加上（moderation 轉交時的）案件快照參照。
+	ContentRef      = model.ContentRef
 	TakedownContent = model.TakedownContent
-	// MeasureContent 是已建立措施的一個內容對象：參照與案件快照參照；內容快照在擁有內容的模組。
-	MeasureContent = model.MeasureContent
+	MeasureContent  = model.MeasureContent
 	// SnapshotState 是內容對象上快照的狀態。
 	SnapshotState = model.SnapshotState
 	// TerminationEffect 是建立終止合作之後措施何時生效（立即或排程）。

@@ -283,11 +283,11 @@ type SnapshotView struct {
 	StoreID    int64
 }
 
-func (r Reader) SnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int) ([]SnapshotView, error) {
+func (r Reader) SnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]SnapshotView, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	rows, err := store.New(r.DB.Conn(ctx)).SnapshotExcerptsByIDs(ctx, store.SnapshotExcerptsByIDsParams{Ids: ids, ExcerptRunes: int32(excerptRunes)})
+	rows, err := store.New(r.DB.Conn(ctx)).SnapshotExcerptsByIDs(ctx, store.SnapshotExcerptsByIDsParams{Ids: ids, ExcerptRunes: excerptRunes})
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取案件快照摘要：%w", err)
 	}
@@ -328,11 +328,11 @@ func (r Reader) SnapshotViews(ctx context.Context, ids []uuid.UUID) ([]SnapshotV
 		v := SnapshotView{ID: row.ID}
 		switch {
 		case c.Social != nil:
-			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Social.Body, c.Social.AuthoredAt, int32(len(c.Social.MediaRefs)), c.Social.StoreID //nolint:gosec // 一則內容的圖片張數遠小於 int32
+			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Social.Body, c.Social.AuthoredAt, int32(len(c.Social.MediaRefs)), c.Social.StoreID //nolint:gosec
 			v.PostID, _ = uuid.Parse(c.Social.PostID)
 			v.ThreadID, _ = uuid.Parse(c.Social.ThreadID)
 		case c.Chat != nil:
-			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Chat.Body, c.Chat.AuthoredAt, int32(len(c.Chat.MediaRefs)), c.Chat.StoreID //nolint:gosec // 一則內容的圖片張數遠小於 int32
+			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Chat.Body, c.Chat.AuthoredAt, int32(len(c.Chat.MediaRefs)), c.Chat.StoreID //nolint:gosec
 		case c.ReviewReply != nil:
 			v.Body, v.AuthoredAt, v.StoreID = c.ReviewReply.Body, c.ReviewReply.AuthoredAt, c.ReviewReply.StoreID
 		default:

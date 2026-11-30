@@ -128,7 +128,6 @@ func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *te
 	}
 }
 
-// 保留期依關閉原因：賣家自己關店，關店後 retention.Period(retention.StoreClosure) 前一秒、剛好都不清，晚 1µs 清；因終止而關閉的，店家在終止生效時關閉，關店後的保留期與終止的申覆期限
 // （生效後 184 天）同一刻到期，過了才清；訂單拖過申覆期限才關店的，關閉滿保留期才清；關店之後才生效的另一筆終止把保留期延到它自己的申覆期限
 // （greatest 的第二項），已撤銷的不延長。
 // mutation：TERMINATION 也只用關店後的保留期 → 最後一條失敗；拿掉 greatest 的第二項 → 最後一條失敗；保留期用 30 天 → 各條的「剛好」與「前一秒」失敗。
