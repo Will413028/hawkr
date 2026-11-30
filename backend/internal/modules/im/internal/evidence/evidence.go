@@ -280,7 +280,14 @@ func (s *Service) Excerpts(ctx context.Context, source string, sourceIDs []uuid.
 	}
 	out := make([]Excerpt, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Excerpt{Source: row.Source, SourceID: row.SourceID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: row.AuthoredAt})
+		var authoredAt time.Time
+		if row.AuthoredAt != "" {
+			authoredAt, err = time.Parse(time.RFC3339Nano, row.AuthoredAt)
+			if err != nil {
+				return nil, fmt.Errorf("im：解析證據 authored_at：%w", err)
+			}
+		}
+		out = append(out, Excerpt{Source: row.Source, SourceID: row.SourceID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: authoredAt})
 	}
 	return out, nil
 }

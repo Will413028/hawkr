@@ -122,10 +122,10 @@ SELECT id FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER
 SELECT id, content FROM moderation.case_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
 
 -- name: SnapshotExcerptsByIDs :many
-SELECT s.id,
+SELECT s.id::uuid AS id,
        left(coalesce(j->'social'->>'body', j->'chat'->>'body', j->'review_reply'->>'body'), sqlc.arg(excerpt_runes)::int)::text AS excerpt,
        coalesce(jsonb_array_length(coalesce(j->'social'->'media_refs', j->'chat'->'media_refs')), 0)::int AS image_count,
-       (coalesce(j->'social'->>'authored_at', j->'chat'->>'authored_at', j->'review_reply'->>'authored_at'))::text AS authored_at,
+       coalesce(j->'social'->>'authored_at', j->'chat'->>'authored_at', j->'review_reply'->>'authored_at', '')::text AS authored_at,
        coalesce((coalesce(j->'social'->>'store_id', j->'chat'->>'store_id', j->'review_reply'->>'store_id'))::bigint, 0)::bigint AS store_id,
        coalesce(j->'social'->>'post_id', '')::text AS post_id,
        coalesce(j->'social'->>'thread_id', '')::text AS thread_id

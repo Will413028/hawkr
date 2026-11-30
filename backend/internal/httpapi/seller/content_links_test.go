@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -168,5 +169,19 @@ func TestListReadsUseExcerptsAndDetailUsesSnapshots(t *testing.T) {
 	}
 	if len(calls) != 2 || calls[0] || !calls[1] {
 		t.Fatalf("MeasureEvidence full calls = %v", calls)
+	}
+}
+
+func TestListExcerptRequestsOneExtraRuneToMarkTruncation(t *testing.T) {
+	ev := map[EvidenceKey]Evidence{}
+	m := riskMeasureFixture()
+	m.Kind = model.MeasureContentTakedown
+	c := linkedContent(m, ev, model.ContentPost, EvidenceLink{})
+	long := strings.Repeat("x", model.ExcerptRunes+2)
+	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: model.SnapshotCaptured, Body: long}
+	m.Contents = []model.MeasureContent{c}
+	got, err := adminMeasures(context.Background(), fakeLinks{evidence: ev}, []model.Measure{m})
+	if err != nil || !strings.HasSuffix(got[0].GetContents()[0].GetExcerpt(), "…") {
+		t.Fatalf("excerpt=%q err=%v", got[0].GetContents()[0].GetExcerpt(), err)
 	}
 }

@@ -296,14 +296,21 @@ func (s *Service) Excerpts(ctx context.Context, source string, sourceIDs []uuid.
 	}
 	out := make([]Excerpt, 0, len(rows))
 	for _, row := range rows {
+		var authoredAt time.Time
+		if row.AuthoredAt != "" {
+			authoredAt, err = time.Parse(time.RFC3339Nano, row.AuthoredAt)
+			if err != nil {
+				return nil, fmt.Errorf("social：解析證據 authored_at：%w", err)
+			}
+		}
 		var postID, threadID uuid.UUID
-		if v, ok := row.PostID.([]byte); ok {
-			postID, _ = uuid.Parse(string(v))
+		if row.PostID != "" {
+			postID, _ = uuid.Parse(row.PostID)
 		}
-		if v, ok := row.ThreadID.([]byte); ok {
-			threadID, _ = uuid.Parse(string(v))
+		if row.ThreadID != "" {
+			threadID, _ = uuid.Parse(row.ThreadID)
 		}
-		out = append(out, Excerpt{Source: row.Source, SourceID: row.SourceID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: row.AuthoredAt, PostID: postID, ThreadID: threadID})
+		out = append(out, Excerpt{Source: row.Source, SourceID: row.SourceID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: authoredAt, PostID: postID, ThreadID: threadID})
 	}
 	return out, nil
 }

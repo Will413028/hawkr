@@ -180,9 +180,9 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 }
 
 const listEvidenceExcerpts = `-- name: ListEvidenceExcerpts :many
-SELECT source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, (content->>'authored_at')::timestamptz AS authored_at,
+SELECT source::text, source_id::uuid, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::uuid, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
        left(content->>'body', $1::int) AS excerpt,
-       jsonb_array_length(coalesce(content->'images', '[]'::jsonb)) AS image_count, content->>'post_id' AS post_id, content->>'thread_id' AS thread_id
+       jsonb_array_length(coalesce(content->'images', '[]'::jsonb))::int AS image_count, coalesce(content->>'post_id', '')::text AS post_id, coalesce(content->>'thread_id', '')::text AS thread_id
 FROM social.evidence_snapshots
 WHERE source = $2 AND source_id = ANY($3::uuid[])
 ORDER BY source_id, content_kind COLLATE "C", content_id
@@ -201,13 +201,13 @@ type ListEvidenceExcerptsRow struct {
 	ContentID   uuid.UUID
 	StoreID     int64
 	AuthorKind  string
-	AuthorID    int64
+	AuthorID    uuid.UUID
 	CapturedAt  time.Time
-	AuthoredAt  time.Time
+	AuthoredAt  string
 	Excerpt     string
 	ImageCount  int32
-	PostID      interface{}
-	ThreadID    interface{}
+	PostID      string
+	ThreadID    string
 }
 
 func (q *Queries) ListEvidenceExcerpts(ctx context.Context, arg ListEvidenceExcerptsParams) ([]ListEvidenceExcerptsRow, error) {

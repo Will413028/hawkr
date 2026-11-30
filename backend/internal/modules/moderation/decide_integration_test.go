@@ -423,4 +423,9 @@ func TestCaseSnapshotExcerptsTruncatesBody(t *testing.T) {
 	if len(rows) != 1 || rows[0].Body != "abc" {
 		t.Fatalf("snapshot excerpts=%+v", rows)
 	}
+	f.exec(t, "UPDATE moderation.case_snapshots SET content = content #- '{social,authored_at}' WHERE id=$1", snapshotID)
+	rows, err = f.module.CaseSnapshotExcerpts(context.Background(), []uuid.UUID{snapshotID}, 3)
+	if err != nil || len(rows) != 1 || !rows[0].AuthoredAt.IsZero() {
+		t.Fatalf("snapshot without authored_at: rows=%+v err=%v", rows, err)
+	}
 }

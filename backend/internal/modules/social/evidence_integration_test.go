@@ -207,7 +207,7 @@ func TestEvidenceExcerptsReturnsPrefixAndImageCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := mustV[[]social.EvidenceExcerpt](t)(f.module.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, []uuid.UUID{id}, 3))
-	if len(rows) != 1 || rows[0].Excerpt != "abc" || len([]rune(rows[0].Excerpt)) != 3 || rows[0].ImageCount != 1 {
+	if len(rows) != 1 || rows[0].Excerpt != "abc" || len([]rune(rows[0].Excerpt)) != 3 || rows[0].ImageCount != 1 || rows[0].PostID != w.post.ID {
 		t.Fatalf("excerpts=%+v", rows)
 	}
 }

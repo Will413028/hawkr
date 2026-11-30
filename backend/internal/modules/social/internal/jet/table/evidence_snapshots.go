@@ -16,6 +16,7 @@ var EvidenceSnapshots = newEvidenceSnapshotsTable("social", "evidence_snapshots"
 type evidenceSnapshotsTable struct {
 	postgres.Table
 
+	// Columns
 	ID          postgres.ColumnString
 	Source      postgres.ColumnString
 	SourceID    postgres.ColumnString
@@ -40,18 +41,22 @@ type EvidenceSnapshotsTable struct {
 	EXCLUDED evidenceSnapshotsTable
 }
 
+// AS creates new EvidenceSnapshotsTable with assigned alias
 func (a EvidenceSnapshotsTable) AS(alias string) *EvidenceSnapshotsTable {
 	return newEvidenceSnapshotsTable(a.SchemaName(), a.TableName(), alias)
 }
 
+// Schema creates new EvidenceSnapshotsTable with assigned schema name
 func (a EvidenceSnapshotsTable) FromSchema(schemaName string) *EvidenceSnapshotsTable {
 	return newEvidenceSnapshotsTable(schemaName, a.TableName(), a.Alias())
 }
 
+// WithPrefix creates new EvidenceSnapshotsTable with assigned table prefix
 func (a EvidenceSnapshotsTable) WithPrefix(prefix string) *EvidenceSnapshotsTable {
 	return newEvidenceSnapshotsTable(a.SchemaName(), prefix+a.TableName(), a.TableName())
 }
 
+// WithSuffix creates new EvidenceSnapshotsTable with assigned table suffix
 func (a EvidenceSnapshotsTable) WithSuffix(suffix string) *EvidenceSnapshotsTable {
 	return newEvidenceSnapshotsTable(a.SchemaName(), a.TableName()+suffix, a.TableName())
 }
@@ -85,6 +90,7 @@ func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidence
 	return evidenceSnapshotsTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
+		//Columns
 		ID:          IDColumn,
 		Source:      SourceColumn,
 		SourceID:    SourceIDColumn,

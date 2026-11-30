@@ -75,7 +75,7 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 	if full {
 		views, err = o.cases.CaseSnapshotViews(ctx, caseIDs)
 	} else {
-		views, err = o.cases.CaseSnapshotExcerpts(ctx, caseIDs, int32(model.ExcerptRunes))
+		views, err = o.cases.CaseSnapshotExcerpts(ctx, caseIDs, int32(model.ExcerptRunes)+1)
 	}
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{State: model.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt}
 		}
 	} else {
-		socialRows, err := o.social.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, measureIDs, int32(model.ExcerptRunes))
+		socialRows, err := o.social.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, measureIDs, int32(model.ExcerptRunes)+1)
 		if err != nil {
 			return nil, err
 		}
@@ -130,14 +130,14 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 			}
 			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = e
 		}
-		imRows, err := o.im.EvidenceExcerpts(ctx, im.EvidenceSourceMeasure, measureIDs, int32(model.ExcerptRunes))
+		imRows, err := o.im.EvidenceExcerpts(ctx, im.EvidenceSourceMeasure, measureIDs, int32(model.ExcerptRunes)+1)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range imRows {
 			out[EvidenceKey{MeasureID: r.SourceID, Kind: model.ContentKind(r.Kind), ID: r.ContentID}] = Evidence{State: model.SnapshotCaptured, Body: r.Excerpt, AuthoredAt: r.AuthoredAt, ImageCount: r.ImageCount}
 		}
-		reviewRows, err := o.review.EvidenceExcerpts(ctx, review.EvidenceSourceMeasure, measureIDs, int32(model.ExcerptRunes))
+		reviewRows, err := o.review.EvidenceExcerpts(ctx, review.EvidenceSourceMeasure, measureIDs, int32(model.ExcerptRunes)+1)
 		if err != nil {
 			return nil, err
 		}
