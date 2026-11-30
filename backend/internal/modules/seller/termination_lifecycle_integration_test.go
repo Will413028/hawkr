@@ -128,9 +128,6 @@ func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *te
 	}
 }
 
-// （生效後 184 天）同一刻到期，過了才清；訂單拖過申覆期限才關店的，關閉滿保留期才清；關店之後才生效的另一筆終止把保留期延到它自己的申覆期限
-// （greatest 的第二項），已撤銷的不延長。
-// mutation：TERMINATION 也只用關店後的保留期 → 最後一條失敗；拿掉 greatest 的第二項 → 最後一條失敗；保留期用 30 天 → 各條的「剛好」與「前一秒」失敗。
 func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

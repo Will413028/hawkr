@@ -35,6 +35,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -1214,15 +1215,18 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 
 func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
 	bad := uuid.NewV7()
-	contents := []model.TakedownContent{{ContentRef: model.ContentRef{ID: bad}}}
-	for name, cause := range map[string]error{
-		"social": &social.EvidenceImageUnavailableError{ContentID: bad},
-		"im":     &im.EvidenceImageUnavailableError{ContentID: bad},
+	contents := []model.TakedownContent{{ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.ChatMessage), ID: bad}}, {ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.Post), ID: bad}}}
+	for name, tc := range map[string]struct {
+		cause error
+		index string
+	}{
+		"social": {&social.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[1]"},
+		"im":     {&im.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[0]"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, handled := evidenceImageUnavailableError(context.Background(), cause, contents)
+			got, handled := evidenceImageUnavailableError(context.Background(), tc.cause, contents)
 			var invalid *apperr.Error
-			if !handled || !errors.As(got, &invalid) || invalid.Kind() != apperr.KindInvalidInput || len(invalid.FieldViolations()) != 1 || invalid.FieldViolations()[0].Field != "Takedown.Contents[0]" {
+			if !handled || !errors.As(got, &invalid) || invalid.Kind() != apperr.KindInvalidInput || len(invalid.FieldViolations()) != 1 || invalid.FieldViolations()[0].Field != tc.index {
 				t.Fatalf("mapped error = %v, handled = %v", got, handled)
 			}
 		})

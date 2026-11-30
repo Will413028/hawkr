@@ -1,5 +1,3 @@
-// 檢舉人刪帳時（買家的刪除事件）或店家退場時（seller.StoreRetired），同 transaction 清掉他（該店）全部檢舉的說明、冪等紀錄與每日計數列。檢舉的 snapshot_id 由 ON DELETE SET NULL 清空，案件與檢舉列
-// （含 reporter_buyer_id、reporter_store_id，業務鍵）留著。進行中的案件（沒有結案時間）的快照與說明不清。
 package retention
 
 import (

@@ -46,7 +46,6 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 	}
 }
 
-// 來源 stint 關店滿 5 年才刪：差一小時不刪，滿了刪；營業中的 stint 不論多久都不刪；被主管機關來函的保存擋下的不刪。
 func TestIdentityHashesExpireFiveYearsAfterTheStintCloses(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

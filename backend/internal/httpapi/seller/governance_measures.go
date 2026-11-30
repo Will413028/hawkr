@@ -3,7 +3,9 @@ package seller
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -414,23 +416,24 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 }
 
 func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
-	var id string
+	var id uuid.UUID
 	message := ""
+	var kinds []model.ContentKind
 	var productErr *catalog.EvidenceImageUnavailableError
 	var socialErr *social.EvidenceImageUnavailableError
 	var imErr *im.EvidenceImageUnavailableError
 	switch {
 	case errors.As(err, &productErr):
-		id, message = productErr.ContentID.String(), catalog.EvidenceImageUnavailableText(ctx)
+		id, message, kinds = productErr.ContentID, catalog.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Product)}
 	case errors.As(err, &socialErr):
-		id, message = socialErr.ContentID.String(), social.EvidenceImageUnavailableText(ctx)
+		id, message, kinds = socialErr.ContentID, social.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Post), model.ContentKind(contentkind.Comment), model.ContentKind(contentkind.ForumEntry)}
 	case errors.As(err, &imErr):
-		id, message = imErr.ContentID.String(), im.EvidenceImageUnavailableText(ctx)
+		id, message, kinds = imErr.ContentID, im.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.ChatMessage)}
 	default:
 		return err, false
 	}
 	for i, c := range contents {
-		if c.ID.String() == id {
+		if c.ID == id && slices.Contains(kinds, c.Kind) {
 			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
 		}
 	}

@@ -11,10 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// 關店後的兩段清理（ADR 2026-11-13-seller-platform-review-and-identity-matching「關店與個資保留」）：
-// 第一段（退場）在關店後 StoreRetireAfter（30 天）：說明、獎項、網站、logo 與封面清掉，發 StoreRetired（relay 轉成 seller.deleted，下游刪除），
-// mutation：RetireStores 多清 store_name 或 contact_*（或 StoreRetireAfter 改成 4416 小時）→ 第一段的斷言失敗；
-// 第二段的 hours 改傳 StoreRetireAfterHours → 31 天就清個資，斷言失敗。
 func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -167,7 +167,6 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	}
 }
 
-// 拿掉候選查詢的期限條件，這個測試的「保留期前一秒」與「剛好保留期」會被清掉；資料庫的 stores_pii_purged_check 另外擋下直接寫入。
 func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

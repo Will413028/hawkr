@@ -63,7 +63,7 @@ func retentionShape(e ast.Expr) (unit, multiply bool) {
 	ast.Inspect(e, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
-			if id, ok := x.X.(*ast.Ident); ok && id.Name == "time" {
+			if id, ok := x.X.(*ast.Ident); ok && id.Name == "time" && x.Sel.Name != "Duration" {
 				unit = true
 			}
 		case *ast.BinaryExpr:
@@ -100,6 +100,19 @@ func retentionViolations(path string, src []byte) ([]string, error) {
 	}
 	var out []string
 	ast.Inspect(file, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 3 {
+			if selector, ok := call.Fun.(*ast.SelectorExpr); ok && selector.Sel.Name == "AddDate" {
+				if value, ok := evalConst(call.Args[2]); ok && value.Kind() == constant.Int {
+					for _, row := range retention.Rows() {
+						days := int64(row.Period / (24 * time.Hour))
+						if constant.Compare(value, token.EQL, constant.MakeInt64(days)) {
+							out = append(out, fset.Position(call.Args[2].Pos()).String()+": 保存期限只在 platform/retention 的理由表")
+							break
+						}
+					}
+				}
+			}
+		}
 		e, ok := n.(ast.Expr)
 		if !ok {
 			return true
@@ -112,7 +125,7 @@ func retentionViolations(path string, src []byte) ([]string, error) {
 			out = append(out, fset.Position(e.Pos()).String()+": 保存期限只在 platform/retention 的理由表")
 		}
 		switch e.(type) {
-		case *ast.BinaryExpr, *ast.ParenExpr, *ast.CallExpr, *ast.SelectorExpr:
+		case *ast.BinaryExpr, *ast.ParenExpr:
 			return false
 		}
 		return true
@@ -130,6 +143,10 @@ func TestRetentionViolationsCatchesEquivalentExpressions(t *testing.T) {
 		{"hours before days", "const b = 24 * 184 * time.Hour", true},
 		{"parenthesized multiplication", "const c = (6 * 736) * time.Hour", true},
 		{"bare retention hours", "const d = 4416", true},
+		{"duration conversion of retention hours", "var a = time.Duration(4416)", true},
+		{"duration conversion of retention days", "var b = time.Duration(184 * 24)", true},
+		{"add date retention days", "var c = t.AddDate(0, 0, 1826)", true},
+		{"add date unrelated days", "var d = t.AddDate(0, 0, 7)", false},
 		{"duration conversion", "const e = time.Duration(4416) * time.Hour", true},
 		{"unrelated small integer", "const f = 184", false},
 		{"ordinary duration", "const g = 10 * time.Minute", false},
