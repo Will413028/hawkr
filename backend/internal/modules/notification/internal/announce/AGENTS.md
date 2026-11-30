@@ -1,6 +1,6 @@
 # announce（後台公告）
 
-建立與列表（`Create`、`List`）與派送 job 鏈（`fanout.go`）。規格：計畫 `backend/docs/plans/2026-11-23-a8-notification.md` 的 A8-2c、D17（只寫英文）、D18（分類 `ANNOUNCEMENT`：收件匣不可關、推播可關、不寄 email）。
+建立與列表（`Create`、`List`）與派送 job 鏈（`fanout.go`）。規格：`backend/docs/modules/notification.md` §5、A8 計畫 D17（只寫英文）、D18（分類 `ANNOUNCEMENT`：收件匣不可關、推播可關、不寄 email）。
 
 ## 不變量
 

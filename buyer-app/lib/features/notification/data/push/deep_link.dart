@@ -2,7 +2,7 @@
 const notificationInboxLocation = '/notifications';
 
 /// 伺服器給的深連結是 website 的相對路徑，收件人語系是 en 時帶 `/en` 前綴（格式與路徑表見
-/// `backend/docs/plans/2026-11-23-a8-notification/deep-links.md`）。這裡把買家受眾的路徑對應到 App 的畫面位置：
+/// `backend/docs/modules/notification.md` §2）。這裡把買家受眾的路徑對應到 App 的畫面位置：
 /// 外部連結、格式錯誤、空字串與不認得的路徑都回收件匣。
 String resolveNotificationLocation(String rawLink) {
   final link = rawLink.trim();

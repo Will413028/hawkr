@@ -4,7 +4,7 @@
 
 ## 職責
 
-買家採購（RFQ）與賣家報價，服務買家與賣家。事件 `procurement.*` 由 notification 訂閱。來源是 ai-service，搬遷計畫 `backend/docs/plans/2026-11-19-a9-agent.md`（邊界 A9-D3）；依賴：ordering、catalog、buyer、seller，不依賴 notification（見 `internal/arch/modules.go`）。行為規格的唯一來源是 `backend/docs/modules/procurement.md`。
+買家採購（RFQ）與賣家報價，服務買家與賣家。事件 `procurement.*` 由 notification 訂閱。來源是 ai-service，決定見 `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）；依賴：ordering、catalog、buyer、seller，不依賴 notification（見 `internal/arch/modules.go`）。行為規格的唯一來源是 `backend/docs/modules/procurement.md`。
 
 ## 擁有的資料
 

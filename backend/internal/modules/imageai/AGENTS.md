@@ -4,7 +4,7 @@
 
 ## 職責
 
-賣家的 AI 修圖、修圖配額與後台風格管理。服務 website 與 seller-app 的賣家與 admin 的風格管理。來源是 ai-service，搬遷計畫 `backend/docs/plans/2026-11-19-a9-agent.md`（邊界 A9-D3）；依賴：seller、media。對外方法 `Transform`、`ListStyles`、`CurrentUsage`（賣家的修圖與風格）與後台維護風格、額度的 8 支（`CreateStyle` 等），handler 在 `internal/httpapi/imageai`。行為規格的唯一來源是 `backend/docs/modules/imageai.md`。
+賣家的 AI 修圖、修圖配額與後台風格管理。服務 website 與 seller-app 的賣家與 admin 的風格管理。來源是 ai-service，決定見 `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）；依賴：seller、media。對外方法 `Transform`、`ListStyles`、`CurrentUsage`（賣家的修圖與風格）與後台維護風格、額度的 8 支（`CreateStyle` 等），handler 在 `internal/httpapi/imageai`。行為規格的唯一來源是 `backend/docs/modules/imageai.md`。
 
 ## 擁有的資料
 

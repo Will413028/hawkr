@@ -2,7 +2,7 @@
 
 <!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
 
-來源：`backend/docs/plans/2026-11-19-a6-review-im-crm/domain-inventory.md` §2 的 M 列（只列與 review 有關的）與 §6.1 的 RD 列；實作設計 `step-1-design.md` v2。本檔對應 A6-1b、A6-1c 的程式；A6-1c 以後才做的項目在「決定」欄寫明。
+來源：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/domain-inventory.md` §2 的 M 列（只列與 review 有關的）與 §6.1 的 RD 列；實作設計 `step-1-design.md` v2。本檔對應 A6-1b、A6-1c 的程式；A6-1c 以後才做的項目在「決定」欄寫明。
 
 ## 沿用盤點
 
@@ -60,7 +60,7 @@ review-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 ## A6-3c 停用身分改由擁有者守門的沿用盤點
 
-設計：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-design.md` §9.1、§9.5。
+設計：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-design.md` §9.1、§9.5。
 
 | 照搬的機制 | 先問「從零設計會怎麼做」 | 結論 |
 |---|---|---|

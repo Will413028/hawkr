@@ -1,6 +1,6 @@
 # media 模組行為規格
 
-本文是單體 `media` 模組行為的唯一來源：公開圖片與機敏檔案的暫存上傳、處理、確認、刪除與回收，以及機敏資產的串流上傳與讀取。上傳的 wire 契約在 `api/hawkr/media/v1alpha1/`；步驟與決策在 `backend/docs/plans/2026-11-21-b1-media.md`。
+本文是單體 `media` 模組行為的唯一來源：公開圖片與機敏檔案的暫存上傳、處理、確認、刪除與回收，以及機敏資產的串流上傳與讀取。上傳的 wire 契約在 `api/hawkr/media/v1alpha1/`；決策在 ADR `docs/adr/2026-11-21-media-b1-execution-decisions.md` 與其「相關」列出的 media ADR（計畫已刪除，取回：`git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`）。
 
 ## 1. 範圍與公開介面
 

@@ -5,7 +5,7 @@
 | 狀態 | accepted |
 | 日期 | 2026-11-19（Will 決定） |
 | 影響範圍 | ai-service、gateway 的 AI 與採購路由、單體 `agent` 模組、website、admin、buyer-app、seller-app |
-| 執行計畫 | `backend/docs/plans/2026-11-19-a9-agent.md`（決定 A9-D1–D5、D7；實作期修訂見文末：A9-D12、D14、D22、D24、D26、D27） |
+| 執行計畫 | A9 計畫（已刪除，取回：`git show a5af6fb77:./backend/docs/plans/2026-11-19-a9-agent.md`；決定 A9-D1–D5、D7；實作期修訂見文末：A9-D12、D14、D22、D24、D26–D29）；其餘決定在 `2026-11-20-ai-service-a9-execution-decisions.md` |
 
 ## 脈絡
 

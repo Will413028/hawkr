@@ -6,7 +6,7 @@
 | 日期 | 2026-11-19 至 2026-11-21（Will 決定） |
 | 影響範圍 | 單體 `im` 模組、`ChatService`（Connect）、gateway 的 `/app/chat/*` 與 WebSocket、website、buyer-app、seller-app |
 | 取代 | `2026-09-18-im-websocket-delivery-architecture.md` |
-| 執行計畫 | `backend/docs/plans/2026-11-19-a6-review-im-crm.md`（決定 A6-D3、D5、D14 W6、D15、D16、D17、D23 W1、W3、W4） |
+| 執行計畫 | A6 計畫（已刪除，取回：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm.md`；其餘決定在 `2026-11-23-review-im-crm-a6-execution-decisions.md`）（決定 A6-D3、D5、D14 W6、D15、D16、D17、D23 W1、W3、W4） |
 
 ## 脈絡
 

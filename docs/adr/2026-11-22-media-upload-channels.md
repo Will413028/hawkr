@@ -5,7 +5,7 @@
 | 狀態 | accepted |
 | 日期 | 2026-11-21（Will 決定方向）；2026-11-22（Will 決定機敏檔改經單體串流）；2026-11-23（Will 決定機敏檔分段上傳） |
 | 影響範圍 | `backend/internal/modules/media`、`api/` 的 media 契約、website、admin、buyer-app、seller-app 的上傳 |
-| 執行計畫 | `backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D2、B1-D5；B1-2 共用段的狀態機） |
+| 執行計畫 | `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D2、B1-D5；B1-2 共用段的狀態機） |
 
 ## 脈絡
 
@@ -73,5 +73,5 @@ public 圖片：取捨是「多一個非同步狀態與 client 輪詢」換「�
 
 ## 相關
 
-- 計畫 `backend/docs/plans/2026-11-21-b1-media.md`（`c8870685` 起），附件 `spike.md` (e)。
+- 計畫 `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（`c8870685` 起），附件 `spike.md` (e)。
 - `backend/internal/modules/media/CARRYOVER.md`：逐項沿用盤點。

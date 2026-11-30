@@ -1,5 +1,5 @@
 // Package charge 是付款：provider 中立的 port（PaymentIntent、退款、轉帳與撤回、付款事件）、付款的本地狀態、建立付款（請求內建立、job 補做）、
-// 同步與補掃、轉帳與撤回，以及 platform inbox 的付款事件處理（計畫 2026-11-23-b2-payment）。
+// 同步與補掃、轉帳與撤回，以及 platform inbox 的付款事件處理（ADR 2026-11-23-payment-module-charges-refunds-transfers）。
 //
 // 結構（backend AGENTS.md 規則 4、5）：
 //   - 建立付款：transaction 內只寫「建立中」的列與補做 job；提交之後在請求內、transaction 外帶列上的冪等鍵向 provider 建立 PaymentIntent 並回 client_secret（D7 修訂）。

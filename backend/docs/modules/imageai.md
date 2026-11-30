@@ -4,7 +4,7 @@
 
 ## 1. 範圍與公開介面
 
-- 來源是 ai-service；搬遷計畫與決定見 `backend/docs/plans/2026-11-19-a9-agent.md`（邊界 A9-D3）。
+- 來源是 ai-service；搬遷決定見 ADR `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）與 `docs/adr/2026-11-20-ai-service-a9-execution-decisions.md`（其餘 A9-D 編號）。
 - 依賴：seller、media。
 - 目前的公開方法：`Transform`、`ListStyles`、`CurrentUsage`（唯讀，不扣額度）、`ConsumeQuota`、`RefundQuota`、`AcquireTransformSlot`、`OnStoreRetired`；後台的 `ListStylesForAdmin`、`ReadStyleForAdmin`、`CreateStyle`、`UpdateStyle`、`DeleteStyle`、`GetQuota`、`UpdateQuota`、`DeleteQuota`（§7）與縮圖引用的 `SyncMedia`、`SweepMedia`、`AddWorkers`、`PeriodicJobs`；`ReadConfig` 讀設定。`Deps` 帶 `Seller`（確認店家未退場）、`Images`（`llm.ImageGenerator`）；後台另需 `Stores`（`seller.Store`，確認店家存在）、`Media`、`Jobs`、`NewID`。
 
@@ -33,7 +33,7 @@ schema `imageai`，三張業務表，沒有預約表（A9-D9）（`styles.thumbn
 ## 4. 圖片模型
 
 - 修圖的模型由 `internal/platform/llm` 的 `ImageAI` 角色建構，預設 `gemini-2.5-flash-image`，可用 `LLM_IMAGEAI_MODEL` 改成登記表內的圖片模型；金鑰共用 `GEMINI_API_KEY`。
-- 回傳的是窄介面 `llm.ImageGenerator`：一張原圖加提示詞進、圖片加 `FinishReason`、`BlockReason` 出。ADK 的 model 不用：prompt 被擋時它丟掉 `BlockReason`（spike 結果見 `backend/docs/plans/2026-11-19-a9-agent/4-inventory.md` §3.1）。
+- 回傳的是窄介面 `llm.ImageGenerator`：一張原圖加提示詞進、圖片加 `FinishReason`、`BlockReason` 出。ADK 的 model 不用：prompt 被擋時它丟掉 `BlockReason`（spike 測試 `internal/platform/llm/image_test.go` 的 `TestADKImagePathKeepsInlineDataAndFinishReasonButDropsBlockReason`）。
 - 每次呼叫有 60 秒 deadline，只設在 `internal/platform/llm`（模組不另設）。模組內不得出現 Gemini 的端點字串（`internal/arch` 的守門測試）。
 
 ## 5. 同時修圖上限

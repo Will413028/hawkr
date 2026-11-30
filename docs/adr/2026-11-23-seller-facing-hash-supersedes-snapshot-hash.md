@@ -3,14 +3,14 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
-| 日期 | 2026-11-23（Will 決定，計畫 `backend/docs/plans/2026-11-19-a9-agent.md` A9-D35） |
+| 日期 | 2026-11-23（Will 決定，A9 計畫 A9-D35，已刪除，取回：`git show a5af6fb77:./backend/docs/plans/2026-11-19-a9-agent.md`） |
 | 影響範圍 | `api/hawkr/procurement/v1alpha1` 的 `AcceptSellerQuoteRequest`、`PublishedRfq`；`backend/internal/modules/procurement/internal/rfq`、`internal/rfqhash`；3b-3d 的 `AcceptSellerQuote` |
 
 ## 脈絡
 
 `2026-09-18-rfq-snapshot-hash-preimage.md` 決定：買家接受報價時 CAS 的 hash，原像要涵蓋賣家實際看到的全部內容（採用擴大原像，否決「`(snapshotId, payloadHash)` 成對」，因為快照只 INSERT，成對的 hash 恆為真）。
 
-A9-D35 把發布鏈收斂成「可改的草稿（需求現行版本）加一個不可變、會到期、只能執行一次的發布核准」，確認快照與價格預覽兩張表與 `ConfirmRfqSnapshot` 刪除（理由見計畫 A9-D35 與 `backend/internal/modules/procurement/CARRYOVER.md`）。那份 ADR 的**載體**（快照的 hash）因此不存在；它的**原則**（原像涵蓋賣家看到的全部欄位）仍然成立。
+A9-D35 把發布鏈收斂成「可改的草稿（需求現行版本）加一個不可變、會到期、只能執行一次的發布核准」，確認快照與價格預覽兩張表與 `ConfirmRfqSnapshot` 刪除（理由見 A9 計畫 A9-D35（取回見上表）與 `backend/internal/modules/procurement/CARRYOVER.md`）。那份 ADR 的**載體**（快照的 hash）因此不存在；它的**原則**（原像涵蓋賣家看到的全部欄位）仍然成立。
 
 約束：
 

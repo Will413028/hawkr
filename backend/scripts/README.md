@@ -47,6 +47,10 @@ docker exec -it hawkr-postgres psql -U dbadmin -d postgres
 
 ## 腳本說明
 
+### `local-testdb.sh` - 本機整合測試資料庫
+
+使用本機 PostgreSQL 執行單體整合測試，不需容器；支援 `start <data-dir>`、`stop <data-dir>` 與 `url`。
+
 ### `init-databases.sh` - 建立資料庫
 
 建立所有服務需要的 PostgreSQL 資料庫，並補上必要的 extension（`hawkr_product` 的 `pg_trgm`）。

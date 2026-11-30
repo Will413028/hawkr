@@ -2,7 +2,7 @@
 
 ## 職責
 
-公開圖片與機敏檔案的上傳、處理、確認、刪除與回收，機敏資產的串流上傳與讀取。規格：`backend/docs/modules/media.md`；步驟與決策：`backend/docs/plans/2026-11-21-b1-media.md`；沿用盤點：`CARRYOVER.md`。
+公開圖片與機敏檔案的上傳、處理、確認、刪除與回收，機敏資產的串流上傳與讀取。規格：`backend/docs/modules/media.md`；決策：`docs/adr/2026-11-21-media-b1-execution-decisions.md`；沿用盤點：`CARRYOVER.md`。
 
 ## 擁有的資料
 
@@ -18,7 +18,7 @@ schema `media`（`db/schema.sql`）：`assets`（列上 `state` 只記物理生�
 
 - 根套件以別名公開 `internal/model`；`fake.go` 是記憶體內 `media.NewFake`（擁有者模組的替身）與 `MemoryStore`；`confirm_fields.go` 是擁有者確認 token 的共用函式。
 - 依賴 libvips（`vipsgen`）：CI 裝 `libvips-dev`，本機 `brew install vips`。新增直接依賴先經同意。
-- 組裝點（`internal/app`）提供 `ObjectStore`（`MEDIA_STORAGE`，缺設定啟動失敗，不退回 fake）、`media.ParseKeyring(MEDIA_KEKS)`，並把 `media.Queues()` 經 `workerQueues` 併入 worker（queue 名重複啟動失敗）；模組不讀環境。
+- 組裝點（`internal/app`）提供 `ObjectStore`（`MEDIA_STORAGE`，缺設定啟動失敗，不退回 fake）、`media.ParseKeyring(MEDIA_KEKS)`，並把 `media.Queues()` 經 `workerQueues` 併入 worker（queue 重名啟動失敗）；模組不讀環境。
 - 依賴圖唯一來源：`internal/arch/modules.go` 的 `InternalDependencies`。
 - 內部直接寫入（B1-D14）：`PutSecure`、`PutPublic` 建 `READY` 暫存並回 token，不變量見 `internal/upload/AGENTS.md`。
 

@@ -1,6 +1,6 @@
 # notification 模組行為規格
 
-本文是單體 `notification` 模組行為的唯一來源。範圍：通知型別、收件匣、偏好、裝置 token、推播與 email 的投遞、後台公告、串流訊號、保留期與個資清除。決策與演進見 ADR `docs/adr/2026-10-05-notification-module.md`、遷移計畫 `backend/docs/plans/2026-11-23-a8-notification.md`（D0–D30）；機制的沿用盤點在 `internal/modules/notification/CARRYOVER.md`，維運（重送、未觸達查詢）在同目錄 `RUNBOOK.md`，不變量在各 `AGENTS.md`。
+本文是單體 `notification` 模組行為的唯一來源。範圍：通知型別、收件匣、偏好、裝置 token、推播與 email 的投遞、後台公告、串流訊號、保留期與個資清除。決策與演進見 ADR `docs/adr/2026-10-05-notification-module.md`、`docs/adr/2026-11-23-notification-a8-execution-decisions.md`（A8 計畫 D0–D32 的對照）；機制的沿用盤點在 `internal/modules/notification/CARRYOVER.md`，維運（重送、未觸達查詢）在同目錄 `RUNBOOK.md`，不變量在各 `AGENTS.md`。
 
 ## 1. 範圍與公開介面
 
@@ -15,7 +15,39 @@
 - 註冊表自檢（`internal/registry` 測試）強制：每個型別有冪等鍵來源、分類在偏好分類清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別、參數不含第三方名稱欄位。每個型別有 zh-TW、en 固定輸出的比對測試。
 - 偏好分類（D4、D18、D29）：交易必要（`ORDER`、`SHIPMENT`、`AFTERSALES`、`PAYOUT`、`ACCOUNT`，店家另有 `SHIPMENT_ANOMALY`）收件匣與 email 不可關；互動（`CHAT`、`REVIEW`、`COMMENT`、`LIKE`、`FOLLOW`、`FOLLOWED_STORE_POST`、`PROCUREMENT`）可關；行銷（`COUPON`、`RESTOCK`）預設開、可關；`ANNOUNCEMENT` 收件匣不可關、推播可關、不寄 email。規則在 `model.Delivers`、`model.Disableable`，與 proto 同步。
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
-- 深連結是 website 相對路徑加語系前綴（D20），沒有路由的目的地不產生連結。路徑表在 `backend/docs/plans/2026-11-23-a8-notification/deep-links.md`。
+- 深連結是 website 相對路徑加語系前綴（D20），沒有路由的目的地不產生連結。格式與路徑表（路由核對日 2026-11-24）：
+
+  - `deep_link` 是 website 相對路徑：以 `/` 開頭、沒有 host、沒有 scheme；可帶 query。推播 data 的 `deep_link` 鍵是同一個值。
+  - 語系前綴：收件人語系是 en 時前綴 `/en`，zh-TW 不加前綴。下表的路徑不含前綴。
+  - 路徑必須是下表中已存在的 website 路由；伺服器不產生沒有路由的路徑。沒有目的地的型別，`deep_link` 為空字串。
+  - App 把路徑對應到自己的畫面（universal link／App Links 接受 `/en/…`）；遇到不認得的路徑開收件匣。
+  - `/sellers/{storeCode}` 的路徑段是店家的 store_code，不是 store id；伺服器必須用店家的 store_code 組這些路徑。
+  - App 的聊天 banner 抑制從路徑判斷聊天室（D6）：路徑符合下表聊天列時，取最後一段 `{targetId}`。
+
+| 目的地 | 路徑 | 受眾 | 備註 |
+|---|---|---|---|
+| 買家訂單詳情 | `/account/orders/{orderNo}` | BUYER | 另有 `/orders/{orderNo}` 結帳後頁面，通知用前者 |
+| 買家售後詳情 | `/account/after-sales/{caseNo}` | BUYER | |
+| 聊天（買家） | `/account/messages/{targetId}` | BUYER | |
+| 聊天（賣家） | `/seller-center/messages/{targetId}` | STORE | `targetId` 是買家 ID（`website/lib/chat/types.ts` 的 `targetUserId` 說明）；買家端是店家 ID |
+| 店家論壇串 | `/sellers/{storeCode}/messages/{threadId}` | BUYER、STORE | 公開頁；`threadId` 是論壇串的 ID，不是貼文 ID。論壇項目不發布事件，通知不使用此路由；貼文的留言、回覆、留言讚用下一列的貼文列表 |
+| 貼文 | 無獨立路由 | - | 只有店家貼文列表 `/sellers/{storeCode}/posts`；追蹤的店發文、貼文讚、貼文留言、回覆與留言讚都用此列表 |
+| 店家頁 | `/sellers/{storeCode}` | BUYER | |
+| 商品頁 | `/products/{id}` | BUYER | 補貨通知 |
+| 買家優惠券 | `/account/coupons` | BUYER | 券到期提醒（`voucher_expiring`）；頁面是買家券列表，沒有單券路由 |
+| 評價 | 買家端：`/sellers/{storeCode}/reviews`；賣家端：無獨立路由 | BUYER、STORE | 賣家中心只有 `preview/reviews`（預覽），不用 |
+| 賣家訂單詳情 | `/seller-center/orders/{orderNo}` | STORE | |
+| 賣家售後詳情 | 無獨立路由 | - | 賣家中心沒有售後頁 |
+| 賣家撥款、錢包 | `/seller-center/wallet` | STORE | 收款帳戶啟用 |
+| 賣家店家狀態（停權） | `/seller-center/suspended` | STORE | |
+| 賣家 KYC | `/seller/onboarding` | STORE | |
+| 店家措施 | `/seller/measures/{measureId}` | STORE | 申訴 `/appeal`、補正 `/remediation` 為其子路徑 |
+| 店家案件詢問 | `/seller/inquiries/{inquiryId}` | STORE | |
+| 檢舉結果 | `/account/reports/{id}` | BUYER | |
+| 採購詢價（RFQ 邀請） | 無賣家端路由 | - | 只有買家採購助理 `/account/messages/assistant/procurement` 與 demo 頁，邀請對象是賣家，不用 |
+| 帳號停權／解除 | 無 | - | 停權帳號無可用頁面 |
+| 代行完成 | 無 | - | 代行區 `/adm/{storeId}/…` 無語系前綴且只給代行者，通知收件人是店家，不用 |
+| 收件匣（含後台公告） | 買家：`/account/notifications`；賣家：`/seller-center/notifications` | BUYER、STORE | 未知路徑與公告的目的地 |
 
 ## 3. 意圖管線
 
@@ -53,4 +85,4 @@
 
 - 事件的發布與來源流程：各擁有模組（accountsuspension、seller、moderation、social、review、im、payment、delegation、procurement、coupon、buyer）。
 - 行銷 email、SMS、LINE、Web Push；後台模板編輯、預覽與試發；時間窗摘要；`product.viewed`；收藏通知。
-- 延後項與觸發見遷移計畫 `2026-11-23-a8-notification.md` 的「延後」。
+- 延後項與觸發見主計畫 A8 段與 `docs/adr/2026-11-23-notification-a8-execution-decisions.md` 的 Followup。
