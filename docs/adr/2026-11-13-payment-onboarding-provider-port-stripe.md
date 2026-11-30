@@ -57,7 +57,7 @@
 
 賣家收款開通只經 provider 中立的 payment port。作品集的 adapter 是 Stripe Connect 測試模式，預設由 Stripe 收件加託管頁面，平台收件的帳戶在能承載內嵌元件的 client（website）用內嵌元件、其餘用託管頁面；平台不收身分證號、銀行帳號與證件；PayUni adapter 刪除。店家公開曝光要平台審核核准且轉帳能力 active，狀態、任務清單、下一步與閘門由伺服器從同一組來源欄位推導，client 只呈現。
 
-**收款 adapter**（Will 2026-10-29、2026-11-02）：Stripe Connect 測試模式，單體的 PayUni adapter 刪除。付款、退款與轉帳已由單體計畫 B2 搬進 payment 模組，經 provider port 呼叫 Stripe，Java payment-service 與 PayUni 程式已刪（計畫 `backend/docs/plans/2026-11-23-b2-payment.md`）；物流改賣家自寄（`docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`），由 B3 搬。
+**收款 adapter**（Will 2026-10-29、2026-11-02）：Stripe Connect 測試模式，單體的 PayUni adapter 刪除。付款、退款與轉帳已由單體計畫 B2 搬進 payment 模組，經 provider port 呼叫 Stripe，Java payment-service 與 PayUni 程式已刪（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`）；物流改賣家自寄（`docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`），由 B3 搬。
 - 未採：PayUni adapter 留在 port 後面當第二個 adapter：沒有測試帳號無法驗證，會隨 port 演進失真；git 找得回。
 - 未採：簽 PayUni：測試帳號要簽約，作品集要展示國際標準。
 
@@ -88,7 +88,7 @@
 - 未採：只存原始 JSON 讓 client 判讀：補漏輪詢要以狀態篩選（索引 `accounts_poll`），後台要列表。
 - 未採：不認得的值猜成拒絕：Stripe 可以解除限制，掉了 webhook 時只有輪詢補得到。
 
-**開通閘門與收款模式**（Will 2026-10-29、2026-11-02）：店家通過閘門要平台審核核准且轉帳能力 active。view `seller.store_requirement_flags` 輸出 `kyc_approved` 與 `transfers_active`，`onboarding_complete` 是兩者的 AND；`transfers_active` 讀 seller 自存的副本（`seller.payout_capabilities`，由 payment 發的 `PayoutAccountChanged` 經 seller 的同 transaction 訂閱者更新）。收款模式是 separate charges and transfers（2026-11-23 Will 改，原為 destination charges）：買家付款進平台帳戶，付款帶 `transfer_group`（訂單 ID）；訂單完成時才建立帶 `source_transaction` 的 transfer 轉給賣家；完成後的退款先撤回轉帳，賣家餘額不足時由平台吸收。理由：一筆付款只對一家店，但錢要等履約完成才給賣家，destination charges 付款當下就轉；本平台 `losses_collector=application`，符合 Stripe 建議 SCT 的條件。比較與出處：`backend/docs/plans/2026-11-23-b2-payment/charge-model-brief.md`。代理收付的法規前提未確認，只影響上線。
+**開通閘門與收款模式**（Will 2026-10-29、2026-11-02）：店家通過閘門要平台審核核准且轉帳能力 active。view `seller.store_requirement_flags` 輸出 `kyc_approved` 與 `transfers_active`，`onboarding_complete` 是兩者的 AND；`transfers_active` 讀 seller 自存的副本（`seller.payout_capabilities`，由 payment 發的 `PayoutAccountChanged` 經 seller 的同 transaction 訂閱者更新）。收款模式是 separate charges and transfers（2026-11-23 Will 改，原為 destination charges）：買家付款進平台帳戶，付款帶 `transfer_group`（訂單 ID）；訂單完成時才建立帶 `source_transaction` 的 transfer 轉給賣家；完成後的退款先撤回轉帳，賣家餘額不足時由平台吸收。理由：一筆付款只對一家店，但錢要等履約完成才給賣家，destination charges 付款當下就轉；本平台 `losses_collector=application`，符合 Stripe 建議 SCT 的條件。比較與出處：`git show 4d5af0c1d:./backend/docs/plans/2026-11-23-b2-payment/charge-model-brief.md`。代理收付的法規前提未確認，只影響上線。
 - 未採：只看平台審核：店家可能在金流商未開通時曝光卻收不了款。
 - 未採：看 `charges_enabled`：v2 的 recipient 帳戶沒有這個欄位，轉帳能力才是平台轉帳給賣家的前提。
 - 未採：destination charges：付款當下就轉給賣家，賣家可能在出貨前提領，完成前的取消要向賣家追回。
@@ -166,7 +166,7 @@
 - 未採：只留「種子資料會違反」的刪除：操作過 KYC 或停權過種子店家的 `dev` 資料庫會在收緊約束時失敗，留下的刪除也沒有測試。
 - 未採：一句刪除都不留（計畫沒有寫理由）。
 
-**買家付款介面**（Will 2026-11-23）：web 用 Payment Element、兩支 App 用 `flutter_stripe` 的 PaymentSheet，都對平台自己的 PaymentIntent（帶 `transfer_group`、不帶 `on_behalf_of`）付款。這是 Stripe SCT 文件的標準寫法（docs.stripe.com/connect/separate-charges-and-transfers，Payment Intents＋Elements 版本）；錢包（Apple Pay、Google Pay）由 Stripe 處理，PayUni 的 Apple Pay 商家驗證刪除。代價是 client 要新增依賴（各自取得同意）、App 要處理 3DS。與開通不同（D24 讓 App 開外部瀏覽器）：開通一次性、可以跳出，付款在每張訂單的主流程上，跳出瀏覽器會掉轉換。sandbox 實測見 `backend/docs/plans/2026-11-23-b2-payment/spikes.md`。
+**買家付款介面**（Will 2026-11-23）：web 用 Payment Element、兩支 App 用 `flutter_stripe` 的 PaymentSheet，都對平台自己的 PaymentIntent（帶 `transfer_group`、不帶 `on_behalf_of`）付款。這是 Stripe SCT 文件的標準寫法（docs.stripe.com/connect/separate-charges-and-transfers，Payment Intents＋Elements 版本）；錢包（Apple Pay、Google Pay）由 Stripe 處理，PayUni 的 Apple Pay 商家驗證刪除。代價是 client 要新增依賴（各自取得同意）、App 要處理 3DS。與開通不同（D24 讓 App 開外部瀏覽器）：開通一次性、可以跳出，付款在每張訂單的主流程上，跳出瀏覽器會掉轉換。sandbox 實測見 `git show 4d5af0c1d:./backend/docs/plans/2026-11-23-b2-payment/spikes.md`。
 - 未採：三端都用 Checkout 託管頁（App 開外部瀏覽器）：不加依賴、程式最少，但付款流程跳出 App、回 App 靠回跳頁重讀。
 
 **建立付款何時回 client_secret**（Will 2026-11-23）：`CreatePayment` 在 transaction 內寫付款列與 job，提交後有上限地等 job 建好 PaymentIntent 再回 client_secret；逾時回 pending，client 以 `GetPayment` 重讀。外部呼叫仍在 transaction 外（D5 的單體規則），買家正常情況一次往返。
@@ -204,7 +204,7 @@
 - 接受後才失敗的退款，已撤回的款項留在平台並發 `MoneyAnomaly`，由後台處理（Will 2026-11-24）；撤回永久失敗由平台吸收並發 `MoneyAnomaly`。
 - 平台餘額在「接受退款到撤回落地」之間暫時變低，別的賣家的轉帳以可重試拒絕延後（D68），不另設保留餘額；觸發重審：上線後轉帳的可重試拒絕出現在告警或指標。
 - 未採：先撤回再退款（原 D1；轉帳進行中退款只能拒絕、撤回後退款失敗時賣家被扣）；賣家帳本淨額從下次撥款扣（要跨付款帳本與對帳，等於重做已退場的 B10）。
-- 比較：`backend/docs/plans/2026-11-23-b2-payment/refund-recovery-brief.md`。決定：Will 2026-11-24（D69）。
+- 比較：`git show 4d5af0c1d:./backend/docs/plans/2026-11-23-b2-payment/refund-recovery-brief.md`。決定：Will 2026-11-24（D69）。
 
 ## 後果
 

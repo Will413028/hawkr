@@ -71,7 +71,7 @@ payment 是收款與付款的模組（ADR `docs/adr/2026-09-24-go-modular-monoli
 
 ## 9. 付款
 
-計畫：`backend/docs/plans/2026-11-23-b2-payment.md`；D7（修訂）、D8、D9、D13（一筆付款對 N 張訂單應收）、D16。
+決定：ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`、Stripe ADR D65–D67；B2 計畫 D7（修訂）、D8、D9、D13（一筆付款對 N 張訂單應收）、D16。
 
 **D13 資料模型**：`payments` 是一次結帳的群組（總額 `amount`、`buyer_id`、provider、`payment_attempts`；沒有 `order_no`、`store_id`），`payment_orders`（`order_no` 唯一、`store_id`、`amount`）是每張訂單的應收；`transfers`、`refunds`、`refund_reversals` 都以 `payment_order_id` 為鍵（退款的冪等鍵是 `(訂單應收, request_key)`），補差額與收回都在同一張訂單應收之內，`transfer_group` 是付款 ID（一個 charge、N 筆轉帳）。公開 API 的 `CreatePayment(buyerID, orderNos []string)` 收一張或多張訂單：過渡期 Java 一次一張（N=1），B8 的多店結帳傳 N 張、不必改介面，但這個步驟不做多店結帳、不做優惠分攤（訂單一方給的每張訂單應付金額就是應收）。legacy gRPC 以 `order_no` 對到唯一的訂單應收（proto 不改）；`PaymentByOrderNo`／`PaymentsByOrderNos` 回付款群組加被問到的那張訂單應收（`OrderPayment`）。`CloseForOrder` 目前以付款為單位關閉（N>1 時一張訂單取消是否關掉整筆付款，由 B8 決定）。
 
@@ -87,7 +87,7 @@ payment 是收款與付款的模組（ADR `docs/adr/2026-09-24-go-modular-monoli
 
 ## 10. 轉帳與撤回
 
-計畫：`backend/docs/plans/2026-11-23-b2-payment.md` 步驟 3；D1、D6。
+決定：ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`（B2 計畫步驟 3；D1、D6）。
 
 - **請求**（`RequestTransfer(orderNo)`，步驟 4 的 `GrantPayment` 呼叫）：一個 transaction 內鎖付款列與訂單應收列、已有有效轉帳就直接回它（D-G：重複的 `GrantPayment` 一律成功，不再檢查付款狀態與賣家帳戶）；否則確認付款 `SUCCEEDED`、讀這張訂單應收的店家的收款帳戶（`transfers_active` 且有外部 ID，外部 ID 寫成 `destination_account_id` 快照），寫 `PENDING` 轉帳並排 `payment.transfer_create`（轉帳 ID 唯一鍵）。寫列時的 `amount`（訂單應收金額 − 這張訂單的非失敗退款，進行中的也算；退款已涵蓋整筆付款但還有進行中的退款時是進行中退款的加總）只是暫定值，真正的金額在 job 每把冪等鍵第一次送出時算定（下一條）。不呼叫 provider。每張訂單應收最多一筆有效（`PENDING`、`SUCCEEDED`、`ANOMALY`）轉帳（唯一索引 `transfers_active_order`；同一筆付款別張訂單的轉帳互不影響），已有時回傳它、不再排 job；訂單不存在回 NotFound，未入帳、帳戶未開通、沒有可轉金額（退款全部 `SUCCEEDED` 而涵蓋整筆付款）且沒有有效轉帳時回 FailedPrecondition。
 - **轉帳狀態**：`PENDING`（已寫列、尚未呼叫或結果不明）→ `SUCCEEDED`（`external_transfer_id`）或 `FAILED`（終局，`provider_refused`、`provider_not_found` 或 `fully_refunded`；不佔有效名額）、`ANOMALY`（待人工結案；佔有效名額）。`called_at` 為空表示轉帳金額還沒承諾（退款不預留收回額度，§12）；不為空表示這把鍵的金額已定。
