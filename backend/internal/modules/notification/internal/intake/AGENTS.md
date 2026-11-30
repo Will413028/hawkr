@@ -1,6 +1,6 @@
 # notification/internal/intake
 
-意圖管線：來源 transaction 內只排意圖，worker 展開。規格：計畫 `backend/docs/plans/2026-11-23-a8-notification.md` 的 A8-1、A8-3a2。
+意圖管線：來源 transaction 內只排意圖，worker 展開。規格：`backend/docs/modules/notification.md` §3。
 
 ## 不變量
 

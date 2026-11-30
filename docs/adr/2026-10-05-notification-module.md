@@ -89,7 +89,7 @@ notification-service（設計書 12、13）的現況：
 
 ## 修訂：業界基線對照後的調整（2026-11-23，Will 決定）
 
-原決策段保留歷史。對照與取捨見 `backend/docs/plans/2026-11-23-a8-notification/baseline-brief.md`，結論見 A8 計畫決定表。
+原決策段保留歷史。對照與取捨見 A8 計畫附件 baseline-brief（已刪除，取回：`git show fc5131393:./backend/docs/plans/2026-11-23-a8-notification/baseline-brief.md`），結論見 A8 計畫決定表。
 
 - 補上被否決的方案：通知基礎設施（Novu、Knock、Courier）——Novu 自架要另部署 MongoDB、Redis 與多個 Node 服務，違反單一 binary；SaaS 讓通知資料離開自己的 DB，個資清除做不到。工作流引擎（Temporal 等）——River job 已足夠。
 - 決策 2「舊服務的事件由 `internal/legacy` 逐一訂閱」：取消。還沒搬的服務的通知型別在該服務搬進單體時定義（主計畫「模組完成的定義」），不寫轉接；那段期間那些事件沒有通知（未上線）。

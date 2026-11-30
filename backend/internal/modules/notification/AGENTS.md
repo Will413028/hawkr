@@ -2,7 +2,7 @@
 
 ## 職責
 
-站內通知的收件匣、偏好、裝置 token、投遞紀錄與通知型別註冊表，取代已刪除的 notification-service。來源模組在自己的 transaction 內只排一個通知意圖 job；worker 解析收件人、套偏好、寫收件匣與投遞紀錄，每筆新投遞紀錄同 transaction 排 `notification.deliver` job。已建：資料模型、註冊表、意圖管線、清除、公告、渠道 job、suppression、型別、重送與未觸達查詢。行為規格的唯一來源是 `backend/docs/modules/notification.md`；決策見計畫 `backend/docs/plans/2026-11-23-a8-notification.md` 與 ADR `docs/adr/2026-10-05-notification-module.md`。
+站內通知的收件匣、偏好、裝置 token、投遞紀錄與通知型別註冊表，取代已刪除的 notification-service。來源模組在自己的 transaction 內只排一個通知意圖 job；worker 解析收件人、套偏好、寫收件匣與投遞紀錄，每筆新投遞紀錄同 transaction 排 `notification.deliver` job。已建：資料模型、註冊表、意圖管線、清除、公告、渠道 job、suppression、型別、重送與未觸達查詢。行為規格的唯一來源是 `backend/docs/modules/notification.md`；決策見 ADR `docs/adr/2026-11-23-notification-a8-execution-decisions.md` 與 `docs/adr/2026-10-05-notification-module.md`。
 
 ## 擁有的資料
 

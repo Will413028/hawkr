@@ -41,7 +41,7 @@
 - [ ] **對外 API**：以根目錄 `api/` 的 proto 重新設計（〈API 設計規範（Connect）〉，不照搬舊的路徑與 envelope），單體以 Connect handler 提供，在單體的 `connectServices` 加一列（A2 起入口在單體，gateway 不再代理 Connect）。
 - [ ] **client**：四個 client 中用到這個模組的，改用生成的 client，刪除該模組的手寫 REST 呼叫與型別；gateway 刪除該模組的 REST 路由，現有 API 清單（`api/openapi/openapi.yaml`）一起刪掉對應的端點。第二個讓 website 與 admin 都改用 Connect 的模組，把兩邊逐字重複的 Connect 錯誤分類器與重試做成 pnpm workspace 的共用套件（Will 2026-09-26；試點計畫的 client 沿用盤點）。
 - [ ] 刪除舊服務的目錄、compose service、CI workflow 的路徑。proto 只在仍有 Java 呼叫方時保留，並移到 `internal/legacy/`。
-- [ ] **通知型別**：舊服務發往 notification 的每個事件逐一裁決：在 `internal/modules/notification` 定義通知型別並以 in-process 事件訂閱，或不做並附理由；不經 `internal/legacy` 轉接（A8 計畫 `2026-11-23-a8-notification.md` D13，Will 2026-11-23）。
+- [ ] **通知型別**：舊服務發往 notification 的每個事件逐一裁決：在 `internal/modules/notification` 定義通知型別並以 in-process 事件訂閱，或不做並附理由；不經 `internal/legacy` 轉接（A8 計畫 D13，Will 2026-11-23；ADR `docs/adr/2026-10-05-notification-module.md` 2026-11-23 修訂）。
 - [ ] D9 gate 通過。
 - [ ] 檢查這個模組相關的既有 ADR：仍然有效，或新增 ADR 取代，並標記 superseded。
 
@@ -295,7 +295,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - `pkg/mq` 剩餘的 social routing key／event type 常數與 `socialrelay`。觸發：A8 notification 搬進單體時刪。
   - lockorder 檢查器看不到 SQL 函式內的鎖（`pub_lock_content_takedowns`）。觸發：再新增一個在 pub 函式內鎖列的機制時，改成檢查器可見的形式。
   - supply chain（dev 既有失敗）：`next@16.4.1` GHSA-mfr8-8qww-v76h、GHSA-vc7v-qv4w-wrv8（修正版 16.4.5，需 Will 同意升級）與 `osv-scanner.toml` 3 筆 unused ignore（GHSA-xxph-c9ww-hj94、GHSA-w573-9ffj-6ff9、GHSA-crwc-vw2r-qr6m）。觸發：立即（medium 90 天期限自 2026-11-19 起）。
-- [x] **A8 notification**（完成，2026-11-26，Will 決定跳過 A8-6 的真機推播驗收；程式完成，真機驗收延後）：依 ADR `2026-10-05-notification-module.md`：通知型別定義在程式碼、逐一明確訂閱，不照搬 wildcard。階段計畫：`2026-11-23-a8-notification.md`（盤點、步驟、決定 D0–D32、完成定義核對與進度寫在那裡）；行為規格 `backend/docs/modules/notification.md`。notification-service、gateway 通知路由與 SSE 平台、payload golden 契約、`pkg/mail` 已刪。
+- [x] **A8 notification**（完成，2026-11-26，Will 決定跳過 A8-6 的真機推播驗收；程式完成，真機驗收延後）：依 ADR `2026-10-05-notification-module.md`：通知型別定義在程式碼、逐一明確訂閱，不照搬 wildcard。決定：通知 ADR 的修訂與 `docs/adr/2026-11-23-notification-a8-execution-decisions.md`（A8 計畫 D0–D32 的對照在該檔；計畫已刪除，取回：`git show fc5131393:./backend/docs/plans/2026-11-23-a8-notification.md`）；行為規格 `backend/docs/modules/notification.md`。notification-service、gateway 通知路由與 SSE 平台、payload golden 契約、`pkg/mail` 已刪。
   - A8 延後項（階段計畫「延後項」搬回，2026-11-26）：
     - 接上 order、aftersales 的賣家工作區發布者（`notification.PublishSellerWorkspace`，D19）；到那時賣家中心沒有即時同步。觸發：order、aftersales 搬進單體（B8、B9）。
     - 還沒搬的服務的通知型別（訂單、出貨、退款、發票、商品認證、庫存與訂單逾期預警、`order.delivered`、ATM 退款通知參數）：逐一裁決（做型別並訂閱，或不做附理由），不經 `internal/legacy`。觸發：各發送端搬進單體（B2–B10、A5），由「模組完成的定義」的通知型別條目承接。
@@ -471,7 +471,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 | 階段 | 狀態 | 備註 |
 |---|---|---|
 | 0 地基 | 進行中 | 已完成：0.1；0.2 的核心機制；0.3 的依賴方向、migration 與 query 隔離檢查；0.4 的 migration 套用器與 Atlas 開發設定；0.6 的 OpenAPI 規格與生成工具（2026-09-26 由 Connect 取代，規格改為現有 API 清單）；0.7 的 D9 gate；0.8 的盤點 gate；0.9 的本機環境；0.10 的指令檔；0.11 的 `backend-monolith` workflow（含 integration 測試）；0.5 的模組模板與 scaffold（2026-09-27，從 content 抽出）。單體統一使用 Postgres 18。前置修正：CodeMeta 的 Go 輸出從 `docs/` 移到 `internal/platform/codemeta`，因為中文目錄名不是合法的 import path，會讓根 module 無法建置 |
-| A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，`2026-09-29-a3-buyer-seller.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7：1a、1b、1c、1d、1d′、1d″、1e、1f 完成，下一步 A7-2 對外 API（`2026-10-18-a7-social.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，`2026-11-19-a6-review-im-crm.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段，`2026-11-23-a8-notification.md`）。其餘 A5、A10 未開始（A9、A11 見各段）|
+| A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，`2026-09-29-a3-buyer-seller.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7：1a、1b、1c、1d、1d′、1d″、1e、1f 完成，下一步 A7-2 對外 API（`2026-10-18-a7-social.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，`2026-11-19-a6-review-im-crm.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。其餘 A5、A10 未開始（A9、A11 見各段）|
 | B Java 改寫 | 未開始 | |
 | C 收尾 | 未開始 | |
 | D 前端 client | 取消（2026-09-26） | 併進模組完成的定義，收尾在階段 C |

@@ -6,7 +6,7 @@ import '../../../core/router/app_router.dart';
 import '../../chat/data/active_chat_gate.dart';
 
 /// 通知的深連結（`InboxItem.deep_link` 與推播 data 的 `deep_link`）是 website 的相對路徑，
-/// 格式與路徑表見 `backend/docs/plans/2026-11-23-a8-notification/deep-links.md`（D20）。
+/// 格式與路徑表見 `backend/docs/modules/notification.md` §2（D20）。
 /// 這個類別把賣家（STORE）受眾的路徑對到 App 的畫面：先去掉語系前綴 `/en`，再依第一段與段數對照；
 /// 空字串、外部連結（含 scheme、host、`//` 開頭）與不認得的路徑都落在收件匣。
 @immutable
