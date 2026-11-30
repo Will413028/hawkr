@@ -4,7 +4,7 @@
 
 ## 職責
 
-買家助理的對話：買家與助理的跨輪對話、串流回應與續傳。服務 buyer-app 的買家。來源是 ai-service，搬遷計畫 `backend/docs/plans/2026-11-19-a9-agent.md`（邊界 A9-D3）；依賴：ordering、catalog、buyer。已有 session 儲存、買家 agent 與 3 支 tool、輪次執行器（A9-2b）、冪等、最近對話讀取；Connect handler 在 `internal/httpapi/assistant`（A9-2c）。行為規格的唯一來源是 `backend/docs/modules/assistant.md`。
+買家助理的對話：買家與助理的跨輪對話、串流回應與續傳。服務 buyer-app 的買家。來源是 ai-service，決定見 `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）；依賴：ordering、catalog、buyer。已有 session 儲存、買家 agent 與 3 支 tool、輪次執行器（A9-2b）、冪等、最近對話讀取；Connect handler 在 `internal/httpapi/assistant`（A9-2c）。行為規格的唯一來源是 `backend/docs/modules/assistant.md`。
 
 ## 擁有的資料
 

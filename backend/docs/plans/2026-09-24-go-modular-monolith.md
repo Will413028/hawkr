@@ -305,14 +305,14 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 買家處分的申訴流程（階段計畫 D25）。觸發：上線前產品決定。
     - 特性測試豁免（階段計畫 D31，Will 2026-11-26，比照 A6-D27）；FCM 憑證錯誤告警延後（D32，Will 2026-11-26；觸發：單體告警管道建立時或上線前，同時承接未觸達率 metric）。
     - 設計審查的接受項（推播不收斂、`actor_account_ids` 無讀取端、停寄名單 HMAC 輪替、重送 `RequeuedAt`、串流無心跳、公告與 fan-out 兩套）：結論與重新評估條件在 `internal/modules/notification/CARRYOVER.md`「A8-8 設計審查的處置」。
-- [x] **A9 agent**（完成，2026-11-25，Will 決定；細節與 pending P1–P5 見階段計畫的 A9-7）
-  - 階段計畫：`2026-11-19-a9-agent.md`（盤點、步驟、決定 A9-D1–D11 與進度寫在那裡；本段以下是計畫建立前的原文）。
+- [x] **A9 agent**（完成，2026-11-25，Will 決定；決定見 ADR `2026-11-19-ai-service-monolith-scope.md` 與 `2026-11-20-ai-service-a9-execution-decisions.md`，pending P1–P5 細節在後者 Followup）
+  - 階段計畫已壓縮成上列兩份 ADR 並刪除（取回：`git show a5af6fb77:./backend/docs/plans/2026-11-19-a9-agent.md`，附件同目錄）；本段以下是計畫建立前的原文。
   - AI 助理與 procurement 的串流（AG-UI，12 支 SSE）：依 ADR `2026-09-26-external-contract-protobuf-connect.md` D7 在這一步決定改成 proto 的 server streaming，或保留 AG-UI 的 SSE 並明列為第二套契約（AG-UI 是外部的開放格式）。
   - 採購不再依賴 pricebook（執行計畫 `2026-10-27-ecommerce-scope-cut` 已刪除，ADR `2026-10-27-general-ecommerce-scope-cut.md` D2）：品項只解析到平台分類樹與 LLM 召回，報價只看供應商報的價，沒有行情依據與價格冷熱判斷；`procurement_price_previews` 已刪行情欄位。A9 搬採購時不接 pricebook，也不恢復農產行情。
   - 延後項（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29）：
     - ai-service `cmd/resolver-eval` 的觀察邏輯（`observe` 仍照拿掉行情前的回應形狀解析），以及 `Unavailable` 與 `categoryDescribeStage` 的命名在拿掉 pricebook 後是否仍名實相符、`cropidentity.GateOption` 以 variadic 保留舊簽章的寫法。觸發：A9 搬採購、或下一次要跑線上 `resolver-eval` 時先審查。
-  - A9 收尾後的 pending（階段計畫 A9-7「收尾後的 pending」P1–P5，Will 2026-11-25 決定之後再改）：D5 對 assistant 與 imageai 的例外、6 份 ai-service 時期 ADR 標 superseded、三份 `CARRYOVER.md` 補公司時期未完成項、獨立 design-review、API key／en 文案審閱／150 秒重連測試／Vercel 實量。
-  - A9 延後項（階段計畫 `2026-11-19-a9-agent.md` 的「延後」搬回，2026-11-25）：
+  - A9 收尾後的 pending（P1–P5，細節在 ADR `2026-11-20-ai-service-a9-execution-decisions.md` Followup，Will 2026-11-25 決定之後再改）：D5 對 assistant 與 imageai 的例外、6 份 ai-service 時期 ADR 標 superseded、三份 `CARRYOVER.md` 補公司時期未完成項、獨立 design-review、API key／en 文案審閱／150 秒重連測試／Vercel 實量。
+  - A9 延後項（A9 計畫的「延後」搬回，2026-11-25）：
     - `cmd/new-module` 模板的 integration test 產生無呼叫者的 `setup`，新模組在第一個真實測試前會被 `lint-monolith` 擋。觸發：下次跑 `make new-module`。
     - ~~notification-service 的 `MailConfig` 已無呼叫者。觸發：A8。~~（A8-7a 隨服務刪除，`pkg/mail` 於 A8-8 刪除）
     - ~~notification 直接訂閱單體採購事件、刪 `procurement` 的 relay。觸發：A8。~~（A8-3c 訂閱 `RfqPublished`，A8-3f 刪 relay 與 `delivery_state`）

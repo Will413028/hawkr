@@ -397,7 +397,7 @@
 
 模組表的 `productimport` 列取消，不搬進單體；主計畫的 B5 標為已移除。product-import-service 與只服務它的 product、media RPC、資料表與 MQ 拓撲一併刪除。
 
-## 修訂：agent 模組刪除，改為 procurement、assistant、imageai（2026-11-19，Will 決定 A9-D1、A9-D3；計畫 `backend/docs/plans/2026-11-19-a9-agent.md`）
+## 修訂：agent 模組刪除，改為 procurement、assistant、imageai（2026-11-19，Will 決定 A9-D1、A9-D3；計畫已刪除，決定見 `2026-11-19-ai-service-monolith-scope.md` 與 `2026-11-20-ai-service-a9-execution-decisions.md`）
 
 模組表的 `agent` 列取消：A9-D1 刪除站外業者路線（供應商入口的邀請與 session、`VendorPortalPublicService`、`VendorPortalInviteeService`），單體不再有 `agent` 模組；ai-service 依 A9-D3 拆成三個模組。
 

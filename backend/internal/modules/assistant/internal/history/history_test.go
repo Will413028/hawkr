@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
 )
 
-const fixtureDir = "../../../../../docs/plans/2026-11-19-a9-agent/fixtures/assistant/"
+const fixtureDir = "../../testdata/legacy/"
 
 type latestFixture struct {
 	RPCResult struct {
