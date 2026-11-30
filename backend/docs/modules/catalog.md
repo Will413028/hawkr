@@ -4,7 +4,7 @@
 
 ## 1. 範圍與公開介面
 
-- 實作在 `internal/modules/catalog`，自己的 `catalog` schema 與 migration，登記在 `cmd/hawkr/modules.go` 的 `modules()`。不依賴 fulfillment（D10：運費與配送方式歸 seller 的運費設定，B3）。
+- 實作在 `internal/modules/catalog`，自己的 `catalog` schema 與 migration，登記在 `internal/app/modules.go` 的 `modules()`。不依賴 fulfillment（D10：運費與配送方式歸 seller 的運費設定，B3）。
 - 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListAdminProducts`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`、`SuggestedSafetyStock`。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
@@ -106,5 +106,5 @@
 ## 11. 內部結構
 
 - `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/evidence` 是措施快照、媒體副本保全與清理 worker；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
-- 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `cmd/hawkr` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
+- 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `internal/app` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。

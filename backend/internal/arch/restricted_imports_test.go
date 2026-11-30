@@ -40,6 +40,7 @@ func TestCheckRestrictedImportsFlagsEveryImporterOutsideTheAllowList(t *testing.
 		{ImportPath: ModulePath + "/internal/platform/llm/fake", Imports: []string{"example.com/sdk/option"}},
 		{ImportPath: ModulePath + "/internal/modules/assistant", Imports: []string{"example.com/sdk/option", "fmt"}},
 		{ImportPath: ModulePath + "/internal/platform/llmx", Imports: []string{"example.com/other/model"}},
+		{ImportPath: ModulePath + "/internal/app", Imports: []string{"example.com/sdk/option", "fmt"}},
 		{ImportPath: ModulePath + "/cmd/hawkr", Imports: []string{"example.com/sdkx", "example.com/other"}},
 	}
 	violations, allowed := CheckRestrictedImports(pkgs, rule)
@@ -48,6 +49,7 @@ func TestCheckRestrictedImportsFlagsEveryImporterOutsideTheAllowList(t *testing.
 		got = append(got, v.Package+" "+v.Import)
 	}
 	want := []string{
+		ModulePath + "/internal/app example.com/sdk/option",
 		ModulePath + "/internal/modules/assistant example.com/sdk/option",
 		ModulePath + "/internal/platform/llmx example.com/other/model",
 	}

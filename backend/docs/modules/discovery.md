@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 模組只提供 `RecommendedSellers(ctx, limit)`（`GetRecommendedSellers` 的後端）；根套件只保留 `Module`、`New`、轉呼叫方法、port 與型別別名。
-- 上游由 discovery 定義 port：`Orders`、`Products`、`Reviews`、`Stores`（`internal/ranking/ports.go`，根套件 `ports.go` 轉出）。order、product、review 的 legacy client 由 `cmd/hawkr/discovery.go` 注入，模組不 import `internal/legacy`；依賴的模組只有 seller（`ranking` 用它的公開型別 `seller.ExposableStore`）。
+- 上游由 discovery 定義 port：`Orders`、`Products`、`Reviews`、`Stores`（`internal/ranking/ports.go`，根套件 `ports.go` 轉出）。order、product、review 的 legacy client 由 `internal/app/discovery.go` 注入，模組不 import `internal/legacy`；依賴的模組只有 seller（`ranking` 用它的公開型別 `seller.ExposableStore`）。
 - 對外的 Connect API 是 `DiscoveryPublicService.SuggestRecommendedSellers`（`internal/httpapi/discovery`）；marketplace 的聚合已刪除，由 client 組合。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 

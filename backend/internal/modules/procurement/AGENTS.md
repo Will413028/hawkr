@@ -8,7 +8,7 @@
 
 ## 擁有的資料
 
-schema `procurement`（`db/schema.sql`），登記在 `cmd/hawkr/modules.go` 的 `modules()`。20 張業務表：
+schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 的 `modules()`。20 張業務表：
 
 - 需求：`requests`、`request_revisions`、`conversations`、`turns`。
 - 候選：`candidate_sets`、`candidates`。
@@ -39,7 +39,7 @@ schema `procurement`（`db/schema.sql`），登記在 `cmd/hawkr/modules.go` 的
 - 接受單的 live 鎖只擋 `state = 'ACTIVE'`；建單重試用盡轉 `ORDER_FAILED` 解除鎖。
 - 建立型方法的冪等鍵放在被建立的實體上；rename、delete、withdraw、decline 是目標狀態的方法，不建收據（S4，逐支判定見 CARRYOVER）。
 - `BuyerDeleted` 同 transaction：買家資料刪除，已發布的需求與賣家看得到的紀錄保留、`buyer_id` 設 NULL。
-- 頭尾不得有空白的文字欄登記在 `cmd/hawkr` 的 `trimmedColumns`；新增文字欄一併登記。
+- 頭尾不得有空白的文字欄登記在 `internal/app` 的 `trimmedColumns`；新增文字欄一併登記。
 - run 事件在 run 結束 7 天後由週期 job 清除並推進 `min_available_seq`；cursor 過舊回 `REPLAY_CURSOR_EXPIRED`，超前回 `REPLAY_CURSOR_AHEAD`。interrupt 不到期；只有 TURN 扣額度。
 - run 狀態只經 `Ledger.Transition`（條件式 UPDATE，邊表在 `run/transition.go`，終態吸收），事件只在非終態寫入，終態後回 `run.ErrRunTerminal`，executor 收到就停止。
 - 每個 run 一個 River job（建 run 的同交易排入，id 存 `agent_runs.job_id`，`MaxAttempts` 1、Timeout 2 分；`RescueStuckJobsAfter` 3 分），不重驅。

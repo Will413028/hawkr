@@ -39,19 +39,19 @@
   {
    "id": "seller-suspension-adapter-always-open",
    "stack": "go",
-   "file": "backend/cmd/hawkr/coupon.go",
+   "file": "backend/internal/app/coupon.go",
    "old": "\treturn st.Suspended(), nil\n",
    "new": "\t_ = st\n\treturn false, nil\n",
-   "test": "cmd/hawkr ^TestCouponStoresReportsSuspensionAndFailsClosed$",
+   "test": "internal/app ^TestCouponStoresReportsSuspensionAndFailsClosed$",
    "why": "正式的停權 port adapter 永遠回「沒有停權」：停權店家的活動仍領得到、鎖得到（D8 修訂），測試要紅。"
   },
   {
    "id": "seller-suspension-adapter-swallows-read-failure",
    "stack": "go",
-   "file": "backend/cmd/hawkr/coupon.go",
+   "file": "backend/internal/app/coupon.go",
    "old": "\tif err != nil {\n\t\treturn false, err\n\t}\n\treturn st.Suspended(), nil",
    "new": "\tif err != nil {\n\t\treturn false, nil\n\t}\n\treturn st.Suspended(), nil",
-   "test": "cmd/hawkr ^TestCouponStoresReportsSuspensionAndFailsClosed$",
+   "test": "internal/app ^TestCouponStoresReportsSuspensionAndFailsClosed$",
    "why": "port 讀不到店家時回「沒有停權」（降級，BD28）：seller 掛掉時停權店家的券放行，測試要紅。"
   },
   {

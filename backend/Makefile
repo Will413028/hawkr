@@ -243,9 +243,9 @@ LEGACY_GRPC_ADDR = :9941
 RABBITMQ_URL = amqp://guest:guest@localhost:5672/
 # 瀏覽器直接呼叫單體的 origin（website 的 next dev）。admin 的瀏覽器只打自己的 BFF，由 BFF 以伺服器身分呼叫，不在這裡
 CORS_ALLOWED_ORIGINS = http://localhost:3000
-# 統編比對用的 HMAC 金鑰（只給本機開發用，格式 id:base64，詳見 cmd/hawkr/seller.go 的 readKYCHashKeys）。正式環境放部署設定，不進版控。
+# 統編比對用的 HMAC 金鑰（只給本機開發用，格式 id:base64，詳見 internal/app/seller.go 的 readKYCHashKeys）。正式環境放部署設定，不進版控。
 KYC_HASH_KEYS ?= dev1:ZGV2LW9ubHkta3ljLWhhc2gtaG1hYy1rZXktMDAwMDE=
-# 收款開通的 provider（詳見 cmd/hawkr/seller.go 的 readPayment）：本機用 fake（記憶體內，所有帳戶都回轉帳能力已啟用），空字串表示沒有設定。
+# 收款開通的 provider（詳見 internal/app/seller.go 的 readPayment）：本機用 fake（記憶體內，所有帳戶都回轉帳能力已啟用），空字串表示沒有設定。
 PAYMENT_PROVIDER ?= fake
 # 本機開發的 dev token 的金鑰（make dev-key 產生，不進版控）。與 Access 正式設定互斥。
 DEV_AUTH_KEY_FILE ?= $(CURDIR)/.dev/dev-auth.pem
@@ -303,7 +303,7 @@ dev-seed-check: dev-key
 	$(MONOLITH_ENV) go run ./cmd/hawkr dev-seed -check
 
 # 重置的一個步驟（只給 infra/seed-test-data.sh 呼叫）：seller 模組把種子店家還原成 fixture（upsert，不碰種子以外的店家），明文 fixture 在
-# cmd/hawkr/dev_seed.go，以執行中的 KYC 金鑰加密後寫入。
+# internal/app/dev_seed.go，以執行中的 KYC 金鑰加密後寫入。
 dev-seed-stores: dev-key
 	$(MONOLITH_ENV) go run ./cmd/hawkr dev-seed
 
@@ -333,7 +333,7 @@ atlas-diff:
 	@test -n "$(module)" && test -n "$(name)" || { echo "用法：make atlas-diff module=<模組> name=<migration 名稱>" >&2; exit 2; }
 	bash scripts/atlas-diff.sh $(module) $(name)
 
-# 產生模組的骨架（遷移計畫 0.5）：internal/modules/<name>，登記到 cmd/hawkr/modules.go，並以 Atlas
+# 產生模組的骨架（遷移計畫 0.5）：internal/modules/<name>，登記到 internal/app/modules.go，並以 Atlas
 # 產生第一個 migration（建立 schema；需要 Atlas CLI 與 docker）。from 是舊服務的名稱，寫進 AGENTS.md。
 new-module:
 	@test -n "$(name)" || { echo "用法：make new-module name=<模組> [from=<舊服務>]" >&2; exit 2; }

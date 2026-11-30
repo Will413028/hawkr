@@ -30,7 +30,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -298,7 +298,7 @@ func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id int6
 // SweepErase 補排已關閉的買家與已退場的店家中仍有未抹除訊息的身分的抹除 job（保底掃描的內容，給 worker 與測試呼叫）。
 func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
 
-// AddWorkers 登記 River worker（抹除與其保底掃描、存活標記清理）。由 cmd/hawkr 接上。
+// AddWorkers 登記 River worker（抹除與其保底掃描、存活標記清理）。由 internal/app 接上。
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)
 	live.AddWorkers(workers, live.DBStreams{DB: m.pool})

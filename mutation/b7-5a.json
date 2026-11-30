@@ -3,65 +3,65 @@
     {
       "id": "coupon-legacy-server-not-mounted",
       "stack": "go",
-      "file": "backend/cmd/hawkr/main.go",
-      "old": "mux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))",
-      "new": "_, _ = couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log))",
-      "test": "cmd/hawkr ^TestCouponLegacyGRPCAdapterIsMounted$",
-      "why": "移除單體 legacy gRPC 的 coupon server 註冊後接線測試應失敗。"
+      "file": "backend/internal/app/app.go",
+      "old": "legacyMux.Handle(path, couponHandler)\n",
+      "new": "_ = path\n\t_ = couponHandler\n",
+      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "why": "移除 coupon legacy Connect procedure 的 mux registration 後，httptest 行為測試應收到 404。"
     },
     {
       "id": "coupon-buyer-deleted-subscription-missing",
       "stack": "go-integration",
-      "file": "backend/cmd/hawkr/coupon.go",
-      "old": "events.Subscribe(bus, m.OnBuyerDeleted)",
-      "new": "",
-      "test": "cmd/hawkr ^TestProductionLifecycleEventsRespectLockOrder$",
-      "why": "移除 BuyerDeleted 訂閱後接線測試應失敗。"
+      "file": "backend/internal/app/coupon.go",
+      "old": "events.SubscribeNamed(bus, \"coupon.buyer_deleted\", m.OnBuyerDeleted)\n",
+      "new": "_ = m.OnBuyerDeleted\n",
+      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "why": "移除 coupon BuyerDeleted subscription 後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
       "id": "coupon-subscription-missing-from-serve",
       "stack": "go",
-      "file": "backend/cmd/hawkr/main.go",
-      "old": "subscribeModuleEvents(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule.Retention(), Notification: notificationModule,\n\t})",
-      "new": "_ = moduleEventWiring(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule.Retention(), Notification: notificationModule,\n\t})",
-      "test": "cmd/hawkr ^TestCouponBuyerDeletionIsSubscribedForBothRoles$",
-      "why": "serve 未訂閱 coupon 的 BuyerDeleted 時接線測試應失敗。"
+      "file": "backend/internal/app/module_events.go",
+      "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n",
+      "new": "_ = w.Coupon.OnBuyerDeleted\n",
+      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "why": "serve 與 worker 共用的 module event constructor 未訂閱 coupon 後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
       "id": "coupon-subscription-missing-from-worker",
       "stack": "go",
-      "file": "backend/cmd/hawkr/main.go",
-      "old": "subscribeModuleEvents(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule, Notification: notificationModule,\n\t})",
-      "new": "_ = moduleEventWiring(moduleEventWiring{\n\t\tBus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,\n\t\tCRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,\n\t\tModeration: moderationModule, Notification: notificationModule,\n\t})",
-      "test": "cmd/hawkr ^TestCouponBuyerDeletionIsSubscribedForBothRoles$",
-      "why": "worker 未訂閱 coupon 的 BuyerDeleted 時接線測試應失敗。"
+      "file": "backend/internal/app/module_events.go",
+      "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n",
+      "new": "_ = w.Coupon.OnBuyerDeleted\n",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "worker 使用的共用 module event constructor 未訂閱 coupon 後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
       "id": "coupon-expiry-worker-not-registered",
       "stack": "go",
-      "file": "backend/cmd/hawkr/main.go",
-      "old": "couponModule.AddWorkers(workers)",
-      "new": "",
-      "test": "cmd/hawkr ^TestCouponWorkerRunsProjectionConsumerAndExpiryReminder$",
-      "why": "移除 coupon 到期提醒 worker 註冊後接線測試應失敗。"
+      "file": "backend/internal/app/app.go",
+      "old": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\tregistry.addWorkers(module.AddWorkers)\n",
+      "new": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\t_ = module.AddWorkers\n",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "coupon expiry reminder worker 未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
       "id": "coupon-expiry-periodic-job-not-registered",
       "stack": "go",
-      "file": "backend/cmd/hawkr/main.go",
-      "old": "periodic = append(periodic, couponModule.PeriodicJobs()...)",
-      "new": "",
-      "test": "cmd/hawkr ^TestCouponWorkerRunsProjectionConsumerAndExpiryReminder$",
-      "why": "移除 coupon 到期提醒週期排程後接線測試應失敗。"
+      "file": "backend/internal/app/app.go",
+      "old": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\tregistry.addWorkers(module.AddWorkers)\n\tregistry.addPeriodic(module.PeriodicJobs())\n}",
+      "new": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\tregistry.addWorkers(module.AddWorkers)\n\t_ = module.PeriodicJobs()\n}",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "coupon expiry reminder periodic job 未加入 registry 後，registry 行為測試應發現 periodic kind 缺少。"
     },
     {
       "id": "coupon-order-completed-consumer-not-run",
       "stack": "go",
-      "file": "backend/cmd/hawkr/main.go",
-      "old": "couponConsumer.Run(consumerCtx, rabbitURL, log)",
-      "new": "_ = couponConsumer",
-      "test": "cmd/hawkr ^TestCouponWorkerRunsProjectionConsumerAndExpiryReminder$",
-      "why": "移除 order.completed consumer 執行後接線測試應失敗。"
+      "file": "backend/internal/app/app.go",
+      "old": "\treturn []workerConsumer{{name: \"buyer\", run: buyerRun}, {name: \"crm\", run: crmRun}, {name: \"coupon\", run: couponRun}}\n",
+      "new": "\t_ = couponRun\n\treturn []workerConsumer{{name: \"buyer\", run: buyerRun}, {name: \"crm\", run: crmRun}}\n",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "coupon order.completed consumer 未出現在 constructed consumer list 後，行為測試應失敗。"
     },
     {
       "id": "seller-quota-read-crosses-store-boundary",
@@ -84,11 +84,11 @@
     {
       "id": "coupon-buyer-deleted-subscription-order",
       "stack": "go-integration",
-      "file": "backend/cmd/hawkr/module_events.go",
-      "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)",
-      "new": "subscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)",
-      "test": "cmd/hawkr ^TestProductionLifecycleEventsRespectLockOrder$",
-      "why": "將 coupon 的 BuyerDeleted 訂閱移到 moderation 之後時排序測試應失敗。"
+      "file": "backend/internal/app/module_events.go",
+      "old": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "new": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
+      "why": "把 coupon BuyerDeleted subscriber 移到 moderation 之後，production event constructor 的 lockorder integration scenario 應回報 violation。"
     },
     {
       "id": "seller-quota-read-does-not-check-store-existence",

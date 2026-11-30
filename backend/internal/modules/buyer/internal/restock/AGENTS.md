@@ -1,6 +1,6 @@
 # buyer/internal/restock
 
-補貨訂閱與通知目標（D26）：SKU 粒度的一次性訂閱，由 catalog 的補貨 worker 經 `cmd/hawkr` 的 adapter 呼叫 `FanOut`、`PurgeSKUs`。
+補貨訂閱與通知目標（D26）：SKU 粒度的一次性訂閱，由 catalog 的補貨 worker 經 `internal/app` 的 adapter 呼叫 `FanOut`、`PurgeSKUs`。
 
 ## 不變量
 

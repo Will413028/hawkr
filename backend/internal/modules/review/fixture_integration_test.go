@@ -40,6 +40,25 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
+func TestSubmitRejectsOrderItemWithoutProductWithItsOwnReasonAndSentence(t *testing.T) {
+	f := setup(t)
+	b := f.newBuyer(t)
+	storeID := f.exposableStore(t)
+	item := f.order(b, storeID, 1)
+	f.mu.Lock()
+	order := f.orders.byNo[item.orderNo]
+	order.Items[0].ProductID = uuid.Nil()
+	f.orders.byNo[item.orderNo] = order
+	f.mu.Unlock()
+	_, err := f.module.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: item.orderNo, OrderItemID: item.itemID, Rating: 5, Content: "很好喝"})
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || review.ReasonOf(err) != review.ReasonItemHasNoProduct {
+		t.Fatalf("沒有商品的訂單項目要有獨立原因：%v", err)
+	}
+	if err.Error() != "訂單項目沒有商品，無法評價" {
+		t.Fatalf("沒有商品的訂單項目要有獨立句子：%v", err)
+	}
+}
+
 type queue struct {
 	mu    sync.Mutex
 	args  []river.JobArgs

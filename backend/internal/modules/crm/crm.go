@@ -28,7 +28,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -224,7 +224,7 @@ func (m *Module) ErasePartyData(ctx context.Context, kind string, id int64) erro
 // SweepErase 補排已關閉的買家與已退場的店家中仍有資料的身分的清除 job（保底掃描的內容，給 worker 與測試呼叫）。
 func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
 
-// AddWorkers 登記 River worker（清除與其保底掃描）。由 cmd/hawkr 的 worker 接上。
+// AddWorkers 登記 River worker（清除與其保底掃描）。由 internal/app 的 worker 接上。
 func (m *Module) AddWorkers(workers *river.Workers) { purge.AddWorkers(workers, m.purge) }
 
 // PeriodicJobs 回傳保底掃描的排程。

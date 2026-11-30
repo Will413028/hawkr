@@ -14,7 +14,7 @@
 
 全文見 `backend/docs/dev-guidelines/monolith-development-guidelines.md` §1。
 
-- `cmd/hawkr`：唯一部署的 binary，也是組裝點，模組之間的接線只在這裡做。`cmd/new-module` 產生模組骨架（`make new-module`），不部署。
+- `cmd/hawkr`：唯一部署的 binary；`internal/app` 是組裝點，模組之間的接線只在這裡做。`cmd/new-module` 產生模組骨架（`make new-module`），不部署。
 - `internal/platform`：跨模組的基礎設施（`db`、`events`、`jobs`、`apperr`、`adminperm`、`twtime`、`uitext` 等），不得依賴任何模組。
 - `internal/modules/<名稱>`：業務模組。根套件是公開 API，實作放在自己的 `internal/`；`db/` 放 `schema.sql`、`objects.sql`、`queries/`、`migrations/`，sqlc 生成到 `internal/store`，不得手改。
 - `internal/httpapi`：對外的入口，只做傳輸與畫面需要的讀取組裝，還沒搬的路徑轉給 gateway。每支 `*AdminService` 方法與 `/api/files/admin/…` 路由都要宣告權限或明列豁免，缺漏時單體不能啟動（`adminauth`）。新後台寫入 RPC 宣告 `audited`，同 transaction 呼叫 `adminaudit.Record`（ADR `2026-11-14-platform-admin-audit-log`）；`gen` 由 `api/` 生成，不得手改。
@@ -30,10 +30,10 @@
 3. transaction 由最上層的 use case 用 `db.InTx` 開，需要一致快照的唯讀讀取用 `db.InReadSnapshot`（不能開在 `InTx` 內）；repository 一律用 `db.Conn(ctx)`。會被別的模組呼叫的方法不用 `InReadSnapshot`，撞唯一鍵後不在同 transaction 繼續下 SQL。
 4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子的狀態變更（含複製擁有者的事實進自己的表）或 `Enqueue` job／寫 inbox，其餘副作用用 `jobs.Enqueue`。跨模組 transaction 對每一次鎖列都由下往上，全域順序只在 `platform/lockorder` 的 `Modules`（identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；編排者（accountsuspension、accountdeletion）的列在它們會碰到的模組之後；notification 的通知列最後），測試期由檢查器強制、沒有豁免清單；同層多列依 ID 升序。各模組內的順序在其 `backend/docs/modules/` 的鎖順序與計數節（seller §18、social §6）。
 5. 外部 provider（PayUni、AMEGO、Apple、R2、FCM、LLM）不在 DB transaction 內呼叫：transaction 內寫業務列並排入帶冪等鍵的 job，由 worker 在外面呼叫；webhook 先寫 inbox。
-6. `db/schema.sql` 只放表、約束、索引與 enum；view、函式與複合型別（含 `pub_*`）放 `db/objects.sql`。函式一律 `BEGIN ATOMIC`（觸發函式除外）、只參照自己的表；migration 只往前（無 down；回退是還原程式碼並加新 migration 撤銷 schema），已套用的不得修改或刪除，只有分支內尚未併入 `dev` 的可在合併前壓平（`TestDesiredStateIsSplitBetweenSchemaAndObjects`、`TestSchemaFileMatchesMigrations`）。模組登記在 `cmd/hawkr/modules.go`；沒有自己資料的（`reviewqueue`）登記在 `withoutData`。
+6. `db/schema.sql` 只放表、約束、索引與 enum；view、函式與複合型別（含 `pub_*`）放 `db/objects.sql`。函式一律 `BEGIN ATOMIC`（觸發函式除外）、只參照自己的表；migration 只往前（無 down；回退是還原程式碼並加新 migration 撤銷 schema），已套用的不得修改或刪除，只有分支內尚未併入 `dev` 的可在合併前壓平（`TestDesiredStateIsSplitBetweenSchemaAndObjects`、`TestSchemaFileMatchesMigrations`）。模組登記在 `internal/app/modules.go`；沒有自己資料的（`reviewqueue`）登記在 `withoutData`。
 7. 不得出現舊公司的端點或帳號識別碼。
 8. 刪除舊服務之前，它在搬遷清單裡的 RPC、事件、副本都要填好 `disposition`（`scripts/check-migration-inventory.py`）。
-9. 頭尾空白只有 `internal/platform/trimtext` 一個定義：寫入端用 `trimtext.Trim` 或 `strings.TrimSpace`，DB 的 CHECK 用 `trimtext.Check` 並登記在 `cmd/hawkr` 的 `trimmedColumns`；SQL 不用 `btrim`／`trim`，也不自己定義空白（`TestTrimmedTextChecksUseTheCanonicalPattern`、`TestModuleSQLDoesNotTrim`）。
+9. 頭尾空白只有 `internal/platform/trimtext` 一個定義：寫入端用 `trimtext.Trim` 或 `strings.TrimSpace`，DB 的 CHECK 用 `trimtext.Check` 並登記在 `internal/app` 的 `trimmedColumns`；SQL 不用 `btrim`／`trim`，也不自己定義空白（`TestTrimmedTextChecksUseTheCanonicalPattern`、`TestModuleSQLDoesNotTrim`）。
 10. extension 只在 `platform/migrate` 宣告，模組 SQL 不寫 `CREATE EXTENSION`。
 
 ## 指令

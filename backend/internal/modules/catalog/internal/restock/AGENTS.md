@@ -11,4 +11,4 @@
 - 認領用 `FOR UPDATE SKIP LOCKED` 寫租約（`Lease`），crash 後租約過了重新處理；通知是一次性訂閱，重處理安全。守門：`TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires`。
 - 失敗在同一列 `attempts` 加一、`due_at` 指數退避（`Backoff`）、記 `last_error`；到 `MaxAttempts` 設 `failed_at` 停手，列保留不刪，之後的新請求重置它。守門：`TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts`。
 - 清訂閱佇列同一套認領、完成與失敗，一輪的列合併成一次 `PurgeSKUSubscriptions`。守門：`TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions`。
-- 週期 job 由模組的 `PeriodicJobs()` 與 `AddWorkers` 匯出；`cmd/hawkr` 在 B4-6 之前不登記 catalog。
+- 週期 job 由模組的 `PeriodicJobs()` 與 `AddWorkers` 匯出；`internal/app` 在 B4-6 之前不登記 catalog。

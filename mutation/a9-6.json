@@ -1,49 +1,58 @@
 {
- "mutants": [
-  {
-   "id": "order-reconciler-periodic-dropped",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\tperiodic = append(periodic, procurementModule.OrderPeriodicJobs()...)\n",
-   "new": "",
-   "test": "cmd/hawkr ^TestWorkerRoleRegistersProcurementOrderProvisioning$",
-   "why": "建單 reconciler 的排程沒交給 River：建單 job 死了的接受單永遠卡在 CREATING_ORDER"
-  },
-  {
-   "id": "order-workers-not-registered",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/procurement.go",
-   "old": "\tm.AddOrderWorkers(workers)\n",
-   "new": "",
-   "test": "cmd/hawkr ^TestWorkerRoleRegistersProcurementOrderProvisioning$",
-   "why": "worker 沒登記建單 worker 與 reconciler：接受報價後沒有人建單"
-  },
-  {
-   "id": "order-port-not-wired",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "procurementOrders{orders}, log)",
-   "new": "nil, log)",
-   "test": "cmd/hawkr ^TestWorkerRoleRegistersProcurementOrderProvisioning$",
-   "why": "worker 組採購模組時沒帶舊 ordering 的轉接：AddOrderWorkers 在啟動時 panic"
-  },
-  {
-   "id": "serve-registers-order-workers",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\tstopProcurementHub := startProcurementHub(ctx, procurementModule, log)\n",
-   "new": "\tprocurementModule.OrderPeriodicJobs()\n\tstopProcurementHub := startProcurementHub(ctx, procurementModule, log)\n",
-   "test": "cmd/hawkr ^TestWorkerRoleRegistersProcurementOrderProvisioning$",
-   "why": "serve 角色也碰建單排程：job 只在 worker 執行，serve 不得登記或排程"
-  },
-  {
-   "id": "gateway-ai-route-resurrected",
-   "stack": "go:backend/gateway",
-   "file": "backend/gateway/internal/router/routes.go",
-   "old": "\tregisterShareRoutes(app, h)\n",
-   "new": "\tapp.POST(\"/image_transformations\", func(c *gin.Context) {})\n\tregisterShareRoutes(app, h)\n",
-   "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
-   "why": "gateway 又註冊一條 AI 路由：AI 已在單體，清單沒有這條，路由與清單對照必須失敗"
-  }
- ]
+  "mutants": [
+    {
+      "id": "order-reconciler-periodic-dropped",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "\tregistry.addPeriodic(module.OrderPeriodicJobs())\n",
+      "new": "\t_ = module.OrderPeriodicJobs()\n",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "移除 order provisioning reconciler 的 periodic job 後，registry 行為測試應發現 periodic kind 缺少。"
+    },
+    {
+      "id": "order-workers-not-registered",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "\tregistry.addWorkers(module.AddOrderWorkers)\n",
+      "new": "\t_ = module.AddOrderWorkers\n",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "worker registry 沒有加入 order provisioning worker 後，registry 行為測試應發現 worker kind 缺少。"
+    },
+    {
+      "id": "order-port-not-wired",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
+      "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, nil, deps.Logger)",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "worker 組採購模組時沒帶舊 ordering 的轉接：AddOrderWorkers 在啟動時 panic"
+    },
+    {
+      "id": "procurement-order-worker-not-registered",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "\tregistry.addWorkers(module.AddOrderWorkers)\n",
+      "new": "\t_ = module.AddOrderWorkers\n",
+      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "why": "worker registry 未加入 order provisioning worker 後，registry 行為測試應發現 worker kind 缺少。"
+    },
+    {
+      "id": "gateway-ai-route-resurrected",
+      "stack": "go:backend/gateway",
+      "file": "backend/gateway/internal/router/routes.go",
+      "old": "\tregisterShareRoutes(app, h)\n",
+      "new": "\tapp.POST(\"/image_transformations\", func(c *gin.Context) {})\n\tregisterShareRoutes(app, h)\n",
+      "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
+      "why": "gateway 又註冊一條 AI 路由：AI 已在單體，清單沒有這條，路由與清單對照必須失敗"
+    },
+    {
+      "id": "serve-registers-order-workers",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "workers: river.NewWorkers(),",
+      "new": "workers: func() *river.Workers {\n\t\t\tregistry := newWorkerRegistry()\n\t\t\tregisterProcurementWorkers(registry, procurementModule)\n\t\t\treturn registry.workers\n\t\t}(),\n\t\tperiodic: func() []*river.PeriodicJob {\n\t\t\tregistry := newWorkerRegistry()\n\t\t\tregisterProcurementWorkers(registry, procurementModule)\n\t\t\treturn registry.periodic\n\t\t}(),",
+      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "why": "serve graph 誤註冊 procurement order worker 與對帳週期工作；assembly 的 River client 應拒絕該 job kind，且 serve 不建立 worker 排程。"
+    }
+  ]
 }

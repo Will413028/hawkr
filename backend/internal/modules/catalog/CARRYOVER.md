@@ -57,4 +57,4 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 | 缺口 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖 | 退場店家的個資與媒體在保存期過後要刪 | 不成立：catalog 沒有訂閱 `StoreRetired`（`rg -n StoreRetired backend/internal/modules/catalog backend/cmd/hawkr` 無 catalog 命中），退場店家的商品圖永遠不會 `MarkDeleted` | 擁有資料的模組訂閱退場事件，在同 transaction 內軟刪並登記媒體刪除（moderation、im 的寫法） | 排進計畫 B4-6：catalog 訂閱 `StoreRetired`，軟刪該店商品並對圖片 `MarkDeleted`。觸發條件：B4-5b 完成（media 保全存在後，退場刪圖才不會毀掉證據保全）。見 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6 |
+| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖 | 退場店家的個資與媒體在保存期過後要刪 | 不成立：catalog 沒有訂閱 `StoreRetired`（`rg -n StoreRetired backend/internal/modules/catalog backend/internal/app` 無 catalog 命中），退場店家的商品圖永遠不會 `MarkDeleted` | 擁有資料的模組訂閱退場事件，在同 transaction 內軟刪並登記媒體刪除（moderation、im 的寫法） | 排進計畫 B4-6：catalog 訂閱 `StoreRetired`，軟刪該店商品並對圖片 `MarkDeleted`。觸發條件：B4-5b 完成（media 保全存在後，退場刪圖才不會毀掉證據保全）。見 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6 |

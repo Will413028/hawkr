@@ -28,7 +28,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -108,6 +108,7 @@ const (
 	ReasonAlreadyExists      = model.ReasonAlreadyExists
 	ReasonOrderNotFound      = model.ReasonOrderNotFound
 	ReasonOrderNotReviewable = model.ReasonOrderNotReviewable
+	ReasonItemHasNoProduct   = model.ReasonItemHasNoProduct
 	ReasonWindowExpired      = model.ReasonWindowExpired
 	ReasonNotReplyable       = model.ReasonNotReplyable
 	ReasonModerationRejected = model.ReasonModerationRejected
@@ -244,7 +245,7 @@ func (m *Module) ReviewStore(ctx context.Context, id uuid.UUID) (ReviewStore, er
 	return m.read.ReviewStore(ctx, id)
 }
 
-// AddWorkers 登記 River worker（刪帳清除與其保底掃描、評分投影與其全量對帳）。由 cmd/hawkr 接上。
+// AddWorkers 登記 River worker（刪帳清除與其保底掃描、評分投影與其全量對帳）。由 internal/app 接上。
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)
 	rating.AddWorkers(workers, m.rating)

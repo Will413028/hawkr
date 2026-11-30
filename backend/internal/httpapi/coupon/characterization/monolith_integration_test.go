@@ -99,7 +99,7 @@ func (s sellerStores) StoreSuspended(ctx context.Context, storeID int64) (bool, 
 	return st.Suspended(), nil
 }
 
-// StoreState 與 cmd/hawkr 的 couponStores 同一個做法：店家不存在回 Exists=false。
+// StoreState 與 internal/app 的 couponStores 同一個做法：店家不存在回 Exists=false。
 func (s sellerStores) StoreState(ctx context.Context, storeID int64) (coupon.StoreState, error) {
 	st, err := s.sellers.Store(ctx, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {

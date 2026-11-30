@@ -2,7 +2,7 @@
 
 ## 職責
 
-買家與店家之間的一對一聊天：對話、訊息（文字與圖片）、送出與守門、已讀與未讀、訊息隱藏的資料、刪帳與退場的抹除。以及即時通道（LISTEN/NOTIFY、訂閱、在線狀態）。給 httpapi、moderation（呼叫 `Hide`／`Restore`）使用。行為規格：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-2a-design.md`、`step-2b-design.md`；對外入口是 `httpapi/chat`（unary 與串流）；`cmd/hawkr` 接刪帳與退場的訂閱者與 worker，serve 以 `serveWithRun` 跑 `Run`（worker 不跑）。
+買家與店家之間的一對一聊天：對話、訊息（文字與圖片）、送出與守門、已讀與未讀、訊息隱藏的資料、刪帳與退場的抹除。以及即時通道（LISTEN/NOTIFY、訂閱、在線狀態）。給 httpapi、moderation（呼叫 `Hide`／`Restore`）使用。行為規格：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-2a-design.md`、`step-2b-design.md`；對外入口是 `httpapi/chat`（unary 與串流）；`internal/app` 接刪帳與退場的訂閱者與 worker，serve 以 `serveWithRun` 跑 `Run`（worker 不跑）。
 
 ## 擁有的資料
 
@@ -18,7 +18,7 @@ schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id
 - `internal/write`（送出、已讀、隱藏、還原）、`internal/read`（列表、訊息、未讀、relay 讀取）、`internal/rows`（列轉對外型別、墓碑與預覽推導）、`internal/live`（即時通道：通知、LISTEN 連線、Hub、訂閱者、存活標記與其清理 job）、`internal/purge`（刪帳與退場的訂閱者邏輯、抹除 job 與保底掃描）、`internal/text`（伺服器句子目錄）、`internal/model`、`internal/store`（sqlc）。
 - 寫入的鎖順序與送出冪等見 `internal/write/AGENTS.md`。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
-- 訂單由 `Orders` port 取（`cmd/hawkr/im.go` 以 `legacy/orderservice` 實作，ordering 搬進單體後換）；`Buyers`、`Stores` 傳 `*buyer.Module`、`*seller.Module`。
+- 訂單由 `Orders` port 取（`internal/app/im.go` 以 `legacy/orderservice` 實作，ordering 搬進單體後換）；`Buyers`、`Stores` 傳 `*buyer.Module`、`*seller.Module`。
 
 ## 不變量
 

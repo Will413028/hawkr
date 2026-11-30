@@ -49,7 +49,7 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 | §4#10 即時（SSE）到 web：MQ→gateway SSE | web 不重整也看到未讀數變化 | 成立（需求）；MQ 轉接不成立 | Connect server streaming 失效訊號，客戶端收到後重拉列表（D11） | 改寫成 Connect server streaming 失效訊號（D11；A8-2） |
 | §4#11 媒體 URL 組裝：`MEDIA_BASE_URL` ＋ 44 個模板的 `image_key_template` | 商品類推播要帶圖片 | 部分成立：需求成立；圖片 key 放在模板資料裡、有殘留佔位符就省略不成立 | 註冊表型別的可選圖片欄位，商品類型別帶圖，FCM payload 帶圖片 URL，iOS Notification Service Extension 下載（D14） | 改寫成 註冊表可選圖片欄位、商品類型別帶圖（D14；A8-1、A8-3） |
 | §4#12 呼叫 buyer-service、seller-service gRPC（只為個資清除列舉歷史 id） | 刪帳時知道這個帳號曾經有哪些 buyer_id、store_id | 不成立：收件人現在以 `(account_id, 受眾, store_id)` 存，刪除事件直接帶帳號 | 同庫、事件驅動，不跨服務列舉 | 刪除（個資清除改為單體事件訂閱，不再跨服務 gRPC 列舉歷史 id；A8-1、A8-7） |
-| §4#13 服務自己的 env（DB、gRPC port、otel 等） | 獨立部署的服務要自己的連線設定 | 不成立：單體是單一 binary、設定集中在 `cmd/hawkr` | 隨 notification-service 刪除 | 刪除（隨 notification-service 刪除；A8-7） |
+| §4#13 服務自己的 env（DB、gRPC port、otel 等） | 獨立部署的服務要自己的連線設定 | 不成立：單體是單一 binary、設定集中在 `internal/app` | 隨 notification-service 刪除 | 刪除（隨 notification-service 刪除；A8-7） |
 | §5.1#1 以 `(exchange, routing_key)` 查模板，一個 key 可對買、賣各一張 | 事件要能對應到通知 | 不成立：不經 DB 模板；事件是單體的 typed 結構 | 型別註冊表以事件型別對應型別（程式碼） | 改寫成 型別註冊表以事件型別查型別（程式碼，不經 DB 模板；D13、A8-1） |
 | §5.1#2 payload 以 `UseNumber` 解 JSON，保留 64 位 TSID（issue #1316） | MQ payload 的大整數不能失真 | 不成立：單體事件是 typed 結構、不解 JSON payload；意圖參數快照由型別自己的 typed 參數編解碼，ID 一律 typed | typed 事件，不做動態 JSON 欄位取值 | 刪除（單體事件是 typed 結構，不再解碼 JSON payload；A8-1） |
 | §5.1#3 `payload_filter`：每個 key 等值（缺 key 不通過）或 `$ne`，值以字串比較 | 同一個 routing key 依欄位值分流成不同通知（例如 `MeasureCreated` 依 `Kind`） | 不成立：條件是資料而不是型別；字串比較沒有型別檢查（10 個啟用模板在用） | 型別內的 typed Go 條件，或依事件欄位分流成不同型別（A8-3） | 改寫成 型別註冊表依事件欄位分流型別（如 `MeasureCreated` 依 `Kind`、解除請求只送 `MeasureRequestDecided`，D3；A8-3） |
@@ -159,7 +159,7 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 - 停權與刪帳號同 transaction 刪帳號的全部 token（店家停權不動）；`last_registered_at` 超過 60 天的由每日 job 刪。
 - 只寄已驗證的信箱，位址的雜湊在 suppression 名單內不寄；退信與投訴 webhook（`POST /webhooks/resend`）先寫 `platform/inbox`（縮減後的 payload，無位址），只有永久退信與投訴進名單。
 
-帳號 `preferred_locale`：identity 擁有（`identity.accounts.preferred_locale`，多語系 ADR D1），渠道 job 經 `Locales` 介面讀（`cmd/hawkr` 接 `*identity.Module`）。「最後一次生效的 UI 語系」的更新點：App 登入（`ExchangeIdToken`）與 `RegisterDeviceToken`（App 每次啟動、回前景都呼叫）以請求協商出的語系更新，只在與目前的值不同時寫（`TestRegisterDeviceTokenRecordsTheRequestLocaleForLaterDeliveries`）。網頁的 OAuth 回呼請求不帶 UI 語系，不更新。
+帳號 `preferred_locale`：identity 擁有（`identity.accounts.preferred_locale`，多語系 ADR D1），渠道 job 經 `Locales` 介面讀（`internal/app` 接 `*identity.Module`）。「最後一次生效的 UI 語系」的更新點：App 登入（`ExchangeIdToken`）與 `RegisterDeviceToken`（App 每次啟動、回前景都呼叫）以請求協商出的語系更新，只在與目前的值不同時寫（`TestRegisterDeviceTokenRecordsTheRequestLocaleForLaterDeliveries`）。網頁的 OAuth 回呼請求不帶 UI 語系，不更新。
 
 ## 治理與交易側型別（A8-3c）
 

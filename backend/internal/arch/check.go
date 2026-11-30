@@ -32,6 +32,8 @@ type layer int
 const (
 	layerExternal layer = iota
 	layerCmd
+	layerCmdHawkr
+	layerApp
 	layerPlatform
 	layerModuleAPI
 	layerModuleImpl
@@ -52,12 +54,17 @@ func locate(importPath string) location {
 	}
 	parts := strings.Split(strings.TrimPrefix(strings.TrimPrefix(importPath, ModulePath), "/"), "/")
 	if parts[0] == "cmd" {
+		if len(parts) > 1 && parts[1] == "hawkr" {
+			return location{layer: layerCmdHawkr}
+		}
 		return location{layer: layerCmd}
 	}
 	if len(parts) < 2 || parts[0] != "internal" {
 		return location{layer: layerUnknown}
 	}
 	switch parts[1] {
+	case "app":
+		return location{layer: layerApp}
 	case "platform":
 		return location{layer: layerPlatform}
 	case "legacy":
@@ -90,7 +97,7 @@ func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []V
 	for _, p := range pkgs {
 		from := locate(p.ImportPath)
 		if from.layer == layerUnknown {
-			out = append(out, Violation{Package: p.ImportPath, Rule: "套件不在任何已知的層：cmd、internal/{platform,modules/<名稱>,legacy,httpapi,arch}"})
+			out = append(out, Violation{Package: p.ImportPath, Rule: "套件不在任何已知的層：cmd、internal/{app,platform,modules/<名稱>,legacy,httpapi,arch}"})
 			continue
 		}
 		for _, imp := range p.Imports {
@@ -196,6 +203,17 @@ func forbidden(from, to location, deps map[string][]string) string {
 	switch from.layer {
 	case layerCmd, layerArch:
 		return ""
+	case layerCmdHawkr:
+		if to.layer != layerApp {
+			return "cmd/hawkr 只能依賴 internal/app"
+		}
+	case layerApp:
+		switch to.layer {
+		case layerPlatform, layerModuleAPI, layerLegacy, layerHTTPAPI:
+			return ""
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerModuleImpl, layerArch, layerUnknown:
+			return "internal/app 只能依賴 platform、模組公開 API、legacy 與 httpapi"
+		}
 	case layerPlatform:
 		if to.layer != layerPlatform {
 			return "platform 只能依賴 platform"
@@ -215,7 +233,7 @@ func forbidden(from, to location, deps map[string][]string) string {
 				return fmt.Sprintf("依賴表不允許模組 %s 依賴 %s", from.module, to.module)
 			}
 			return ""
-		case layerExternal, layerCmd, layerLegacy, layerHTTPAPI, layerArch, layerUnknown:
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerLegacy, layerHTTPAPI, layerArch, layerUnknown:
 			return "模組只能依賴 platform 與依賴表允許的模組"
 		default:
 			return "模組只能依賴 platform 與依賴表允許的模組"

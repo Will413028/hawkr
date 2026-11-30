@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `media`（`db/schema.sql`）：`assets`（列上 `state` 只記物理生命週期 `STAGED → DELETING → DELETED`，`ACTIVE` 由認領與刪除請求推導）、`staged_uploads`（token 只存 SHA-256；`PENDING → UPLOADED → READY｜REJECTED → CONFIRMED`，`CONFIRMED` 由 settle 物化，GC 走 `DELETING → DELETED`）、`upload_claims`（Confirm 與 GC 搶的認領）、`asset_deletion_requests`（擁有者的刪除請求）；登記在 `cmd/hawkr/modules.go`。
+schema `media`（`db/schema.sql`）：`assets`（列上 `state` 只記物理生命週期 `STAGED → DELETING → DELETED`，`ACTIVE` 由認領與刪除請求推導）、`staged_uploads`（token 只存 SHA-256；`PENDING → UPLOADED → READY｜REJECTED → CONFIRMED`，`CONFIRMED` 由 settle 物化，GC 走 `DELETING → DELETED`）、`upload_claims`（Confirm 與 GC 搶的認領）、`asset_deletion_requests`（擁有者的刪除請求）；登記在 `internal/app/modules.go`。
 
 子領域：`internal/upload`（上傳、處理 job、機敏上傳與讀取）、`internal/image`（libvips 重新編碼）、`internal/secure`（STREAM AEAD、DEK 包裹、KEK 金鑰環）、`internal/storage`（`Store` port、R2 與 S3 相容 adapter、`Fake`）、`internal/reclaim`（刪除請求、套用 job、GC、實體刪除、保全；不變量見其 `AGENTS.md`）、`internal/model`（狀態、上限、期限的唯一定義）。讀取模型：無。
 
@@ -18,7 +18,7 @@ schema `media`（`db/schema.sql`）：`assets`（列上 `state` 只記物理生�
 
 - 根套件以別名公開 `internal/model`；`fake.go` 是記憶體內 `media.NewFake`（擁有者模組的替身）與 `MemoryStore`；`confirm_fields.go` 是擁有者確認 token 的共用函式。
 - 依賴 libvips（`vipsgen`）：CI 裝 `libvips-dev`，本機 `brew install vips`。新增直接依賴先經同意。
-- 組裝點（`cmd/hawkr`）提供 `ObjectStore`（`MEDIA_STORAGE`，缺設定啟動失敗，不退回 fake）、`media.ParseKeyring(MEDIA_KEKS)`，並把 `media.Queues()` 經 `workerQueues` 併入 worker（queue 名重複啟動失敗）；模組不讀環境。
+- 組裝點（`internal/app`）提供 `ObjectStore`（`MEDIA_STORAGE`，缺設定啟動失敗，不退回 fake）、`media.ParseKeyring(MEDIA_KEKS)`，並把 `media.Queues()` 經 `workerQueues` 併入 worker（queue 名重複啟動失敗）；模組不讀環境。
 - 依賴圖唯一來源：`internal/arch/modules.go` 的 `InternalDependencies`。
 - 內部直接寫入（B1-D14）：`PutSecure`、`PutPublic` 建 `READY` 暫存並回 token，不變量見 `internal/upload/AGENTS.md`。
 

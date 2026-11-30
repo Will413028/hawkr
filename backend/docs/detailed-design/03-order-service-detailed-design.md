@@ -339,7 +339,7 @@ order-service/
 
 > 本節為賣家網站 `/seller-center/orders` 上方四張狀態卡（待出貨 / 配送中 / 已結束 / 售後處理）數字的**唯一真實來源**。前端**不得**再以 `/app/orders` 或 `/app/seller/after_sales` 本地重新分攤這四個數字。
 
-**API**：`SellerAppService.GetMyDashboard` 回應的 `order_status_counts`（`backend/internal/httpapi/seller/dashboard.go` → `backend/cmd/hawkr/seller_dashboard.go` → order-service `GetSellerOrderStatusCounts`；order-service 為唯一權威，`aftersales_count` 亦由 order-service 一併回傳，單體僅透傳，不自行聚合售後）。
+**API**：`SellerAppService.GetMyDashboard` 回應的 `order_status_counts`（`backend/internal/httpapi/seller/dashboard.go` → `backend/internal/app/seller_dashboard.go` → order-service `GetSellerOrderStatusCounts`；order-service 為唯一權威，`aftersales_count` 亦由 order-service 一併回傳，單體僅透傳，不自行聚合售後）。
 
 **四桶定義**：訂單生命週期三桶（`pending_shipment_count` / `in_progress_count` / `completed_count`）**互斥**，加總 = 賣家可見訂單生命週期總量。`aftersales_count` 是獨立的售後 case queue（單位 = case 數，**不與前三桶相加**）。
 
@@ -452,7 +452,7 @@ sequenceDiagram
 | aftersales RPC | `api/proto/aftersales/aftersales.proto` + `aftersales/.../grpc/AfterSalesGrpcService.java` | 新增 `GetSellerCaseClassification` |
 | order-service | `OrderService#getSellerOrderStatusCounts` + `OrderRepository` + `grpc/client/AfterSalesGrpcClient` | 重寫 count（四桶 + 售後覆蓋） |
 | order-service（賣家視圖排除自買） | `OrderRepository`：`findByStoreIdAndStatus` / `countByStoreIdAndStatus`（列表）+ `countBySellerStatusExcludingOrders` / `countBySellerOrdersInStatus`（dashboard）4 個 query 加 `AND buyer_id <> #{storeId}` | 列表與 count 同步排除自買單，保證 card == list |
-| 單體 | `backend/internal/httpapi/seller/dashboard.go`、`backend/cmd/hawkr/seller_dashboard.go` | 不自行呼叫 aftersales；`aftersales_count` 用 order-service 回值 |
+| 單體 | `backend/internal/httpapi/seller/dashboard.go`、`backend/internal/app/seller_dashboard.go` | 不自行呼叫 aftersales；`aftersales_count` 用 order-service 回值 |
 | proto 註解 | `api/proto/order/order.proto` | 修正 `GetSellerOrderStatusCountsResponse` 四欄位註解 |
 | 前端 | `hawkr-website`：`SellerOrdersPage.tsx` | 狀態卡四數字改信 dashboard 四 count（卸載本地 `lifecycleCounts` / `afterSaleCardTotal` 推算）；移除 `scopedOrders` 自買過濾（後端列表已排除自買單）。`sellerOrderTabFor`（含 `isTcatCalled` 秒級樂觀窗口 + 售後覆蓋）**保留**，僅供列表行歸位 — 與本節「為何不引入 shipping_status」段一致：count 由後端 order.status 權威，row 由前端樂觀呈現，秒級窗口差異為設計接受範圍 |
 
