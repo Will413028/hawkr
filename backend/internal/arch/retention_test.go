@@ -2,6 +2,7 @@ package arch
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -9,9 +10,87 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-var retentionLiterals = map[string]bool{"4416": true, "8784": true, "43824": true, "1826": true}
+func evalConst(e ast.Expr) (constant.Value, bool) {
+	switch x := e.(type) {
+	case *ast.BasicLit:
+		if x.Kind != token.INT && x.Kind != token.FLOAT {
+			return nil, false
+		}
+		v := constant.MakeFromLiteral(x.Value, x.Kind, 0)
+		return v, v.Kind() != constant.Unknown
+	case *ast.ParenExpr:
+		return evalConst(x.X)
+	case *ast.BinaryExpr:
+		l, lok := evalConst(x.X)
+		r, rok := evalConst(x.Y)
+		if !lok || !rok || (x.Op != token.ADD && x.Op != token.SUB && x.Op != token.MUL && x.Op != token.QUO) {
+			return nil, false
+		}
+		v := constant.BinaryOp(l, x.Op, r)
+		if v.Kind() == constant.Unknown {
+			return nil, false
+		}
+		if x.Op == token.QUO && l.Kind() == constant.Int && r.Kind() == constant.Int {
+			v = constant.ToInt(v)
+			if v.Kind() == constant.Unknown || constant.Compare(constant.BinaryOp(v, token.MUL, r), token.EQL, l) == false {
+				return nil, false
+			}
+		}
+		return v, true
+	case *ast.SelectorExpr:
+		if id, ok := x.X.(*ast.Ident); ok && id.Name == "time" {
+			n := map[string]int64{"Nanosecond": 1, "Microsecond": 1e3, "Millisecond": 1e6, "Second": 1e9, "Minute": 60e9, "Hour": 3600e9}[x.Sel.Name]
+			if n != 0 {
+				return constant.MakeInt64(n), true
+			}
+		}
+	case *ast.CallExpr:
+		if s, ok := x.Fun.(*ast.SelectorExpr); ok {
+			if id, ok := s.X.(*ast.Ident); ok && id.Name == "time" && s.Sel.Name == "Duration" && len(x.Args) == 1 {
+				return evalConst(x.Args[0])
+			}
+		}
+	}
+	return nil, false
+}
+
+func retentionShape(e ast.Expr) (unit, multiply bool) {
+	ast.Inspect(e, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			if id, ok := x.X.(*ast.Ident); ok && id.Name == "time" {
+				unit = true
+			}
+		case *ast.BinaryExpr:
+			if x.Op == token.MUL {
+				multiply = true
+			}
+		}
+		return true
+	})
+	return
+}
+
+func retentionPeriodValue(v constant.Value, e ast.Expr) bool {
+	unit, multiply := retentionShape(e)
+	for _, row := range retention.Rows() {
+		ns := int64(row.Period)
+		hours := int64(row.Period / time.Hour)
+		days := hours / 24
+		if v.Kind() != constant.Int {
+			continue
+		}
+		if constant.Compare(v, token.EQL, constant.MakeInt64(ns)) || constant.Compare(v, token.EQL, constant.MakeInt64(hours)) && !unit || constant.Compare(v, token.EQL, constant.MakeInt64(days)) && (unit || multiply) {
+			return true
+		}
+	}
+	return false
+}
 
 func retentionViolations(path string, src []byte) ([]string, error) {
 	fset := token.NewFileSet()
@@ -21,21 +100,52 @@ func retentionViolations(path string, src []byte) ([]string, error) {
 	}
 	var out []string
 	ast.Inspect(file, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.BasicLit:
-			if x.Kind == token.INT && retentionLiterals[x.Value] {
-				out = append(out, fset.Position(x.Pos()).String()+": 保存期限的時數只在 platform/retention 的理由表")
-			}
-		case *ast.BinaryExpr:
-			l, lok := x.X.(*ast.BasicLit)
-			r, rok := x.Y.(*ast.BasicLit)
-			if x.Op == token.MUL && lok && rok && l.Value == "184" && r.Value == "24" {
-				out = append(out, fset.Position(x.Pos()).String()+": 184 天的保存期限只在 platform/retention 的理由表")
-			}
+		e, ok := n.(ast.Expr)
+		if !ok {
+			return true
+		}
+		v, ok := evalConst(e)
+		if !ok {
+			return true
+		}
+		if retentionPeriodValue(v, e) {
+			out = append(out, fset.Position(e.Pos()).String()+": 保存期限只在 platform/retention 的理由表")
+		}
+		switch e.(type) {
+		case *ast.BinaryExpr, *ast.ParenExpr, *ast.CallExpr, *ast.SelectorExpr:
+			return false
 		}
 		return true
 	})
 	return out, nil
+}
+
+func TestRetentionViolationsCatchesEquivalentExpressions(t *testing.T) {
+	tests := []struct {
+		name string
+		expr string
+		want bool
+	}{
+		{"days before hours", "const a = 184 * 24 * time.Hour", true},
+		{"hours before days", "const b = 24 * 184 * time.Hour", true},
+		{"parenthesized multiplication", "const c = (6 * 736) * time.Hour", true},
+		{"bare retention hours", "const d = 4416", true},
+		{"duration conversion", "const e = time.Duration(4416) * time.Hour", true},
+		{"unrelated small integer", "const f = 184", false},
+		{"ordinary duration", "const g = 10 * time.Minute", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := []byte("package x\nimport \"time\"\n" + tt.expr)
+			got, err := retentionViolations("x.go", src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (len(got) > 0) != tt.want {
+				t.Fatalf("violations = %v, want flagged %v", got, tt.want)
+			}
+		})
+	}
 }
 
 func TestNoRetentionPeriodOutsideTheReasonTable(t *testing.T) {

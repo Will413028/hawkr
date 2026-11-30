@@ -1,6 +1,15 @@
 {
  "mutants": [
   {
+   "id": "retention-constant-binary-folding-disabled",
+   "stack": "go",
+   "file": "backend/internal/arch/retention_test.go",
+   "old": "\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
+   "new": "\t\treturn nil, false\n\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
+   "test": "internal/arch ^TestRetentionViolationsCatchesEquivalentExpressions$",
+   "why": "停用 BinaryExpr 常數折疊，等價保存期限運算式應由回歸測試擋下。"
+  },
+  {
    "id": "retention-takes-earliest",
    "stack": "go-integration",
    "file": "backend/internal/platform/retention/retention.go",
