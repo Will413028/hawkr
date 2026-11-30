@@ -115,6 +115,24 @@ SELECT count(*) FROM moderation.reports WHERE case_id = sqlc.arg(case_id);
 -- name: LatestSnapshotContent :one
 SELECT content FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER BY captured_at DESC, id DESC LIMIT 1;
 
+-- name: LatestSnapshotID :one
+SELECT id FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER BY captured_at DESC, id DESC LIMIT 1;
+
+-- name: SnapshotContentsByIDs :many
+SELECT id, content FROM moderation.case_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
+
+-- name: SnapshotExcerptsByIDs :many
+SELECT s.id::uuid AS id,
+       left(coalesce(j->'social'->>'body', j->'chat'->>'body', j->'review_reply'->>'body'), sqlc.arg(excerpt_runes)::int)::text AS excerpt,
+       coalesce(jsonb_array_length(coalesce(j->'social'->'media_refs', j->'chat'->'media_refs')), 0)::int AS image_count,
+       coalesce(j->'social'->>'authored_at', j->'chat'->>'authored_at', j->'review_reply'->>'authored_at', '')::text AS authored_at,
+       coalesce((coalesce(j->'social'->>'store_id', j->'chat'->>'store_id', j->'review_reply'->>'store_id'))::bigint, 0)::bigint AS store_id,
+       coalesce(j->'social'->>'post_id', '')::text AS post_id,
+       coalesce(j->'social'->>'thread_id', '')::text AS thread_id
+FROM moderation.case_snapshots s, LATERAL (SELECT s.content::jsonb AS j) x
+WHERE s.id = ANY(sqlc.arg(ids)::uuid[]) AND (j ? 'social' OR j ? 'chat' OR j ? 'review_reply')
+ORDER BY s.id;
+
 -- name: ReportWithOutcome :one
 SELECT sqlc.embed(r), c.decision, c.decision_category, c.decision_action, c.closed_at
 FROM moderation.reports r
@@ -136,6 +154,7 @@ WHERE id = sqlc.arg(id) AND closed_at IS NOT NULL AND decision_action = 'HIDE' A
 SELECT s.id FROM moderation.case_snapshots s
 JOIN moderation.cases c ON c.id = s.case_id
 WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
+  AND s.id > sqlc.arg(after_id)::uuid
 ORDER BY s.id
 LIMIT sqlc.arg(max_rows)::int
 FOR UPDATE OF s SKIP LOCKED;

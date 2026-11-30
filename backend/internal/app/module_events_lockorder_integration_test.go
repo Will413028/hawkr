@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/crmconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
+	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -40,9 +41,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type lifecycleReviewOrders struct {
@@ -51,6 +54,16 @@ type lifecycleReviewOrders struct {
 	itemID    int64
 	productID uuid.UUID
 	created   time.Time
+}
+
+type lifecycleDeletionOrders struct{}
+
+func (lifecycleDeletionOrders) HasOpenOrders(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (lifecycleDeletionOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) {
+	return false, nil
 }
 
 func (o *lifecycleReviewOrders) OrderForReview(_ context.Context, orderNo string) (orderservice.ReviewOrder, error) {
@@ -69,8 +82,10 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: logger})
+	now := time.Now().UTC()
+	clock := func() time.Time { return now }
+	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	med := media.NewFake()
 	measureLookup := &sellerMeasureLookup{}
 	catalogModule := newCatalog(d, bus, med, buyers, measureLookup.hasActive)
@@ -82,7 +97,10 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellers := newSeller(d, bus, queue, accounts, med, noOrders{}, sellerProducts{catalog: catalogModule}, sealtest.MAC(t), payments, registry, logger)
+	sellers := seller.New(seller.Deps{
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, Orders: noOrders{},
+		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger,
+	})
 	measureLookup.bind(sellers)
 	owners.bind(sellers)
 	orders := &lifecycleReviewOrders{}
@@ -95,6 +113,9 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, med, logger)
+	deletion := accountdeletion.New(accountdeletion.Deps{
+		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Now: clock, NewID: uuid.NewV7, Logger: logger,
+	})
 	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage().Generator(), nil, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
@@ -122,10 +143,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	sellerAccount := lifecycleAccount(t, ctx, accounts, "seller-lock-order")
-	if _, err := sellers.Apply(ctx, seller.ApplyInput{
-		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: sellerAccount, StoreName: "鎖順序測試店",
-		ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路一號",
-	}); err != nil {
+	if _, err := sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, clock(), "鎖順序測試店"); err != nil {
 		t.Fatal(err)
 	}
 	store, err := sellers.CurrentStore(ctx, sellerAccount)
@@ -149,10 +167,11 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	if _, err := reviewModule.Submit(ctx, review.SubmitInput{BuyerID: buyerProfile.BuyerID, OrderNo: "LOCK-ORDER-REVIEW", OrderItemID: 1, Rating: 5, Content: "測試評價"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := imModule.Send(ctx, im.SendInput{
+	chatMessage, err := imModule.Send(ctx, im.SendInput{
 		Sender: im.Party{Kind: im.PartyBuyer, BuyerID: buyerProfile.BuyerID}, CounterpartID: store.StoreID,
 		Type: im.TypeText, Text: "鎖順序測試訊息", RequestID: uuid.NewV4(),
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := crmModule.RecordOrderCompleted(ctx, crm.OrderCompleted{
@@ -172,7 +191,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := moderationModule.SubmitReport(ctx, moderation.SubmitInput{
-		ReporterStoreID: store.StoreID, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: post.ID},
+		ReporterStoreID: store.StoreID, Target: moderation.Target{Kind: moderation.TargetChatMessage, ContentID: chatMessage.ID},
 		Category: policy.Spam, Description: "店家測試檢舉",
 	}); err != nil {
 		t.Fatal(err)
@@ -199,11 +218,10 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	snapshot := seller.ContentSnapshot{Body: post.Body, AuthoredAt: post.CreatedAt, Link: seller.ContentLink{PostID: post.ID}}
 	takedown, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容處置", Note: "測試",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: post.ID}, Snapshot: &snapshot}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: post.ID}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -223,25 +241,17 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	if _, err := couponModule.Claim(ctx, campaign.ID, buyerProfile.BuyerID); err != nil {
 		t.Fatal(err)
 	}
-	if err := buyers.BeginDeletion(ctx, buyerProfile.BuyerID); err != nil {
-		t.Fatal(err)
-	}
-	if err := buyers.CloseForDeletion(ctx, buyerProfile.BuyerID); err != nil {
+	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: buyerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := imageAIModule.ConsumeQuota(ctx, store.StoreID); err != nil {
 		t.Fatal(err)
 	}
-	if err := sellers.BeginDeletion(ctx, store.StoreID); err != nil {
+	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: sellerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sellers.CloseForDeletion(ctx, store.StoreID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.Pool().Exec(ctx, `UPDATE seller.store_closures SET closed_at = now() - interval '31 days' WHERE store_id = $1`, store.StoreID); err != nil {
-		t.Fatal(err)
-	}
+	now = now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := sellers.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}

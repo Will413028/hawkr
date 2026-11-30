@@ -548,14 +548,15 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, deps.Social, deps.WebOrigin, blocking, deps.Logger)
+	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review, deps.Moderation)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Images, deps.Payment, deps.Social, deps.Logger), opts...))
+	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(acting))...))
-	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentSnapshots: deps.Social, Links: deps.Social})
+	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentSnapshots: deps.Social, Links: contentSource})
 	if err != nil {
 		return nil, err
 	}

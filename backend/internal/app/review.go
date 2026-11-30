@@ -31,6 +31,7 @@ func subscribeReview(bus *events.Bus, m *review.Module, jc jobs.Enqueuer) {
 	events.SubscribeNamed(bus, "review.buyer_deleted", m.OnBuyerDeleted)
 	events.SubscribeNamed(bus, "review.measure_created", m.OnMeasureCreated)
 	events.SubscribeNamed(bus, "review.measure_revoked", m.OnMeasureRevoked)
+	events.SubscribeNamed(bus, "review.store_retired", m.OnStoreRetired)
 	subscribeReviewRelay(bus, jc)
 }
 

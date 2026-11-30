@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -46,9 +47,6 @@ func (k AuthorityOrderKind) MeasureCanNotify() bool {
 
 // 來函的期限、保存與長度（rb R5；範圍是起始值，設計 Q6）。
 const (
-	// AuthorityHold 是保存期限的預設長度：收文後 184 天（詐欺犯罪危害防制條例的六個月與草案的 180 日取較長者；任何連續六個曆月最長 184 天）。
-	// 與 AppealWindow、StoreRetention 同值但是另一個常數：理由不同，一個改了另一個不必跟著改。
-	AuthorityHold = 4416 * time.Hour
 	// AuthorityDueMin 與 AuthorityDueMax 是來函自訂期限的範圍（距離收文時間）。
 	AuthorityDueMin = time.Hour
 	AuthorityDueMax = 30 * 24 * time.Hour
@@ -237,12 +235,14 @@ func (o AuthorityOrder) HoldActive(now time.Time) bool {
 }
 
 // DefaultHoldUntil 是登記時的保存期限：收文後 AuthorityHold。
-func DefaultHoldUntil(receivedAt time.Time) time.Time { return receivedAt.Add(AuthorityHold) }
+func DefaultHoldUntil(receivedAt time.Time) time.Time {
+	return receivedAt.Add(retention.Period(retention.AuthorityOrder))
+}
 
 // HoldAfterProvision 是調取資料的來函完成時，依提供資料的時間算出的保存期限：目前的與「提供之後 AuthorityHold」較晚者（設計 Q5 (b)：收文與提供取較晚的，
 // 條文的「六個月」兩種讀法都合規）；第二個回傳值表示要延長（新的期限晚於目前的）。
 func HoldAfterProvision(current, provideTime time.Time) (time.Time, bool) {
-	candidate := provideTime.Add(AuthorityHold)
+	candidate := provideTime.Add(retention.Period(retention.AuthorityOrder))
 	if candidate.After(current) {
 		return candidate, true
 	}

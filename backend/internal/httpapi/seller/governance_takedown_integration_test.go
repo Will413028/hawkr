@@ -145,17 +145,17 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 		t.Fatal("討論區留言的旗標要同 transaction 變成不計入")
 	}
 	mid := created.Msg.GetMeasure().GetId()
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND snapshot_state = 'CAPTURED' AND snapshot_authored_at IS NOT NULL", mid); n != 3 {
-		t.Fatalf("三則內容都存快照：%d", n)
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source = 'MEASURE' AND source_id = $1", mid); n != 3 {
+		t.Fatalf("三則內容都由 social 在措施當下存快照：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND content_kind = 'POST' AND snapshot_body = '貼文' AND link_post_id = $2", mid, c.post); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1 AND content_kind = 'POST' AND content->>'body' = '貼文' AND content->>'post_id' = $2", mid, c.post.String()); n != 1 {
 		t.Fatal("貼文的本文與連結")
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND content_kind = 'COMMENT' AND snapshot_body = '留言' AND link_post_id = $2", mid, c.post); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1 AND content_kind = 'COMMENT' AND content->>'body' = '留言' AND content->>'post_id' = $2", mid, c.post.String()); n != 1 {
 		t.Fatal("留言連到所屬貼文")
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND content_kind = 'FORUM_ENTRY' AND snapshot_body = '討論' AND link_store_id = $2 AND link_thread_id = $3", mid, s.StoreID, c.entry); n != 1 {
-		t.Fatal("討論區留言連到店家加討論串")
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1 AND content_kind = 'FORUM_ENTRY' AND content->>'body' = '討論' AND store_id = $2", mid, s.StoreID); n != 1 {
+		t.Fatal("討論區留言屬於店家的討論串")
 	}
 	if got := created.Msg.GetMeasure().GetContentBodies(); len(got) != 3 {
 		t.Fatalf("後台回應帶三則全文：%v", got)
@@ -266,9 +266,5 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 }
 
 func takedownSnapshot(ref seller.ContentRef) seller.TakedownContent {
-	sn := &seller.ContentSnapshot{Body: "本文", AuthoredAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Link: seller.ContentLink{PostID: uuid.NewV7()}}
-	if ref.Kind == seller.ContentForumEntry {
-		sn.Link = seller.ContentLink{StoreID: 1, ThreadID: uuid.NewV7()}
-	}
-	return seller.TakedownContent{ContentRef: ref, Snapshot: sn}
+	return seller.TakedownContent{ContentRef: ref}
 }

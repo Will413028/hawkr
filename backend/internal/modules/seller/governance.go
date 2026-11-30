@@ -2,7 +2,6 @@ package seller
 
 import (
 	"context"
-	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -267,10 +266,6 @@ const (
 	MaterialBreachCure = model.MaterialBreachCure
 	// StoreRetireAfter 是一般關店之後的第一段清理（退場：公開內容、圖片、StoreRetired）：30 天。
 	StoreRetireAfter = model.StoreRetireAfter
-	// StoreRetention 是關店之後的第二段清理（註冊、身分與連線資料）：184 天（6 個月）。
-	StoreRetention = model.StoreRetention
-	// IdentityHashRetention 是防詐保存的身分 blind index 的保存期：來源 stint 關店後 5 年（收款開通 ADR D3）。
-	IdentityHashRetention = model.IdentityHashRetention
 	// InquiryDefaultDue 是詢問沒有指定期限時，建立後的期限（3 天）。
 	InquiryDefaultDue = model.InquiryDefaultDue
 	// InquiryMinDue 與 InquiryMaxDue 是建立詢問時可以指定的期限範圍（距離建立）。
@@ -328,8 +323,7 @@ func RevokeReasonValues() []RevokeReason { return model.RevokeReasonValues() }
 // ManualRevokeReasonValues 回傳管理員撤銷措施時可以選的原因（契約的 AdminRevokeReason）。
 func ManualRevokeReasonValues() []RevokeReason { return model.ManualRevokeReasonValues() }
 
-// ExcerptOf 組出對外摘要：prefix 是本文的前 ExcerptRunes 個字元，truncated 表示本文比它長（超過時加「…」）。
-func ExcerptOf(prefix string, truncated bool) string { return model.ExcerptOf(prefix, truncated) }
+func Excerpt(body string) string { return model.Excerpt(body) }
 
 // SnapshotStateValues 回傳全部內容快照狀態。
 func SnapshotStateValues() []SnapshotState { return model.SnapshotStateValues() }
@@ -547,17 +541,11 @@ type (
 	// ContentTakedown 是內容下架措施的對象。
 	ContentTakedown = model.ContentTakedown
 	// ContentRef 是內容下架措施的一個對象（種類加 social 的列 ID）。
-	ContentRef = model.ContentRef
-	// TakedownContent 是建立內容下架時的一個對象：內容參照加快照，或「已清除、沒有快照」的旗標。
+	ContentRef      = model.ContentRef
 	TakedownContent = model.TakedownContent
-	// ContentSnapshot 是處分依據的內容版本（本文全文、發文時間、圖片張數、連結目標）。
-	ContentSnapshot = model.ContentSnapshot
-	// MeasureContent 是已建立措施的一個內容對象：參照、快照狀態與（狀態是 SnapshotCaptured 時的）摘要與快照；清單讀取只有摘要，後台讀單筆措施才帶全文（FullBody）。
-	MeasureContent = model.MeasureContent
+	MeasureContent  = model.MeasureContent
 	// SnapshotState 是內容對象上快照的狀態。
 	SnapshotState = model.SnapshotState
-	// ContentLink 是快照內容的連結目標（貼文，或店家加討論串）。
-	ContentLink = model.ContentLink
 	// TerminationEffect 是建立終止合作之後措施何時生效（立即或排程）。
 	TerminationEffect = model.TerminationEffect
 	// LinkedAccount 是措施詳情上相同身分的其他帳號。
@@ -736,16 +724,6 @@ func (m *Module) CreateMeasureInTx(ctx context.Context, in CreateMeasureInput) (
 // ActiveTakedownOfContent 回傳內容目前生效中的內容下架措施 ID，沒有回 nil；在 ctx 的 transaction 內讀（沒有就用連線）。
 func (m *Module) ActiveTakedownOfContent(ctx context.Context, ref ContentRef) (*uuid.UUID, error) {
 	return m.measure.ActiveTakedownOfContent(ctx, ref)
-}
-
-// NewContentSnapshot 組出處分依據的內容快照（連結依種類選一組、圖片張數取 mediaCount），只組裝不驗證；後台建立與 moderation 兩個入口共用，格式由 ValidateContentSnapshot 與建立措施時的檢查把關。
-func NewContentSnapshot(kind ContentKind, body string, authoredAt time.Time, mediaCount int, storeID int64, postID, threadID uuid.UUID) ContentSnapshot {
-	return model.NewContentSnapshot(kind, body, authoredAt, mediaCount, storeID, postID, threadID)
-}
-
-// ValidateContentSnapshot 檢查一份快照的格式（發文時間、圖片張數、連結依種類）；建立措施時用同一條規則。
-func ValidateContentSnapshot(kind ContentKind, s ContentSnapshot) error {
-	return model.ValidateSnapshot(kind, s)
 }
 
 // ValidateContentRefs 檢查內容下架對象清單的形狀（1 到 MaxTakedownContents 筆、種類合法、ID 不為空、不重複），給入口在讀取內容快照之前先擋壞請求。

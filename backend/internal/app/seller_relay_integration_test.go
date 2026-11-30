@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -100,7 +101,7 @@ func TestStoreClosedIsNotRelayedAndStoreRetiredIsRelayedAtThePurge(t *testing.T)
 	if n, err := f.sellers.PurgePII(ctx); err != nil || n != 0 {
 		t.Fatalf("保留期內清理了 %d 家（err=%v）", n, err)
 	}
-	*f.now = f.now.Add(seller.StoreRetention + time.Second)
+	*f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.sellers.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("保留期滿清理了 %d 家（err=%v）", n, err)
 	}
@@ -123,7 +124,7 @@ func TestRelayJobRollsBackWithTheWrite(t *testing.T) {
 	if _, err := f.sellers.CloseCurrent(ctx, f.account); err != nil {
 		t.Fatal(err)
 	}
-	*f.now = f.now.Add(seller.StoreRetention + time.Second)
+	*f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	boom := errors.New("later step failed")
 	err := f.d.InTx(ctx, func(ctx context.Context) error {
 		if n, err := f.sellers.PurgePII(ctx); err != nil || n != 1 {

@@ -81,6 +81,8 @@ func TestCatalogBuyerQueriesMustCarryTheCanonicalPredicate(t *testing.T) {
 		{"標準條件在 AND 之後、AS 別名", visibleOnly, "SELECT p.id FROM catalog.products AS p WHERE p.id = sqlc.arg(id)::uuid AND " + visible("p") + " ORDER BY p.id;", false},
 		{"空白與換行不同仍算同一份", visibleOnly, "SELECT p.id FROM catalog.products p\nWHERE   " + fmtNewlines(visible("p")) + ";", false},
 		{"含 ARCHIVED 的版本給單筆頁", viewableOnly, "SELECT p.id FROM catalog.products p WHERE " + viewable("p") + ";", false},
+		{"條件只出現在 select 清單的子查詢裡", visibleOnly, "SELECT p.id, (SELECT 1 WHERE " + visible("p") + ") AS v FROM catalog.products p WHERE p.id = sqlc.arg(id)::uuid;", true},
+		{"條件只出現在 WHERE 子查詢的括號群裡", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.id = sqlc.arg(id)::uuid AND EXISTS (SELECT 1 WHERE " + visible("p") + ");", true},
 		{"完全沒有條件", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.id = sqlc.arg(id)::uuid;", true},
 		{"只有狀態與刪除", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL;", true},
 		{"版本錯：單筆頁用了 ACTIVE 版本", viewableOnly, "SELECT p.id FROM catalog.products p WHERE " + visible("p") + ";", true},

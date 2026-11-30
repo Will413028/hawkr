@@ -14,8 +14,6 @@ import (
 const (
 	// DailyReportLimit 是每位檢舉人每個台北日最多送出的檢舉數（只算新增的檢舉，重送已檢舉過的對象不算）。
 	DailyReportLimit = 20
-	// SnapshotRetention 是結案後保留內容快照的期間：184 天，與 seller 措施申覆期限（model.StoreRetention）一致，不短於它（DSA 第 20 條的內部申訴期至少六個月）。
-	SnapshotRetention = 184 * 24 * time.Hour
 	// MaxDescriptionRunes 是檢舉說明的上限。
 	MaxDescriptionRunes = 500
 	// MaxSourceReports 是一個內容下架的認定最多引用的來源檢舉數（seller.MaxSourceModerationReports）。

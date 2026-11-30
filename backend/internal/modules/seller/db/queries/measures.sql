@@ -90,17 +90,9 @@ WITH created AS (
 SELECT * FROM created;
 
 -- name: InsertMeasureContents :exec
-INSERT INTO seller.measure_contents (
-    measure_id, content_kind, content_id, snapshot_state, snapshot_body, snapshot_authored_at, snapshot_image_count,
-    link_post_id, link_store_id, link_thread_id
-)
-SELECT sqlc.arg(measure_id)::uuid, (sqlc.arg(kinds)::text[])[i], (sqlc.arg(ids)::uuid[])[i], (sqlc.arg(states)::text[])[i],
-       CASE WHEN (sqlc.arg(states)::text[])[i] = 'OWNER_HELD' THEN NULL ELSE (sqlc.arg(bodies)::text[])[i] END,
-       CASE WHEN (sqlc.arg(states)::text[])[i] = 'OWNER_HELD' THEN NULL ELSE (sqlc.arg(authored_ats)::timestamptz[])[i] END,
-       CASE WHEN (sqlc.arg(states)::text[])[i] = 'OWNER_HELD' THEN NULL ELSE (sqlc.arg(image_counts)::int[])[i] END,
-       NULLIF((sqlc.arg(link_post_ids)::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid),
-       NULLIF((sqlc.arg(link_store_ids)::bigint[])[i], 0::bigint),
-       NULLIF((sqlc.arg(link_thread_ids)::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
+INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, case_snapshot_id)
+SELECT sqlc.arg(measure_id)::uuid, (sqlc.arg(kinds)::text[])[i], (sqlc.arg(ids)::uuid[])[i],
+       NULLIF((sqlc.arg(case_snapshot_ids)::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
 FROM generate_series(1, cardinality(sqlc.arg(ids)::uuid[])) AS i;
 
 -- name: ActiveTakedownOfContent :one
@@ -118,10 +110,7 @@ SELECT EXISTS (
 );
 
 -- name: MeasureContents :many
-SELECT measure_id, content_kind, content_id, snapshot_state,
-       COALESCE(left(snapshot_body, sqlc.arg(excerpt_runes)::int), '')::text AS snapshot_excerpt,
-       COALESCE(char_length(snapshot_body) > sqlc.arg(excerpt_runes)::int, false)::boolean AS snapshot_truncated,
-       snapshot_authored_at, snapshot_image_count, link_post_id, link_store_id, link_thread_id
+SELECT measure_id, content_kind, content_id, case_snapshot_id
 FROM seller.measure_contents
 WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[])
 ORDER BY measure_id, content_kind COLLATE "C", content_id;
@@ -131,11 +120,6 @@ SELECT content_kind, content_id
 FROM seller.measure_contents
 WHERE measure_id = sqlc.arg(measure_id)
 ORDER BY content_kind COLLATE "C", content_id;
-
--- name: MeasureContentBodies :many
-SELECT measure_id, content_kind, content_id, snapshot_body::text AS body
-FROM seller.measure_contents
-WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[]) AND snapshot_state = 'CAPTURED';
 
 -- name: LinkedMeasureExists :one
 SELECT EXISTS (
@@ -517,26 +501,10 @@ WHERE r.request_id = ANY(sqlc.arg(ids)::uuid[]);
 SELECT r.measure_id::uuid AS measure_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
 FROM seller.review_measure_review(sqlc.arg(at)::timestamptz) r
 WHERE r.measure_id = ANY(sqlc.arg(ids)::uuid[]);
-
--- name: ClearExpiredContentSnapshots :execrows
-WITH due AS (
-    SELECT c.measure_id, c.content_kind, c.content_id
-    FROM seller.measure_contents c
-    JOIN seller.measures m ON m.id = c.measure_id
-    WHERE c.snapshot_state = 'CAPTURED' AND c.measure_status = 'REVOKED' AND m.revoked_at <= sqlc.arg(cutoff)::timestamptz
-    ORDER BY c.measure_id, c.content_kind, c.content_id
-    LIMIT sqlc.arg(max_rows)::int
-    FOR UPDATE OF c SKIP LOCKED
-)
-UPDATE seller.measure_contents c
-SET snapshot_state = 'CLEARED', snapshot_body = NULL, snapshot_authored_at = NULL, snapshot_image_count = NULL,
-    link_post_id = NULL, link_store_id = NULL, link_thread_id = NULL
-FROM due
-WHERE c.measure_id = due.measure_id AND c.content_kind = due.content_kind AND c.content_id = due.content_id;
-
--- name: ClearContentSnapshotsOfStores :execrows
-UPDATE seller.measure_contents c
-SET snapshot_state = 'CLEARED', snapshot_body = NULL, snapshot_authored_at = NULL, snapshot_image_count = NULL,
-    link_post_id = NULL, link_store_id = NULL, link_thread_id = NULL
-FROM seller.measures m
-WHERE m.id = c.measure_id AND m.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND c.snapshot_state = 'CAPTURED';
+-- name: CaseSnapshotRetention :many
+SELECT c.case_snapshot_id, m.status, m.revoked_at, s.retired_at
+FROM seller.measure_contents c
+JOIN seller.measures m ON m.id = c.measure_id
+JOIN seller.stores s ON s.store_id = m.store_id
+WHERE c.case_snapshot_id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY c.case_snapshot_id, m.id;

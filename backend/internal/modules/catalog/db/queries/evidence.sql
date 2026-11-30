@@ -35,3 +35,9 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteEvidenceSnapshot :exec
 DELETE FROM catalog.evidence_snapshots WHERE id = sqlc.arg(id);
+-- name: LockHeldEvidenceSnapshotsOfStore :many
+SELECT id, content, retain_until
+FROM catalog.evidence_snapshots
+WHERE store_id = sqlc.arg(store_id) AND retain_until IS NULL
+ORDER BY id
+FOR UPDATE;

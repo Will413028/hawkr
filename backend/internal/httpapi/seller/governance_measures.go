@@ -3,7 +3,9 @@ package seller
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -14,6 +16,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -134,11 +137,6 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	}
 	for _, c := range m.Contents {
 		out.Contents = append(out.Contents, toContentRef(c))
-		if c.FullBody {
-			out.ContentBodies = append(out.ContentBodies, &adminpb.MeasureContentBody{
-				Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String(), Body: c.Snapshot.Body, ImageCount: c.Snapshot.ImageCount,
-			})
-		}
 	}
 	for _, r := range m.Revisions {
 		out.Revisions = append(out.Revisions, toRevision(r))
@@ -386,8 +384,7 @@ func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs [
 		if !sn.Exists || sn.StoreID != storeID || sn.Author.Kind != social.ActorStore || sn.Author.ID != storeID {
 			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths)
 		}
-		snap := model.NewContentSnapshot(c.Kind, sn.Body, sn.AuthoredAt, len(sn.MediaRefs), sn.StoreID, sn.PostID, sn.ThreadID)
-		out = append(out, model.TakedownContent{ContentRef: c, Snapshot: &snap})
+		out = append(out, model.TakedownContent{ContentRef: c})
 	}
 	return out, nil
 }
@@ -419,13 +416,24 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 }
 
 func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
-	var bad *catalog.EvidenceImageUnavailableError
-	if !errors.As(err, &bad) {
+	var id uuid.UUID
+	message := ""
+	var kinds []model.ContentKind
+	var productErr *catalog.EvidenceImageUnavailableError
+	var socialErr *social.EvidenceImageUnavailableError
+	var imErr *im.EvidenceImageUnavailableError
+	switch {
+	case errors.As(err, &productErr):
+		id, message, kinds = productErr.ContentID, catalog.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Product)}
+	case errors.As(err, &socialErr):
+		id, message, kinds = socialErr.ContentID, social.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Post), model.ContentKind(contentkind.Comment), model.ContentKind(contentkind.ForumEntry)}
+	case errors.As(err, &imErr):
+		id, message, kinds = imErr.ContentID, im.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.ChatMessage)}
+	default:
 		return err, false
 	}
 	for i, c := range contents {
-		if c.Kind == model.ContentProduct && c.ID == bad.ContentID {
-			message := catalog.EvidenceImageUnavailableText(ctx)
+		if c.ID == id && slices.Contains(kinds, c.Kind) {
 			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
 		}
 	}

@@ -371,9 +371,9 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if err != nil {
 		return fmt.Errorf("moderation：計算案件的檢舉數：%w", err)
 	}
-	sn, err := measureSnapshot(c.Target.Kind, storeID, frozen)
+	snapshotID, err := q.LatestSnapshotID(ctx, c.ID)
 	if err != nil {
-		return err
+		return fmt.Errorf("moderation：讀取案件 %s 的快照 ID：%w", c.ID, err)
 	}
 	created, err := s.d.Seller.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 		AdminID:           in.Actor.AdminID,
@@ -384,34 +384,13 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{
 			Category: in.Category, Severity: seller.Severity(in.Severity), SourceModerationReportIDs: ids,
 		}},
-		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref, Snapshot: &sn}}},
+		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref, CaseSnapshotID: &snapshotID}}},
 	})
 	if err != nil {
 		return err
 	}
 	res.storeID, res.measureID = storeID, &created.Measure.ID
 	return nil
-}
-
-func measureSnapshot(kind model.TargetKind, storeID int64, f snapshot.Content) (seller.ContentSnapshot, error) {
-	k := seller.ContentKind(kind)
-	var sn seller.ContentSnapshot
-	switch {
-	case f.Social != nil:
-		post, _ := uuid.Parse(f.Social.PostID)
-		thread, _ := uuid.Parse(f.Social.ThreadID)
-		sn = seller.NewContentSnapshot(k, f.Social.Body, f.Social.AuthoredAt, len(f.Social.MediaRefs), storeID, post, thread)
-	case f.Chat != nil:
-		sn = seller.NewContentSnapshot(k, f.Chat.Body, f.Chat.AuthoredAt, len(f.Chat.MediaRefs), storeID, uuid.UUID{}, uuid.UUID{})
-	case f.ReviewReply != nil:
-		sn = seller.NewContentSnapshot(k, f.ReviewReply.Body, f.ReviewReply.AuthoredAt, 0, storeID, uuid.UUID{}, uuid.UUID{})
-	default:
-		return seller.ContentSnapshot{}, apperr.FailedPrecondition("%s", text.DecideTakedownSnapshotMissing())
-	}
-	if err := seller.ValidateContentSnapshot(k, sn); err != nil {
-		return seller.ContentSnapshot{}, apperr.FailedPrecondition("%s", text.DecideTakedownSnapshotMissing())
-	}
-	return sn, nil
 }
 
 // ValidateReverse 檢查撤銷輸入的形狀並正規化原因（去頭尾空白）；不查資料庫。

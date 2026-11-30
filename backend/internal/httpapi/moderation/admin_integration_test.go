@@ -446,3 +446,11 @@ func (ownerMedia) Confirm(_ context.Context, _ media.Uploader, token string, _ m
 }
 
 func (ownerMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
+
+func (ownerMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
+	return uuid.NewV7(), nil
+}
+
+func (ownerMedia) Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.Time) error { return nil }
+
+func (ownerMedia) ReleaseHold(context.Context, string, uuid.UUID) error { return nil }

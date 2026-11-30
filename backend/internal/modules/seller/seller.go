@@ -37,8 +37,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-const ContentSnapshotRetention = model.ContentSnapshotRetention
-
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
@@ -675,6 +673,10 @@ func (m *Module) ReannounceExposures(ctx context.Context) (int, error) {
 	return m.profile.ReannounceExposures(ctx)
 }
 
+func (m *Module) CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*time.Time, error) {
+	return m.measure.CaseSnapshotHoldUntil(ctx, ids)
+}
+
 // PurgePII 跑關店之後的兩段清理（ADR 2026-11-13-seller-platform-review-and-identity-matching「關店與個資保留」）：第一段（退場）在一般關店 30 天
 // （StoreRetireAfter；終止合作關店不早於申覆期限）後清公開內容、釋放 logo 與封面並發 StoreRetired；第二段在關店 184 天（StoreRetention）後清註冊、身分與連線資料
 // （店家聯絡、KYC、同意紀錄的來源）。申覆的 legal hold 與主管機關來函的保存擋兩段。分批處理到沒有候選為止，回傳第二段清理了個資的店家數（退場看 retired_at）；
@@ -693,11 +695,6 @@ func (m *Module) ExpireMeasure(ctx context.Context, measureID uuid.UUID, endsAt 
 // seller.measure_close_ended_requests job 的內容，給 worker 與測試呼叫。
 func (m *Module) CloseEndedMeasureRequests(ctx context.Context) (int, error) {
 	return m.measure.CloseEndedRequests(ctx)
-}
-
-// PurgeContentSnapshots 清空撤銷滿 ContentSnapshotRetention（184 天）的內容下架措施留著的內容快照，回傳清空的列數；未撤銷的措施不清。它是 seller.purge_content_snapshots job 的內容，給 worker 與測試呼叫；冪等。
-func (m *Module) PurgeContentSnapshots(ctx context.Context) (int64, error) {
-	return m.measure.PurgeContentSnapshots(ctx)
 }
 
 // ReconcileSuspensions 修補停權期間與措施不一致的帳號（只掃描有進行中期間或有未撤銷停權措施的帳號），回傳掃描的帳號數；

@@ -105,7 +105,7 @@
    "file": "backend/internal/platform/contentkind/contentkind.go",
    "old": "return []Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply, Product}",
    "new": "return []Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply}",
-   "test": "internal/modules/seller ^TestCreateMeasureStoresProductContentAsOwnerHeld$",
+   "test": "internal/modules/seller ^TestMeasureContentsHoldsOnlyTargets$",
    "why": "contentkind.Values 拿掉 Product：Valid 不再承認 PRODUCT，CreateMeasure 拒絕商品對象，OWNER_HELD 儲存測試要紅。"
   },
   {
@@ -143,15 +143,6 @@
    "new": "found && !snap.Deleted",
    "test": "internal/legacy/catalogserver ^TestNotPurchasableSkuIsReportedAsInsufficientWithZeroAvailable$",
    "why": "不可購買的 SKU 明細回報現有庫存而不是 0：available 的斷言要紅。"
-  },
-  {
-   "id": "owner-held-check-dropped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/db/migrations/20261128034522_seller_content_kind_product_owner_held.sql",
-   "old": ", ADD CONSTRAINT \"measure_contents_product_owner_held_check\" CHECK ((content_kind = 'PRODUCT'::text) = (snapshot_state = 'OWNER_HELD'::text));",
-   "new": ";",
-   "test": "internal/modules/seller ^TestMeasureContentsRejectsAProductThatIsNotOwnerHeldAndOwnerHeldOnAnythingElse$",
-   "why": "measure_contents 不再約束 PRODUCT 與 OWNER_HELD 互為充要：商品列改成 CLEARED、貼文列改成 OWNER_HELD 都寫得進去，測試要紅。"
   },
   {
    "id": "arch-lint-accepts-or-bypass",

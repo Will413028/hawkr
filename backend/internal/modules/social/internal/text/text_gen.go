@@ -79,6 +79,15 @@ func CommentBodyTooLong(l uitext.Locale, a CommentBodyTooLongArgs) uitext.Messag
 	return uitext.Message{Text: "留言不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
+// EvidenceImageUnavailable 是模組句子 evidence.image_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This content image is unavailable for takedown evidence. Check that the image is still available.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "內容圖片目前無法作為下架證據，請確認圖片仍可使用", Locale: uitext.ZhTW}
+}
+
 // ForumDeleteAuthorOrStoreOnly 是模組句子 forum.delete_author_or_store_only；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ForumDeleteAuthorOrStoreOnly(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只有作者或該店能刪除討論區留言", Locale: uitext.ZhTW}

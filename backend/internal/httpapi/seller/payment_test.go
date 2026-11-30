@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"uuid"
+
+	"connectrpc.com/connect"
 
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func (f *fixture) allReports(t *testing.T, in ReportListInput) []AdminReport {
@@ -678,7 +679,7 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 			c, _ := f.newCase(t, s.StoreID, policy.FoodSafety, SeverityLow, 1)
 			_, err := f.module.CloseCurrent(context.Background(), a)
 			must(t, err)
-			f.now = f.now.Add(StoreRetention + time.Second)
+			f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 			_, err = f.module.PurgePII(context.Background())
 			must(t, err)
 			return built{c.ID, s.StoreID, a}

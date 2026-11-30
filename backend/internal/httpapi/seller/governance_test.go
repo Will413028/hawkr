@@ -30,10 +30,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -1099,10 +1101,8 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	c := m.create
 	if c.Kind != model.MeasureContentTakedown || c.Takedown == nil || c.Termination != nil || c.Risk != nil || c.EndsAt != nil ||
 		!reflect.DeepEqual(c.Takedown.Contents, []model.TakedownContent{
-			{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}, Snapshot: &model.ContentSnapshot{
-				Body: "本文 " + post.String(), AuthoredAt: snapshotAuthoredAt, ImageCount: 1, Link: model.ContentLink{PostID: post}}},
-			{ContentRef: model.ContentRef{Kind: model.ContentForumEntry, ID: forum}, Snapshot: &model.ContentSnapshot{
-				Body: "本文 " + forum.String(), AuthoredAt: snapshotAuthoredAt, ImageCount: 1, Link: model.ContentLink{StoreID: 12, ThreadID: forum}}},
+			{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}},
+			{ContentRef: model.ContentRef{Kind: model.ContentForumEntry, ID: forum}},
 		}) ||
 		c.Violation == nil || c.Violation.Finding == nil || c.Violation.Finding.Category != policy.Spam {
 		t.Fatalf("create=%+v takedown=%+v", c, c.Takedown)
@@ -1213,6 +1213,26 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 	t.Fatal("missing BadRequest field violation")
 }
 
+func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
+	bad := uuid.NewV7()
+	contents := []model.TakedownContent{{ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.ChatMessage), ID: bad}}, {ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.Post), ID: bad}}}
+	for name, tc := range map[string]struct {
+		cause error
+		index string
+	}{
+		"social": {&social.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[1]"},
+		"im":     {&im.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[0]"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, handled := evidenceImageUnavailableError(context.Background(), tc.cause, contents)
+			var invalid *apperr.Error
+			if !handled || !errors.As(got, &invalid) || invalid.Kind() != apperr.KindInvalidInput || len(invalid.FieldViolations()) != 1 || invalid.FieldViolations()[0].Field != tc.index {
+				t.Fatalf("mapped error = %v, handled = %v", got, handled)
+			}
+		})
+	}
+}
+
 // 標為已檢視：帶措施 id、帳號 id 與管理員 id 照轉；id 格式不對不呼叫模組；模組回 NotFound 原樣回傳。
 func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	measure := uuid.NewV7()
@@ -1293,8 +1313,8 @@ func TestTakedownContentsCapturesSnapshotAndRejectsMissingOrForeign(t *testing.T
 			t.Errorf("%s：err=%v", name, err)
 			continue
 		}
-		if tc.ok && got[0].Snapshot == nil {
-			t.Errorf("%s：%+v", name, got[0])
+		if tc.ok && (len(got) != 1 || got[0].ContentRef != ref[0]) {
+			t.Errorf("%s：%+v", name, got)
 		}
 	}
 }
@@ -1334,38 +1354,4 @@ type fixedSnapshot struct{ snap social.ContentSnapshot }
 
 func (f fixedSnapshot) ContentSnapshot(context.Context, social.Target) (social.ContentSnapshot, error) {
 	return f.snap, nil
-}
-
-// 後台的措施回應帶快照全文（賣家只有摘要）：content_bodies 只含有快照的對象，且只在載入了全文（讀單筆）時輸出；清單讀取（FullBody 為假）不輸出。
-func TestAdminMeasureListReadOmitsTheFullBodies(t *testing.T) {
-	post := uuid.NewV7()
-	m := riskMeasureFixture()
-	m.Contents = []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}, State: model.SnapshotCaptured, Excerpt: "摘要",
-		Snapshot: &model.ContentSnapshot{AuthoredAt: snapshotAuthoredAt, Link: model.ContentLink{PostID: post}}}}
-	out := toAdminMeasure(m)
-	if len(out.GetContentBodies()) != 0 || out.GetContents()[0].GetExcerpt() != "摘要" {
-		t.Fatalf("清單不輸出全文：bodies=%v contents=%v", out.GetContentBodies(), out.GetContents())
-	}
-}
-
-// 後台的措施回應帶快照全文（見上）。
-func TestAdminMeasureCarriesTheFullSnapshotBody(t *testing.T) {
-	post := uuid.NewV7()
-	body := strings.Repeat("字", model.ExcerptRunes+30)
-	m := riskMeasureFixture()
-	m.Contents = []model.MeasureContent{
-		{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}, State: model.SnapshotCaptured, FullBody: true,
-			Excerpt: strings.Repeat("字", model.ExcerptRunes) + "…", Snapshot: &model.ContentSnapshot{Body: body, AuthoredAt: snapshotAuthoredAt, ImageCount: 2, Link: model.ContentLink{PostID: post}}},
-		{ContentRef: model.ContentRef{Kind: model.ContentComment, ID: uuid.NewV7()}, State: model.SnapshotCleared},
-	}
-	out := toAdminMeasure(m)
-	if len(out.GetContents()) != 2 || len(out.GetContentBodies()) != 1 {
-		t.Fatalf("contents=%d bodies=%d", len(out.GetContents()), len(out.GetContentBodies()))
-	}
-	if b := out.GetContentBodies()[0]; b.GetId() != post.String() || b.GetBody() != body || b.GetImageCount() != 2 || b.GetKind() != pb.ContentKind_CONTENT_KIND_POST {
-		t.Errorf("body=%v", b)
-	}
-	if ex := out.GetContents()[0].GetExcerpt(); ex != strings.Repeat("字", model.ExcerptRunes)+"…" {
-		t.Errorf("摘要仍是截斷的：%q", ex)
-	}
 }

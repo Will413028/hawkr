@@ -8,18 +8,21 @@ import (
 	"embed"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rating"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/write"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -87,6 +90,11 @@ type (
 	Hide           = model.Hide
 	// TakedownContentError 是內容下架的對象不成立；OnMeasureCreated 回這個錯誤讓措施回滾。
 	TakedownContentError = write.TakedownContentError
+	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
+	EvidenceContent      = evidence.Content
+	EvidenceRef          = evidence.Ref
+	EvidenceFreezeInput  = evidence.FreezeInput
 	ProductStats         = model.ProductStats
 	StoreStats           = model.StoreStats
 	StoreRating          = model.StoreRating
@@ -99,6 +107,8 @@ type (
 )
 
 const (
+	EvidenceSourceMeasure    = evidence.SourceMeasure
+	EvidenceSourceReport     = evidence.SourceReport
 	MaxContentRunes          = model.MaxContentRunes
 	MaxImages                = model.MaxImages
 	MaxPageSize              = model.MaxPageSize
@@ -119,10 +129,11 @@ func ReasonOf(err error) Reason { return model.ReasonOf(err) }
 
 // Module 是 review 模組。
 type Module struct {
-	write  *write.Service
-	read   *read.Service
-	purge  *purge.Service
-	rating *rating.Service
+	write    *write.Service
+	read     *read.Service
+	purge    *purge.Service
+	rating   *rating.Service
+	evidence *evidence.Service
 }
 
 // New 建立模組。
@@ -137,6 +148,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{
+		evidence: evidence.New(d.DB, d.Now, d.NewID),
 		write: write.New(write.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
@@ -229,6 +241,10 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
 }
 
+func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	return m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt)
+}
+
 // PurgeAuthor 刪除買家的評價（分批，冪等）。它是 review.purge_author job 的內容，給 worker 與測試呼叫。
 func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
 	return m.purge.Purge(ctx, buyerID)
@@ -248,12 +264,13 @@ func (m *Module) ReviewStore(ctx context.Context, id uuid.UUID) (ReviewStore, er
 // AddWorkers 登記 River worker（刪帳清除與其保底掃描、評分投影與其全量對帳）。由 internal/app 接上。
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)
+	evidence.AddWorkers(workers, m.evidence)
 	rating.AddWorkers(workers, m.rating)
 }
 
 // PeriodicJobs 回傳週期排程：刪帳清除的保底掃描、評分投影的處理輪與全量對帳。
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return append(purge.PeriodicJobs(), rating.PeriodicJobs()...)
+	return slices.Concat(purge.PeriodicJobs(), rating.PeriodicJobs(), evidence.PeriodicJobs())
 }
 
 // RunRatingProjection 處理一輪到期的評分待重算列（週期 job 的內容；測試與維運也可直接呼叫）：每個商品鎖 catalog 商品列、重算、寫回絕對值並清快取。
@@ -266,10 +283,54 @@ func (m *Module) ReconcileRatings(ctx context.Context) (int, error) { return m.r
 // 鎖住列並核對歸屬，不存複本（讀取述詞 join seller.pub_content_takedowns()，A6-D21）；對象不是措施的店家的評價回覆時回 *TakedownContentError 讓措施回滾。
 // 鎖的順序 seller → review（moderation 的 Decide 先建立措施、後寫案件列）。
 func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	return m.write.TakedownCreated(ctx, e)
+	if err := m.write.TakedownCreated(ctx, e); err != nil {
+		return err
+	}
+	var refs []evidence.Ref
+	for _, c := range e.Contents {
+		if c.Kind != contentkind.ReviewReply {
+			continue
+		}
+		if _, referenced := e.CaseSnapshots[c]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 }
+
+func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	return m.evidence.Freeze(ctx, in)
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, source, sourceIDs)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
 // OnMeasureRevoked 是 seller 撤銷措施時同 transaction 的訂閱者：鎖住列，內容立即回到可見（另一個生效中的措施仍下架它時，讀取述詞照樣遮住）。
 func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	return m.write.TakedownRevoked(ctx, e)
+	if err := m.write.TakedownRevoked(ctx, e); err != nil {
+		return err
+	}
+	if !hasReviewTakedownContent(e.Contents) {
+		return nil
+	}
+	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
+}
+
+func hasReviewTakedownContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == contentkind.ReviewReply {
+			return true
+		}
+	}
+	return false
 }

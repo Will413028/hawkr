@@ -54,7 +54,8 @@ func TestSubmitRejectsOrderItemWithoutProductWithItsOwnReasonAndSentence(t *test
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || review.ReasonOf(err) != review.ReasonItemHasNoProduct {
 		t.Fatalf("沒有商品的訂單項目要有獨立原因：%v", err)
 	}
-	if err.Error() != "訂單項目沒有商品，無法評價" {
+	var appErr *apperr.Error
+	if !errors.As(err, &appErr) || appErr.Message != "訂單項目沒有商品，無法評價" {
 		t.Fatalf("沒有商品的訂單項目要有獨立句子：%v", err)
 	}
 }

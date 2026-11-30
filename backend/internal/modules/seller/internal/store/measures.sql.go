@@ -786,50 +786,45 @@ func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]SellerG
 	return items, nil
 }
 
-const clearContentSnapshotsOfStores = `-- name: ClearContentSnapshotsOfStores :execrows
-UPDATE seller.measure_contents c
-SET snapshot_state = 'CLEARED', snapshot_body = NULL, snapshot_authored_at = NULL, snapshot_image_count = NULL,
-    link_post_id = NULL, link_store_id = NULL, link_thread_id = NULL
-FROM seller.measures m
-WHERE m.id = c.measure_id AND m.store_id = ANY($1::bigint[]) AND c.snapshot_state = 'CAPTURED'
+const caseSnapshotRetention = `-- name: CaseSnapshotRetention :many
+SELECT c.case_snapshot_id, m.status, m.revoked_at, s.retired_at
+FROM seller.measure_contents c
+JOIN seller.measures m ON m.id = c.measure_id
+JOIN seller.stores s ON s.store_id = m.store_id
+WHERE c.case_snapshot_id = ANY($1::uuid[])
+ORDER BY c.case_snapshot_id, m.id
 `
 
-func (q *Queries) ClearContentSnapshotsOfStores(ctx context.Context, storeIds []int64) (int64, error) {
-	result, err := q.db.Exec(ctx, clearContentSnapshotsOfStores, storeIds)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type CaseSnapshotRetentionRow struct {
+	CaseSnapshotID *uuid.UUID
+	Status         string
+	RevokedAt      *time.Time
+	RetiredAt      *time.Time
 }
 
-const clearExpiredContentSnapshots = `-- name: ClearExpiredContentSnapshots :execrows
-WITH due AS (
-    SELECT c.measure_id, c.content_kind, c.content_id
-    FROM seller.measure_contents c
-    JOIN seller.measures m ON m.id = c.measure_id
-    WHERE c.snapshot_state = 'CAPTURED' AND c.measure_status = 'REVOKED' AND m.revoked_at <= $1::timestamptz
-    ORDER BY c.measure_id, c.content_kind, c.content_id
-    LIMIT $2::int
-    FOR UPDATE OF c SKIP LOCKED
-)
-UPDATE seller.measure_contents c
-SET snapshot_state = 'CLEARED', snapshot_body = NULL, snapshot_authored_at = NULL, snapshot_image_count = NULL,
-    link_post_id = NULL, link_store_id = NULL, link_thread_id = NULL
-FROM due
-WHERE c.measure_id = due.measure_id AND c.content_kind = due.content_kind AND c.content_id = due.content_id
-`
-
-type ClearExpiredContentSnapshotsParams struct {
-	Cutoff  time.Time
-	MaxRows int32
-}
-
-func (q *Queries) ClearExpiredContentSnapshots(ctx context.Context, arg ClearExpiredContentSnapshotsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, clearExpiredContentSnapshots, arg.Cutoff, arg.MaxRows)
+func (q *Queries) CaseSnapshotRetention(ctx context.Context, ids []uuid.UUID) ([]CaseSnapshotRetentionRow, error) {
+	rows, err := q.db.Query(ctx, caseSnapshotRetention, ids)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []CaseSnapshotRetentionRow{}
+	for rows.Next() {
+		var i CaseSnapshotRetentionRow
+		if err := rows.Scan(
+			&i.CaseSnapshotID,
+			&i.Status,
+			&i.RevokedAt,
+			&i.RetiredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const closeEndedRemediations = `-- name: CloseEndedRemediations :many
@@ -1214,31 +1209,17 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 }
 
 const insertMeasureContents = `-- name: InsertMeasureContents :exec
-INSERT INTO seller.measure_contents (
-    measure_id, content_kind, content_id, snapshot_state, snapshot_body, snapshot_authored_at, snapshot_image_count,
-    link_post_id, link_store_id, link_thread_id
-)
-SELECT $1::uuid, ($2::text[])[i], ($3::uuid[])[i], ($4::text[])[i],
-       CASE WHEN ($4::text[])[i] = 'OWNER_HELD' THEN NULL ELSE ($5::text[])[i] END,
-       CASE WHEN ($4::text[])[i] = 'OWNER_HELD' THEN NULL ELSE ($6::timestamptz[])[i] END,
-       CASE WHEN ($4::text[])[i] = 'OWNER_HELD' THEN NULL ELSE ($7::int[])[i] END,
-       NULLIF(($8::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid),
-       NULLIF(($9::bigint[])[i], 0::bigint),
-       NULLIF(($10::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
+INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, case_snapshot_id)
+SELECT $1::uuid, ($2::text[])[i], ($3::uuid[])[i],
+       NULLIF(($4::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
 FROM generate_series(1, cardinality($3::uuid[])) AS i
 `
 
 type InsertMeasureContentsParams struct {
-	MeasureID     uuid.UUID
-	Kinds         []string
-	Ids           []uuid.UUID
-	States        []string
-	Bodies        []string
-	AuthoredAts   []time.Time
-	ImageCounts   []int32
-	LinkPostIds   []uuid.UUID
-	LinkStoreIds  []int64
-	LinkThreadIds []uuid.UUID
+	MeasureID       uuid.UUID
+	Kinds           []string
+	Ids             []uuid.UUID
+	CaseSnapshotIds []uuid.UUID
 }
 
 func (q *Queries) InsertMeasureContents(ctx context.Context, arg InsertMeasureContentsParams) error {
@@ -1246,13 +1227,7 @@ func (q *Queries) InsertMeasureContents(ctx context.Context, arg InsertMeasureCo
 		arg.MeasureID,
 		arg.Kinds,
 		arg.Ids,
-		arg.States,
-		arg.Bodies,
-		arg.AuthoredAts,
-		arg.ImageCounts,
-		arg.LinkPostIds,
-		arg.LinkStoreIds,
-		arg.LinkThreadIds,
+		arg.CaseSnapshotIds,
 	)
 	return err
 }
@@ -1652,44 +1627,6 @@ func (q *Queries) MeasureByRequest(ctx context.Context, arg MeasureByRequestPara
 	return i, err
 }
 
-const measureContentBodies = `-- name: MeasureContentBodies :many
-SELECT measure_id, content_kind, content_id, snapshot_body::text AS body
-FROM seller.measure_contents
-WHERE measure_id = ANY($1::uuid[]) AND snapshot_state = 'CAPTURED'
-`
-
-type MeasureContentBodiesRow struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-	Body        string
-}
-
-func (q *Queries) MeasureContentBodies(ctx context.Context, measureIds []uuid.UUID) ([]MeasureContentBodiesRow, error) {
-	rows, err := q.db.Query(ctx, measureContentBodies, measureIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []MeasureContentBodiesRow{}
-	for rows.Next() {
-		var i MeasureContentBodiesRow
-		if err := rows.Scan(
-			&i.MeasureID,
-			&i.ContentKind,
-			&i.ContentID,
-			&i.Body,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const measureContentRefs = `-- name: MeasureContentRefs :many
 SELECT content_kind, content_id
 FROM seller.measure_contents
@@ -1723,36 +1660,21 @@ func (q *Queries) MeasureContentRefs(ctx context.Context, measureID uuid.UUID) (
 }
 
 const measureContents = `-- name: MeasureContents :many
-SELECT measure_id, content_kind, content_id, snapshot_state,
-       COALESCE(left(snapshot_body, $1::int), '')::text AS snapshot_excerpt,
-       COALESCE(char_length(snapshot_body) > $1::int, false)::boolean AS snapshot_truncated,
-       snapshot_authored_at, snapshot_image_count, link_post_id, link_store_id, link_thread_id
+SELECT measure_id, content_kind, content_id, case_snapshot_id
 FROM seller.measure_contents
-WHERE measure_id = ANY($2::uuid[])
+WHERE measure_id = ANY($1::uuid[])
 ORDER BY measure_id, content_kind COLLATE "C", content_id
 `
 
-type MeasureContentsParams struct {
-	ExcerptRunes int32
-	MeasureIds   []uuid.UUID
-}
-
 type MeasureContentsRow struct {
-	MeasureID          uuid.UUID
-	ContentKind        string
-	ContentID          uuid.UUID
-	SnapshotState      string
-	SnapshotExcerpt    string
-	SnapshotTruncated  bool
-	SnapshotAuthoredAt *time.Time
-	SnapshotImageCount *int32
-	LinkPostID         *uuid.UUID
-	LinkStoreID        *int64
-	LinkThreadID       *uuid.UUID
+	MeasureID      uuid.UUID
+	ContentKind    string
+	ContentID      uuid.UUID
+	CaseSnapshotID *uuid.UUID
 }
 
-func (q *Queries) MeasureContents(ctx context.Context, arg MeasureContentsParams) ([]MeasureContentsRow, error) {
-	rows, err := q.db.Query(ctx, measureContents, arg.ExcerptRunes, arg.MeasureIds)
+func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) ([]MeasureContentsRow, error) {
+	rows, err := q.db.Query(ctx, measureContents, measureIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1764,14 +1686,7 @@ func (q *Queries) MeasureContents(ctx context.Context, arg MeasureContentsParams
 			&i.MeasureID,
 			&i.ContentKind,
 			&i.ContentID,
-			&i.SnapshotState,
-			&i.SnapshotExcerpt,
-			&i.SnapshotTruncated,
-			&i.SnapshotAuthoredAt,
-			&i.SnapshotImageCount,
-			&i.LinkPostID,
-			&i.LinkStoreID,
-			&i.LinkThreadID,
+			&i.CaseSnapshotID,
 		); err != nil {
 			return nil, err
 		}

@@ -5,6 +5,7 @@ package moderation
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	stdimage "image"
@@ -182,7 +183,11 @@ func setup(t *testing.T) *fixture {
 	q := &testQueue{}
 	f.jobs = q
 	f.objects = media.NewMemoryStore()
-	fm := media.New(media.Deps{DB: d, Jobs: q, Store: f.objects, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	ring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fm := media.New(media.Deps{DB: d, Jobs: q, Store: f.objects, Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	f.media = fm
 	owner := ownerMedia{m: fm}
 	f.identity = identity.New(identity.Deps{DB: d, Events: bus, Now: f.clock, Logger: log})
@@ -342,6 +347,18 @@ func (o ownerMedia) Confirm(ctx context.Context, _ media.Uploader, token string,
 
 func (o ownerMedia) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
 	return o.m.MarkDeleted(ctx, ids)
+}
+
+func (o ownerMedia) CopyToSecure(ctx context.Context, u media.Uploader, id uuid.UUID) (uuid.UUID, error) {
+	return o.m.CopyToSecure(ctx, stagedUploader, id)
+}
+
+func (o ownerMedia) Hold(ctx context.Context, ids []uuid.UUID, source string, sourceID uuid.UUID, until time.Time) error {
+	return o.m.Hold(ctx, ids, source, sourceID, until)
+}
+
+func (o ownerMedia) ReleaseHold(ctx context.Context, source string, sourceID uuid.UUID) error {
+	return o.m.ReleaseHold(ctx, source, sourceID)
 }
 
 func (o ownerMedia) ReadSecure(ctx context.Context, id uuid.UUID) (io.ReadCloser, string, error) {

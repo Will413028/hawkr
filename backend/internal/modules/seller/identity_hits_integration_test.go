@@ -11,6 +11,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"uuid"
 )
 
@@ -186,11 +187,11 @@ func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	_, err := f.module.CloseCurrent(ctx, accountS)
 	must(t, err)
 	closedAt := f.now
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
-	f.now = closedAt.Add(IdentityHashRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.IdentityHash) + time.Hour)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}

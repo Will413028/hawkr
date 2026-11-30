@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -384,7 +385,7 @@ func TestRevokeMakesActiveProductVisibleAgain(t *testing.T) {
 		t.Fatalf("撤銷後原 ACTIVE 商品應立即恢復可見：product=%+v err=%v", got, err)
 	}
 	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
-	wantRetainUntil := f.now.Add(seller.ContentSnapshotRetention)
+	wantRetainUntil := f.now.Add(retention.Period(retention.Appeal))
 	if err != nil || snapshot.RetainUntil == nil || !snapshot.RetainUntil.Equal(wantRetainUntil) {
 		t.Fatalf("撤銷時間起算的保留期限錯誤：snapshot=%+v err=%v", snapshot, err)
 	}
@@ -502,7 +503,7 @@ func TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention(t *testing.T)
 	f.now = f.now.Add(2 * 24 * time.Hour)
 	f.revoke(measure)
 	retained, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
-	if err != nil || retained.RetainUntil == nil || !retained.RetainUntil.Equal(f.now.Add(seller.ContentSnapshotRetention)) {
+	if err != nil || retained.RetainUntil == nil || !retained.RetainUntil.Equal(f.now.Add(retention.Period(retention.Appeal))) {
 		t.Fatalf("撤銷後快照未設定 184 天期限：snapshot=%+v err=%v", retained, err)
 	}
 	f.now = retained.RetainUntil.Add(time.Nanosecond)

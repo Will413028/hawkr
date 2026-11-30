@@ -2,9 +2,7 @@
 
 一份清單對應一個計畫步驟（例如 `a3-10f-3c.json`）。每個 mutant 在 CI 的拋棄式 checkout 裡把一個檔案的 `old` 換成 `new`，再跑指定的測試；測試必須變紅（KILLED），代表這個行為真的被測試鎖住。
 
-mutation 不在開發機跑（機器共用，Go integration 需要資料庫容器）。工作流程是：寫清單、推上去，由 `.github/workflows/mutation.yml` 執行；結果出來之前，計畫的進度標「待 CI」。
-
-`python3 scripts/mutation/run.py --compile-check mutation/<步驟>.json` 只編譯清單裡的 Go mutant，不跑測試。每個 mutant 都套用在 repo 內 `backend/tmp/` 的忽略複本，再以 integration tag 編譯；也不帶 tag 編譯，確認一般測試檔的組合。編譯失敗回報 `BUILD-FAILED`。非 Go 項目標為 `SKIP`。
+Go 的 mutant 可在開發機跑：在 repo 複本裡執行，`go-integration` 帶 `HAWKR_TESTDB_URL` 連本機已在跑的 Postgres，不起容器。最終依據是 `.github/workflows/mutation.yml`；結果出來之前，計畫的進度標「待 CI」。
 
 清單是該步驟的一次性證據，不是回歸防線：CI 只在清單或 runner 變動時跑，之後測試被改弱不會被發現。步驟結案後清單可以刪；要長期守住的行為寫成一般測試或守門檢查。
 
@@ -61,6 +59,8 @@ mutant 套用後先檢查還能建置：Go 跑 `go test -c -o /dev/null [-tags i
 mutant 的目標是 `*.sql` 檔，且同目錄有 `atlas.sum` 時，套用後 runner 會依 Atlas 的演算法重算並改寫該 `atlas.sum`（逐檔累加的 SHA-256，第一行是總雜湊），還原時一併還原。必要條件：整合測試建庫前先驗證 `atlas.sum`，不重算的話改 migration 的 mutant 一律先死在 checksum 檢查，migration 定義的約束（NOT NULL、CHECK、索引）就沒辦法被 mutation 驗證。這條規則只看「同目錄有 `atlas.sum`」，不針對特定清單。不呼叫 Atlas CLI：repo 內每個 `atlas.sum` 都由 Atlas 產生，`test_run.py` 逐位元組重現全部，Atlas 改格式時重新產生的檔會讓這個測試失敗；mutation job 因此不必另裝 Atlas。
 
 每個選取的 mutant 都 `KILLED` 才算通過；摘要也寫進 job summary。
+
+`--compile` 在 repo 複本裡逐一套用 mutant 並只編譯，用來在推之前找出編譯不過的 mutant。
 
 ## 新增一份清單
 

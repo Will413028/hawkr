@@ -740,7 +740,7 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 		AdvanceStore: sellerModule.AdvanceTerminations,
 		Jobs:         jc,
 	}
-	moderationModule := newModerationRetention(d, buyerModule, med, log)
+	moderationModule := newModerationRetention(d, buyerModule, sellerModule, med, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
 	eventWiring := appEventWiring{

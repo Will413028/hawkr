@@ -14,6 +14,7 @@ func UseSchema(schema string) {
 	CommentStats = CommentStats.FromSchema(schema)
 	Comments = Comments.FromSchema(schema)
 	ContentTakedowns = ContentTakedowns.FromSchema(schema)
+	EvidenceSnapshots = EvidenceSnapshots.FromSchema(schema)
 	ForumEntries = ForumEntries.FromSchema(schema)
 	ForumEntryStats = ForumEntryStats.FromSchema(schema)
 	Hides = Hides.FromSchema(schema)

@@ -8,13 +8,9 @@ import (
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// 關店後的兩段清理（ADR 2026-11-13-seller-platform-review-and-identity-matching「關店與個資保留」）：
-// 第一段（退場）在關店後 StoreRetireAfter（30 天）：說明、獎項、網站、logo 與封面清掉，發 StoreRetired（relay 轉成 seller.deleted，下游刪除），
-// 店名、聯絡、地址與 KYC 留著；第二段在關店後 StoreRetention（184 天）清註冊、身分與連線資料。兩段的邊界都是「嚴格晚於」。
-// mutation：RetireStores 多清 store_name 或 contact_*（或 StoreRetireAfter 改成 4416 小時）→ 第一段的斷言失敗；
-// 第二段的 hours 改傳 StoreRetireAfterHours → 31 天就清個資，斷言失敗。
 func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -57,11 +53,11 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 		t.Fatalf("退場發一次 StoreRetired：%+v", events)
 	}
 
-	f.now = closedAt.Add(StoreRetention)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure))
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 0 || f.purged(t, s.StoreID) {
 		t.Fatalf("剛好 184 天不清個資：n=%d err=%v", n, err)
 	}
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 || !f.purged(t, s.StoreID) {
 		t.Fatalf("184 天後一秒清個資：n=%d err=%v", n, err)
 	}
@@ -120,7 +116,7 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	m := f.terminate(t, appealed.StoreID, GroundOtherSerious)
 	f.appeal(t, appealAccount, f.measureOf(t, m.ID), "異議")
 
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 0 || f.purged(t, appealed.StoreID) || f.purged(t, held.StoreID) {
 		t.Fatalf("申覆的 legal hold 擋第二段、來函的保存擋兩段：n=%d err=%v", n, err)
 	}

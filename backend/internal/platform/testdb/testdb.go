@@ -58,6 +58,8 @@ import (
 // Image 是單體統一的 Postgres 主版本：測試、Atlas 的 dev database、jet 的生成（cmd/jetgen）與本機 compose 都用它。
 const Image = "postgres:18-alpine"
 
+const ExternalURLEnv = "HAWKR_TESTDB_URL"
+
 const templateFormat = "2"
 
 const sellerStoreIDSequenceStart int64 = 1_000_000_000_000
@@ -91,9 +93,19 @@ type template struct {
 type runFunc func(ctx context.Context, img string, opts ...testcontainers.ContainerCustomizer) (*tcpostgres.PostgresContainer, error)
 
 // Start 起（或找到同一次 go test 已經起好的）Postgres container。
-func Start(ctx context.Context) (*Server, error) { return start(ctx, tcpostgres.Run) }
+func Start(ctx context.Context) (*Server, error) {
+	return start(ctx, tcpostgres.Run, os.Getenv(ExternalURLEnv))
+}
 
-func start(ctx context.Context, run runFunc) (*Server, error) {
+func start(ctx context.Context, run runFunc, externalURL string) (*Server, error) {
+	if u := externalURL; u != "" {
+		probe, err := pgx.Connect(ctx, u)
+		if err != nil {
+			return nil, fmt.Errorf("testdb：probe external Postgres：%w", err)
+		}
+		_ = probe.Close(ctx)
+		return &Server{adminURL: u, templates: map[string]*template{}}, nil
+	}
 	srv, err := startOnce(ctx, run)
 	if err != nil && !testcontainers.ReadConfig().RyukDisabled {
 		srv, err = startOnce(ctx, run)
@@ -143,7 +155,7 @@ func startOnce(ctx context.Context, run runFunc) (*Server, error) {
 
 // Close 關閉這個行程自己的 container；共用的 container 留給 Ryuk 在最後一個行程結束後刪除。
 func (s *Server) Close() {
-	if !s.shared {
+	if s.container != nil && !s.shared {
 		_ = s.container.Terminate(context.Background())
 	}
 }

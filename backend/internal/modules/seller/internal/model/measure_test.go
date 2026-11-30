@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -70,20 +71,20 @@ func TestStateOfPanicsOnAnUnknownKind(t *testing.T) {
 
 // 常數與 SQL 的 CHECK、RetireDueStores 的 hours 參數是同一組數字。
 func TestTerminationTimeConstants(t *testing.T) {
-	if NoticePeriod != 720*time.Hour || AppealWindow != 4416*time.Hour || StoreRetention != 4416*time.Hour || MaterialBreachCure != 7*24*time.Hour {
-		t.Fatalf("notice=%s window=%s retention=%s cure=%s", NoticePeriod, AppealWindow, StoreRetention, MaterialBreachCure)
+	if NoticePeriod != 720*time.Hour || AppealWindow != 4416*time.Hour || retention.Period(retention.StoreClosure) != 4416*time.Hour || MaterialBreachCure != 7*24*time.Hour {
+		t.Fatalf("notice=%s window=%s retention=%s cure=%s", NoticePeriod, AppealWindow, retention.Period(retention.StoreClosure), MaterialBreachCure)
 	}
-	if AppealWindowHours != 4416 || StoreRetentionHours != 4416 || StoreRetireAfter != 720*time.Hour || StoreRetireAfterHours != 720 {
-		t.Fatalf("hours=%d/%d/%d", AppealWindowHours, StoreRetentionHours, StoreRetireAfterHours)
+	if AppealWindowHours != 4416 || retention.Hours(retention.StoreClosure) != 4416 || StoreRetireAfter != 720*time.Hour || StoreRetireAfterHours != 720 {
+		t.Fatalf("hours=%d/%d/%d", AppealWindowHours, retention.Hours(retention.StoreClosure), StoreRetireAfterHours)
 	}
 	if AppealWindow < 184*24*time.Hour {
 		t.Fatalf("申覆期間 %s 短於任何連續六個曆月的最大長度（184 天）", AppealWindow)
 	}
-	if StoreRetention < 184*24*time.Hour {
-		t.Fatalf("保留期 %s 短於任何連續六個曆月的最大長度（184 天）", StoreRetention)
+	if retention.Period(retention.StoreClosure) < 184*24*time.Hour {
+		t.Fatalf("保留期 %s 短於任何連續六個曆月的最大長度（184 天）", retention.Period(retention.StoreClosure))
 	}
-	if IdentityHashRetention != 1826*24*time.Hour || IdentityHashRetentionHours != 43824 {
-		t.Fatalf("防詐保存期 %s／%d", IdentityHashRetention, IdentityHashRetentionHours)
+	if retention.Period(retention.IdentityHash) != 1826*24*time.Hour || retention.Hours(retention.IdentityHash) != 43824 {
+		t.Fatalf("防詐保存期 %s／%d", retention.Period(retention.IdentityHash), retention.Hours(retention.IdentityHash))
 	}
 }
 
@@ -939,39 +940,31 @@ func TestContentTakedownIsReleasedOnlyThroughAppeal(t *testing.T) {
 
 func TestValidateContentTargetsRules(t *testing.T) {
 	id := func(n byte) uuid.UUID { var u uuid.UUID; u[15] = n; return u }
-	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	post := func(kind ContentKind, n byte) TakedownContent {
-		return TakedownContent{ContentRef: ContentRef{kind, id(n)}, Snapshot: &ContentSnapshot{Body: "x", AuthoredAt: at, Link: ContentLink{PostID: id(9)}}}
-	}
-	forum := func(n byte) TakedownContent {
-		return TakedownContent{ContentRef: ContentRef{ContentForumEntry, id(n)}, Snapshot: &ContentSnapshot{Body: "x", AuthoredAt: at, Link: ContentLink{StoreID: 7, ThreadID: id(8)}}}
+		return TakedownContent{ContentRef: ContentRef{kind, id(n)}}
 	}
 	with := func(c TakedownContent, f func(*TakedownContent)) []TakedownContent {
 		f(&c)
 		return []TakedownContent{c}
 	}
+	caseID := id(77)
 	tests := []struct {
 		name string
 		in   []TakedownContent
 		ok   bool
 	}{
 		{"一則貼文", []TakedownContent{post(ContentPost, 1)}, true},
-		{"三種內容各一", []TakedownContent{post(ContentPost, 1), post(ContentComment, 2), forum(3)}, true},
+		{"三種內容各一", []TakedownContent{post(ContentPost, 1), post(ContentComment, 2), post(ContentForumEntry, 3)}, true},
 		{"同一個 id 不同種類不算重複", []TakedownContent{post(ContentPost, 1), post(ContentComment, 1)}, true},
 		{"空", nil, false},
 		{"重複", []TakedownContent{post(ContentPost, 1), post(ContentPost, 1)}, false},
 		{"未知種類", []TakedownContent{post("STORE", 1)}, false},
 		{"空 ID", []TakedownContent{post(ContentPost, 0)}, false},
-		{"沒有快照", with(post(ContentPost, 1), func(c *TakedownContent) { c.Snapshot = nil }), false},
-		{"沒有發文時間", with(post(ContentPost, 1), func(c *TakedownContent) { c.Snapshot.AuthoredAt = time.Time{} }), false},
-		{"圖片張數為負", with(post(ContentPost, 1), func(c *TakedownContent) { c.Snapshot.ImageCount = -1 }), false},
-		{"貼文沒有連結", with(post(ContentPost, 1), func(c *TakedownContent) { c.Snapshot.Link = ContentLink{} }), false},
-		{"留言連到討論串", with(post(ContentComment, 1), func(c *TakedownContent) { c.Snapshot.Link = ContentLink{StoreID: 7, ThreadID: id(8)} }), false},
-		{"討論區留言連到貼文", with(forum(1), func(c *TakedownContent) { c.Snapshot.Link = ContentLink{PostID: id(9)} }), false},
-		{"討論區留言缺店家", with(forum(1), func(c *TakedownContent) { c.Snapshot.Link.StoreID = 0 }), false},
-		{"商品不帶快照", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}}, true},
+		{"帶案件快照參照", with(post(ContentChatMessage, 1), func(c *TakedownContent) { c.CaseSnapshotID = &caseID }), true},
+		{"案件快照參照為空 UUID", with(post(ContentChatMessage, 1), func(c *TakedownContent) { zero := uuid.Nil(); c.CaseSnapshotID = &zero }), false},
+		{"商品", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}}, true},
 		{"商品與貼文混合", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}, post(ContentPost, 2)}, true},
-		{"商品帶快照", with(post(ContentProduct, 1), func(c *TakedownContent) {}), false},
+		{"商品帶案件快照參照", with(post(ContentProduct, 1), func(c *TakedownContent) { c.CaseSnapshotID = &caseID }), false},
 		{"超過上限", func() []TakedownContent {
 			var out []TakedownContent
 			for i := range MaxTakedownContents + 1 {
@@ -988,31 +981,6 @@ func TestValidateContentTargetsRules(t *testing.T) {
 	}
 }
 
-func TestNonSocialContentKindsRequireEmptyLinks(t *testing.T) {
-	var postID, threadID uuid.UUID
-	postID[15], threadID[15] = 9, 8
-	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	for _, kind := range []ContentKind{ContentChatMessage, ContentReviewReply} {
-		built := NewContentSnapshot(kind, "x", at, 0, 7, postID, threadID)
-		if built.Link != (ContentLink{}) {
-			t.Errorf("%s：組出的快照不得帶連結：%+v", kind, built.Link)
-		}
-		if err := ValidateSnapshot(kind, built); err != nil {
-			t.Errorf("%s：沒有連結的快照要通過：%v", kind, err)
-		}
-		for name, l := range map[string]ContentLink{
-			"貼文連結":  {PostID: postID},
-			"討論串連結": {StoreID: 7, ThreadID: threadID},
-		} {
-			s := built
-			s.Link = l
-			if err := ValidateSnapshot(kind, s); err == nil {
-				t.Errorf("%s：帶%s要被拒絕", kind, name)
-			}
-		}
-	}
-}
-
 func TestExcerptTruncatesAtRunesAndMarksOnlyWhenLonger(t *testing.T) {
 	exact := strings.Repeat("字", ExcerptRunes)
 	tests := []struct{ name, body, want string }{
@@ -1023,44 +991,13 @@ func TestExcerptTruncatesAtRunesAndMarksOnlyWhenLonger(t *testing.T) {
 		{"短文原樣", "短", "短"},
 	}
 	for _, tt := range tests {
-		if got := (ContentSnapshot{Body: tt.body}).Excerpt(); got != tt.want {
+		if got := Excerpt(tt.body); got != tt.want {
 			t.Errorf("%s：got %q", tt.name, got)
 		}
 	}
 }
 
 func uid(n byte) uuid.UUID { var u uuid.UUID; u[15] = n; return u }
-
-func TestExcerptOfMatchesTruncatingTheFullBody(t *testing.T) {
-	for _, body := range []string{"", "短", strings.Repeat("字", ExcerptRunes), strings.Repeat("字", ExcerptRunes+1), strings.Repeat("😀", ExcerptRunes+7)} {
-		r := []rune(body)
-		prefix, truncated := body, false
-		if len(r) > ExcerptRunes {
-			prefix, truncated = string(r[:ExcerptRunes]), true
-		}
-		if got, want := ExcerptOf(prefix, truncated), (ContentSnapshot{Body: body}).Excerpt(); got != want {
-			t.Errorf("%d 字元：ExcerptOf=%q Excerpt=%q", len(r), got, want)
-		}
-	}
-}
-
-// NewContentSnapshot 依種類選連結：FORUM_ENTRY 是店家加討論串，其餘是貼文；張數取參數；組出的快照通過 validateSnapshot。
-func TestNewContentSnapshotPicksTheLinkByKind(t *testing.T) {
-	post, thread, at := uid(1), uid(2), time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	for _, kind := range []ContentKind{ContentPost, ContentComment} {
-		sn := NewContentSnapshot(kind, "b", at, 3, 12, post, thread)
-		if sn.Link != (ContentLink{PostID: post}) || sn.ImageCount != 3 || sn.Body != "b" || !sn.AuthoredAt.Equal(at) || validateSnapshot("x", kind, sn) != nil {
-			t.Errorf("%s：%+v", kind, sn)
-		}
-	}
-	sn := NewContentSnapshot(ContentForumEntry, "b", at, 0, 12, post, thread)
-	if sn.Link != (ContentLink{StoreID: 12, ThreadID: thread}) || validateSnapshot("x", ContentForumEntry, sn) != nil {
-		t.Errorf("討論區留言：%+v", sn)
-	}
-	if ValidateSnapshot(ContentForumEntry, NewContentSnapshot(ContentForumEntry, "b", at, 0, 12, post, uuid.Nil())) == nil {
-		t.Error("缺討論串 id 的快照必須被拒絕")
-	}
-}
 
 // 形狀檢查不需要快照：筆數、種類、空 ID、重複。
 func TestValidateContentRefsChecksShapeWithoutSnapshots(t *testing.T) {

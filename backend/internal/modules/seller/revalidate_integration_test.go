@@ -10,6 +10,7 @@ import (
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
@@ -93,7 +94,7 @@ func TestPurgeInvalidatesTheStorePage(t *testing.T) {
 	if got := f.revalidations(s); got != before+1 {
 		t.Fatalf("退場沒有排入快取失效：%d → %d", before, got)
 	}
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("purged=%d err=%v", n, err)
 	}

@@ -104,6 +104,9 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
+		migrate.Module{Name: "review", Dir: review.Migrations()},
+		migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
@@ -140,7 +143,7 @@ func startMonolith(t *testing.T) *monolith {
 	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
 		Delegation: delegation.New(delegationDeps), Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
-		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: im.New(im.Deps{DB: d, Orders: noAccountOrders{}, Buyers: buyers, Stores: sellers, Now: time.Now, NewID: uuid.NewV7}), BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		BuyerPorts: httpbuyer.Ports{Stores: sellers},
 	})
 	if err != nil {
@@ -183,6 +186,9 @@ func TestMonolith(t *testing.T) {
 
 type noAccountOrders struct{}
 
+func (noAccountOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
 func (noAccountOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
 func (noAccountOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
@@ -193,3 +199,11 @@ func (ownerMedia) Confirm(_ context.Context, _ media.Uploader, token string, _ m
 }
 
 func (ownerMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
+
+func (ownerMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
+	return uuid.NewV7(), nil
+}
+
+func (ownerMedia) Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.Time) error { return nil }
+
+func (ownerMedia) ReleaseHold(context.Context, string, uuid.UUID) error { return nil }
