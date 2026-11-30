@@ -134,7 +134,7 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 }
 
 const listEvidenceExcerpts = `-- name: ListEvidenceExcerpts :many
-SELECT source::text, source_id::uuid, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::uuid, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
+SELECT source::text, source_id::uuid, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::bigint, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
        left(content->>'body', $1::int) AS excerpt,
        jsonb_array_length(coalesce(content->'images', '[]'::jsonb))::int AS image_count
 FROM review.evidence_snapshots
@@ -155,7 +155,7 @@ type ListEvidenceExcerptsRow struct {
 	ContentID   uuid.UUID
 	StoreID     int64
 	AuthorKind  string
-	AuthorID    uuid.UUID
+	AuthorID    int64
 	CapturedAt  time.Time
 	AuthoredAt  string
 	Excerpt     string

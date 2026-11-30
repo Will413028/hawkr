@@ -15,7 +15,7 @@ SELECT EXISTS (
 );
 
 -- name: ListEvidenceExcerpts :many
-SELECT source::text, source_id::uuid, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::uuid, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
+SELECT source::text, source_id::uuid, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::bigint, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
        left(content->>'body', sqlc.arg(excerpt_runes)::int) AS excerpt,
        jsonb_array_length(coalesce(content->'images', '[]'::jsonb))::int AS image_count, coalesce(content->>'post_id', '')::text AS post_id, coalesce(content->>'thread_id', '')::text AS thread_id
 FROM social.evidence_snapshots

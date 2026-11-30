@@ -77,6 +77,10 @@ func (o *adminOrders) set(buyerOpen, storeOpen bool) {
 	o.buyerOpen, o.storeOpen = buyerOpen, storeOpen
 }
 
+func (o *adminOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+
 func (o *adminOrders) HasOpenOrders(_ context.Context, buyerID int64) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -168,7 +172,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: im.New(im.Deps{DB: d, Now: f.now, NewID: uuid.NewV7}), BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)

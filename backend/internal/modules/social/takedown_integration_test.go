@@ -369,7 +369,7 @@ l AS (DELETE FROM social.comments WHERE post_id = $1)
 DELETE FROM social.posts WHERE id = $1`, purged.ID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 			Contents: []seller.ContentRef{ref(seller.ContentPost, purged.ID), ref(seller.ContentComment, uuid.NewV7()), ref(seller.ContentForumEntry, uuid.NewV7()), ref(seller.ContentPost, w.post.ID)},
 		})
 	}))
@@ -417,7 +417,7 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	} {
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, seller.MeasureCreated{
-				MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+				MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 				Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), tc},
 			})
 		})
@@ -447,7 +447,7 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	must(t, f.module.DeleteComment(ctx, f.asStore(t, w.storeID), deletedComment.ID, 0))
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentComment, deletedComment.ID)},
 		})
 	}))
@@ -456,7 +456,7 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(),
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
 			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentPost, w.post.ID)},
 		})
 	}))

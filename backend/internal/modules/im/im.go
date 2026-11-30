@@ -350,6 +350,9 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
 	}
+	if len(refs) == 0 {
+		return nil
+	}
 	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 }
 
@@ -372,8 +375,17 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	if err := m.write.TakedownRevoked(ctx, e); err != nil {
 		return err
 	}
-	if len(e.Contents) == 0 {
+	if !hasChatTakedownContent(e.Contents) {
 		return nil
 	}
 	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
+}
+
+func hasChatTakedownContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == contentkind.ChatMessage {
+			return true
+		}
+	}
+	return false
 }

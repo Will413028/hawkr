@@ -205,6 +205,9 @@ func (s *Service) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevo
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: MeasureRevoked requires the seller transaction")
 	}
+	if !hasProductTakedown(event.Contents) {
+		return nil
+	}
 	q := s.q(ctx)
 	rows, err := q.ListEvidenceSnapshotsForSource(ctx, store.ListEvidenceSnapshotsForSourceParams{Source: sourceMeasure, SourceID: event.MeasureID})
 	if err != nil {
@@ -231,6 +234,15 @@ func (s *Service) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevo
 		}
 	}
 	return nil
+}
+
+func hasProductTakedown(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == contentkind.Product {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) StoreRetired(ctx context.Context, storeID int64, at time.Time) error {

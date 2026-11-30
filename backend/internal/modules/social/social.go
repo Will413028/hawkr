@@ -674,6 +674,9 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
 	}
+	if len(refs) == 0 {
+		return nil
+	}
 	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 }
 
@@ -694,13 +697,26 @@ func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.
 // OnMeasureRevoked 是 seller 撤銷措施時同 transaction 的訂閱者：刪除該措施的複本並讓內容重新求值，內容立即回到公開讀取。同一則內容被另一個未撤銷的措施
 // 下架時仍然隱藏。
 func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	if len(takedownContents(e.Contents)) == 0 {
+	contents := takedownContents(e.Contents)
+	if len(contents) == 0 {
 		return nil
 	}
 	if err := m.stats.ReleaseTakedowns(ctx, e.MeasureID); err != nil {
 		return err
 	}
+	if !hasSocialTakedownContent(e.Contents) {
+		return nil
+	}
 	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
+}
+
+func hasSocialTakedownContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind.Social() {
+			return true
+		}
+	}
+	return false
 }
 
 func takedownContents(refs []seller.ContentRef) []stats.Content {

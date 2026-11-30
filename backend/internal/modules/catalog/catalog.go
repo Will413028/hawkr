@@ -265,7 +265,19 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
 func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
+	if !hasProductMeasureContent(event.Contents) {
+		return nil
+	}
 	return m.evidence.OnMeasureCreated(ctx, event)
+}
+
+func hasProductMeasureContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == seller.ContentProduct {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
