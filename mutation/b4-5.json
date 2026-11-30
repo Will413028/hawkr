@@ -59,7 +59,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/retention/retention.go",
       "old": "if !held || (until != nil && !until.After(now)) {",
-      "new": "if true {",
+      "new": "if !held || until != nil || held || now.IsZero() {",
       "test": "internal/modules/moderation ^TestCaseSnapshotReferencedByMeasureSurvivesCasePurge$",
       "why": "移除措施保留條件後，ENFORCED 措施引用的案件快照會被刪除"
     },
