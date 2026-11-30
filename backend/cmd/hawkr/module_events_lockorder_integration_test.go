@@ -118,7 +118,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: "鎖順序測試貼文"}, nil)
+	post, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: "鎖順序測試貼文", ImageToken: "tok-lock-order"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

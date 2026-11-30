@@ -5,7 +5,7 @@
       "stack": "go",
       "file": "backend/cmd/hawkr/main.go",
       "old": "mux.Handle(couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log)))",
-      "new": "_ = couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log))",
+      "new": "_, _ = couponconnect.NewCouponServiceHandler(couponserver.New(couponModule, log))",
       "test": "cmd/hawkr ^TestCouponLegacyGRPCAdapterIsMounted$",
       "why": "移除單體 legacy gRPC 的 coupon server 註冊後接線測試應失敗。"
     },
