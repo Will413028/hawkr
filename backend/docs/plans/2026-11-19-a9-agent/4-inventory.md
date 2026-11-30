@@ -140,7 +140,7 @@ AiStyle（admin）：`name`、`category` IMMUTABLE；`default_style`、`enabled`
 
 ### 3.5 media（縮圖）
 
-- 單體 `modules/media`（B1 之後）：公開 API 是 `Confirm(ctx, uploader, token, visibility)`（staged token 轉正，在擁有者的 transaction 內呼叫，回資產 ID）與 `MarkDeleted(ctx, assetIDs)`（同 tx 只新增刪除請求列），沒有 `FinalizeField`、`SyncChanged`、`RefTypeAiStyle` 與引用同步（`mediaref`）。content banner 是同形範本：`content/internal/images/images.go`。縮圖欄位 `thumbnail_asset_id` 在寫列的 transaction 內 `Confirm(…, VisibilityPublic)`，更新與刪除時 `MarkDeleted` 被換掉的縮圖（`backend/docs/plans/2026-11-21-b1-media/upload-routing.md` 第四節）。
+- 單體 `modules/media`（B1 之後）：公開 API 是 `Confirm(ctx, uploader, token, visibility)`（staged token 轉正，在擁有者的 transaction 內呼叫，回資產 ID）與 `MarkDeleted(ctx, assetIDs)`（同 tx 只新增刪除請求列），沒有 `FinalizeField`、`SyncChanged`、`RefTypeAiStyle` 與引用同步（`mediaref`）。content banner 是同形範本：`content/internal/images/images.go`。縮圖欄位 `thumbnail_asset_id` 在寫列的 transaction 內 `Confirm(…, VisibilityPublic)`，更新與刪除時 `MarkDeleted` 被換掉的縮圖（`git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media/upload-routing.md` 第四節）。
 - media 的 `Media` 介面只有 Finalize／Link／Unlink／ReadSecure（`media/internal/model/model.go:42-56`），**沒有讀一般 staged 物件 bytes 的方法**【量】→ Q1 的「presigned 上傳原圖」選項要新增 media API。
 - 修圖結果不落地（舊版回 base64，client 自己再走上傳）【量：`ai-image.ts:427`、`H:458-467`】。
 

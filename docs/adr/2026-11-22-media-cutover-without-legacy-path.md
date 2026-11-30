@@ -5,7 +5,7 @@
 | 狀態 | accepted |
 | 日期 | 2026-11-21（Will 決定） |
 | 影響範圍 | website、admin、buyer-app、seller-app 的上傳；gateway 的 media 路由與 `openapi.yaml`；Java product、shipping、order、aftersales；舊 Go review、im、invoice、ai 服務 |
-| 執行計畫 | `backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D7、B1-D11；步驟 B1-4、B1-5） |
+| 執行計畫 | `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D7、B1-D11；步驟 B1-4、B1-5） |
 
 ## 脈絡
 
@@ -54,4 +54,8 @@ Go media 取代 Java media-service 時，還有服務吃 client 經 Java media �
 
 ## 相關
 
-- 計畫 `backend/docs/plans/2026-11-21-b1-media.md`（`c8870685` 起），附件 `upload-routing.md`、`interface-inventory.md`。
+- 計畫 `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（`c8870685` 起），附件 `upload-routing.md`、`interface-inventory.md`。
+
+## 修訂 2026-11-24：Java media-service 現在就退場（B1-10）
+
+決策段的「Java media-service 原封不動，等最後一個 Java 呼叫端與 invoice-service 遷出後才退場」改為：B1-10 刪除 `backend/services/java/media-service` 與它在 compose、`dev.sh`、`.env.template`、Prometheus 的設定（Will 2026-11-24，計畫 B1-D7 修訂）。理由：它剩下的呼叫端（Java product、shipping、order、aftersales 的 `MediaGrpcClient`）從 B1-4 起上傳流程已失敗，沒有任何流程在用它；系統未上線，留著只是維護成本。呼叫端的 `MediaGrpcClient`、`java-proto` 的 `media.proto` 仍留到各自的遷移步驟刪除（刪了未遷服務會編譯失敗）。PR #467。其餘 B1 執行決定見 `2026-11-21-media-b1-execution-decisions.md`。
