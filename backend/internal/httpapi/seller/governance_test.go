@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -1209,6 +1210,23 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 		}
 	}
 	t.Fatal("missing BadRequest field violation")
+}
+
+func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
+	bad := uuid.NewV7()
+	contents := []model.TakedownContent{{ContentRef: model.ContentRef{ID: bad}}}
+	for name, cause := range map[string]error{
+		"social": &social.EvidenceImageUnavailableError{ContentID: bad},
+		"im":     &im.EvidenceImageUnavailableError{ContentID: bad},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, handled := evidenceImageUnavailableError(context.Background(), cause, contents)
+			var invalid *apperr.Error
+			if !handled || !errors.As(got, &invalid) || invalid.Kind() != apperr.KindInvalidInput || len(invalid.FieldViolations()) != 1 || invalid.FieldViolations()[0].Field != "Takedown.Contents[0]" {
+				t.Fatalf("mapped error = %v, handled = %v", got, handled)
+			}
+		})
+	}
 }
 
 // 標為已檢視：帶措施 id、帳號 id 與管理員 id 照轉；id 格式不對不呼叫模組；模組回 NotFound 原樣回傳。

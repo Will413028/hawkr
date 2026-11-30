@@ -63,6 +63,14 @@ type Content struct {
 	Images         []Image   `json:"images"`
 }
 
+type EvidenceImageUnavailableError struct {
+	ContentID uuid.UUID
+}
+
+func (e *EvidenceImageUnavailableError) Error() string {
+	return fmt.Sprintf("im: evidence image unavailable for content %s", e.ContentID)
+}
+
 type Snapshot struct {
 	Source      string
 	SourceID    uuid.UUID
@@ -147,7 +155,7 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) error 
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: in.AccountID}, *m.ImageAssetID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
-				return fmt.Errorf("im: evidence image %s of message %s is unavailable: %w", *m.ImageAssetID, ref.ID, err)
+				return &EvidenceImageUnavailableError{ContentID: ref.ID}
 			}
 			return fmt.Errorf("im: copy evidence image %s: %w", *m.ImageAssetID, err)
 		}

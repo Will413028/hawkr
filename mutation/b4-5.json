@@ -71,6 +71,15 @@
    "new": "case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced:\n\t\t\tindefinite[id] = true\n",
    "test": "internal/modules/moderation ^TestCaseSnapshotHoldUntilIncludesRetiredStore$",
    "why": "ENFORCED 措施不再依店家退場時間結束無限保留"
+  },
+  {
+   "id": "social-unavailable-image-not-field-error",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+   "old": "return &EvidenceImageUnavailableError{ContentID: ref.ID}",
+   "new": "return fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.NotFound(\"media asset not found\"))",
+   "test": "internal/modules/social ^TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable$",
+   "why": "凍結證據圖無法複製時回裸 NotFound，措施建立沒有欄位錯誤"
   }
  ]
 }

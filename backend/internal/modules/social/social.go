@@ -31,11 +31,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
+
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS

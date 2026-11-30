@@ -1,5 +1,8 @@
 {
   "default": {
+    "evidence.image_unavailable": {
+      "message": "This content image is unavailable for takedown evidence. Check that the image is still available."
+    },
     "im.chat_blocked": {
       "message": "Messages cannot be sent in this conversation"
     },

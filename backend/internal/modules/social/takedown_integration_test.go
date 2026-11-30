@@ -241,6 +241,35 @@ func TestTakedownCopyRollsBackWithTheCallersTransaction(t *testing.T) {
 	_ = td
 }
 
+func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	td := f.takedowns(t)
+	storeID, _ := f.exposableStore(t)
+	p := f.publishedPost(t, storeID, "含圖片的貼文", "organic")
+	assetID := f.postAsset(t, p.ID)
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.media.MarkDeleted(ctx, []uuid.UUID{assetID})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.media.ApplyDeletions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.media.DeleteAssets(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.sellerMod.CreateMeasure(ctx, td.input(t, storeID, []seller.ContentRef{ref(seller.ContentPost, p.ID)}))
+	var unavailable *social.EvidenceImageUnavailableError
+	if !errors.As(err, &unavailable) || unavailable.ContentID != p.ID {
+		t.Fatalf("create measure error = %v, want EvidenceImageUnavailableError for %s", err, p.ID)
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM seller.measures"); n != 0 {
+		t.Fatalf("failed takedown persisted %d measures", n)
+	}
+}
+
 // 其他種類的措施事件（Contents 為空）不碰複本。
 func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	t.Parallel()

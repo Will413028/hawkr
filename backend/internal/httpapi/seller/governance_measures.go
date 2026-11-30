@@ -14,6 +14,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -413,13 +414,23 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 }
 
 func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
-	var bad *catalog.EvidenceImageUnavailableError
-	if !errors.As(err, &bad) {
+	var id string
+	message := ""
+	var productErr *catalog.EvidenceImageUnavailableError
+	var socialErr *social.EvidenceImageUnavailableError
+	var imErr *im.EvidenceImageUnavailableError
+	switch {
+	case errors.As(err, &productErr):
+		id, message = productErr.ContentID.String(), catalog.EvidenceImageUnavailableText(ctx)
+	case errors.As(err, &socialErr):
+		id, message = socialErr.ContentID.String(), social.EvidenceImageUnavailableText(ctx)
+	case errors.As(err, &imErr):
+		id, message = imErr.ContentID.String(), im.EvidenceImageUnavailableText(ctx)
+	default:
 		return err, false
 	}
 	for i, c := range contents {
-		if c.Kind == model.ContentProduct && c.ID == bad.ContentID {
-			message := catalog.EvidenceImageUnavailableText(ctx)
+		if c.ID.String() == id {
 			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
 		}
 	}
