@@ -425,44 +425,44 @@ func TestCompensationResendCreatesOneVoucher(t *testing.T) {
 	}
 }
 
-func TestIssueCompensationRequiresPublicCard(t *testing.T) {
+func TestIssueCompensationRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	in := coupon.CompensationInput{
 		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-private-store", BuyerID: buyer1, StoreID: storeA,
 		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
 	}
-	f.dir.notPublic[storeA] = true
+	f.dir.firstExposed[storeA] = true
 	_, err := f.m.IssueCompensation(context.Background(), in)
 	wantReason(t, err, coupon.ReasonStoreNotPublic)
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = $1", in.SourceID); n != 0 {
 		t.Fatalf("拒絕的補償券仍寫入資料庫：%d", n)
 	}
-	f.dir.notPublic[storeA] = false
+	f.dir.firstExposed[storeA] = false
 	res, err := f.m.IssueCompensation(context.Background(), in)
 	if err != nil || !res.Created || res.Campaign.StoreID == nil || *res.Campaign.StoreID != storeA {
 		t.Fatalf("有公開名片的店家發補償券：result=%+v err=%v", res, err)
 	}
 }
 
-func TestClaimRequiresPublicCard(t *testing.T) {
+func TestClaimRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) {
 		in.StoreID, in.Issuer = storeA, coupon.Issuer{StoreID: storeA}
 	})
-	f.dir.notPublic[storeA] = true
+	f.dir.firstExposed[storeA] = true
 	_, err := f.m.Claim(context.Background(), c.ID, buyer1)
 	wantReason(t, err, coupon.ReasonStoreNotPublic)
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != 0 {
 		t.Fatalf("拒絕的領券仍建立 voucher：%d", n)
 	}
-	f.dir.notPublic[storeA] = false
+	f.dir.firstExposed[storeA] = false
 	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
 	if err != nil || !r.Created {
 		t.Fatalf("有公開名片時領券要成功：result=%+v err=%v", r, err)
 	}
 }
 
-func TestIssueRequiresPublicCard(t *testing.T) {
+func TestIssueRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	c := f.adminDraft(func(in *coupon.CreateCampaignInput) {
@@ -477,7 +477,7 @@ func TestIssueRequiresPublicCard(t *testing.T) {
 	if err != nil || res.Issued != 1 {
 		t.Fatalf("有公開名片的店家活動可指定發放：result=%+v err=%v", res, err)
 	}
-	f.dir.notPublic[storeA] = true
+	f.dir.firstExposed[storeA] = true
 	targetCountBefore := f.scalar("SELECT count(*) FROM coupon.coupon_target_accounts WHERE campaign_id = $1", c.ID)
 	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer2}})
 	wantReason(t, err, coupon.ReasonStoreNotPublic)

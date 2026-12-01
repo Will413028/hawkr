@@ -48,9 +48,9 @@ func TestCouponStoreStateUsesSellerPublicCardExposure(t *testing.T) {
 		want   coupon.StoreState
 	}{
 		"not found":          {},
-		"never public":       {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true}}, want: coupon.StoreState{Exists: true}},
-		"public card":        {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true, HasPublicCard: true}}, want: coupon.StoreState{Exists: true, HasPublicCard: true}},
-		"closed public card": {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true, Closed: true, HasPublicCard: true}}, want: coupon.StoreState{Exists: true, Closed: true, HasPublicCard: true}},
+		"never public":       {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true}}, want: coupon.StoreState{StoreID: 1, Exists: true}},
+		"public card":        {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true, FirstExposed: true, HasPublicCard: true}}, want: coupon.StoreState{StoreID: 1, Exists: true, FirstExposed: true, HasPublicCard: true}},
+		"closed public card": {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true, Closed: true, FirstExposed: true, HasPublicCard: true}}, want: coupon.StoreState{StoreID: 1, Exists: true, Closed: true, FirstExposed: true, HasPublicCard: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := couponStores{test.reader}.StoreState(context.Background(), 1)

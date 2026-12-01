@@ -24,6 +24,7 @@ import (
 // AdminModule 是後台用的 coupon 模組（*coupon.Module）。寫入方法在領域變更的同一個 transaction 內寫後台動作紀錄，所以呼叫者帶 actor。
 type AdminModule interface {
 	AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, error)
+	AdminCreateCampaignWithStoreState(ctx context.Context, actor adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error)
 	AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error
 	AdminEndCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 	AdminIssue(ctx context.Context, actor adminaudit.Actor, in coupon.IssueInput) (coupon.IssueResult, error)
@@ -133,13 +134,17 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
-	c, err := h.m.AdminCreateCampaign(ctx, actor, create)
+	c, state, err := h.m.AdminCreateCampaignWithStoreState(ctx, actor, create)
 	if err != nil {
 		return nil, h.failure(err, adminCreatePaths)
 	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{c}))
+	card, err := admissionStoreCard(h.images, state)
 	if err != nil {
 		return nil, err
+	}
+	cards := map[int64]*commonpb.StoreCard{}
+	if card != nil {
+		cards[state.StoreID] = card
 	}
 	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: toAdminCampaign(c, false, cards)}), nil
 }
@@ -173,16 +178,20 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
+	before, err := h.m.AdminGetCampaign(ctx, id)
+	if err != nil {
+		return nil, h.failure(err, noFieldPaths)
+	}
+	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{before.Campaign}))
+	if err != nil {
+		return nil, err
+	}
 	if err := h.m.AdminPublishCampaign(ctx, actor, id); err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
 	d, err := h.m.AdminGetCampaign(ctx, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
-	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
-	if err != nil {
-		return nil, err
 	}
 	return connect.NewResponse(&adminpb.PublishCampaignResponse{Campaign: toAdminCampaign(d.Campaign, d.Expired, cards)}), nil
 }
@@ -196,6 +205,14 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	if err != nil {
 		return nil, err
 	}
+	before, err := h.m.AdminGetCampaign(ctx, id)
+	if err != nil {
+		return nil, h.failure(err, noFieldPaths)
+	}
+	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{before.Campaign}))
+	if err != nil {
+		return nil, err
+	}
 	res, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})
 	if err != nil {
 		return nil, h.failure(err, adminEndPaths)
@@ -203,10 +220,6 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	d, err := h.m.AdminGetCampaign(ctx, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
-	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
-	if err != nil {
-		return nil, err
 	}
 	return connect.NewResponse(&adminpb.EndCampaignResponse{
 		Campaign: toAdminCampaign(d.Campaign, d.Expired, cards), VoidedVouchers: int32(min(res.Voided, 1<<31-1)), //nolint:gosec // 夾在 int32 範圍內

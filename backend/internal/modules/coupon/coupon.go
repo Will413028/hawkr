@@ -6,6 +6,7 @@ package coupon
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"time"
 	"uuid"
@@ -22,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -181,8 +183,10 @@ func New(d Deps) *Module {
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
 	vouch := voucher.New(voucher.Deps{
 		DB: d.DB, Qualify: q, Buyers: d.Buyers,
-		RequirePublicCard: func(ctx context.Context, storeID int64) error { return checkPublicCard(ctx, d.StoreDirectory, storeID) },
-		NewID:             d.NewID, Now: d.Now,
+		RequireFirstExposure: func(ctx context.Context, storeID int64) (*seller.StoreCard, error) {
+			return checkPublicCard(ctx, d.StoreDirectory, storeID)
+		},
+		NewID: d.NewID, Now: d.Now,
 	})
 	return &Module{
 		admin:     admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
@@ -202,27 +206,47 @@ func New(d Deps) *Module {
 
 // CreateCampaign 建立活動：賣家的直接 ACTIVE 並檢查配額，admin 的是 DRAFT。
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
+	c, _, err := m.CreateCampaignWithStoreState(ctx, in)
+	return c, err
+}
+
+func (m *Module) CreateCampaignWithStoreState(ctx context.Context, in CreateCampaignInput) (Campaign, StoreState, error) {
+	var state StoreState
 	if in.Issuer.StoreID > 0 {
-		if err := m.requirePublicCard(ctx, in.Issuer.StoreID); err != nil {
-			return Campaign{}, err
+		var err error
+		state, err = m.directory.StoreState(ctx, in.Issuer.StoreID)
+		if err != nil {
+			return Campaign{}, StoreState{}, err
+		}
+		if !state.Exists {
+			return Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)
+		}
+		if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {
+			return Campaign{}, StoreState{}, err
+		}
+		if state.Card == nil {
+			return Campaign{}, StoreState{}, errors.New("coupon：已公開店家缺少 StoreCard")
 		}
 	}
-	return m.campaign.Create(ctx, in)
+	c, err := m.campaign.Create(ctx, in)
+	return c, state, err
 }
 
-func (m *Module) requirePublicCard(ctx context.Context, storeID int64) error {
-	return checkPublicCard(ctx, m.directory, storeID)
-}
-
-func checkPublicCard(ctx context.Context, directory StoreDirectory, storeID int64) error {
+func checkPublicCard(ctx context.Context, directory StoreDirectory, storeID int64) (*seller.StoreCard, error) {
 	state, err := directory.StoreState(ctx, storeID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !state.Exists {
-		return model.NotFound(ctx, model.ReasonStoreNotFound)
+		return nil, model.NotFound(ctx, model.ReasonStoreNotFound)
 	}
-	return model.RequirePublicCard(ctx, state.HasPublicCard)
+	if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {
+		return nil, err
+	}
+	if state.Card == nil {
+		return nil, errors.New("coupon：已公開店家缺少 StoreCard")
+	}
+	return state.Card, nil
 }
 
 // PublishCampaign 把 DRAFT 的活動發布成 ACTIVE。
@@ -252,11 +276,6 @@ func (m *Module) Issue(ctx context.Context, in IssueInput) (IssueResult, error) 
 
 // IssueCompensation 建立補償券；(SourceType, SourceID) 冪等。
 func (m *Module) IssueCompensation(ctx context.Context, in CompensationInput) (CompensationResult, error) {
-	if in.StoreID > 0 {
-		if err := m.requirePublicCard(ctx, in.StoreID); err != nil {
-			return CompensationResult{}, err
-		}
-	}
 	return m.voucher.IssueCompensation(ctx, in)
 }
 

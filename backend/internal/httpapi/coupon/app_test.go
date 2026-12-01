@@ -50,6 +50,8 @@ type fakeModule struct {
 	claimableIn  coupon.ClaimableInput
 	sellerListIn coupon.SellerListInput
 	createIn     coupon.CreateCampaignInput
+	createState  coupon.StoreState
+	claimCard    *seller.StoreCard
 	endIn        coupon.EndCampaignInput
 	claimedBy    int64
 	detailStore  int64
@@ -82,13 +84,19 @@ func (f *fakeModule) GetVoucher(context.Context, int64, uuid.UUID) (coupon.Vouch
 func (f *fakeModule) Claim(_ context.Context, _ uuid.UUID, buyerID int64) (coupon.ClaimResult, error) {
 	f.calls = append(f.calls, "Claim")
 	f.claimedBy = buyerID
-	return coupon.ClaimResult{Voucher: f.view.Voucher}, f.err
+	return coupon.ClaimResult{Voucher: f.view.Voucher, StoreCard: f.claimCard}, f.err
 }
 
 func (f *fakeModule) CreateCampaign(_ context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error) {
 	f.calls = append(f.calls, "CreateCampaign")
 	f.createIn = in
 	return f.created, f.err
+}
+
+func (f *fakeModule) CreateCampaignWithStoreState(_ context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error) {
+	f.calls = append(f.calls, "CreateCampaign")
+	f.createIn = in
+	return f.created, f.createState, f.err
 }
 
 func (f *fakeModule) ListSellerCampaigns(_ context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error) {
@@ -148,10 +156,11 @@ func (f *fakeCustomers) CustomersAmong(_ context.Context, storeID int64, ids []i
 }
 
 type fakeStores struct {
-	suspended bool
-	asked     []seller.Capability
-	cards     []seller.StoreCard
-	cardsErr  error
+	suspended  bool
+	asked      []seller.Capability
+	cards      []seller.StoreCard
+	cardsErr   error
+	cardsCalls int
 }
 
 func (f *fakeStores) ActingStore(_ context.Context, _ int64, c seller.Capability) (seller.Store, error) {
@@ -163,6 +172,7 @@ func (f *fakeStores) ActingStore(_ context.Context, _ int64, c seller.Capability
 }
 
 func (f *fakeStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) {
+	f.cardsCalls++
 	return f.cards, f.cardsErr
 }
 
@@ -180,7 +190,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}}
+	r := &rig{module: &fakeModule{createState: coupon.StoreState{StoreID: callerStoreID, FirstExposed: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: callerStoreID, Status: seller.CardOpen}}}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}}
 	r.app, err = NewApp(r.module, r.buyers, r.custs, r.stores, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -257,8 +267,12 @@ func TestCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	r := newRig(t)
 	r.module.created = campaign()
 	in := cashInput()
-	if _, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})); err != nil {
+	res, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in}))
+	if err != nil {
 		t.Fatal(err)
+	}
+	if res.Msg.GetCampaign().GetCampaign().GetStore().GetId() != "11" || r.stores.cardsCalls != 0 {
+		t.Fatalf("建立回應未使用准入讀取的卡片或再次讀取：store=%+v calls=%d", res.Msg.GetCampaign().GetCampaign().GetStore(), r.stores.cardsCalls)
 	}
 	if r.module.createIn.TotalLimit != 0 {
 		t.Fatalf("不設上限應傳給模組 0（無上限），得到 %d", r.module.createIn.TotalLimit)
@@ -266,7 +280,7 @@ func TestCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	zero := int32(0)
 	in.TotalIssueLimit = &zero
 	r.module.calls = nil
-	_, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in}))
+	_, err = r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in}))
 	_, fields := reasonAndFields(err)
 	if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"campaign.total_issue_limit"}) || len(r.module.calls) != 0 {
 		t.Fatalf("上限 0 要擋在入口且不呼叫模組：code=%v fields=%v calls=%v", codeOf(err), fields, r.module.calls)
@@ -275,6 +289,19 @@ func TestCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	in.TotalIssueLimit = &five
 	if _, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})); err != nil || r.module.createIn.TotalLimit != 5 {
 		t.Fatalf("上限 5：err=%v limit=%d", err, r.module.createIn.TotalLimit)
+	}
+}
+
+func TestClaimCouponUsesAdmissionCardWithoutReadingAfterCommit(t *testing.T) {
+	r := newRig(t)
+	r.module.view.Campaign = campaign()
+	r.module.claimCard = &seller.StoreCard{StoreID: callerStoreID, Status: seller.CardOpen}
+	res, err := r.app.ClaimCoupon(signedIn(), connect.NewRequest(&pb.ClaimCouponRequest{CampaignId: campID.String()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetVoucher().GetCampaign().GetStore().GetId() != "11" || r.stores.cardsCalls != 0 {
+		t.Fatalf("領券回應未重用准入卡片：store=%+v StoreCards calls=%d", res.Msg.GetVoucher().GetCampaign().GetStore(), r.stores.cardsCalls)
 	}
 }
 
@@ -396,6 +423,15 @@ func TestCreateCampaignAcceptsMemberTargetType(t *testing.T) {
 	}
 	if r.module.createIn.TargetType != coupon.TargetMember || !slices.Equal(r.module.calls, []string{"CreateCampaign"}) {
 		t.Fatalf("target=%q calls=%v", r.module.createIn.TargetType, r.module.calls)
+	}
+}
+
+func TestCreateCampaignPublicCardRejectionDoesNotReadCardOrWarn(t *testing.T) {
+	r := newRig(t)
+	r.module.err = apperr.FailedPrecondition("店家尚未公開").WithReason(apperr.ReasonCouponStoreNotPublic)
+	_, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: cashInput()}))
+	if codeOf(err) != connect.CodeFailedPrecondition || r.stores.cardsCalls != 0 {
+		t.Fatalf("err=%v、StoreCards calls=%d，預期准入錯誤且不讀卡片", err, r.stores.cardsCalls)
 	}
 }
 

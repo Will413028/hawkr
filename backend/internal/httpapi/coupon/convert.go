@@ -155,25 +155,26 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 	return out
 }
 
-func (h *App) ownedStoreCard(ctx context.Context, st seller.Store) (*commonpb.StoreCard, error) {
+func admissionStoreCard(images rpc.Images, state coupon.StoreState) (*commonpb.StoreCard, error) {
+	if state.StoreID == 0 {
+		return nil, nil
+	}
+	if state.Card == nil {
+		return nil, fmt.Errorf("httpapi/coupon：店家 %d 的 admission state 缺少 StoreCard", state.StoreID)
+	}
+	return httpseller.ToStoreCard(images, *state.Card)
+}
+
+func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) (*commonpb.StoreCard, error) {
 	cards, err := h.storeCards(ctx, []int64{st.StoreID})
 	if err != nil {
-		return nil, err
+		h.log.WarnContext(ctx, "coupon seller campaign store card read failed", "store_id", st.StoreID, "error", err)
+		return nil, nil
 	}
 	if card := cards[st.StoreID]; card != nil {
 		return card, nil
 	}
-	h.log.WarnContext(ctx, "coupon seller campaign store card is unavailable", "store_id", st.StoreID)
-	return nil, nil
-}
-
-func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) *commonpb.StoreCard {
-	card, err := h.ownedStoreCard(ctx, st)
-	if err != nil {
-		h.log.WarnContext(ctx, "coupon seller campaign store card read failed", "store_id", st.StoreID, "error", err)
-		return nil
-	}
-	return card
+	return nil, fmt.Errorf("httpapi/coupon：店家 %d 的限店活動沒有 StoreCard", st.StoreID)
 }
 
 func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {

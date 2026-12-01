@@ -31,19 +31,21 @@ import (
 const callerAdmin = int64(77)
 
 type fakeAdminModule struct {
-	err   error
-	calls []string
+	err    error
+	calls  []string
+	events *[]string
 
-	actor      adminaudit.Actor
-	createIn   coupon.CreateCampaignInput
-	endIn      coupon.EndCampaignInput
-	issueIn    coupon.IssueInput
-	voidIn     coupon.VoidVoucherInput
-	quotaStore int64
-	quotaMax   int32
-	quotaValue int32
-	listIn     coupon.AdminListInput
-	vouchersIn coupon.VoucherListInput
+	actor       adminaudit.Actor
+	createIn    coupon.CreateCampaignInput
+	createState coupon.StoreState
+	endIn       coupon.EndCampaignInput
+	issueIn     coupon.IssueInput
+	voidIn      coupon.VoidVoucherInput
+	quotaStore  int64
+	quotaMax    int32
+	quotaValue  int32
+	listIn      coupon.AdminListInput
+	vouchersIn  coupon.VoucherListInput
 
 	created coupon.Campaign
 	detail  coupon.CampaignDetail
@@ -56,13 +58,24 @@ func (f *fakeAdminModule) AdminCreateCampaign(_ context.Context, a adminaudit.Ac
 	return f.created, f.err
 }
 
+func (f *fakeAdminModule) AdminCreateCampaignWithStoreState(_ context.Context, a adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error) {
+	f.calls, f.actor, f.createIn = append(f.calls, "Create"), a, in
+	return f.created, f.createState, f.err
+}
+
 func (f *fakeAdminModule) AdminPublishCampaign(_ context.Context, a adminaudit.Actor, _ uuid.UUID) error {
 	f.calls, f.actor = append(f.calls, "Publish"), a
+	if f.events != nil {
+		*f.events = append(*f.events, "Publish")
+	}
 	return f.err
 }
 
 func (f *fakeAdminModule) AdminEndCampaign(_ context.Context, a adminaudit.Actor, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error) {
 	f.calls, f.actor, f.endIn = append(f.calls, "End"), a, in
+	if f.events != nil {
+		*f.events = append(*f.events, "End")
+	}
 	return coupon.EndCampaignResult{Voided: 4}, f.err
 }
 
@@ -93,6 +106,9 @@ func (f *fakeAdminModule) AdminListCampaigns(_ context.Context, in coupon.AdminL
 
 func (f *fakeAdminModule) AdminGetCampaign(context.Context, uuid.UUID) (coupon.CampaignDetail, error) {
 	f.calls = append(f.calls, "Get")
+	if f.events != nil {
+		*f.events = append(*f.events, "Get")
+	}
 	return f.detail, f.err
 }
 
@@ -106,16 +122,21 @@ type adminRig struct {
 	module *fakeAdminModule
 	stores *fakeAdminStores
 	client couponv1alpha1connect.CouponAdminServiceClient
+	events *[]string
 }
 
 type fakeAdminStores struct {
-	cards []seller.StoreCard
-	err   error
-	asked [][]int64
+	cards  []seller.StoreCard
+	err    error
+	asked  [][]int64
+	events *[]string
 }
 
 func (f *fakeAdminStores) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
 	f.asked = append(f.asked, slices.Clone(ids))
+	if f.events != nil {
+		*f.events = append(*f.events, "StoreCards")
+	}
 	return f.cards, f.err
 }
 
@@ -129,9 +150,11 @@ func adminAs(p identity.Principal) func(http.Handler) http.Handler {
 
 func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	t.Helper()
-	m := &fakeAdminModule{}
 	storeName := "店家"
-	stores := &fakeAdminStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}}
+	events := []string{}
+	m := &fakeAdminModule{createState: coupon.StoreState{StoreID: callerStoreID, FirstExposed: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}}
+	m.events = &events
+	stores := &fakeAdminStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}, events: &events}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +166,7 @@ func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	mux.Handle(path, h)
 	srv := httptest.NewServer(adminAs(p)(mux))
 	t.Cleanup(srv.Close)
-	return &adminRig{admin: a, module: m, stores: stores, client: couponv1alpha1connect.NewCouponAdminServiceClient(srv.Client(), srv.URL)}
+	return &adminRig{admin: a, module: m, stores: stores, client: couponv1alpha1connect.NewCouponAdminServiceClient(srv.Client(), srv.URL), events: &events}
 }
 
 func adminPrincipal() identity.Principal {
@@ -329,6 +352,21 @@ func TestAdminCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	}
 }
 
+func TestAdminCreateCampaignUsesAdmissionCardWithoutReadingAfterCommit(t *testing.T) {
+	r := newAdminRig(t, adminPrincipal())
+	r.module.created = campaign()
+	in := adminCashInput()
+	store := "11"
+	in.StoreId = &store
+	res, err := r.client.CreateCampaign(context.Background(), connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetCampaign().GetCampaign().GetCampaign().GetStore().GetId() != store || len(r.stores.asked) != 0 {
+		t.Fatalf("建立回應未使用准入讀取的卡片或再次讀取：store=%+v asked=%v", res.Msg.GetCampaign().GetCampaign().GetCampaign().GetStore(), r.stores.asked)
+	}
+}
+
 // MEMBER 活動可以建立：入口不擋，傳給模組的目標型別是 MEMBER（店家範圍由模組檢查）。
 func TestAdminCreateCampaignAcceptsMemberTargetType(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
@@ -508,6 +546,51 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	}
 	if len(r.module.calls) != 0 {
 		t.Fatalf("被拒絕的請求不能碰模組：%v", r.module.calls)
+	}
+}
+
+func TestAdminListCampaignsReturnsInternalErrorWhenStoreCardIsMissing(t *testing.T) {
+	r := newAdminRig(t, adminPrincipal())
+	r.module.list = coupon.AdminCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: campaign()}}}
+	r.stores.cards = nil
+	_, err := r.client.ListCampaigns(context.Background(), connect.NewRequest(&adminpb.ListCampaignsRequest{}))
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("缺少限店活動卡片的錯誤碼=%v，預期 internal", connect.CodeOf(err))
+	}
+}
+
+func TestAdminPublishAndEndReadStoreCardBeforeMutation(t *testing.T) {
+	for _, name := range []string{"publish", "end"} {
+		t.Run(name, func(t *testing.T) {
+			r := newAdminRig(t, adminPrincipal())
+			storeID := int64(callerStoreID)
+			r.module.detail.Campaign.StoreID = &storeID
+			var err error
+			if name == "publish" {
+				_, err = r.client.PublishCampaign(context.Background(), connect.NewRequest(&adminpb.PublishCampaignRequest{CampaignId: campaignIDString()}))
+			} else {
+				_, err = r.client.EndCampaign(context.Background(), connect.NewRequest(&adminpb.EndCampaignRequest{CampaignId: campaignIDString(), Reason: "收尾"}))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			write := "Publish"
+			if name == "end" {
+				write = "End"
+			}
+			writeAt, readAt := -1, -1
+			for i, event := range *r.events {
+				if event == "StoreCards" {
+					readAt = i
+				}
+				if event == write {
+					writeAt = i
+				}
+			}
+			if readAt < 0 || writeAt < 0 || readAt >= writeAt {
+				t.Fatalf("事件順序=%v，StoreCards 必須早於 %s", *r.events, write)
+			}
+		})
 	}
 }
 

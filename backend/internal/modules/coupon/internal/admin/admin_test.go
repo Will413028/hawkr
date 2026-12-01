@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -109,7 +110,7 @@ func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 // DESIGNATED 的名單與限店的店家在寫入前檢查：名單指出第一個不存在的位置；店家不存在或已關閉指出 StoreID，停權不擋。
 func TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true}}
-	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true}, 12: {Exists: true, Closed: true}}}
+	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true, FirstExposed: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: 11}}, 12: {Exists: true, Closed: true}}}
 	s := newService(b, d)
 	spec := model.CampaignSpec{Title: "t"}
 
@@ -132,12 +133,12 @@ func TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting(t *testing.T)
 	}
 }
 
-func TestRequireOpenStoreRejectsNeverPublicStore(t *testing.T) {
-	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true}}}
+func TestRequireOpenStoreRejectsExposureStampLag(t *testing.T) {
+	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: 11}}}}
 	s := newService(&fakeBuyers{}, d)
 
 	err := s.requireOpenStore(context.Background(), 11)
 	if got := model.ReasonOf(err); got != model.Reason("COUPON_STORE_NOT_PUBLIC") {
-		t.Fatalf("從未公開的店家錯誤原因=%q，預期 COUPON_STORE_NOT_PUBLIC；err=%v", got, err)
+		t.Fatalf("尚未記錄首次公開的店家錯誤原因=%q，預期 COUPON_STORE_NOT_PUBLIC；err=%v", got, err)
 	}
 }

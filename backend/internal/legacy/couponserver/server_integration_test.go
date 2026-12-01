@@ -15,6 +15,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -50,10 +51,22 @@ type allBuyers struct{}
 
 func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { return ids, nil }
 
-type openDirectory struct{ hasPublicCard bool }
+type openDirectory struct {
+	firstExposed bool
+}
 
-func (d openDirectory) StoreState(context.Context, int64) (coupon.StoreState, error) {
-	return coupon.StoreState{Exists: true, HasPublicCard: d.hasPublicCard}, nil
+func firstExposedStoreState(storeID int64) coupon.StoreState {
+	return coupon.StoreState{
+		StoreID: storeID, Exists: true, FirstExposed: true, HasPublicCard: true,
+		Card: &seller.StoreCard{StoreID: storeID, Status: seller.CardOpen},
+	}
+}
+
+func (d openDirectory) StoreState(_ context.Context, storeID int64) (coupon.StoreState, error) {
+	if d.firstExposed {
+		return firstExposedStoreState(storeID), nil
+	}
+	return coupon.StoreState{StoreID: storeID, Exists: true}, nil
 }
 
 type fixture struct {
@@ -66,7 +79,7 @@ type fixture struct {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "coupon", Dir: coupon.Migrations()}))
-	m := coupon.New(coupon.Deps{DB: d, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{hasPublicCard: true}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	m := coupon.New(coupon.Deps{DB: d, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{firstExposed: true}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 	return &fixture{t: t, db: d, m: m, srv: New(m, slog.New(slog.NewTextHandler(io.Discard, nil)))}
 }
 

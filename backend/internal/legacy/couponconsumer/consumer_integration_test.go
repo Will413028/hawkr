@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -26,10 +27,17 @@ type allBuyers struct{}
 
 func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { return ids, nil }
 
+func firstExposedStoreState(storeID int64) coupon.StoreState {
+	return coupon.StoreState{
+		StoreID: storeID, Exists: true, FirstExposed: true, HasPublicCard: true,
+		Card: &seller.StoreCard{StoreID: storeID, Status: seller.CardOpen},
+	}
+}
+
 type openDirectory struct{}
 
-func (openDirectory) StoreState(context.Context, int64) (coupon.StoreState, error) {
-	return coupon.StoreState{Exists: true, HasPublicCard: true}, nil
+func (openDirectory) StoreState(_ context.Context, storeID int64) (coupon.StoreState, error) {
+	return firstExposedStoreState(storeID), nil
 }
 
 var now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

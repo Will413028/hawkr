@@ -12,6 +12,10 @@ func (m *Module) AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor
 	return m.admin.CreateCampaign(ctx, actor, in)
 }
 
+func (m *Module) AdminCreateCampaignWithStoreState(ctx context.Context, actor adminaudit.Actor, in CreateCampaignInput) (Campaign, StoreState, error) {
+	return m.admin.CreateCampaignWithStoreState(ctx, actor, in)
+}
+
 // AdminPublishCampaign 把 DRAFT 的活動發布成 ACTIVE。
 func (m *Module) AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error {
 	return m.admin.PublishCampaign(ctx, actor, id)

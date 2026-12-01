@@ -503,10 +503,6 @@ func (m *Module) StoreState(ctx context.Context, storeID int64) (StoreState, err
 	return m.profile.StoreState(ctx, storeID)
 }
 
-func (m *Module) StoreStates(ctx context.Context, storeIDs []int64) ([]StoreState, error) {
-	return m.profile.StoreStates(ctx, storeIDs)
-}
-
 // StoreExposure 是店家（含已關閉的 stint）與它此刻是否可以公開曝光。
 type StoreExposure = model.StoreExposure
 

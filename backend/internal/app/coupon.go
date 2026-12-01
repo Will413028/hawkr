@@ -34,7 +34,7 @@ func (s couponStores) StoreState(ctx context.Context, storeID int64) (coupon.Sto
 	if err != nil {
 		return coupon.StoreState{}, err
 	}
-	return coupon.StoreState{Exists: state.Exists, Closed: state.Closed, HasPublicCard: state.HasPublicCard}, nil
+	return coupon.StoreState{StoreID: state.StoreID, Exists: state.Exists, Closed: state.Closed, FirstExposed: state.FirstExposed, HasPublicCard: state.HasPublicCard, Card: state.Card}, nil
 }
 
 type couponBuyers struct{ buyers buyerReader }

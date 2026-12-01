@@ -218,7 +218,9 @@ func inInputOrder(storeIDs []int64, rows []store.SellerStore) []store.SellerStor
 type classified struct {
 	exposedStore
 	exposable     bool
+	firstExposed  bool
 	hasPublicCard bool
+	card          model.StoreCard
 }
 
 func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.SellerStore) ([]classified, error) {
@@ -236,10 +238,26 @@ func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.S
 		out = append(out, classified{
 			exposedStore:  exposedStore{store: verdicts[i].Store, publishedAt: published},
 			exposable:     verdicts[i].Exposable,
+			firstExposed:  row.FirstExposedAt != nil,
 			hasPublicCard: model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
+			card:          storeCard(row, verdicts[i].Exposable),
 		})
 	}
 	return out, nil
+}
+
+func storeCard(row store.SellerStore, exposable bool) model.StoreCard {
+	card := model.StoreCard{
+		StoreID: row.StoreID, StoreCode: row.StoreCode, LogoKey: row.LogoKey, CoverKey: row.CoverKey, TownCode: row.TownCode,
+		Status: model.CardStatusOf(model.Status(row.Status), exposable),
+	}
+	if card.Status == model.CardClosed {
+		card.LogoKey, card.CoverKey = nil, nil
+	}
+	if row.StoreName != nil && *row.StoreName != "" {
+		card.Name = row.StoreName
+	}
+	return card
 }
 
 func (s *Service) classifiedStores(ctx context.Context, storeIDs []int64) ([]classified, error) {
@@ -294,21 +312,11 @@ func (s *Service) StoreCards(ctx context.Context, storeIDs []int64) ([]model.Sto
 		return nil, err
 	}
 	out := make([]model.StoreCard, 0, len(ordered))
-	for i, row := range ordered {
+	for i := range ordered {
 		if !verdicts[i].hasPublicCard {
 			continue
 		}
-		card := model.StoreCard{
-			StoreID: row.StoreID, StoreCode: row.StoreCode, LogoKey: row.LogoKey, CoverKey: row.CoverKey, TownCode: row.TownCode,
-			Status: model.CardStatusOf(model.Status(row.Status), verdicts[i].exposable),
-		}
-		if card.Status == model.CardClosed {
-			card.LogoKey, card.CoverKey = nil, nil
-		}
-		if row.StoreName != nil && *row.StoreName != "" {
-			card.Name = row.StoreName
-		}
-		out = append(out, card)
+		out = append(out, verdicts[i].card)
 	}
 	return out, nil
 }
@@ -629,38 +637,23 @@ func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]m
 }
 
 func (s *Service) StoreState(ctx context.Context, storeID int64) (model.StoreState, error) {
-	states, err := s.StoreStates(ctx, []int64{storeID})
+	all, err := s.classifiedStores(ctx, []int64{storeID})
 	if err != nil {
 		return model.StoreState{}, err
 	}
-	return states[0], nil
-}
-
-func (s *Service) StoreStates(ctx context.Context, storeIDs []int64) ([]model.StoreState, error) {
-	all, err := s.classifiedStores(ctx, storeIDs)
-	if err != nil {
-		return nil, err
-	}
-	byID := make(map[int64]classified, len(all))
-	for _, c := range all {
-		byID[c.store.StoreID] = c
-	}
-	out := make([]model.StoreState, 0, len(storeIDs))
-	seen := make(map[int64]struct{}, len(storeIDs))
-	for _, storeID := range storeIDs {
-		if _, ok := seen[storeID]; ok {
-			continue
+	state := model.StoreState{StoreID: storeID}
+	if len(all) == 1 {
+		c := all[0]
+		state.Exists = true
+		state.Closed = c.store.Status == model.Closed
+		state.FirstExposed = c.firstExposed
+		state.HasPublicCard = c.hasPublicCard
+		if c.hasPublicCard {
+			card := c.card
+			state.Card = &card
 		}
-		seen[storeID] = struct{}{}
-		state := model.StoreState{StoreID: storeID}
-		if c, ok := byID[storeID]; ok {
-			state.Exists = true
-			state.Closed = c.store.Status == model.Closed
-			state.HasPublicCard = c.hasPublicCard
-		}
-		out = append(out, state)
 	}
-	return out, nil
+	return state, nil
 }
 
 // ResolvePrincipals 回傳存活（沒有關閉）的 stint 的 store_id 到所屬帳號的對照；已關閉與不存在的 ID 不在結果裡。一次查詢。

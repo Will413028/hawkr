@@ -209,9 +209,9 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 	wantReason(t, f.m.PublishCampaign(context.Background(), coupon.Campaign{}.ID), coupon.ReasonCampaignNotFound)
 }
 
-func TestCreateCampaignRequiresPublicCard(t *testing.T) {
+func TestCreateCampaignRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
-	f.dir.notPublic[storeA] = true
+	f.dir.firstExposed[storeA] = true
 	in := coupon.CreateCampaignInput{
 		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
@@ -221,7 +221,7 @@ func TestCreateCampaignRequiresPublicCard(t *testing.T) {
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE issuer_store_id = $1", storeA); n != 0 {
 		t.Fatalf("拒絕的活動仍寫入資料庫：%d", n)
 	}
-	f.dir.notPublic[storeA] = false
+	f.dir.firstExposed[storeA] = false
 	c, err := f.m.CreateCampaign(context.Background(), in)
 	if err != nil || c.StoreID == nil || *c.StoreID != storeA {
 		t.Fatalf("有公開名片的店家建立活動：campaign=%+v err=%v", c, err)

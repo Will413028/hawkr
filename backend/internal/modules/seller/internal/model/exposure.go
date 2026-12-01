@@ -133,7 +133,9 @@ type StoreState struct {
 	StoreID       int64
 	Exists        bool
 	Closed        bool
+	FirstExposed  bool
 	HasPublicCard bool
+	Card          *StoreCard
 }
 
 // HasPublicCard 回報店家有沒有公開的店家卡片（StoreCard 的可見性規則，唯一的定義點）：first_exposed_at 有值（曾經公開過），

@@ -100,15 +100,11 @@ func (s sellerStores) StoreSuspended(ctx context.Context, storeID int64) (bool, 
 
 // StoreState 與 internal/app 的 couponStores 同一個做法：店家不存在回 Exists=false。
 func (s sellerStores) StoreState(ctx context.Context, storeID int64) (coupon.StoreState, error) {
-	stores, err := s.sellers.StoresWithExposure(ctx, []int64{storeID})
+	state, err := s.sellers.StoreState(ctx, storeID)
 	if err != nil {
 		return coupon.StoreState{}, err
 	}
-	if len(stores) == 0 {
-		return coupon.StoreState{}, nil
-	}
-	st := stores[0]
-	return coupon.StoreState{Exists: true, Closed: st.Store.Status == seller.Closed, HasPublicCard: st.HasPublicCard}, nil
+	return coupon.StoreState{StoreID: state.StoreID, Exists: state.Exists, Closed: state.Closed, FirstExposed: state.FirstExposed, HasPublicCard: state.HasPublicCard, Card: state.Card}, nil
 }
 
 type buyerExists struct{ buyers *buyer.Module }

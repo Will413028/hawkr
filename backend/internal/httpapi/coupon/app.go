@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -30,6 +31,7 @@ type Module interface {
 	GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (coupon.VoucherView, error)
 	Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
+	CreateCampaignWithStoreState(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
 	GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (coupon.CampaignDetail, error)
 	EndCampaign(ctx context.Context, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
@@ -321,9 +323,13 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, voucherStoreIDs([]coupon.VoucherView{view}))
-	if err != nil {
-		return nil, err
+	cards := map[int64]*commonpb.StoreCard{}
+	if view.Campaign.StoreID != nil {
+		card, err := admissionStoreCard(h.images, coupon.StoreState{StoreID: *view.Campaign.StoreID, Card: res.StoreCard})
+		if err != nil {
+			return nil, err
+		}
+		cards[*view.Campaign.StoreID] = card
 	}
 	return connect.NewResponse(&pb.ClaimCouponResponse{Voucher: toVoucher(view, cards, false)}), nil
 }
@@ -349,10 +355,6 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.ownedStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
 	if len(buyers) > 0 {
 		own, err := h.buyerID(ctx)
 		if err != nil {
@@ -375,9 +377,13 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
-	c, err := h.module.CreateCampaign(ctx, create)
+	c, state, err := h.module.CreateCampaignWithStoreState(ctx, create)
 	if err != nil {
 		return nil, h.failure(err, createPaths)
+	}
+	storeCard, err := admissionStoreCard(h.images, state)
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false, storeCard)}), nil
 }
@@ -402,7 +408,10 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	if err != nil {
 		return nil, err
 	}
-	storeCard := h.sellerResponseStoreCard(ctx, st)
+	storeCard, err := h.sellerResponseStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	in.StoreID = st.StoreID
 	scope := rpc.FilterScope(procedure, rpc.FormatID(st.StoreID), statusKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
@@ -431,7 +440,10 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 	if err != nil {
 		return nil, err
 	}
-	storeCard := h.sellerResponseStoreCard(ctx, st)
+	storeCard, err := h.sellerResponseStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	d, err := h.module.GetSellerCampaign(ctx, st.StoreID, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -456,7 +468,10 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, err
 	}
-	storeCard := h.sellerResponseStoreCard(ctx, st)
+	storeCard, err := h.sellerResponseStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	res, err := h.module.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: id, StoreID: st.StoreID})
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)

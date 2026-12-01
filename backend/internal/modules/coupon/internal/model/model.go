@@ -238,8 +238,8 @@ func Precondition(ctx context.Context, r Reason) error {
 	return WithReason(apperr.FailedPrecondition("%s", message(ctx, r)), r)
 }
 
-func RequirePublicCard(ctx context.Context, hasPublicCard bool) error {
-	if hasPublicCard {
+func RequireFirstExposure(ctx context.Context, firstExposed bool) error {
+	if firstExposed {
 		return nil
 	}
 	return Precondition(ctx, ReasonStoreNotPublic)
