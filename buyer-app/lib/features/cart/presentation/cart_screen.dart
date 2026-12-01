@@ -44,6 +44,7 @@ import 'widgets/coupon_selection_sheet.dart';
 import 'widgets/merchant_group_card.dart';
 import 'widgets/delivery_notes_section.dart';
 import 'widgets/payment_details_section.dart';
+import 'applied_coupon_refresh.dart';
 import '../../seller/data/store_card_display.dart';
 import '../../seller/data/store_card_provider.dart';
 import 'widgets/shipping_section.dart';
@@ -63,7 +64,10 @@ class CartScreen extends ConsumerStatefulWidget {
 class _CartScreenState extends ConsumerState<CartScreen> {
   bool _isOpeningSheet = false;
   bool _isClearing = false;
+  bool _couponRefreshing = false;
   final Map<String, Voucher> _appliedCoupons = {};
+  late final AppliedCouponRefresh _appliedCouponRefresh;
+  ({String storeId, int orderAmount, String campaignId})? _couponRefreshTarget;
   final TextEditingController _deliveryNotesController =
       TextEditingController();
   Future<List<Voucher>>? _couponFuture;
@@ -75,6 +79,41 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   @override
   void initState() {
     super.initState();
+    _appliedCouponRefresh = AppliedCouponRefresh(
+      loadCoupons: ({required storeId, required orderAmount}) => ref
+          .read(cartControllerProvider.notifier)
+          .loadAvailableCoupons(storeId: storeId, orderAmount: orderAmount),
+      onRefreshChanged: (refreshing) {
+        if (!mounted || _couponRefreshing == refreshing) return;
+        setState(() => _couponRefreshing = refreshing);
+      },
+      onRefreshed:
+          ({
+            required campaignId,
+            required updatedCoupon,
+            required storeId,
+            required orderAmount,
+            required availableCoupons,
+          }) {
+            if (!mounted) return;
+            setState(() {
+              if (updatedCoupon == null) {
+                _appliedCoupons.removeWhere(
+                  (_, coupon) => coupon.campaign.id == campaignId,
+                );
+              } else {
+                for (final key in _appliedCoupons.keys.toList()) {
+                  if (_appliedCoupons[key]?.campaign.id == campaignId) {
+                    _appliedCoupons[key] = updatedCoupon;
+                  }
+                }
+              }
+              _couponCachedSellerId = storeId;
+              _couponCachedOrderAmount = orderAmount;
+              _couponFuture = Future.value(availableCoupons);
+            });
+          },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _skipRouteTransition();
       await ref.read(cartControllerProvider.future);
@@ -87,6 +126,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   @override
   void dispose() {
+    _appliedCouponRefresh.dispose();
     _deliveryNotesController.dispose();
     super.dispose();
   }
@@ -296,6 +336,57 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     return future;
   }
 
+  ({String storeId, int orderAmount, String campaignId})?
+  _couponRefreshTargetFor(CartState state) {
+    final data = state.data;
+    if (data == null) return null;
+    final checkedItems = data.items
+        .where((item) => state.checkedSkuIds.contains(item.skuId))
+        .toList();
+    if (checkedItems.isEmpty) return null;
+    final checkedGroups = data.groups
+        .where(
+          (group) => group.items.any(
+            (item) => state.checkedSkuIds.contains(item.skuId),
+          ),
+        )
+        .toList();
+    if (checkedGroups.length != 1) return null;
+    final coupon = checkedItems
+        .map((item) => _appliedCoupons[_cartItemKeyFor(item)])
+        .whereType<Voucher>()
+        .firstOrNull;
+    if (coupon == null) return null;
+    final orderAmount = checkedItems
+        .fold<double>(0, (total, item) => total + item.price * item.count)
+        .round();
+    if (orderAmount <= 0) return null;
+    return (
+      storeId: checkedGroups.single.storeId,
+      orderAmount: orderAmount,
+      campaignId: coupon.campaign.id,
+    );
+  }
+
+  void _scheduleAppliedCouponRefresh(CartState state) {
+    final target = _couponRefreshTargetFor(state);
+    if (target == null) {
+      _couponRefreshTarget = null;
+      _appliedCouponRefresh.cancel();
+      return;
+    }
+    if (_couponRefreshTarget == target) return;
+    _couponRefreshTarget = target;
+    _couponFuture = null;
+    _couponCachedSellerId = '';
+    _couponCachedOrderAmount = -1;
+    _appliedCouponRefresh.schedule(
+      storeId: target.storeId,
+      orderAmount: target.orderAmount,
+      campaignId: target.campaignId,
+    );
+  }
+
   Future<Voucher?> _showCouponSheet() async {
     final future = _loadCoupons();
     final selected = await showModalBottomSheet<Voucher>(
@@ -317,6 +408,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           _appliedCoupons[_cartItemKeyFor(item)] = selected;
         }
       }
+      _couponRefreshTarget = _couponRefreshTargetFor(_cartState);
     });
     final title = couponDisplayTitle(selected);
     showCommonSnackBar(context, '已套用優惠券：$title');
@@ -494,6 +586,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       if (nextState == null) return;
       final items = nextState.data?.items ?? const <CartItem>[];
       _syncCouponMap(items);
+      _scheduleAppliedCouponRefresh(nextState);
       if (!_viewCartSent && items.isNotEmpty) {
         _viewCartSent = true;
         ref
@@ -707,6 +800,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     productTotal: _productTotal,
                                     shippingTotal: _shippingTotal,
                                     couponDiscount: _couponDiscount,
+                                    couponDiscountLoading: _couponRefreshing,
                                     grandTotal: _grandTotal,
                                     canSelectCoupon: _canSelectCoupon,
                                     onSelectCoupon: _showCouponSheet,
