@@ -5,7 +5,7 @@
 | 狀態 | accepted（Will 2026-10-03；2026-10-07 修訂，見文末） |
 | 日期 | 2026-10-03 |
 | 影響範圍 | `internal/modules/discovery`、`internal/modules/seller`（可公開曝光的批次查詢）、`internal/legacy`（order、product、review 的 port 實作）、Java order-service（新增各店統計的 RPC） |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7d；決定第 8 項 |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7d；決定第 8 項 |
 | 路徑基準 | `backend/` |
 
 ## 脈絡

@@ -394,7 +394,7 @@
 
 ## 10e 第 5a 刀：賣家端 PayUni 狀態由伺服器推導（2026-10-21）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5a-design.md`（v1.2）與它的「實作時的修訂」。`GetMyPayUni`、`PayUniRemedy` 的刪除與 `KYCFlow` 帶 `payuni` 見上面「階段 2（7c）」與 `PayUniProblemOf` 兩列。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5a-design.md`（v1.2）與它的「實作時的修訂」。`GetMyPayUni`、`PayUniRemedy` 的刪除與 `KYCFlow` 帶 `payuni` 見上面「階段 2（7c）」與 `PayUniProblemOf` 兩列。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -404,7 +404,7 @@
 
 ## 10e 第 5b 刀：admin 對店家動作的可用性與原因（2026-10-21）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5b-design.md`（v1.3）與它的「實作時的修訂」。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5b-design.md`（v1.3）與它的「實作時的修訂」。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -416,7 +416,7 @@
 
 ## 10e 目錄 enum 文字守門（第 2、3 刀，2026-10-22）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`（v1.3）與它的「實作時的修訂」。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`（v1.3）與它的「實作時的修訂」。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -464,7 +464,7 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 
 ## 10f-1：賣家端的詢問與檢舉清單（2026-11-22）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/step10f-1-design.md`（F1–F7）與 `step10f-3-design.md`（H1b）。「從零設計的做法」只寫程式與設計文件已經說出來的；設計文件沒有講的理由不補編。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10f-1-design.md`（F1–F7）與 `step10f-3-design.md`（H1b）。「從零設計的做法」只寫程式與設計文件已經說出來的；設計文件沒有講的理由不補編。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|

@@ -138,7 +138,7 @@ function mutationResource(data: unknown): Wire {
 
 /**
  * 代行店面（`/admin/sellers/:store_id/storefront*`）：店面資料已在單體的 seller 模組，四條路由從步驟 9
- * 起固定回 503，到 A10 以 Connect 的代行契約恢復（計畫 `2026-09-29-a3-buyer-seller.md` 步驟 8）。這一支不轉換
+ * 起固定回 503，到 A10 以 Connect 的代行契約恢復（計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8）。這一支不轉換
  * 任何資料：請求照樣送出，授權鏈與稽核的結果、503 都原樣交給呼叫端；萬一回應成功也不讀它，丟
  * `DelegatedRepoNotWiredError`，不憑一個還沒有契約的形狀猜欄位。
  */

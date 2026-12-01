@@ -6,7 +6,7 @@
 | 日期 | 2026-10-02 |
 | 影響範圍 | `internal/modules/seller`（KYC、PayUni、刪店清理）、`internal/platform/seal`、`internal/legacy`（PayUni webhook 的 consumer、`merchant.verification.*` 的 relay）、admin、website、seller-app |
 | 修訂 | `2026-07-20-seller-kyc-pii-encryption-scope.md` 的加密實作（範圍不變） |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7c |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7c |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -163,7 +163,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 
 ## 修訂：10c 補充：入駐同意紀錄（2026-10-07，Will 決定，步驟 10c 第 0b 刀）
 
-本節補充上面「個資保留」；來源是決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10c-decision-brief.md` D2。
+本節補充上面「個資保留」；來源是決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10c-decision-brief.md` D2。
 
 **決策**：
 - 三份文件與時點：開店（`ApplyStore`）同意賣家契約 `SELLER_TERMS`；送出 KYC（`SubmitKYC`）確認已閱讀個資蒐集告知 `KYC_PRIVACY_NOTICE`、同意 PayUni 服務條款 `PAYUNI_TERMS`。每個操作要求的種類固定，多一種、少一種、重複都是 `invalid_argument`。
@@ -180,7 +180,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 
 ## 修訂：10e 第 2b-0 刀：退回改成逐項問題（2026-10-12，Will 決定）
 
-本節取代 7c 以來「退回 = 一段理由加 `required_fields`（要補的欄位名）」的模型；來源是決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10e-decision-brief.md` 的第 2b 刀設計簡報題 2（Will 選 (c)）。
+本節取代 7c 以來「退回 = 一段理由加 `required_fields`（要補的欄位名）」的模型；來源是決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-decision-brief.md` 的第 2b 刀設計簡報題 2（Will 選 (c)）。
 
 **脈絡**：舊模型只回答「哪個欄位」，沒有回答「為什麼」，公司文件合併成一個值（`BUSINESS_COMPANY_DOCUMENTS`），賣家改順序就指不到那一張；「這次退回還算不算數」由 website 與 seller-app 各自用時間戳推導，同一套邏輯寫了兩份。業界基準：Stripe Connect 的 `requirements`（`currently_due` 由伺服器算，`errors[]` 每項有 requirement、code、reason）、Sumsub 的 `rejectLabels`（原因碼）與 `moderationComment`（給申請人）／`clientComment`（內部）、AIP-193 的 `FieldViolation`。
 
@@ -197,7 +197,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 
 ## 修訂：10e 第 2b 刀：登記資料查詢是有期限的資源（2026-10-12，Will 決定）
 
-本節取代 10a 第 4 刀「PENDING 的出口只有三個，不需要掃描 job，重新查詢就是出口」；來源是決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10e-decision-brief.md` 的第 2b 刀設計簡報題 1（Will 選 (b′)）。
+本節取代 10a 第 4 刀「PENDING 的出口只有三個，不需要掃描 job，重新查詢就是出口」；來源是決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-decision-brief.md` 的第 2b 刀設計簡報題 1（Will 選 (b′)）。
 
 **脈絡**：舊機制的前提是「重新查詢就是出口」，但兩份後台實作都在查詢中停用「重新查詢」、並以猜的上限輪詢，job 遺失（程序當掉、River 丟棄）留下的 PENDING 就成了沒有人收得掉的死結；前提已經失效。業界基準：AIP-151（長時間工作的狀態放在資源上，終態由伺服器負責，client 以 Get 輪詢到終態）、Stripe 的 `requirements.pending_verification`（非同步驗證的狀態在資源上）。選項 (b)（正式的 `Operation` 資源）與 (c)（server-streaming）不採用：這裡只有一種工作、只有一位審核員，Operation 與查詢列是同一件事存兩份；改用 (c) 的觸發條件是同時有多位審核員、或佇列頁要即時更新多筆。
 
@@ -216,7 +216,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 
 ## 修訂：10e 第 2c-3 刀：關店可逆，個資保留依關閉原因（2026-10-15，Will 決定「全照這版做」）
 
-本節修訂上面的「個資保留」與「比對 hash 的保留」；來源是決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10e-2c3-brief.md`（W7、W8、R6）。基準：停用與刪除分開、刪除走保留期（Google Cloud 的 soft deletion、Shopify 終止後保留 2 年、eBay 以限制處理代替刪除）；P2B 第 4 條第 3 項要求撤回終止時恢復並交還生效前的資料；DSA 第 20 條第 1 項申訴期至少六個月。
+本節修訂上面的「個資保留」與「比對 hash 的保留」；來源是決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-2c3-brief.md`（W7、W8、R6）。基準：停用與刪除分開、刪除走保留期（Google Cloud 的 soft deletion、Shopify 終止後保留 2 年、eBay 以限制處理代替刪除）；P2B 第 4 條第 3 項要求撤回終止時恢復並交還生效前的資料；DSA 第 20 條第 1 項申訴期至少六個月。
 
 - **關店可逆，不可逆的點移到清理**：關店（`close()`）只記為什麼關的、結束預告終止、移除 SELLER、發 `StoreClosed`；logo 與封面連同 media 的引用留在店家列，到清理才釋放並記成退場（`stores_closed_images_check` 改成「已清理的店沒有圖片」）；relay 不再把 `StoreClosed` 轉成 `seller.deleted`，清理的同一個 transaction 發新事件 `StoreRetired`，relay 轉成 `seller.deleted`（product、social、im、notification、pricebook 的刪除動作因此晚到清理時）。
 - **保留期依關閉原因**（目的不同：爭議處理對資料最小化）：`closed_by = TERMINATION`（平台終止）是 `greatest(關閉後 30 天, 帳號上未撤銷的終止中最晚的申覆期限)`——申覆期限是終止生效後 184 天（任何連續六個曆月的最大長度，不短於條款的「六個月」），已撤銷的終止不延長，第一項只在訂單拖過申覆期間才起作用，保住條款 21.6「終止後三十日內請求資料」；`ACCOUNT_OWNER`、`ACCOUNT_DELETION` 維持關閉後 30 天。判斷式只有 `RetireDueStores` 一支查詢（`now > retire_after`、未清理、沒有 hold），清理與恢復營業（`closing.Reopen`）共用，兩個保留期的時數都由 Go 常數傳入。`stores_pii_purged_check` 不再檢查「關閉滿 30 天」，資料庫只保證「已清理 ⇒ 已關閉」。
@@ -228,13 +228,13 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 
 ## 修訂：10e 第 3c-b-4 刀：關店後的個資保留改為 6 個月（2026-10-19，Will 核准設計書 Q2 (a)、Q4 (a)）
 
-本節修訂上面「個資保留」與 2026-10-15 修訂的 30 天。來源是設計書 `docs/plans/2026-09-29-a3-buyer-seller/step10e-3cb-design.md`（B21、Q2、Q4、G12）與 rb R5。基準：詐欺犯罪危害防制條例第 37 條第 1 項要求採可行之技術、於合理期間保存足以重建使用者與個別交易的資料（用戶註冊及確認身分程序所得資料、連線紀錄、交易紀錄），第 2 項的調取資料要保存六個月；Will 照建議採關店後 6 個月，上線前請律師確認（REAL：現行法；6 個月這個值待律師確認）。
+本節修訂上面「個資保留」與 2026-10-15 修訂的 30 天。來源是設計書 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3cb-design.md`（B21、Q2、Q4、G12）與 rb R5。基準：詐欺犯罪危害防制條例第 37 條第 1 項要求採可行之技術、於合理期間保存足以重建使用者與個別交易的資料（用戶註冊及確認身分程序所得資料、連線紀錄、交易紀錄），第 2 項的調取資料要保存六個月；Will 照建議採關店後 6 個月，上線前請律師確認（REAL：現行法；6 個月這個值待律師確認）。
 
 - **`StoreRetention` 從 720 小時（30 天）改成 4416 小時（184 天）**：6 個曆月最長是 184 天，所以不論哪一天關店都不短於「六個月」（同 `AppealWindow` 的選法）；用固定時數而不是月份，因為 Go 與 SQL 的固定時數才處處相同（timestamptz 加日數依 session 時區計算）。保留期的時數只從 `model.StoreRetention` 這一個常數來，`RetireDueStores` 的 `retention_hours` 由清理（purge）與恢復營業（closing）兩個呼叫方傳入，沒有第二份。
 - **範圍（Q2 (a)）**：整個 stint 的個資一起延到 6 個月，不拆成兩段清理：店家聯絡與地址、店名與說明、KYC 個人欄位與證件、PayUni 自由文字、食品登錄字號與理由、同意紀錄的 IP 與 User-Agent，清理的範圍不變，只是晚到 6 個月。理由：拆成「註冊、身分與連線資料保存 6 個月、其餘 30 天」要兩段清理、兩個保留期與兩份法律文字，卻沒有對應的法定要求，多出的一段只是為了少保存幾個欄位 150 天。
 - **終止合作關店**：`greatest(關閉後保留期, 申覆期限)` 的式子不變；兩個常數現在同值（4416 小時）：造成關店的終止在關店之前已生效，所以它自己的申覆期限一定不晚於關店加保留期；申覆期限那一項只在帳號上有生效時間晚於關店的另一筆未撤銷終止時才起作用（關店之後才發現的 21.3 事由、關聯帳號的終止）。保存來函（`hold_until`）、申覆的 legal hold 與恢復營業的規則不變：恢復只問保留期是否已過。
 - **身分比對 hash（W8）**不變：措施擁有的快照不受清理影響，保留到終止撤銷為止。
-- **還沒做、列為上線的阻擋條件**（計畫書 `2026-09-29-a3-buyer-seller.md` 的 I-legal 項）：(1) 四份法律文字（隱私權政策、賣家身分認證告知事項、食品業者登錄告知事項、賣家合作條款附件）仍寫「關店後 30 天」，依 rb §4 法律文字在 I-legal 改，本刀不改；現在程式保存 6 個月而公告寫 30 天，系統未上線所以沒有讀者受影響；(2) identity（註冊與登入資料、連線紀錄）與買家的保存期（Q4 (a)）是獨立的上線前步驟，本刀不碰：帳號刪除現在立刻清 identity 資料；(3) 新資料類別（詢問的說明與回覆、主管機關對轉報的回覆、來函的摘要與對象）的保存期（設計 B31）。
+- **還沒做、列為上線的阻擋條件**（計畫書 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 的 I-legal 項）：(1) 四份法律文字（隱私權政策、賣家身分認證告知事項、食品業者登錄告知事項、賣家合作條款附件）仍寫「關店後 30 天」，依 rb §4 法律文字在 I-legal 改，本刀不改；現在程式保存 6 個月而公告寫 30 天，系統未上線所以沒有讀者受影響；(2) identity（註冊與登入資料、連線紀錄）與買家的保存期（Q4 (a)）是獨立的上線前步驟，本刀不碰：帳號刪除現在立刻清 identity 資料；(3) 新資料類別（詢問的說明與回覆、主管機關對轉報的回覆、來函的摘要與對象）的保存期（設計 B31）。
 
 ## 修訂：pricebook 刪除（2026-10-28，ADR `2026-10-27-general-ecommerce-scope-cut` D1；計畫 `2026-10-27-ecommerce-scope-cut` 步驟 6，計畫已刪除，見 `2026-10-27-general-ecommerce-scope-cut` 文末修訂）
 

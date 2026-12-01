@@ -6,7 +6,7 @@
 | 日期 | 2026-09-29 |
 | 影響範圍 | `internal/httpapi`（入口、`rpc` 的授權）、`internal/modules/seller`、`internal/modules/buyer`、`internal/legacy/gatewayproxy`、gateway 的 `authz`、`storeid`、`buyerid` |
 | 取代 | `2026-09-18-seller-capability-authorization.md` 的 D3、D4；`2026-08-19-identity-current-store-id-rpc.md` |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md`（決定第 2 項，步驟 1、7） |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md`（決定第 2 項，步驟 1、7） |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -85,7 +85,7 @@ A3 把 buyer、seller 搬進單體，入口在單體（A2），gateway 只剩還
 
 ## 修訂：能力宣告可以掛在其他模組的 AppService（2026-10-17，Will）
 
-原決策段保留歷史；決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10d-a7-social-brief.md` D1 與 D3（Will 全照建議）。
+原決策段保留歷史；決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10d-a7-social-brief.md` D1 與 D3（Will 全照建議）。
 
 - 「宣告＝掛載」的原則不變，但不再限於 `SellerAppService`：資源被買家與店家共用的模組（A7 的 `SocialAppService`）在自己的方法宣告「以店家身分動作時需要的賣家能力」（`seller.Cap*`），或明列豁免與理由。由擁有資料的模組先依資源歸屬推導這次是不是店家身分，是才向 seller 公開 API 檢查能力（`seller.ActingStore` 或 `CapabilitiesOf`），不是則不查；handler 仍不自己檢查。啟動時的雙向對照照舊，各 service 各一張宣告表。
 - 停權時的分類（D3）：新增類能力（`CapMarketing`）被停權擋下，收縮類能力（`CapContentContract`）與收縮需要的讀取放行；被拒的回應照舊（`permission_denied`＋`SELLER_SUSPENDED`）。
