@@ -115,6 +115,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get couponPercentDiscountExample => '例如：10';
 
   @override
+  String get couponPercentMustBeOneToNinetyNine => '折扣百分比需介於 1% 至 99%';
+
+  @override
   String get reportMessageTitle => '檢舉訊息';
 
   @override

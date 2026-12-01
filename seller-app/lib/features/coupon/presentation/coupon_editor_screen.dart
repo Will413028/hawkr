@@ -23,7 +23,7 @@ import '../../../shared/widgets/hk_frosted_card_surface.dart';
 import '../../../shared/widgets/hk_icon.dart';
 import '../../customer/data/customer_model.dart';
 import '../../customer/data/customer_repository.dart';
-import '../data/coupon_campaign_input.dart';
+import '../data/coupon_form_model.dart';
 import '../data/coupon_model.dart';
 import 'coupon_form_validation.dart';
 import 'coupon_controller.dart';
@@ -56,11 +56,14 @@ import 'widgets/top_bar.dart';
 ///
 /// [coupon] 為 null → 建立模式，否則為編輯模式（保留欄位）。
 class CouponEditorScreen extends HookConsumerWidget {
-  const CouponEditorScreen({super.key, this.coupon});
+  const CouponEditorScreen({super.key, this.coupon, this.clock = DateTime.now});
+
   final Coupon? coupon;
+  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final initialNow = clock();
     final scrollCtrl = useScrollController();
 
     final nameCtrl = useTextEditingController(text: coupon?.title ?? '');
@@ -80,11 +83,11 @@ class CouponEditorScreen extends HookConsumerWidget {
     final noExpiry = useState(_initialNoExpiry(coupon));
     final selectedDays = useState<int?>(null);
     final useCustomDate = useState(false);
-    final validUntil = useState(_initialValidUntil(coupon));
+    final validUntil = useState(_initialValidUntil(coupon, initialNow));
     final hasExpiry = useState(
       coupon?.endAt != null && coupon!.endAt!.isNotEmpty,
     );
-    final calendarMonth = useState(DateTime.now());
+    final calendarMonth = useState(initialNow);
 
     final targetUserType = useState('全部會員');
     final selectedUsers = useState<List<Map<String, String>>>([]);
@@ -93,6 +96,45 @@ class CouponEditorScreen extends HookConsumerWidget {
     final selectedTagIds = useState<Set<String>>({});
     final tagCustomers = useState<List<Customer>>([]);
     final tagLoading = useState(false);
+    CouponFormModel formModel() {
+      final pb.TargetType targetType;
+      if (targetUserType.value == '消費過會員') {
+        targetType = pb.TargetType.TARGET_TYPE_MEMBER;
+      } else if (targetUserType.value == '指定會員' ||
+          targetUserType.value == 'TAG 標籤') {
+        targetType = pb.TargetType.TARGET_TYPE_DESIGNATED;
+      } else {
+        targetType = pb.TargetType.TARGET_TYPE_ALL;
+      }
+      final designatedBuyerIds =
+          targetType != pb.TargetType.TARGET_TYPE_DESIGNATED
+          ? const <String>[]
+          : targetUserType.value == 'TAG 標籤'
+          ? tagCustomers.value
+                .map((customer) => customer.id)
+                .where((id) => id.isNotEmpty && id != '0')
+                .toList()
+          : selectedUsers.value
+                .map((user) => user['accountId'] ?? user['id'] ?? '')
+                .where((id) => id.isNotEmpty)
+                .toList();
+      final endDate = noExpiry.value
+          ? DateTime(initialNow.year + 1, initialNow.month, initialNow.day)
+          : validUntil.value;
+      return CouponFormModel(
+        title: nameCtrl.text,
+        discountType: discountRule.value,
+        discountValue: discountCtrl.text,
+        thresholdAmount: minPurchaseCtrl.text,
+        maxDiscountAmount: maxDiscountCtrl.text,
+        targetType: targetType,
+        startTime: clock(),
+        endDate: endDate,
+        hasEndDate: hasExpiry.value || noExpiry.value,
+        designatedBuyerIds: designatedBuyerIds,
+      );
+    }
+
     final tagToggle = useMemoized(
       () => TagAudienceToggle<Customer>(
         fetch: (tagId) =>
@@ -129,19 +171,6 @@ class CouponEditorScreen extends HookConsumerWidget {
         maxDiscountCtrl.removeListener(onChange);
       };
     }, [nameCtrl, discountCtrl, minPurchaseCtrl, maxDiscountCtrl]);
-
-    bool isFormComplete() {
-      if (nameCtrl.text.trim().isEmpty) return false;
-      if (discountCtrl.text.trim().isEmpty) return false;
-      if (!hasValidCouponMaxDiscount(
-        isPercent: discountRule.value == CouponType.percent,
-        maxDiscountAmount: maxDiscountCtrl.text,
-      )) {
-        return false;
-      }
-      if (!hasExpiry.value && !noExpiry.value) return false;
-      return true;
-    }
 
     Future<void> onPickPhoto() async {
       try {
@@ -198,50 +227,12 @@ class CouponEditorScreen extends HookConsumerWidget {
         FloatingToast.error(context, '請輸入優惠券名稱');
         return;
       }
+      final form = formModel();
+      if (!form.isValid) return;
       saving.value = true;
       try {
-        final isPercent = discountRule.value == CouponType.percent;
-        final pb.TargetType targetType;
-        if (targetUserType.value == '消費過會員') {
-          targetType = pb.TargetType.TARGET_TYPE_MEMBER;
-        } else if (targetUserType.value == '指定會員' ||
-            targetUserType.value == 'TAG 標籤') {
-          targetType = pb.TargetType.TARGET_TYPE_DESIGNATED;
-        } else {
-          targetType = pb.TargetType.TARGET_TYPE_ALL;
-        }
-        final now = DateTime.now();
-        final endTime = noExpiry.value
-            ? DateTime(now.year + 1, now.month, now.day)
-            : validUntil.value;
-        final disc = discountCtrl.text.trim();
-        final designatedBuyerIds =
-            targetType == pb.TargetType.TARGET_TYPE_DESIGNATED
-            ? targetUserType.value == 'TAG 標籤'
-                  ? tagCustomers.value
-                        .map((customer) => customer.id)
-                        .where((id) => id.isNotEmpty && id != '0')
-                        .toList()
-                  : selectedUsers.value
-                        .map((user) => user['accountId'] ?? user['id'] ?? '')
-                        .where((id) => id.isNotEmpty)
-                        .toList()
-            : const <String>[];
-
         final notifier = ref.read(couponListControllerProvider.notifier);
-        await notifier.create(
-          buildCouponCampaignInput(
-            title: title,
-            isPercent: isPercent,
-            discountValue: disc,
-            thresholdAmount: minPurchaseCtrl.text,
-            maxDiscountAmount: maxDiscountCtrl.text,
-            targetType: targetType,
-            startTime: now,
-            endTime: couponEndOfTaipeiDay(endTime),
-            designatedBuyerIds: designatedBuyerIds,
-          ),
-        );
+        await notifier.create(form.toCampaignInput());
         if (!context.mounted) return;
         await showDialog<void>(
           context: context,
@@ -281,6 +272,7 @@ class CouponEditorScreen extends HookConsumerWidget {
     }
 
     formVersion.value;
+    final form = formModel();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -346,9 +338,13 @@ class CouponEditorScreen extends HookConsumerWidget {
                               onDiscountRuleChanged: (v) =>
                                   discountRule.value = v,
                               maxDiscountAmountCtrl: maxDiscountCtrl,
-                              maxDiscountErrorText: couponMaxDiscountErrorText(
+                              maxDiscountErrorText: couponFormErrorText(
                                 context,
-                                maxDiscountCtrl.text,
+                                form.maxDiscountError,
+                              ),
+                              discountErrorText: couponFormErrorText(
+                                context,
+                                form.discountError,
                               ),
                             ),
                             const SizedBox(height: HkSpace.lg),
@@ -378,7 +374,7 @@ class CouponEditorScreen extends HookConsumerWidget {
                               onDaysSelected: (days) {
                                 selectedDays.value = days;
                                 useCustomDate.value = false;
-                                validUntil.value = DateTime.now().add(
+                                validUntil.value = clock().add(
                                   Duration(days: days),
                                 );
                                 hasExpiry.value = true;
@@ -458,7 +454,7 @@ class CouponEditorScreen extends HookConsumerWidget {
                             ],
 
                             CouponSubmitButton(
-                              isComplete: isFormComplete(),
+                              isComplete: form.isValid,
                               saving: saving.value,
                               onTap: onSave,
                             ),
@@ -496,13 +492,13 @@ class CouponEditorScreen extends HookConsumerWidget {
     return c.endAt == null || c.endAt!.isEmpty;
   }
 
-  static DateTime _initialValidUntil(Coupon? c) {
-    if (c == null) return DateTime.now();
+  static DateTime _initialValidUntil(Coupon? c, DateTime now) {
+    if (c == null) return now;
     if (c.endAt != null && c.endAt!.isNotEmpty) {
       final parsed = DateTime.tryParse(c.endAt!);
       if (parsed != null) return parsed;
     }
-    return DateTime.now();
+    return now;
   }
 }
 

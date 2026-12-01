@@ -20,6 +20,7 @@ class CouponFormCard extends StatelessWidget {
     required this.onDiscountRuleChanged,
     this.maxDiscountAmountCtrl,
     this.maxDiscountErrorText,
+    this.discountErrorText,
   });
 
   final TextEditingController nameCtrl;
@@ -29,6 +30,7 @@ class CouponFormCard extends StatelessWidget {
   final ValueChanged<CouponType> onDiscountRuleChanged;
   final TextEditingController? maxDiscountAmountCtrl;
   final String? maxDiscountErrorText;
+  final String? discountErrorText;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +103,7 @@ class CouponFormCard extends StatelessWidget {
                 hintText: isPercent ? '例如：10' : '例如：100',
                 prefixText: isPercent ? null : 'NT\$ ',
                 suffixText: isPercent ? ' %' : null,
+                errorText: isPercent ? discountErrorText : null,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,

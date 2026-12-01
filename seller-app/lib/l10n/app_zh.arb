@@ -142,6 +142,10 @@
   "@couponPercentDiscountExample": {
     "description": "Example value for the percent discount input."
   },
+  "couponPercentMustBeOneToNinetyNine": "折扣百分比需介於 1% 至 99%",
+  "@couponPercentMustBeOneToNinetyNine": {
+    "description": "Validation message when a percent coupon discount is outside 1 to 99 percent."
+  },
   "reportMessageTitle": "檢舉訊息",
   "@reportMessageTitle": {
     "description": "Title of the report sheet for a chat message."

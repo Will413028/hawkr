@@ -17,9 +17,11 @@ void main() {
     'AddCouponScreen filters decimal percent input and ends day in Taipei',
     (tester) async {
       pb.CampaignInput? submitted;
-      final dateBeforePump = DateTime.now().add(const Duration(days: 30));
+      final fixedNow = DateTime(2026, 12, 1, 12);
+      final dateBeforePump = fixedNow.add(const Duration(days: 30));
       final router = await _pump(
         tester,
+        clock: () => fixedNow,
         onCreate: (value) => submitted = value,
       );
       unawaited(router.push('/add'));
@@ -33,7 +35,20 @@ void main() {
         '%',
       );
       await tester.enterText(find.byType(TextField).at(0), '測試優惠');
+      await tester.enterText(discountField, '100');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(discountField).decoration!.errorText,
+        '折扣百分比需介於 1% 至 99%',
+      );
+      expect(
+        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+        isNull,
+      );
+      expect(find.text('折扣百分比需介於 1% 至 99%'), findsOneWidget);
       await tester.enterText(discountField, '8');
+      await tester.pumpAndSettle();
+      expect(find.text('8% OFF'), findsOneWidget);
       await tester.enterText(find.byType(TextField).at(2), '100');
       await tester.enterText(find.byType(TextField).at(3), '0');
 
@@ -52,16 +67,32 @@ void main() {
     },
   );
 
-  testWidgets('CouponEditorScreen ends selected day in Taipei', (tester) async {
+  testWidgets('CouponEditorScreen validates percent and ends day in Taipei', (tester) async {
     pb.CampaignInput? submitted;
-    final selectedDay = DateTime.now().add(const Duration(days: 7));
-    final router = await _pump(tester, onCreate: (value) => submitted = value);
+    final fixedNow = DateTime(2026, 12, 1, 12);
+    final selectedDay = fixedNow.add(const Duration(days: 7));
+    final router = await _pump(
+      tester,
+      clock: () => fixedNow,
+      onCreate: (value) => submitted = value,
+    );
     unawaited(router.push('/editor'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     await tester.enterText(find.byType(TextField).at(0), '編輯優惠');
-    await tester.enterText(find.byType(TextField).at(1), '100');
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('百分比折扣'));
+    await tester.tap(find.text('百分比折扣'));
+    await tester.pumpAndSettle();
+    final discountField = find.byType(TextField).at(1);
+    await tester.enterText(discountField, '100');
+    await tester.pumpAndSettle();
+    expect(find.text('折扣百分比需介於 1% 至 99%'), findsOneWidget);
+    await tester.enterText(discountField, '8');
+    await tester.enterText(find.byType(TextField).at(3), '100');
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('常用期限'),
       500,
@@ -98,6 +129,7 @@ void _expectTaipeiDayEnd(DateTime utcEnd, DateTime pickedDay) {
 
 Future<GoRouter> _pump(
   WidgetTester tester, {
+  required DateTime Function() clock,
   required ValueChanged<pb.CampaignInput> onCreate,
 }) async {
   final router = GoRouter(
@@ -121,11 +153,15 @@ Future<GoRouter> _pump(
       ),
       GoRoute(
         path: '/add',
-        builder: (_, _) => const AddCouponScreen(
-          preselectedUser: PreselectedUser(name: '會員', id: 'buyer-1'),
+        builder: (_, _) => AddCouponScreen(
+          clock: clock,
+          preselectedUser: const PreselectedUser(name: '會員', id: 'buyer-1'),
         ),
       ),
-      GoRoute(path: '/editor', builder: (_, _) => const CouponEditorScreen()),
+      GoRoute(
+        path: '/editor',
+        builder: (_, _) => CouponEditorScreen(clock: clock),
+      ),
     ],
   );
   await tester.pumpWidget(

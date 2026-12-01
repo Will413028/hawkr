@@ -260,6 +260,12 @@ abstract class AppLocalizations {
   /// **'例如：10'**
   String get couponPercentDiscountExample;
 
+  /// Validation message when a percent coupon discount is outside 1 to 99 percent.
+  ///
+  /// In zh, this message translates to:
+  /// **'折扣百分比需介於 1% 至 99%'**
+  String get couponPercentMustBeOneToNinetyNine;
+
   /// Title of the report sheet for a chat message.
   ///
   /// In zh, this message translates to:

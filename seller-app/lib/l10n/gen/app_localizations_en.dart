@@ -122,6 +122,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couponPercentDiscountExample => 'For example: 10';
 
   @override
+  String get couponPercentMustBeOneToNinetyNine =>
+      'Discount percentage must be between 1% and 99%';
+
+  @override
   String get reportMessageTitle => 'Report message';
 
   @override

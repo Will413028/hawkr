@@ -7,7 +7,8 @@ import 'package:hawkr_api/testing.dart';
 import 'package:hawkr_api/transport.dart' show Code, ConnectException;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import 'package:hawkr_seller/features/coupon/data/coupon_campaign_input.dart';
+import 'package:hawkr_seller/core/codemeta/code_meta.dart';
+import 'package:hawkr_seller/features/coupon/data/coupon_form_model.dart';
 import 'package:hawkr_seller/features/coupon/data/coupon_repository.dart';
 
 void main() {
@@ -117,16 +118,17 @@ void main() {
         );
       }),
     );
-    final input = buildCouponCampaignInput(
+    final input = CouponFormModel(
       title: '門檻活動',
-      isPercent: false,
+      discountType: CouponType.cash,
       discountValue: '100',
       thresholdAmount: '1800',
       maxDiscountAmount: '',
       targetType: pb.TargetType.TARGET_TYPE_ALL,
       startTime: DateTime.utc(2026, 1, 1),
-      endTime: DateTime.utc(2026, 12, 31),
-    );
+      endDate: DateTime.utc(2026, 12, 31),
+      hasEndDate: true,
+    ).toCampaignInput();
 
     final created = await repository.createCoupon(input);
 
@@ -156,16 +158,17 @@ void main() {
         );
       }),
     );
-    final input = buildCouponCampaignInput(
+    final input = CouponFormModel(
       title: '百分比活動',
-      isPercent: true,
+      discountType: CouponType.percent,
       discountValue: '15',
       thresholdAmount: '1000',
       maxDiscountAmount: '500',
       targetType: pb.TargetType.TARGET_TYPE_ALL,
       startTime: DateTime.utc(2026, 1, 1),
-      endTime: DateTime.utc(2026, 12, 31),
-    );
+      endDate: DateTime.utc(2026, 12, 31),
+      hasEndDate: true,
+    ).toCampaignInput();
 
     await repository.createCoupon(input);
 
