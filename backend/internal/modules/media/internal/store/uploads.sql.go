@@ -651,23 +651,6 @@ func (q *Queries) ListUploadsToRewrap(ctx context.Context, arg ListUploadsToRewr
 	return items, nil
 }
 
-const lockDeletingUpload = `-- name: LockDeletingUpload :one
-SELECT id, asset_id, planned_asset_id FROM media.staged_uploads WHERE id = $1 AND state = 'DELETING' FOR NO KEY UPDATE
-`
-
-type LockDeletingUploadRow struct {
-	ID             uuid.UUID
-	AssetID        *uuid.UUID
-	PlannedAssetID *uuid.UUID
-}
-
-func (q *Queries) LockDeletingUpload(ctx context.Context, id uuid.UUID) (LockDeletingUploadRow, error) {
-	row := q.db.QueryRow(ctx, lockDeletingUpload, id)
-	var i LockDeletingUploadRow
-	err := row.Scan(&i.ID, &i.AssetID, &i.PlannedAssetID)
-	return i, err
-}
-
 const markReclaimedUploadDeleting = `-- name: MarkReclaimedUploadDeleting :one
 UPDATE media.staged_uploads
 SET state = 'DELETING', updated_at = $1
@@ -828,24 +811,6 @@ type RejectSecureUploadAtFirstChunkParams struct {
 
 func (q *Queries) RejectSecureUploadAtFirstChunk(ctx context.Context, arg RejectSecureUploadAtFirstChunkParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rejectSecureUploadAtFirstChunk, arg.Reason, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const restoreHeldUpload = `-- name: RestoreHeldUpload :execrows
-UPDATE media.staged_uploads SET state = 'READY', updated_at = $1
-WHERE id = $2 AND state = 'DELETING' AND asset_id IS NOT NULL AND reject_reason IS NULL
-`
-
-type RestoreHeldUploadParams struct {
-	Now time.Time
-	ID  uuid.UUID
-}
-
-func (q *Queries) RestoreHeldUpload(ctx context.Context, arg RestoreHeldUploadParams) (int64, error) {
-	result, err := q.db.Exec(ctx, restoreHeldUpload, arg.Now, arg.ID)
 	if err != nil {
 		return 0, err
 	}

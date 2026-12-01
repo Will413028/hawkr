@@ -26,13 +26,10 @@ import (
 const (
 	storeAuthor = "STORE"
 	batchSize   = 100
-	holdSource  = "review.evidence_snapshot"
 )
 
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error
-	ReleaseHold(context.Context, string, uuid.UUID) error
 	MarkDeleted(context.Context, []uuid.UUID) error
 }
 
@@ -268,11 +265,6 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		}
 		return s.reuseSnapshot(ctx, existing, in.CapturedAt)
 	}
-	if len(copyIDs) > 0 {
-		if err := s.media.HoldIndefinitely(ctx, copyIDs, holdSource, rowID); err != nil {
-			return Snapshot{}, false, err
-		}
-	}
 	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID, CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
@@ -440,9 +432,6 @@ func (s *Service) sweep(ctx context.Context, claim func(context.Context, *store.
 					assets := make([]uuid.UUID, len(content.Images))
 					for i, image := range content.Images {
 						assets[i] = image.SecureAssetID
-					}
-					if err := s.media.ReleaseHold(ctx, holdSource, row.ID); err != nil {
-						return err
 					}
 					if err := s.media.MarkDeleted(ctx, assets); err != nil {
 						return err

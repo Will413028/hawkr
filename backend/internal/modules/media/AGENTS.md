@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `media`（`db/schema.sql`）：`assets`（物理生命週期 `STAGED → DELETING → DELETED`，`ACTIVE` 由認領與刪除請求推導）、`staged_uploads`（token 存 SHA-256，`PENDING → UPLOADED → READY｜REJECTED → CONFIRMED`，GC 走 `DELETING → DELETED`）、`upload_claims`、`asset_deletion_requests`；登記在 `cmd/hawkr/modules.go`。
+schema `media`（`db/schema.sql`）：`assets`（物理生命週期 `STAGED → DELETING → DELETED`，`ACTIVE` 由認領與刪除請求推導）、`staged_uploads`（token 存 SHA-256，`PENDING → UPLOADED → READY｜REJECTED → CONFIRMED`，GC 走 `DELETING → DELETED`）、`upload_claims`、`asset_deletion_requests`、`asset_copy_requests`、`orphan_objects`；登記在 `cmd/hawkr/modules.go`。
 
 子領域：`internal/upload`、`internal/image`、`internal/secure`、`internal/storage`、`internal/reclaim`、`internal/model`；各自職責與不變量見程式和子領域 `AGENTS.md`。讀取模型：無。
 
@@ -26,7 +26,7 @@ schema `media`（`db/schema.sql`）：`assets`（物理生命週期 `STAGED → 
 
 - media 不記引用也不認識業務：資產由確認它的擁有者擁有，擁有者在自己的 transaction 內 `Confirm`、`MarkDeleted`；治理佐證只 `Confirm`，moderation 的快照以 `CopyPublic` 複製。守門：`TestMarkDeleted_RemovesEveryChunkObjectOfASecureAsset`。規格：§2、§3。
 - 擁有者 transaction 內只 INSERT `upload_claims`、`asset_deletion_requests`（見 reclaim、upload）並 SELECT，不得更新或鎖 media 既有的列、不得 Enqueue（B1-D25；規則 4）；新對外方法要加進 `appendonly_integration_test.go` 的 tracer 測試。
-- `Hold` 設期限，`HoldIndefinitely` 寫 `until IS NULL`；active hold 是未解除且期限為 NULL 或晚於 now。Owner 快照副本以 snapshot UUID 作 `source_id` 放 indefinite hold；僅 snapshot cleanup 刪除時同 transaction `ReleaseHold` 並 `MarkDeleted`。
+- media 不管理 preservation holds。Owner evidence snapshot 擁有其 `CopyToSecure` SECURE copy；owner cleanup 只在 preservation registry 回報無 active hold 時，於刪除 snapshot 的同一 transaction 呼叫 `MarkDeleted`。
 - `ReadSecure` 只讀 `SECURE` 且推導為 `ACTIVE` 的資產，公開資產回 `ErrNotSecure`、其餘 NotFound，且拒絕 transaction；呼叫方先授權並記稽核。守門：`TestReadSecure_RejectsPublicAsset`、`TestReadSecure_NotFoundAfterOwnerDeletes`。
 - `READY` 的公開物件已在 `public/<uuid v4>`，網址不可猜且只回給上傳者；Confirm 只接受 `READY`、未過期、上傳者相符，只在同一個 transaction 內重入回同一資產（同 transaction 已請求刪除則 Unavailable），已在別的 transaction 確認過回 FailedPrecondition（B1-D23）。守門：`TestConfirm_RejectsNonUploader`、`TestConfirm_ReentryInTheSameTransactionReturnsSameAsset`、`TestConfirm_ConfirmedInAnotherTransactionIsRejected`。
 - GC 只刪過期未確認的暫存與其物件，已確認資產只由 `MarkDeleted` 刪；GC 絕不等擁有者未提交的認領（`lock_timeout`），細則見 `internal/reclaim/AGENTS.md`。守門：`TestGC_NeverDeletesConfirmedAssets`、`TestStorageIsNeverCalledInsideATransaction`。

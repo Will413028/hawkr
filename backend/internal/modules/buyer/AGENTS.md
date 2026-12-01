@@ -25,13 +25,13 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 守門測試在本模組，其他模組的另標。
 
 - 帳號活著 ⇔ 買家活著；一帳號一生一個買家（`UNIQUE (account_id)`），只在建帳 transaction 內建立，只由 accountdeletion 關閉。守門：`TestAccountCreatedCreatesTheOnlyBuyer`、`TestRequestClosedDeletesAccountAndCompletes`（accountdeletion）。
-- CLOSED 必有 deleted_at，PII 只清 CLOSED，未清的暱稱 1–100 字元。守門：DB CHECK、`TestPIICleanupStintsAndBacklog`。
+- CLOSED 必有 deleted_at，PII 只清 CLOSED；DB CHECK 限制未清暱稱長度。守門：DB CHECK、`TestPIICleanupStintsAndBacklog`。
 - 刪帳前置條件：帳號列鎖先於買家列；`BeginDeletion`／`CloseForDeletion` 重送安全。守門：`TestDeletionParticipantIdempotency`、`TestCompletePendingChecksOrdersAgain`（accountdeletion）。
 - `LockActive`（`FOR KEY SHARE`）與 `BeginDeletion`（`FOR UPDATE`）序列化。守門：`TestLockActiveSerializesWithBeginDeletion`。
 - 事件只在真正插入或刪除時發布。守門：`TestIdempotentEvents`。規格：§5。
 - 更新以版本條件比對，profile 在買家列鎖內合併。守門：`TestProfileVersionCAS`、`TestAddressVersionCASAndDefaultBumps`、`TestConcurrentProfilePatchesPreserveBothFields`。
-- 頭像（UUID `avatar_asset_id`）在版本條件的 transaction 內 Confirm 新資產、MarkDeleted 被換掉的，關閉買家時 MarkDeleted 目前的；回滾時新資產仍是暫存。守門：`TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted`、`TestRolledBackAvatarWriteLeavesTheNewAssetStaged`、DB `buyers_avatar_asset_check`。
-- 證據快照在檢舉 transaction 內凍結，並與第一個 `REPORT_CASE` hold 原子提交；PII 清除跳過仍有 active hold 的快照。快照清除只在刪列的 transaction 內釋放安全媒體副本。
+- 頭像（UUID `avatar_asset_id`）在版本條件的 transaction 內 Confirm 新資產、MarkDeleted 被換掉的，關閉買家時 MarkDeleted 舊資產；回滾時新資產仍是暫存。守門：`TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted`、`TestRolledBackAvatarWriteLeavesTheNewAssetStaged`、DB `buyers_avatar_asset_check`。
+- 檢舉 snapshot 與首個 `REPORT_CASE` preservation hold 同 transaction 提交；PII 清理略過仍有 active preservation hold 的 snapshot。Cleanup 刪 snapshot 時同 transaction 對 SECURE copy 呼叫 media `MarkDeleted`。
 - 地址最多一個 default，上限 `model.MaxAddresses`。守門：DB partial UNIQUE、`TestAddressDefaultsAndOwnership`、`TestAddressCap`。
 - 買家封鎖與店封鎖分兩張表；封鎖買家依 buyer_id 升冪鎖兩列。守門：`TestBuyerAndStoreBlocksWithTheSameIDAreIndependent`、`TestMutualBlocksDoNotDeadlock`、`TestBlockingAClosedBuyerFails`。
 - 補貨訂閱（SKU 粒度、一次性）的不變量見 `internal/restock/AGENTS.md`。規格：§7。

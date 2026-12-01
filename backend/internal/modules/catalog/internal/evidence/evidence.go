@@ -25,7 +25,6 @@ import (
 )
 
 const (
-	holdSource       = "catalog.evidence_snapshot"
 	cleanupBatchSize = 100
 )
 
@@ -52,8 +51,6 @@ func (e *EvidenceImageUnavailableError) Error() string {
 
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error
-	ReleaseHold(context.Context, string, uuid.UUID) error
 	MarkDeleted(context.Context, []uuid.UUID) error
 }
 
@@ -194,7 +191,6 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		}
 		rowID := s.newID()
 		copies := make(map[uuid.UUID]uuid.UUID)
-		copyIDs := make([]uuid.UUID, 0)
 		for _, originalID := range imageIDs(p) {
 			secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)
 			if err != nil {
@@ -204,7 +200,6 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 				return fmt.Errorf("catalog: copy evidence image %s: %w", originalID, err)
 			}
 			copies[originalID] = secureID
-			copyIDs = append(copyIDs, secureID)
 		}
 		content := contentOf(p, copies)
 		encoded, err := json.Marshal(content)
@@ -220,11 +215,6 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		}
 		if inserted == 0 {
 			return errors.New("catalog: evidence snapshot was concurrently created despite product lock")
-		}
-		if len(copyIDs) > 0 {
-			if err := s.media.HoldIndefinitely(ctx, copyIDs, holdSource, rowID); err != nil {
-				return fmt.Errorf("catalog: hold evidence copies: %w", err)
-			}
 		}
 		if err := s.placeLocked(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 			return err
@@ -291,9 +281,6 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 				}
 				assets, err := secureImageIDs(row.Content)
 				if err != nil {
-					return err
-				}
-				if err := s.media.ReleaseHold(ctx, holdSource, row.ID); err != nil {
 					return err
 				}
 				if err := s.media.MarkDeleted(ctx, assets); err != nil {

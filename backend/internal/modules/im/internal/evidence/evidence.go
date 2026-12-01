@@ -25,14 +25,11 @@ import (
 )
 
 const (
-	holdSource = "im.evidence_snapshot"
-	batchSize  = 100
+	batchSize = 100
 )
 
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error
-	ReleaseHold(context.Context, string, uuid.UUID) error
 	MarkDeleted(context.Context, []uuid.UUID) error
 }
 
@@ -320,11 +317,6 @@ func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported m
 		}
 		return snapshot, s.placeLocked(ctx, snapshot.ID, in.Holder)
 	}
-	if len(copyIDs) > 0 {
-		if err := s.media.HoldIndefinitely(ctx, copyIDs, holdSource, rowID); err != nil {
-			return Snapshot{}, err
-		}
-	}
 	if err := s.placeLocked(ctx, rowID, in.Holder); err != nil {
 		return Snapshot{}, err
 	}
@@ -434,11 +426,6 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 		row, err := s.reuseSnapshot(ctx, existing)
 		return row, err == nil, err
 	}
-	if len(copyIDs) > 0 {
-		if err := s.media.HoldIndefinitely(ctx, copyIDs, holdSource, rowID); err != nil {
-			return Snapshot{}, false, fmt.Errorf("im: hold evidence copies: %w", err)
-		}
-	}
 	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: m.StoreID, AuthorKind: m.SenderKind, AuthorID: authorID, CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
@@ -523,9 +510,6 @@ func (s *Service) release(ctx context.Context, rows []claimed) error {
 	for _, row := range rows {
 		ids, err := secureImageIDs(row.content)
 		if err != nil {
-			return err
-		}
-		if err := s.media.ReleaseHold(ctx, holdSource, row.id); err != nil {
 			return err
 		}
 		if err := s.media.MarkDeleted(ctx, ids); err != nil {

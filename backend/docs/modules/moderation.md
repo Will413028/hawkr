@@ -16,10 +16,10 @@
 - 輸入：檢舉人 `ReporterBuyerID`、對象、原因類別、選填說明（去頭尾空白，最多 500 字）。原因只能是 `policy.CommunityReporterSelectable()` 的八個值（SPAM、HARASSMENT、HATE、SEXUAL_CONTENT、MISLEADING_INFO、FOOD_SAFETY、FRAUD、OTHER）；seller 通報用的 `ReporterSelectable()` 不變。
 - 對象必須存在而且公開可讀（social、review、im 與 buyer 各自的公開讀取方法；歸屬只查一次），否則 NotFound（被隱藏的內容也回 NotFound，不洩漏）。
 - 不能檢舉自己：買家作者與買家對象比對帳號（同一帳號的歷史身分也算自己），店家作者比對店家所屬帳號；回 InvalidInput。
-- 順序：帶 `request_id` 時先查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）；進行中案件已有該檢舉人時也回既有檢舉、不吃額度。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括快照、media 與 hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。同一位檢舉人並行重送撞到唯一鍵時整筆回滾後重試。
+- 順序：帶 `request_id` 時先查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）；進行中案件已有該檢舉人時也回既有檢舉、不吃額度。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` preservation hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括 snapshot、SECURE 副本與 preservation hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。同一位檢舉人並行重送撞到唯一鍵時整筆回滾後重試。
 - 每日上限：每位檢舉人（買家與店家各自計數，上限相同）每個台北日（`platform/twtime.Day`）最多新增 20 筆，單一 upsert 原子地換日重算、未達上限才加一；到上限且是新檢舉回 ResourceExhausted，重試時間是到下一個台北午夜。
 - 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容與買家兩個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
-- 證據：social（POST、COMMENT、FORUM_ENTRY）、im（CHAT_MESSAGE）、review（REVIEW、REVIEW_REPLY）與 buyer（BUYER）在檢舉 transaction 內凍結版本，owner snapshot 以案件 ID 作 `capture_id` 並與首個 `REPORT_CASE` hold 原子提交；重報同案件、同版本重用快照。`reports` 只存 owner 種類與 snapshot ID。REVIEW 保存評分、本文、圖片與店家回覆；BUYER 保存顯示名稱與頭像；圖片由 owner 複製至 SECURE。im 凍結目標訊息與 seq 前後各 5 則，隱藏或抹除的前後文是墓碑，且檢舉人必須是對話一方。owner freeze 的 typed NotFound 由 moderation 映射為 `ReportContentNotFound` 或 `ReportBuyerNotFound`；不可用圖片也映射為 `ReportContentNotFound`。下架措施沿用案件指向的 snapshot，另加 `MEASURE` hold。
+- 證據：social（POST、COMMENT、FORUM_ENTRY）、im（CHAT_MESSAGE）、review（REVIEW、REVIEW_REPLY）與 buyer（BUYER）在檢舉 transaction 內凍結版本，owner snapshot 以案件 ID 作 `capture_id` 並與首個 `REPORT_CASE` hold 原子提交；重報同案件、同版本重用快照。`reports` 只存 owner 種類與 snapshot ID。REVIEW 保存評分、本文、圖片與店家回覆；BUYER 保存顯示名稱與頭像；圖片由 owner 複製至 SECURE。im 凍結目標訊息與 seq 前後各 5 則，隱藏或抹除的前後文是墓碑，且檢舉人必須是對話一方。owner freeze 的 typed NotFound 由 moderation 映射為 `ReportContentNotFound` 或 `ReportBuyerNotFound`；不可用圖片也映射為 `ReportContentNotFound`。下架措施沿用案件指向的 snapshot，另加 `MEASURE` preservation hold。
 
 ## 3. 處理案件（DecideCase）
 
@@ -48,7 +48,7 @@
 
 `platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為結案時間加保存理由表中適用的最晚 `APPEAL` 期限；措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。seller 的 StoreRetired 路徑不能縮短仍開啟案件的 hold。moderation 每日清除檢舉說明與冪等紀錄；案件與檢舉列保留。
 
-owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active hold 的 snapshot，並釋放 media hold、標記安全副本刪除。沒有 grace：最後一個 hold 到期或釋放後，快照立即可刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
+owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
 
 檢舉人刪帳（買家的 `BuyerDeletionRequested`、`BuyerDeleted`，同 transaction 的訂閱者，含同一帳號的歷史身分）：清掉他全部檢舉的說明與 `reporter_daily_counts` 的列；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。
 

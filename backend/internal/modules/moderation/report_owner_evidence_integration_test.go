@@ -52,11 +52,8 @@ func TestReportFreezesOwnerSnapshotAndCaseHoldsReference(t *testing.T) {
 		WHERE e.id = $1`, snapshotID).Scan(&source, &secure); err != nil {
 		t.Fatal(err)
 	}
-	if source == secure || secure == uuid.Nil() {
+	if source == secure || secure == uuid.Nil() || f.assetState(t, secure) != "ACTIVE" {
 		t.Fatalf("快照圖片應指向 secure 副本：source=%s secure=%s", source, secure)
-	}
-	if n := f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'social.evidence_snapshot' AND source_id = $1 AND asset_id = $2 AND until IS NULL`, snapshotID, secure); n != 1 {
-		t.Fatalf("檢舉 transaction 應放 indefinite media hold 在 secure 副本：%d", n)
 	}
 }
 
@@ -305,12 +302,6 @@ func TestConcurrentSameCaseReportsCopyMediaOnce(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM media.asset_copy_requests WHERE source_asset_id = $1", original); n != 1 {
 		t.Fatalf("same-case concurrent reports must copy media once: %d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM media.asset_holds WHERE source = 'social.evidence_snapshot' AND source_id = $1", snapshotID); n != 1 {
-		t.Fatalf("only the persisted snapshot may own its media hold: %d", n)
-	}
-	if n := f.count(t, "SELECT count(*) FROM media.asset_holds WHERE source = 'social.evidence_snapshot' AND source_id <> $1", snapshotID); n != 0 {
-		t.Fatalf("losing same-capture copies must not leave orphan media holds: %d", n)
-	}
 	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2", snapshotID, caseID); n != 1 {
 		t.Fatalf("the shared snapshot must have one case hold and no orphan hold: %d", n)
 	}
@@ -364,8 +355,8 @@ func TestPurgedContentStillHasReportedSnapshot(t *testing.T) {
 		t.Fatalf("清除原貼文後仍要保留被檢舉版本與歸屬：%+v", rows)
 	}
 	secure := rows[0].Content.Images[0].SecureAssetID
-	if secure == rows[0].Content.Images[0].OriginalAssetID || f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'social.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, rows[0].ID, secure) != 1 {
-		t.Fatalf("清除原貼文後證據圖片副本仍須保全：%+v", rows[0].Content.Images[0])
+	if secure == rows[0].Content.Images[0].OriginalAssetID || f.assetState(t, secure) != "ACTIVE" {
+		t.Fatalf("清除原貼文後證據圖片副本仍須保留：%+v", rows[0].Content.Images[0])
 	}
 }
 
@@ -393,12 +384,6 @@ func TestReportEvidenceReceivesCaseClosureRetention(t *testing.T) {
 	}
 	if len(rows) != 1 || !holdUntil.Equal(want.Truncate(time.Microsecond)) {
 		t.Fatalf("案件結案應設定 preservation hold 申覆期限：rows=%+v until=%s want=%s", rows, holdUntil, want)
-	}
-	secure := rows[0].Content.Images[0].SecureAssetID
-	if n := f.count(t, `SELECT count(*) FROM media.asset_holds h
-		WHERE h.source = 'social.evidence_snapshot' AND h.source_id = $1 AND h.asset_id = $2
-		AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases r WHERE r.hold_id = h.hold_id)`, rows[0].ID, secure); n != 1 {
-		t.Fatalf("案件結案不應更改 snapshot media 的 indefinite hold：%d", n)
 	}
 }
 
@@ -430,7 +415,7 @@ func TestBuyerReportSnapshotSurvivesPIIClear(t *testing.T) {
 		t.Fatalf("清理買家 PII 不得刪除仍在保全中的檢舉證據：%+v", rows)
 	}
 	secure := rows[0].Content.Avatar.SecureAssetID
-	if secure == originalAvatar || f.assetState(t, secure) != "ACTIVE" || f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'buyer.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, rows[0].ID, secure) != 1 {
+	if secure == originalAvatar || f.assetState(t, secure) != "ACTIVE" {
 		t.Fatalf("買家頭像證據副本應被保全：%+v", rows[0].Content.Avatar)
 	}
 }
@@ -454,8 +439,8 @@ func TestReviewReportFreezesReviewAndReply(t *testing.T) {
 		t.Fatalf("REVIEW 證據應含評分、本文、圖片與店家回覆：%+v", rows)
 	}
 	image := rows[0].Content.Images[0]
-	if image.SecureAssetID == image.OriginalAssetID || f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'review.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, rows[0].ID, image.SecureAssetID) != 1 {
-		t.Fatalf("評價證據的圖片副本應被保全：%+v", image)
+	if image.SecureAssetID == image.OriginalAssetID || f.assetState(t, image.SecureAssetID) != "ACTIVE" {
+		t.Fatalf("評價證據的圖片副本應保留：%+v", image)
 	}
 	f.exec(t, "UPDATE review.reviews SET content = '編輯後的評價', reply_content = '編輯後的店家回覆' WHERE id = $1", r.ID)
 	rows, err = f.review.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{report.Report.EvidenceSnapshotID})

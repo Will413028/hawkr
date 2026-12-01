@@ -90,7 +90,7 @@
 - 處分 `sanctions` 的 `kind` 目前只有 `WARNING`，`ends_at` 可為空。警告是紀錄，作者讀得到，不限制參與。
 - 案件以不透明的 `source_ref` 參照；social 只存隱藏與警告的紀錄。
 - 店家與買家的名稱、頭像在讀取時由 seller、buyer 批次補，social 不存快照。
-- `evidence_snapshots` 以案件或 measure ID 作 `capture_id`，依捕捉來源、內容種類、內容 ID 與內容雜湊去重；同案件同版本重報沿用 snapshot ID，案件措施另加 `MEASURE` hold。direct measure 以 measure ID 建新快照。Hold 期限由 `platform/preservation` 管理；建立快照與首個 hold 同 transaction。快照圖片副本在複製時取得 indefinite media hold，只由無 active hold 快照的 cleanup transaction 釋放並標記刪除。清除無 grace，最後一個 hold 結束後即可刪除。
+- `evidence_snapshots` 以案件或 measure ID 作 `capture_id`，依捕捉來源、內容種類、內容 ID 與內容雜湊去重；同案件同版本重報沿用 snapshot ID，案件措施另加 `MEASURE` hold。direct measure 以 measure ID 建新快照。Hold 期限由 `platform/preservation` 管理；建立快照與首個 hold 同 transaction。快照擁有其 SECURE 圖片副本；無 active preservation hold 時，cleanup 在刪快照的同一 transaction 呼叫 `MarkDeleted`。清除無 grace，最後一個 hold 結束後即可刪除。
 
 ## 9. 已知限制
 

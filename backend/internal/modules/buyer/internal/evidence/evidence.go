@@ -21,14 +21,11 @@ import (
 )
 
 const (
-	holdSource = "buyer.evidence_snapshot"
-	batchSize  = 100
+	batchSize = 100
 )
 
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error
-	ReleaseHold(context.Context, string, uuid.UUID) error
 	MarkDeleted(context.Context, []uuid.UUID) error
 }
 
@@ -173,14 +170,6 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 			return Snapshot{}, err
 		}
 		return snapshot, s.placeLocked(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
-	}
-	if content.Avatar != nil {
-		if err := s.media.HoldIndefinitely(ctx, []uuid.UUID{secureID}, holdSource, id); err != nil {
-			if apperr.KindOf(err) == apperr.KindNotFound {
-				return Snapshot{}, &ImageUnavailableError{Err: err}
-			}
-			return Snapshot{}, err
-		}
 	}
 	if err := s.placeLocked(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID}); err != nil {
 		return Snapshot{}, err
@@ -339,9 +328,6 @@ func (s *Service) purge(ctx context.Context, rows []claimedSnapshot) error {
 		if content.Avatar != nil {
 			if s.media == nil {
 				return errors.New("buyer: evidence media is unavailable")
-			}
-			if err := s.media.ReleaseHold(ctx, holdSource, row.ID); err != nil {
-				return err
 			}
 			if err := s.media.MarkDeleted(ctx, []uuid.UUID{content.Avatar.SecureAssetID}); err != nil {
 				return err

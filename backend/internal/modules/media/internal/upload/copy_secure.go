@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/hold"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/secure"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
@@ -57,12 +56,6 @@ func (s *Service) CopyToSecure(ctx context.Context, uploader model.Uploader, sou
 	}
 	count := secureChunkCount(src.SizeBytes)
 	prefix := storage.SecurePrefix(copyID)
-	if err := hold.Place(ctx, q, []uuid.UUID{sourceID}, model.CopySource, copyID, now.Add(model.CopyHoldTTL), now, false); err != nil {
-		if errors.Is(err, model.ErrAssetGone) || errors.Is(err, model.ErrAssetNotFound) {
-			return uuid.UUID{}, apperr.NotFound("%s", text.MediaAssetNotFound(loc(ctx)))
-		}
-		return uuid.UUID{}, err
-	}
 	if err := q.InsertCopyAsset(ctx, store.InsertCopyAssetParams{
 		ID: copyID, ObjectKey: prefix, ContentType: src.ContentType, SizeBytes: src.SizeBytes, KekID: kekID, WrappedDek: wrapped, ChunkCount: i32(count), Now: now,
 	}); err != nil {
@@ -183,8 +176,8 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 	won, abandoned, callbackDone := false, false, false
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) (txErr error) {
 		defer func() { callbackDone = txErr == nil }()
-		if err := hold.SetLockTimeout(ctx, s.d.DB.Conn(ctx)); err != nil {
-			return err
+		if _, err := s.d.DB.Conn(ctx).Exec(ctx, fmt.Sprintf("SET LOCAL lock_timeout = '%dms'", model.TransactionLockTimeout.Milliseconds())); err != nil {
+			return fmt.Errorf("media：設定複製 transaction 的鎖逾時：%w", err)
 		}
 		q := s.q(ctx)
 		state, err := q.LockAssetStateShared(ctx, r.AssetID)
@@ -196,9 +189,6 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 			failedAt := s.d.Now()
 			if _, err := q.FailCopyRequest(ctx, store.FailCopyRequestParams{AssetID: r.AssetID, Now: &failedAt}); err != nil {
 				return fmt.Errorf("media：標記複製失敗：%w", err)
-			}
-			if err := hold.ReleaseSource(ctx, q, model.CopySource, r.AssetID); err != nil {
-				return fmt.Errorf("media：釋放待複製保全：%w", err)
 			}
 			return nil
 		}
@@ -214,9 +204,6 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 			if err := q.InsertSecureChunk(ctx, store.InsertSecureChunkParams{AssetID: r.AssetID, Idx: i32(index), ObjectKey: key}); err != nil {
 				return fmt.Errorf("media：記下副本的段：%w", err)
 			}
-		}
-		if err := hold.ReleaseSource(ctx, q, model.CopySource, r.AssetID); err != nil {
-			return fmt.Errorf("media：釋放待複製保全：%w", err)
 		}
 		won = true
 		return nil
@@ -278,16 +265,13 @@ func (s *Service) deleteCopyObjects(ctx context.Context, keys []string) {
 
 func (s *Service) failCopy(ctx context.Context, r store.MediaAssetCopyRequest, reason string) error {
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := hold.SetLockTimeout(ctx, s.d.DB.Conn(ctx)); err != nil {
-			return err
+		if _, err := s.d.DB.Conn(ctx).Exec(ctx, fmt.Sprintf("SET LOCAL lock_timeout = '%dms'", model.TransactionLockTimeout.Milliseconds())); err != nil {
+			return fmt.Errorf("media：設定複製失敗 transaction 的鎖逾時：%w", err)
 		}
 		q := s.q(ctx)
 		failedAt := s.d.Now()
 		if _, err := q.FailCopyRequest(ctx, store.FailCopyRequestParams{AssetID: r.AssetID, Now: &failedAt}); err != nil {
 			return fmt.Errorf("media：標記複製失敗：%w", err)
-		}
-		if err := hold.ReleaseSource(ctx, q, model.CopySource, r.AssetID); err != nil {
-			return fmt.Errorf("media：釋放待複製保全：%w", err)
 		}
 		if _, err := q.RequestDeletions(ctx, store.RequestDeletionsParams{Ids: []uuid.UUID{r.AssetID}, Now: failedAt}); err != nil {
 			return fmt.Errorf("media：請求刪除放棄的副本資產：%w", err)

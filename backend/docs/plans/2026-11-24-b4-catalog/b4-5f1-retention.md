@@ -27,14 +27,16 @@
 
 案件結案時，moderation 將該案件所有 `REPORT_CASE` holds 設為結案時間加保存理由表適用理由的最晚期限。措施撤銷時，seller 將該措施的 `MEASURE` holds 設為撤銷時間加適用期限；StoreRetired 時 seller 只將自己 active measures 的 holds 設為退場時間加 `STORE_CLOSURE`。Seller 不更新 `REPORT_CASE` holds，因此店家退場不縮短仍開啟案件的保存期。Social 與 im 的 `StoreRetired` 訂閱仍排內容 purge job；它們不再改 evidence holds。內容 purge 與 buyer PII 清除都跳過有 active hold 的 snapshot，週期 sweep 作為排程遺失的 backstop。
 
-每個 snapshot 的安全媒體副本在複製時取得一個 indefinite media hold。SetUntil、Release 或其他 holder 變更不釋放此 media hold。只有 owner cleanup 在刪除 snapshot 的同一 transaction 內對每個副本執行 `ReleaseHold` 與 `MarkDeleted`。
+每個 evidence snapshot 擁有其 SECURE 媒體副本。Media 不管理法律保全，也不提供 hold API；`platform/preservation` 是唯一的 hold registry。SetUntil、Release 或其他 holder 變更只影響 snapshot 是否可清，不直接操作 media。Owner cleanup 在同一 transaction 確認無 active preservation hold、刪除 snapshot，並對每個 SECURE copy 呼叫 `MarkDeleted`。
 
-Cleanup 沒有 grace minimum。Snapshot 與第一個 hold 同交易建立，所以沒有 active hold 的 snapshot 表示所有 holds 已到期或釋放；owner cleanup 立即以 `FOR UPDATE SKIP LOCKED` 認領並刪除這些 snapshot，並在同一 transaction 釋放、標記安全媒體副本刪除。這也讓作者 purge、店家 purge 與 buyer PII clearing 可以只以 preservation active-hold 查詢判斷是否略過。
+Cleanup 沒有 grace minimum。Snapshot 與第一個 preservation hold 同交易建立，所以沒有 active hold 的 snapshot 表示所有 holds 已到期或釋放；owner cleanup 立即以 `FOR UPDATE SKIP LOCKED` 認領並刪除這些 snapshot，並在同一 transaction 呼叫 `MarkDeleted` 標記 SECURE 媒體副本。作者 purge、店家 purge 與 buyer PII clearing 也只以 preservation active-hold 查詢判斷是否略過。
 
-檢舉送出依序做無鎖 quota 預檢、取得 owner 列鎖並 freeze、再鎖或插入 moderation case 並重新檢查及 bump quota。超額時 rollback 包含 snapshot、media 副本與第一個 hold。此順序使 owner row lock 先於 moderation case lock，符合 backend 全域底層到上層的鎖序。
+檢舉送出依序做無鎖 quota 預檢、取得 owner 列鎖並 freeze、再鎖或插入 moderation case 並重新檢查及 bump quota。超額時 rollback 包含 snapshot、SECURE media 副本與第一個 preservation hold。此順序使 owner row lock 先於 moderation case lock，符合 backend 全域底層到上層的鎖序。
 
 讀取以 snapshot ID 為鍵；移除以 source/source_id 定址的 Snapshots、Excerpts 與 FreezeEvidence 讀取，保留 owner freeze 命令。Owner API 不讓 moderation 讀取 owner 內部資料。
 
 ## B4-5f2 過渡入口移除
 
 D45 移除 `moderation.CaseSnapshotView`、`measure_contents.case_snapshot_id` 與 `MeasureCreated.CaseSnapshots`。案件、報告與措施都直接保存 owner snapshot ID；案件措施以共用 preservation hold 保全該 snapshot。
+
+D46 決定 media 不設 hold registry 或刪除閘門；owner evidence snapshot 擁有其 SECURE copy，`platform/preservation` 是唯一 hold registry。

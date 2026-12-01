@@ -25,14 +25,11 @@ import (
 )
 
 const (
-	holdSource = "social.evidence_snapshot"
-	batchSize  = 100
+	batchSize = 100
 )
 
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error
-	ReleaseHold(context.Context, string, uuid.UUID) error
 	MarkDeleted(context.Context, []uuid.UUID) error
 }
 
@@ -296,11 +293,6 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 		}
 		return Snapshot{ID: existing.ID, Kind: contentkind.Kind(existing.ContentKind), ContentID: existing.ContentID, StoreID: existing.StoreID, AuthorKind: existing.AuthorKind, AuthorID: existing.AuthorID, CapturedAt: existing.CapturedAt, Content: existingContent}, true, nil
 	}
-	if len(copyIDs) > 0 {
-		if err := s.media.HoldIndefinitely(ctx, copyIDs, holdSource, rowID); err != nil {
-			return Snapshot{}, false, fmt.Errorf("social: hold evidence copies: %w", err)
-		}
-	}
 	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: current.StoreID, AuthorKind: string(current.Author.Kind), AuthorID: current.Author.ID, CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
@@ -401,9 +393,6 @@ func (s *Service) release(ctx context.Context, rows []claimed) error {
 	for _, row := range rows {
 		ids, err := secureImageIDs(row.content)
 		if err != nil {
-			return err
-		}
-		if err := s.media.ReleaseHold(ctx, holdSource, row.id); err != nil {
 			return err
 		}
 		if err := s.media.MarkDeleted(ctx, ids); err != nil {

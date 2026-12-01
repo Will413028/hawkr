@@ -355,18 +355,6 @@ func (o ownerMedia) CopyToSecure(ctx context.Context, u media.Uploader, id uuid.
 	return o.m.CopyToSecure(ctx, stagedUploader, id)
 }
 
-func (o ownerMedia) Hold(ctx context.Context, ids []uuid.UUID, source string, sourceID uuid.UUID, until time.Time) error {
-	return o.m.Hold(ctx, ids, source, sourceID, until)
-}
-
-func (o ownerMedia) HoldIndefinitely(ctx context.Context, ids []uuid.UUID, source string, sourceID uuid.UUID) error {
-	return o.m.HoldIndefinitely(ctx, ids, source, sourceID)
-}
-
-func (o ownerMedia) ReleaseHold(ctx context.Context, source string, sourceID uuid.UUID) error {
-	return o.m.ReleaseHold(ctx, source, sourceID)
-}
-
 func (o ownerMedia) ReadSecure(ctx context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
 	return o.m.ReadSecure(ctx, id)
 }

@@ -33,7 +33,7 @@
 - 換頭像在版本條件的 transaction 內：通過版本與合併後的文字驗證後 `Confirm` 新資產（必須是公開圖片），寫 object key 與 asset ID（UUID，`buyers_avatar_asset_check` 要求成對），並把被換掉的資產 `MarkDeleted`。任何一步失敗整筆回滾，新資產仍是暫存，由 media 的 GC 回收。
 - 關閉買家時在關閉的 transaction 內 `MarkDeleted` 目前的頭像；沒有頭像不動任何資產，重送冪等。
 - 實體刪除由 media 的 job 做，買家不排 job、不保存引用或退場名單。
-- 檢舉快照以案件 ID 作 `capture_id`，在檢舉 transaction 凍結顯示名稱與頭像，並與第一個 `REPORT_CASE` hold 原子提交。頭像複製至 secure 後有一個 indefinite media hold。`pii_cleared_at` 清理跳過 active-held 快照；無 active hold 時立即可由 cleanup 刪列並在同一 transaction 釋放、標記副本刪除。
+- 檢舉快照以案件 ID 作 `capture_id`，在檢舉 transaction 凍結顯示名稱與頭像，並與第一個 `REPORT_CASE` hold 原子提交。頭像複製至 SECURE 後由快照擁有。`pii_cleared_at` 清理跳過有 active preservation hold 的快照；沒有 active hold 時，cleanup 在同一 transaction 刪快照並呼叫 `MarkDeleted` 標記副本。
 
 ## 4. 收貨地址
 

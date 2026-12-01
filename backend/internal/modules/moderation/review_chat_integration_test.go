@@ -193,9 +193,6 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 		len(snap.Content.Images) != 1 || snap.Content.Images[0].OriginalAssetID != r.Images[0].AssetID || snap.Content.Images[0].SecureAssetID == r.Images[0].AssetID {
 		t.Fatalf("快照欄位：%+v", snap)
 	}
-	if got := f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'review.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, snap.ID, snap.Content.Images[0].SecureAssetID); got != 1 {
-		t.Fatalf("快照的圖片副本要被保全：%d", got)
-	}
 
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
 	before := f.count(t, seqSQL, r.ProductID)
@@ -362,9 +359,6 @@ func TestChatReportFreezesContextWindow(t *testing.T) {
 	}
 	if strings.Contains(raw, `"m3"`) {
 		t.Fatal("被隱藏的訊息內容不得寫進證據快照")
-	}
-	if n := f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'im.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, snap.ID, c.Context[7].Images[0].SecureAssetID); n != 1 {
-		t.Fatalf("前後文的 secure 圖片副本要被保全：%d", n)
 	}
 
 	if _, err := f.decide(t, res.Case, ActionHide, policy.Harassment); kindOf(err) != apperr.KindFailedPrecondition {
