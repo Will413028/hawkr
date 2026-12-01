@@ -1,17 +1,23 @@
 import 'package:hawkr_buyer/core/l10n/ui_locale.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
+
 import 'cart_typography.dart';
+
 import 'package:hawkr_buyer/core/theme/app_colors.dart';
 import 'package:hawkr_buyer/core/theme/hk_tokens.dart';
 import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_icon.dart';
 import 'package:hawkr_buyer/shared/icons/app_icons.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:hawkr_buyer/core/codemeta/shipping_presentation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
 import 'cart_controller.dart';
 import 'cart_state.dart';
 import 'store_pickup_form_screen.dart';
@@ -44,6 +50,7 @@ import 'widgets/shipping_section.dart';
 import 'widgets/checkout_payment_sheet.dart';
 import 'widgets/address_picker_sheet.dart';
 import '../../../shared/widgets/truck_loading_overlay.dart';
+
 import 'package:hawkr_buyer/shared/widgets/hk_brand_loader.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
@@ -56,11 +63,12 @@ class CartScreen extends ConsumerStatefulWidget {
 class _CartScreenState extends ConsumerState<CartScreen> {
   bool _isOpeningSheet = false;
   bool _isClearing = false;
-  final Map<String, Map<String, dynamic>> _appliedCoupons = {};
+  final Map<String, Voucher> _appliedCoupons = {};
   final TextEditingController _deliveryNotesController =
       TextEditingController();
-  Future<List<Map<String, dynamic>>>? _couponFuture;
+  Future<List<Voucher>>? _couponFuture;
   String _couponCachedSellerId = '';
+  int _couponCachedOrderAmount = -1;
 
   bool _viewCartSent = false;
 
@@ -169,8 +177,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final coupon = _appliedCoupons[_cartItemKeyFor(item)];
     if (coupon == null) return 0;
     final baseAmount = (item.price * item.count).toDouble();
-    final effect = resolveCouponEffect(coupon, baseAmount);
-    return effect?.deduction ?? 0;
+    return resolveCouponEffect(coupon, baseAmount)?.deduction ?? 0;
   }
 
   double get _productTotal {
@@ -192,8 +199,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   double get _couponDiscount {
     return _cartItems
-        .where((i) => _checkedSkuIds.contains(i.skuId))
-        .fold(0.0, (sum, i) => sum + _couponDeductionForItem(i));
+        .where((item) => _checkedSkuIds.contains(item.skuId))
+        .fold(0.0, (sum, item) => sum + _couponDeductionForItem(item));
   }
 
   double get _grandTotal =>
@@ -273,26 +280,27 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _loadCoupons() {
+  Future<List<Voucher>> _loadCoupons() {
     final storeId = _checkedStoreId ?? '';
-    if (_couponFuture != null && _couponCachedSellerId == storeId) {
+    final orderAmount = _productTotal.round();
+    if (_couponFuture != null &&
+        _couponCachedSellerId == storeId &&
+        _couponCachedOrderAmount == orderAmount) {
       return _couponFuture!;
     }
     _couponCachedSellerId = storeId;
+    _couponCachedOrderAmount = orderAmount;
     final future = ref
         .read(cartControllerProvider.notifier)
-        .loadAvailableCoupons(
-          storeId: storeId,
-          orderAmount: _productTotal.round(),
-        )
-        .catchError((_) => <Map<String, dynamic>>[]);
+        .loadAvailableCoupons(storeId: storeId, orderAmount: orderAmount)
+        .catchError((_) => <Voucher>[]);
     _couponFuture = future;
     return future;
   }
 
-  Future<Map<String, dynamic>?> _showCouponSheet() async {
+  Future<Voucher?> _showCouponSheet() async {
     final future = _loadCoupons();
-    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+    final selected = await showModalBottomSheet<Voucher>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -372,13 +380,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     _isOpeningSheet = true;
     final selectedCoupon = selectedItems
         .map((item) => _appliedCoupons[_cartItemKeyFor(item)])
-        .whereType<Map<String, dynamic>>()
+        .whereType<Voucher>()
         .firstOrNull;
-    final appliedCouponId =
-        selectedCoupon?['couponId']?.toString() ??
-        selectedCoupon?['coupon_id']?.toString() ??
-        selectedCoupon?['templateId']?.toString() ??
-        '';
+    final appliedCouponId = selectedCoupon?.campaign.id ?? '';
 
     showCheckoutPaymentSheet(
       context: context,

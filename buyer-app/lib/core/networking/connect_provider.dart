@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hawkr_api/gen/hawkr/assistant/v1alpha1/assistant.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/buyer/v1alpha1/buyer.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/chat/v1alpha1/chat.connect.client.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/content/v1alpha1/content.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/discovery/v1alpha1/discovery.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/identity/v1alpha1/identity.connect.client.dart';
@@ -122,6 +123,10 @@ PaymentAppServiceClient paymentAppClient(Ref ref) =>
 @Riverpod(keepAlive: true)
 ChatAppServiceClient chatAppClient(Ref ref) =>
     ChatAppServiceClient(ref.watch(connectAuthTransportProvider));
+
+@Riverpod(keepAlive: true)
+CouponAppServiceClient couponAppClient(Ref ref) =>
+    CouponAppServiceClient(ref.watch(connectAuthTransportProvider));
 
 /// 買家的 AI 助理（`AssistantAppService`）：送出訊息、觀看一輪的回覆串流（每條最長 100 秒，client 以 cursor 接續）、最近的對話。
 @Riverpod(keepAlive: true)

@@ -1,11 +1,12 @@
 import 'package:hawkr_buyer/core/theme/app_colors.dart';
+
 import 'dart:async';
 
 import 'package:hawkr_api/gen/hawkr/content/v1alpha1/content.pb.dart' as api;
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/networking/dio_provider.dart';
 import '../../../core/session/session_provider.dart';
 import '../../../core/theme/hk_tokens.dart';
 import '../../../shared/utils/hk_log.dart';
@@ -20,6 +21,7 @@ import '../../address/presentation/store_pickup_controller.dart';
 import '../../address/presentation/widgets/address_selection_widgets.dart';
 import '../../cart/presentation/store_pickup_form_screen.dart';
 import '../../member_card/presentation/member_card_controller.dart';
+import '../../wallet/data/coupon_repository.dart';
 import '../data/banner_repository.dart';
 import 'home_product_controller.dart';
 import 'home_widget/home_address_section.dart';
@@ -78,33 +80,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TopBarProvider {
     }
   }
 
-  /// 載入優惠券數量 — GET /app/coupons
   Future<void> _loadCouponCount() async {
     final session = ref.read(sessionProvider).value;
     if (!hasUsableSession(session)) {
       return;
     }
     try {
-      final dio = ref.read(dioProvider);
-      final resp = await dio.get<Map<String, dynamic>>(
-        '/app/coupons',
-        queryParameters: {'status': 0},
-      );
-      final body = resp.data!;
-      HKLog.logD('[HomeScreen] _loadCouponCount body: $body');
-      if (body['code'] != 0) return;
-      final data = body['data'];
-      final List list;
-      if (data is List) {
-        list = data;
-      } else if (data is Map) {
-        list = (data['records'] ?? data['list'] ?? data['items'] ?? []) as List;
-      } else {
-        list = [];
-      }
+      final vouchers = await ref
+          .read(couponRepositoryProvider)
+          .listMyVouchers(
+            statuses: const [VoucherStatus.VOUCHER_STATUS_AVAILABLE],
+          );
       if (!mounted) return;
       setState(() {
-        _couponCount = list.length;
+        _couponCount = vouchers.where((voucher) => !voucher.expired).length;
       });
     } catch (e) {
       HKLog.logD('[HomeScreen] _loadCouponCount error: $e');
