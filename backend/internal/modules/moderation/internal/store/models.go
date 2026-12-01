@@ -28,24 +28,16 @@ type ModerationCase struct {
 	ReverseReason     *string
 }
 
-type ModerationCaseSnapshot struct {
-	ID            uuid.UUID
-	CaseID        uuid.UUID
-	ContentSha256 []byte
-	Content       string
-	AssetIds      []uuid.UUID
-	CapturedAt    time.Time
-}
-
 type ModerationReport struct {
-	ID              uuid.UUID
-	CaseID          uuid.UUID
-	ReporterBuyerID *int64
-	ReporterStoreID *int64
-	Category        string
-	Description     *string
-	SnapshotID      *uuid.UUID
-	CreatedAt       time.Time
+	ID                 uuid.UUID
+	CaseID             uuid.UUID
+	ReporterBuyerID    *int64
+	ReporterStoreID    *int64
+	Category           string
+	Description        *string
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+	CreatedAt          time.Time
 }
 
 type ModerationReportRequest struct {

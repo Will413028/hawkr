@@ -442,20 +442,13 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 	}
 	var contents []model.ContentRef
-	var caseSnapshots map[model.ContentRef]uuid.UUID
+	evidenceSnapshots := make(map[model.ContentRef]model.EvidenceSnapshotRef)
 	if in.Takedown != nil {
-		sorted := sortedContents(in.Takedown.Contents)
-		for _, c := range sorted {
+		for _, c := range sortedContents(in.Takedown.Contents) {
 			contents = append(contents, c.ContentRef)
-			if c.CaseSnapshotID != nil {
-				if caseSnapshots == nil {
-					caseSnapshots = make(map[model.ContentRef]uuid.UUID)
-				}
-				caseSnapshots[c.ContentRef] = *c.CaseSnapshotID
+			if c.EvidenceRef != nil {
+				evidenceSnapshots[c.ContentRef] = *c.EvidenceRef
 			}
-		}
-		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
-			return model.CreateMeasureResult{}, err
 		}
 	}
 	if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
@@ -465,7 +458,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	}
 	created := model.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
-		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, CaseSnapshots: caseSnapshots,
+		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, EvidenceSnapshots: evidenceSnapshots,
 	}
 	if in.Risk != nil {
 		created.RiskGround = &in.Risk.Ground
@@ -479,6 +472,18 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	if err := events.Publish(ctx, s.d.Events, created); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
+	if in.Takedown != nil {
+		sorted := sortedContents(in.Takedown.Contents)
+		for i := range sorted {
+			if ref, ok := created.EvidenceSnapshots[sorted[i].ContentRef]; ok {
+				v := ref
+				sorted[i].EvidenceRef = &v
+			}
+		}
+		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+	}
 	measure, err := s.readRow(ctx, q, store.SellerMeasure(row), detailAdmin, now)
 	return model.CreateMeasureResult{Measure: measure}, err
 }
@@ -486,12 +491,13 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 func insertContentsParams(measureID uuid.UUID, contents []model.TakedownContent) store.InsertMeasureContentsParams {
 	n := len(contents)
 	p := store.InsertMeasureContentsParams{
-		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), CaseSnapshotIds: make([]uuid.UUID, n),
+		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), EvidenceOwnerKinds: make([]string, n), EvidenceSnapshotIds: make([]uuid.UUID, n),
 	}
 	for i, c := range contents {
 		p.Kinds[i], p.Ids[i] = string(c.Kind), c.ID
-		if c.CaseSnapshotID != nil {
-			p.CaseSnapshotIds[i] = *c.CaseSnapshotID
+		if c.EvidenceRef != nil {
+			p.EvidenceOwnerKinds[i] = string(c.EvidenceRef.OwnerKind)
+			p.EvidenceSnapshotIds[i] = c.EvidenceRef.SnapshotID
 		}
 	}
 	return p

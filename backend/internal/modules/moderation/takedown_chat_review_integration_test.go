@@ -97,9 +97,9 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	mustV[review.Review](t)(f.review.Reply(ctx, review.ReplyInput{Store: st, ReviewID: r.ID, Content: "不實的回覆"}))
 
 	res := f.submit(t, reporter, Target{Kind: TargetReviewReply, ContentID: r.ID}, policy.Harassment)
-	snap := caseSnapshot(t, f, res.Case.ID)
-	if snap == nil || snap.ReviewReply == nil || snap.ReviewReply.StoreID != storeID || snap.ReviewReply.Body != "不實的回覆" || snap.ReviewReply.ReviewID != r.ID.String() {
-		t.Fatalf("回覆快照：%+v", snap)
+	snapshots := mustV[[]review.EvidenceSnapshot](t)(f.review.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{res.Report.EvidenceSnapshotID}))
+	if len(snapshots) != 1 || snapshots[0].Kind != "REVIEW_REPLY" || snapshots[0].StoreID != storeID || snapshots[0].Content.Body != "不實的回覆" || snapshots[0].ContentID != r.ID {
+		t.Fatalf("回覆 owner 快照：%+v", snapshots)
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.takedownInput(res.Case)))
 	if d.Case.MeasureID == nil {
@@ -250,15 +250,17 @@ func TestReporterKindCheckRejectsNoneAndBoth(t *testing.T) {
 	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
 	caseArg := map[string]bool{"reports 皆空": true, "reports 皆有": true, "requests 皆空": true, "requests 皆有": true}
 	for name, sql := range map[string]string{
-		"reports 皆空":      `INSERT INTO moderation.reports (id, case_id, category, created_at) VALUES (gen_random_uuid(), $1, 'SPAM', now())`,
-		"reports 皆有":      `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, created_at) VALUES (gen_random_uuid(), $1, 8, 9, 'SPAM', now())`,
+		"reports 皆空":      `INSERT INTO moderation.reports (id, case_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES (gen_random_uuid(), $1, 'SPAM', 'IM', $2, now())`,
+		"reports 皆有":      `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES (gen_random_uuid(), $1, 8, 9, 'SPAM', 'IM', $2, now())`,
 		"requests 皆空":     `INSERT INTO moderation.report_requests (request_id, report_id, request_hash) VALUES (gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), '\x0000000000000000000000000000000000000000000000000000000000000000')`,
 		"requests 皆有":     `INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, request_hash) VALUES (8, 9, gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), '\x0000000000000000000000000000000000000000000000000000000000000000')`,
 		"daily counts 皆空": `INSERT INTO moderation.reporter_daily_counts (day, submitted) VALUES (current_date, 1)`,
 		"daily counts 皆有": `INSERT INTO moderation.reporter_daily_counts (reporter_buyer_id, reporter_store_id, day, submitted) VALUES (8, 9, current_date, 1)`,
 	} {
 		var args []any
-		if caseArg[name] {
+		if caseArg[name] && name[:len("reports")] == "reports" {
+			args = []any{res.Case.ID, res.Report.EvidenceSnapshotID}
+		} else if caseArg[name] {
 			args = []any{res.Case.ID}
 		}
 		_, err := f.db.Conn(ctx).Exec(ctx, sql, args...)

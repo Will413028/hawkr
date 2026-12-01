@@ -63,10 +63,18 @@ func sortedIDs(assetIDs []uuid.UUID) []uuid.UUID {
 }
 
 func Place(ctx context.Context, q *store.Queries, assetIDs []uuid.UUID, source string, sourceID uuid.UUID, until, now time.Time, secureOnly bool) error {
+	return place(ctx, q, assetIDs, source, sourceID, &until, now, secureOnly)
+}
+
+func PlaceIndefinitely(ctx context.Context, q *store.Queries, assetIDs []uuid.UUID, source string, sourceID uuid.UUID, now time.Time, secureOnly bool) error {
+	return place(ctx, q, assetIDs, source, sourceID, nil, now, secureOnly)
+}
+
+func place(ctx context.Context, q *store.Queries, assetIDs []uuid.UUID, source string, sourceID uuid.UUID, until *time.Time, now time.Time, secureOnly bool) error {
 	if source == "" {
 		return fmt.Errorf("media：保全的來源不得為空")
 	}
-	if !until.After(now) {
+	if until != nil && !until.After(now) {
 		return fmt.Errorf("media：保全期限 %s 不在現在 %s 之後", until, now)
 	}
 	ids := sortedIDs(assetIDs)
@@ -113,7 +121,13 @@ func Place(ctx context.Context, q *store.Queries, assetIDs []uuid.UUID, source s
 		if len(gates) != len(ids) {
 			continue
 		}
-		if err := classifyHoldInsert(q.InsertHolds(ctx, store.InsertHoldsParams{Ids: ids, Source: source, SourceID: sourceID, Until: until, Now: now})); err != nil {
+		var insertErr error
+		if until == nil {
+			insertErr = q.InsertIndefiniteHolds(ctx, store.InsertIndefiniteHoldsParams{Ids: ids, Source: source, SourceID: sourceID, Now: now})
+		} else {
+			insertErr = q.InsertHolds(ctx, store.InsertHoldsParams{Ids: ids, Source: source, SourceID: sourceID, Until: *until, Now: now})
+		}
+		if err := classifyHoldInsert(insertErr); err != nil {
 			return fmt.Errorf("media：登記保全：%w", err)
 		}
 		return nil

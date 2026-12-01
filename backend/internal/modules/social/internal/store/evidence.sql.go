@@ -12,34 +12,41 @@ import (
 	"uuid"
 )
 
-const claimExpiredEvidenceSnapshots = `-- name: ClaimExpiredEvidenceSnapshots :many
+const claimEvidenceSnapshotsOfAuthor = `-- name: ClaimEvidenceSnapshotsOfAuthor :many
 SELECT id, content
 FROM social.evidence_snapshots
-WHERE retain_until <= $1
-ORDER BY retain_until, id
+WHERE author_kind = $1 AND author_id = $2 AND id > $3
+ORDER BY id
 FOR UPDATE SKIP LOCKED
-LIMIT $2
+LIMIT $4
 `
 
-type ClaimExpiredEvidenceSnapshotsParams struct {
-	Now     *time.Time
-	MaxRows int32
+type ClaimEvidenceSnapshotsOfAuthorParams struct {
+	AuthorKind string
+	AuthorID   int64
+	AfterID    uuid.UUID
+	MaxRows    int32
 }
 
-type ClaimExpiredEvidenceSnapshotsRow struct {
+type ClaimEvidenceSnapshotsOfAuthorRow struct {
 	ID      uuid.UUID
 	Content []byte
 }
 
-func (q *Queries) ClaimExpiredEvidenceSnapshots(ctx context.Context, arg ClaimExpiredEvidenceSnapshotsParams) ([]ClaimExpiredEvidenceSnapshotsRow, error) {
-	rows, err := q.db.Query(ctx, claimExpiredEvidenceSnapshots, arg.Now, arg.MaxRows)
+func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimEvidenceSnapshotsOfAuthorParams) ([]ClaimEvidenceSnapshotsOfAuthorRow, error) {
+	rows, err := q.db.Query(ctx, claimEvidenceSnapshotsOfAuthor,
+		arg.AuthorKind,
+		arg.AuthorID,
+		arg.AfterID,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ClaimExpiredEvidenceSnapshotsRow{}
+	items := []ClaimEvidenceSnapshotsOfAuthorRow{}
 	for rows.Next() {
-		var i ClaimExpiredEvidenceSnapshotsRow
+		var i ClaimEvidenceSnapshotsOfAuthorRow
 		if err := rows.Scan(&i.ID, &i.Content); err != nil {
 			return nil, err
 		}
@@ -51,41 +58,35 @@ func (q *Queries) ClaimExpiredEvidenceSnapshots(ctx context.Context, arg ClaimEx
 	return items, nil
 }
 
-const claimUnheldEvidenceSnapshotsOfAuthor = `-- name: ClaimUnheldEvidenceSnapshotsOfAuthor :many
+const claimOldEvidenceSnapshots = `-- name: ClaimOldEvidenceSnapshots :many
 SELECT id, content
 FROM social.evidence_snapshots
-WHERE author_kind = $1 AND author_id = $2 AND retain_until IS NOT NULL AND retain_until <= $3
+WHERE created_at <= $1 AND id > $2
 ORDER BY id
 FOR UPDATE SKIP LOCKED
-LIMIT $4
+LIMIT $3
 `
 
-type ClaimUnheldEvidenceSnapshotsOfAuthorParams struct {
-	AuthorKind string
-	AuthorID   int64
-	Now        *time.Time
-	MaxRows    int32
+type ClaimOldEvidenceSnapshotsParams struct {
+	OlderThan time.Time
+	AfterID   uuid.UUID
+	MaxRows   int32
 }
 
-type ClaimUnheldEvidenceSnapshotsOfAuthorRow struct {
+type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
 }
 
-func (q *Queries) ClaimUnheldEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimUnheldEvidenceSnapshotsOfAuthorParams) ([]ClaimUnheldEvidenceSnapshotsOfAuthorRow, error) {
-	rows, err := q.db.Query(ctx, claimUnheldEvidenceSnapshotsOfAuthor,
-		arg.AuthorKind,
-		arg.AuthorID,
-		arg.Now,
-		arg.MaxRows,
-	)
+func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
+	rows, err := q.db.Query(ctx, claimOldEvidenceSnapshots, arg.OlderThan, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ClaimUnheldEvidenceSnapshotsOfAuthorRow{}
+	items := []ClaimOldEvidenceSnapshotsRow{}
 	for rows.Next() {
-		var i ClaimUnheldEvidenceSnapshotsOfAuthorRow
+		var i ClaimOldEvidenceSnapshotsRow
 		if err := rows.Scan(&i.ID, &i.Content); err != nil {
 			return nil, err
 		}
@@ -106,63 +107,35 @@ func (q *Queries) DeleteEvidenceSnapshot(ctx context.Context, id uuid.UUID) erro
 	return err
 }
 
-const evidenceSnapshotExists = `-- name: EvidenceSnapshotExists :one
-SELECT EXISTS (
-    SELECT 1 FROM social.evidence_snapshots
-    WHERE source = $1 AND source_id = $2 AND content_kind = $3 AND content_id = $4
-)
-`
-
-type EvidenceSnapshotExistsParams struct {
-	Source      string
-	SourceID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
-func (q *Queries) EvidenceSnapshotExists(ctx context.Context, arg EvidenceSnapshotExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, evidenceSnapshotExists,
-		arg.Source,
-		arg.SourceID,
-		arg.ContentKind,
-		arg.ContentID,
-	)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const insertEvidenceSnapshot = `-- name: InsertEvidenceSnapshot :execrows
 INSERT INTO social.evidence_snapshots (
-    id, source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, retain_until, created_at
+    id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at
 )
 VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11, $12
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11
 )
-ON CONFLICT (source, source_id, content_kind, content_id) DO NOTHING
+ON CONFLICT (capture_id, content_kind, content_id, content_sha256) DO NOTHING
 `
 
 type InsertEvidenceSnapshotParams struct {
-	ID          uuid.UUID
-	Source      string
-	SourceID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-	StoreID     int64
-	AuthorKind  string
-	AuthorID    int64
-	CapturedAt  time.Time
-	Content     []byte
-	RetainUntil *time.Time
-	CreatedAt   time.Time
+	ID            uuid.UUID
+	CaptureID     uuid.UUID
+	ContentKind   string
+	ContentID     uuid.UUID
+	StoreID       int64
+	AuthorKind    string
+	AuthorID      int64
+	CapturedAt    time.Time
+	Content       []byte
+	ContentSha256 []byte
+	CreatedAt     time.Time
 }
 
 func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidenceSnapshotParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertEvidenceSnapshot,
 		arg.ID,
-		arg.Source,
-		arg.SourceID,
+		arg.CaptureID,
 		arg.ContentKind,
 		arg.ContentID,
 		arg.StoreID,
@@ -170,7 +143,7 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 		arg.AuthorID,
 		arg.CapturedAt,
 		arg.Content,
-		arg.RetainUntil,
+		arg.ContentSha256,
 		arg.CreatedAt,
 	)
 	if err != nil {
@@ -179,24 +152,22 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 	return result.RowsAffected(), nil
 }
 
-const listEvidenceExcerpts = `-- name: ListEvidenceExcerpts :many
-SELECT source::text, source_id::uuid, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::bigint, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
+const listEvidenceExcerptsByIDs = `-- name: ListEvidenceExcerptsByIDs :many
+SELECT id, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::bigint, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
        left(content->>'body', $1::int) AS excerpt,
        jsonb_array_length(coalesce(content->'images', '[]'::jsonb))::int AS image_count, coalesce(content->>'post_id', '')::text AS post_id, coalesce(content->>'thread_id', '')::text AS thread_id
 FROM social.evidence_snapshots
-WHERE source = $2 AND source_id = ANY($3::uuid[])
-ORDER BY source_id, content_kind COLLATE "C", content_id
+WHERE id = ANY($2::uuid[])
+ORDER BY id
 `
 
-type ListEvidenceExcerptsParams struct {
+type ListEvidenceExcerptsByIDsParams struct {
 	ExcerptRunes int32
-	Source       string
-	SourceIds    []uuid.UUID
+	Ids          []uuid.UUID
 }
 
-type ListEvidenceExcerptsRow struct {
-	Source      string
-	SourceID    uuid.UUID
+type ListEvidenceExcerptsByIDsRow struct {
+	ID          uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
 	StoreID     int64
@@ -210,18 +181,17 @@ type ListEvidenceExcerptsRow struct {
 	ThreadID    string
 }
 
-func (q *Queries) ListEvidenceExcerpts(ctx context.Context, arg ListEvidenceExcerptsParams) ([]ListEvidenceExcerptsRow, error) {
-	rows, err := q.db.Query(ctx, listEvidenceExcerpts, arg.ExcerptRunes, arg.Source, arg.SourceIds)
+func (q *Queries) ListEvidenceExcerptsByIDs(ctx context.Context, arg ListEvidenceExcerptsByIDsParams) ([]ListEvidenceExcerptsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceExcerptsByIDs, arg.ExcerptRunes, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListEvidenceExcerptsRow{}
+	items := []ListEvidenceExcerptsByIDsRow{}
 	for rows.Next() {
-		var i ListEvidenceExcerptsRow
+		var i ListEvidenceExcerptsByIDsRow
 		if err := rows.Scan(
-			&i.Source,
-			&i.SourceID,
+			&i.ID,
 			&i.ContentKind,
 			&i.ContentID,
 			&i.StoreID,
@@ -244,21 +214,16 @@ func (q *Queries) ListEvidenceExcerpts(ctx context.Context, arg ListEvidenceExce
 	return items, nil
 }
 
-const listEvidenceSnapshots = `-- name: ListEvidenceSnapshots :many
-SELECT source, source_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, retain_until
+const listEvidenceSnapshotsByIDs = `-- name: ListEvidenceSnapshotsByIDs :many
+SELECT id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content
 FROM social.evidence_snapshots
-WHERE source = $1 AND source_id = ANY($2::uuid[])
-ORDER BY source_id, content_kind COLLATE "C", content_id
+WHERE id = ANY($1::uuid[])
+ORDER BY id
 `
 
-type ListEvidenceSnapshotsParams struct {
-	Source    string
-	SourceIds []uuid.UUID
-}
-
-type ListEvidenceSnapshotsRow struct {
-	Source      string
-	SourceID    uuid.UUID
+type ListEvidenceSnapshotsByIDsRow struct {
+	ID          uuid.UUID
+	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
 	StoreID     int64
@@ -266,21 +231,20 @@ type ListEvidenceSnapshotsRow struct {
 	AuthorID    int64
 	CapturedAt  time.Time
 	Content     []byte
-	RetainUntil *time.Time
 }
 
-func (q *Queries) ListEvidenceSnapshots(ctx context.Context, arg ListEvidenceSnapshotsParams) ([]ListEvidenceSnapshotsRow, error) {
-	rows, err := q.db.Query(ctx, listEvidenceSnapshots, arg.Source, arg.SourceIds)
+func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListEvidenceSnapshotsRow{}
+	items := []ListEvidenceSnapshotsByIDsRow{}
 	for rows.Next() {
-		var i ListEvidenceSnapshotsRow
+		var i ListEvidenceSnapshotsByIDsRow
 		if err := rows.Scan(
-			&i.Source,
-			&i.SourceID,
+			&i.ID,
+			&i.CaptureID,
 			&i.ContentKind,
 			&i.ContentID,
 			&i.StoreID,
@@ -288,7 +252,6 @@ func (q *Queries) ListEvidenceSnapshots(ctx context.Context, arg ListEvidenceSna
 			&i.AuthorID,
 			&i.CapturedAt,
 			&i.Content,
-			&i.RetainUntil,
 		); err != nil {
 			return nil, err
 		}
@@ -300,91 +263,69 @@ func (q *Queries) ListEvidenceSnapshots(ctx context.Context, arg ListEvidenceSna
 	return items, nil
 }
 
-const lockEvidenceSnapshotsForSource = `-- name: LockEvidenceSnapshotsForSource :many
-SELECT id, content, retain_until
+const lockEvidenceSnapshotByHash = `-- name: LockEvidenceSnapshotByHash :one
+SELECT id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content
 FROM social.evidence_snapshots
-WHERE source = $1 AND source_id = $2
-ORDER BY content_kind COLLATE "C", content_id
+WHERE capture_id = $1 AND content_kind = $2 AND content_id = $3 AND content_sha256 = $4
 FOR UPDATE
 `
 
-type LockEvidenceSnapshotsForSourceParams struct {
-	Source   string
-	SourceID uuid.UUID
+type LockEvidenceSnapshotByHashParams struct {
+	CaptureID     uuid.UUID
+	ContentKind   string
+	ContentID     uuid.UUID
+	ContentSha256 []byte
 }
 
-type LockEvidenceSnapshotsForSourceRow struct {
+type LockEvidenceSnapshotByHashRow struct {
 	ID          uuid.UUID
+	CaptureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+	StoreID     int64
+	AuthorKind  string
+	AuthorID    int64
+	CapturedAt  time.Time
 	Content     []byte
-	RetainUntil *time.Time
 }
 
-func (q *Queries) LockEvidenceSnapshotsForSource(ctx context.Context, arg LockEvidenceSnapshotsForSourceParams) ([]LockEvidenceSnapshotsForSourceRow, error) {
-	rows, err := q.db.Query(ctx, lockEvidenceSnapshotsForSource, arg.Source, arg.SourceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []LockEvidenceSnapshotsForSourceRow{}
-	for rows.Next() {
-		var i LockEvidenceSnapshotsForSourceRow
-		if err := rows.Scan(&i.ID, &i.Content, &i.RetainUntil); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) LockEvidenceSnapshotByHash(ctx context.Context, arg LockEvidenceSnapshotByHashParams) (LockEvidenceSnapshotByHashRow, error) {
+	row := q.db.QueryRow(ctx, lockEvidenceSnapshotByHash,
+		arg.CaptureID,
+		arg.ContentKind,
+		arg.ContentID,
+		arg.ContentSha256,
+	)
+	var i LockEvidenceSnapshotByHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.CaptureID,
+		&i.ContentKind,
+		&i.ContentID,
+		&i.StoreID,
+		&i.AuthorKind,
+		&i.AuthorID,
+		&i.CapturedAt,
+		&i.Content,
+	)
+	return i, err
 }
 
-const lockHeldEvidenceSnapshotsOfStore = `-- name: LockHeldEvidenceSnapshotsOfStore :many
-SELECT id, content, retain_until
+const lockEvidenceSnapshotByID = `-- name: LockEvidenceSnapshotByID :one
+SELECT id, content
 FROM social.evidence_snapshots
-WHERE store_id = $1 AND retain_until IS NULL
-ORDER BY id
+WHERE id = $1
 FOR UPDATE
 `
 
-type LockHeldEvidenceSnapshotsOfStoreRow struct {
-	ID          uuid.UUID
-	Content     []byte
-	RetainUntil *time.Time
+type LockEvidenceSnapshotByIDRow struct {
+	ID      uuid.UUID
+	Content []byte
 }
 
-func (q *Queries) LockHeldEvidenceSnapshotsOfStore(ctx context.Context, storeID int64) ([]LockHeldEvidenceSnapshotsOfStoreRow, error) {
-	rows, err := q.db.Query(ctx, lockHeldEvidenceSnapshotsOfStore, storeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []LockHeldEvidenceSnapshotsOfStoreRow{}
-	for rows.Next() {
-		var i LockHeldEvidenceSnapshotsOfStoreRow
-		if err := rows.Scan(&i.ID, &i.Content, &i.RetainUntil); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const updateEvidenceSnapshotRetention = `-- name: UpdateEvidenceSnapshotRetention :exec
-UPDATE social.evidence_snapshots
-SET retain_until = $1
-WHERE id = $2
-`
-
-type UpdateEvidenceSnapshotRetentionParams struct {
-	RetainUntil *time.Time
-	ID          uuid.UUID
-}
-
-func (q *Queries) UpdateEvidenceSnapshotRetention(ctx context.Context, arg UpdateEvidenceSnapshotRetentionParams) error {
-	_, err := q.db.Exec(ctx, updateEvidenceSnapshotRetention, arg.RetainUntil, arg.ID)
-	return err
+func (q *Queries) LockEvidenceSnapshotByID(ctx context.Context, id uuid.UUID) (LockEvidenceSnapshotByIDRow, error) {
+	row := q.db.QueryRow(ctx, lockEvidenceSnapshotByID, id)
+	var i LockEvidenceSnapshotByIDRow
+	err := row.Scan(&i.ID, &i.Content)
+	return i, err
 }

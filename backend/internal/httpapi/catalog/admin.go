@@ -13,7 +13,6 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 // Admin 實作 CatalogAdminService：後台的唯讀查詢（全站、任何狀態、沒刪除）。權限宣告在 httpapi/adminauth（catalog.products.list、catalog.products.get）；
@@ -107,26 +106,11 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 		return nil, err
 	}
 	msg := req.Msg
-	source := ""
-	switch msg.GetSource() {
-	case adminpb.EvidenceSource_EVIDENCE_SOURCE_MEASURE:
-		source = "MEASURE"
-	case adminpb.EvidenceSource_EVIDENCE_SOURCE_AUTHORITY_ORDER:
-		source = "AUTHORITY_ORDER"
-	case adminpb.EvidenceSource_EVIDENCE_SOURCE_UNSPECIFIED:
-		return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"Source"}, "必須指定有效的證據來源"), rpc.FieldPaths{"Source": "source"})
-	default:
-		return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"Source"}, "必須指定有效的證據來源"), rpc.FieldPaths{"Source": "source"})
-	}
-	sourceID, err := rpc.ParseUUID("source_id", msg.GetSourceId())
+	snapshotID, err := rpc.ParseUUID("snapshot_id", msg.GetSnapshotId())
 	if err != nil {
 		return nil, err
 	}
-	productID, err := rpc.ParseUUID("product_id", msg.GetProductId())
-	if err != nil {
-		return nil, err
-	}
-	snapshot, err := h.m.GetEvidenceSnapshot(ctx, source, sourceID, productID)
+	snapshot, err := h.m.GetEvidenceSnapshot(ctx, snapshotID)
 	if err != nil {
 		return nil, failure(err, noPaths)
 	}
@@ -173,20 +157,9 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 	for _, hashtag := range snapshot.Content.Hashtags {
 		hashtags = append(hashtags, &pb.ProductHashtag{Name: hashtag.Name, Display: hashtag.Display})
 	}
-	var retainUntil *timestamppb.Timestamp
-	if snapshot.RetainUntil != nil {
-		retainUntil = timestamppb.New(*snapshot.RetainUntil)
-	}
-	sourceValue := adminpb.EvidenceSource_EVIDENCE_SOURCE_UNSPECIFIED
-	switch snapshot.Source {
-	case "MEASURE":
-		sourceValue = adminpb.EvidenceSource_EVIDENCE_SOURCE_MEASURE
-	case "AUTHORITY_ORDER":
-		sourceValue = adminpb.EvidenceSource_EVIDENCE_SOURCE_AUTHORITY_ORDER
-	}
 	return connect.NewResponse(&adminpb.GetEvidenceSnapshotResponse{Snapshot: &adminpb.EvidenceSnapshot{
-		Source: sourceValue, SourceId: snapshot.SourceID.String(), ProductId: snapshot.ProductID.String(), StoreId: rpc.FormatID(snapshot.StoreID),
-		ContentVersion: snapshot.ContentVersion, CapturedAt: timestamppb.New(snapshot.CapturedAt), RetainUntil: retainUntil,
+		SnapshotId: snapshot.ID.String(), ProductId: snapshot.ProductID.String(), StoreId: rpc.FormatID(snapshot.StoreID),
+		ContentVersion: snapshot.ContentVersion, CapturedAt: timestamppb.New(snapshot.CapturedAt),
 		Title: snapshot.Content.Title, CategoryId: snapshot.Content.CategoryID.String(), MinPrice: snapshot.Content.MinPrice, MaxPrice: snapshot.Content.MaxPrice,
 		Gallery: gallery, Description: description, Axes: axes, Skus: skus, Hashtags: hashtags,
 	}}), nil

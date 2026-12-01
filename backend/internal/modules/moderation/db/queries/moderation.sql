@@ -1,7 +1,8 @@
 -- name: OpenCaseByTarget :one
 SELECT * FROM moderation.cases
 WHERE target_kind = sqlc.arg(target_kind) AND closed_at IS NULL
-  AND (content_id = sqlc.narg(content_id) OR buyer_id = sqlc.narg(buyer_id));
+  AND (content_id = sqlc.narg(content_id) OR buyer_id = sqlc.narg(buyer_id))
+FOR UPDATE;
 
 -- name: InsertContentCase :one
 INSERT INTO moderation.cases (id, target_kind, content_id, opened_at)
@@ -30,17 +31,9 @@ WHERE c.target_kind = sqlc.arg(target_kind) AND c.closed_at IS NULL
   AND (c.content_id = sqlc.narg(content_id) OR c.buyer_id = sqlc.narg(buyer_id))
   AND (r.reporter_buyer_id = sqlc.narg(reporter_buyer_id) OR r.reporter_store_id = sqlc.narg(reporter_store_id));
 
--- name: InsertSnapshot :execrows
-INSERT INTO moderation.case_snapshots (id, case_id, content_sha256, content, asset_ids, captured_at)
-VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.arg(content_sha256), sqlc.arg(content), sqlc.arg(asset_ids)::uuid[], sqlc.arg(captured_at))
-ON CONFLICT (case_id, content_sha256) DO NOTHING;
-
--- name: SnapshotIDByHash :one
-SELECT id FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) AND content_sha256 = sqlc.arg(content_sha256);
-
 -- name: InsertReport :one
-INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, description, snapshot_id, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.narg(reporter_buyer_id), sqlc.narg(reporter_store_id), sqlc.arg(category), sqlc.narg(description), sqlc.arg(snapshot_id), sqlc.arg(created_at))
+INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, description, evidence_owner_kind, evidence_snapshot_id, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.narg(reporter_buyer_id), sqlc.narg(reporter_store_id), sqlc.arg(category), sqlc.narg(description), sqlc.arg(evidence_owner_kind), sqlc.arg(evidence_snapshot_id), sqlc.arg(created_at))
 ON CONFLICT DO NOTHING
 RETURNING *;
 
@@ -91,8 +84,20 @@ SET day = EXCLUDED.day,
 WHERE c.day <> EXCLUDED.day OR c.submitted < sqlc.arg(daily_limit)::int
 RETURNING c.submitted;
 
+-- name: BuyerDailyCount :one
+SELECT COALESCE((SELECT submitted FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = sqlc.arg(reporter_buyer_id) AND day = sqlc.arg(day)), 0)::int;
+
+-- name: StoreDailyCount :one
+SELECT COALESCE((SELECT submitted FROM moderation.reporter_daily_counts WHERE reporter_store_id = sqlc.arg(reporter_store_id) AND day = sqlc.arg(day)), 0)::int;
+
 -- name: ReportsOfCase :many
 SELECT * FROM moderation.reports WHERE case_id = sqlc.arg(case_id) ORDER BY created_at, id;
+
+-- name: LatestEvidenceReportsOfCases :many
+SELECT DISTINCT ON (case_id) case_id, evidence_owner_kind, evidence_snapshot_id
+FROM moderation.reports
+WHERE case_id = ANY(sqlc.arg(case_ids)::uuid[])
+ORDER BY case_id, created_at DESC, id DESC;
 
 -- name: BuyerReportersOfCase :many
 SELECT id, reporter_buyer_id::bigint AS reporter_id FROM moderation.reports
@@ -112,27 +117,6 @@ SELECT id FROM moderation.reports WHERE case_id = sqlc.arg(case_id) ORDER BY cre
 -- name: CountReportsOfCase :one
 SELECT count(*) FROM moderation.reports WHERE case_id = sqlc.arg(case_id);
 
--- name: LatestSnapshotContent :one
-SELECT content FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER BY captured_at DESC, id DESC LIMIT 1;
-
--- name: LatestSnapshotID :one
-SELECT id FROM moderation.case_snapshots WHERE case_id = sqlc.arg(case_id) ORDER BY captured_at DESC, id DESC LIMIT 1;
-
--- name: SnapshotContentsByIDs :many
-SELECT id, content FROM moderation.case_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
-
--- name: SnapshotExcerptsByIDs :many
-SELECT s.id::uuid AS id,
-       left(coalesce(j->'social'->>'body', j->'chat'->>'body', j->'review_reply'->>'body'), sqlc.arg(excerpt_runes)::int)::text AS excerpt,
-       coalesce(jsonb_array_length(coalesce(j->'social'->'media_refs', j->'chat'->'media_refs')), 0)::int AS image_count,
-       coalesce(j->'social'->>'authored_at', j->'chat'->>'authored_at', j->'review_reply'->>'authored_at', '')::text AS authored_at,
-       coalesce((coalesce(j->'social'->>'store_id', j->'chat'->>'store_id', j->'review_reply'->>'store_id'))::bigint, 0)::bigint AS store_id,
-       coalesce(j->'social'->>'post_id', '')::text AS post_id,
-       coalesce(j->'social'->>'thread_id', '')::text AS thread_id
-FROM moderation.case_snapshots s, LATERAL (SELECT s.content::jsonb AS j) x
-WHERE s.id = ANY(sqlc.arg(ids)::uuid[]) AND (j ? 'social' OR j ? 'chat' OR j ? 'review_reply')
-ORDER BY s.id;
-
 -- name: ReportWithOutcome :one
 SELECT sqlc.embed(r), c.decision, c.decision_category, c.decision_action, c.closed_at
 FROM moderation.reports r
@@ -149,18 +133,6 @@ WHERE id = sqlc.arg(id) AND closed_at IS NULL AND version = sqlc.arg(version);
 UPDATE moderation.cases
 SET reversed_at = sqlc.arg(reversed_at), reversed_by_admin_id = sqlc.arg(admin_id), reverse_reason = sqlc.arg(reason)
 WHERE id = sqlc.arg(id) AND closed_at IS NOT NULL AND decision_action = 'HIDE' AND reversed_at IS NULL;
-
--- name: ExpiredSnapshotsBatch :many
-SELECT s.id FROM moderation.case_snapshots s
-JOIN moderation.cases c ON c.id = s.case_id
-WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
-  AND s.id > sqlc.arg(after_id)::uuid
-ORDER BY s.id
-LIMIT sqlc.arg(max_rows)::int
-FOR UPDATE OF s SKIP LOCKED;
-
--- name: DeleteSnapshots :many
-DELETE FROM moderation.case_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) RETURNING asset_ids;
 
 -- name: ClearExpiredDescriptionsBatch :execrows
 UPDATE moderation.reports SET description = NULL
@@ -201,9 +173,6 @@ DELETE FROM moderation.report_requests WHERE reporter_store_id = sqlc.arg(report
 -- name: DeleteStoreReporterDailyCount :execrows
 DELETE FROM moderation.reporter_daily_counts WHERE reporter_store_id = sqlc.arg(reporter_store_id);
 
--- name: SnapshotContent :one
-SELECT content FROM moderation.case_snapshots WHERE id = sqlc.arg(id);
-
 -- name: ListOpenCases :many
 SELECT *
 FROM moderation.cases
@@ -242,9 +211,3 @@ SELECT case_id, count(*)::bigint AS reports
 FROM moderation.reports
 WHERE case_id = ANY(sqlc.arg(case_ids)::uuid[])
 GROUP BY case_id;
-
--- name: LatestSnapshotContentsOfCases :many
-SELECT DISTINCT ON (case_id) case_id, content
-FROM moderation.case_snapshots
-WHERE case_id = ANY(sqlc.arg(case_ids)::uuid[])
-ORDER BY case_id, captured_at DESC, id DESC;

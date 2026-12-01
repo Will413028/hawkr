@@ -56,6 +56,10 @@ func (*stagedMedia) Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.T
 	return nil
 }
 
+func (*stagedMedia) HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error {
+	return nil
+}
+
 func (*stagedMedia) ReleaseHold(context.Context, string, uuid.UUID) error { return nil }
 
 func (m *stagedMedia) ReadSecure(_ context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {

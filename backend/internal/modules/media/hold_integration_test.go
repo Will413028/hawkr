@@ -381,6 +381,36 @@ func TestExtendHoldOnlyExtendsAndExpireHoldsRemovesOnlyExpiredRows(t *testing.T)
 	}
 }
 
+func TestIndefiniteHoldSurvivesExpirySweepUntilReleased(t *testing.T) {
+	f := setup(t)
+	a, _ := secureConfirmed(t, f)
+	sourceID := uuid.New()
+	if err := f.d.InTx(t.Context(), func(ctx context.Context) error {
+		return f.m.HoldIndefinitely(ctx, []uuid.UUID{a.ID}, holdSource, sourceID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, f, `SELECT count(*) FROM media.asset_holds WHERE asset_id = $1 AND source = $2 AND source_id = $3 AND until IS NULL`, a.ID, holdSource, sourceID); n != 1 {
+		t.Fatalf("hold must store NULL until: %d", n)
+	}
+	f.clock.Advance(100 * 365 * 24 * time.Hour)
+	if n, err := f.m.ExpireHolds(t.Context()); err != nil || n != 0 {
+		t.Fatalf("indefinite hold must survive expiry sweeps: removed=%d err=%v", n, err)
+	}
+	if n := count(t, f, `SELECT count(*) FROM media.asset_holds WHERE asset_id = $1 AND source = $2 AND source_id = $3 AND until IS NULL`, a.ID, holdSource, sourceID); n != 1 {
+		t.Fatalf("expiry sweep removed an indefinite hold: %d", n)
+	}
+	if err := releaseInTx(f, sourceID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.m.ExpireHolds(t.Context()); err != nil || n != 1 {
+		t.Fatalf("released indefinite hold must be settled: removed=%d err=%v", n, err)
+	}
+	if n := holdsOf(t, f, a.ID); n != 0 {
+		t.Fatalf("released indefinite hold remains: %d", n)
+	}
+}
+
 func TestHoldEntryPointsRequireATransaction(t *testing.T) {
 	f := setup(t)
 	a, _ := secureConfirmed(t, f)

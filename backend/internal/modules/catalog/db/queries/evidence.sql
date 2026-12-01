@@ -1,43 +1,29 @@
 -- name: InsertEvidenceSnapshot :execrows
 INSERT INTO catalog.evidence_snapshots (
-    id, source, source_id, product_id, store_id, captured_at, content_version, content, created_at
+    id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content, content_sha256, created_at
 )
 VALUES (
-    sqlc.arg(id), sqlc.arg(source), sqlc.arg(source_id), sqlc.arg(product_id), sqlc.arg(store_id),
-    sqlc.arg(captured_at), sqlc.arg(content_version), sqlc.arg(content), sqlc.arg(created_at)
+    sqlc.arg(id), sqlc.arg(capture_id), 'PRODUCT', sqlc.arg(product_id), sqlc.arg(product_id), sqlc.arg(store_id),
+    sqlc.arg(captured_at), sqlc.arg(content_version), sqlc.arg(content), sqlc.arg(content_sha256), sqlc.arg(created_at)
 )
-ON CONFLICT (source, source_id, product_id) DO NOTHING;
+ON CONFLICT (capture_id, content_kind, content_id, content_sha256) DO NOTHING;
 
 -- name: GetEvidenceSnapshot :one
-SELECT source, source_id, product_id, store_id, captured_at, content_version, content, retain_until
-FROM catalog.evidence_snapshots
-WHERE source = sqlc.arg(source) AND source_id = sqlc.arg(source_id) AND product_id = sqlc.arg(product_id);
+SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content, content_sha256, created_at
+FROM catalog.evidence_snapshots WHERE id = sqlc.arg(id);
 
--- name: ListEvidenceSnapshotsForSource :many
-SELECT id, content, created_at
+-- name: LockEvidenceSnapshotByHash :one
+SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content
 FROM catalog.evidence_snapshots
-WHERE source = sqlc.arg(source) AND source_id = sqlc.arg(source_id)
-ORDER BY product_id
+WHERE capture_id = sqlc.arg(capture_id) AND content_kind = 'PRODUCT' AND content_id = sqlc.arg(product_id) AND content_sha256 = sqlc.arg(content_sha256)
 FOR UPDATE;
 
--- name: UpdateEvidenceSnapshotRetention :exec
-UPDATE catalog.evidence_snapshots
-SET retain_until = sqlc.arg(retain_until)
-WHERE id = sqlc.arg(id);
+-- name: LockEvidenceSnapshotByID :one
+SELECT id, content FROM catalog.evidence_snapshots WHERE id = sqlc.arg(id) FOR UPDATE;
 
--- name: ClaimExpiredEvidenceSnapshots :many
-SELECT id, content
-FROM catalog.evidence_snapshots
-WHERE retain_until <= sqlc.arg(now)
-ORDER BY retain_until, id
-FOR UPDATE SKIP LOCKED
-LIMIT sqlc.arg(max_rows);
+-- name: ClaimOldEvidenceSnapshots :many
+SELECT id, content FROM catalog.evidence_snapshots WHERE created_at <= sqlc.arg(older_than) AND id > sqlc.arg(after_id)
+ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteEvidenceSnapshot :exec
 DELETE FROM catalog.evidence_snapshots WHERE id = sqlc.arg(id);
--- name: LockHeldEvidenceSnapshotsOfStore :many
-SELECT id, content, retain_until
-FROM catalog.evidence_snapshots
-WHERE store_id = sqlc.arg(store_id) AND retain_until IS NULL
-ORDER BY id
-FOR UPDATE;

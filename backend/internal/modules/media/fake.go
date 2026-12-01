@@ -142,6 +142,14 @@ func (f *Fake) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
 }
 
 func (f *Fake) Hold(ctx context.Context, assetIDs []uuid.UUID, source string, sourceID uuid.UUID, until time.Time) error {
+	return f.hold(ctx, assetIDs, source, sourceID, &until)
+}
+
+func (f *Fake) HoldIndefinitely(ctx context.Context, assetIDs []uuid.UUID, source string, sourceID uuid.UUID) error {
+	return f.hold(ctx, assetIDs, source, sourceID, nil)
+}
+
+func (f *Fake) hold(ctx context.Context, assetIDs []uuid.UUID, source string, sourceID uuid.UUID, until *time.Time) error {
 	if err := requireTx(ctx); err != nil {
 		return err
 	}
@@ -151,7 +159,8 @@ func (f *Fake) Hold(ctx context.Context, assetIDs []uuid.UUID, source string, so
 	if source == "" {
 		return fmt.Errorf("media：保全的來源不得為空")
 	}
-	if now := f.now(); !until.After(now) {
+	now := f.now()
+	if until != nil && !until.After(now) {
 		return fmt.Errorf("media：保全期限 %s 不在現在 %s 之後", until, now)
 	}
 	for _, id := range assetIDs {
@@ -172,8 +181,13 @@ func (f *Fake) Hold(ctx context.Context, assetIDs []uuid.UUID, source string, so
 	}
 	for _, id := range assetIDs {
 		k := fakeHold{asset: id, source: source, sourceID: sourceID}
-		if until.After(f.holds[k]) {
-			f.holds[k] = until
+		current, exists := f.holds[k]
+		if !exists || (!current.IsZero() && (until == nil || until.After(current))) {
+			if until == nil {
+				f.holds[k] = time.Time{}
+			} else {
+				f.holds[k] = *until
+			}
 		}
 	}
 	return nil
@@ -189,7 +203,7 @@ func (f *Fake) ExtendHold(ctx context.Context, source string, sourceID uuid.UUID
 	now := f.now()
 	found := false
 	for k, v := range f.holds {
-		if k.source == source && k.sourceID == sourceID && v.After(now) {
+		if k.source == source && k.sourceID == sourceID && (v.IsZero() || v.After(now)) {
 			found = true
 		}
 	}
@@ -197,7 +211,7 @@ func (f *Fake) ExtendHold(ctx context.Context, source string, sourceID uuid.UUID
 		return ErrHoldNotFound
 	}
 	for k, v := range f.holds {
-		if k.source == source && k.sourceID == sourceID && v.After(now) && until.After(v) {
+		if k.source == source && k.sourceID == sourceID && !v.IsZero() && v.After(now) && until.After(v) {
 			f.holds[k] = until
 		}
 	}
@@ -224,7 +238,7 @@ func (f *Fake) IsHeld(assetID uuid.UUID) bool {
 	defer f.mu.Unlock()
 	now := f.now()
 	for k, until := range f.holds {
-		if k.asset == assetID && until.After(now) {
+		if k.asset == assetID && (until.IsZero() || until.After(now)) {
 			return true
 		}
 	}

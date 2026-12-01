@@ -51,7 +51,7 @@ type MediaAssetHold struct {
 	GateKind  string
 	Source    string
 	SourceID  uuid.UUID
-	Until     time.Time
+	Until     *time.Time
 	CreatedAt time.Time
 }
 

@@ -27,7 +27,6 @@ func newReview(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnMeasureCreated)
 	events.Subscribe(bus, m.OnMeasureRevoked)
-	events.Subscribe(bus, m.OnStoreRetired)
 	subscribeReviewRelay(bus, jc)
 	return m
 }

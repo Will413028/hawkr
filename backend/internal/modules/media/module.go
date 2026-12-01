@@ -279,6 +279,10 @@ func (m *Module) Hold(ctx context.Context, assetIDs []uuid.UUID, source string, 
 	return m.reclaim.Hold(ctx, assetIDs, source, sourceID, until)
 }
 
+func (m *Module) HoldIndefinitely(ctx context.Context, assetIDs []uuid.UUID, source string, sourceID uuid.UUID) error {
+	return m.reclaim.HoldIndefinitely(ctx, assetIDs, source, sourceID)
+}
+
 func (m *Module) ExtendHold(ctx context.Context, source string, sourceID uuid.UUID, until time.Time) error {
 	return m.reclaim.ExtendHold(ctx, source, sourceID, until)
 }

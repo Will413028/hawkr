@@ -12,6 +12,7 @@ const ModulePath = "github.com/Will413028/hawkr/backend"
 // 「依賴」只能是 import 對方的根套件（internal/modules/<名稱>），也就是它的公開 API；
 // 對方的子套件一律不得 import。notification 依賴的是它訂閱事件的發布方。
 var Dependencies = map[string][]string{
+	"preservation":      {},
 	"identity":          {},
 	"media":             {},
 	"payment":           {},
@@ -153,14 +154,13 @@ var InternalDependencies = map[string]InternalGraph{
 		"turn":         {"extract", "model", "planner", "reply", "resolver", "run", "slots", "store"},
 	}},
 	"moderation": {Packages: map[string][]string{
-		"handle":    {"model", "snapshot", "store", "text", "view"},
+		"handle":    {"model", "store", "text", "view"},
 		"model":     {},
-		"report":    {"model", "snapshot", "store", "text", "view"},
+		"report":    {"model", "store", "text", "view"},
 		"retention": {"model", "store"},
-		"snapshot":  {"model"},
 		"store":     {},
 		"text":      {},
-		"view":      {"model", "snapshot", "store", "text"},
+		"view":      {"model", "store", "text"},
 	}},
 	"payment": {Packages: map[string][]string{"account": {"model", "store"}, "charge": {"model", "store"}, "model": {}, "store": {}}},
 	"social": {Packages: map[string][]string{
@@ -209,7 +209,8 @@ var InternalDependencies = map[string]InternalGraph{
 		"visit":      {"model", "store", "stint"},
 		"restock":    {"model", "store", "stint"},
 		"membership": {"model", "store", "stint"},
-		"deletion":   {"model", "store"},
+		"deletion":   {"evidence", "model", "store"},
+		"evidence":   {"store"},
 		"stint":      {"model", "store"},
 		"model":      {}, "store": {},
 	}},

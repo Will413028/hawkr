@@ -90,9 +90,10 @@ WITH created AS (
 SELECT * FROM created;
 
 -- name: InsertMeasureContents :exec
-INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, case_snapshot_id)
+INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id)
 SELECT sqlc.arg(measure_id)::uuid, (sqlc.arg(kinds)::text[])[i], (sqlc.arg(ids)::uuid[])[i],
-       NULLIF((sqlc.arg(case_snapshot_ids)::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
+       NULLIF((sqlc.arg(evidence_owner_kinds)::text[])[i], ''),
+       NULLIF((sqlc.arg(evidence_snapshot_ids)::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
 FROM generate_series(1, cardinality(sqlc.arg(ids)::uuid[])) AS i;
 
 -- name: ActiveTakedownOfContent :one
@@ -110,16 +111,24 @@ SELECT EXISTS (
 );
 
 -- name: MeasureContents :many
-SELECT measure_id, content_kind, content_id, case_snapshot_id
+SELECT measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
 FROM seller.measure_contents
 WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[])
 ORDER BY measure_id, content_kind COLLATE "C", content_id;
 
 -- name: MeasureContentRefs :many
-SELECT content_kind, content_id
+SELECT content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
 FROM seller.measure_contents
 WHERE measure_id = sqlc.arg(measure_id)
 ORDER BY content_kind COLLATE "C", content_id;
+
+-- name: LockActiveMeasureEvidenceRefsByStore :many
+SELECT m.id AS measure_id, c.evidence_owner_kind
+FROM seller.measures m
+JOIN seller.measure_contents c ON c.measure_id = m.id
+WHERE m.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
+ORDER BY m.id, c.evidence_owner_kind
+FOR UPDATE OF m;
 
 -- name: LinkedMeasureExists :one
 SELECT EXISTS (
@@ -501,10 +510,3 @@ WHERE r.request_id = ANY(sqlc.arg(ids)::uuid[]);
 SELECT r.measure_id::uuid AS measure_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
 FROM seller.review_measure_review(sqlc.arg(at)::timestamptz) r
 WHERE r.measure_id = ANY(sqlc.arg(ids)::uuid[]);
--- name: CaseSnapshotRetention :many
-SELECT c.case_snapshot_id, m.status, m.revoked_at, s.retired_at
-FROM seller.measure_contents c
-JOIN seller.measures m ON m.id = c.measure_id
-JOIN seller.stores s ON s.store_id = m.store_id
-WHERE c.case_snapshot_id = ANY(sqlc.arg(ids)::uuid[])
-ORDER BY c.case_snapshot_id, m.id;

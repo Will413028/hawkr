@@ -152,7 +152,7 @@ CREATE TABLE media.asset_holds (
     gate_kind  TEXT        NOT NULL DEFAULT 'HOLD',
     source     TEXT        NOT NULL,
     source_id  UUID        NOT NULL,
-    until      TIMESTAMPTZ NOT NULL,
+    until      TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT asset_holds_gate_fkey FOREIGN KEY (asset_id, gate_kind) REFERENCES media.asset_gates (asset_id, kind),
     CONSTRAINT asset_holds_gate_kind_check CHECK (gate_kind = 'HOLD'),

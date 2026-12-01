@@ -30,55 +30,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type EvidenceSource int32
-
-const (
-	EvidenceSource_EVIDENCE_SOURCE_UNSPECIFIED     EvidenceSource = 0
-	EvidenceSource_EVIDENCE_SOURCE_MEASURE         EvidenceSource = 1
-	EvidenceSource_EVIDENCE_SOURCE_AUTHORITY_ORDER EvidenceSource = 2
-)
-
-// Enum value maps for EvidenceSource.
-var (
-	EvidenceSource_name = map[int32]string{
-		0: "EVIDENCE_SOURCE_UNSPECIFIED",
-		1: "EVIDENCE_SOURCE_MEASURE",
-		2: "EVIDENCE_SOURCE_AUTHORITY_ORDER",
-	}
-	EvidenceSource_value = map[string]int32{
-		"EVIDENCE_SOURCE_UNSPECIFIED":     0,
-		"EVIDENCE_SOURCE_MEASURE":         1,
-		"EVIDENCE_SOURCE_AUTHORITY_ORDER": 2,
-	}
-)
-
-func (x EvidenceSource) Enum() *EvidenceSource {
-	p := new(EvidenceSource)
-	*p = x
-	return p
-}
-
-func (x EvidenceSource) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (EvidenceSource) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes[0].Descriptor()
-}
-
-func (EvidenceSource) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes[0]
-}
-
-func (x EvidenceSource) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use EvidenceSource.Descriptor instead.
-func (EvidenceSource) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{0}
-}
-
 type ListProductsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 關鍵字，比對標題、描述、標籤、分類與選項；去頭尾空白後空的是不篩選。
@@ -302,9 +253,7 @@ func (x *GetProductResponse) GetProduct() *Product {
 
 type GetEvidenceSnapshotRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Source        EvidenceSource         `protobuf:"varint,1,opt,name=source,proto3,enum=hawkr.admin.catalog.v1alpha1.EvidenceSource" json:"source,omitempty"`
-	SourceId      string                 `protobuf:"bytes,2,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
-	ProductId     string                 `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	SnapshotId    string                 `protobuf:"bytes,1,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -339,23 +288,9 @@ func (*GetEvidenceSnapshotRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *GetEvidenceSnapshotRequest) GetSource() EvidenceSource {
+func (x *GetEvidenceSnapshotRequest) GetSnapshotId() string {
 	if x != nil {
-		return x.Source
-	}
-	return EvidenceSource_EVIDENCE_SOURCE_UNSPECIFIED
-}
-
-func (x *GetEvidenceSnapshotRequest) GetSourceId() string {
-	if x != nil {
-		return x.SourceId
-	}
-	return ""
-}
-
-func (x *GetEvidenceSnapshotRequest) GetProductId() string {
-	if x != nil {
-		return x.ProductId
+		return x.SnapshotId
 	}
 	return ""
 }
@@ -406,22 +341,20 @@ func (x *GetEvidenceSnapshotResponse) GetSnapshot() *EvidenceSnapshot {
 
 type EvidenceSnapshot struct {
 	state          protoimpl.MessageState     `protogen:"open.v1"`
-	Source         EvidenceSource             `protobuf:"varint,1,opt,name=source,proto3,enum=hawkr.admin.catalog.v1alpha1.EvidenceSource" json:"source,omitempty"`
-	SourceId       string                     `protobuf:"bytes,2,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
-	ProductId      string                     `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	StoreId        string                     `protobuf:"bytes,4,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	ContentVersion int64                      `protobuf:"varint,5,opt,name=content_version,json=contentVersion,proto3" json:"content_version,omitempty"`
-	CapturedAt     *timestamppb.Timestamp     `protobuf:"bytes,6,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
-	RetainUntil    *timestamppb.Timestamp     `protobuf:"bytes,7,opt,name=retain_until,json=retainUntil,proto3" json:"retain_until,omitempty"`
-	Title          string                     `protobuf:"bytes,8,opt,name=title,proto3" json:"title,omitempty"`
-	CategoryId     string                     `protobuf:"bytes,9,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
-	MinPrice       int64                      `protobuf:"varint,10,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice       int64                      `protobuf:"varint,11,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
-	Gallery        []*EvidenceImage           `protobuf:"bytes,12,rep,name=gallery,proto3" json:"gallery,omitempty"`
-	Description    []*EvidenceBlock           `protobuf:"bytes,13,rep,name=description,proto3" json:"description,omitempty"`
-	Axes           []*v1alpha1.OptionAxis     `protobuf:"bytes,14,rep,name=axes,proto3" json:"axes,omitempty"`
-	Skus           []*EvidenceSku             `protobuf:"bytes,15,rep,name=skus,proto3" json:"skus,omitempty"`
-	Hashtags       []*v1alpha1.ProductHashtag `protobuf:"bytes,16,rep,name=hashtags,proto3" json:"hashtags,omitempty"`
+	SnapshotId     string                     `protobuf:"bytes,1,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+	ProductId      string                     `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	StoreId        string                     `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	ContentVersion int64                      `protobuf:"varint,4,opt,name=content_version,json=contentVersion,proto3" json:"content_version,omitempty"`
+	CapturedAt     *timestamppb.Timestamp     `protobuf:"bytes,5,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	Title          string                     `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
+	CategoryId     string                     `protobuf:"bytes,7,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	MinPrice       int64                      `protobuf:"varint,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice       int64                      `protobuf:"varint,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	Gallery        []*EvidenceImage           `protobuf:"bytes,10,rep,name=gallery,proto3" json:"gallery,omitempty"`
+	Description    []*EvidenceBlock           `protobuf:"bytes,11,rep,name=description,proto3" json:"description,omitempty"`
+	Axes           []*v1alpha1.OptionAxis     `protobuf:"bytes,12,rep,name=axes,proto3" json:"axes,omitempty"`
+	Skus           []*EvidenceSku             `protobuf:"bytes,13,rep,name=skus,proto3" json:"skus,omitempty"`
+	Hashtags       []*v1alpha1.ProductHashtag `protobuf:"bytes,14,rep,name=hashtags,proto3" json:"hashtags,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -456,16 +389,9 @@ func (*EvidenceSnapshot) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *EvidenceSnapshot) GetSource() EvidenceSource {
+func (x *EvidenceSnapshot) GetSnapshotId() string {
 	if x != nil {
-		return x.Source
-	}
-	return EvidenceSource_EVIDENCE_SOURCE_UNSPECIFIED
-}
-
-func (x *EvidenceSnapshot) GetSourceId() string {
-	if x != nil {
-		return x.SourceId
+		return x.SnapshotId
 	}
 	return ""
 }
@@ -494,13 +420,6 @@ func (x *EvidenceSnapshot) GetContentVersion() int64 {
 func (x *EvidenceSnapshot) GetCapturedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CapturedAt
-	}
-	return nil
-}
-
-func (x *EvidenceSnapshot) GetRetainUntil() *timestamppb.Timestamp {
-	if x != nil {
-		return x.RetainUntil
 	}
 	return nil
 }
@@ -1128,35 +1047,32 @@ const file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tproductId\"U\n" +
 	"\x12GetProductResponse\x12?\n" +
-	"\aproduct\x18\x01 \x01(\v2%.hawkr.admin.catalog.v1alpha1.ProductR\aproduct\"\xad\x01\n" +
-	"\x1aGetEvidenceSnapshotRequest\x12I\n" +
-	"\x06source\x18\x01 \x01(\x0e2,.hawkr.admin.catalog.v1alpha1.EvidenceSourceB\x03\xe0A\x02R\x06source\x12 \n" +
-	"\tsource_id\x18\x02 \x01(\tB\x03\xe0A\x02R\bsourceId\x12\"\n" +
-	"\n" +
-	"product_id\x18\x03 \x01(\tB\x03\xe0A\x02R\tproductId\"i\n" +
+	"\aproduct\x18\x01 \x01(\v2%.hawkr.admin.catalog.v1alpha1.ProductR\aproduct\"B\n" +
+	"\x1aGetEvidenceSnapshotRequest\x12$\n" +
+	"\vsnapshot_id\x18\x01 \x01(\tB\x03\xe0A\x02R\n" +
+	"snapshotId\"i\n" +
 	"\x1bGetEvidenceSnapshotResponse\x12J\n" +
-	"\bsnapshot\x18\x01 \x01(\v2..hawkr.admin.catalog.v1alpha1.EvidenceSnapshotR\bsnapshot\"\xe6\x06\n" +
-	"\x10EvidenceSnapshot\x12I\n" +
-	"\x06source\x18\x01 \x01(\x0e2,.hawkr.admin.catalog.v1alpha1.EvidenceSourceB\x03\xe0A\x03R\x06source\x12 \n" +
-	"\tsource_id\x18\x02 \x01(\tB\x03\xe0A\bR\bsourceId\x12\"\n" +
+	"\bsnapshot\x18\x01 \x01(\v2..hawkr.admin.catalog.v1alpha1.EvidenceSnapshotR\bsnapshot\"\xdb\x05\n" +
+	"\x10EvidenceSnapshot\x12$\n" +
+	"\vsnapshot_id\x18\x01 \x01(\tB\x03\xe0A\bR\n" +
+	"snapshotId\x12\"\n" +
 	"\n" +
-	"product_id\x18\x03 \x01(\tB\x03\xe0A\bR\tproductId\x12\x1e\n" +
-	"\bstore_id\x18\x04 \x01(\tB\x03\xe0A\x03R\astoreId\x12,\n" +
-	"\x0fcontent_version\x18\x05 \x01(\x03B\x03\xe0A\x03R\x0econtentVersion\x12@\n" +
-	"\vcaptured_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"capturedAt\x12B\n" +
-	"\fretain_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vretainUntil\x12\x19\n" +
-	"\x05title\x18\b \x01(\tB\x03\xe0A\x03R\x05title\x12$\n" +
-	"\vcategory_id\x18\t \x01(\tB\x03\xe0A\x03R\n" +
+	"product_id\x18\x02 \x01(\tB\x03\xe0A\bR\tproductId\x12\x1e\n" +
+	"\bstore_id\x18\x03 \x01(\tB\x03\xe0A\x03R\astoreId\x12,\n" +
+	"\x0fcontent_version\x18\x04 \x01(\x03B\x03\xe0A\x03R\x0econtentVersion\x12@\n" +
+	"\vcaptured_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"capturedAt\x12\x19\n" +
+	"\x05title\x18\x06 \x01(\tB\x03\xe0A\x03R\x05title\x12$\n" +
+	"\vcategory_id\x18\a \x01(\tB\x03\xe0A\x03R\n" +
 	"categoryId\x12 \n" +
-	"\tmin_price\x18\n" +
-	" \x01(\x03B\x03\xe0A\x03R\bminPrice\x12 \n" +
-	"\tmax_price\x18\v \x01(\x03B\x03\xe0A\x03R\bmaxPrice\x12J\n" +
-	"\agallery\x18\f \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03R\agallery\x12R\n" +
-	"\vdescription\x18\r \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceBlockB\x03\xe0A\x03R\vdescription\x12;\n" +
-	"\x04axes\x18\x0e \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x12B\n" +
-	"\x04skus\x18\x0f \x03(\v2).hawkr.admin.catalog.v1alpha1.EvidenceSkuB\x03\xe0A\x03R\x04skus\x12G\n" +
-	"\bhashtags\x18\x10 \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtags\"\x84\x01\n" +
+	"\tmin_price\x18\b \x01(\x03B\x03\xe0A\x03R\bminPrice\x12 \n" +
+	"\tmax_price\x18\t \x01(\x03B\x03\xe0A\x03R\bmaxPrice\x12J\n" +
+	"\agallery\x18\n" +
+	" \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03R\agallery\x12R\n" +
+	"\vdescription\x18\v \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceBlockB\x03\xe0A\x03R\vdescription\x12;\n" +
+	"\x04axes\x18\f \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x12B\n" +
+	"\x04skus\x18\r \x03(\v2).hawkr.admin.catalog.v1alpha1.EvidenceSkuB\x03\xe0A\x03R\x04skus\x12G\n" +
+	"\bhashtags\x18\x0e \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtags\"\x84\x01\n" +
 	"\rEvidenceImage\x12/\n" +
 	"\x11original_asset_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x0foriginalAssetId\x12+\n" +
 	"\x0fsecure_asset_id\x18\x02 \x01(\tB\x03\xe0A\x03R\rsecureAssetId\x12\x15\n" +
@@ -1211,11 +1127,7 @@ const file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTimeB\x11\n" +
-	"\x0f_rating_average*s\n" +
-	"\x0eEvidenceSource\x12\x1f\n" +
-	"\x1bEVIDENCE_SOURCE_UNSPECIFIED\x10\x00\x12\x1b\n" +
-	"\x17EVIDENCE_SOURCE_MEASURE\x10\x01\x12#\n" +
-	"\x1fEVIDENCE_SOURCE_AUTHORITY_ORDER\x10\x022\x99\x03\n" +
+	"\x0f_rating_average2\x99\x03\n" +
 	"\x13CatalogAdminService\x12z\n" +
 	"\fListProducts\x121.hawkr.admin.catalog.v1alpha1.ListProductsRequest\x1a2.hawkr.admin.catalog.v1alpha1.ListProductsResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\n" +
@@ -1235,73 +1147,68 @@ func file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescData
 }
 
-var file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_hawkr_admin_catalog_v1alpha1_catalog_proto_goTypes = []any{
-	(EvidenceSource)(0),                      // 0: hawkr.admin.catalog.v1alpha1.EvidenceSource
-	(*ListProductsRequest)(nil),              // 1: hawkr.admin.catalog.v1alpha1.ListProductsRequest
-	(*ListProductsResponse)(nil),             // 2: hawkr.admin.catalog.v1alpha1.ListProductsResponse
-	(*GetProductRequest)(nil),                // 3: hawkr.admin.catalog.v1alpha1.GetProductRequest
-	(*GetProductResponse)(nil),               // 4: hawkr.admin.catalog.v1alpha1.GetProductResponse
-	(*GetEvidenceSnapshotRequest)(nil),       // 5: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
-	(*GetEvidenceSnapshotResponse)(nil),      // 6: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
-	(*EvidenceSnapshot)(nil),                 // 7: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
-	(*EvidenceImage)(nil),                    // 8: hawkr.admin.catalog.v1alpha1.EvidenceImage
-	(*EvidenceBlock)(nil),                    // 9: hawkr.admin.catalog.v1alpha1.EvidenceBlock
-	(*EvidenceSku)(nil),                      // 10: hawkr.admin.catalog.v1alpha1.EvidenceSku
-	(*ProductSummary)(nil),                   // 11: hawkr.admin.catalog.v1alpha1.ProductSummary
-	(*Product)(nil),                          // 12: hawkr.admin.catalog.v1alpha1.Product
-	(*timestamppb.Timestamp)(nil),            // 13: google.protobuf.Timestamp
-	(*v1alpha1.OptionAxis)(nil),              // 14: hawkr.catalog.v1alpha1.OptionAxis
-	(*v1alpha1.ProductHashtag)(nil),          // 15: hawkr.catalog.v1alpha1.ProductHashtag
-	(*v1alpha1.BulletList)(nil),              // 16: hawkr.catalog.v1alpha1.BulletList
-	(*v1alpha1.Table)(nil),                   // 17: hawkr.catalog.v1alpha1.Table
-	(v1alpha1.ProductStatus)(0),              // 18: hawkr.catalog.v1alpha1.ProductStatus
-	(*v1alpha11.Image)(nil),                  // 19: hawkr.common.v1alpha1.Image
-	(*v1alpha1.ProductImage)(nil),            // 20: hawkr.catalog.v1alpha1.ProductImage
-	(*v1alpha1.ProductDescriptionBlock)(nil), // 21: hawkr.catalog.v1alpha1.ProductDescriptionBlock
-	(*v1alpha1.Sku)(nil),                     // 22: hawkr.catalog.v1alpha1.Sku
+	(*ListProductsRequest)(nil),              // 0: hawkr.admin.catalog.v1alpha1.ListProductsRequest
+	(*ListProductsResponse)(nil),             // 1: hawkr.admin.catalog.v1alpha1.ListProductsResponse
+	(*GetProductRequest)(nil),                // 2: hawkr.admin.catalog.v1alpha1.GetProductRequest
+	(*GetProductResponse)(nil),               // 3: hawkr.admin.catalog.v1alpha1.GetProductResponse
+	(*GetEvidenceSnapshotRequest)(nil),       // 4: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
+	(*GetEvidenceSnapshotResponse)(nil),      // 5: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
+	(*EvidenceSnapshot)(nil),                 // 6: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
+	(*EvidenceImage)(nil),                    // 7: hawkr.admin.catalog.v1alpha1.EvidenceImage
+	(*EvidenceBlock)(nil),                    // 8: hawkr.admin.catalog.v1alpha1.EvidenceBlock
+	(*EvidenceSku)(nil),                      // 9: hawkr.admin.catalog.v1alpha1.EvidenceSku
+	(*ProductSummary)(nil),                   // 10: hawkr.admin.catalog.v1alpha1.ProductSummary
+	(*Product)(nil),                          // 11: hawkr.admin.catalog.v1alpha1.Product
+	(*timestamppb.Timestamp)(nil),            // 12: google.protobuf.Timestamp
+	(*v1alpha1.OptionAxis)(nil),              // 13: hawkr.catalog.v1alpha1.OptionAxis
+	(*v1alpha1.ProductHashtag)(nil),          // 14: hawkr.catalog.v1alpha1.ProductHashtag
+	(*v1alpha1.BulletList)(nil),              // 15: hawkr.catalog.v1alpha1.BulletList
+	(*v1alpha1.Table)(nil),                   // 16: hawkr.catalog.v1alpha1.Table
+	(v1alpha1.ProductStatus)(0),              // 17: hawkr.catalog.v1alpha1.ProductStatus
+	(*v1alpha11.Image)(nil),                  // 18: hawkr.common.v1alpha1.Image
+	(*v1alpha1.ProductImage)(nil),            // 19: hawkr.catalog.v1alpha1.ProductImage
+	(*v1alpha1.ProductDescriptionBlock)(nil), // 20: hawkr.catalog.v1alpha1.ProductDescriptionBlock
+	(*v1alpha1.Sku)(nil),                     // 21: hawkr.catalog.v1alpha1.Sku
 }
 var file_hawkr_admin_catalog_v1alpha1_catalog_proto_depIdxs = []int32{
-	11, // 0: hawkr.admin.catalog.v1alpha1.ListProductsResponse.products:type_name -> hawkr.admin.catalog.v1alpha1.ProductSummary
-	12, // 1: hawkr.admin.catalog.v1alpha1.GetProductResponse.product:type_name -> hawkr.admin.catalog.v1alpha1.Product
-	0,  // 2: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest.source:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSource
-	7,  // 3: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse.snapshot:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
-	0,  // 4: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.source:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSource
-	13, // 5: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.captured_at:type_name -> google.protobuf.Timestamp
-	13, // 6: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.retain_until:type_name -> google.protobuf.Timestamp
-	8,  // 7: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.gallery:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
-	9,  // 8: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.description:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceBlock
-	14, // 9: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
-	10, // 10: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.skus:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSku
-	15, // 11: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
-	8,  // 12: hawkr.admin.catalog.v1alpha1.EvidenceBlock.image:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
-	16, // 13: hawkr.admin.catalog.v1alpha1.EvidenceBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
-	17, // 14: hawkr.admin.catalog.v1alpha1.EvidenceBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
-	18, // 15: hawkr.admin.catalog.v1alpha1.ProductSummary.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	19, // 16: hawkr.admin.catalog.v1alpha1.ProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	13, // 17: hawkr.admin.catalog.v1alpha1.ProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
-	13, // 18: hawkr.admin.catalog.v1alpha1.ProductSummary.create_time:type_name -> google.protobuf.Timestamp
-	18, // 19: hawkr.admin.catalog.v1alpha1.Product.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	13, // 20: hawkr.admin.catalog.v1alpha1.Product.first_publish_time:type_name -> google.protobuf.Timestamp
-	20, // 21: hawkr.admin.catalog.v1alpha1.Product.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
-	21, // 22: hawkr.admin.catalog.v1alpha1.Product.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
-	14, // 23: hawkr.admin.catalog.v1alpha1.Product.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
-	22, // 24: hawkr.admin.catalog.v1alpha1.Product.skus:type_name -> hawkr.catalog.v1alpha1.Sku
-	15, // 25: hawkr.admin.catalog.v1alpha1.Product.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
-	13, // 26: hawkr.admin.catalog.v1alpha1.Product.create_time:type_name -> google.protobuf.Timestamp
-	13, // 27: hawkr.admin.catalog.v1alpha1.Product.update_time:type_name -> google.protobuf.Timestamp
-	1,  // 28: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:input_type -> hawkr.admin.catalog.v1alpha1.ListProductsRequest
-	3,  // 29: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:input_type -> hawkr.admin.catalog.v1alpha1.GetProductRequest
-	5,  // 30: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:input_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
-	2,  // 31: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:output_type -> hawkr.admin.catalog.v1alpha1.ListProductsResponse
-	4,  // 32: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:output_type -> hawkr.admin.catalog.v1alpha1.GetProductResponse
-	6,  // 33: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:output_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
-	31, // [31:34] is the sub-list for method output_type
-	28, // [28:31] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	10, // 0: hawkr.admin.catalog.v1alpha1.ListProductsResponse.products:type_name -> hawkr.admin.catalog.v1alpha1.ProductSummary
+	11, // 1: hawkr.admin.catalog.v1alpha1.GetProductResponse.product:type_name -> hawkr.admin.catalog.v1alpha1.Product
+	6,  // 2: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse.snapshot:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
+	12, // 3: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.captured_at:type_name -> google.protobuf.Timestamp
+	7,  // 4: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.gallery:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	8,  // 5: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.description:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceBlock
+	13, // 6: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
+	9,  // 7: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.skus:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSku
+	14, // 8: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
+	7,  // 9: hawkr.admin.catalog.v1alpha1.EvidenceBlock.image:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	15, // 10: hawkr.admin.catalog.v1alpha1.EvidenceBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
+	16, // 11: hawkr.admin.catalog.v1alpha1.EvidenceBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
+	17, // 12: hawkr.admin.catalog.v1alpha1.ProductSummary.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	18, // 13: hawkr.admin.catalog.v1alpha1.ProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	12, // 14: hawkr.admin.catalog.v1alpha1.ProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
+	12, // 15: hawkr.admin.catalog.v1alpha1.ProductSummary.create_time:type_name -> google.protobuf.Timestamp
+	17, // 16: hawkr.admin.catalog.v1alpha1.Product.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	12, // 17: hawkr.admin.catalog.v1alpha1.Product.first_publish_time:type_name -> google.protobuf.Timestamp
+	19, // 18: hawkr.admin.catalog.v1alpha1.Product.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
+	20, // 19: hawkr.admin.catalog.v1alpha1.Product.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
+	13, // 20: hawkr.admin.catalog.v1alpha1.Product.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
+	21, // 21: hawkr.admin.catalog.v1alpha1.Product.skus:type_name -> hawkr.catalog.v1alpha1.Sku
+	14, // 22: hawkr.admin.catalog.v1alpha1.Product.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
+	12, // 23: hawkr.admin.catalog.v1alpha1.Product.create_time:type_name -> google.protobuf.Timestamp
+	12, // 24: hawkr.admin.catalog.v1alpha1.Product.update_time:type_name -> google.protobuf.Timestamp
+	0,  // 25: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:input_type -> hawkr.admin.catalog.v1alpha1.ListProductsRequest
+	2,  // 26: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:input_type -> hawkr.admin.catalog.v1alpha1.GetProductRequest
+	4,  // 27: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:input_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
+	1,  // 28: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:output_type -> hawkr.admin.catalog.v1alpha1.ListProductsResponse
+	3,  // 29: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:output_type -> hawkr.admin.catalog.v1alpha1.GetProductResponse
+	5,  // 30: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:output_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
+	28, // [28:31] is the sub-list for method output_type
+	25, // [25:28] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_catalog_v1alpha1_catalog_proto_init() }
@@ -1322,14 +1229,13 @@ func file_hawkr_admin_catalog_v1alpha1_catalog_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc), len(file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      0,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_hawkr_admin_catalog_v1alpha1_catalog_proto_goTypes,
 		DependencyIndexes: file_hawkr_admin_catalog_v1alpha1_catalog_proto_depIdxs,
-		EnumInfos:         file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes,
 		MessageInfos:      file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes,
 	}.Build()
 	File_hawkr_admin_catalog_v1alpha1_catalog_proto = out.File

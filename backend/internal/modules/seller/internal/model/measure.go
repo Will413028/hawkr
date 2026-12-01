@@ -89,12 +89,26 @@ func Excerpt(body string) string {
 
 type TakedownContent struct {
 	ContentRef
-	CaseSnapshotID *uuid.UUID
+	EvidenceRef *EvidenceSnapshotRef
 }
 
 type MeasureContent struct {
 	ContentRef
-	CaseSnapshotID *uuid.UUID
+	EvidenceRef *EvidenceSnapshotRef
+}
+
+type EvidenceOwnerKind string
+
+const (
+	EvidenceOwnerSocial  EvidenceOwnerKind = "SOCIAL"
+	EvidenceOwnerIM      EvidenceOwnerKind = "IM"
+	EvidenceOwnerReview  EvidenceOwnerKind = "REVIEW"
+	EvidenceOwnerCatalog EvidenceOwnerKind = "CATALOG"
+)
+
+type EvidenceSnapshotRef struct {
+	OwnerKind  EvidenceOwnerKind
+	SnapshotID uuid.UUID
 }
 
 // MaxTakedownContents 是一個內容下架措施最多的對象數。
@@ -109,11 +123,25 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 		return err
 	}
 	for i, t := range targets {
-		if t.Kind == contentkind.Product && t.CaseSnapshotID != nil {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "商品的證據由商品的擁有模組保存，不帶案件快照")
+		if t.EvidenceRef == nil {
+			continue
 		}
-		if t.CaseSnapshotID != nil && *t.CaseSnapshotID == uuid.Nil() {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "案件快照 ID 不可為空")
+		want := EvidenceOwnerKind("")
+		switch t.Kind {
+		case contentkind.Post, contentkind.Comment, contentkind.ForumEntry:
+			want = EvidenceOwnerSocial
+		case contentkind.ChatMessage:
+			want = EvidenceOwnerIM
+		case contentkind.ReviewReply:
+			want = EvidenceOwnerReview
+		case contentkind.Product:
+			want = EvidenceOwnerCatalog
+		}
+		if want == "" || t.EvidenceRef.OwnerKind != want {
+			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "內容的證據擁有模組不符")
+		}
+		if t.EvidenceRef.SnapshotID == uuid.Nil() {
+			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "證據快照 ID 不可為空")
 		}
 	}
 	return nil
@@ -1376,8 +1404,8 @@ type MeasureCreated struct {
 	StartsAt           time.Time
 	EndsAt             *time.Time
 	// Contents 是內容下架的對象（其他種類是空）。
-	Contents      []ContentRef
-	CaseSnapshots map[ContentRef]uuid.UUID
+	Contents          []ContentRef
+	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
 }
 
 // MeasureRevised 在賣家可見的內容（理由、結束時間）實際改變的 transaction 內發出；Revision 是新的那一版。結束（EndMeasure）
@@ -1410,7 +1438,8 @@ type MeasureRevoked struct {
 	StoreID, AccountID int64
 	Reason             RevokeReason
 	// Contents 是撤銷的內容下架措施的對象（其他種類是空）。
-	Contents []ContentRef
+	Contents          []ContentRef
+	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
 }
 
 // MeasureRequestSubmitted 在賣家提出請求的 transaction 內發出（A8 的 notification 提醒 admin）。

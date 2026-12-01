@@ -7,8 +7,8 @@
 // 後台沒有商品的寫入：管理員強制下架是商品限制措施（由 seller 模組擁有），不直接改商品狀態；分類只在 migration 變動，沒有分類管理。
 // 圖片、描述區塊、SKU 等值型別沿用前台的定義（API 設計規範（Connect）第五節）。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/catalog/v1alpha1/catalog.proto.
  */
 export const file_hawkr_admin_catalog_v1alpha1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9hZG1pbi9jYXRhbG9nL3YxYWxwaGExL2NhdGFsb2cucHJvdG8SHGhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEiZQoTTGlzdFByb2R1Y3RzUmVxdWVzdBIVCgVxdWVyeRgBIAEoCUIGkrUYAhBkEhAKCHN0b3JlX2lkGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJIogBChRMaXN0UHJvZHVjdHNSZXNwb25zZRI+Cghwcm9kdWN0cxgBIAMoCzIsLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhcKCnRvdGFsX3NpemUYAyABKAVCA+BBAyIsChFHZXRQcm9kdWN0UmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiTAoSR2V0UHJvZHVjdFJlc3BvbnNlEjYKB3Byb2R1Y3QYASABKAsyJS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3QikAEKGkdldEV2aWRlbmNlU25hcHNob3RSZXF1ZXN0EkEKBnNvdXJjZRgBIAEoDjIsLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VTb3VyY2VCA+BBAhIWCglzb3VyY2VfaWQYAiABKAlCA+BBAhIXCgpwcm9kdWN0X2lkGAMgASgJQgPgQQIiXwobR2V0RXZpZGVuY2VTbmFwc2hvdFJlc3BvbnNlEkAKCHNuYXBzaG90GAEgASgLMi4uaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5FdmlkZW5jZVNuYXBzaG90IsQFChBFdmlkZW5jZVNuYXBzaG90EkEKBnNvdXJjZRgBIAEoDjIsLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VTb3VyY2VCA+BBAxIWCglzb3VyY2VfaWQYAiABKAlCA+BBCBIXCgpwcm9kdWN0X2lkGAMgASgJQgPgQQgSFQoIc3RvcmVfaWQYBCABKAlCA+BBAxIcCg9jb250ZW50X3ZlcnNpb24YBSABKANCA+BBAxI0CgtjYXB0dXJlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI1CgxyZXRhaW5fdW50aWwYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSEgoFdGl0bGUYCCABKAlCA+BBAxIYCgtjYXRlZ29yeV9pZBgJIAEoCUID4EEDEhYKCW1pbl9wcmljZRgKIAEoA0ID4EEDEhYKCW1heF9wcmljZRgLIAEoA0ID4EEDEkEKB2dhbGxlcnkYDCADKAsyKy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlSW1hZ2VCA+BBAxJFCgtkZXNjcmlwdGlvbhgNIAMoCzIrLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VCbG9ja0ID4EEDEjUKBGF4ZXMYDiADKAsyIi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLk9wdGlvbkF4aXNCA+BBAxI8CgRza3VzGA8gAygLMikuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5FdmlkZW5jZVNrdUID4EEDEj0KCGhhc2h0YWdzGBAgAygLMiYuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0SGFzaHRhZ0ID4EEDIl8KDUV2aWRlbmNlSW1hZ2USHgoRb3JpZ2luYWxfYXNzZXRfaWQYASABKAlCA+BBAxIcCg9zZWN1cmVfYXNzZXRfaWQYAiABKAlCA+BBAxIQCgNhbHQYAyABKAlCA+BBAyLqAQoNRXZpZGVuY2VCbG9jaxIYCglwYXJhZ3JhcGgYASABKAlCA+BBA0gAEkEKBWltYWdlGAIgASgLMisuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5FdmlkZW5jZUltYWdlQgPgQQNIABI+CgtidWxsZXRfbGlzdBgDIAEoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuQnVsbGV0TGlzdEID4EEDSAASMwoFdGFibGUYBCABKAsyHS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlRhYmxlQgPgQQNIAEIHCgVibG9jayKGAQoLRXZpZGVuY2VTa3USFAoHb3B0aW9uMRgBIAEoCUID4EEDEhQKB29wdGlvbjIYAiABKAlCA+BBAxISCgVwcmljZRgDIAEoA0ID4EEDEiIKEGNvbXBhcmVfYXRfcHJpY2UYBCABKANCA+BBA0gAiAEBQhMKEV9jb21wYXJlX2F0X3ByaWNlIuMCCg5Qcm9kdWN0U3VtbWFyeRIPCgJpZBgBIAEoCUID4EEIEhUKCHN0b3JlX2lkGAIgASgJQgPgQQMSEgoFdGl0bGUYAyABKAlCA+BBAxI6CgZzdGF0dXMYBCABKA4yJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdGF0dXNCA+BBAxI2Cgtjb3Zlcl9pbWFnZRgFIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZUID4EEDEhYKCW1pbl9wcmljZRgGIAEoA0ID4EEDEhYKCW1heF9wcmljZRgHIAEoA0ID4EEDEjsKEmZpcnN0X3B1Ymxpc2hfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0CgtjcmVhdGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyKoBgoHUHJvZHVjdBIPCgJpZBgBIAEoCUID4EEIEhUKCHN0b3JlX2lkGAIgASgJQgPgQQMSGAoLY2F0ZWdvcnlfaWQYAyABKAlCA+BBAxISCgV0aXRsZRgEIAEoCUID4EEDEjoKBnN0YXR1cxgFIAEoDjIlLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFN0YXR1c0ID4EEDEjsKEmZpcnN0X3B1Ymxpc2hfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIWCgltaW5fcHJpY2UYByABKANCA+BBAxIWCgltYXhfcHJpY2UYCCABKANCA+BBAxIYCgtzYWxlc19jb3VudBgJIAEoBUID4EEDEhsKDmZhdm9yaXRlX2NvdW50GAogASgFQgPgQQMSIAoOcmF0aW5nX2F2ZXJhZ2UYCyABKAJCA+BBA0gAiAEBEhkKDHJldmlld19jb3VudBgMIAEoBUID4EEDEjoKB2dhbGxlcnkYDSADKAsyJC5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RJbWFnZUID4EEDEkkKC2Rlc2NyaXB0aW9uGA4gAygLMi8uaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0RGVzY3JpcHRpb25CbG9ja0ID4EEDEjUKBGF4ZXMYDyADKAsyIi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLk9wdGlvbkF4aXNCA+BBAxIuCgRza3VzGBAgAygLMhsuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Ta3VCA+BBAxI9CghoYXNodGFncxgRIAMoCzImLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdEhhc2h0YWdCA+BBAxI0CgtjcmVhdGVfdGltZRgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgTIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0IRCg9fcmF0aW5nX2F2ZXJhZ2UqcwoORXZpZGVuY2VTb3VyY2USHwobRVZJREVOQ0VfU09VUkNFX1VOU1BFQ0lGSUVEEAASGwoXRVZJREVOQ0VfU09VUkNFX01FQVNVUkUQARIjCh9FVklERU5DRV9TT1VSQ0VfQVVUSE9SSVRZX09SREVSEAIymQMKE0NhdGFsb2dBZG1pblNlcnZpY2USegoMTGlzdFByb2R1Y3RzEjEuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5MaXN0UHJvZHVjdHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5MaXN0UHJvZHVjdHNSZXNwb25zZSIDkAIBEnQKCkdldFByb2R1Y3QSLy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldFByb2R1Y3RSZXF1ZXN0GjAuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5HZXRQcm9kdWN0UmVzcG9uc2UiA5ACARKPAQoTR2V0RXZpZGVuY2VTbmFwc2hvdBI4Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0RXZpZGVuY2VTbmFwc2hvdFJlcXVlc3QaOS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldEV2aWRlbmNlU25hcHNob3RSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_hawkr_catalog_v1alpha1_catalog, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits]);
+  fileDesc("CipoYXdrci9hZG1pbi9jYXRhbG9nL3YxYWxwaGExL2NhdGFsb2cucHJvdG8SHGhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEiZQoTTGlzdFByb2R1Y3RzUmVxdWVzdBIVCgVxdWVyeRgBIAEoCUIGkrUYAhBkEhAKCHN0b3JlX2lkGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJIogBChRMaXN0UHJvZHVjdHNSZXNwb25zZRI+Cghwcm9kdWN0cxgBIAMoCzIsLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhcKCnRvdGFsX3NpemUYAyABKAVCA+BBAyIsChFHZXRQcm9kdWN0UmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiTAoSR2V0UHJvZHVjdFJlc3BvbnNlEjYKB3Byb2R1Y3QYASABKAsyJS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3QiNgoaR2V0RXZpZGVuY2VTbmFwc2hvdFJlcXVlc3QSGAoLc25hcHNob3RfaWQYASABKAlCA+BBAiJfChtHZXRFdmlkZW5jZVNuYXBzaG90UmVzcG9uc2USQAoIc25hcHNob3QYASABKAsyLi5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlU25hcHNob3QizAQKEEV2aWRlbmNlU25hcHNob3QSGAoLc25hcHNob3RfaWQYASABKAlCA+BBCBIXCgpwcm9kdWN0X2lkGAIgASgJQgPgQQgSFQoIc3RvcmVfaWQYAyABKAlCA+BBAxIcCg9jb250ZW50X3ZlcnNpb24YBCABKANCA+BBAxI0CgtjYXB0dXJlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxISCgV0aXRsZRgGIAEoCUID4EEDEhgKC2NhdGVnb3J5X2lkGAcgASgJQgPgQQMSFgoJbWluX3ByaWNlGAggASgDQgPgQQMSFgoJbWF4X3ByaWNlGAkgASgDQgPgQQMSQQoHZ2FsbGVyeRgKIAMoCzIrLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VJbWFnZUID4EEDEkUKC2Rlc2NyaXB0aW9uGAsgAygLMisuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5FdmlkZW5jZUJsb2NrQgPgQQMSNQoEYXhlcxgMIAMoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuT3B0aW9uQXhpc0ID4EEDEjwKBHNrdXMYDSADKAsyKS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlU2t1QgPgQQMSPQoIaGFzaHRhZ3MYDiADKAsyJi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RIYXNodGFnQgPgQQMiXwoNRXZpZGVuY2VJbWFnZRIeChFvcmlnaW5hbF9hc3NldF9pZBgBIAEoCUID4EEDEhwKD3NlY3VyZV9hc3NldF9pZBgCIAEoCUID4EEDEhAKA2FsdBgDIAEoCUID4EEDIuoBCg1FdmlkZW5jZUJsb2NrEhgKCXBhcmFncmFwaBgBIAEoCUID4EEDSAASQQoFaW1hZ2UYAiABKAsyKy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlSW1hZ2VCA+BBA0gAEj4KC2J1bGxldF9saXN0GAMgASgLMiIuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5CdWxsZXRMaXN0QgPgQQNIABIzCgV0YWJsZRgEIAEoCzIdLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuVGFibGVCA+BBA0gAQgcKBWJsb2NrIoYBCgtFdmlkZW5jZVNrdRIUCgdvcHRpb24xGAEgASgJQgPgQQMSFAoHb3B0aW9uMhgCIAEoCUID4EEDEhIKBXByaWNlGAMgASgDQgPgQQMSIgoQY29tcGFyZV9hdF9wcmljZRgEIAEoA0ID4EEDSACIAQFCEwoRX2NvbXBhcmVfYXRfcHJpY2Ui4wIKDlByb2R1Y3RTdW1tYXJ5Eg8KAmlkGAEgASgJQgPgQQgSFQoIc3RvcmVfaWQYAiABKAlCA+BBAxISCgV0aXRsZRgDIAEoCUID4EEDEjoKBnN0YXR1cxgEIAEoDjIlLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFN0YXR1c0ID4EEDEjYKC2NvdmVyX2ltYWdlGAUgASgLMhwuaGF3a3IuY29tbW9uLnYxYWxwaGExLkltYWdlQgPgQQMSFgoJbWluX3ByaWNlGAYgASgDQgPgQQMSFgoJbWF4X3ByaWNlGAcgASgDQgPgQQMSOwoSZmlyc3RfcHVibGlzaF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC2NyZWF0ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDIqgGCgdQcm9kdWN0Eg8KAmlkGAEgASgJQgPgQQgSFQoIc3RvcmVfaWQYAiABKAlCA+BBAxIYCgtjYXRlZ29yeV9pZBgDIAEoCUID4EEDEhIKBXRpdGxlGAQgASgJQgPgQQMSOgoGc3RhdHVzGAUgASgOMiUuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U3RhdHVzQgPgQQMSOwoSZmlyc3RfcHVibGlzaF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhYKCW1pbl9wcmljZRgHIAEoA0ID4EEDEhYKCW1heF9wcmljZRgIIAEoA0ID4EEDEhgKC3NhbGVzX2NvdW50GAkgASgFQgPgQQMSGwoOZmF2b3JpdGVfY291bnQYCiABKAVCA+BBAxIgCg5yYXRpbmdfYXZlcmFnZRgLIAEoAkID4EEDSACIAQESGQoMcmV2aWV3X2NvdW50GAwgASgFQgPgQQMSOgoHZ2FsbGVyeRgNIAMoCzIkLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdEltYWdlQgPgQQMSSQoLZGVzY3JpcHRpb24YDiADKAsyLy5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3REZXNjcmlwdGlvbkJsb2NrQgPgQQMSNQoEYXhlcxgPIAMoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuT3B0aW9uQXhpc0ID4EEDEi4KBHNrdXMYECADKAsyGy5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlNrdUID4EEDEj0KCGhhc2h0YWdzGBEgAygLMiYuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0SGFzaHRhZ0ID4EEDEjQKC2NyZWF0ZV90aW1lGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQhEKD19yYXRpbmdfYXZlcmFnZTKZAwoTQ2F0YWxvZ0FkbWluU2VydmljZRJ6CgxMaXN0UHJvZHVjdHMSMS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkxpc3RQcm9kdWN0c1JlcXVlc3QaMi5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkxpc3RQcm9kdWN0c1Jlc3BvbnNlIgOQAgESdAoKR2V0UHJvZHVjdBIvLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFJlcXVlc3QaMC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldFByb2R1Y3RSZXNwb25zZSIDkAIBEo8BChNHZXRFdmlkZW5jZVNuYXBzaG90EjguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5HZXRFdmlkZW5jZVNuYXBzaG90UmVxdWVzdBo5Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0RXZpZGVuY2VTbmFwc2hvdFJlc3BvbnNlIgOQAgFiBnByb3RvMw", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_hawkr_catalog_v1alpha1_catalog, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits]);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.ListProductsRequest
@@ -133,19 +133,9 @@ export const GetProductResponseSchema: GenMessage<GetProductResponse> = /*@__PUR
  */
 export type GetEvidenceSnapshotRequest = Message<"hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest"> & {
   /**
-   * @generated from field: hawkr.admin.catalog.v1alpha1.EvidenceSource source = 1;
+   * @generated from field: string snapshot_id = 1;
    */
-  source: EvidenceSource;
-
-  /**
-   * @generated from field: string source_id = 2;
-   */
-  sourceId: string;
-
-  /**
-   * @generated from field: string product_id = 3;
-   */
-  productId: string;
+  snapshotId: string;
 };
 
 /**
@@ -177,82 +167,72 @@ export const GetEvidenceSnapshotResponseSchema: GenMessage<GetEvidenceSnapshotRe
  */
 export type EvidenceSnapshot = Message<"hawkr.admin.catalog.v1alpha1.EvidenceSnapshot"> & {
   /**
-   * @generated from field: hawkr.admin.catalog.v1alpha1.EvidenceSource source = 1;
+   * @generated from field: string snapshot_id = 1;
    */
-  source: EvidenceSource;
+  snapshotId: string;
 
   /**
-   * @generated from field: string source_id = 2;
-   */
-  sourceId: string;
-
-  /**
-   * @generated from field: string product_id = 3;
+   * @generated from field: string product_id = 2;
    */
   productId: string;
 
   /**
-   * @generated from field: string store_id = 4;
+   * @generated from field: string store_id = 3;
    */
   storeId: string;
 
   /**
-   * @generated from field: int64 content_version = 5;
+   * @generated from field: int64 content_version = 4;
    */
   contentVersion: bigint;
 
   /**
-   * @generated from field: google.protobuf.Timestamp captured_at = 6;
+   * @generated from field: google.protobuf.Timestamp captured_at = 5;
    */
   capturedAt?: Timestamp | undefined;
 
   /**
-   * @generated from field: google.protobuf.Timestamp retain_until = 7;
-   */
-  retainUntil?: Timestamp | undefined;
-
-  /**
-   * @generated from field: string title = 8;
+   * @generated from field: string title = 6;
    */
   title: string;
 
   /**
-   * @generated from field: string category_id = 9;
+   * @generated from field: string category_id = 7;
    */
   categoryId: string;
 
   /**
-   * @generated from field: int64 min_price = 10;
+   * @generated from field: int64 min_price = 8;
    */
   minPrice: bigint;
 
   /**
-   * @generated from field: int64 max_price = 11;
+   * @generated from field: int64 max_price = 9;
    */
   maxPrice: bigint;
 
   /**
-   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceImage gallery = 12;
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceImage gallery = 10;
    */
   gallery: EvidenceImage[];
 
   /**
-   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceBlock description = 13;
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceBlock description = 11;
    */
   description: EvidenceBlock[];
 
   /**
-   * @generated from field: repeated hawkr.catalog.v1alpha1.OptionAxis axes = 14;
+   * @generated from field: repeated hawkr.catalog.v1alpha1.OptionAxis axes = 12;
    */
   axes: OptionAxis[];
 
   /**
-   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceSku skus = 15;
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceSku skus = 13;
    */
   skus: EvidenceSku[];
 
   /**
-   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 16;
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 14;
    */
   hashtags: ProductHashtag[];
 };
@@ -531,32 +511,6 @@ export type Product = Message<"hawkr.admin.catalog.v1alpha1.Product"> & {
  */
 export const ProductSchema: GenMessage<Product> = /*@__PURE__*/
   messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 11);
-
-/**
- * @generated from enum hawkr.admin.catalog.v1alpha1.EvidenceSource
- */
-export enum EvidenceSource {
-  /**
-   * @generated from enum value: EVIDENCE_SOURCE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: EVIDENCE_SOURCE_MEASURE = 1;
-   */
-  MEASURE = 1,
-
-  /**
-   * @generated from enum value: EVIDENCE_SOURCE_AUTHORITY_ORDER = 2;
-   */
-  AUTHORITY_ORDER = 2,
-}
-
-/**
- * Describes the enum hawkr.admin.catalog.v1alpha1.EvidenceSource.
- */
-export const EvidenceSourceSchema: GenEnum<EvidenceSource> = /*@__PURE__*/
-  enumDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
 
 /**
  * CatalogAdminService 只有管理員能呼叫；權限 catalog.products.list、catalog.products.get（adminauth，唯讀不留稽核）。

@@ -420,35 +420,34 @@ func (x *CaseReversal) GetReason() string {
 	return ""
 }
 
-// CaseSnapshot 是案件最近一份凍結的被檢舉內容（檢舉當下的版本）：依對象種類恰好設一個欄位。
-type CaseSnapshot struct {
+type ReportedContentSnapshot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Content:
 	//
-	//	*CaseSnapshot_Social
-	//	*CaseSnapshot_Buyer
-	//	*CaseSnapshot_Review
-	//	*CaseSnapshot_Chat
-	//	*CaseSnapshot_ReviewReply
-	Content       isCaseSnapshot_Content `protobuf_oneof:"content"`
+	//	*ReportedContentSnapshot_Social
+	//	*ReportedContentSnapshot_Buyer
+	//	*ReportedContentSnapshot_Review
+	//	*ReportedContentSnapshot_Chat
+	//	*ReportedContentSnapshot_ReviewReply
+	Content       isReportedContentSnapshot_Content `protobuf_oneof:"content"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CaseSnapshot) Reset() {
-	*x = CaseSnapshot{}
+func (x *ReportedContentSnapshot) Reset() {
+	*x = ReportedContentSnapshot{}
 	mi := &file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CaseSnapshot) String() string {
+func (x *ReportedContentSnapshot) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CaseSnapshot) ProtoMessage() {}
+func (*ReportedContentSnapshot) ProtoMessage() {}
 
-func (x *CaseSnapshot) ProtoReflect() protoreflect.Message {
+func (x *ReportedContentSnapshot) ProtoReflect() protoreflect.Message {
 	mi := &file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -460,96 +459,96 @@ func (x *CaseSnapshot) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CaseSnapshot.ProtoReflect.Descriptor instead.
-func (*CaseSnapshot) Descriptor() ([]byte, []int) {
+// Deprecated: Use ReportedContentSnapshot.ProtoReflect.Descriptor instead.
+func (*ReportedContentSnapshot) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *CaseSnapshot) GetContent() isCaseSnapshot_Content {
+func (x *ReportedContentSnapshot) GetContent() isReportedContentSnapshot_Content {
 	if x != nil {
 		return x.Content
 	}
 	return nil
 }
 
-func (x *CaseSnapshot) GetSocial() *SocialSnapshot {
+func (x *ReportedContentSnapshot) GetSocial() *SocialSnapshot {
 	if x != nil {
-		if x, ok := x.Content.(*CaseSnapshot_Social); ok {
+		if x, ok := x.Content.(*ReportedContentSnapshot_Social); ok {
 			return x.Social
 		}
 	}
 	return nil
 }
 
-func (x *CaseSnapshot) GetBuyer() *BuyerSnapshot {
+func (x *ReportedContentSnapshot) GetBuyer() *BuyerSnapshot {
 	if x != nil {
-		if x, ok := x.Content.(*CaseSnapshot_Buyer); ok {
+		if x, ok := x.Content.(*ReportedContentSnapshot_Buyer); ok {
 			return x.Buyer
 		}
 	}
 	return nil
 }
 
-func (x *CaseSnapshot) GetReview() *ReviewSnapshot {
+func (x *ReportedContentSnapshot) GetReview() *ReviewSnapshot {
 	if x != nil {
-		if x, ok := x.Content.(*CaseSnapshot_Review); ok {
+		if x, ok := x.Content.(*ReportedContentSnapshot_Review); ok {
 			return x.Review
 		}
 	}
 	return nil
 }
 
-func (x *CaseSnapshot) GetChat() *ChatSnapshot {
+func (x *ReportedContentSnapshot) GetChat() *ChatSnapshot {
 	if x != nil {
-		if x, ok := x.Content.(*CaseSnapshot_Chat); ok {
+		if x, ok := x.Content.(*ReportedContentSnapshot_Chat); ok {
 			return x.Chat
 		}
 	}
 	return nil
 }
 
-func (x *CaseSnapshot) GetReviewReply() *ReviewReplySnapshot {
+func (x *ReportedContentSnapshot) GetReviewReply() *ReviewReplySnapshot {
 	if x != nil {
-		if x, ok := x.Content.(*CaseSnapshot_ReviewReply); ok {
+		if x, ok := x.Content.(*ReportedContentSnapshot_ReviewReply); ok {
 			return x.ReviewReply
 		}
 	}
 	return nil
 }
 
-type isCaseSnapshot_Content interface {
-	isCaseSnapshot_Content()
+type isReportedContentSnapshot_Content interface {
+	isReportedContentSnapshot_Content()
 }
 
-type CaseSnapshot_Social struct {
+type ReportedContentSnapshot_Social struct {
 	Social *SocialSnapshot `protobuf:"bytes,1,opt,name=social,proto3,oneof"`
 }
 
-type CaseSnapshot_Buyer struct {
+type ReportedContentSnapshot_Buyer struct {
 	Buyer *BuyerSnapshot `protobuf:"bytes,2,opt,name=buyer,proto3,oneof"`
 }
 
-type CaseSnapshot_Review struct {
+type ReportedContentSnapshot_Review struct {
 	Review *ReviewSnapshot `protobuf:"bytes,3,opt,name=review,proto3,oneof"`
 }
 
-type CaseSnapshot_Chat struct {
+type ReportedContentSnapshot_Chat struct {
 	Chat *ChatSnapshot `protobuf:"bytes,4,opt,name=chat,proto3,oneof"`
 }
 
-type CaseSnapshot_ReviewReply struct {
+type ReportedContentSnapshot_ReviewReply struct {
 	ReviewReply *ReviewReplySnapshot `protobuf:"bytes,5,opt,name=review_reply,json=reviewReply,proto3,oneof"`
 }
 
-func (*CaseSnapshot_Social) isCaseSnapshot_Content() {}
+func (*ReportedContentSnapshot_Social) isReportedContentSnapshot_Content() {}
 
-func (*CaseSnapshot_Buyer) isCaseSnapshot_Content() {}
+func (*ReportedContentSnapshot_Buyer) isReportedContentSnapshot_Content() {}
 
-func (*CaseSnapshot_Review) isCaseSnapshot_Content() {}
+func (*ReportedContentSnapshot_Review) isReportedContentSnapshot_Content() {}
 
-func (*CaseSnapshot_Chat) isCaseSnapshot_Content() {}
+func (*ReportedContentSnapshot_Chat) isReportedContentSnapshot_Content() {}
 
-func (*CaseSnapshot_ReviewReply) isCaseSnapshot_Content() {}
+func (*ReportedContentSnapshot_ReviewReply) isReportedContentSnapshot_Content() {}
 
 // SocialSnapshot 是貼文、留言與討論區留言的快照。
 type SocialSnapshot struct {
@@ -632,10 +631,9 @@ func (x *SocialSnapshot) GetAuthoredTime() *timestamppb.Timestamp {
 
 // BuyerSnapshot 是被檢舉買家的公開檔案快照。
 type BuyerSnapshot struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	DisplayName string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	// 頭像的資產 ID（moderation 自己保存的複本）；沒有頭像是空字串。
-	AvatarAssetId string `protobuf:"bytes,2,opt,name=avatar_asset_id,json=avatarAssetId,proto3" json:"avatar_asset_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DisplayName   string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	AvatarAssetId string                 `protobuf:"bytes,2,opt,name=avatar_asset_id,json=avatarAssetId,proto3" json:"avatar_asset_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -793,8 +791,7 @@ type ReviewReplySnapshot struct {
 	// 回覆的店家，也是評價所屬的店家。
 	StoreId string `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	// 評價 ID（回覆沒有自己的 ID）。
-	ReviewId string `protobuf:"bytes,2,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
-	// 評價的買家（上下文）。
+	ReviewId      string                 `protobuf:"bytes,2,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
 	ReviewerId    string                 `protobuf:"bytes,3,opt,name=reviewer_id,json=reviewerId,proto3" json:"reviewer_id,omitempty"`
 	Body          string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
 	AuthoredTime  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=authored_time,json=authoredTime,proto3,oneof" json:"authored_time,omitempty"`
@@ -1382,7 +1379,7 @@ type GetCaseResponse struct {
 	// 全部檢舉，送出時間由舊到新。
 	Reports []*CaseReport `protobuf:"bytes,2,rep,name=reports,proto3" json:"reports,omitempty"`
 	// 案件最近一份凍結的被檢舉內容；沒有快照（結案滿保留期後被清除）不設。
-	Snapshot      *CaseSnapshot `protobuf:"bytes,3,opt,name=snapshot,proto3,oneof" json:"snapshot,omitempty"`
+	Snapshot      *ReportedContentSnapshot `protobuf:"bytes,3,opt,name=snapshot,proto3,oneof" json:"snapshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1431,7 +1428,7 @@ func (x *GetCaseResponse) GetReports() []*CaseReport {
 	return nil
 }
 
-func (x *GetCaseResponse) GetSnapshot() *CaseSnapshot {
+func (x *GetCaseResponse) GetSnapshot() *ReportedContentSnapshot {
 	if x != nil {
 		return x.Snapshot
 	}
@@ -1724,8 +1721,8 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\freverse_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vreverseTime\x12$\n" +
 	"\vreversed_by\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
 	"reversedBy\x12\x1b\n" +
-	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x03R\x06reason\"\x97\x03\n" +
-	"\fCaseSnapshot\x12I\n" +
+	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x03R\x06reason\"\xa2\x03\n" +
+	"\x17ReportedContentSnapshot\x12I\n" +
 	"\x06social\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.SocialSnapshotH\x00R\x06social\x12F\n" +
 	"\x05buyer\x18\x02 \x01(\v2..hawkr.admin.moderation.v1alpha1.BuyerSnapshotH\x00R\x05buyer\x12I\n" +
 	"\x06review\x18\x03 \x01(\v2/.hawkr.admin.moderation.v1alpha1.ReviewSnapshotH\x00R\x06review\x12C\n" +
@@ -1810,11 +1807,11 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x05cases\x18\x01 \x03(\v2%.hawkr.admin.moderation.v1alpha1.CaseR\x05cases\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"%\n" +
 	"\x0eGetCaseRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xf0\x01\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xfb\x01\n" +
 	"\x0fGetCaseResponse\x129\n" +
 	"\x04case\x18\x01 \x01(\v2%.hawkr.admin.moderation.v1alpha1.CaseR\x04case\x12E\n" +
-	"\areports\x18\x02 \x03(\v2+.hawkr.admin.moderation.v1alpha1.CaseReportR\areports\x12N\n" +
-	"\bsnapshot\x18\x03 \x01(\v2-.hawkr.admin.moderation.v1alpha1.CaseSnapshotH\x00R\bsnapshot\x88\x01\x01B\v\n" +
+	"\areports\x18\x02 \x03(\v2+.hawkr.admin.moderation.v1alpha1.CaseReportR\areports\x12Y\n" +
+	"\bsnapshot\x18\x03 \x01(\v28.hawkr.admin.moderation.v1alpha1.ReportedContentSnapshotH\x00R\bsnapshot\x88\x01\x01B\v\n" +
 	"\t_snapshot\"\x87\x03\n" +
 	"\x11DecideCaseRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
@@ -1876,7 +1873,7 @@ var file_hawkr_admin_moderation_v1alpha1_moderation_proto_goTypes = []any{
 	(CaseAction)(0),                  // 2: hawkr.admin.moderation.v1alpha1.CaseAction
 	(*Case)(nil),                     // 3: hawkr.admin.moderation.v1alpha1.Case
 	(*CaseReversal)(nil),             // 4: hawkr.admin.moderation.v1alpha1.CaseReversal
-	(*CaseSnapshot)(nil),             // 5: hawkr.admin.moderation.v1alpha1.CaseSnapshot
+	(*ReportedContentSnapshot)(nil),  // 5: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot
 	(*SocialSnapshot)(nil),           // 6: hawkr.admin.moderation.v1alpha1.SocialSnapshot
 	(*BuyerSnapshot)(nil),            // 7: hawkr.admin.moderation.v1alpha1.BuyerSnapshot
 	(*ReviewSnapshot)(nil),           // 8: hawkr.admin.moderation.v1alpha1.ReviewSnapshot
@@ -1909,11 +1906,11 @@ var file_hawkr_admin_moderation_v1alpha1_moderation_proto_depIdxs = []int32{
 	22, // 6: hawkr.admin.moderation.v1alpha1.Case.resolve_time:type_name -> google.protobuf.Timestamp
 	4,  // 7: hawkr.admin.moderation.v1alpha1.Case.reversal:type_name -> hawkr.admin.moderation.v1alpha1.CaseReversal
 	22, // 8: hawkr.admin.moderation.v1alpha1.CaseReversal.reverse_time:type_name -> google.protobuf.Timestamp
-	6,  // 9: hawkr.admin.moderation.v1alpha1.CaseSnapshot.social:type_name -> hawkr.admin.moderation.v1alpha1.SocialSnapshot
-	7,  // 10: hawkr.admin.moderation.v1alpha1.CaseSnapshot.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerSnapshot
-	8,  // 11: hawkr.admin.moderation.v1alpha1.CaseSnapshot.review:type_name -> hawkr.admin.moderation.v1alpha1.ReviewSnapshot
-	10, // 12: hawkr.admin.moderation.v1alpha1.CaseSnapshot.chat:type_name -> hawkr.admin.moderation.v1alpha1.ChatSnapshot
-	9,  // 13: hawkr.admin.moderation.v1alpha1.CaseSnapshot.review_reply:type_name -> hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot
+	6,  // 9: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.social:type_name -> hawkr.admin.moderation.v1alpha1.SocialSnapshot
+	7,  // 10: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerSnapshot
+	8,  // 11: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.review:type_name -> hawkr.admin.moderation.v1alpha1.ReviewSnapshot
+	10, // 12: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.chat:type_name -> hawkr.admin.moderation.v1alpha1.ChatSnapshot
+	9,  // 13: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.review_reply:type_name -> hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot
 	22, // 14: hawkr.admin.moderation.v1alpha1.SocialSnapshot.authored_time:type_name -> google.protobuf.Timestamp
 	22, // 15: hawkr.admin.moderation.v1alpha1.ReviewSnapshot.authored_time:type_name -> google.protobuf.Timestamp
 	22, // 16: hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot.authored_time:type_name -> google.protobuf.Timestamp
@@ -1928,7 +1925,7 @@ var file_hawkr_admin_moderation_v1alpha1_moderation_proto_depIdxs = []int32{
 	3,  // 25: hawkr.admin.moderation.v1alpha1.ListCasesResponse.cases:type_name -> hawkr.admin.moderation.v1alpha1.Case
 	3,  // 26: hawkr.admin.moderation.v1alpha1.GetCaseResponse.case:type_name -> hawkr.admin.moderation.v1alpha1.Case
 	12, // 27: hawkr.admin.moderation.v1alpha1.GetCaseResponse.reports:type_name -> hawkr.admin.moderation.v1alpha1.CaseReport
-	5,  // 28: hawkr.admin.moderation.v1alpha1.GetCaseResponse.snapshot:type_name -> hawkr.admin.moderation.v1alpha1.CaseSnapshot
+	5,  // 28: hawkr.admin.moderation.v1alpha1.GetCaseResponse.snapshot:type_name -> hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot
 	1,  // 29: hawkr.admin.moderation.v1alpha1.DecideCaseRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.CaseDecision
 	23, // 30: hawkr.admin.moderation.v1alpha1.DecideCaseRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
 	2,  // 31: hawkr.admin.moderation.v1alpha1.DecideCaseRequest.action:type_name -> hawkr.admin.moderation.v1alpha1.CaseAction
@@ -1959,11 +1956,11 @@ func file_hawkr_admin_moderation_v1alpha1_moderation_proto_init() {
 	}
 	file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[0].OneofWrappers = []any{}
 	file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[2].OneofWrappers = []any{
-		(*CaseSnapshot_Social)(nil),
-		(*CaseSnapshot_Buyer)(nil),
-		(*CaseSnapshot_Review)(nil),
-		(*CaseSnapshot_Chat)(nil),
-		(*CaseSnapshot_ReviewReply)(nil),
+		(*ReportedContentSnapshot_Social)(nil),
+		(*ReportedContentSnapshot_Buyer)(nil),
+		(*ReportedContentSnapshot_Review)(nil),
+		(*ReportedContentSnapshot_Chat)(nil),
+		(*ReportedContentSnapshot_ReviewReply)(nil),
 	}
 	file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[3].OneofWrappers = []any{}
 	file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[5].OneofWrappers = []any{}

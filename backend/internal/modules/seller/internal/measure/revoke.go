@@ -16,6 +16,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -222,7 +224,8 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		return revoked, err
 	}
 	affected := []store.SellerMeasure{revoked}
-	if err := s.publishRevoked(ctx, q, revoked, reason, now); err != nil {
+	updates, err := s.publishRevoked(ctx, q, revoked, reason, now)
+	if err != nil {
 		return revoked, err
 	}
 	if len(plan.findings) > 0 {
@@ -234,11 +237,12 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		measures []store.SellerMeasure
 		reason   model.RevokeReason
 	}{{plan.cascaded, model.RevokeFindingRevoked}, {plan.linked, model.RevokeSourceRevoked}} {
-		done, err := s.cascadeRevoke(ctx, q, cascade.measures, cascade.reason, adminID, now)
+		done, moreUpdates, err := s.cascadeRevoke(ctx, q, cascade.measures, cascade.reason, adminID, now)
 		if err != nil {
 			return revoked, err
 		}
 		affected = append(affected, done...)
+		updates = append(updates, moreUpdates...)
 	}
 	if err := s.closePendingOfRevoked(ctx, q, affected, adminID, now); err != nil {
 		return revoked, err
@@ -253,23 +257,31 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 			return revoked, err
 		}
 	}
+	for _, update := range updates {
+		if err := s.pres.SetUntil(ctx, update.owner, update.holder, update.until); err != nil {
+			return revoked, err
+		}
+	}
 	return revoked, nil
 }
 
-func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, reason model.RevokeReason, adminID int64, now time.Time) ([]store.SellerMeasure, error) {
+func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, reason model.RevokeReason, adminID int64, now time.Time) ([]store.SellerMeasure, []preservationUpdate, error) {
 	if len(measures) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{Ids: measureIDs(measures), Reason: string(reason), AdminID: adminID, Now: now})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var updates []preservationUpdate
 	for _, m := range cascaded {
-		if err := s.publishRevoked(ctx, q, m, reason, now); err != nil {
-			return nil, err
+		more, err := s.publishRevoked(ctx, q, m, reason, now)
+		if err != nil {
+			return nil, nil, err
 		}
+		updates = append(updates, more...)
 	}
-	return cascaded, nil
+	return cascaded, updates, nil
 }
 
 func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, adminID int64, now time.Time) error {
@@ -313,18 +325,63 @@ func (s *Service) publishClosed(ctx context.Context, measures []store.SellerMeas
 	return nil
 }
 
-func (s *Service) publishRevoked(ctx context.Context, q *store.Queries, row store.SellerMeasure, reason model.RevokeReason, now time.Time) error {
+type preservationUpdate struct {
+	owner  preservation.Owner
+	holder preservation.Holder
+	until  time.Time
+}
+
+func (s *Service) publishRevoked(ctx context.Context, q *store.Queries, row store.SellerMeasure, reason model.RevokeReason, now time.Time) ([]preservationUpdate, error) {
 	event := model.MeasureRevoked{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: row.AccountID, Reason: reason,
 	}
+	var updates []preservationUpdate
 	if row.Kind == string(model.MeasureContentTakedown) {
 		contents, err := q.MeasureContentRefs(ctx, row.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		owners := make(map[preservation.Owner]struct{})
 		for _, c := range contents {
-			event.Contents = append(event.Contents, model.ContentRef{Kind: model.ContentKind(c.ContentKind), ID: c.ContentID})
+			ref := model.ContentRef{Kind: model.ContentKind(c.ContentKind), ID: c.ContentID}
+			event.Contents = append(event.Contents, ref)
+			if c.EvidenceOwnerKind != nil && c.EvidenceSnapshotID != nil {
+				owner, ok := preservationOwner(model.EvidenceOwnerKind(*c.EvidenceOwnerKind))
+				if !ok {
+					return nil, errors.New("seller/measure: unknown evidence owner")
+				}
+				owners[owner] = struct{}{}
+				if event.EvidenceSnapshots == nil {
+					event.EvidenceSnapshots = make(map[model.ContentRef]model.EvidenceSnapshotRef)
+				}
+				event.EvidenceSnapshots[ref] = model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerKind(*c.EvidenceOwnerKind), SnapshotID: *c.EvidenceSnapshotID}
+			}
+		}
+		until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: now})
+		if !found {
+			return nil, errors.New("seller/measure: revoked evidence has no applicable retention period")
+		}
+		for owner := range owners {
+			updates = append(updates, preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: row.ID}, until: until})
 		}
 	}
-	return events.Publish(ctx, s.d.Events, event)
+	if err := events.Publish(ctx, s.d.Events, event); err != nil {
+		return nil, err
+	}
+	return updates, nil
+}
+
+func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool) {
+	switch owner {
+	case model.EvidenceOwnerSocial:
+		return preservation.OwnerSocial, true
+	case model.EvidenceOwnerIM:
+		return preservation.OwnerIM, true
+	case model.EvidenceOwnerReview:
+		return preservation.OwnerReview, true
+	case model.EvidenceOwnerCatalog:
+		return preservation.OwnerCatalog, true
+	default:
+		return "", false
+	}
 }

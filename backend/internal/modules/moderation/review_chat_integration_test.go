@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/snapshot"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -96,29 +95,63 @@ func (f *fixture) hideMessage(t *testing.T, id uuid.UUID) {
 	}
 }
 
-func (f *fixture) openChatCase(t *testing.T, messageID uuid.UUID, c snapshot.Content) Case {
+func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID int64) Case {
 	t.Helper()
-	id := uuid.NewV7()
-	text, sum := snapshot.Encode(c)
-	now := f.clock()
-	f.exec(t, `INSERT INTO moderation.cases (id, target_kind, content_id, opened_at) VALUES ($1, 'CHAT_MESSAGE', $2, $3)`, id, messageID, now)
-	f.exec(t, `INSERT INTO moderation.case_snapshots (id, case_id, content_sha256, content, asset_ids, captured_at) VALUES ($1, $2, $3, $4, '{}', $5)`, uuid.NewV7(), id, sum[:], text, now)
-	return mustV[CaseDetail](t)(f.module.Case(context.Background(), id)).Case
+	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment})).Case
+}
+
+func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	buyerID, _ := f.newBuyer(t)
+	_, ids := f.seedChat(t, buyerID, storeID, 3, 2)
+	input := SubmitInput{ReporterBuyerID: buyerID, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}
+	start := make(chan struct{})
+	type result struct {
+		report SubmitResult
+		err    error
+	}
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			<-start
+			report, err := f.module.SubmitReport(context.Background(), input)
+			results <- result{report: report, err: err}
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	if first.err != nil || second.err != nil {
+		t.Fatalf("並行檢舉應成功：first=%v second=%v", first.err, second.err)
+	}
+	if first.report.Report.ID != second.report.Report.ID || first.report.Report.EvidenceSnapshotID != second.report.Report.EvidenceSnapshotID {
+		t.Fatalf("同一檢舉人的並行重送應重用案件與 owner snapshot：first=%+v second=%+v", first.report.Report, second.report.Report)
+	}
+	if n := f.count(t, `SELECT count(*) FROM im.evidence_snapshots WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, ids[2]); n != 1 {
+		t.Fatalf("並行同版本檢舉只存一份 owner snapshot：%d", n)
+	}
+	if n := f.count(t, `SELECT count(*) FROM media.asset_copy_requests WHERE source_asset_id = $1`, f.chatAsset); n != 1 {
+		t.Fatalf("並行同版本檢舉只複製一次媒體：%d", n)
+	}
 }
 
 func (f *fixture) cloneCase(t *testing.T, src Case) Case {
 	t.Helper()
+	ctx := context.Background()
+	var reporterBuyerID, reporterStoreID int64
+	var category, ownerKind string
+	var snapshotID uuid.UUID
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT coalesce(reporter_buyer_id, 0), coalesce(reporter_store_id, 0), category, evidence_owner_kind, evidence_snapshot_id
+		FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id LIMIT 1`, src.ID).Scan(&reporterBuyerID, &reporterStoreID, &category, &ownerKind, &snapshotID); err != nil {
+		t.Fatal(err)
+	}
 	id := uuid.NewV7()
 	now := f.clock()
-	f.exec(t, `INSERT INTO moderation.cases (id, target_kind, content_id, opened_at) SELECT $1, target_kind, content_id, $2 FROM moderation.cases WHERE id = $3`, id, now, src.ID)
-	f.exec(t, `INSERT INTO moderation.case_snapshots (id, case_id, content_sha256, content, asset_ids, captured_at) SELECT $1, $2, content_sha256, content, asset_ids, $3 FROM moderation.case_snapshots WHERE case_id = $4`, uuid.NewV7(), id, now, src.ID)
-	return mustV[CaseDetail](t)(f.module.Case(context.Background(), id)).Case
-}
-
-func buyerChatSnapshot(buyerID int64, conv uuid.UUID, seq int64) snapshot.Content {
-	return snapshot.Content{Kind: TargetChatMessage, Chat: &snapshot.Chat{
-		AuthorKind: "BUYER", AuthorID: buyerID, Body: fmt.Sprintf("m%d", seq), ConversationID: conv.String(), Seq: seq, AuthoredAt: time.Date(2026, 11, 2, 4, 0, 0, 0, time.UTC),
-	}}
+	f.exec(t, `INSERT INTO moderation.cases (id, target_kind, content_id, opened_at) VALUES ($1, $2, $3, $4)`, id, src.Target.Kind, src.Target.ContentID, now)
+	f.exec(t, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, evidence_owner_kind, evidence_snapshot_id, created_at)
+		VALUES ($1, $2, NULLIF($3::bigint, 0), NULLIF($4::bigint, 0), $5, $6, $7, $8)`, uuid.NewV7(), id, reporterBuyerID, reporterStoreID, category, ownerKind, snapshotID, now)
+	return mustV[CaseDetail](t)(f.module.Case(ctx, id)).Case
 }
 
 func (f *fixture) reverse(id uuid.UUID) (CaseDetail, error) {
@@ -151,19 +184,17 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	}
 
 	res := f.submit(t, reporter, Target{Kind: TargetReview, ContentID: r.ID}, policy.Spam)
-	snap := caseSnapshot(t, f, res.Case.ID)
-	if snap == nil || snap.Review == nil || snap.Kind != TargetReview {
-		t.Fatalf("評價案件的快照：%+v", snap)
+	rows := mustV[[]review.EvidenceSnapshot](t)(f.review.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{res.Report.EvidenceSnapshotID}))
+	if len(rows) != 1 || rows[0].Kind != "REVIEW" {
+		t.Fatalf("評價案件的 owner 快照：%+v", rows)
 	}
-	if snap.Review.Rating != 2 || snap.Review.Body != "不好吃" || snap.Review.AuthorID != author.BuyerID || snap.Review.SubjectStoreID != storeID || snap.Review.ProductID != (uuid.UUID{15: 77}) ||
-		len(snap.Review.MediaRefs) != 1 || snap.Review.MediaRefs[0] == r.Images[0].AssetID.String() {
-		t.Fatalf("快照欄位：%+v", snap.Review)
+	snap := rows[0]
+	if snap.Content.Rating != 2 || snap.Content.Body != "不好吃" || snap.AuthorID != author.BuyerID || snap.StoreID != storeID ||
+		len(snap.Content.Images) != 1 || snap.Content.Images[0].OriginalAssetID != r.Images[0].AssetID || snap.Content.Images[0].SecureAssetID == r.Images[0].AssetID {
+		t.Fatalf("快照欄位：%+v", snap)
 	}
-	if snap.StoreID() != 0 {
-		t.Fatal("評價所屬的店家不是作者，不能放進歸屬店家")
-	}
-	if got := f.count(t, `SELECT cardinality(asset_ids) FROM moderation.case_snapshots WHERE case_id = $1 AND $2::uuid = ANY(asset_ids)`, res.Case.ID, snap.Review.MediaRefs[0]); got != 1 {
-		t.Fatalf("快照指向 moderation 自己的複本（B1-D20），複本要記在 asset_ids：%d", got)
+	if got := f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'review.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, snap.ID, snap.Content.Images[0].SecureAssetID); got != 1 {
+		t.Fatalf("快照的圖片副本要被保全：%d", got)
 	}
 
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
@@ -279,7 +310,7 @@ func TestReverseHideRestoresACommentAndRecordsTheReversal(t *testing.T) {
 
 // 8.1-2（檢舉面）：快照的 Context 恰好前 5、後 5、不含被檢舉的那則；被隱藏的前文是墓碑，隱藏的內容不進快照；前後文的圖片一併被證據保全；
 // 店家寫的訊息在買家單方檢舉下 HIDE 仍是 FailedPrecondition（W2 在 A6-4c）。
-func TestChatReportFreezesFiveBeforeAndAfterWithTombstones(t *testing.T) {
+func TestChatReportFreezesContextWindow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -289,12 +320,13 @@ func TestChatReportFreezesFiveBeforeAndAfterWithTombstones(t *testing.T) {
 	f.hideMessage(t, ids[3])
 
 	res := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: ids[6]}, policy.Harassment)
-	snap := caseSnapshot(t, f, res.Case.ID)
-	if snap == nil || snap.Chat == nil {
-		t.Fatalf("聊天案件的快照：%+v", snap)
+	rows := mustV[[]im.EvidenceSnapshot](t)(f.im.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{res.Report.EvidenceSnapshotID}))
+	if len(rows) != 1 || rows[0].ContentID != ids[6] {
+		t.Fatalf("聊天案件的 owner 快照：%+v", rows)
 	}
-	c := snap.Chat
-	if c.AuthorKind != "STORE" || c.AuthorID != storeID || c.Seq != 6 || c.Body != "m6" || c.ConversationID != conv.String() || snap.StoreID() != storeID {
+	snap := rows[0]
+	c := snap.Content
+	if snap.AuthorKind != "STORE" || snap.AuthorID != storeID || snap.StoreID != storeID || c.Seq != 6 || c.Body != "m6" || c.ConversationID != conv {
 		t.Fatalf("被檢舉的訊息：%+v", c)
 	}
 	var seqs []int64
@@ -308,11 +340,11 @@ func TestChatReportFreezesFiveBeforeAndAfterWithTombstones(t *testing.T) {
 	for _, m := range c.Context {
 		switch m.Seq {
 		case 3:
-			if !m.Hidden || m.Body != "" || len(m.MediaRefs) != 0 {
+			if !m.Hidden || m.Body != "" || len(m.Images) != 0 {
 				t.Fatalf("被隱藏的前文要是墓碑：%+v", m)
 			}
 		case 9:
-			if m.Type != "IMAGE" || len(m.MediaRefs) != 1 || m.MediaRefs[0] == f.chatAsset.String() {
+			if m.Type != "IMAGE" || len(m.Images) != 1 || m.Images[0].OriginalAssetID != f.chatAsset || m.Images[0].SecureAssetID == f.chatAsset {
 				t.Fatalf("圖片訊息：%+v", m)
 			}
 		default:
@@ -325,17 +357,14 @@ func TestChatReportFreezesFiveBeforeAndAfterWithTombstones(t *testing.T) {
 		t.Fatalf("被隱藏的前文內容不得出現在快照前後文：%+v", c.Context)
 	}
 	var raw string
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT content FROM moderation.case_snapshots WHERE case_id = $1", res.Case.ID).Scan(&raw); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT content FROM im.evidence_snapshots WHERE id = $1", res.Report.EvidenceSnapshotID).Scan(&raw); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(raw, `"m3"`) {
 		t.Fatal("被隱藏的訊息內容不得寫進證據快照")
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE case_id = $1 AND $2::uuid = ANY(asset_ids)", res.Case.ID, f.chatAsset); n != 0 {
-		t.Fatal("快照不得引用來源資產，要指向自己的複本（B1-D20）")
-	}
-	if n := f.count(t, "SELECT cardinality(asset_ids) FROM moderation.case_snapshots WHERE case_id = $1", res.Case.ID); n != 1 {
-		t.Fatal("前後文的圖片也要被證據保全")
+	if n := f.count(t, `SELECT count(*) FROM media.asset_holds WHERE source = 'im.evidence_snapshot' AND source_id = $1 AND asset_id = $2`, snap.ID, c.Context[7].Images[0].SecureAssetID); n != 1 {
+		t.Fatalf("前後文的 secure 圖片副本要被保全：%d", n)
 	}
 
 	if _, err := f.decide(t, res.Case, ActionHide, policy.Harassment); kindOf(err) != apperr.KindFailedPrecondition {
@@ -355,7 +384,7 @@ func TestChatHideAndReverseThroughIM(t *testing.T) {
 	b, _ := f.newBuyer(t)
 	conv, ids := f.seedChat(t, b, storeID, 7, 0)
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
-	c := f.openChatCase(t, ids[7], buyerChatSnapshot(b, conv, 7))
+	c := f.openStoreChatCase(t, ids[7], storeID)
 
 	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
 	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND source_ref = $2 AND restored_at IS NULL AND admin_id = 9", ids[7], SourceRefPrefix+c.ID.String()); n != 1 {
@@ -475,8 +504,8 @@ func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	closed := int64(900000 + f.next())
 	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
 		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'b', now(), now(), now())`, closed, 1000000+closed)
-	conv, ids := f.seedChat(t, closed, storeID, 3, 0)
-	c := f.openChatCase(t, ids[3], buyerChatSnapshot(closed, conv, 3))
+	_, ids := f.seedChat(t, closed, storeID, 3, 0)
+	c := f.openStoreChatCase(t, ids[3], storeID)
 	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
 	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND restored_at IS NULL", ids[3]); n != 1 {
 		t.Fatalf("已關閉的買家寄的訊息仍要被隱藏：%d", n)
@@ -511,8 +540,8 @@ func TestChatAndReviewWarnUseTheFrozenAuthor(t *testing.T) {
 	if _, err := f.decide(t, storeCase, ActionWarn, policy.Harassment); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("店家寫的訊息不能警告買家：%v", err)
 	}
-	conv, ids2 := f.seedChat(t, b, storeID, 3, 0)
-	c := f.openChatCase(t, ids2[3], buyerChatSnapshot(b, conv, 3))
+	_, ids2 := f.seedChat(t, b, storeID, 3, 0)
+	c := f.openStoreChatCase(t, ids2[3], storeID)
 	mustV[CaseDetail](t)(f.decide(t, c, ActionWarn, policy.Harassment))
 	if n := f.count(t, "SELECT count(*) FROM social.sanctions WHERE buyer_id = $1 AND source_ref = $2", b, SourceRefPrefix+c.ID.String()); n != 1 {
 		t.Fatalf("警告紀錄 = %d", n)
@@ -527,8 +556,8 @@ func TestHideRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	const rounds = 8
 	for i := range rounds {
 		b, _ := f.newBuyer(t)
-		conv, ids := f.seedChat(t, b, storeID, 3, 0)
-		c := f.openChatCase(t, ids[3], buyerChatSnapshot(b, conv, 3))
+		_, ids := f.seedChat(t, b, storeID, 3, 0)
+		c := f.openStoreChatCase(t, ids[3], storeID)
 		errs := make([]error, 3)
 		var wg sync.WaitGroup
 		ops := []func() error{
@@ -601,9 +630,9 @@ func TestReverseOfALaterCaseDoesNotRestoreAnEarlierCasesHide(t *testing.T) {
 	b, _ := f.newBuyer(t)
 	conv, ids := f.seedChat(t, b, storeID, 7, 0)
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
-	a := f.openChatCase(t, ids[7], buyerChatSnapshot(b, conv, 7))
+	a := f.openStoreChatCase(t, ids[7], storeID)
 	mustV[CaseDetail](t)(f.decide(t, a, ActionHide, policy.Spam))
-	bc := f.openChatCase(t, ids[7], buyerChatSnapshot(b, conv, 7))
+	bc := f.cloneCase(t, a)
 	mustV[CaseDetail](t)(f.decide(t, bc, ActionHide, policy.Spam))
 
 	if _, err := f.reverse(bc.ID); kindOf(err) != apperr.KindFailedPrecondition {
@@ -618,47 +647,6 @@ func TestReverseOfALaterCaseDoesNotRestoreAnEarlierCasesHide(t *testing.T) {
 	mustV[CaseDetail](t)(f.reverse(a.ID))
 	if hidden, _ := f.hidden(t, party, conv, 7); hidden {
 		t.Fatal("撤銷先到的案件要還原")
-	}
-}
-
-func caseSnapshot(t *testing.T, f *fixture, id uuid.UUID) *Snapshot {
-	t.Helper()
-	d, snap, err := f.module.CaseWithSnapshot(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if d.Case.ID != id {
-		t.Fatalf("案件與快照要是同一個案件：%+v", d.Case)
-	}
-	return snap
-}
-
-// CaseWithSnapshot 對真實資料庫：回案件（含檢舉）與同案件的快照；快照被清除後回 nil 而案件仍在；案件不存在是 NotFound。
-// 殺死的變異：快照用別的案件 ID 查、案件不存在不回 NotFound、沒有快照時回錯。
-func TestCaseWithSnapshotReturnsTheCaseAndItsSnapshot(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	w := f.world(t)
-	other := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
-	c := f.openCase(t, commentTarget(w.comment))
-	d, snap, err := f.module.CaseWithSnapshot(ctx, c.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if d.Case.ID != c.ID || len(d.Reports) != 1 || snap == nil || snap.Social == nil || snap.Kind != TargetComment || snap.Social.Body != "留言內容" {
-		t.Fatalf("案件與快照：%+v %+v", d, snap)
-	}
-	if o := caseSnapshot(t, f, other.ID); o == nil || o.Kind != TargetPost {
-		t.Fatalf("別的案件有自己的快照：%+v", o)
-	}
-	f.exec(t, "DELETE FROM moderation.case_snapshots WHERE case_id = $1", c.ID)
-	d, snap, err = f.module.CaseWithSnapshot(ctx, c.ID)
-	if err != nil || snap != nil || d.Case.ID != c.ID {
-		t.Fatalf("快照被清除後案件仍在、快照是 nil：%+v %+v %v", d, snap, err)
-	}
-	if _, _, err := f.module.CaseWithSnapshot(ctx, uuid.New()); kindOf(err) != apperr.KindNotFound {
-		t.Fatalf("案件不存在：%v", err)
 	}
 }
 

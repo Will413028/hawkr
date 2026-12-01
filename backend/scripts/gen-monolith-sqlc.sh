@@ -4,7 +4,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 image="${1:?sqlc image required}"
 stage="$(mktemp -d "$root/.sqlc-stage.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-for db in "$root"/internal/modules/*/db; do
+for db in "$root"/internal/modules/*/db "$root"/internal/platform/preservation/db; do
   [ -d "$db" ] || continue
   module="$(basename "$(dirname "$db")")"
   mkdir -p "$stage/$module"
@@ -19,7 +19,11 @@ done
 for generated in "$stage"/*/internal/store; do
   [ -d "$generated" ] || continue
   module="$(basename "$(dirname "$(dirname "$generated")")")"
-  target="$root/internal/modules/$module/internal/store"
+  if [ -d "$root/internal/modules/$module" ]; then
+    target="$root/internal/modules/$module/internal/store"
+  else
+    target="$root/internal/platform/$module/internal/store"
+  fi
   rm -rf "$target"
   cp -R "$generated" "$target"
 done

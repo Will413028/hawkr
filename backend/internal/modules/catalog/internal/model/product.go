@@ -183,6 +183,7 @@ type Media interface {
 	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
 	Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.Time) error
+	HoldIndefinitely(context.Context, []uuid.UUID, string, uuid.UUID) error
 	ReleaseHold(context.Context, string, uuid.UUID) error
 }
 

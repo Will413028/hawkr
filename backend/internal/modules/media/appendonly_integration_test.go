@@ -156,7 +156,7 @@ func TestOwnerTransactionIssuesOnlyAppendsAndReads(t *testing.T) {
 		}
 	})
 
-	t.Run("Hold、ExtendHold、ReleaseHold、CopyToSecure", func(t *testing.T) {
+	t.Run("HoldIndefinitely、Hold、ExtendHold、ReleaseHold、CopyToSecure", func(t *testing.T) {
 		held, _ := secureConfirmed(t, f)
 		public, _ := publicSource(t, f)
 		sourceID := uuid.New()
@@ -167,6 +167,9 @@ func TestOwnerTransactionIssuesOnlyAppendsAndReads(t *testing.T) {
 				return err
 			}
 			if err := m.Hold(ctx, []uuid.UUID{held.ID}, holdSource, sourceID, until); err != nil {
+				return err
+			}
+			if err := m.HoldIndefinitely(ctx, []uuid.UUID{held.ID}, holdSource, sourceID); err != nil {
 				return err
 			}
 			if err := m.ExtendHold(ctx, holdSource, sourceID, until.Add(time.Hour)); err != nil {

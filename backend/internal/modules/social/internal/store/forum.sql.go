@@ -142,7 +142,7 @@ func (q *Queries) InsertForumEntry(ctx context.Context, arg InsertForumEntryPara
 }
 
 const lockForumEntry = `-- name: LockForumEntry :one
-SELECT id, store_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted, version, request_id, request_hash FROM social.forum_entries WHERE id = $1 FOR UPDATE
+SELECT id, store_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted, version, request_id, request_hash FROM social.forum_entries WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockForumEntry(ctx context.Context, id uuid.UUID) (SocialForumEntry, error) {

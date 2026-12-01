@@ -398,7 +398,7 @@ func (q *Queries) ListOwnPosts(ctx context.Context, arg ListOwnPostsParams) ([]L
 }
 
 const lockPost = `-- name: LockPost :one
-SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash FROM social.posts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash FROM social.posts WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockPost(ctx context.Context, id uuid.UUID) (SocialPost, error) {

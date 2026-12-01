@@ -23,6 +23,13 @@ func (s *Service) Hold(ctx context.Context, assetIDs []uuid.UUID, source string,
 	return hold.Place(ctx, s.q(ctx), assetIDs, source, sourceID, until, s.d.Now(), true)
 }
 
+func (s *Service) HoldIndefinitely(ctx context.Context, assetIDs []uuid.UUID, source string, sourceID uuid.UUID) error {
+	if err := model.RequireTx(ctx); err != nil {
+		return err
+	}
+	return hold.PlaceIndefinitely(ctx, s.q(ctx), assetIDs, source, sourceID, s.d.Now(), true)
+}
+
 func (s *Service) ExtendHold(ctx context.Context, source string, sourceID uuid.UUID, until time.Time) error {
 	if err := model.RequireTx(ctx); err != nil {
 		return err

@@ -214,7 +214,7 @@ func TestRetentionGuardFlagsTheReasonTableNumbers(t *testing.T) {
 import "time"
 const (
 	SnapshotRetention = 4416 * time.Hour
-	Year = 8784 * time.Hour
+	FiveYears = 43824 * time.Hour
 	Fine = 5 * time.Minute
 )
 var days = 184 * 24

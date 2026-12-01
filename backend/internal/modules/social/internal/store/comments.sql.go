@@ -160,7 +160,7 @@ SELECT c.id, c.post_id, c.parent_id, c.reply_to_id, c.actor_kind, c.actor_id, c.
 FROM social.comments c
 JOIN social.posts p ON p.id = c.post_id
 WHERE c.id = $1
-FOR UPDATE OF c
+FOR NO KEY UPDATE OF c
 `
 
 type LockCommentRow struct {

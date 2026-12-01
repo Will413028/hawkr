@@ -86,7 +86,7 @@ const deleteDeadHolds = `-- name: DeleteDeadHolds :one
 WITH dead AS (
     SELECT h.hold_id FROM media.asset_holds AS h
     WHERE h.asset_id = $1::uuid
-      AND (h.until <= $2::timestamptz OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))),
+      AND ((h.until IS NOT NULL AND h.until <= $2::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))),
 gone AS (
     DELETE FROM media.asset_hold_releases WHERE hold_id IN (SELECT hold_id FROM dead)),
 removed AS (
@@ -161,7 +161,7 @@ SELECT gen_random_uuid(), l.asset_id, l.source, l.source_id, $1::timestamptz, $2
 FROM (
     SELECT h.asset_id, h.source, h.source_id, max(h.until) AS latest
     FROM media.asset_holds AS h
-    WHERE h.source = $3 AND h.source_id = $4::uuid AND h.until > $2::timestamptz
+    WHERE h.source = $3 AND h.source_id = $4::uuid AND h.until IS NOT NULL AND h.until > $2::timestamptz
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id)
     GROUP BY h.asset_id, h.source, h.source_id) AS l
 WHERE l.latest < $1::timestamptz
@@ -393,7 +393,7 @@ FROM unnest($5::uuid[]) AS t(id)
 WHERE NOT EXISTS (
     SELECT 1 FROM media.asset_holds AS h
     WHERE h.asset_id = t.id AND h.source = $1 AND h.source_id = $2::uuid
-      AND h.until >= $3::timestamptz
+      AND (h.until IS NULL OR h.until >= $3::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))
 `
 
@@ -410,6 +410,34 @@ func (q *Queries) InsertHolds(ctx context.Context, arg InsertHoldsParams) error 
 		arg.Source,
 		arg.SourceID,
 		arg.Until,
+		arg.Now,
+		arg.Ids,
+	)
+	return err
+}
+
+const insertIndefiniteHolds = `-- name: InsertIndefiniteHolds :exec
+INSERT INTO media.asset_holds (hold_id, asset_id, source, source_id, until, created_at)
+SELECT gen_random_uuid(), t.id, $1, $2::uuid, NULL, $3::timestamptz
+FROM unnest($4::uuid[]) AS t(id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM media.asset_holds AS h
+    WHERE h.asset_id = t.id AND h.source = $1 AND h.source_id = $2::uuid
+      AND (h.until IS NULL OR h.until > $3::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))
+`
+
+type InsertIndefiniteHoldsParams struct {
+	Source   string
+	SourceID uuid.UUID
+	Now      time.Time
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) InsertIndefiniteHolds(ctx context.Context, arg InsertIndefiniteHoldsParams) error {
+	_, err := q.db.Exec(ctx, insertIndefiniteHolds,
+		arg.Source,
+		arg.SourceID,
 		arg.Now,
 		arg.Ids,
 	)
@@ -438,7 +466,7 @@ func (q *Queries) InsertSecureAssetFromUpload(ctx context.Context, arg InsertSec
 const isAssetHeld = `-- name: IsAssetHeld :one
 SELECT EXISTS (
     SELECT 1 FROM media.asset_holds AS h
-    WHERE h.asset_id = $1 AND h.until > $2
+    WHERE h.asset_id = $1 AND (h.until IS NULL OR h.until > $2::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))::boolean
 `
 
@@ -457,7 +485,7 @@ func (q *Queries) IsAssetHeld(ctx context.Context, arg IsAssetHeldParams) (bool,
 const isHoldSourceLive = `-- name: IsHoldSourceLive :one
 SELECT EXISTS (
     SELECT 1 FROM media.asset_holds AS h
-    WHERE h.source = $1 AND h.source_id = $2::uuid AND h.until > $3::timestamptz
+    WHERE h.source = $1 AND h.source_id = $2::uuid AND (h.until IS NULL OR h.until > $3::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))::boolean
 `
 
@@ -636,7 +664,7 @@ func (q *Queries) ListAssetsToRewrap(ctx context.Context, arg ListAssetsToRewrap
 const listAssetsWithDeadHolds = `-- name: ListAssetsWithDeadHolds :many
 SELECT DISTINCT h.asset_id FROM media.asset_holds AS h
 WHERE h.asset_id > $1::uuid
-  AND (h.until <= $2::timestamptz OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))
+  AND ((h.until IS NOT NULL AND h.until <= $2::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))
 ORDER BY h.asset_id
 LIMIT $3
 `

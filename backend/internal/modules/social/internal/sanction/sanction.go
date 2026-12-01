@@ -141,62 +141,58 @@ func (s *Service) AuthorFor(ctx context.Context, c model.Caller, t model.Target)
 	return model.ContentAuthor{}, nil
 }
 
-// Snapshot 回傳內容此刻的歸屬（存在、作者、所屬店家、是否公開可讀，同 Owner）、本文與媒體參照（給 moderation 在檢舉送出時凍結）：唯讀，不鎖；內容不存在或已刪除回
-// Exists 為假，不是錯誤。歸屬只查一次（Owner），本文與圖片另用一個查詢讀。
-func (s *Service) Snapshot(ctx context.Context, t model.Target) (model.ContentSnapshot, error) {
+func (s *Service) EvidenceContent(ctx context.Context, t model.Target) (model.EvidenceContent, error) {
 	o, err := s.Owner(ctx, t)
 	if err != nil {
-		return model.ContentSnapshot{}, err
+		return model.EvidenceContent{}, err
 	}
 	if !o.Exists {
-		return model.ContentSnapshot{}, nil
+		return model.EvidenceContent{}, nil
 	}
-	out := model.ContentSnapshot{Exists: true, Author: o.Author, StoreID: o.StoreID, Readable: o.Readable, MediaRefs: []string{}}
+	out := model.EvidenceContent{Exists: true, Author: o.Author, StoreID: o.StoreID, Readable: o.Readable, MediaRefs: []string{}}
 	q := s.q(ctx)
 	switch t.Kind {
 	case model.TargetComment:
-		r, err := q.GetCommentSnapshot(ctx, t.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return model.ContentSnapshot{}, nil
+		r, err := q.ReadCommentForEvidence(ctx, t.ID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !r.ExistsNow) {
+			return model.EvidenceContent{}, nil
 		}
 		if err != nil {
-			return model.ContentSnapshot{}, fmt.Errorf("social：讀取留言的快照 %s：%w", t.ID, err)
-		}
-		if !r.ExistsNow {
-			return model.ContentSnapshot{}, nil
+			return model.EvidenceContent{}, fmt.Errorf("social: read comment evidence content %s: %w", t.ID, err)
 		}
 		out.Body, out.AuthoredAt, out.PostID = deref(r.Body), r.AuthoredAt, r.PostID
 	case model.TargetForumEntry:
-		r, err := q.GetForumEntrySnapshot(ctx, t.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return model.ContentSnapshot{}, nil
+		r, err := q.ReadForumEntryForEvidence(ctx, t.ID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !r.ExistsNow) {
+			return model.EvidenceContent{}, nil
 		}
 		if err != nil {
-			return model.ContentSnapshot{}, fmt.Errorf("social：讀取討論區留言的快照 %s：%w", t.ID, err)
-		}
-		if !r.ExistsNow {
-			return model.ContentSnapshot{}, nil
+			return model.EvidenceContent{}, fmt.Errorf("social: read forum evidence content %s: %w", t.ID, err)
 		}
 		out.Body, out.AuthoredAt, out.ThreadID = deref(r.Body), r.AuthoredAt, r.ThreadID
 	case model.TargetPost:
-		r, err := q.GetPostSnapshot(ctx, t.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return model.ContentSnapshot{}, nil
+		r, err := q.ReadPostForEvidence(ctx, t.ID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !r.ExistsNow) {
+			return model.EvidenceContent{}, nil
 		}
 		if err != nil {
-			return model.ContentSnapshot{}, fmt.Errorf("social：讀取貼文的快照 %s：%w", t.ID, err)
-		}
-		if !r.ExistsNow {
-			return model.ContentSnapshot{}, nil
+			return model.EvidenceContent{}, fmt.Errorf("social: read post evidence content %s: %w", t.ID, err)
 		}
 		out.Body, out.AuthoredAt, out.PostID = r.Body, r.AuthoredAt, t.ID
 		if r.ImageAssetID != nil {
 			out.MediaRefs = append(out.MediaRefs, r.ImageAssetID.String())
 		}
 	default:
-		return model.ContentSnapshot{}, apperr.InvalidInputOn([]string{"Target"}, "%s", text.HideTargetKindInvalid())
+		return model.EvidenceContent{}, apperr.InvalidInputOn([]string{"Target"}, "%s", text.HideTargetKindInvalid())
 	}
 	return out, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // AvailableLinks 回傳一批連結目標此刻哪些賣家點得進去：貼文沒有軟刪就算（下架不擋，賣家中心讀自己的貼文）；討論串只在對外讀得到時才算（與 GetThread 同一個算式，觀看者為未登入者：頂層可見，或是佔位項目而底下有可見回覆）。
@@ -227,13 +223,6 @@ func (s *Service) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threa
 		}
 	}
 	return out, nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 func (s *Service) lockTarget(ctx context.Context, t model.Target) error {

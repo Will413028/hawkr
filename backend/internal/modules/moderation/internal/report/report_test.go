@@ -8,7 +8,11 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -105,5 +109,37 @@ func TestValidateAcceptsAStoreReporterOnlyOnChatMessages(t *testing.T) {
 	in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = 0, 3, model.TargetChatMessage
 	if _, err := Validate(context.Background(), in); err != nil {
 		t.Fatalf("店家檢舉聊天訊息：%v", err)
+	}
+}
+
+func TestReportImageUnavailableMapsToContentNotFound(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		mapError func(error) error
+		imageErr error
+	}{
+		{name: "social", mapError: func(err error) error { return reportEvidenceError(context.Background(), err) }, imageErr: &social.EvidenceImageUnavailableError{ContentID: uuid.NewV7()}},
+		{name: "buyer avatar", mapError: func(err error) error { return buyerEvidenceError(context.Background(), err) }, imageErr: &buyer.EvidenceImageUnavailableError{Err: apperr.NotFound("avatar unavailable")}},
+	} {
+		err := tt.mapError(tt.imageErr)
+		if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "找不到要檢舉的內容") {
+			t.Fatalf("%s image unavailability must use ReportContentNotFound: %v", tt.name, err)
+		}
+	}
+}
+
+func TestClosedBuyerMapsToReportBuyerNotFound(t *testing.T) {
+	err := buyerEvidenceError(context.Background(), apperr.NotFound("closed"))
+	if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "找不到要檢舉的買家") {
+		t.Fatalf("closed target buyer must use ReportBuyerNotFound: %v", err)
+	}
+}
+
+func TestRawNoRowsDoesNotBecomeAReportNotFound(t *testing.T) {
+	if got := reportEvidenceError(context.Background(), pgx.ErrNoRows); !errors.Is(got, pgx.ErrNoRows) {
+		t.Fatalf("owner errors must be typed before moderation maps them: %v", got)
+	}
+	if got := buyerEvidenceError(context.Background(), pgx.ErrNoRows); !errors.Is(got, pgx.ErrNoRows) {
+		t.Fatalf("buyer evidence errors must be typed before moderation maps them: %v", got)
 	}
 }

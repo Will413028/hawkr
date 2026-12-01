@@ -8,7 +8,6 @@ package measure
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 	"uuid"
 
@@ -25,7 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 // Identity 是撤銷終止合作需要的 identity API：恢復營業會授予 SELLER，所以要先依 account_id 升序鎖帳號列（鎖順序：帳號列先於店家列）。
@@ -54,11 +53,12 @@ type Deps struct {
 // Service 是措施的 use case。
 type Service struct {
 	d     Deps
+	pres  *preservation.Registry
 	hooks requestHooks
 }
 
 // New 建立服務。
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 
@@ -206,8 +206,12 @@ func loadContents(ctx context.Context, q *store.Queries, measures []model.Measur
 	}
 	for _, r := range rows {
 		i := index[r.MeasureID]
+		var evidenceRef *model.EvidenceSnapshotRef
+		if r.EvidenceOwnerKind != nil && r.EvidenceSnapshotID != nil {
+			evidenceRef = &model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerKind(*r.EvidenceOwnerKind), SnapshotID: *r.EvidenceSnapshotID}
+		}
 		measures[i].Contents = append(measures[i].Contents, model.MeasureContent{
-			ContentRef: model.ContentRef{Kind: model.ContentKind(r.ContentKind), ID: r.ContentID}, CaseSnapshotID: r.CaseSnapshotID,
+			ContentRef: model.ContentRef{Kind: model.ContentKind(r.ContentKind), ID: r.ContentID}, EvidenceRef: evidenceRef,
 		})
 	}
 	return nil
@@ -430,38 +434,4 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []model.Measu
 		}
 	}
 	return nil
-}
-
-func (s *Service) CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*time.Time, error) {
-	if len(ids) == 0 {
-		return map[uuid.UUID]*time.Time{}, nil
-	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).CaseSnapshotRetention(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("seller：讀取案件快照保留期限：%w", err)
-	}
-	holds := make(map[uuid.UUID]*time.Time, len(rows))
-	indefinite := make(map[uuid.UUID]bool, len(rows))
-	for _, row := range rows {
-		if row.CaseSnapshotID == nil {
-			continue
-		}
-		id := *row.CaseSnapshotID
-		var until *time.Time
-		switch {
-		case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced && row.RetiredAt == nil:
-			indefinite[id] = true
-		case model.MeasureStatus(row.Status) == model.MeasureStatusEnforced:
-			t := row.RetiredAt.Add(platformretention.Period(platformretention.StoreClosure))
-			until = &t
-		case row.RevokedAt != nil:
-			t := row.RevokedAt.Add(platformretention.Period(platformretention.Appeal))
-			until = &t
-		}
-		holds[id] = platformretention.Later(holds[id], until)
-	}
-	for id := range indefinite {
-		holds[id] = nil
-	}
-	return holds, nil
 }

@@ -18,7 +18,7 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 
 - 根套件只有 `Module`、`New`、轉呼叫方法、型別別名與錯誤。
 - 子領域分工見 `backend/docs/modules/catalog.md` 第 11 節；`restock` worker 不經 `platform/jobs`。
-- 依賴 media（`Confirm`、`MarkDeleted`、`CopyToSecure`、`Hold`、`ReleaseHold`）與 seller 的措施事件及兩個 `pub_*` 讀取介面；措施查詢由組裝點注入 `Deps.HasActiveMeasure`，catalog 不呼叫 seller `ActiveTakedownOfContent`。hashtag 正規化共用 `platform/hashtag`。
+- media 提供資產操作；seller 提供措施事件與 `pub_*`；snapshot holder 由 `internal/platform/preservation` 管理。hashtag 正規化共用 `platform/hashtag`。
 - 依賴圖唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；各子領域宣告最小的 `Deps`，由根套件逐欄組裝。
 
 ## 不變量
@@ -29,6 +29,7 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 - 分類只在 migration 變動，兩層；商品只掛葉節點（`IsLeafCategory`）；名稱 `LocalizedText`（必有 zh-TW）。守門：`TestSeedTaxonomyShape`、`TestOnlyLeafCategoriesTakeProducts`、`categories_name_check`。
 - 商品狀態是 `DRAFT`／`ACTIVE`／`ARCHIVED`，`ACTIVE` 必有 `first_published_at`；刪除是 `deleted_at`，列保留。可見性只有 `arch.CatalogVisibilityPredicate` 一份條件文字（visible＝ACTIVE，viewable 含 ARCHIVED）：狀態 ∧ 店家可曝光 ∧ 無生效中的 `PRODUCT` 措施，不寫進狀態欄；買家面（`arch.CatalogBuyerFacingQueries`）逐字內嵌，其餘讀 `products` 的登記 `arch.CatalogNonBuyerProductQueries`；不建 DB 函式（規則 2、6）。守門：`TestProductUnderMeasureIsNotVisible`。
 - 措施不寫商品狀態；措施期間 `SetProductStatus` 拒絕切成 `ACTIVE`；證據快照規則見規格第 10 節。守門：`TestMeasureCreatedHidesProductAndSellerCannotReactivate`、`TestMeasureForProductOfOtherStoreRollsBackWhole`。
+- 商品證據快照依 `capture_id` 與版本去重，並與第一個 preservation hold 同 transaction 建立；無 active hold 後 cleanup 刪除快照並在同 transaction 釋放、標記 media 副本。規格：§10。
 - 商品寫入在新圖 `Confirm` 後從 `LockOwnProduct`（以 `storeID` 限定）的列鎖開始，既有 SKU 列接著依 ID 升序鎖住（`LockLiveSkus`，與 `DeductStock` 同序）。守門：`TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder`、`TestUpdateConfirmsNewImagesBeforeLockingTheProductRow`。
 - 讀取：商品列與子表一句 SQL 讀出（一份快照；會被別模組呼叫，規則 3 不開 `InReadSnapshot`）。守門：`TestReadIsOneSnapshotWhileAWriteCommitsBetweenItsParts`。
 - 圖片：新 token 在鎖商品列之前 `Confirm`，退場資產在鎖住之後 `MarkDeleted`（media 只 INSERT），都在寫入的 transaction 內，失敗整筆回滾；描述圖片區塊只存 `asset_id`。守門：`TestImagesConfirmedInTheWriteAndMarkedDeletedWhenRemoved`、`TestMediaFailuresRollBackTheProductWrite`。
@@ -48,4 +49,4 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 
 ## 決策紀錄
 
-從舊服務沿用的每個機制、當時的決定與理由，以及與舊服務的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關決策：`backend/docs/plans/2026-11-24-b4-catalog.md` 的 D2、D6、D8、D14、D16–D26。
+舊機制沿用盤點見同目錄 `CARRYOVER.md`；改動前先讀相關列。Plan 決策：`backend/docs/plans/2026-11-24-b4-catalog.md` D2、D6、D8、D14、D16–D26。

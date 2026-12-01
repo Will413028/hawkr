@@ -100,13 +100,23 @@ FROM unnest(sqlc.arg(ids)::uuid[]) AS t(id)
 WHERE NOT EXISTS (
     SELECT 1 FROM media.asset_holds AS h
     WHERE h.asset_id = t.id AND h.source = sqlc.arg(source) AND h.source_id = sqlc.arg(source_id)::uuid
-      AND h.until >= sqlc.arg(until)::timestamptz
+      AND (h.until IS NULL OR h.until >= sqlc.arg(until)::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id));
+
+-- name: InsertIndefiniteHolds :exec
+INSERT INTO media.asset_holds (hold_id, asset_id, source, source_id, until, created_at)
+SELECT gen_random_uuid(), t.id, sqlc.arg(source), sqlc.arg(source_id)::uuid, NULL, sqlc.arg(now)::timestamptz
+FROM unnest(sqlc.arg(ids)::uuid[]) AS t(id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM media.asset_holds AS h
+    WHERE h.asset_id = t.id AND h.source = sqlc.arg(source) AND h.source_id = sqlc.arg(source_id)::uuid
+      AND (h.until IS NULL OR h.until > sqlc.arg(now)::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id));
 
 -- name: IsHoldSourceLive :one
 SELECT EXISTS (
     SELECT 1 FROM media.asset_holds AS h
-    WHERE h.source = sqlc.arg(source) AND h.source_id = sqlc.arg(source_id)::uuid AND h.until > sqlc.arg(now)::timestamptz
+    WHERE h.source = sqlc.arg(source) AND h.source_id = sqlc.arg(source_id)::uuid AND (h.until IS NULL OR h.until > sqlc.arg(now)::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))::boolean;
 
 -- name: ExtendHolds :exec
@@ -115,7 +125,7 @@ SELECT gen_random_uuid(), l.asset_id, l.source, l.source_id, sqlc.arg(until)::ti
 FROM (
     SELECT h.asset_id, h.source, h.source_id, max(h.until) AS latest
     FROM media.asset_holds AS h
-    WHERE h.source = sqlc.arg(source) AND h.source_id = sqlc.arg(source_id)::uuid AND h.until > sqlc.arg(now)::timestamptz
+    WHERE h.source = sqlc.arg(source) AND h.source_id = sqlc.arg(source_id)::uuid AND h.until IS NOT NULL AND h.until > sqlc.arg(now)::timestamptz
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id)
     GROUP BY h.asset_id, h.source, h.source_id) AS l
 WHERE l.latest < sqlc.arg(until)::timestamptz;
@@ -134,7 +144,7 @@ SELECT asset_id FROM media.asset_gates WHERE asset_id = sqlc.arg(asset_id) AND k
 WITH dead AS (
     SELECT h.hold_id FROM media.asset_holds AS h
     WHERE h.asset_id = sqlc.arg(asset_id)::uuid
-      AND (h.until <= sqlc.arg(now)::timestamptz OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))),
+      AND ((h.until IS NOT NULL AND h.until <= sqlc.arg(now)::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))),
 gone AS (
     DELETE FROM media.asset_hold_releases WHERE hold_id IN (SELECT hold_id FROM dead)),
 removed AS (
@@ -165,7 +175,7 @@ SELECT kind FROM media.asset_gates WHERE asset_id = sqlc.arg(asset_id);
 -- name: ListAssetsWithDeadHolds :many
 SELECT DISTINCT h.asset_id FROM media.asset_holds AS h
 WHERE h.asset_id > sqlc.arg(after_id)::uuid
-  AND (h.until <= sqlc.arg(now)::timestamptz OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))
+  AND ((h.until IS NOT NULL AND h.until <= sqlc.arg(now)::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))
 ORDER BY h.asset_id
 LIMIT sqlc.arg(max_rows);
 
@@ -178,7 +188,7 @@ SELECT id FROM media.assets WHERE id = sqlc.arg(id) AND state = 'DELETING' FOR N
 -- name: IsAssetHeld :one
 SELECT EXISTS (
     SELECT 1 FROM media.asset_holds AS h
-    WHERE h.asset_id = sqlc.arg(asset_id) AND h.until > sqlc.arg(now)
+    WHERE h.asset_id = sqlc.arg(asset_id) AND (h.until IS NULL OR h.until > sqlc.arg(now)::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id))::boolean;
 
 -- name: RestoreHeldAsset :execrows

@@ -13,9 +13,9 @@ import {
 	CaseAction,
 	CaseDecision,
 	CaseSchema,
-	CaseSnapshotSchema,
 	CaseState,
 	ModerationAdminService,
+	ReportedContentSnapshotSchema,
 	type ReverseHideRequest,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
@@ -64,7 +64,7 @@ function closedHide(patch: MessageInitShape<typeof CaseSchema> = {}) {
 
 function setup(
 	current: () => ReturnType<typeof closedHide>,
-	snapshot?: MessageInitShape<typeof CaseSnapshotSchema>,
+	snapshot?: MessageInitShape<typeof ReportedContentSnapshotSchema>,
 	onReverse: (req: ReverseHideRequest) => unknown = () => ({}),
 ) {
 	const reverses: ReverseHideRequest[] = [];
@@ -73,7 +73,9 @@ function setup(
 			getCase: () => ({
 				case: current(),
 				reports: [],
-				snapshot: snapshot ? create(CaseSnapshotSchema, snapshot) : undefined,
+				snapshot: snapshot
+					? create(ReportedContentSnapshotSchema, snapshot)
+					: undefined,
 			}),
 			reverseHide: (req: ReverseHideRequest) => {
 				reverses.push(req);
@@ -130,7 +132,6 @@ const otherKinds = [
 			value: {
 				storeId: "s-1",
 				reviewId: "rv-8",
-				reviewerId: "b-4",
 				body: "回覆內文",
 			},
 		},
