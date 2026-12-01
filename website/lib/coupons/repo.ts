@@ -41,10 +41,10 @@ export interface CartAvailableCoupon extends CouponItem {
 	estimatedDiscount: number;
 }
 
-function timestampSeconds(
+function timestampMilliseconds(
 	value?: Parameters<typeof timestampDate>[0],
 ): number | undefined {
-	return value ? Math.floor(timestampDate(value).getTime() / 1000) : undefined;
+	return value ? timestampDate(value).getTime() : undefined;
 }
 
 function campaignToCoupon(campaign: Campaign): CouponItem {
@@ -77,8 +77,8 @@ function campaignToCoupon(campaign: Campaign): CouponItem {
 				: undefined,
 		min_spend: Number(campaign.thresholdAmount),
 		thresholdAmount: Number(campaign.thresholdAmount),
-		starts_at: timestampSeconds(campaign.startTime),
-		expires_at: timestampSeconds(campaign.endTime),
+		starts_at: timestampMilliseconds(campaign.startTime),
+		expires_at: timestampMilliseconds(campaign.endTime),
 		sellerName: campaign.store?.name,
 		sellerAvatarUrl: imageUri(campaign.store?.logo, "avatar"),
 		hasStore: campaign.store !== undefined,
