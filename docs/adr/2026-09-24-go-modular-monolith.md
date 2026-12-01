@@ -307,7 +307,7 @@
 
 ## 修訂：跨模組讀取改用擁有者發布的 pub_*、D4 收窄（2026-10-18，Will）
 
-原決策段保留歷史；本段取代 D3 的「跨模組讀取的判斷順序」第 3 點與否決清單的「允許 join 對方公開的 view」，並收窄 D4。依據與業界比較：`docs/plans/2026-10-18-a7-social/d3-read-model-brief.md`（v3）。
+原決策段保留歷史；本段取代 D3 的「跨模組讀取的判斷順序」第 3 點與否決清單的「允許 join 對方公開的 view」，並收窄 D4。依據與業界比較：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md`（v3）。
 
 **D3 不變的部分**：一個 database、每模組一個 schema、只有擁有者寫入、不建跨 schema FK、不 join 對方的內部表。
 

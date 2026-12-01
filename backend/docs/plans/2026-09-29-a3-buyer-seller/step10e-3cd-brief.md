@@ -4,7 +4,7 @@
 >
 > **修訂（2026-10-20，Will 照建議）**：D′1 的前提與做法有兩處已過時，以下列為準，D′1 原文保留為歷史。(1) ADR D3 的修訂已寫進 ADR `2026-09-24-go-modular-monolith.md` 文末「修訂：跨模組讀取改用擁有者發布的 pub_*、D4 收窄」（2026-10-18）：判斷順序第 3 點是 keyset composition、第 4 點是 `pub_*`；D′1 的「偏離 ADR、附修訂文字、ADR 用這裡的文字」（`:19`、`:61`、`:75`、`:92`、`:99-100`、`:135`、`:344`、`:580`）不再成立。(2) 3d 的待辦改用第 4 點的 `pub_*` 組合，不做 httpapi 的合併層（`step10e-3d-queue-brief.md` v3 Q1 (g)、`step10e-3d-design.md` v3.1）：seller 發布 `seller.pub_review_items(at)`，新模組 `reviewqueue` 一支 SQL 讀它排序；A7-1e 改成發布 `moderation.pub_review_items(at)`、`reviewqueue` 加一個分支。D′1 的「有無期限的旗標」不做（11 種都有期限），觸發是第一個沒有期限的種類。
 
-依據：`step10e-3-brief.md`（v2，Will 2026-10-16 全照建議）與它的「實作時的修訂（3b）」；盤點 `step10e-3cd-inventory.md`（只讀，標了量測／推論／猜測）。A7 的對應題在 `backend/docs/plans/2026-10-18-a7-social.md`（A7-D7、A7-D8）與 `2026-10-18-a7-social/decision-brief.md`（Q5、A7-D8、A7-D13）。本稿經一位獨立審查者挑過一輪（1 個 blocker、14 個 major、20 個 minor），處理方式見附錄。
+依據：`step10e-3-brief.md`（v2，Will 2026-10-16 全照建議）與它的「實作時的修訂（3b）」；盤點 `step10e-3cd-inventory.md`（只讀，標了量測／推論／猜測）。A7 的對應題在 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`（A7-D7、A7-D8）與 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/decision-brief.md`（Q5、A7-D8、A7-D13）。本稿經一位獨立審查者挑過一輪（1 個 blocker、14 個 major、20 個 minor），處理方式見附錄。
 
 ## 結論
 

@@ -39,6 +39,6 @@ W5 之後視角只有兩個用途：入口轉給舊 gateway 時合成 `X-Login-R
 
 ## 修訂：代行以資源模組的 Delegated service 表達（2026-11-19，A7-D25 Will 2026-11-16）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D25。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D25。
 
 「Connect 沒有視角、client 不送 `X-Active-Role`」不變。代行（管理員以店家名義操作）的 Connect 方法由擁有資源的模組提供、加 `Delegated` 後綴（`hawkr.social.v1alpha1.SocialDelegatedService`，A10 的商品、訂單各自的 `<模組>DelegatedService`）；「以誰的身分」不由 service 名稱表示，差別在憑證層（代行 session）。上一節的命名規則「模組＋對象」不變，`Delegated` 是代行呼叫者的對象。

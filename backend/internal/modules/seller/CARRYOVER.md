@@ -212,7 +212,7 @@
 
 ## A′(i)：曝光規則搬進 seller 的 SQL（2026-10-19）
 
-依 ADR `2026-09-24-go-modular-monolith` 文末修訂（Will 2026-10-18）與簡報 `backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md` §4.1 (i)：曝光規則唯一的家是 `seller.pub_exposable_stores(at)`，Go 讀它。每個保留或改掉的機制：
+依 ADR `2026-09-24-go-modular-monolith` 文末修訂（Will 2026-10-18）與簡報 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md` §4.1 (i)：曝光規則唯一的家是 `seller.pub_exposable_stores(at)`，Go 讀它。每個保留或改掉的機制：
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|

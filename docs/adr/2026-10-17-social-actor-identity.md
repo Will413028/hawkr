@@ -70,7 +70,7 @@
 
 ## 修訂：A7 完成後的終點（2026-11-19，A7-D25 Will 2026-11-16；S1 Will 2026-10-18）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表。
 
 - **legacy 的 SocialService 不寫、刪除**：A7 不實作舊 `SocialService`，`backend/api/proto/social`、`pkg/proto/social`、Java 的 `social.proto` 與 `services/social-service` 在 A7-5 刪除（S1、A7-5「刪除」段）。M1 的 `actor_kind SMALLINT` 過渡寫法隨 social-service 退場，終點是同一條決策的 `actor_kind TEXT CHECK IN ('BUYER','STORE')`。
 - **代行貼文的 service 是 `SocialDelegatedService`**（A7-D25 第 1 點）：由資源模組 social 擁有，不併進 `SocialAppService`；代行與店主的差別在憑證層，身分仍由伺服器依資源歸屬推導，I3 不變。上一節列的三個 service 之外，A7 的社群 API 因此有四個：`SocialPublicService`、`SocialAppService`、`SocialAdminService`、`SocialDelegatedService`。

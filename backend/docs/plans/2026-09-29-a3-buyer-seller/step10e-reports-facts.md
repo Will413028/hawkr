@@ -39,7 +39,7 @@
 - Design: D32 `:344-362` ReportAcknowledged/ReportResolved → logged-in reporter; SellerCooperationRequested → seller; 「匿名通報人的聯絡方式不放進事件」 (`:362`). ADR `W/docs/adr/2026-10-05-notification-module.md:55`: anonymous reporters get outcome by email if left; phone-only get nothing. Gap [I]: event carries no contact; contact erased after 90 days; D32 §7 omits anonymous reporters, disagreeing with that ADR.
 - Anonymous submit response is empty (`report.proto:112-113`): no ID or token.
 - Legacy: notification-service has no governance/report templates (only `post.hidden_by_platform` to seller, `db/migrations/20260709120000_content_hidden_seller_template.sql:21-22`); legacy seller-service publishes 5 `seller.governance.*` keys to a never-created exchange (`W/backend/docs/plans/2026-09-24-go-modular-monolith/event-anomalies.md:7`; `usecase/violation.go:547-549`); original D32 had 5 templates, none for reporters (1674e2f04 lines 453-465); company runbook expected admins to manually tell the reporter on dismissal 「若願留聯絡方式」 (`seller-violation-management-runbook.md:59`).
-- A8 plan: `W/backend/docs/plans/2026-09-24-go-modular-monolith.md:221` bare unchecked item; order A7 → A6 → A8 (`:204-221`); moving A8 earlier not recommended (`M/backend/docs/plans/2026-10-18-a7-social/decision-brief.md:130-132`).
+- A8 plan: `W/backend/docs/plans/2026-09-24-go-modular-monolith.md:221` bare unchecked item; order A7 → A6 → A8 (`:204-221`); moving A8 earlier not recommended (`M/git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/decision-brief.md:130-132`).
 
 ## 3. Cooperation requests
 - Admin-only create/read: `W/api/hawkr/admin/seller/v1alpha1/governance.proto:52-54`, `:152-159`, `:230-231`. Seller-facing service has no report/cooperation method (`W/api/hawkr/seller/v1alpha1/seller.proto:28-152`).
@@ -51,7 +51,7 @@
 - Seller sees 4003 「未上架」 (covers never listed, unlisted by seller, rejected; `ProductStatus.java:17`); seller can re-list (`ProductService.java:1575`), only suspension blocks (`:1608-1609`).
 - Measure kinds WARNING, SUSPENSION, TERMINATION only (`schema.sql:413`); no catalog module.
 - Plans: `P/step10e-measure-brief.md:185`: 「現在只記錄牴觸…B4 catalog 時成為措施種類「商品限制」」; B4 checklist (`2026-09-24-go-modular-monolith.md:256-260`) does not include it [I: could get dropped].
-- A7-D7 `measure_contents(measure_id, content_kind, content_id)` (`M/.../2026-10-18-a7-social.md:469`); content_kind never enumerated; scope = store social content (posts, comments, forum) (`P/step10d-a7-social-brief.md:271`); products excluded [I]; D7 undecided (`a7-social.md:455`).
+- A7-D7 `measure_contents(measure_id, content_kind, content_id)` (`M/.../git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md:469`); content_kind never enumerated; scope = store social content (posts, comments, forum) (`P/step10d-a7-social-brief.md:271`); products excluded [I]; D7 undecided (`a7-social.md:455`).
 
 ## 5. Who can submit
 - CreateReport: any logged-in account via buyer identity (`W/backend/internal/httpapi/seller/reports.go:96-106`; every account is a buyer `:31`); all 7 categories; ≤5 evidence images; 5/10min and 10/hour per account (`:42-46`, `:68-82`).

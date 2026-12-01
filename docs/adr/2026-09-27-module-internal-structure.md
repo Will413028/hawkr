@@ -86,7 +86,7 @@ mock 的 repository 只能驗「呼叫了哪個方法」，驗不到這些，而
 
 ## 修訂：共用可見性述詞的讀取改用 go-jet，sqlc 仍是預設（2026-10-23，Will；A7-1a）
 
-原決策段與上一個修訂保留。上面「重新評估的條件」第二項「要換掉 sqlc」在 social 成立了一部分，本段記結果：**sqlc 仍是預設**；一個模組的讀取在多支 query 共用同一個可見性或資格述詞時，那些讀取改用 go-jet 建在模組自己的 `internal/visibility` 上。依據：`docs/plans/2026-10-18-a7-social/step-1a-builder-baseline.md`（業界做法、spike 量測、約束分類）。
+原決策段與上一個修訂保留。上面「重新評估的條件」第二項「要換掉 sqlc」在 social 成立了一部分，本段記結果：**sqlc 仍是預設**；一個模組的讀取在多支 query 共用同一個可見性或資格述詞時，那些讀取改用 go-jet 建在模組自己的 `internal/visibility` 上。依據：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-builder-baseline.md`（業界做法、spike 量測、約束分類）。
 
 **脈絡**：social 有 24 支 query（公開讀取、佔位項目、標籤建議與熱門、重算）帶同一組規則（貼文已發布且店家可曝光、留言沒有刪除也沒有隱藏、買家作者沒有停用）。sqlc 沒有片段或巨集（sqlc #2244 自 2023-04 未解），規則只能在每支 query 重寫並用「次數」測試數、或推進資料庫物件。資料庫物件的路被單體規則擋住：view 與 `BEGIN ATOMIC` 函式在建立時就綁定，不能參照別的模組的 `pub_*`，而 migration 要能單獨套用在空 database 上（`TestEveryModuleStaysInsideItsOwnSchema`）。業界的做法（Mattermost、Gitea、Grafana、Lemmy、Discourse 等）是把可見性規則做成應用層 query 層的可組合值，單一入口加測試保證完整，沒有一個把「每個觀看者的可見性」放進資料庫 view 或函式。
 

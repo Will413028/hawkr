@@ -172,7 +172,7 @@ gateway 沒有留言 channel：留言不即時推送，viewer 重新整理或重
 
 原因與取捨：
 
-- 留言與貼文搬進單體的 `social` 模組（`2026-10-18-a7-social.md`）；gateway 的 Registry 沒有任何 channel 綁 `comment.#`，不消費這組 routing key。
+- 留言與貼文搬進單體的 `social` 模組（`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`）；gateway 的 Registry 沒有任何 channel 綁 `comment.#`，不消費這組 routing key。
 - A7-D10：留言不做即時推送；SSE 事件 id 由 gateway 產生，MQ 重送會拿到新 id，`Last-Event-ID` 無法去重（SD20），所以接受不即時。
 - 因為只有留言 stream 會用到，匿名訂閱、per-subject 連線上限、依連線個人化（`isMine`、`likedByViewer`）與 `clientRequestId` 樂觀更新去重都隨之移除。
 

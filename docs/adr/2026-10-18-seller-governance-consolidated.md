@@ -148,7 +148,7 @@
 
 示範品類改成一般電商，食安法的轉報義務不成立。本 ADR 的轉報（「通報與案件」的轉報、2026-10-19「轉報紀錄加追蹤日期、主管機關的回覆與不轉報」修訂整段）不再適用：`case_referrals`、`case_referral_replies`、`RecordFDAReferral`、`WaiveFDAReferral`、`RecordFDAReferralReply`、`GetFDAExport`、待辦種類 `CASE_FDA_REFERRAL` 與案件的 `fda_referral_deadline` 一併刪除；案件的可用性少了記錄轉報、不轉報、記回覆與匯出，「已記錄轉報的案件最後一筆通報不能移走」也跟著拿掉。通報（含檢舉人選的食安類別與它的 4 小時分案期限）、案件、處分、申訴與主管機關來函不變；清理與來函保存的鎖順序不變（清理的參與者剩兩段清理）。
 
-## 修訂：內容下架措施與社群認定類別（2026-10-29，A7 步驟 A7-1c；計畫 `plans/2026-10-18-a7-social.md`、A7-D7）
+## 修訂：內容下架措施與社群認定類別（2026-10-29，A7 步驟 A7-1c；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`、A7-D7）
 
 社群內容（貼文、留言、討論區留言）的下架是店家的處分，要有理由、可以申覆，所以沿用本 ADR 的認定、措施與申覆，不另開一套下架機制。
 

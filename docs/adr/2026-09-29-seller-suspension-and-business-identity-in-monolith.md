@@ -105,7 +105,7 @@ A3 把 buyer、seller 搬進單體，入口在單體（A2），gateway 只剩還
 
 ## 修訂：帳號停權與店家停權的分界（2026-11-19，A7-D15 Will 2026-10-29；A7-D25 Will 2026-11-16）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D15、A7-D25，ADR `2026-10-29-account-suspension-and-moderation`。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D15、A7-D25，ADR `2026-10-29-account-suspension-and-moderation`。
 
 - 本 ADR 管的是店家的停權檢查（seller 的能力與措施）。帳號層的停權在 A7-1d′ 起只有一個入口，新模組 `accountsuspension`；「擁有商店的帳號不能被停權」（`ACCOUNT_HAS_STORE`）在那裡執行，帳號停權不對店建立措施，店家停權仍只由 seller 推導。賣家條款定出帳號停權對店的效果時才連帶（A7-D15 觸發）。
 - legacy accountservice 的 `SuspendAccount` 已刪除：它唯一的呼叫者是 social-service（commit `f73429c8`），social-service 在 A7-5 刪除。
