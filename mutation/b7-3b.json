@@ -256,8 +256,8 @@
    "id": "create-skips-store-existence",
    "stack": "go",
    "file": "backend/internal/modules/coupon/internal/admin/admin.go",
-   "old": "\tif in.StoreID > 0 {\n\t\tif err := s.requireOpenStore(ctx, in.StoreID); err != nil {\n\t\t\treturn model.Campaign{}, err\n\t\t}\n\t}\n",
-   "new": "",
+   "old": "state, err = s.storeForCampaign(ctx, in.StoreID)",
+   "new": "state, err = StoreState{}, nil",
    "test": "internal/modules/coupon/internal/admin ^TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting$",
    "why": "建立不檢查店家是否存在：限店活動指向不存在的店家，測試要紅。"
   },
@@ -265,7 +265,7 @@
    "id": "create-allows-closed-store",
    "stack": "go",
    "file": "backend/internal/modules/coupon/internal/admin/admin.go",
-   "old": "\tif st.Closed {",
+   "old": "\tif state.Closed {",
    "new": "\tif false {",
    "test": "internal/modules/coupon/internal/admin ^TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting$",
    "why": "限店活動的店家已關閉仍可建立，測試要紅。"
