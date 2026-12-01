@@ -2,7 +2,8 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
 import {
@@ -18,6 +19,11 @@ interface UseCartCouponsResult {
 	loading: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
+}
+
+interface SelectedCoupon {
+	templateId: string;
+	instanceId?: string;
 }
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -41,9 +47,13 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 export function useCartCoupons({
 	storeId,
 	orderAmount,
+	selectedCoupon,
+	onUnusable,
 }: {
 	storeId: string | null;
 	orderAmount: number;
+	selectedCoupon?: SelectedCoupon | null;
+	onUnusable?: () => void;
 }): UseCartCouponsResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
@@ -72,14 +82,47 @@ export function useCartCoupons({
 		placeholderData: keepPreviousData,
 	});
 
+	const ready =
+		status === "signedIn" &&
+		enabled &&
+		query.isSuccess &&
+		!query.isPlaceholderData &&
+		!query.isFetching;
 	const coupons = useMemo(
-		() => (status === "signedIn" && enabled && query.data) || [],
-		[status, enabled, query.data],
+		() => (ready ? (query.data ?? []) : []),
+		[ready, query.data],
 	);
+	const selectedTemplateId = selectedCoupon?.templateId;
+	const selectedInstanceId = selectedCoupon?.instanceId;
+
+	useEffect(() => {
+		if (!ready || !selectedTemplateId || !onUnusable) return;
+		const selected = coupons.find(
+			(coupon) =>
+				(coupon.templateId && selectedTemplateId === coupon.templateId) ||
+				(coupon.instanceId && selectedInstanceId === coupon.instanceId),
+		);
+		if (
+			!selected ||
+			!getCartCouponAvailability(selected, {
+				orderAmount,
+				shippingFee: 0,
+			}).usable
+		) {
+			onUnusable();
+		}
+	}, [
+		ready,
+		selectedTemplateId,
+		selectedInstanceId,
+		onUnusable,
+		coupons,
+		orderAmount,
+	]);
 
 	return {
 		coupons,
-		loading: accountQueryPending(status, query.isLoading),
+		loading: accountQueryPending(status, query.isLoading || query.isFetching),
 		error: query.error ? errorText(query.error, defaults) : null,
 		refresh: async () => {
 			await query.refetch();
