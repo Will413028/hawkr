@@ -184,7 +184,7 @@
    "id": "issue-allows-store-campaign",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "\t\tif c.IssuerStoreID != nil || c.TargetType == model.TargetCompensation {\n\t\t\treturn model.NotFound(ctx, model.ReasonCampaignNotFound)\n\t\t}\n",
+   "old": "\tif cardCampaign.IssuerStoreID != nil || cardCampaign.TargetType == model.TargetCompensation {\n\t\treturn IssueResult{}, model.NotFound(ctx, model.ReasonCampaignNotFound)\n\t}\n",
    "new": "",
    "test": "internal/modules/coupon ^TestAdminIssueRejectsAStoreCampaign$",
    "why": "指定發放不再擋店家發的活動：後台能對店家的 DESIGNATED 活動發券，測試要紅。"
@@ -283,7 +283,7 @@
    "id": "issue-allows-compensation-campaign",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": " || c.TargetType == model.TargetCompensation {",
+   "old": " || cardCampaign.TargetType == model.TargetCompensation {",
    "new": " {",
    "test": "internal/modules/coupon ^TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt$",
    "why": "指定發放對補償活動不回 NotFound，測試要紅。"

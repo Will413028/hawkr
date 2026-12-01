@@ -252,12 +252,6 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 			return err
 		}
 		c := rows.Campaign(crow)
-		if c.IssuerStoreID != nil || c.TargetType == model.TargetCompensation {
-			return model.NotFound(ctx, model.ReasonCampaignNotFound)
-		}
-		if c.TargetType != model.TargetDesignated {
-			return model.Precondition(ctx, model.ReasonNotDesignated)
-		}
 		now := s.d.Now()
 		if c.Status != model.StatusActive {
 			return model.Precondition(ctx, model.ReasonCampaignNotActive)
