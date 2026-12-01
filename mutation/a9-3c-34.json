@@ -132,7 +132,7 @@
       "file": "backend/internal/app/app.go",
       "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)",
       "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, nil, deps.Events.Bus, deps.Logger)",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve assembles procurement without the seller module, so every publication fails the store check."
     },
     {
@@ -141,7 +141,7 @@
       "file": "backend/internal/app/app.go",
       "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
       "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, nil, deps.Orders, deps.Logger)",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker assembles procurement without the seller module."
     },
     {

@@ -1,4 +1,3 @@
-// Package app composes the monolith's modules, handlers, workers, consumers, and infrastructure.
 package app
 
 import (
@@ -36,7 +35,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/paymentserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/legacy/reviewrelay"
@@ -51,18 +49,24 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -77,6 +81,7 @@ type ServeApp struct {
 	run      func(context.Context) error
 	shutdown func(context.Context) error
 	cleanup  func()
+	graph    serveGraph
 }
 
 type serveRunner struct {
@@ -89,7 +94,6 @@ type procurementHubRunner interface {
 }
 
 type serveComposition struct {
-	stopHub func()
 	runners []serveRunner
 }
 
@@ -98,17 +102,10 @@ func newServeRunners(imRun, notificationRun func(context.Context) error) []serve
 }
 
 type serveGraph struct {
-	bus             *events.Bus
-	handler         http.Handler
-	legacyMux       *http.ServeMux
-	connectHandlers []http.Handler
-	workers         *river.Workers
-	periodic        []*river.PeriodicJob
-	hub             procurementHubRunner
-	procurement     *procurement.Module
-	procurementDeps procurement.Deps
-	handlerDeps     httpapi.Deps
-	composition     serveComposition
+	handler     http.Handler
+	legacyMux   *http.ServeMux
+	hub         procurementHubRunner
+	composition serveComposition
 }
 
 type serveAssemblyDeps struct {
@@ -127,11 +124,22 @@ type serveAssemblyDeps struct {
 }
 
 func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
-	subscribeAppEvents(deps.Events)
+	if err := deps.validate(); err != nil {
+		return serveGraph{}, err
+	}
+	if err := subscribeServeEvents(deps.Events); err != nil {
+		return serveGraph{}, err
+	}
 	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)
+	if err := validateServeProcurementDeps(procurementDeps); err != nil {
+		return serveGraph{}, err
+	}
 	procurementModule := procurement.New(procurementDeps)
 	deps.HandlerDeps.Procurement = procurementModule
 	deps.HandlerDeps.BuyerPorts.CRM = deps.CRM
+	if deps.HandlerDeps.BuyerPorts.CRM == nil {
+		return serveGraph{}, errors.New("app: missing required serve dependency HandlerDeps.BuyerPorts.CRM")
+	}
 	handler, err := httpapi.NewHandler(deps.HandlerDeps)
 	if err != nil {
 		return serveGraph{}, err
@@ -141,13 +149,58 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	legacyMux.Handle(path, couponHandler)
 	deps.MountLegacy(legacyMux)
 	return serveGraph{
-		bus: deps.Events.Bus, handler: handler, legacyMux: legacyMux,
-		connectHandlers: []http.Handler{couponHandler}, workers: river.NewWorkers(), hub: procurementModule, procurement: procurementModule,
-		procurementDeps: procurementDeps, handlerDeps: deps.HandlerDeps,
+		handler: handler, legacyMux: legacyMux, hub: procurementModule,
 		composition: serveComposition{
 			runners: newServeRunners(deps.IMRun, deps.NotificationRun),
 		},
 	}, nil
+}
+
+func validateServeProcurementDeps(deps procurement.Deps) error {
+	if deps.Entitlements == nil {
+		return errors.New("app: missing required serve procurement dependency Entitlements")
+	}
+	if deps.Sellers == nil {
+		return errors.New("app: missing required serve procurement dependency Sellers")
+	}
+	if deps.Stores == nil {
+		return errors.New("app: missing required serve procurement dependency Stores")
+	}
+	return nil
+}
+
+func (deps serveAssemblyDeps) validate() error {
+	if deps.DB == nil {
+		return errors.New("app: missing required serve dependency DB")
+	}
+	if deps.Coupon == nil {
+		return errors.New("app: missing required serve dependency Coupon")
+	}
+	if deps.Buyer == nil {
+		return errors.New("app: missing required serve dependency Buyer")
+	}
+	if deps.Seller == nil {
+		return errors.New("app: missing required serve dependency Seller")
+	}
+	if deps.CRM == nil {
+		return errors.New("app: missing required serve dependency CRM")
+	}
+	if deps.Jobs == nil {
+		return errors.New("app: missing required serve dependency Jobs")
+	}
+	if deps.Logger == nil {
+		return errors.New("app: missing required serve dependency Logger")
+	}
+	if deps.IMRun == nil {
+		return errors.New("app: missing required serve dependency IMRun")
+	}
+	if deps.NotificationRun == nil {
+		return errors.New("app: missing required serve dependency NotificationRun")
+	}
+	if deps.MountLegacy == nil {
+		return errors.New("app: missing required serve dependency MountLegacy")
+	}
+	return validateAppEventWiring(deps.Events)
 }
 
 func runServeRunners(ctx context.Context, runners []serveRunner) error {
@@ -160,11 +213,15 @@ func runServeRunners(ctx context.Context, runners []serveRunner) error {
 
 func (a *ServeApp) Run(ctx context.Context) error {
 	serveErr := a.run(ctx)
+	return errors.Join(serveErr, a.close())
+}
+
+func (a *ServeApp) close() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	shutdownErr := a.shutdown(shutdownCtx)
 	a.cleanup()
-	return errors.Join(serveErr, shutdownErr)
+	return shutdownErr
 }
 
 func RunMain() int {
@@ -224,7 +281,14 @@ func runServe(ctx context.Context) error {
 }
 
 func NewServeApp(ctx context.Context) (*ServeApp, error) {
-	e := config.NewEnv()
+	return buildServeApp(ctx, productionAppOptions(config.NewEnv()))
+}
+
+func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
+	if err := options.validate("serve"); err != nil {
+		return nil, err
+	}
+	e := options.env
 	addr := e.StringOr("HTTP_ADDR", ":8080")
 	dbc := dbConfig(e)
 	internalSecret := e.StringOr("INTERNAL_SERVICE_HMAC_SECRET", "")
@@ -240,19 +304,14 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 		CI:   []byte(e.StringOr("ORIGIN_AUTH_CI_SECRET", "")),
 	}
 	clientIP := httpapi.ClientIP{Header: e.StringOr("CLIENT_IP_HEADER", "")}
-	log := newLogger()
+	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
 	var d *db.DB
 	var stopProcurementHub func()
-	var stopAssistant func() bool
 	var assistantModule *assistant.Module
-	var ln net.Listener
-	var legacyLn net.Listener
+	var listeners []net.Listener
 	transferred := false
 	cleanup := func() {
-		if stopAssistant != nil {
-			stopAssistant()
-		}
 		if stopProcurementHub != nil {
 			stopProcurementHub()
 		}
@@ -260,11 +319,8 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 		if d != nil {
 			d.Close()
 		}
-		if ln != nil {
+		for _, ln := range listeners {
 			_ = ln.Close()
-		}
-		if legacyLn != nil {
-			_ = legacyLn.Close()
 		}
 	}
 	defer func() {
@@ -291,15 +347,15 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 	if err := e.Err(); err != nil {
 		return nil, err
 	}
-	images, err := rpc.NewImages(mediaOrigin)
+	images, err := options.newImages(mediaOrigin)
 	if err != nil {
 		return nil, err
 	}
-	web, err := rpc.NewWebOrigin(webOrigin)
+	web, err := options.newWebOrigin(webOrigin)
 	if err != nil {
 		return nil, err
 	}
-	d, err = db.Open(ctx, dbc)
+	d, err = options.openDB(ctx, dbc)
 	if err != nil {
 		return nil, err
 	}
@@ -307,15 +363,19 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	med, err := newMedia(mediaCfg, d, jc, log)
+	mediaStore, err := options.openMediaStore(mediaCfg.store)
 	if err != nil {
 		return nil, err
 	}
-	orders, err := orderservice.New(orderAddr, internalSecret)
+	med, err := newMediaWithStore(mediaCfg, mediaStore, d, jc, log)
 	if err != nil {
 		return nil, err
 	}
-	bus := events.NewBus()
+	orders, err := options.newOrders(orderAddr, internalSecret)
+	if err != nil {
+		return nil, err
+	}
+	bus := options.bus
 	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
 	id := newIdentity(d, bus, idc, log)
 	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
@@ -356,7 +416,7 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, med, log)
-	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.NewImage(llmConfig, log).Generator(), med, log)
+	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageGenerator(llmConfig, log), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderationModule, jc, box, notificationConfig, images, log)
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
@@ -364,7 +424,7 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, CalendarRelay: true,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule,
 	}
 	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
@@ -379,12 +439,7 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 		return nil, err
 	}
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: llm.New(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders}, Now: time.Now})
-	stopAssistant = context.AfterFunc(ctx, func() {
-		sc, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		_ = assistantModule.Shutdown(sc)
-	})
+	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders}, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
 		Assistant:    assistantModule,
@@ -448,28 +503,24 @@ func NewServeApp(ctx context.Context) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	if serveGraph.workers == nil || len(serveGraph.periodic) != 0 {
-		return nil, errors.New("serve graph cannot register River workers or periodic jobs")
-	}
-	serveGraph.composition.stopHub = startProcurementHub(ctx, serveGraph.hub, log)
-	stopProcurementHub = serveGraph.composition.stopHub
-	ln, err = new(net.ListenConfig).Listen(ctx, "tcp", addr)
-	if err != nil {
-		return nil, err
-	}
-	legacyLn, err = new(net.ListenConfig).Listen(ctx, "tcp", legacyAddr)
-	if err != nil {
-		return nil, err
-	}
-	servers := []listening{{ln, newServer(serveGraph.handler)}, {legacyLn, newServer(serveGraph.legacyMux)}}
 	transferred = true
-	return &ServeApp{
-		run: func(ctx context.Context) error {
-			return serveWithRun(ctx, func(ctx context.Context) error { return runServeRunners(ctx, serveGraph.composition.runners) }, servers...)
-		},
-		shutdown: assistantModule.Shutdown,
-		cleanup:  cleanup,
-	}, nil
+	serveApp := &ServeApp{shutdown: assistantModule.Shutdown, cleanup: cleanup, graph: serveGraph}
+	serveApp.run = func(ctx context.Context) error {
+		stopProcurementHub = startProcurementHub(ctx, serveApp.graph.hub, log)
+		ln, err := options.listen(ctx, "tcp", addr)
+		if err != nil {
+			return err
+		}
+		listeners = append(listeners, ln)
+		legacyLn, err := options.listen(ctx, "tcp", legacyAddr)
+		if err != nil {
+			return err
+		}
+		listeners = append(listeners, legacyLn)
+		servers := []listening{{ln, newServer(serveApp.graph.handler)}, {legacyLn, newServer(serveApp.graph.legacyMux)}}
+		return serveWithRun(ctx, func(ctx context.Context) error { return runServeRunners(ctx, serveApp.graph.composition.runners) }, servers...)
+	}
+	return serveApp, nil
 }
 
 const workerConcurrency = 10
@@ -489,6 +540,10 @@ func (r *workerRegistry) addWorkers(register func(*river.Workers)) {
 
 func (r *workerRegistry) addPeriodic(jobs []*river.PeriodicJob) {
 	r.periodic = append(r.periodic, jobs...)
+}
+
+type consumerRunner interface {
+	Run(context.Context, string, *slog.Logger)
 }
 
 func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {
@@ -522,81 +577,247 @@ type workerConsumer struct {
 }
 
 type workerGraph struct {
-	bus             *events.Bus
-	workers         *river.Workers
-	periodic        []*river.PeriodicJob
-	consumers       []workerConsumer
-	procurement     *procurement.Module
-	procurementDeps procurement.Deps
+	workers   *river.Workers
+	periodic  []*river.PeriodicJob
+	consumers []workerConsumer
 }
 
 type workerAssemblyDeps struct {
 	Events            appEventWiring
-	BaseWorkers       []func(*river.Workers)
-	BasePeriodic      [][]*river.PeriodicJob
 	DB                *db.DB
 	Queue             procurement.JobQueue
 	Buyer             *buyer.Module
 	Model             llm.Model
 	Catalog           *catalog.Module
 	Sellers           procurement.SellerStores
+	SellerRelayStores sellerrelay.Stores
 	Orders            procurement.OrderCreator
 	Coupon            *coupon.Module
 	CRM               *crm.Module
 	Review            *review.Module
 	Jobs              jobs.Enqueuer
+	RabbitURL         string
 	Calendar          bizcalendarrelay.Loader
 	Invoices          *invoiceservice.Client
 	Logger            *slog.Logger
 	BuyerConsumer     *buyerconsumer.Consumer
 	CRMConsumer       *crmconsumer.Consumer
-	BuyerConsumerRun  func(context.Context)
-	CRMConsumerRun    func(context.Context)
-	CouponConsumerRun func(context.Context)
+	CouponConsumer    consumerRunner
+	BuyerRunner       consumerRunner
+	CRMRunner         consumerRunner
+	Revalidate        *revalidate.Worker
+	Media             *media.Module
+	Seller            *seller.Module
+	Payments          *payment.Module
+	Inbox             *inbox.Inbox
+	Social            *social.Module
+	IM                *im.Module
+	Moderation        *moderation.Retention
+	Notification      *notification.Module
+	Discovery         *discovery.Module
+	Deletion          *accountdeletion.Module
+	Publisher         *rabbitmq.Worker
+	Identity          *identity.Module
 }
 
-func assembleWorkerGraph(deps workerAssemblyDeps) workerGraph {
-	subscribeAppEvents(deps.Events)
-	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)
-	procurementModule := procurement.New(procurementDeps)
-	registry := newWorkerRegistry()
-	for _, register := range deps.BaseWorkers {
-		registry.addWorkers(register)
+func (deps workerAssemblyDeps) validate() error {
+	if deps.DB == nil {
+		return errors.New("app: missing required worker dependency DB")
 	}
+	if deps.Queue == nil {
+		return errors.New("app: missing required worker dependency Queue")
+	}
+	if deps.Buyer == nil {
+		return errors.New("app: missing required worker dependency Buyer")
+	}
+	if deps.Catalog == nil {
+		return errors.New("app: missing required worker dependency Catalog")
+	}
+	if deps.Sellers == nil {
+		return errors.New("app: missing required worker dependency Sellers")
+	}
+	if deps.SellerRelayStores == nil {
+		return errors.New("app: missing required worker dependency SellerRelayStores")
+	}
+	if deps.Orders == nil {
+		return errors.New("app: missing required worker dependency Orders")
+	}
+	if deps.Model.LLM() == nil {
+		return errors.New("app: missing required worker dependency Model")
+	}
+	if deps.Coupon == nil {
+		return errors.New("app: missing required worker dependency Coupon")
+	}
+	if deps.CRM == nil {
+		return errors.New("app: missing required worker dependency CRM")
+	}
+	if deps.Review == nil {
+		return errors.New("app: missing required worker dependency Review")
+	}
+	if deps.Jobs == nil {
+		return errors.New("app: missing required worker dependency Jobs")
+	}
+	if deps.RabbitURL == "" {
+		return errors.New("app: missing required worker dependency RabbitURL")
+	}
+	if deps.Calendar == nil {
+		return errors.New("app: missing required worker dependency Calendar")
+	}
+	if deps.Invoices == nil {
+		return errors.New("app: missing required worker dependency Invoices")
+	}
+	if deps.Logger == nil {
+		return errors.New("app: missing required worker dependency Logger")
+	}
+	if deps.BuyerConsumer == nil {
+		return errors.New("app: missing required worker dependency BuyerConsumer")
+	}
+	if deps.CRMConsumer == nil {
+		return errors.New("app: missing required worker dependency CRMConsumer")
+	}
+	if deps.CouponConsumer == nil {
+		return errors.New("app: missing required worker dependency CouponConsumer")
+	}
+	if deps.BuyerRunner == nil {
+		return errors.New("app: missing required worker dependency BuyerRunner")
+	}
+	if deps.CRMRunner == nil {
+		return errors.New("app: missing required worker dependency CRMRunner")
+	}
+	if deps.Revalidate == nil {
+		return errors.New("app: missing required worker dependency Revalidate")
+	}
+	if deps.Media == nil {
+		return errors.New("app: missing required worker dependency Media")
+	}
+	if deps.Seller == nil {
+		return errors.New("app: missing required worker dependency Seller")
+	}
+	if deps.Payments == nil {
+		return errors.New("app: missing required worker dependency Payments")
+	}
+	if deps.Inbox == nil {
+		return errors.New("app: missing required worker dependency Inbox")
+	}
+	if deps.Social == nil {
+		return errors.New("app: missing required worker dependency Social")
+	}
+	if deps.IM == nil {
+		return errors.New("app: missing required worker dependency IM")
+	}
+	if deps.Moderation == nil {
+		return errors.New("app: missing required worker dependency Moderation")
+	}
+	if deps.Notification == nil {
+		return errors.New("app: missing required worker dependency Notification")
+	}
+	if deps.Discovery == nil {
+		return errors.New("app: missing required worker dependency Discovery")
+	}
+	if deps.Deletion == nil {
+		return errors.New("app: missing required worker dependency Deletion")
+	}
+	if deps.Publisher == nil {
+		return errors.New("app: missing required worker dependency Publisher")
+	}
+	if deps.Identity == nil {
+		return errors.New("app: missing required worker dependency Identity")
+	}
+	return validateAppEventWiring(deps.Events)
+}
+
+func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
+	if err := deps.validate(); err != nil {
+		return workerGraph{}, err
+	}
+	if err := subscribeAppEvents(deps.Events); err != nil {
+		return workerGraph{}, err
+	}
+	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)
+	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
+		return workerGraph{}, err
+	}
+	procurementModule := procurement.New(procurementDeps)
+	return workerRegistrations(deps, procurementModule), nil
+}
+
+func validateWorkerProcurementDeps(deps procurement.Deps) error {
+	if deps.Entitlements == nil {
+		return errors.New("app: missing required worker procurement dependency Entitlements")
+	}
+	if deps.Sellers == nil {
+		return errors.New("app: missing required worker procurement dependency Sellers")
+	}
+	return nil
+}
+
+func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement.Module) workerGraph {
+	registry := newWorkerRegistry()
+	river.AddWorker(registry.workers, deps.Revalidate)
+	registry.addWorkers(deps.Media.AddWorkers)
+	registry.addWorkers(deps.Catalog.AddEvidenceWorkers)
+	registry.addWorkers(deps.Buyer.AddWorkers)
+	registry.addWorkers(deps.Seller.AddWorkers)
+	registry.addWorkers(deps.Payments.AddWorkers)
+	registry.addWorkers(deps.Inbox.AddWorkers)
+	registry.addWorkers(deps.Social.AddWorkers)
+	registry.addWorkers(deps.Review.AddWorkers)
+	registry.addWorkers(deps.IM.AddWorkers)
+	registry.addWorkers(deps.Moderation.AddWorkers)
+	registry.addWorkers(deps.Notification.AddWorkers)
+	registry.addWorkers(deps.Discovery.AddWorkers)
+	registry.addWorkers(deps.Deletion.AddWorkers)
+	river.AddWorker(registry.workers, deps.Publisher)
+	registry.addWorkers(buyerrelay.NewWorker(deps.Jobs).AddWorkers)
+	registry.addWorkers(sellerrelay.NewWorker(deps.SellerRelayStores, deps.Jobs, deps.Logger).AddWorkers)
 	registerProcurementWorkers(registry, procurementModule)
 	registry.addWorkers(deps.CRM.AddWorkers)
+	registry.addPeriodic(deps.CRM.PeriodicJobs())
 	registerCouponWorkers(registry, deps.Coupon)
 	registry.addWorkers(deps.BuyerConsumer.AddWorkers)
 	registerCRMConsumer(registry, deps.CRMConsumer)
 	registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)
 	registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)
-	registry.addPeriodic(deps.CRM.PeriodicJobs())
-	for _, periodic := range deps.BasePeriodic {
-		registry.addPeriodic(periodic)
-	}
+	registry.addPeriodic(deps.Identity.PeriodicJobs())
+	registry.addPeriodic(deps.Buyer.PeriodicJobs())
+	registry.addPeriodic(deps.Deletion.PeriodicJobs())
+	registry.addPeriodic(deps.Seller.PeriodicJobs())
+	registry.addPeriodic(deps.Payments.PeriodicJobs())
+	registry.addPeriodic(deps.Inbox.PeriodicJobs())
+	registry.addPeriodic(deps.Social.PeriodicJobs())
+	registry.addPeriodic(deps.Review.PeriodicJobs())
+	registry.addPeriodic(deps.IM.PeriodicJobs())
+	registry.addPeriodic(deps.Moderation.PeriodicJobs())
+	registry.addPeriodic(deps.Notification.PeriodicJobs())
+	registry.addPeriodic(deps.Discovery.PeriodicJobs())
+	registry.addPeriodic(deps.Media.PeriodicJobs())
+	registry.addPeriodic(deps.Catalog.EvidencePeriodicJobs())
 	return workerGraph{
-		bus: deps.Events.Bus, workers: registry.workers, periodic: registry.periodic,
-		procurement: procurementModule, procurementDeps: procurementDeps,
-		consumers: newWorkerConsumers(deps.BuyerConsumerRun, deps.CRMConsumerRun, deps.CouponConsumerRun),
+		workers: registry.workers, periodic: registry.periodic,
+		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.RabbitURL, deps.Logger),
 	}
 }
 
-func newWorkerConsumers(buyerRun, crmRun, couponRun func(context.Context)) []workerConsumer {
-	return []workerConsumer{{name: "buyer", run: buyerRun}, {name: "crm", run: crmRun}, {name: "coupon", run: couponRun}}
+func newWorkerConsumers(buyer, crm, coupon consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
+	return []workerConsumer{
+		{name: "buyer", run: func(ctx context.Context) { buyer.Run(ctx, rabbitURL, logger) }},
+		{name: "crm", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},
+		{name: "coupon", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},
+	}
 }
 
 type WorkerApp struct {
-	consumers []workerConsumer
-	client    *jobs.Client
-	cleanup   func()
+	graph   workerGraph
+	client  *jobs.Client
+	cleanup func()
 }
 
 func (a *WorkerApp) Run(ctx context.Context) error {
 	defer a.cleanup()
 	consumerCtx, stopConsumer := context.WithCancel(ctx)
 	defer stopConsumer()
-	done := make([]chan struct{}, len(a.consumers))
-	for i, consumer := range a.consumers {
+	done := make([]chan struct{}, len(a.graph.consumers))
+	for i, consumer := range a.graph.consumers {
 		done[i] = make(chan struct{})
 		go func(finished chan struct{}, run func(context.Context)) {
 			defer close(finished)
@@ -620,7 +841,14 @@ func runWorker(ctx context.Context) error {
 }
 
 func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
-	e := config.NewEnv()
+	return buildWorkerApp(ctx, productionAppOptions(config.NewEnv()))
+}
+
+func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error) {
+	if err := options.validate("worker"); err != nil {
+		return nil, err
+	}
+	e := options.env
 	dbc := dbConfig(e)
 	rv := revalidate.Config{
 		BaseURL: e.StringOr("WEB_REVALIDATE_BASE_URL", ""),
@@ -630,17 +858,19 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	orderAddr := e.String("ORDER_SERVICE_ADDR")
 	invoiceAddr := e.String("INVOICE_SERVICE_ADDR")
 	internalSecret := e.StringOr("INTERNAL_SERVICE_HMAC_SECRET", "")
-	log := newLogger()
+	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
 	var d *db.DB
-	var closePublisher func()
+	var closePublisher func() error
 	transferred := false
 	defer func() {
 		if transferred {
 			return
 		}
 		if closePublisher != nil {
-			closePublisher()
+			if err := closePublisher(); err != nil {
+				log.ErrorContext(ctx, "rabbitmq：關閉 publisher 失敗", "error", err)
+			}
 		}
 		if d != nil {
 			d.Close()
@@ -660,28 +890,30 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	if err := e.Err(); err != nil {
 		return nil, err
 	}
-	images, err := rpc.NewImages(mediaOrigin)
+	images, err := options.newImages(mediaOrigin)
 	if err != nil {
 		return nil, err
 	}
-	d, err = db.Open(ctx, dbc)
+	d, err = options.openDB(ctx, dbc)
 	if err != nil {
 		return nil, err
 	}
-	pub, err := rabbitmq.New(rabbitURL)
+	pub, closePub, err := options.newPublisher(rabbitURL)
 	if err != nil {
 		return nil, err
 	}
-	closePublisher = func() {
-		if err := pub.Close(); err != nil {
-			log.ErrorContext(ctx, "rabbitmq：關閉 publisher 失敗", "error", err)
-		}
+	closePublisher = closePub
+	if pub == nil {
+		return nil, errors.New("app: NewPublisher returned a nil sender")
 	}
-	orders, err := orderservice.New(orderAddr, internalSecret)
+	if closePub == nil {
+		return nil, errors.New("app: NewPublisher returned a nil close function")
+	}
+	orders, err := options.newOrders(orderAddr, internalSecret)
 	if err != nil {
 		return nil, err
 	}
-	invoices, err := invoiceservice.New(invoiceAddr, internalSecret)
+	invoices, err := options.newInvoices(invoiceAddr, internalSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -690,10 +922,14 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	bus := events.NewBus()
+	bus := options.bus
 	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
 	id := newIdentity(d, bus, idc, log)
-	med, err := newMedia(mediaCfg, d, jc, log)
+	mediaStore, err := options.openMediaStore(mediaCfg.store)
+	if err != nil {
+		return nil, err
+	}
+	med, err := newMediaWithStore(mediaCfg, mediaStore, d, jc, log)
 	if err != nil {
 		return nil, err
 	}
@@ -754,31 +990,22 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
 	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
 	publisher := rabbitmq.NewWorker(pub)
-	workerGraph := assembleWorkerGraph(workerAssemblyDeps{
+	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
-		BaseWorkers: []func(*river.Workers){
-			func(workers *river.Workers) { river.AddWorker(workers, revalidate.NewWorker(rv, log)) },
-			med.AddWorkers, catalogModule.AddEvidenceWorkers, buyerModule.AddWorkers, sellerModule.AddWorkers,
-			payments.AddWorkers, box.AddWorkers, socialModule.AddWorkers, reviewModule.AddWorkers, imModule.AddWorkers,
-			moderationModule.AddWorkers, notificationModule.AddWorkers, discoveryModule.AddWorkers, deletion.AddWorkers,
-			func(workers *river.Workers) { river.AddWorker(workers, publisher) },
-			buyerrelay.NewWorker(jc).AddWorkers, sellerrelay.NewWorker(sellerModule, jc, log).AddWorkers,
-		},
-		BasePeriodic: [][]*river.PeriodicJob{
-			id.PeriodicJobs(), buyerModule.PeriodicJobs(), deletion.PeriodicJobs(), sellerModule.PeriodicJobs(), payments.PeriodicJobs(),
-			box.PeriodicJobs(), socialModule.PeriodicJobs(), reviewModule.PeriodicJobs(), imModule.PeriodicJobs(),
-			moderationModule.PeriodicJobs(), notificationModule.PeriodicJobs(), discoveryModule.PeriodicJobs(),
-			med.PeriodicJobs(), catalogModule.EvidencePeriodicJobs(),
-		},
-		DB: d, Queue: jc, Buyer: buyerModule, Model: llm.New(llm.Procurement, llmConfig, log),
-		Catalog: catalogModule, Sellers: sellerModule, Orders: procurementOrders{orders},
+		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
+		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule, Orders: procurementOrders{orders},
 		Coupon: couponModule, CRM: crmModule, Review: reviewModule,
-		Jobs: jc, Calendar: calendar, Invoices: invoices, Logger: log,
+		Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
-		BuyerConsumerRun:  func(ctx context.Context) { consumer.Run(ctx, rabbitURL, log) },
-		CRMConsumerRun:    func(ctx context.Context) { crmConsumer.Run(ctx, rabbitURL, log) },
-		CouponConsumerRun: func(ctx context.Context) { couponConsumer.Run(ctx, rabbitURL, log) },
+		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer,
+		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
+		Payments: payments, Inbox: box, Social: socialModule, IM: imModule,
+		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
+		Deletion: deletion, Publisher: publisher, Identity: id,
 	})
+	if err != nil {
+		return nil, err
+	}
 	queues, err := workerQueues(workerConcurrency, media.Queues())
 	if err != nil {
 		return nil, err
@@ -789,10 +1016,12 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	}
 	transferred = true
 	return &WorkerApp{
-		consumers: workerGraph.consumers,
-		client:    c,
+		graph:  workerGraph,
+		client: c,
 		cleanup: func() {
-			closePublisher()
+			if err := closePublisher(); err != nil {
+				log.ErrorContext(ctx, "rabbitmq：關閉 publisher 失敗", "error", err)
+			}
 			d.Close()
 			stopVerifiers()
 		},

@@ -195,7 +195,7 @@
       "file": "backend/internal/app/app.go",
       "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)",
       "new": "procurementServeDeps(deps.DB, deps.Jobs, nil, deps.Seller, deps.Events.Bus, deps.Logger)",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve 組採購模組不給 Entitlements：SubmitTurn 每次都回組裝錯誤"
     },
     {
@@ -240,7 +240,7 @@
       "file": "backend/internal/app/app.go",
       "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
       "new": "procurementWorkerDeps(deps.DB, deps.Queue, nil, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker 組採購模組不給 Entitlements"
     }
   ]

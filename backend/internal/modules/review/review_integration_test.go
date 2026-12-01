@@ -247,7 +247,6 @@ func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	}
 }
 
-// 沒有商品的訂單項目（RFQ 成交，product_id 全零）不能評價，不能走到 reviews_product_check 才失敗。
 // RD7：最多 4 張圖：第 5 個 token 被擋（不是靜默截斷），DB 的 CHECK 是後備。
 func TestRD7AtMostFourImages(t *testing.T) {
 	t.Parallel()

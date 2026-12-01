@@ -6,7 +6,7 @@
       "file": "backend/internal/app/app.go",
       "old": "\tregistry.addPeriodic(module.OrderPeriodicJobs())\n",
       "new": "\t_ = module.OrderPeriodicJobs()\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 order provisioning reconciler 的 periodic job 後，registry 行為測試應發現 periodic kind 缺少。"
     },
     {
@@ -15,7 +15,7 @@
       "file": "backend/internal/app/app.go",
       "old": "\tregistry.addWorkers(module.AddOrderWorkers)\n",
       "new": "\t_ = module.AddOrderWorkers\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker registry 沒有加入 order provisioning worker 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
@@ -24,7 +24,7 @@
       "file": "backend/internal/app/app.go",
       "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)",
       "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, nil, deps.Logger)",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker 組採購模組時沒帶舊 ordering 的轉接：AddOrderWorkers 在啟動時 panic"
     },
     {
@@ -33,7 +33,7 @@
       "file": "backend/internal/app/app.go",
       "old": "\tregistry.addWorkers(module.AddOrderWorkers)\n",
       "new": "\t_ = module.AddOrderWorkers\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker registry 未加入 order provisioning worker 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
@@ -44,15 +44,6 @@
       "new": "\tapp.POST(\"/image_transformations\", func(c *gin.Context) {})\n\tregisterShareRoutes(app, h)\n",
       "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
       "why": "gateway 又註冊一條 AI 路由：AI 已在單體，清單沒有這條，路由與清單對照必須失敗"
-    },
-    {
-      "id": "serve-registers-order-workers",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "workers: river.NewWorkers(),",
-      "new": "workers: func() *river.Workers {\n\t\t\tregistry := newWorkerRegistry()\n\t\t\tregisterProcurementWorkers(registry, procurementModule)\n\t\t\treturn registry.workers\n\t\t}(),\n\t\tperiodic: func() []*river.PeriodicJob {\n\t\t\tregistry := newWorkerRegistry()\n\t\t\tregisterProcurementWorkers(registry, procurementModule)\n\t\t\treturn registry.periodic\n\t\t}(),",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
-      "why": "serve graph 誤註冊 procurement order worker 與對帳週期工作；assembly 的 River client 應拒絕該 job kind，且 serve 不建立 worker 排程。"
     }
   ]
 }

@@ -11,9 +11,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
-	"github.com/Will413028/hawkr/backend/internal/legacy/crmconsumer"
-	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
@@ -32,8 +29,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
@@ -120,22 +115,18 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
-	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
-	graph := assembleWorkerGraph(workerAssemblyDeps{
-		Events: appEventWiring{
-			moduleEventWiring: moduleEventWiring{
-				Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Review: reviewModule, IM: imModule,
-				CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-				Moderation: moderationModule.Retention(), Notification: notificationModule,
-			},
-			Buyer: buyers, Seller: sellers, Catalog: catalogModule, CalendarRelay: true,
+	procOrders := procurementOrders{&fakeRfqOrders{}}
+	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, procOrders, logger))
+	if err := subscribeAppEvents(appEventWiring{
+		moduleEventWiring: moduleEventWiring{
+			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Review: reviewModule, IM: imModule,
+			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
+			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
-		DB: d, Queue: queue, Buyer: buyers, Model: llm.Model{}, Catalog: catalogModule,
-		Sellers: sellers, Orders: procurementOrders{&fakeRfqOrders{}}, Coupon: couponModule, CRM: crmModule,
-		Review: reviewModule, Jobs: queue, Calendar: calendar, Invoices: new(invoiceservice.Client), Logger: logger,
-		BuyerConsumer: new(buyerconsumer.Consumer), CRMConsumer: new(crmconsumer.Consumer),
-		BuyerConsumerRun: func(context.Context) {}, CRMConsumerRun: func(context.Context) {}, CouponConsumerRun: func(context.Context) {},
-	})
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	buyerAccount := lifecycleAccount(t, ctx, accounts, "buyer-lock-order")
 	buyerProfile, err := buyers.Profile(ctx, buyerAccount)
@@ -179,7 +170,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := graph.procurement.SubmitTurn(ctx, procurement.SubmitTurnInput{
+	if _, err := procurementModule.SubmitTurn(ctx, procurement.SubmitTurnInput{
 		BuyerID: buyerProfile.BuyerID, Message: "鎖順序測試需求", ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	}); err != nil {
 		t.Fatal(err)

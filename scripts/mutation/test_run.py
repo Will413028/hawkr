@@ -494,48 +494,6 @@ class BuildCheckOutcomeTest(Base):
         self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
 
 
-class CompileCheckTest(Base):
-    def go_repo(self):
-        package = self.repo / "backend" / "internal" / "sample"
-        package.mkdir(parents=True)
-        (self.repo / "backend" / "go.mod").write_text("module example\n", encoding="utf-8")
-        (package / "sample.go").write_text("package sample\nconst State = \"before\"\n", encoding="utf-8")
-        (package / "sample_test.go").write_text("package sample\n", encoding="utf-8")
-        m = self.mutant(
-            stack="go-integration",
-            file="backend/internal/sample/sample.go",
-            old="before",
-            new="after",
-            test="internal/sample ^TestSample$",
-        )
-        return package, m
-
-    def test_compiles_integration_and_untagged_variants_in_ignored_copy(self):
-        package, mutant = self.go_repo()
-        commands = []
-
-        def runner(cmd):
-            commands.append(cmd)
-            self.assertTrue((cmd.cwd / "internal/sample/sample.go").read_text().find("after") > 0)
-            self.assertTrue(str(cmd.cwd).startswith(str(self.repo / "backend" / "tmp")))
-            return "PASS"
-
-        self.assertEqual(run.run_compile_check(mutant, self.repo, runner), "COMPILED")
-        self.assertEqual(len(commands), 2)
-        self.assertIn("integration", commands[0].argv)
-        self.assertNotIn("integration", commands[1].argv)
-        self.assertTrue(all("-c" in cmd.argv and "-vet=off" in cmd.argv and "-run" not in cmd.argv for cmd in commands))
-        self.assertEqual((package / "sample.go").read_text(), "package sample\nconst State = \"before\"\n")
-        self.assertFalse(commands[0].cwd.exists())
-
-    def test_compile_failure_is_reported(self):
-        _, mutant = self.go_repo()
-        self.assertEqual(run.run_compile_check(mutant, self.repo, lambda cmd: "FAIL"), run.BUILD_FAILED)
-
-    def test_non_go_is_skipped(self):
-        self.assertEqual(run.run_compile_check(self.mutant(stack="website"), self.repo), "SKIP")
-
-
 class AtlasSumTest(Base):
     def migration_dir(self):
         d = self.repo / "db" / "migrations"
@@ -576,10 +534,6 @@ class AtlasSumTest(Base):
         self.assertEqual((d / "atlas.sum").read_bytes(), before)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class GoTestStackTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -588,6 +542,15 @@ class GoTestStackTest(unittest.TestCase):
         self.pkg.mkdir(parents=True)
         (self.pkg / "a_integration_test.go").write_text(
             "//go:build integration\n\npackage x\n\nfunc TestOnlyIntegration(t *testing.T) {}\n"
+        )
+        (self.pkg / "c_nonintegration_test.go").write_text(
+            "//go:build !integration\n\npackage x\n\nfunc TestOnlyNonIntegration(t *testing.T) {}\n"
+        )
+        (self.pkg / "d_complex_test.go").write_text(
+            "//go:build !integration && (linux || darwin)\n\npackage x\n\nfunc TestComplexConstraint(t *testing.T) {}\n"
+        )
+        (self.pkg / "e_other_tag_test.go").write_text(
+            "//go:build integration || windows\n\npackage x\n\nfunc TestOtherTag(t *testing.T) {}\n"
         )
         (self.pkg / "b_test.go").write_text("package x\n\nfunc TestPlainOne(t *testing.T) {}\nfunc TestPlainTwo(t *testing.T) {}\n")
 
@@ -605,6 +568,14 @@ class GoTestStackTest(unittest.TestCase):
     def test_go_integration_stack_accepts_integration_test(self):
         self.assertIsNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestOnlyIntegration$"), self.repo))
 
+    def test_go_stack_accepts_negated_integration_constraint(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestOnlyNonIntegration$"), self.repo))
+
+    def test_go_integration_stack_rejects_negated_integration_constraint(self):
+        problem = run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestOnlyNonIntegration$"), self.repo)
+        self.assertIsNotNone(problem)
+        self.assertIn("go-integration", problem)
+
     def test_go_integration_stack_accepts_untagged_test(self):
         self.assertIsNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestPlainOne$"), self.repo))
 
@@ -613,3 +584,12 @@ class GoTestStackTest(unittest.TestCase):
 
     def test_selector_matching_nothing_is_rejected(self):
         self.assertIsNotNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestMissing$"), self.repo))
+
+    def test_build_constraint_parser_handles_operators_and_other_tags(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestComplexConstraint$"), self.repo))
+        self.assertIsNotNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestComplexConstraint$"), self.repo))
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestOtherTag$"), self.repo))
+
+
+if __name__ == "__main__":
+    unittest.main()

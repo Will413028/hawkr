@@ -3,12 +3,19 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
 	"testing"
 	"time"
 )
+
+type workerRunnerProbe struct {
+	run func(context.Context)
+}
+
+func (p workerRunnerProbe) Run(ctx context.Context, _ string, _ *slog.Logger) { p.run(ctx) }
 
 func TestServeRunnerRegistryRunsIMAndNotification(t *testing.T) {
 	called := make(chan string, 2)
@@ -36,9 +43,10 @@ func TestServeRunnerRegistryRunsIMAndNotification(t *testing.T) {
 func TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers(t *testing.T) {
 	called := map[string]bool{}
 	consumers := newWorkerConsumers(
-		func(context.Context) { called["buyer"] = true },
-		func(context.Context) { called["crm"] = true },
-		func(context.Context) { called["coupon"] = true },
+		workerRunnerProbe{run: func(context.Context) { called["buyer"] = true }},
+		workerRunnerProbe{run: func(context.Context) { called["crm"] = true }},
+		workerRunnerProbe{run: func(context.Context) { called["coupon"] = true }},
+		"rabbitmq://test", nil,
 	)
 	for _, consumer := range consumers {
 		consumer.run(t.Context())

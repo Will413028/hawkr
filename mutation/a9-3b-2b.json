@@ -78,17 +78,17 @@
       "file": "backend/internal/app/app.go",
       "old": "registerProcurementWorkers(registry, procurementModule)\n",
       "new": "registry.addWorkers(procurementModule.AddOrderWorkers)\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 procurement run worker registration 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
       "id": "p10",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "hub: procurementModule, procurement: procurementModule,",
-      "new": "procurement: procurementModule,",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
-      "why": "serve composition 不再啟動 Procurement Hub 後，行為測試應發現沒有 hub 執行與停止。"
+      "old": "hub: procurementModule,",
+      "new": "hub: nil,",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "serve assembly 遺漏 procurement hub 後，integration 行為測試應發現 graph 沒有 hub。"
     },
     {
       "id": "p3",

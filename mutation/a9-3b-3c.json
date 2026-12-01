@@ -276,7 +276,7 @@
       "file": "backend/internal/app/procurement.go",
       "old": "\treturn procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Events: bus}\n",
       "new": "\treturn procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Events: nil}\n",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve procurement dependencies 未收到實際 event bus 後，typed dependency 行為測試應失敗。"
     }
   ]

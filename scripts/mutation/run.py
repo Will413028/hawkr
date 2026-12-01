@@ -14,11 +14,9 @@ import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -274,66 +272,6 @@ def build_check_command(stack: str, selector: str, file: str, repo: Path = REPO)
     return None
 
 
-def go_compile_commands(stack: str, selector: str, repo: Path) -> list[Command]:
-    g = go_stack(stack)
-    if g is None:
-        return []
-    _, moddir = g
-    head, _ = split_selector(selector)
-    commands = []
-    for integration in (True, False):
-        argv = ["go", "test", "-vet=off", "-c", "-o", os.devnull]
-        if integration:
-            argv += ["-tags", "integration"]
-        argv.append(f"./{head.strip('/')}/")
-        env = dict(os.environ)
-        env["GOWORK"] = "off"
-        commands.append(Command(argv, repo / moddir, env, stack))
-    return commands
-
-
-def run_compile_check(m: Mutant, repo: Path = REPO, runner=None) -> str:
-    g = go_stack(m.stack)
-    if g is None:
-        return "SKIP"
-    if runner is None:
-        runner = run_test
-    problem = check_mutant(m, repo)
-    if problem is not None:
-        print(f"    {problem}")
-        return APPLY_FAILED
-    _, moddir = g
-    module = repo / moddir
-    source = repo / m.file
-    if not inside(module, source):
-        print(f"    Go mutant 不在目標模組內：{m.file}")
-        return BUILD_FAILED
-    temp_parent = repo / "backend" / "tmp"
-    temp_parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="mutation-compile-", dir=temp_parent) as temp:
-        temp_repo = Path(temp)
-        temp_module = temp_repo / moddir
-        shutil.copytree(
-            module,
-            temp_module,
-            dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns(".git", "tmp", "temp", "node_modules", ".cache"),
-        )
-        target = temp_repo / m.file
-        original = target.read_text(encoding="utf-8")
-        if original.count(m.old) != 1:
-            print(f"    temp copy 中 old 出現 {original.count(m.old)} 次（必須剛好 1 次）")
-            return APPLY_FAILED
-        target.write_text(original.replace(m.old, m.new, 1), encoding="utf-8")
-        for cmd in go_compile_commands(m.stack, m.test, temp_repo):
-            result = runner(cmd)
-            if result in (TIMEOUT, ERROR):
-                return result
-            if result != "PASS":
-                return BUILD_FAILED
-    return "COMPILED"
-
-
 def test_file(stack: str, selector: str, repo: Path = REPO) -> Path:
     head, _ = split_selector(selector)
     g = go_stack(stack)
@@ -382,10 +320,63 @@ def go_test_stack_problem(m: Mutant, repo: Path) -> str | None:
     except re.error:
         return f"{m.source}: mutant {m.id}: test selector {pattern!r} is not a valid regex"
     with_integration = g[0]
+
+    def matches_build_constraint(expression: str) -> bool:
+        tokens = re.findall(r"&&|\|\||[!()]|[A-Za-z0-9_.]+", expression)
+        if "".join(tokens) != re.sub(r"\s+", "", expression):
+            raise ValueError("invalid go:build expression")
+        position = 0
+
+        def take(token: str) -> bool:
+            nonlocal position
+            if position < len(tokens) and tokens[position] == token:
+                position += 1
+                return True
+            return False
+
+        def parse_unary() -> bool:
+            nonlocal position
+            if take("!"):
+                return not parse_unary()
+            if take("("):
+                value = parse_or()
+                if not take(")"):
+                    raise ValueError("unclosed go:build expression")
+                return value
+            if position >= len(tokens):
+                raise ValueError("missing go:build expression term")
+            tag = tokens[position]
+            position += 1
+            return with_integration if tag == "integration" else True
+
+        def parse_and() -> bool:
+            value = parse_unary()
+            while take("&&"):
+                right = parse_unary()
+                value = value and right
+            return value
+
+        def parse_or() -> bool:
+            value = parse_and()
+            while take("||"):
+                right = parse_and()
+                value = value or right
+            return value
+
+        result = parse_or()
+        if position != len(tokens):
+            raise ValueError("unexpected token in go:build expression")
+        return result
+
     for source in package.glob("*_test.go"):
         content = source.read_text(encoding="utf-8")
-        if not with_integration and re.search(r"(?m)^//go:build\s+.*\bintegration\b", content):
-            continue
+        match = re.search(r"(?m)^//go:build\s+([^\r\n]+)", content)
+        if match:
+            try:
+                if not matches_build_constraint(match.group(1)):
+                    continue
+            except ValueError:
+                continue
         for name in re.findall(r"(?m)^func\s+(Test\w+)\s*\(", content):
             if wanted.search(name):
                 return None
@@ -586,18 +577,6 @@ def main(argv: list[str] | None = None) -> int:
         mutants = select(args.manifests, args.stack)
         if args.shard:
             mutants = shard(mutants, args.shard)
-        if args.compile:
-            go_mutants = [m for m in mutants if go_stack(m.stack) is not None]
-            if not go_mutants:
-                print("沒有 Go mutant 可編譯", file=sys.stderr)
-                return 1
-            results: list[tuple[Mutant, str]] = []
-            for m in mutants:
-                print(f"== {m.id} [{m.stack}] {m.file}", flush=True)
-                result = run_compile_check(m)
-                print(f"{result}: {m.id}", flush=True)
-                results.append((m, result))
-            return 0 if all(r in ("COMPILED", "SKIP") for _, r in results) else 1
         if args.validate:
             bad = 0
             for m in mutants:

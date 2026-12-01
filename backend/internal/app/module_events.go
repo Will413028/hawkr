@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -38,18 +39,66 @@ type moduleEventWiring struct {
 
 type appEventWiring struct {
 	moduleEventWiring
-	Buyer         *buyer.Module
-	Seller        *seller.Module
-	Catalog       *catalog.Module
-	CalendarRelay bool
+	Buyer   *buyer.Module
+	Seller  *seller.Module
+	Catalog *catalog.Module
 }
 
-func subscribeAppEvents(w appEventWiring) {
-	if w.Bus == nil || w.DB == nil || w.Logger == nil || w.Jobs == nil ||
-		w.Coupon == nil || w.Review == nil || w.IM == nil || w.CRM == nil || w.Social == nil ||
-		w.ImageAI == nil || w.Delegation == nil || w.Moderation == nil || w.Notification == nil ||
-		w.Buyer == nil || w.Seller == nil || w.Catalog == nil {
-		panic("app: incomplete event wiring")
+func validateAppEventWiring(w appEventWiring) error {
+	if w.Bus == nil {
+		return errors.New("app: missing required event dependency Bus")
+	}
+	if w.DB == nil {
+		return errors.New("app: missing required event dependency DB")
+	}
+	if w.Logger == nil {
+		return errors.New("app: missing required event dependency Logger")
+	}
+	if w.Jobs == nil {
+		return errors.New("app: missing required event dependency Jobs")
+	}
+	if w.Coupon == nil {
+		return errors.New("app: missing required event dependency Coupon")
+	}
+	if w.Review == nil {
+		return errors.New("app: missing required event dependency Review")
+	}
+	if w.IM == nil {
+		return errors.New("app: missing required event dependency IM")
+	}
+	if w.CRM == nil {
+		return errors.New("app: missing required event dependency CRM")
+	}
+	if w.Social == nil {
+		return errors.New("app: missing required event dependency Social")
+	}
+	if w.ImageAI == nil {
+		return errors.New("app: missing required event dependency ImageAI")
+	}
+	if w.Delegation == nil {
+		return errors.New("app: missing required event dependency Delegation")
+	}
+	if w.Moderation == nil {
+		return errors.New("app: missing required event dependency Moderation")
+	}
+	if w.Notification == nil {
+		return errors.New("app: missing required event dependency Notification")
+	}
+	if w.Buyer == nil {
+		return errors.New("app: missing required event dependency Buyer")
+	}
+	if w.Seller == nil {
+		return errors.New("app: missing required event dependency Seller")
+	}
+	if w.Catalog == nil {
+		return errors.New("app: missing required event dependency Catalog")
+	}
+	return nil
+}
+
+func subscribeAppEvents(w appEventWiring) error {
+	if err := validateAppEventWiring(w); err != nil {
+		return err
 	}
 	subscribeBuyerEvents(w.Bus, w.Jobs)
 	subscribeSellerRelay(w.Bus, w.Jobs)
@@ -59,10 +108,16 @@ func subscribeAppEvents(w appEventWiring) {
 	subscribeCatalogMeasures(w.Bus, w.Catalog)
 	subscribeSellerPayout(w.Bus, w.Seller)
 	subscribeSellerViews(w.Bus, w.Seller)
-	if w.CalendarRelay {
-		subscribeBizCalendarRelay(w.Bus, w.Jobs)
-	}
 	subscribeModuleEvents(w.moduleEventWiring)
+	return nil
+}
+
+func subscribeServeEvents(w appEventWiring) error {
+	if err := subscribeAppEvents(w); err != nil {
+		return err
+	}
+	subscribeBizCalendarRelay(w.Bus, w.Jobs)
+	return nil
 }
 
 func subscribeModuleEvents(w moduleEventWiring) {

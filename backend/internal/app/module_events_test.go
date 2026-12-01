@@ -1,12 +1,13 @@
 package app
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSubscribeAppEventsRejectsIncompleteWiring(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("incomplete event wiring did not fail during construction")
-		}
-	}()
-	subscribeAppEvents(appEventWiring{})
+	err := subscribeAppEvents(appEventWiring{})
+	if err == nil || !strings.Contains(err.Error(), "Bus") {
+		t.Fatalf("incomplete event wiring error = %v", err)
+	}
 }

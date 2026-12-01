@@ -43,6 +43,10 @@ func newMedia(s mediaSettings, d *db.DB, jc jobs.Enqueuer, log *slog.Logger) (*m
 	if err != nil {
 		return nil, err
 	}
+	return newMediaWithStore(s, store, d, jc, log)
+}
+
+func newMediaWithStore(s mediaSettings, store media.ObjectStore, d *db.DB, jc jobs.Enqueuer, log *slog.Logger) (*media.Module, error) {
 	keyring, err := media.ParseKeyring(s.keks)
 	if err != nil {
 		return nil, err

@@ -6,7 +6,7 @@
       "file": "backend/internal/app/review.go",
       "old": "subscribeReviewRelay(bus, jc)\n",
       "new": "_ = reviewrelay.OnReviewCreated(jc)\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 ReviewCreated relay 訂閱後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
@@ -15,7 +15,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
       "new": "",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 review relay worker registry registration 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
@@ -24,17 +24,17 @@
       "file": "backend/internal/app/app.go",
       "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
       "new": "_ = deps.Review\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "只建立 review relay worker 但未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
       "id": "crm-consumer-not-run",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "\treturn []workerConsumer{{name: \"buyer\", run: buyerRun}, {name: \"crm\", run: crmRun}, {name: \"coupon\", run: couponRun}}\n",
-      "new": "\t_ = crmRun\n\treturn []workerConsumer{{name: \"buyer\", run: buyerRun}, {name: \"coupon\", run: couponRun}}\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
-      "why": "移除 CRM consumer 後，constructed consumer list 與執行效果測試應失敗。"
+      "old": "\t\t{name: \"crm\", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},",
+      "new": "\t\t{name: \"coupon\", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},",
+      "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers$",
+      "why": "移除 CRM consumer registration 後以重複 coupon consumer 取代，constructed consumer list 與執行效果測試應失敗。"
     },
     {
       "id": "crm-consumer-workers-not-registered",
@@ -42,7 +42,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registerCRMConsumer(registry, deps.CRMConsumer)\n",
       "new": "_ = deps.CRMConsumer\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 CRM consumer River worker registration 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
@@ -51,7 +51,7 @@
       "file": "backend/internal/app/crm.go",
       "old": "events.SubscribeNamed(bus, \"crm.store_retired\", m.OnStoreRetired)\n",
       "new": "_ = m.OnStoreRetired\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 CRM StoreRetired subscriber 後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
@@ -60,7 +60,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registry.addWorkers(deps.CRM.AddWorkers)\n",
       "new": "_ = deps.CRM.AddWorkers\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 CRM module workers 後，registry 行為測試應發現 CRM worker kind 缺少。"
     },
     {
@@ -96,7 +96,7 @@
       "file": "backend/internal/app/app.go",
       "old": "deps.HandlerDeps.BuyerPorts.CRM = deps.CRM\n",
       "new": "deps.HandlerDeps.BuyerPorts.CRM = nil\n",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "會員卡的 VIP 狀態不再讀 crm 模組"
     },
     {

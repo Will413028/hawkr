@@ -157,9 +157,9 @@
       "id": "wiring-serve-subscribe-removed",
       "stack": "go-integration",
       "file": "backend/internal/app/module_events.go",
-      "old": "\t\tsubscribeBizCalendarRelay(w.Bus, w.Jobs)\n",
+      "old": "\tsubscribeBizCalendarRelay(w.Bus, w.Jobs)\n",
       "new": "",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "由 serve app event constructor 移除 business calendar relay 後，constructed bus 行為測試應發現缺少 CalendarImported handler。"
     },
     {
@@ -168,7 +168,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "registry.addPeriodic(bizcalendarrelay.PeriodicJobs())\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 business calendar worker 的 registry registration 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
@@ -177,7 +177,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "registry.addWorkers(bizcalendarrelay.NewWorker(deps.Calendar, deps.Invoices, time.Now, deps.Logger).AddWorkers)\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 business calendar periodic jobs 後，registry 行為測試應發現 periodic kind 缺少。"
     },
     {
@@ -186,7 +186,7 @@
       "file": "backend/internal/app/bizcalendar_events.go",
       "old": "\tevents.SubscribeNamed(bus, \"bizcalendar.relay_imported\", bizcalendarrelay.OnCalendarImported(queue))\n",
       "new": "\t_ = bizcalendarrelay.OnCalendarImported(queue)\n",
-      "test": "internal/app ^TestServeAssemblyBuildsCouponRouteAndLifecycleGraph$",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "移除 CalendarImported 訂閱後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
@@ -231,7 +231,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "_ = bizcalendarrelay.NewWorker(deps.Calendar, deps.Invoices, time.Now, deps.Logger)\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "只建立 business calendar worker 而未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
@@ -240,7 +240,7 @@
       "file": "backend/internal/app/app.go",
       "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
       "new": "_ = bizcalendarrelay.PeriodicJobs()\n",
-      "test": "internal/app ^TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers$",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "計算 business calendar periodic jobs 但未加入 registry 後，registry 行為測試應發現 periodic kind 缺少。"
     },
     {
