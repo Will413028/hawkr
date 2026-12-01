@@ -15,11 +15,6 @@ import 'coupon_card_widget.dart';
 import 'widgets/date_formatter.dart';
 import '../../../shared/time/taipei_display.dart';
 
-/// 優惠券唯讀詳情頁。
-///
-/// 後端未提供「更新優惠券模板」端點（`/app/coupon_templates/{id}` 僅支援 GET），
-/// 因此本頁為唯讀：顯示券內容與已領取 / 已使用統計，不提供就地編輯。
-/// 如需調整內容，賣家應作廢舊券後重新建立。
 class CouponDetailScreen extends HookConsumerWidget {
   const CouponDetailScreen({super.key, required this.coupon});
 
@@ -35,7 +30,7 @@ class CouponDetailScreen extends HookConsumerWidget {
     final snapshot = useFuture(detailFuture);
     final detail = snapshot.data;
 
-    final c = detail?.template ?? coupon;
+    final c = detail?.campaign ?? coupon;
 
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
@@ -187,7 +182,7 @@ class _InfoPanel extends StatelessWidget {
             label: '有效期間',
             value: _periodText(coupon, context.taipeiDisplay),
           ),
-          _InfoRow(label: '每人限領', value: _perAccountText(coupon)),
+          _InfoRow(label: '每人限領', value: '$couponPerBuyerLimit 張'),
           _InfoRow(
             label: '狀態',
             value: _statusText(coupon.status),
@@ -221,12 +216,6 @@ class _InfoPanel extends StatelessWidget {
 
   static String _periodText(Coupon c, TaipeiDisplay t) =>
       couponPeriodText(c, t);
-
-  static String _perAccountText(Coupon c) {
-    final n = int.tryParse(c.usageLimitPerAccount ?? '');
-    if (n == null || n <= 0) return '不限';
-    return '$n 張';
-  }
 
   static String _statusText(String status) {
     return switch (status.toUpperCase()) {

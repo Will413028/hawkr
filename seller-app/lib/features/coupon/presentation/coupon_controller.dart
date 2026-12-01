@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/coupon_model.dart';
@@ -30,8 +31,8 @@ class CouponListController extends _$CouponListController {
   }
 
   /// Create a coupon template and append it to the local list.
-  Future<Coupon> create(Map<String, dynamic> body) async {
-    final coupon = await _repo.createCoupon(body);
+  Future<Coupon> create(pb.CampaignInput campaign) async {
+    final coupon = await _repo.createCoupon(campaign);
     unawaited(refresh());
     return coupon;
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hawkr_api/errors.dart' show errorText;
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
 import 'package:hawkr_seller/shared/widgets/hk_icon.dart';
@@ -10,6 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/l10n/ui_locale.dart';
 import '../../../shared/utils/hk_log.dart';
 import '../../../shared/utils/floating_toast.dart';
 import '../../../shared/widgets/hk_choice_chip.dart';
@@ -97,6 +99,7 @@ class WalletCouponSection extends HookConsumerWidget {
       HKLog.logD('[Wallet] deleteSelectedCoupons: ids=$selectedIds');
       int successCount = 0;
       int failCount = 0;
+      Object? firstError;
 
       for (final templateId in selectedIds) {
         try {
@@ -110,6 +113,7 @@ class WalletCouponSection extends HookConsumerWidget {
           }
         } catch (e) {
           failCount++;
+          firstError ??= e;
           HKLog.logD('[Wallet] Delete coupon $templateId error: $e');
         }
       }
@@ -122,7 +126,17 @@ class WalletCouponSection extends HookConsumerWidget {
       if (failCount == 0) {
         FloatingToast.success(context, '已刪除 $successCount 張優惠券');
       } else {
-        FloatingToast.error(context, '刪除完成：成功 $successCount，失敗 $failCount');
+        final failureMessage = '刪除完成：成功 $successCount，失敗 $failCount';
+        final serverMessage = firstError == null
+            ? null
+            : errorText(
+                firstError,
+                defaults: ref.read(defaultErrorTextProvider),
+              );
+        FloatingToast.error(
+          context,
+          [failureMessage, ?serverMessage].join('\n'),
+        );
       }
     }
 
@@ -248,7 +262,7 @@ class WalletCouponSection extends HookConsumerWidget {
             error: (e, _) => Padding(
               padding: EdgeInsets.all(16.w),
               child: Text(
-                '載入優惠券失敗',
+                errorText(e, defaults: ref.read(defaultErrorTextProvider)),
                 style: TextStyle(color: AppColors.textSecondary),
               ),
             ),

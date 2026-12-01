@@ -18,6 +18,7 @@ class CouponFormCard extends StatelessWidget {
     required this.discountRule,
     required this.onDiscountRuleChanged,
     this.maxDiscountAmountCtrl,
+    this.maxDiscountErrorText,
   });
 
   final TextEditingController nameCtrl;
@@ -26,6 +27,7 @@ class CouponFormCard extends StatelessWidget {
   final String discountRule;
   final ValueChanged<String> onDiscountRuleChanged;
   final TextEditingController? maxDiscountAmountCtrl;
+  final String? maxDiscountErrorText;
 
   @override
   Widget build(BuildContext context) {
@@ -139,14 +141,9 @@ class CouponFormCard extends StatelessWidget {
                 ? Padding(
                     key: const ValueKey('max-discount'),
                     padding: const EdgeInsets.only(top: HkSpace.xl),
-                    child: _CouponTextField(
+                    child: CouponMaxDiscountField(
                       controller: maxDiscountAmountCtrl!,
-                      label: '最高折抵上限',
-                      hintText: '例如：300',
-                      prefixText: 'NT\$ ',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      helperText: '避免高額訂單折抵超出預算；留空表示不限制',
+                      errorText: maxDiscountErrorText,
                     ),
                   )
                 : const SizedBox.shrink(key: ValueKey('no-max-discount')),
@@ -192,6 +189,28 @@ class _FieldLabel extends StatelessWidget {
   }
 }
 
+class CouponMaxDiscountField extends StatelessWidget {
+  const CouponMaxDiscountField({
+    super.key,
+    required this.controller,
+    required this.errorText,
+  });
+
+  final TextEditingController controller;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) => _CouponTextField(
+    controller: controller,
+    label: '最高折抵上限',
+    hintText: '例如：300',
+    prefixText: 'NT\$ ',
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    errorText: errorText,
+  );
+}
+
 class _CouponTextField extends StatelessWidget {
   const _CouponTextField({
     required this.controller,
@@ -200,6 +219,7 @@ class _CouponTextField extends StatelessWidget {
     this.prefixText,
     this.suffixText,
     this.helperText,
+    this.errorText,
     this.keyboardType,
     this.inputFormatters,
     this.textInputAction,
@@ -212,6 +232,7 @@ class _CouponTextField extends StatelessWidget {
   final String? prefixText;
   final String? suffixText;
   final String? helperText;
+  final String? errorText;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
@@ -241,6 +262,7 @@ class _CouponTextField extends StatelessWidget {
             prefixText: prefixText,
             suffixText: suffixText,
             helperText: helperText,
+            errorText: errorText,
             helperMaxLines: 2,
             filled: true,
             fillColor: AppColors.surfacePage,

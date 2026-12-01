@@ -1,5 +1,6 @@
 import 'package:hawkr_seller/l10n/l10n.dart';
 import 'package:hawkr_api/errors.dart' show errorText;
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/shared/widgets/hk_button_label.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/core/theme/hk_tokens.dart';
@@ -16,14 +17,15 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/codemeta/code_meta.dart';
 import '../../../core/codemeta/code_meta_display.dart';
-import '../../../core/exceptions/app_exception.dart';
 import '../../../core/l10n/ui_locale.dart';
 import '../../../shared/utils/floating_toast.dart';
 import '../../../shared/widgets/hk_frosted_card_surface.dart';
 import '../../../shared/widgets/hk_icon.dart';
 import '../../customer/data/customer_model.dart';
 import '../../customer/data/customer_repository.dart';
+import '../data/coupon_campaign_input.dart';
 import '../data/coupon_model.dart';
+import 'coupon_form_validation.dart';
 import 'coupon_controller.dart';
 import 'widgets/customer_picker_sheet.dart';
 import 'widgets/date_picker_card.dart';
@@ -128,12 +130,15 @@ class CouponEditorScreen extends HookConsumerWidget {
       };
     }, [nameCtrl, discountCtrl, minPurchaseCtrl, maxDiscountCtrl]);
 
-    String fmtDate(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
     bool isFormComplete() {
       if (nameCtrl.text.trim().isEmpty) return false;
       if (discountCtrl.text.trim().isEmpty) return false;
+      if (!hasValidCouponMaxDiscount(
+        isPercent: discountRule.value == '折數折抵',
+        maxDiscountAmount: maxDiscountCtrl.text,
+      )) {
+        return false;
+      }
       if (!hasExpiry.value && !noExpiry.value) return false;
       return true;
     }
@@ -195,64 +200,48 @@ class CouponEditorScreen extends HookConsumerWidget {
       }
       saving.value = true;
       try {
-        final String type = discountRule.value == '折數折抵'
-            ? CouponType.percent.value
-            : CouponType.cash.value;
-        final String targetType;
+        final isPercent = discountRule.value == '折數折抵';
+        final pb.TargetType targetType;
         if (targetUserType.value == '消費過會員') {
-          targetType = '2';
+          targetType = pb.TargetType.TARGET_TYPE_MEMBER;
         } else if (targetUserType.value == '指定會員' ||
             targetUserType.value == 'TAG 標籤') {
-          targetType = '3';
+          targetType = pb.TargetType.TARGET_TYPE_DESIGNATED;
         } else {
-          targetType = '1';
+          targetType = pb.TargetType.TARGET_TYPE_ALL;
         }
         final now = DateTime.now();
-        final Map<String, dynamic> body = {
-          'title': title,
-          'type': type,
-          'targetType': targetType,
-          'startAt': fmtDate(now),
-        };
-
-        if (!noExpiry.value) {
-          body['endAt'] = fmtDate(validUntil.value);
-        } else {
-          body['endAt'] = fmtDate(DateTime(now.year + 1, now.month, now.day));
-        }
-
-        final min = minPurchaseCtrl.text.trim();
-        if (min.isNotEmpty) body['thresholdAmount'] = min;
-
+        final endTime = noExpiry.value
+            ? DateTime(now.year + 1, now.month, now.day)
+            : validUntil.value;
         final disc = discountCtrl.text.trim();
-        if (disc.isNotEmpty) {
-          if (type == CouponType.percent.value) {
-            body['discountPercent'] = disc;
-          } else {
-            body['discountAmount'] = disc;
-          }
-        }
-        if (type == CouponType.percent.value) {
-          final maxDisc = maxDiscountCtrl.text.trim();
-          if (maxDisc.isNotEmpty) body['maxDiscountAmount'] = maxDisc;
-        }
-
-        if (targetType == '3') {
-          if (targetUserType.value == 'TAG 標籤') {
-            body['buyerIds'] = tagCustomers.value
-                .map((c) => c.id)
-                .where((id) => id.isNotEmpty && id != '0')
-                .toList();
-          } else {
-            body['buyerIds'] = selectedUsers.value
-                .map((u) => u['accountId'] ?? u['id'] ?? '')
-                .where((id) => id.isNotEmpty)
-                .toList();
-          }
-        }
+        final designatedBuyerIds =
+            targetType == pb.TargetType.TARGET_TYPE_DESIGNATED
+            ? targetUserType.value == 'TAG 標籤'
+                  ? tagCustomers.value
+                        .map((customer) => customer.id)
+                        .where((id) => id.isNotEmpty && id != '0')
+                        .toList()
+                  : selectedUsers.value
+                        .map((user) => user['accountId'] ?? user['id'] ?? '')
+                        .where((id) => id.isNotEmpty)
+                        .toList()
+            : const <String>[];
 
         final notifier = ref.read(couponListControllerProvider.notifier);
-        await notifier.create(body);
+        await notifier.create(
+          buildCouponCampaignInput(
+            title: title,
+            isPercent: isPercent,
+            discountValue: disc,
+            thresholdAmount: minPurchaseCtrl.text,
+            maxDiscountAmount: maxDiscountCtrl.text,
+            targetType: targetType,
+            startTime: now,
+            endTime: endTime,
+            designatedBuyerIds: designatedBuyerIds,
+          ),
+        );
         if (!context.mounted) return;
         await showDialog<void>(
           context: context,
@@ -263,8 +252,10 @@ class CouponEditorScreen extends HookConsumerWidget {
         context.pop('created');
       } catch (e) {
         if (!context.mounted) return;
-        final msg = e is AppException ? e.message : e.toString();
-        FloatingToast.error(context, msg);
+        FloatingToast.error(
+          context,
+          errorText(e, defaults: ref.read(defaultErrorTextProvider)),
+        );
       } finally {
         saving.value = false;
       }
@@ -355,6 +346,9 @@ class CouponEditorScreen extends HookConsumerWidget {
                               onDiscountRuleChanged: (v) =>
                                   discountRule.value = v,
                               maxDiscountAmountCtrl: maxDiscountCtrl,
+                              maxDiscountErrorText: couponMaxDiscountError(
+                                maxDiscountCtrl.text,
+                              ),
                             ),
                             const SizedBox(height: HkSpace.lg),
 

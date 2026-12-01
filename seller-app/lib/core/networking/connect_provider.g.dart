@@ -515,6 +515,53 @@ final class CrmClientProvider
 
 String _$crmClientHash() => r'81d3f74653cbf6a070ea5058dfcf215231442778';
 
+@ProviderFor(couponClient)
+final couponClientProvider = CouponClientProvider._();
+
+final class CouponClientProvider
+    extends
+        $FunctionalProvider<
+          CouponAppServiceClient,
+          CouponAppServiceClient,
+          CouponAppServiceClient
+        >
+    with $Provider<CouponAppServiceClient> {
+  CouponClientProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'couponClientProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$couponClientHash();
+
+  @$internal
+  @override
+  $ProviderElement<CouponAppServiceClient> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  CouponAppServiceClient create(Ref ref) {
+    return couponClient(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(CouponAppServiceClient value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<CouponAppServiceClient>(value),
+    );
+  }
+}
+
+String _$couponClientHash() => r'b56d5c609555d46051d7b51a9116d40d90a6fa57';
+
 /// 店家的評價（ReviewAppService：自己店的評價列表與回覆），登入後呼叫。
 
 @ProviderFor(reviewAppClient)
