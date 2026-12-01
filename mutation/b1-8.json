@@ -112,8 +112,8 @@
    "id": "admin-buyer-snapshot-exposes-avatar-asset-id",
    "stack": "go",
    "file": "backend/internal/httpapi/moderation/admin.go",
-   "old": "AvatarAssetId: avatar",
-   "new": "AvatarAssetId: \"\"",
+   "old": "avatar = x.Content.Avatar.SecureAssetID.String()",
+   "new": "avatar = \"\"",
    "test": "internal/httpapi/moderation ^TestGetCaseReadsTheReferencedOwnerSnapshot$",
    "why": "管理員案件詳情必須讀取 owner snapshot 的 secure avatar asset ID。"
   },
