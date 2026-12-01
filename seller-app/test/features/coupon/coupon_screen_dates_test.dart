@@ -67,7 +67,9 @@ void main() {
     },
   );
 
-  testWidgets('CouponEditorScreen validates percent and ends day in Taipei', (tester) async {
+  testWidgets('CouponEditorScreen validates percent and ends day in Taipei', (
+    tester,
+  ) async {
     pb.CampaignInput? submitted;
     final fixedNow = DateTime(2026, 12, 1, 12);
     final selectedDay = fixedNow.add(const Duration(days: 7));
