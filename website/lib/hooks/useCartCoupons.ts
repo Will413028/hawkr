@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
@@ -8,6 +9,7 @@ import {
 	type CartAvailableCoupon,
 	fetchAvailableCoupons,
 } from "@/lib/coupons/repo";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -36,15 +38,6 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-/**
- * Cart-context coupon listing. Calls `/app/coupons/available?store_id+order_amount`
- * so the backend can return the discount it would apply for *this* basket
- * (`estimatedDiscount`), instead of a raw template list.
- *
- * Debounced (300ms) on input changes so we don't hammer the endpoint while
- * the buyer is fiddling with quantities. Disabled when no seller selected
- * (cart spans multiple sellers or empty) — caller should hide the picker.
- */
 export function useCartCoupons({
 	storeId,
 	orderAmount,
@@ -54,6 +47,7 @@ export function useCartCoupons({
 }): UseCartCouponsResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
 
 	const enabled = Boolean(storeId) && orderAmount > 0;
 
@@ -86,7 +80,7 @@ export function useCartCoupons({
 	return {
 		coupons,
 		loading: accountQueryPending(status, query.isLoading),
-		error: query.error instanceof Error ? query.error.message : null,
+		error: query.error ? errorText(query.error, defaults) : null,
 		refresh: async () => {
 			await query.refetch();
 		},

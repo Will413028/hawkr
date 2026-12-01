@@ -87,6 +87,12 @@ function crmMethod(method: string): RegExp {
 	);
 }
 
+function couponMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponAppService/${method}(?:\\?|$)`,
+	);
+}
+
 const SELLER_STORE: MockStore = {
 	id: SELLER_ID,
 	storeName: "路由測試商店",
@@ -608,32 +614,34 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/coupons/${COUPON_ID}/edit`,
 		pathname: `/seller-center/coupons/${COUPON_ID}/edit`,
-		mocks: [
-			{
-				path: `/app/coupon_templates/${COUPON_ID}`,
-				data: {
-					template: {
-						id: COUPON_ID,
-						templateId: COUPON_ID,
-						title: "路由測試優惠券",
-						type: "1",
-						discountAmount: 50,
-						thresholdAmount: 500,
-						targetType: "1",
+		mocks: [],
+		async setup(page) {
+			await page.route(couponMethod("GetCampaign"), (route) =>
+				fulfillConnect(route, {
+					campaign: {
+						campaign: {
+							id: COUPON_ID,
+							title: "路由測試優惠券",
+							cash: { amount: "50" },
+							thresholdAmount: "500",
+							targetType: "TARGET_TYPE_ALL",
+							startTime: "2026-01-01T00:00:00Z",
+							endTime: "2027-01-01T00:00:00Z",
+						},
+						status: "CAMPAIGN_STATUS_ACTIVE",
 						totalIssueLimit: 100,
 						issuedCount: 0,
-						startAt: "2026-01-01T00:00:00Z",
-						endAt: "2027-01-01T00:00:00Z",
+						expired: false,
 					},
-				},
-			},
-		],
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/app/coupon_templates/${COUPON_ID}`,
-			},
-		],
+					designatedBuyers: [],
+					availableCount: 0,
+					lockedCount: 0,
+					redeemedCount: 0,
+					voidedCount: 0,
+				}),
+			);
+		},
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "檢視優惠券");
 			const nameInput = page.getByLabel("優惠券名稱");

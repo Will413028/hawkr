@@ -2,8 +2,10 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { messagesFor } from "@/lib/intl/config";
 
 vi.hoisted(() => {
 	const memory = new Map<string, string>();
@@ -45,11 +47,15 @@ afterEach(cleanup);
 
 function renderCart() {
 	render(
-		React.createElement(
-			QueryClientProvider,
-			{ client: new QueryClient() },
-			React.createElement(CartClient),
-		),
+		React.createElement(NextIntlClientProvider, {
+			locale: "zh-TW",
+			messages: messagesFor("zh-TW"),
+			children: React.createElement(
+				QueryClientProvider,
+				{ client: new QueryClient() },
+				React.createElement(CartClient),
+			),
+		}),
 	);
 }
 
