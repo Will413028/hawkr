@@ -173,13 +173,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     _appliedCoupons.removeWhere((key, _) => !valid.contains(key));
   }
 
-  double _couponDeductionForItem(CartItem item) {
-    final coupon = _appliedCoupons[_cartItemKeyFor(item)];
-    if (coupon == null) return 0;
-    final baseAmount = (item.price * item.count).toDouble();
-    return resolveCouponEffect(coupon, baseAmount)?.deduction ?? 0;
-  }
-
   double get _productTotal {
     return _cartItems
         .where((i) => _checkedSkuIds.contains(i.skuId))
@@ -198,9 +191,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   }
 
   double get _couponDiscount {
-    return _cartItems
+    final coupon = _cartItems
         .where((item) => _checkedSkuIds.contains(item.skuId))
-        .fold(0.0, (sum, item) => sum + _couponDeductionForItem(item));
+        .map((item) => _appliedCoupons[_cartItemKeyFor(item)])
+        .whereType<Voucher>()
+        .firstOrNull;
+    return coupon == null
+        ? 0
+        : resolveCouponEffect(coupon, _productTotal)?.deduction ?? 0;
   }
 
   double get _grandTotal =>

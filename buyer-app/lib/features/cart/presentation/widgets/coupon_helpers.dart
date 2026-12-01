@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 import 'package:hawkr_api/taipei_time.dart';
 import 'package:hawkr_ui_text/hawkr_ui_text.dart';
@@ -18,12 +16,14 @@ String couponDiscountText(Voucher coupon) {
   }
   if (campaign.hasPercent()) {
     final percent = campaign.percent;
+    final rate = percent.percent > 0
+        ? '${_foldLabel(10 - percent.percent / 10)}折'
+        : '';
     if (percent.maxAmount > 0) {
-      return '最高折抵 NT\$${percent.maxAmount}';
+      final cap = '最高折抵 NT\$${percent.maxAmount}';
+      return rate.isEmpty ? cap : '$cap（$rate）';
     }
-    if (percent.percent > 0) {
-      return '${_foldLabel(10 - percent.percent / 10)}折';
-    }
+    if (rate.isNotEmpty) return rate;
   }
   return '優惠內容';
 }
@@ -73,17 +73,9 @@ class CouponEffect {
 
 CouponEffect? resolveCouponEffect(Voucher coupon, double baseAmount) {
   if (baseAmount <= 0) return null;
-  final campaign = coupon.campaign;
   final discountText = couponDiscountText(coupon);
-  final deduction = campaign.hasCash()
-      ? math.min(campaign.cash.amount.toDouble(), baseAmount)
-      : campaign.hasPercent()
-      ? math.min(
-          baseAmount * campaign.percent.percent / 100,
-          campaign.percent.maxAmount > 0
-              ? campaign.percent.maxAmount.toDouble()
-              : baseAmount,
-        )
+  final deduction = coupon.hasEstimatedDiscount()
+      ? coupon.estimatedDiscount.toDouble()
       : 0.0;
   if (deduction <= 0) return null;
   return CouponEffect(

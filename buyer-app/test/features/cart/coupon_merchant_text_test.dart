@@ -1,3 +1,4 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:hawkr_api/gen/hawkr/common/v1alpha1/store_card.pb.dart';
 import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/coupon_helpers.dart';
@@ -34,5 +35,29 @@ void main() {
       couponMerchantText(Voucher(campaign: Campaign()), UiLocale.zhTW),
       isEmpty,
     );
+  });
+
+  test('percent coupon text includes its rate when a maximum is set', () {
+    final coupon = Voucher(
+      campaign: Campaign(
+        percent: PercentDiscount(percent: 20, maxAmount: Int64(80)),
+      ),
+    );
+
+    expect(couponDiscountText(coupon), '最高折抵 NT\$80（8折）');
+  });
+
+  test('coupon effect uses the checkout estimated discount', () {
+    final coupon = Voucher(
+      campaign: Campaign(
+        percent: PercentDiscount(percent: 20, maxAmount: Int64(100)),
+      ),
+      estimatedDiscount: Int64(37),
+    );
+
+    final effect = resolveCouponEffect(coupon, 300);
+
+    expect(effect?.deduction, 37);
+    expect(effect?.display, '-NT\$37');
   });
 }
