@@ -241,6 +241,8 @@ var ReasonCouponQuotaExceeded = newReason("COUPON_QUOTA_EXCEEDED")
 
 var ReasonCouponStoreNotFound = newReason("COUPON_STORE_NOT_FOUND")
 
+var ReasonCouponStoreNotPublic = newReason("COUPON_STORE_NOT_PUBLIC")
+
 // ReasonRestockSKUInStock 表示規格（SKU）目前有貨，不接受補貨訂閱；搭配 FailedPrecondition。
 var ReasonRestockSKUInStock = newReason("RESTOCK_SKU_IN_STOCK")
 

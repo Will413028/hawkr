@@ -156,6 +156,9 @@
     "reason.store_not_found": {
       "message": "Store not found"
     },
+    "reason.store_not_public": {
+      "message": "This store is not public yet, so a coupon cannot be created"
+    },
     "reason.store_suspended": {
       "message": "Coupons from this store are unavailable right now"
     },

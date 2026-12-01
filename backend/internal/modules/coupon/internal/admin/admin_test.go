@@ -131,3 +131,13 @@ func TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting(t *testing.T)
 		t.Fatalf("店家查詢：%v", d.asked)
 	}
 }
+
+func TestRequireOpenStoreRejectsNeverPublicStore(t *testing.T) {
+	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true}}}
+	s := newService(&fakeBuyers{}, d)
+
+	err := s.requireOpenStore(context.Background(), 11)
+	if got := model.ReasonOf(err); got != model.Reason("COUPON_STORE_NOT_PUBLIC") {
+		t.Fatalf("從未公開的店家錯誤原因=%q，預期 COUPON_STORE_NOT_PUBLIC；err=%v", got, err)
+	}
+}

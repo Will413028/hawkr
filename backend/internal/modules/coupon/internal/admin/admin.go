@@ -33,8 +33,9 @@ type Buyers interface {
 
 // StoreState 是店家在建立限店活動時需要的狀態；停權不在這裡（停權只在領券與鎖券時看）。
 type StoreState struct {
-	Exists bool
-	Closed bool
+	Exists        bool
+	Closed        bool
+	HasPublicCard bool
 }
 
 // StoreDirectory 是店家的來源：限店的平台活動的店家必須存在而且沒有關閉。店家不存在回 Exists=false；讀取失敗回錯誤。
@@ -111,7 +112,7 @@ func (s *Service) requireOpenStore(ctx context.Context, storeID int64) error {
 	if st.Closed {
 		return model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
 	}
-	return nil
+	return model.RequirePublicCard(ctx, st.HasPublicCard)
 }
 
 // CreateCampaign 以 actor 為發行者建立平台活動（DRAFT）；in.Issuer 被覆蓋。

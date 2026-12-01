@@ -160,6 +160,7 @@ const (
 	ReasonNotApplicableToStore      Reason = "COUPON_NOT_APPLICABLE_TO_STORE"
 	ReasonBelowThreshold            Reason = "COUPON_BELOW_THRESHOLD"
 	ReasonQuotaExceeded             Reason = "COUPON_QUOTA_EXCEEDED"
+	ReasonStoreNotPublic            Reason = "COUPON_STORE_NOT_PUBLIC"
 	ReasonNotDesignated             Reason = "COUPON_NOT_DESIGNATED"
 	ReasonInvalidStatus             Reason = "COUPON_INVALID_STATUS"
 	ReasonNoVoucherForOrder         Reason = "COUPON_NO_VOUCHER_FOR_ORDER"
@@ -201,6 +202,7 @@ var reasonText = map[Reason]func(uitext.Locale) uitext.Message{
 	ReasonNotApplicableToStore:      text.ReasonNotApplicableToStore,
 	ReasonBelowThreshold:            text.ReasonBelowThreshold,
 	ReasonQuotaExceeded:             text.ReasonQuotaExceeded,
+	ReasonStoreNotPublic:            text.ReasonStoreNotPublic,
 	ReasonNotDesignated:             text.ReasonNotDesignated,
 	ReasonInvalidStatus:             text.ReasonInvalidStatus,
 	ReasonNoVoucherForOrder:         text.ReasonNoVoucherForOrder,
@@ -234,6 +236,13 @@ func RequireStoreExists(ctx context.Context, exists func(context.Context, int64)
 // Precondition 回傳 FailedPrecondition 分類、帶業務原因與該原因的句子的錯誤。
 func Precondition(ctx context.Context, r Reason) error {
 	return WithReason(apperr.FailedPrecondition("%s", message(ctx, r)), r)
+}
+
+func RequirePublicCard(ctx context.Context, hasPublicCard bool) error {
+	if hasPublicCard {
+		return nil
+	}
+	return Precondition(ctx, ReasonStoreNotPublic)
 }
 
 // InvalidKey 是欄位錯誤的使用者面句子（模組的 internal/text）。

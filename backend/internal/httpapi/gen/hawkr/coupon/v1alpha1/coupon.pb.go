@@ -430,10 +430,8 @@ type Campaign struct {
 	// 訂單金額的門檻；0 是沒有門檻。
 	ThresholdAmount int64      `protobuf:"varint,5,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
 	TargetType      TargetType `protobuf:"varint,6,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
-	// 適用的店家；不設是全平台。這家店不顯示（沒公開過）時也不設，client 不區分兩者，以 store_id 判斷適用範圍。
+	// 適用的店家；限店活動必設，全平台活動不設。
 	Store *v1alpha1.StoreCard `protobuf:"bytes,7,opt,name=store,proto3,oneof" json:"store,omitempty"`
-	// 適用的店家 ID；不設是全平台。
-	StoreId *string `protobuf:"bytes,8,opt,name=store_id,json=storeId,proto3,oneof" json:"store_id,omitempty"`
 	// 生效時間窗。
 	StartTime     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
@@ -529,13 +527,6 @@ func (x *Campaign) GetStore() *v1alpha1.StoreCard {
 		return x.Store
 	}
 	return nil
-}
-
-func (x *Campaign) GetStoreId() string {
-	if x != nil && x.StoreId != nil {
-		return *x.StoreId
-	}
-	return ""
 }
 
 func (x *Campaign) GetStartTime() *timestamppb.Timestamp {
@@ -1791,7 +1782,7 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x0fPercentDiscount\x12\x1d\n" +
 	"\apercent\x18\x01 \x01(\x05B\x03\xe0A\x02R\apercent\x12\"\n" +
 	"\n" +
-	"max_amount\x18\x02 \x01(\x03B\x03\xe0A\x02R\tmaxAmount\"\xc2\x04\n" +
+	"max_amount\x18\x02 \x01(\x03B\x03\xe0A\x02R\tmaxAmount\"\xa0\x04\n" +
 	"\bCampaign\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x19\n" +
 	"\x05title\x18\x02 \x01(\tB\x03\xe0A\x03R\x05title\x12>\n" +
@@ -1800,16 +1791,14 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x10threshold_amount\x18\x05 \x01(\x03B\x03\xe0A\x03R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x06 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x03R\n" +
 	"targetType\x12@\n" +
-	"\x05store\x18\a \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03H\x01R\x05store\x88\x01\x01\x12#\n" +
-	"\bstore_id\x18\b \x01(\tB\x03\xe0A\x03H\x02R\astoreId\x88\x01\x01\x12>\n" +
+	"\x05store\x18\a \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03H\x01R\x05store\x88\x01\x01\x12>\n" +
 	"\n" +
 	"start_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tstartTime\x12:\n" +
 	"\bend_time\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\aendTimeB\n" +
 	"\n" +
 	"\bdiscountB\b\n" +
-	"\x06_storeB\v\n" +
-	"\t_store_id\"\x97\x03\n" +
+	"\x06_storeJ\x04\b\b\x10\tR\bstore_id\"\x97\x03\n" +
 	"\aVoucher\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12@\n" +
 	"\bcampaign\x18\x02 \x01(\v2\x1f.hawkr.coupon.v1alpha1.CampaignB\x03\xe0A\x03R\bcampaign\x12A\n" +

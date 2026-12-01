@@ -170,7 +170,6 @@ class Campaign extends $pb.GeneratedMessage {
     $fixnum.Int64? thresholdAmount,
     TargetType? targetType,
     $0.StoreCard? store,
-    $core.String? storeId,
     $1.Timestamp? startTime,
     $1.Timestamp? endTime,
   }) {
@@ -182,7 +181,6 @@ class Campaign extends $pb.GeneratedMessage {
     if (thresholdAmount != null) result.thresholdAmount = thresholdAmount;
     if (targetType != null) result.targetType = targetType;
     if (store != null) result.store = store;
-    if (storeId != null) result.storeId = storeId;
     if (startTime != null) result.startTime = startTime;
     if (endTime != null) result.endTime = endTime;
     return result;
@@ -220,7 +218,6 @@ class Campaign extends $pb.GeneratedMessage {
         enumValues: TargetType.values)
     ..aOM<$0.StoreCard>(7, _omitFieldNames ? '' : 'store',
         subBuilder: $0.StoreCard.$_createMessage)
-    ..aOS(8, _omitFieldNames ? '' : 'storeId')
     ..aOM<$1.Timestamp>(9, _omitFieldNames ? '' : 'startTime',
         subBuilder: $1.Timestamp.$_createMessage)
     ..aOM<$1.Timestamp>(10, _omitFieldNames ? '' : 'endTime',
@@ -314,7 +311,7 @@ class Campaign extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearTargetType() => $_clearField(6);
 
-  /// 適用的店家；不設是全平台。這家店不顯示（沒公開過）時也不設，client 不區分兩者，以 store_id 判斷適用範圍。
+  /// 適用的店家；限店活動必設，全平台活動不設。
   @$pb.TagNumber(7)
   $0.StoreCard get store => $_getN(6);
   @$pb.TagNumber(7)
@@ -326,38 +323,28 @@ class Campaign extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   $0.StoreCard ensureStore() => $_ensure(6);
 
-  /// 適用的店家 ID；不設是全平台。
-  @$pb.TagNumber(8)
-  $core.String get storeId => $_getSZ(7);
-  @$pb.TagNumber(8)
-  set storeId($core.String value) => $_setString(7, value);
-  @$pb.TagNumber(8)
-  $core.bool hasStoreId() => $_has(7);
-  @$pb.TagNumber(8)
-  void clearStoreId() => $_clearField(8);
-
   /// 生效時間窗。
   @$pb.TagNumber(9)
-  $1.Timestamp get startTime => $_getN(8);
+  $1.Timestamp get startTime => $_getN(7);
   @$pb.TagNumber(9)
   set startTime($1.Timestamp value) => $_setField(9, value);
   @$pb.TagNumber(9)
-  $core.bool hasStartTime() => $_has(8);
+  $core.bool hasStartTime() => $_has(7);
   @$pb.TagNumber(9)
   void clearStartTime() => $_clearField(9);
   @$pb.TagNumber(9)
-  $1.Timestamp ensureStartTime() => $_ensure(8);
+  $1.Timestamp ensureStartTime() => $_ensure(7);
 
   @$pb.TagNumber(10)
-  $1.Timestamp get endTime => $_getN(9);
+  $1.Timestamp get endTime => $_getN(8);
   @$pb.TagNumber(10)
   set endTime($1.Timestamp value) => $_setField(10, value);
   @$pb.TagNumber(10)
-  $core.bool hasEndTime() => $_has(9);
+  $core.bool hasEndTime() => $_has(8);
   @$pb.TagNumber(10)
   void clearEndTime() => $_clearField(10);
   @$pb.TagNumber(10)
-  $1.Timestamp ensureEndTime() => $_ensure(9);
+  $1.Timestamp ensureEndTime() => $_ensure(8);
 }
 
 /// Voucher 是買家持有的一張券。

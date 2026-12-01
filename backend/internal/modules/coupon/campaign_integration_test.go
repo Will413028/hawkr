@@ -209,6 +209,25 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 	wantReason(t, f.m.PublishCampaign(context.Background(), coupon.Campaign{}.ID), coupon.ReasonCampaignNotFound)
 }
 
+func TestCreateCampaignRequiresPublicCard(t *testing.T) {
+	f := setup(t)
+	f.dir.notPublic[storeA] = true
+	in := coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
+	}
+	_, err := f.m.CreateCampaign(context.Background(), in)
+	wantReason(t, err, coupon.ReasonStoreNotPublic)
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE issuer_store_id = $1", storeA); n != 0 {
+		t.Fatalf("拒絕的活動仍寫入資料庫：%d", n)
+	}
+	f.dir.notPublic[storeA] = false
+	c, err := f.m.CreateCampaign(context.Background(), in)
+	if err != nil || c.StoreID == nil || *c.StoreID != storeA {
+		t.Fatalf("有公開名片的店家建立活動：campaign=%+v err=%v", c, err)
+	}
+}
+
 // BD15：賣家的活動數配額在鎖住配額列之後檢查：配額 2，同時建 6 個，恰好 2 個成功；admin 調高配額後可以再建。
 // 結束的活動不占配額；補償券不算。
 func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {

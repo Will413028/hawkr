@@ -1,6 +1,7 @@
 package coupon
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -178,7 +179,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{}}
+	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}}
 	r.app, err = NewApp(r.module, r.buyers, r.custs, r.stores, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -278,12 +279,12 @@ func TestCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 
 func TestSellerCampaignWireKeepsNoLimitUnset(t *testing.T) {
 	c := campaign()
-	if got := toSellerCampaign(c, false); got.TotalIssueLimit != nil {
+	if got := toSellerCampaign(c, false, nil); got.TotalIssueLimit != nil {
 		t.Fatalf("無上限的活動 total_issue_limit 應不設，得到 %d", got.GetTotalIssueLimit())
 	}
 	limit := int32(1)
 	c.TotalLimit = &limit
-	if got := toSellerCampaign(c, false); got.TotalIssueLimit == nil || got.GetTotalIssueLimit() != 1 {
+	if got := toSellerCampaign(c, false, nil); got.TotalIssueLimit == nil || got.GetTotalIssueLimit() != 1 {
 		t.Fatalf("上限 1 的活動 total_issue_limit = %v", got.TotalIssueLimit)
 	}
 }
@@ -498,6 +499,53 @@ func TestListMyVouchersValidatesStatusesAndCheckout(t *testing.T) {
 	}
 	if v := res.Msg.GetVouchers()[0]; v.EstimatedDiscount == nil || v.GetEstimatedDiscount() != 50 || v.GetStatus() != pb.VoucherStatus_VOUCHER_STATUS_AVAILABLE {
 		t.Fatalf("voucher = %v", v)
+	}
+}
+
+func TestBuyerListsOmitStoreScopedCampaignsWithoutPublicCards(t *testing.T) {
+	var logs bytes.Buffer
+	r := newRig(t)
+	r.stores.cards = nil
+	r.app.log = slog.New(slog.NewTextHandler(&logs, nil))
+	storeScoped := campaign()
+	platformWide := campaign()
+	platformWide.ID = uuid.UUID{9}
+	platformWide.StoreID = nil
+	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{storeScoped, platformWide}}
+	claimable, err := r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := claimable.Msg.GetCampaigns(); len(got) != 1 || got[0].GetId() != platformWide.ID.String() {
+		t.Fatalf("可領活動 = %v，預期只回傳全平台活動", got)
+	}
+	if !strings.Contains(logs.String(), storeScoped.ID.String()) {
+		t.Fatalf("缺少店卡時沒有記錄活動 ID：%q", logs.String())
+	}
+
+	logs.Reset()
+	platformVoucherID := uuid.UUID{10}
+	r.module.vouchers = coupon.VoucherPage{Vouchers: []coupon.VoucherView{
+		{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: storeScoped},
+		{Voucher: coupon.Voucher{ID: platformVoucherID, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: platformWide},
+	}}
+	vouchers, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := vouchers.Msg.GetVouchers(); len(got) != 1 || got[0].GetId() != platformVoucherID.String() {
+		t.Fatalf("買家券 = %v，預期只回傳全平台活動的券", got)
+	}
+	if !strings.Contains(logs.String(), storeScoped.ID.String()) {
+		t.Fatalf("缺少店卡時沒有記錄活動 ID：%q", logs.String())
+	}
+}
+
+func TestToCampaignStoreScopedAlwaysSetsStore(t *testing.T) {
+	c := campaign()
+	out := toCampaign(c, nil)
+	if out.GetStore() == nil || out.GetStore().GetId() != strconv.FormatInt(callerStoreID, 10) {
+		t.Fatalf("限店活動的 store = %v，預期有 ID %d", out.GetStore(), callerStoreID)
 	}
 }
 

@@ -88,6 +88,14 @@ func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.
 	return out, nil
 }
 
+func (h *App) campaignHasPublicCard(ctx context.Context, c coupon.Campaign, cards map[int64]*commonpb.StoreCard) bool {
+	if c.StoreID == nil || cards[*c.StoreID] != nil {
+		return true
+	}
+	h.log.WarnContext(ctx, "coupon campaign store card is unavailable", "campaign_id", c.ID.String(), "store_id", *c.StoreID)
+	return false
+}
+
 func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuyer, error) {
 	displays := make(map[int64]buyer.Display, len(ids))
 	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
@@ -127,11 +135,24 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 		out.Discount = &pb.Campaign_Percent{Percent: &pb.PercentDiscount{Percent: c.DiscountPercent, MaxAmount: c.MaxDiscountAmount}}
 	}
 	if c.StoreID != nil {
-		id := rpc.FormatID(*c.StoreID)
-		out.StoreId = &id
-		out.Store = cards[*c.StoreID]
+		card := cards[*c.StoreID]
+		if card == nil {
+			card = &commonpb.StoreCard{Id: rpc.FormatID(*c.StoreID)}
+		}
+		out.Store = card
 	}
 	return out
+}
+
+func (h *App) ownedStoreCard(ctx context.Context, st seller.Store) (*commonpb.StoreCard, error) {
+	cards, err := h.storeCards(ctx, []int64{st.StoreID})
+	if err != nil {
+		return nil, err
+	}
+	if card := cards[st.StoreID]; card != nil {
+		return card, nil
+	}
+	return &commonpb.StoreCard{Id: rpc.FormatID(st.StoreID)}, nil
 }
 
 func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {
@@ -147,9 +168,13 @@ func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checko
 	return out
 }
 
-func toSellerCampaign(c coupon.Campaign, expired bool) *pb.SellerCampaign {
+func toSellerCampaign(c coupon.Campaign, expired bool, storeCard *commonpb.StoreCard) *pb.SellerCampaign {
+	cards := map[int64]*commonpb.StoreCard{}
+	if c.StoreID != nil && storeCard != nil {
+		cards[*c.StoreID] = storeCard
+	}
 	out := &pb.SellerCampaign{
-		Campaign: toCampaign(c, nil), Status: rpc.EnumToProto[pb.CampaignStatus](c.Status),
+		Campaign: toCampaign(c, cards), Status: rpc.EnumToProto[pb.CampaignStatus](c.Status),
 		Expired: expired, IssuedCount: c.IssuedCount, CreateTime: timestamppb.New(c.CreatedAt),
 	}
 	if c.TotalLimit != nil {

@@ -166,7 +166,7 @@ func (d *connectDriver) campaignInput(in TemplateInput) *pb.CampaignInput {
 func (d *connectDriver) templateOf(ctx context.Context, c *pb.Campaign) Template {
 	t := Template{
 		ID: c.GetId(), Title: c.GetTitle(), Target: targetFromProto(c.GetTargetType()), Status: StatusActive, Threshold: c.GetThresholdAmount(),
-		StoreID: c.GetStoreId(),
+		StoreID: c.GetStore().GetId(),
 	}
 	if cash := c.GetCash(); cash != nil {
 		t.Type, t.DiscountAmount = TypeCash, cash.GetAmount()
@@ -209,7 +209,7 @@ func (d *connectDriver) counts(ctx context.Context, id string) (issued, limit in
 
 func (d *connectDriver) sellerTemplate(ctx context.Context, c *pb.SellerCampaign) Template {
 	t := d.templateOf(ctx, c.GetCampaign())
-	t.Status, t.Issuer, t.IssuerStoreID = statusFromProto(c.GetStatus()), IssuerSeller, c.GetCampaign().GetStoreId()
+	t.Status, t.Issuer, t.IssuerStoreID = statusFromProto(c.GetStatus()), IssuerSeller, c.GetCampaign().GetStore().GetId()
 	t.IssuedCount, t.TotalIssueLimit = int(c.GetIssuedCount()), -1
 	if c.TotalIssueLimit != nil {
 		t.TotalIssueLimit = int(c.GetTotalIssueLimit())

@@ -52,11 +52,12 @@ func (s *Service) requireBuyer(ctx context.Context, buyerID int64) error {
 
 // Deps 是券寫入路徑的依賴。
 type Deps struct {
-	DB      *db.DB
-	Qualify *qualify.Service
-	Buyers  Buyers
-	NewID   func() uuid.UUID
-	Now     func() time.Time
+	DB                *db.DB
+	Qualify           *qualify.Service
+	Buyers            Buyers
+	RequirePublicCard func(context.Context, int64) error
+	NewID             func() uuid.UUID
+	Now               func() time.Time
 }
 
 // Service 是券寫入路徑的 use case。
@@ -109,6 +110,14 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 			return err
 		}
 		c := rows.Campaign(crow)
+		if c.StoreID != nil {
+			if s.d.RequirePublicCard == nil {
+				return errors.New("coupon/voucher：缺少公開店家名片檢查")
+			}
+			if err := s.d.RequirePublicCard(ctx, *c.StoreID); err != nil {
+				return err
+			}
+		}
 		held, err := q.GetVoucherByCampaignBuyer(ctx, store.GetVoucherByCampaignBuyerParams{CampaignID: campaignID, BuyerID: buyerID})
 		if err == nil {
 			if model.VoucherStatus(held.Status) == model.VoucherVoided {
@@ -210,6 +219,14 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 		}
 		if c.TargetType != model.TargetDesignated {
 			return model.Precondition(ctx, model.ReasonNotDesignated)
+		}
+		if c.StoreID != nil {
+			if s.d.RequirePublicCard == nil {
+				return errors.New("coupon/voucher：缺少公開店家名片檢查")
+			}
+			if err := s.d.RequirePublicCard(ctx, *c.StoreID); err != nil {
+				return err
+			}
 		}
 		now := s.d.Now()
 		if c.Status != model.StatusActive {

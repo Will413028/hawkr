@@ -364,7 +364,7 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 }
 
 func toAdminCampaign(c coupon.Campaign, expired bool) *adminpb.AdminCampaign {
-	out := &adminpb.AdminCampaign{Campaign: toSellerCampaign(c, expired)}
+	out := &adminpb.AdminCampaign{Campaign: toSellerCampaign(c, expired, nil)}
 	switch {
 	case c.IssuerAdminID != nil:
 		out.Issuer = &adminpb.AdminCampaign_IssuerAdminId{IssuerAdminId: rpc.FormatID(*c.IssuerAdminID)}

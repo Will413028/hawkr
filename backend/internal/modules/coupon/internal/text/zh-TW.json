@@ -208,6 +208,10 @@
       "message": "找不到這家店",
       "description": "店家配額查詢或設定時店家不存在（COUPON_STORE_NOT_FOUND）。"
     },
+    "reason.store_not_public": {
+      "message": "店家尚未公開，無法建立優惠券",
+      "description": "建立限店優惠券時，店家尚未有公開名片（COUPON_STORE_NOT_PUBLIC）。"
+    },
     "reason.store_suspended": {
       "message": "這家店目前無法使用優惠券",
       "description": "賣家發行的活動在發行店家停權期間不能領、不能鎖（COUPON_STORE_SUSPENDED）。"

@@ -446,6 +446,26 @@ func TestAdminCreateCampaignChecksTheStoreBeforeWriting(t *testing.T) {
 	f.adminDraft(func(in *coupon.CreateCampaignInput) { in.StoreID = storeA })
 }
 
+func TestAdminCreateDesignatedCampaignRejectsNeverPublicStore(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.dir.notPublic[storeA] = true
+	in := coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "指定店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetDesignated, StoreID: storeA, TargetBuyers: []int64{buyer1},
+	}
+	_, err := f.m.AdminCreateCampaign(ctx, actor("create"), in)
+	wantReason(t, err, coupon.ReasonStoreNotPublic)
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE store_id = $1", storeA); n != 0 {
+		t.Fatalf("拒絕的指定活動仍寫入資料庫：%d", n)
+	}
+	f.dir.notPublic[storeA] = false
+	c, err := f.m.AdminCreateCampaign(ctx, actor("create"), in)
+	if err != nil || c.StoreID == nil || *c.StoreID != storeA {
+		t.Fatalf("有公開名片的店家建立指定活動：campaign=%+v err=%v", c, err)
+	}
+}
+
 // 非 DESIGNATED 的活動帶名單：不查買家，維持「名單只給 DESIGNATED」的錯誤。
 func TestAdminCreateCampaignLooksUpBuyersOnlyForDesignated(t *testing.T) {
 	f := setup(t)

@@ -38,7 +38,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -101,14 +100,15 @@ func (s sellerStores) StoreSuspended(ctx context.Context, storeID int64) (bool, 
 
 // StoreState 與 internal/app 的 couponStores 同一個做法：店家不存在回 Exists=false。
 func (s sellerStores) StoreState(ctx context.Context, storeID int64) (coupon.StoreState, error) {
-	st, err := s.sellers.Store(ctx, storeID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return coupon.StoreState{}, nil
-	}
+	stores, err := s.sellers.StoresWithExposure(ctx, []int64{storeID})
 	if err != nil {
 		return coupon.StoreState{}, err
 	}
-	return coupon.StoreState{Exists: true, Closed: st.Status == seller.Closed}, nil
+	if len(stores) == 0 {
+		return coupon.StoreState{}, nil
+	}
+	st := stores[0]
+	return coupon.StoreState{Exists: true, Closed: st.Store.Status == seller.Closed, HasPublicCard: st.HasPublicCard}, nil
 }
 
 type buyerExists struct{ buyers *buyer.Module }

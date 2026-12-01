@@ -137,6 +137,7 @@ const (
 
 	ReasonCampaignNotFound          = model.ReasonCampaignNotFound
 	ReasonStoreNotFound             = model.ReasonStoreNotFound
+	ReasonStoreNotPublic            = model.ReasonStoreNotPublic
 	ReasonVoucherNotFound           = model.ReasonVoucherNotFound
 	ReasonCampaignNotActive         = model.ReasonCampaignNotActive
 	ReasonOutsideWindow             = model.ReasonOutsideWindow
@@ -168,6 +169,7 @@ type Module struct {
 	expiryReady bool
 	member      *membership.Service
 	purge       *purge.Service
+	directory   StoreDirectory
 }
 
 // New 建立模組。
@@ -177,11 +179,16 @@ func New(d Deps) *Module {
 	}
 	q := qualify.New(qualify.Deps{DB: d.DB, Stores: d.Stores})
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
-	vouch := voucher.New(voucher.Deps{DB: d.DB, Qualify: q, Buyers: d.Buyers, NewID: d.NewID, Now: d.Now})
+	vouch := voucher.New(voucher.Deps{
+		DB: d.DB, Qualify: q, Buyers: d.Buyers,
+		RequirePublicCard: func(ctx context.Context, storeID int64) error { return checkPublicCard(ctx, d.StoreDirectory, storeID) },
+		NewID:             d.NewID, Now: d.Now,
+	})
 	return &Module{
-		admin:    admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
-		campaign: camp,
-		voucher:  vouch,
+		admin:     admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
+		campaign:  camp,
+		voucher:   vouch,
+		directory: d.StoreDirectory,
 		read: read.New(read.Deps{DB: d.DB, Qualify: q, StoreExists: func(ctx context.Context, storeID int64) (bool, error) {
 			state, err := d.StoreDirectory.StoreState(ctx, storeID)
 			return state.Exists, err
@@ -195,7 +202,27 @@ func New(d Deps) *Module {
 
 // CreateCampaign 建立活動：賣家的直接 ACTIVE 並檢查配額，admin 的是 DRAFT。
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
+	if in.Issuer.StoreID > 0 {
+		if err := m.requirePublicCard(ctx, in.Issuer.StoreID); err != nil {
+			return Campaign{}, err
+		}
+	}
 	return m.campaign.Create(ctx, in)
+}
+
+func (m *Module) requirePublicCard(ctx context.Context, storeID int64) error {
+	return checkPublicCard(ctx, m.directory, storeID)
+}
+
+func checkPublicCard(ctx context.Context, directory StoreDirectory, storeID int64) error {
+	state, err := directory.StoreState(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if !state.Exists {
+		return model.NotFound(ctx, model.ReasonStoreNotFound)
+	}
+	return model.RequirePublicCard(ctx, state.HasPublicCard)
 }
 
 // PublishCampaign 把 DRAFT 的活動發布成 ACTIVE。
@@ -225,6 +252,11 @@ func (m *Module) Issue(ctx context.Context, in IssueInput) (IssueResult, error) 
 
 // IssueCompensation 建立補償券；(SourceType, SourceID) 冪等。
 func (m *Module) IssueCompensation(ctx context.Context, in CompensationInput) (CompensationResult, error) {
+	if in.StoreID > 0 {
+		if err := m.requirePublicCard(ctx, in.StoreID); err != nil {
+			return CompensationResult{}, err
+		}
+	}
 	return m.voucher.IssueCompensation(ctx, in)
 }
 

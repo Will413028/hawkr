@@ -475,6 +475,15 @@ func ReasonStoreNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這家店", Locale: uitext.ZhTW}
 }
 
+// ReasonStoreNotPublic 是模組句子 reason.store_not_public；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ReasonStoreNotPublic(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store is not public yet, so a coupon cannot be created", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家尚未公開，無法建立優惠券", Locale: uitext.ZhTW}
+}
+
 // ReasonStoreSuspended 是模組句子 reason.store_suspended；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonStoreSuspended(l uitext.Locale) uitext.Message {
 	switch l {

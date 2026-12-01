@@ -248,7 +248,7 @@ func (s *Server) GrantSellerCompensationCoupon(ctx context.Context, req *connect
 		Issuer: coupon.Issuer{StoreID: storeID},
 	})
 	if err != nil {
-		if apperr.KindOf(err) == apperr.KindInvalidInput {
+		if apperr.KindOf(err) == apperr.KindInvalidInput || coupon.ReasonOf(err) == coupon.ReasonStoreNotPublic {
 			return bad(userMessage(err))
 		}
 		return nil, connectError(err)

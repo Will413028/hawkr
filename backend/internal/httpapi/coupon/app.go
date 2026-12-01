@@ -122,6 +122,7 @@ var reasons = map[coupon.Reason]apperr.Reason{
 	coupon.ReasonIssueLimitReached: apperr.ReasonCouponIssueLimitReached,
 	coupon.ReasonQuotaExceeded:     apperr.ReasonCouponQuotaExceeded,
 	coupon.ReasonStoreNotFound:     apperr.ReasonCouponStoreNotFound,
+	coupon.ReasonStoreNotPublic:    apperr.ReasonCouponStoreNotPublic,
 }
 
 func (h *App) failure(err error, paths rpc.FieldPaths) error {
@@ -253,9 +254,12 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*pb.Voucher, len(page.Vouchers))
-	for i, v := range page.Vouchers {
-		out[i] = toVoucher(v, cards, in.Checkout != nil)
+	out := make([]*pb.Voucher, 0, len(page.Vouchers))
+	for _, v := range page.Vouchers {
+		if !h.campaignHasPublicCard(ctx, v.Campaign, cards) {
+			continue
+		}
+		out = append(out, toVoucher(v, cards, in.Checkout != nil))
 	}
 	return connect.NewResponse(&pb.ListMyVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
@@ -290,9 +294,12 @@ func (h *App) ListClaimableCampaigns(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*pb.Campaign, len(page.Campaigns))
-	for i, c := range page.Campaigns {
-		out[i] = toCampaign(c, cards)
+	out := make([]*pb.Campaign, 0, len(page.Campaigns))
+	for _, c := range page.Campaigns {
+		if !h.campaignHasPublicCard(ctx, c, cards) {
+			continue
+		}
+		out = append(out, toCampaign(c, cards))
 	}
 	return connect.NewResponse(&pb.ListClaimableCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
@@ -342,6 +349,10 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	if err != nil {
 		return nil, err
 	}
+	storeCard, err := h.ownedStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	if len(buyers) > 0 {
 		own, err := h.buyerID(ctx)
 		if err != nil {
@@ -368,7 +379,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	if err != nil {
 		return nil, h.failure(err, createPaths)
 	}
-	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false)}), nil
+	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false, storeCard)}), nil
 }
 
 func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCampaignsRequest]) (*connect.Response[pb.ListCampaignsResponse], error) {
@@ -391,6 +402,10 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	if err != nil {
 		return nil, err
 	}
+	storeCard, err := h.ownedStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	in.StoreID = st.StoreID
 	scope := rpc.FilterScope(procedure, rpc.FormatID(st.StoreID), statusKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
@@ -402,7 +417,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	}
 	out := make([]*pb.SellerCampaign, len(page.Campaigns))
 	for i, c := range page.Campaigns {
-		out[i] = toSellerCampaign(c.Campaign, c.Expired)
+		out[i] = toSellerCampaign(c.Campaign, c.Expired, storeCard)
 	}
 	return connect.NewResponse(&pb.ListCampaignsResponse{
 		Campaigns: out, NextPageToken: nextToken(scope, page.Next), MaxActiveCampaigns: page.MaxActive, ActiveCampaigns: page.CurrentActive,
@@ -419,6 +434,10 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 	if err != nil {
 		return nil, err
 	}
+	storeCard, err := h.ownedStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	d, err := h.module.GetSellerCampaign(ctx, st.StoreID, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -428,7 +447,7 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 		return nil, err
 	}
 	return connect.NewResponse(&pb.GetCampaignResponse{
-		Campaign: toSellerCampaign(d.Campaign, d.Expired), DesignatedBuyers: buyers,
+		Campaign: toSellerCampaign(d.Campaign, d.Expired, storeCard), DesignatedBuyers: buyers,
 		AvailableCount: d.Available, LockedCount: d.Locked, RedeemedCount: d.Redeemed, VoidedCount: d.Voided,
 	}), nil
 }
@@ -443,6 +462,10 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, err
 	}
+	storeCard, err := h.ownedStoreCard(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	res, err := h.module.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: id, StoreID: st.StoreID})
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -451,5 +474,5 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	return connect.NewResponse(&pb.EndCampaignResponse{Campaign: toSellerCampaign(d.Campaign, d.Expired), VoidedVouchers: int32(min(res.Voided, 1<<31-1))}), nil //nolint:gosec // 夾在 int32 範圍內
+	return connect.NewResponse(&pb.EndCampaignResponse{Campaign: toSellerCampaign(d.Campaign, d.Expired, storeCard), VoidedVouchers: int32(min(res.Voided, 1<<31-1))}), nil //nolint:gosec // 夾在 int32 範圍內
 }
