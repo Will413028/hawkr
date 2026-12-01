@@ -176,7 +176,7 @@ class AddCouponScreen extends HookConsumerWidget {
             maxDiscountAmount: maxDiscountCtrl.text,
             targetType: targetType,
             startTime: now,
-            endTime: selectedDate.value,
+            endTime: couponEndOfTaipeiDay(selectedDate.value),
             designatedBuyerIds: designatedBuyerIds,
           ),
         );
@@ -249,7 +249,8 @@ class AddCouponScreen extends HookConsumerWidget {
                       discountCtrl: discountCtrl,
                       thresholdCtrl: thresholdCtrl,
                       maxDiscountCtrl: maxDiscountCtrl,
-                      maxDiscountErrorText: couponMaxDiscountError(
+                      maxDiscountErrorText: couponMaxDiscountErrorText(
+                        context,
                         maxDiscountCtrl.text,
                       ),
                       discountType: discountType.value,
@@ -562,15 +563,14 @@ class _AddCouponFormCard extends StatelessWidget {
             height: inputHeight,
             child: TextField(
               controller: discountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9\.]')),
-              ],
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               style: TextStyle(color: textColor, fontSize: 14.sp),
               decoration: _inputDecor(
-                discountType == CouponType.percent.code ? '折' : 'NT\$',
+                discountType == CouponType.percent.code
+                    ? context.l10n.couponPercentDiscountExample
+                    : 'NT\$',
+                suffix: discountType == CouponType.percent.code ? '%' : null,
               ),
             ),
           ),
@@ -607,9 +607,10 @@ class _AddCouponFormCard extends StatelessWidget {
     );
   }
 
-  static InputDecoration _inputDecor(String hint) {
+  static InputDecoration _inputDecor(String hint, {String? suffix}) {
     return InputDecoration(
       hintText: hint,
+      suffixText: suffix,
       hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 14.sp),
       filled: true,
       fillColor: AppColors.bgCard,

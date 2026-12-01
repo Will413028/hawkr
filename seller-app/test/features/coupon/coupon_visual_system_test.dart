@@ -1,4 +1,5 @@
 import 'package:hawkr_seller/features/coupon/presentation/widgets/date_picker_card.dart';
+import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/form_card.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/preview_card.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/section_card.dart';
@@ -77,7 +78,7 @@ void main() {
                     nameCtrl: nameCtrl,
                     discountCtrl: discountCtrl,
                     minPurchaseCtrl: thresholdCtrl,
-                    discountRule: '現金折抵',
+                    discountRule: CouponType.cash,
                     noExpiry: false,
                     hasExpiry: true,
                     validUntil: DateTime(2026, 12, 31),
@@ -87,7 +88,7 @@ void main() {
                     nameCtrl: nameCtrl,
                     discountCtrl: discountCtrl,
                     minPurchaseCtrl: thresholdCtrl,
-                    discountRule: '現金折抵',
+                    discountRule: CouponType.cash,
                     onDiscountRuleChanged: (_) {},
                     maxDiscountAmountCtrl: maxDiscountCtrl,
                   ),
@@ -189,7 +190,7 @@ void main() {
                   nameCtrl: nameCtrl,
                   discountCtrl: discountCtrl,
                   minPurchaseCtrl: thresholdCtrl,
-                  discountRule: '折數折抵',
+                  discountRule: CouponType.percent,
                   noExpiry: false,
                   hasExpiry: true,
                   validUntil: DateTime(2026, 12, 31),
@@ -199,7 +200,7 @@ void main() {
                   nameCtrl: nameCtrl,
                   discountCtrl: discountCtrl,
                   minPurchaseCtrl: thresholdCtrl,
-                  discountRule: '折數折抵',
+                  discountRule: CouponType.percent,
                   onDiscountRuleChanged: (_) {},
                   maxDiscountAmountCtrl: maxDiscountCtrl,
                 ),

@@ -22,6 +22,9 @@ void main() {
       hasValidCouponMaxDiscount(isPercent: false, maxDiscountAmount: ''),
       isTrue,
     );
-    expect(couponMaxDiscountError('abc'), '最高折抵上限只能是數字');
+    expect(
+      couponMaxDiscountValidation('abc'),
+      CouponMaxDiscountValidation.wholeNumber,
+    );
   });
 }

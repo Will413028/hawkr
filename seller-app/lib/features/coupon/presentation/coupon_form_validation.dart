@@ -1,13 +1,29 @@
-String? couponMaxDiscountError(String raw) {
+import 'package:flutter/widgets.dart';
+import 'package:hawkr_seller/l10n/l10n.dart';
+
+enum CouponMaxDiscountValidation { required, wholeNumber, positive }
+
+CouponMaxDiscountValidation? couponMaxDiscountValidation(String raw) {
   final value = raw.trim();
-  if (value.isEmpty) return '請填寫最高折抵上限';
+  if (value.isEmpty) return CouponMaxDiscountValidation.required;
   final amount = int.tryParse(value);
-  if (amount == null) return '最高折抵上限只能是數字';
-  if (amount < 1) return '最高折抵上限至少為 1 元';
+  if (amount == null) return CouponMaxDiscountValidation.wholeNumber;
+  if (amount < 1) return CouponMaxDiscountValidation.positive;
   return null;
 }
 
 bool hasValidCouponMaxDiscount({
   required bool isPercent,
   required String maxDiscountAmount,
-}) => !isPercent || couponMaxDiscountError(maxDiscountAmount) == null;
+}) => !isPercent || couponMaxDiscountValidation(maxDiscountAmount) == null;
+
+String? couponMaxDiscountErrorText(BuildContext context, String raw) =>
+    switch (couponMaxDiscountValidation(raw)) {
+      CouponMaxDiscountValidation.required =>
+        context.l10n.couponMaxDiscountRequired,
+      CouponMaxDiscountValidation.wholeNumber =>
+        context.l10n.couponMaxDiscountWholeNumber,
+      CouponMaxDiscountValidation.positive =>
+        context.l10n.couponMaxDiscountPositive,
+      null => null,
+    };

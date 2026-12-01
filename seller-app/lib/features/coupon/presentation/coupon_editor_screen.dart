@@ -134,7 +134,7 @@ class CouponEditorScreen extends HookConsumerWidget {
       if (nameCtrl.text.trim().isEmpty) return false;
       if (discountCtrl.text.trim().isEmpty) return false;
       if (!hasValidCouponMaxDiscount(
-        isPercent: discountRule.value == '折數折抵',
+        isPercent: discountRule.value == CouponType.percent,
         maxDiscountAmount: maxDiscountCtrl.text,
       )) {
         return false;
@@ -200,7 +200,7 @@ class CouponEditorScreen extends HookConsumerWidget {
       }
       saving.value = true;
       try {
-        final isPercent = discountRule.value == '折數折抵';
+        final isPercent = discountRule.value == CouponType.percent;
         final pb.TargetType targetType;
         if (targetUserType.value == '消費過會員') {
           targetType = pb.TargetType.TARGET_TYPE_MEMBER;
@@ -238,7 +238,7 @@ class CouponEditorScreen extends HookConsumerWidget {
             maxDiscountAmount: maxDiscountCtrl.text,
             targetType: targetType,
             startTime: now,
-            endTime: endTime,
+            endTime: couponEndOfTaipeiDay(endTime),
             designatedBuyerIds: designatedBuyerIds,
           ),
         );
@@ -346,7 +346,8 @@ class CouponEditorScreen extends HookConsumerWidget {
                               onDiscountRuleChanged: (v) =>
                                   discountRule.value = v,
                               maxDiscountAmountCtrl: maxDiscountCtrl,
-                              maxDiscountErrorText: couponMaxDiscountError(
+                              maxDiscountErrorText: couponMaxDiscountErrorText(
+                                context,
                                 maxDiscountCtrl.text,
                               ),
                             ),
@@ -476,11 +477,11 @@ class CouponEditorScreen extends HookConsumerWidget {
     );
   }
 
-  static String _initialDiscountRule(Coupon? c) {
-    if (c == null) return '現金折抵';
+  static CouponType _initialDiscountRule(Coupon? c) {
+    if (c == null) return CouponType.cash;
     return CodeMetaDisplay.couponTypeMeta(c.type) == CouponType.percent
-        ? '折數折抵'
-        : '現金折抵';
+        ? CouponType.percent
+        : CouponType.cash;
   }
 
   static String _initialDiscountText(Coupon? c) {

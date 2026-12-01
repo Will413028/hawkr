@@ -236,6 +236,30 @@ abstract class AppLocalizations {
   /// **'從客戶名單挑選這次發放的會員'**
   String get couponPickFromCustomersHint;
 
+  /// Validation message when a percent coupon has no maximum discount amount.
+  ///
+  /// In zh, this message translates to:
+  /// **'請填寫最高折抵上限'**
+  String get couponMaxDiscountRequired;
+
+  /// Validation message when a coupon maximum discount is not a whole number.
+  ///
+  /// In zh, this message translates to:
+  /// **'最高折抵上限只能是數字'**
+  String get couponMaxDiscountWholeNumber;
+
+  /// Validation message when a coupon maximum discount is below one New Taiwan dollar.
+  ///
+  /// In zh, this message translates to:
+  /// **'最高折抵上限至少為 1 元'**
+  String get couponMaxDiscountPositive;
+
+  /// Example value for the percent discount input.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如：10'**
+  String get couponPercentDiscountExample;
+
   /// Title of the report sheet for a chat message.
   ///
   /// In zh, this message translates to:

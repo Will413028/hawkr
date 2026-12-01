@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:hawkr_seller/config/image_config.dart';
+import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/core/theme/hk_tokens.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
@@ -31,7 +32,7 @@ class CouponPreviewCard extends StatelessWidget {
   final TextEditingController nameCtrl;
   final TextEditingController discountCtrl;
   final TextEditingController minPurchaseCtrl;
-  final String discountRule;
+  final CouponType discountRule;
   final bool noExpiry;
   final bool hasExpiry;
   final DateTime validUntil;
@@ -46,7 +47,7 @@ class CouponPreviewCard extends StatelessWidget {
         : nameCtrl.text.trim();
     final discount = discountCtrl.text.trim();
     final minPurchase = minPurchaseCtrl.text.trim();
-    final isPercent = discountRule == '折數折抵';
+    final isPercent = discountRule == CouponType.percent;
 
     final discountValue = discount.isEmpty
         ? (isPercent ? '—%' : 'NT\$ —')

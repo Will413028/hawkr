@@ -5,6 +5,7 @@ import 'package:hawkr_seller/shared/widgets/hk_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/codemeta/code_meta.dart';
 import 'section_card.dart';
 import 'section_header.dart';
 
@@ -24,14 +25,14 @@ class CouponFormCard extends StatelessWidget {
   final TextEditingController nameCtrl;
   final TextEditingController discountCtrl;
   final TextEditingController minPurchaseCtrl;
-  final String discountRule;
-  final ValueChanged<String> onDiscountRuleChanged;
+  final CouponType discountRule;
+  final ValueChanged<CouponType> onDiscountRuleChanged;
   final TextEditingController? maxDiscountAmountCtrl;
   final String? maxDiscountErrorText;
 
   @override
   Widget build(BuildContext context) {
-    final isPercent = discountRule == '折數折抵';
+    final isPercent = discountRule == CouponType.percent;
 
     return CouponSectionCard(
       child: Column(
@@ -62,14 +63,14 @@ class CouponFormCard extends StatelessWidget {
                 description: '直接折抵指定金額',
                 icon: HkIconName.wallet,
                 isSelected: !isPercent,
-                onTap: () => onDiscountRuleChanged('現金折抵'),
+                onTap: () => onDiscountRuleChanged(CouponType.cash),
               );
               final percent = _DiscountRuleButton(
                 label: '百分比折扣',
                 description: '依訂單金額計算',
                 icon: HkIconName.tag,
                 isSelected: isPercent,
-                onTap: () => onDiscountRuleChanged('折數折抵'),
+                onTap: () => onDiscountRuleChanged(CouponType.percent),
               );
               if (compact) {
                 return Column(

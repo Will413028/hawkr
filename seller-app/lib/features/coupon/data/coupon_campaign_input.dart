@@ -3,6 +3,9 @@ import 'package:hawkr_api/taipei_time.dart' show Timestamp;
 
 final _zero = pb.CampaignInput().thresholdAmount;
 
+DateTime couponEndOfTaipeiDay(DateTime pickedDay) =>
+    DateTime.utc(pickedDay.year, pickedDay.month, pickedDay.day, 15, 59, 59);
+
 pb.CampaignInput buildCouponCampaignInput({
   required String title,
   required bool isPercent,

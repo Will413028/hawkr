@@ -169,6 +169,7 @@ void main() {
 
     await repository.createCoupon(input);
 
+    expect(sentRequest!.campaign.percent.percent, 15);
     expect(sentRequest!.campaign.percent.maxAmount, _int64(500));
   });
 

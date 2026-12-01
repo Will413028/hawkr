@@ -108,6 +108,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pick the members for this issue from your customer list';
 
   @override
+  String get couponMaxDiscountRequired => 'Enter the maximum discount amount';
+
+  @override
+  String get couponMaxDiscountWholeNumber =>
+      'The maximum discount must be a whole number';
+
+  @override
+  String get couponMaxDiscountPositive =>
+      'The maximum discount must be at least NT\$1';
+
+  @override
+  String get couponPercentDiscountExample => 'For example: 10';
+
+  @override
   String get reportMessageTitle => 'Report message';
 
   @override
