@@ -2,7 +2,7 @@
 
 <!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
 
-來源：social-service（`backend/services/social-service`，簡稱 `SI`），盤點 `backend/docs/plans/2026-10-18-a7-social/domain-inventory.md`（簡稱 M 編號），設計 `step-1a-design.md`。M1–M27 中屬於 social 的項目逐項寫在「M1–M27 逐項」，pg_trgm spike 與效能量測的結果在「pg_trgm spike 與效能量測」，特性測試在 `internal/httpapi/social/characterization`。
+來源：social-service（`backend/services/social-service`，簡稱 `SI`），盤點 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/domain-inventory.md`（簡稱 M 編號），設計 `step-1a-design.md`。M1–M27 中屬於 social 的項目逐項寫在「M1–M27 逐項」，pg_trgm spike 與效能量測的結果在「pg_trgm spike 與效能量測」，特性測試在 `internal/httpapi/social/characterization`。
 
 ## 沿用盤點
 
@@ -94,7 +94,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 ## pg_trgm spike 與效能量測
 
-詳細結果、環境與指令：`backend/docs/plans/2026-10-18-a7-social/step-1a-perf/`（`README.md`、`seed.sql`、`measure.go`、`spike-trgm.sql`）。環境：`postgres:18-alpine`（PostgreSQL 18.6，musl）、locale `en_US.utf8`（libc provider）、128 MB `shared_buffers` 的預設設定；資料是合成的（店家 10⁴、貼文 10⁵、標籤列 4×10⁵、留言 7×10⁵、讚 10⁶）。
+詳細結果、環境與指令：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-perf/`（`README.md`、`seed.sql`、`measure.go`、`spike-trgm.sql`）。環境：`postgres:18-alpine`（PostgreSQL 18.6，musl）、locale `en_US.utf8`（libc provider）、128 MB `shared_buffers` 的預設設定；資料是合成的（店家 10⁴、貼文 10⁵、標籤列 4×10⁵、留言 7×10⁵、讚 10⁶）。
 
 - **「包含」搜尋用 `LIKE '%q%'`，不加 pg_trgm**：1–4 個漢字共 332 個查詢字串，`LIKE` 與 `strpos` 的列數全部一致；不用索引的謂詞掃描 14–17 ms（397,437 列，Parallel Seq Scan），完整的建議 query（含對每個比對到的列探測店家可曝光）p95 85–146 ms，低於 300 ms 的門檻。停止條件（CJK trigram 不可用而包含搜尋必要）不成立。
 - **pg_trgm 在這個 locale 下可用，但對常見的查詢長度沒有幫助**：漢字被當成字詞字元切 trigram（`show_trgm('烘焙茶')` 有 4 個），3 個漢字的包含搜尋走 GIN 5 ms、4 個漢字 0.7 ms；1–2 個漢字抽不出 trigram，有索引也是 Seq Scan（16 ms）。在複本上加 GIN 與其他索引後整組量測反而更慢（建議 244–651 ms），所以沒有留索引、沒有 migration。重新評估的觸發：包含搜尋的完整 query p95 超過 300 ms 時，3 字元以上加 GIN、1–2 個字元靠限制最短長度；正式環境換成 glibc 的 Postgres 時重跑 `spike-trgm.sql` 的第 1 節（切分看 libc 的 `iswalnum`）。

@@ -5,7 +5,7 @@
 | 狀態 | accepted（Will 2026-10-03） |
 | 日期 | 2026-10-03 |
 | 影響範圍 | `internal/modules/media`（公開 API 與共用的同步演算法）、`internal/legacy/mediaservice`、`internal/modules/buyer`、`internal/modules/seller`、`internal/modules/content`、設計書 08 §4.5–§4.6.2 |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8b 審查的 CR2-4；遷移計畫 B1（本 ADR 取代 B1 的「其他模組的圖片轉正與釋放引用，移進業務列的 transaction，取代 media.Media 的順序契約」一行） |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8b 審查的 CR2-4；遷移計畫 B1（本 ADR 取代 B1 的「其他模組的圖片轉正與釋放引用，移進業務列的 transaction，取代 media.Media 的順序契約」一行） |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -77,7 +77,7 @@
 
 ## 修訂：終點的確認、刪除與用途（2026-11-22，Will 2026-11-21 決定）
 
-本節修訂上方終點的三處，並撤銷過渡段；原決策段保留歷史。決定在計畫 `backend/docs/plans/2026-11-21-b1-media.md` 的 B1-D1、B1-D3、B1-D8、B1-D9。
+本節修訂上方終點的三處，並撤銷過渡段；原決策段保留歷史。決定在計畫 `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md` 的 B1-D1、B1-D3、B1-D8、B1-D9。
 
 **脈絡**：B1 把 media 搬進單體後，media 與七個擁有者模組在同一個 Postgres、同一個 process。上方「外部呼叫不在 transaction 內」的繼承約束，理由是遠端 Java 會逾時、佔住連線池；對單體內的 media 呼叫不再成立（R2 呼叫仍在 transaction 外，由 media 自己的 job 做）。
 
@@ -91,7 +91,7 @@
 
 ## 修訂：擁有者 transaction 內只新增列（2026-11-23，Will 2026-11-23 決定）
 
-本節修訂上方「終點的確認、刪除與用途（2026-11-22）」的 `Confirm` 與 `MarkDeleted` 實作方式；對外語意不變，原決策段保留歷史。決定在計畫 `backend/docs/plans/2026-11-21-b1-media.md` 的 B1-D25，設計見 `backend/docs/plans/2026-11-21-b1-media/media-append-only-design.md`。
+本節修訂上方「終點的確認、刪除與用途（2026-11-22）」的 `Confirm` 與 `MarkDeleted` 實作方式；對外語意不變，原決策段保留歷史。決定在計畫 `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md` 的 B1-D25，設計見 `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media/media-append-only-design.md`。
 
 **脈絡**：擁有者的 transaction 先鎖自己的列、再更新 media 的列，在單體規則 4 的鎖順序檢查器下是倒退（約 100 筆）。規則 4 與檢查器不改、不加豁免。
 

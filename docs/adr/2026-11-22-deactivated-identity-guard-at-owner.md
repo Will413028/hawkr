@@ -5,7 +5,7 @@
 | 狀態 | accepted |
 | 日期 | 2026-11-21（Will 決定） |
 | 影響範圍 | 單體 `buyer`、`seller`（新增守門與狀態 `pub_*`）；`review`、`im`、`crm`（刪 `inactive_*` 表與 advisory lock）；`platform/jobs` 的 sweep helper；`social` 不動 |
-| 執行計畫 | `backend/docs/plans/2026-11-19-a6-review-im-crm.md`（決定 A6-D19、A6-D20；簡報 `backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-brief.md`） |
+| 執行計畫 | A6 計畫（已刪除，取回：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm.md`；其餘決定在 `2026-11-23-review-im-crm-a6-execution-decisions.md`）（決定 A6-D19、A6-D20；簡報 `git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-brief.md`） |
 
 ## 脈絡
 

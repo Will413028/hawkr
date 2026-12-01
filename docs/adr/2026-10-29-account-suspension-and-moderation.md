@@ -7,7 +7,7 @@
 | 影響範圍 | `identity`（停權紀錄與解除入口）、新模組 `accountsuspension`、之後的 `moderation`、`internal/httpapi/rpc` 的認證與允許清單、`internal/legacy/accountservice` |
 | 取代 | `2026-09-18-content-moderation-consolidation.md` 的 D1（沿用 `reports`／`moderation_actions` 的 schema）與 D3（`account-service` 新增 `SuspendAccount`、借 Clerk 停用使用者）；D2、D4 不變 |
 | 修訂 | `2026-09-27-identity-clerk.md`（停權不再停用 Clerk 使用者，見該文末〈修訂：受限登入〉） |
-| 計畫 | `docs/plans/2026-10-18-a7-social.md` 的 A7-D14 到 A7-D17、步驟 A7-1d′、A7-1d″、A7-1d；決定簡報 `docs/plans/2026-10-18-a7-social/a7-1d-decision-brief.md` |
+| 計畫 | `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D14 到 A7-D17、步驟 A7-1d′、A7-1d″、A7-1d；決定簡報 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/a7-1d-decision-brief.md` |
 | 路徑基準 | `backend/` |
 
 ## 脈絡

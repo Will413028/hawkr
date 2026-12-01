@@ -2,7 +2,7 @@
 
 ## 職責
 
-公開圖片與機敏檔案的上傳、處理、確認、刪除與回收，機敏資產的串流上傳與讀取。規格：`backend/docs/modules/media.md`；步驟與決策：`backend/docs/plans/2026-11-21-b1-media.md`；沿用盤點：`CARRYOVER.md`。
+公開圖片與機敏檔案的上傳、處理、確認、刪除與回收，機敏資產的串流上傳與讀取。規格：`backend/docs/modules/media.md`；決策：`docs/adr/2026-11-21-media-b1-execution-decisions.md`；沿用盤點：`CARRYOVER.md`。
 
 ## 擁有的資料
 

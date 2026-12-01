@@ -2,7 +2,7 @@
 
 <!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
 
-來源：social-service 的檢舉部分（`backend/services/social-service` 的 `reports`、`moderation_actions`、`usecase/report.go`、`usecase/dispatcher.go`，簡稱 `SI`），盤點 `backend/docs/plans/2026-10-18-a7-social/domain-inventory.md`（M12、M17、M24），決定 A7-D7、A7-D13、A7-D14、A7-D20（計畫 `2026-10-18-a7-social.md`）。對外 API 與特性測試在 A7-2。
+來源：social-service 的檢舉部分（`backend/services/social-service` 的 `reports`、`moderation_actions`、`usecase/report.go`、`usecase/dispatcher.go`，簡稱 `SI`），盤點 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/domain-inventory.md`（M12、M17、M24），決定 A7-D7、A7-D13、A7-D14、A7-D20（計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`）。對外 API 與特性測試在 A7-2。
 
 ## 沿用盤點
 

@@ -194,7 +194,7 @@ preflight 下發值、稽核 UI、結束摘要與對外說明一致表述。
 
 ## 修訂：排程貼文的授權失效與取消（2026-11-19，A7-D22 Will 2026-11-15；A7-D25 Will 2026-11-16）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D22、A7-D25 第 3 點。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D22、A7-D25 第 3 點。
 
 - 排程貼文屬於店家，存在 `social.post_schedules`，由 social 的排程取代 social-service 的 worker；執行時以不鎖的讀取重驗當下授權，不看 session 是否已結束（A7-D22，修訂 A7-D6：「撤銷時取消」蓋不到已結束的 session）。
 - 店家停權、關店（seller 的 `StoreSuspended`、`StoreClosed`）與等待刪除（`StorePendingDeletion`）成為第五個觸發點，同 transaction 先取消該店的代行排程（`AUTHORITY_LOST`）、再結束進行中的代行 session；請求時發現店家不可代行只拒絕、不撤銷（A7-D25 第 3 點）。第 6 節「貼文被刪除或強制下架時不執行」的兩個終態值與「兩條路徑都要留著」的結論，沿用到新的排程。

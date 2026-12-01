@@ -137,7 +137,7 @@
 
 ### D15 搜尋（擋 B4-3；新題）
 - 基線：百萬列以下用資料庫內建（GitLab 以 `pg_trgm` 做 issue 與專案名稱搜尋、Discourse 用 Postgres 全文搜尋【文件】）；量測觸發才上 Elasticsearch／Meilisearch／Typesense（GitLab 的進階搜尋就是在量變大後才加 Elasticsearch【文件】）。中文沒有空白斷詞，Postgres 內建 `tsvector` 不切中文詞；`pg_trgm` 對一兩個字的查詢用不到索引【文件】。
-- 現有機制：Java `searchable_text ILIKE '%t%'`（`ProductRepository.java:73`、`:114`【量】）；A7 social 做過 trigram spike（`2026-10-18-a7-social/step-1a-perf/`【量】）。
+- 現有機制：Java `searchable_text ILIKE '%t%'`（`ProductRepository.java:73`、`:114`【量】）；A7 social 做過 trigram spike（`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-perf/`【量】）。
 - 選項：
   - A：`searchable_text`＋`pg_trgm` GIN，排序用相似度＋銷量；一兩字查詢走掃描（小量可接受）。失敗條件：商品量大到短查詢變慢→換搜尋引擎（觸發：p95 超標）。（建議）
   - B：現在上 Meilisearch。失敗條件：多一個服務要部署、同步、監控，沒有量支撐。

@@ -5,7 +5,7 @@
 | 狀態 | accepted（儲存：Will 2026-10-01，W-D；共用訊息與 client 的對照：Will 2026-10-04） |
 | 日期 | 2026-10-04 |
 | 影響範圍 | `internal/platform/twaddr`、`internal/modules/buyer`（收貨地址）、`internal/modules/seller`（店家、KYC 地址）、`api/hawkr/common`、`internal/legacy/buyerserver`、website、admin、buyer-app、seller-app、`packages/hawkr-twaddr-ts` |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7a、8j |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7a、8j |
 | 路徑基準 | `backend/` |
 
 ## 脈絡

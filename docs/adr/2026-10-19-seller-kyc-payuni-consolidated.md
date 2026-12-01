@@ -6,7 +6,7 @@
 | 日期 | 2026-10-19 |
 | 影響範圍 | `internal/modules/seller`（KYC、PayUni、登記資料查詢、入駐同意、關店與個資清理）、`internal/platform/seal`、`internal/platform/payuni`、`internal/legacy`（PayUni webhook 的 consumer、`merchant.verification.*` 與 `seller.deleted` 的 relay）、admin、website、seller-app |
 | 取代 | `2026-10-02-seller-kyc-payuni-in-monolith.md`（本檔取代它，它標 `superseded by` 本檔）。原 ADR 修訂 `2026-07-20-seller-kyc-pii-encryption-scope.md` 的加密實作（範圍不變），本檔承接這個修訂 |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7c、10a、10b、10c、10e |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7c、10a、10b、10c、10e |
 | 路徑基準 | `backend/` |
 
 為什麼要整合：原 ADR 修訂超過 3 段（`adr/README.md`），讀者要逐段對照前文才知道現況。下面只寫現行決策；括號內的日期是該決策來自哪一次修訂（原決策是 2026-10-02）。前後修訂互相取代的地方，一律以較晚的為準。只描述當時開發資料怎麼搬的 migration 步驟不收（系統未上線，migration 都不回填；見 seller 的 `CARRYOVER.md` 與舊檔）。
@@ -120,10 +120,10 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 - App 在店家設定就有聯絡資料，沒有獨立的「金流聯絡資料」；換金流商或接第二家時只需新增同步端。
 - 保留期、終止的申覆期間與來函的保存期同值（4416 小時）只靠設計決定，沒有程式強制（model 的 unit test 釘住數值與不短於 184 天）；三者的法律依據不同（契約與 DSA 的申覆期、第 37 條第 1 項的保存、第 37 條第 2 項的調取保存），所以分成三個常數。與關店同時收文的來函，保存期不比保留期更久。
 - PAYUNI_TERMS 記的是 manifest 的日期，條文在 PayUni 的外部網址，無法還原賣家同意當時的內容；簽代理商契約時依契約取得條款正本存進 `website/docs/legal/`，manifest 改用 `doc`。
-- 上線前的阻擋條件（計畫書 `2026-09-29-a3-buyer-seller.md` 的 I-legal 項）：四份法律文字（隱私權政策、賣家身分認證告知事項、食品業者登錄告知事項、賣家合作條款附件）仍寫「關店後 30 天」，要改成現行保留期；identity（註冊與登入資料、連線紀錄）與買家的保存期（Q4 (a)）是獨立的步驟，帳號刪除現在立刻清 identity 資料；新資料類別（詢問的說明與回覆、主管機關對轉報的回覆、來函的摘要與對象）的保存期（設計 B31）。6 個月這個值請律師確認。
+- 上線前的阻擋條件（計畫書 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 的 I-legal 項）：四份法律文字（隱私權政策、賣家身分認證告知事項、食品業者登錄告知事項、賣家合作條款附件）仍寫「關店後 30 天」，要改成現行保留期；identity（註冊與登入資料、連線紀錄）與買家的保存期（Q4 (a)）是獨立的步驟，帳號刪除現在立刻清 identity 資料；新資料類別（詢問的說明與回覆、主管機關對轉報的回覆、來函的摘要與對象）的保存期（設計 B31）。6 個月這個值請律師確認。
 - 重新評估：法務給出 seller 範圍內其他類別的法定保存年限時，改為依資料類別分級（`retention_until`）；系統上線之前或文件版本第一次在有真實賣家之後改版時，加 `pending_agreements` 與 `AcceptSellerAgreements`，處理已入駐的賣家在版本更新後重新同意、以及換主體的情況（遷移計畫階段 C 的待辦）；同時有多位審核員、或佇列頁要即時更新多筆時，登記資料查詢改用 server-streaming。
 
-## 修訂：關店後的清理改成兩段（2026-10-20，Will 2026-10-19 改選設計書 Q2 (b)；A3b 步驟 10e 第 3c-b 刀修正輪，設計 `plans/2026-09-29-a3-buyer-seller/step10e-3cb-design.md` 修正輪的修訂）
+## 修訂：關店後的清理改成兩段（2026-10-20，Will 2026-10-19 改選設計書 Q2 (b)；A3b 步驟 10e 第 3c-b 刀修正輪，設計 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3cb-design.md` 修正輪的修訂）
 
 上文「關店與個資保留」的保留期（2026-10-19，Q2 (a)：整個 stint 一起延到 184 天）保留歷史。脈絡：3c-b 的 design-review 指出 Q2 (a) 的分析「多保存的只有店家說明與圖片」不成立——清理的同一個 transaction 發 `StoreRetired`，relay 轉成 `seller.deleted`，im 遮蔽聊天個資（`services/im-service/internal/worker/seller_deleted.go` 的 `RedactDeletedAccount`）、product、social、ai 的下游刪除都跟著晚了 5 個月。Will 依完整的範圍重新選 (b)。
 
@@ -133,7 +133,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 - 資料庫保證：`stores_retired_check`（已退場 ⇒ 已關閉、公開內容是 NULL）、`stores_closed_images_check`（已退場的店沒有圖片）、`stores_pii_purged_check`（已清理 ⇒ 已退場、註冊資料是 NULL）。既有已清理的列在 migration 裡以 `retired_at = pii_purged_at` 補上（當時兩段是同一個 transaction）。
 - 後果：兩個保留期、兩份法律文字的期間（I-legal 那一刀改四份法律文字時要寫兩段：公開內容與下游資料關店後 30 天，註冊與身分資料 6 個月）；主管機關來函的涵蓋狀態（`AuthorityStoreCoverage`）只看第二段（個資是否已清），已退場而個資還在的店顯示「保存中」或「保存期限已過」，不另標示下游資料已刪（觸發：機關第一次要求調取聊天或商品資料而店家已退場時，加一個涵蓋狀態）。
 
-## 修訂：PayUni 拒絕與綁定失敗後賣家能不能重新送出（2026-10-21，Will 同日核可；A3b 步驟 10e 第 5a 刀，設計 `plans/2026-09-29-a3-buyer-seller/step10e-5a-design.md` F5 (a)、F17、F8）
+## 修訂：PayUni 拒絕與綁定失敗後賣家能不能重新送出（2026-10-21，Will 同日核可；A3b 步驟 10e 第 5a 刀，設計 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5a-design.md` F5 (a)、F17、F8）
 
 上文「核准與 PayUni 綁定」的「PayUni 拒絕之後」一條保留歷史。改的是「能不能重送」的規則，與它的表達方式：
 

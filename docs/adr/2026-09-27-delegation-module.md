@@ -76,7 +76,7 @@
 
 **撤銷條件**：若之後排程要改成「只依建立當下的授權、之後撤回不影響」，或 social 與 delegation 合併，重新評估。
 
-**相關**：`backend/docs/plans/2026-10-18-a7-social.md`（A7-D6、A7-D22、步驟 A7-1f）、`backend/docs/plans/2026-10-18-a7-social/step-1f-decision-brief.md`。
+**相關**：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`（A7-D6、A7-D22、步驟 A7-1f）、`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1f-decision-brief.md`。
 
 ## 修訂：代行 Connect（2026-11-15，2026-11-16 依 A7-D25、A7-D26、A7-D27 改寫）
 
@@ -108,4 +108,4 @@
 
 **撤銷條件**：若稽核需要與業務寫入同 transaction 的失敗紀錄（合規要求失敗列也不可遺失），FAILED 改為與拒絕同步寫入並失敗時拒絕請求；若 social 與 delegation 合併，重新評估鎖順序的敘述。
 
-**相關**：`backend/docs/plans/2026-10-18-a7-social.md`（S1、A7-D22、A7-D24（已被取代）、A7-D25、步驟 A7-2d）、`api/hawkr/social/v1alpha1/social.proto`（`SocialDelegatedService`）。
+**相關**：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`（S1、A7-D22、A7-D24（已被取代）、A7-D25、步驟 A7-2d）、`api/hawkr/social/v1alpha1/social.proto`（`SocialDelegatedService`）。

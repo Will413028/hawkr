@@ -2,7 +2,7 @@
 
 <!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
 
-來源：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-3-design.md` §12 與 §0.4，Will 的決定 A6-D2（黑名單）、A6-D8（只顯示暱稱與訂單統計）、A6-D18（W1–W5）。本檔對應 A6-3b（模組、`legacy/crmconsumer`）；Connect 與 handler 在 A6-5，consumer、worker、訂閱者與 `VIPStatuses` 已在 A6-6e 接線。
+來源：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-3-design.md` §12 與 §0.4，Will 的決定 A6-D2（黑名單）、A6-D8（只顯示暱稱與訂單統計）、A6-D18（W1–W5）。本檔對應 A6-3b（模組、`legacy/crmconsumer`）；Connect 與 handler 在 A6-5，consumer、worker、訂閱者與 `VIPStatuses` 已在 A6-6e 接線。
 
 ## 沿用盤點
 
@@ -52,7 +52,7 @@ crm-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 
 ## A6-3c 停用身分改由擁有者守門的沿用盤點
 
-設計：`backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-design.md` §9.3、§9.5。
+設計：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-3c-design.md` §9.3、§9.5。
 
 | 照搬的機制 | 從零設計 | 結論 |
 |---|---|---|

@@ -5,7 +5,7 @@
 | 狀態 | accepted |
 | 日期 | 2026-11-21（Will 決定分塊 AEAD）；2026-11-22（Will 決定金鑰改用信封加密）；2026-11-23（分段上傳帶出格式版本 2） |
 | 影響範圍 | `backend/internal/modules/media` 的 secure 寫入、資產表、`ReadSecure`；seller 的 KYC 與治理佐證讀取端點 |
-| 執行計畫 | `backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D4；步驟 B1-2c） |
+| 執行計畫 | `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D4；步驟 B1-2c） |
 
 ## 脈絡
 
@@ -64,4 +64,4 @@
 
 ## 相關
 
-- 計畫 `backend/docs/plans/2026-11-21-b1-media.md`（`c8870685` 起），附件 `spike.md` (a)。
+- 計畫 `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（`c8870685` 起），附件 `spike.md` (a)。

@@ -5,9 +5,9 @@
 | 狀態 | accepted（Will 2026-10-17） |
 | 日期 | 2026-10-17 |
 | 影響範圍 | website（買家頁、賣家中心）、buyer-app、seller-app、`packages/hawkr-api-ts`、`packages/hawkr_api`、`packages/hawkr_auth`、單體的 `internal/httpapi/rpc` 與各模組的伺服器文字、identity（`preferred_locale`）、notification（A8）、`website/docs/legal`、共用文案目錄（刀 L′） |
-| 詳細論證 | `docs/plans/2026-09-29-a3-buyer-seller/step10e-i18n-brief.md`（調查、業界基準、約束帳、未查證項；本 ADR 不複製） |
+| 詳細論證 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-i18n-brief.md`（調查、業界基準、約束帳、未查證項；本 ADR 不複製） |
 | 修訂其他 ADR | `2026-09-25-codemeta-retirement.md`、`2026-09-25-api-error-model.md`、`2026-10-05-notification-module.md` D1（皆為文末修訂） |
-| 相關 | 術語表 `docs/conventions/user-facing-terminology-glossary.md`；`docs/plans/2026-09-29-a3-buyer-seller/step10e-labels-brief.md`、`step10e-L-brief.md` |
+| 相關 | 術語表 `docs/conventions/user-facing-terminology-glossary.md`；`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-labels-brief.md`、`step10e-L-brief.md` |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -142,7 +142,7 @@ I0（本 ADR、術語表）→ L0（文案核可）→ L′（共用目錄，直
 ## 後果
 
 - **接受的代價**：website 要搬 `app/[locale]`、middleware 組合 next-intl 與 Clerk；四端各維護一套 `NT$`／台北時間 helper；`apperr` 的 449 個呼叫點逐模組改；英文發佈晚於架構完成；`/en` 的 UGC 頁在 UGC 有翻譯前不被索引；帳號偏好在共用裝置上可能來回切換。
-- **推翻或修改的既有文字**：`step10e-labels-brief.md` 的 D-L1 c 與終局句（觸發成立）；`step10e-L-brief.md` 知會的「不接 next-intl、不做 `Accept-Language`」；L-brief Q2。三份 ADR 以文末修訂處理，計畫書 `2026-09-29-a3-buyer-seller.md` 的對應句改連到本 ADR，`measure.proto` 的 locale 註解改為 admin RPC 固定 zh-TW。
+- **推翻或修改的既有文字**：`step10e-labels-brief.md` 的 D-L1 c 與終局句（觸發成立）；`step10e-L-brief.md` 知會的「不接 next-intl、不做 `Accept-Language`」；L-brief Q2。三份 ADR 以文末修訂處理，計畫書 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 的對應句改連到本 ADR，`measure.proto` 的 locale 註解改為 admin RPC 固定 zh-TW。
 - **待定項**（原留給 L0；Will 2026-10-17 已核可，見 `step10e-L0-copy.md` D6、D7 與術語表）：英文品牌名 `Hawkr`、標題模板 `%s | Hawkr`、預設標題 `Hawkr — A marketplace for local artisans`；英文介面搜尋框的提示（方案 A）；「代行」的英文（delegated session 標籤、on your behalf 句子）。
 - **開工前要驗證的未查證項**（簡報「未查證」）：next-intl middleware 在 workerd 與 OpenNext cache interception 下是否正常（I-web-0 第一個 spike；`/` 改寫到 `[locale]=zh-TW` 後仍命中 ISR）；iOS 與 Android 對繁體中文（台灣）解析到的 locale；git 對「改名加內容修改」的合併在搬遷規模下的表現。
 - **重新評估的條件**：
@@ -155,7 +155,7 @@ I0（本 ADR、術語表）→ L0（文案核可）→ L′（共用目錄，直
 
 ## 修訂：Dart 與 TS 的窮舉都由生成器保證（2026-10-17，刀 L′-1）
 
-D2 b′ 的「窮舉由 Dart `switch` 保證」不精確：protoc_plugin 生成的 enum 是 `class X extends ProtobufEnum`，不是 Dart `enum`，`switch` 不檢查窮舉，名稱還可能被 `omit_enum_names` 拿掉。改為由生成器保證（完整性驗證，實作設計 `docs/plans/2026-09-29-a3-buyer-seller/step10e-Lprime-design.md` §2.2）：生成碼比對值號 `value` 而不是名稱，`_` 分支回「未知」。TS 也一樣：生成的 `keys.gen.ts`、`zh-tw.gen.ts` 以值號為 key，型別是 `Readonly<Partial<Record<number, …>>>`，型別系統不檢查窮舉，完整性同樣由生成器的驗證保證，不靠 `Record` 的型別。
+D2 b′ 的「窮舉由 Dart `switch` 保證」不精確：protoc_plugin 生成的 enum 是 `class X extends ProtobufEnum`，不是 Dart `enum`，`switch` 不檢查窮舉，名稱還可能被 `omit_enum_names` 拿掉。改為由生成器保證（完整性驗證，實作設計 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-Lprime-design.md` §2.2）：生成碼比對值號 `value` 而不是名稱，`_` 分支回「未知」。TS 也一樣：生成的 `keys.gen.ts`、`zh-tw.gen.ts` 以值號為 key，型別是 `Readonly<Partial<Record<number, …>>>`，型別系統不檢查窮舉，完整性同樣由生成器的驗證保證，不靠 `Record` 的型別。
 
 ## 修訂：刀 I-web-0 的實作補充（2026-10-18）
 
@@ -174,7 +174,7 @@ D2 b′ 的「窮舉由 Dart `switch` 保證」不精確：protoc_plugin 生成�
 - **站內導覽在這一刀補上**：站內路徑在程式裡不含語系，連結、router、server `redirect`、整頁導覽、`<form action>`、內嵌 boot script 與依瀏覽器網址判斷頁面類型的函式，都經 `website/lib/intl/navigation.ts` 一帶的導覽層（next-intl `createNavigation(routing)`）加上或認得語系前綴，可重複套用（見 `website/docs/i18n-routing.md`）。要保留 `next/link` 自己行為（視窗內預取、沒有轉場）的連結走 `lib/intl/native-link`，它只多了前綴；絕對網址不處理，同源的也一樣；檔案與頁面的分野看明列的清單（與 middleware 的 matcher 同一份），不看副檔名。`tests/navigation-layer.test.ts` 擋繞過出口的寫法；`tests/locale-launch-gate.test.ts` 在 `LAUNCH_BLOCKERS`（`lib/intl/locales.ts`）非空時不讓非預設語系進已發佈清單。
 - **不在這一刀**（列在 `LAUNCH_BLOCKERS`，發佈 en 之前補）：語言切換器（已發佈只有 zh-TW，不會出現，設計要 Will 同意）、server 端讀取與快取依路由語系（快取 key 含語系、server 呼叫端送正確的 `Accept-Language`）、`/en` 底下找不到路由的 404 頁（目前固定 zh-TW）、該介面英文文字齊全。`uitext` 目錄依路由切分不擋發佈，另排。
 
-## 修訂：硬寫中文的 ratchet 改成逐筆 baseline（2026-10-22，Will 決定；排程見計畫書 `docs/plans/2026-09-29-a3-buyer-seller.md` 的 I-CI）
+## 修訂：硬寫中文的 ratchet 改成逐筆 baseline（2026-10-22，Will 決定；排程見計畫書 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 的 I-CI）
 
 D4「CI 檢查」的第一項原文是「**以檔案為單位**（每個檔案的漢字字串字面值只能減少，新檔必須 0）」。改為：
 
@@ -182,17 +182,17 @@ D4「CI 檢查」的第一項原文是「**以檔案為單位**（每個檔案�
 - **理由**：每檔計數分不出哪一筆是新的，同一個檔刪一句、加一句（例如新的三元式文字表）數字不變就過（5d 完成前 design-review 的發現）。ESLint 的 bulk suppressions 也是每檔每規則存計數，官方說明寫了同一個限制：超過時只能把那檔該規則的違規全部報出來，分不出新舊（[ESLint：Introducing bulk suppressions](https://eslint.org/blog/2025/04/introducing-bulk-suppressions/)）。
 - **範圍**：會發佈 en 的介面——website 的買家頁與賣家中心、buyer-app、seller-app；admin 只有 zh-TW，不在內。
 - **排程**（取代 D7 的「I-CI 和 L′、I-web-0、I-app-0 一起長出來」）：website 先做；兩支 App 和 I-app-0 同一刀，因為 App 在 I-app-0 之前沒有 ARB，新檔沒有合法的地方放文字。某介面的 baseline 歸零後，該介面改成沒有 baseline 的禁止。
-- **不在這項**：目錄 enum 的文字只能從共用文案目錄取得，由另一套依條件判斷的守門負責（admin 也在範圍內，且 I-app-0 之後要擋 client 自己資源查詢的重複文字，字面值 ratchet 擋不到），設計見 `docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`。
+- **不在這項**：目錄 enum 的文字只能從共用文案目錄取得，由另一套依條件判斷的守門負責（admin 也在範圍內，且 I-app-0 之後要擋 client 自己資源查詢的重複文字，字面值 ratchet 擋不到），設計見 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`。
 
 ## 修訂：目錄分界（2026-10-22，Will）
 
 - D2「分界不變」改成：只由契約值決定，而且（兩個以上 client 用到，**或**只在某個目錄 enum 成員成立時才出現）的文字進目錄，加上 Connect code 的預設錯誤文字；其他文字在各 client 的資源。
 - 「只在某個目錄 enum 成員成立時才出現」：client 程式裡，某段文字所在的分支或資料，必須先確定某個欄位等於目錄 enum 的某個成員才會到達（`if (state == ACTIVE)`、`case ACTIVE`、`{ACTIVE: …}`、`{value: ACTIVE, label: …}`）。這種句子即使只有一個 client 用，也不放 client 資源：它是那個值的說法，放在 client 就和目錄的名詞成為兩個來源。補集（「不是 ACTIVE 時」）不算。
-- 理由：依條件判斷的守門（`docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`）在 I-app-0 之後連 client 資源查詢也算成文字，這類句子在 client 沒有合法的地方放。
+- 理由：依條件判斷的守門（`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`）在 I-app-0 之後連 client 資源查詢也算成文字，這類句子在 client 沒有合法的地方放。
 - 第一批：seller-app 停權效果句三句（`seller.Measure.suspension_*`）。website 的停權期間句不屬於這一類（終止合作提早 return 之後的補集），照 L′ §7(d) 留在 client。
 - 觸發的更正（2026-10-22，守門第 3 刀完成前審查）：上面「理由」的「I-app-0 之後」只對 App 成立。client 資源查詢算成文字的時間是：website 的 next-intl 查詢（`t("…")`、`useTranslations`）與計畫 I-CI 的 website 那一刀同一刀（從那時起 website 的新文字一律放進 messages）；App 的 ARB 查詢與計畫 I-app-0 同一刀。
 
 ## 修訂：後台公告只寫英文（2026-11-24，Will）
 
-- 後台的系統公告（通知模組 A8-2，計畫 `backend/docs/plans/2026-11-23-a8-notification.md` D17）一律只寫英文：單一 `title`／`body`，不分語系，不依請求語系選擇，所有使用者看到同一份。
+- 後台的系統公告（通知模組 A8-2，A8 計畫 D17，見 `2026-11-23-notification-a8-execution-decisions.md`）一律只寫英文：單一 `title`／`body`，不分語系，不依請求語系選擇，所有使用者看到同一份。
 - 這是「買家與賣家介面是 zh-TW／en」與「admin RPC 固定 zh-TW」兩條規則的例外，只限公告；其餘伺服器文字與 admin 文字不變。

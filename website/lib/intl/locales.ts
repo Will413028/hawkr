@@ -38,7 +38,7 @@ export const publishedLocales = {
 /**
  * 發佈任何預設語系以外的語系之前，還沒做完的事。清單非空時，`publishedLocales` 不能有預設語系以外的
  * 語系（`tests/locale-launch-gate.test.ts` 擋）；做完一項刪一項，說明與先後在計畫
- * （backend/docs/plans/2026-09-29-a3-buyer-seller.md，I-web-0 的「發佈 en 之前」）。
+ * （git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md，I-web-0 的「發佈 en 之前」）。
  */
 export const LAUNCH_BLOCKERS: readonly string[] = [
 	"語言切換器（設計要 Will 同意；網址不依瀏覽器語言導向，切換器是讀者進 /en 的唯一入口）",

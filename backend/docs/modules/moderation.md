@@ -1,6 +1,6 @@
 # moderation 模組行為規格
 
-本文是單體 `moderation` 模組行為的唯一來源。社群內容、評價、聊天訊息與買家的檢舉：送出、案件與處置；證據由目標擁有模組保存。決策見計畫 `backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D7、A7-D9、A7-D13、A7-D14、A7-D20 與 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
+本文是單體 `moderation` 模組行為的唯一來源。社群內容、評價、聊天訊息與買家的檢舉：送出、案件與處置；證據由目標擁有模組保存。決策見計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D7、A7-D9、A7-D13、A7-D14、A7-D20 與 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
 
 ## 1. 範圍與公開介面
 
