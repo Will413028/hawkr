@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -541,11 +542,52 @@ func TestBuyerListsOmitStoreScopedCampaignsWithoutPublicCards(t *testing.T) {
 	}
 }
 
-func TestToCampaignStoreScopedAlwaysSetsStore(t *testing.T) {
+func TestToCampaignDoesNotInventMissingStoreCard(t *testing.T) {
 	c := campaign()
 	out := toCampaign(c, nil)
-	if out.GetStore() == nil || out.GetStore().GetId() != strconv.FormatInt(callerStoreID, 10) {
-		t.Fatalf("限店活動的 store = %v，預期有 ID %d", out.GetStore(), callerStoreID)
+	if out.GetStore() != nil {
+		t.Fatalf("缺少真實店家卡片時不應合成 store：%v", out.GetStore())
+	}
+	name := "真實店家"
+	realCard := &commonpb.StoreCard{Id: strconv.FormatInt(callerStoreID, 10), Name: &name}
+	out = toCampaign(c, map[int64]*commonpb.StoreCard{callerStoreID: realCard})
+	if out.GetStore() == nil || out.GetStore().GetName() != name {
+		t.Fatalf("限店活動應帶入真實店卡：%v", out.GetStore())
+	}
+}
+
+func TestSellerCampaignReadsSurviveStoreCardErrors(t *testing.T) {
+	for _, method := range []string{"list", "get", "end"} {
+		t.Run(method, func(t *testing.T) {
+			r := newRig(t)
+			r.stores.cardsErr = errors.New("seller unavailable")
+			r.module.list = coupon.SellerCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: campaign()}}}
+			r.module.detail = coupon.CampaignDetail{Campaign: campaign()}
+			var storeCard *commonpb.StoreCard
+			switch method {
+			case "list":
+				res, err := r.app.ListCampaigns(signedIn(), connect.NewRequest(&pb.ListCampaignsRequest{}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				storeCard = res.Msg.GetCampaigns()[0].GetCampaign().GetStore()
+			case "get":
+				res, err := r.app.GetCampaign(signedIn(), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				storeCard = res.Msg.GetCampaign().GetCampaign().GetStore()
+			case "end":
+				res, err := r.app.EndCampaign(signedIn(), connect.NewRequest(&pb.EndCampaignRequest{CampaignId: campID.String()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				storeCard = res.Msg.GetCampaign().GetCampaign().GetStore()
+			}
+			if storeCard != nil {
+				t.Fatalf("店卡讀取失敗仍不應合成 store：%v", storeCard)
+			}
+		})
 	}
 }
 

@@ -1031,7 +1031,7 @@ func (x *ClaimCouponResponse) GetVoucher() *Voucher {
 	return nil
 }
 
-// SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。
+// SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。SellerCampaign 只由以呼叫者此刻的店為範圍的方法回傳；舊資料沒有公開店家卡片時 campaign.store 不設，但活動仍屬於呼叫者此刻的店。
 type SellerCampaign struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Campaign *Campaign              `protobuf:"bytes,1,opt,name=campaign,proto3" json:"campaign,omitempty"`

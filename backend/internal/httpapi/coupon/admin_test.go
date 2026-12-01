@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -103,7 +104,19 @@ func (f *fakeAdminModule) ListVouchers(_ context.Context, in coupon.VoucherListI
 type adminRig struct {
 	admin  *Admin
 	module *fakeAdminModule
+	stores *fakeAdminStores
 	client couponv1alpha1connect.CouponAdminServiceClient
+}
+
+type fakeAdminStores struct {
+	cards []seller.StoreCard
+	err   error
+	asked [][]int64
+}
+
+func (f *fakeAdminStores) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+	f.asked = append(f.asked, slices.Clone(ids))
+	return f.cards, f.err
 }
 
 func adminAs(p identity.Principal) func(http.Handler) http.Handler {
@@ -117,14 +130,20 @@ func adminAs(p identity.Principal) func(http.Handler) http.Handler {
 func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	t.Helper()
 	m := &fakeAdminModule{}
-	a := NewAdmin(m)
+	storeName := "店家"
+	stores := &fakeAdminStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}}
+	images, err := rpc.NewImages("https://media.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewAdmin(m, stores, images)
 	opts := connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))
 	path, h := couponv1alpha1connect.NewCouponAdminServiceHandler(a, opts)
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
 	srv := httptest.NewServer(adminAs(p)(mux))
 	t.Cleanup(srv.Close)
-	return &adminRig{admin: a, module: m, client: couponv1alpha1connect.NewCouponAdminServiceClient(srv.Client(), srv.URL)}
+	return &adminRig{admin: a, module: m, stores: stores, client: couponv1alpha1connect.NewCouponAdminServiceClient(srv.Client(), srv.URL)}
 }
 
 func adminPrincipal() identity.Principal {
@@ -305,7 +324,7 @@ func TestAdminCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	limited := platformCampaign()
 	limit := int32(5)
 	limited.TotalLimit = &limit
-	if got := toAdminCampaign(limited, false).GetCampaign().TotalIssueLimit; got == nil || *got != 5 {
+	if got := toAdminCampaign(limited, false, nil).GetCampaign().TotalIssueLimit; got == nil || *got != 5 {
 		t.Fatalf("上限 5 的活動回應 = %v", got)
 	}
 }
@@ -449,6 +468,9 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	if len(cs) != 2 || cs[0].GetIssuerAdminId() != "77" || !cs[0].GetCampaign().GetExpired() || cs[1].GetIssuerStoreId() != "11" || cs[1].GetIssuerAdminId() != "" {
 		t.Fatalf("回應的活動 = %+v，預期第一個是管理員 77 發行且 expired、第二個是店家 11", cs)
 	}
+	if cs[1].GetCampaign().GetCampaign().GetStore().GetName() != "店家" || len(r.stores.asked) != 1 || !slices.Equal(r.stores.asked[0], []int64{callerStoreID}) {
+		t.Fatalf("店家活動的卡片 = %+v，StoreCards 批次 = %v", cs[1].GetCampaign().GetCampaign().GetStore(), r.stores.asked)
+	}
 	token := res.Msg.GetNextPageToken()
 	if token == "" {
 		t.Fatal("有下一頁要回 token")
@@ -544,7 +566,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 		!g.GetVoidedTime().AsTime().Equal(voided) || !g.GetCreateTime().AsTime().Equal(now) {
 		t.Fatalf("券 = %+v", g)
 	}
-	plain := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: 9, Status: coupon.VoucherAvailable, Origin: coupon.OriginClaim, CreatedAt: now}, Campaign: campaign()})
+	plain := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: 9, Status: coupon.VoucherAvailable, Origin: coupon.OriginClaim, CreatedAt: now}, Campaign: campaign()}, nil)
 	if plain.OrderNo != nil || plain.LockedTime != nil || plain.RedeemedTime != nil || plain.VoidedTime != nil {
 		t.Fatalf("沒有的欄位不該設：%+v", plain)
 	}
@@ -658,6 +680,50 @@ func TestAdminMapsTheModulesExistenceErrorsToRequestPaths(t *testing.T) {
 	_, err = r.client.CreateCampaign(ctx, connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fieldViolations(t, err), []string{"campaign.store_id"}) {
 		t.Fatalf("店家：err=%v 欄位=%v，預期 invalid_argument 指出 campaign.store_id", err, fieldViolations(t, err))
+	}
+}
+
+func TestAdminStoreWithoutPublicCardUsesPreconditionReason(t *testing.T) {
+	r := newAdminRig(t, adminPrincipal())
+	r.admin.reasonOf = func(error) coupon.Reason { return coupon.ReasonStoreNotPublic }
+	r.module.err = apperr.FailedPrecondition("店家沒有公開店家卡片").WithReason(apperr.ReasonCouponStoreNotPublic)
+	in := adminCashInput()
+	store := "11"
+	in.StoreId = &store
+	_, err := r.client.CreateCampaign(context.Background(), connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("錯誤碼 = %v，預期 failed_precondition", connect.CodeOf(err))
+	}
+	reason := ""
+	fieldCount := 0
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("不是 connect 錯誤：%v", err)
+	}
+	for _, detail := range ce.Details() {
+		value, e := detail.Value()
+		if e != nil {
+			continue
+		}
+		switch value := value.(type) {
+		case *errdetails.ErrorInfo:
+			reason = value.GetReason()
+		case *errdetails.BadRequest:
+			fieldCount += len(value.GetFieldViolations())
+		}
+	}
+	if reason != "COUPON_STORE_NOT_PUBLIC" || fieldCount != 0 {
+		t.Fatalf("錯誤 reason=%q 欄位數=%d，預期 COUPON_STORE_NOT_PUBLIC 且沒有欄位錯誤", reason, fieldCount)
+	}
+}
+
+func TestAdminCampaignResponseFailsWhenStoreCardIsMissing(t *testing.T) {
+	r := newAdminRig(t, adminPrincipal())
+	r.stores.cards = nil
+	r.module.list = coupon.AdminCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: campaign()}}}
+	_, err := r.client.ListCampaigns(context.Background(), connect.NewRequest(&adminpb.ListCampaignsRequest{}))
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("缺少店卡時回應錯誤碼=%v，預期 internal", connect.CodeOf(err))
 	}
 }
 

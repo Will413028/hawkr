@@ -68,6 +68,27 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
+func (s *Service) campaignForPublicCardCheck(ctx context.Context, campaignID uuid.UUID) (model.Campaign, error) {
+	crow, err := s.q(ctx).GetCampaign(ctx, campaignID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Campaign{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
+	}
+	if err != nil {
+		return model.Campaign{}, err
+	}
+	return rows.Campaign(crow), nil
+}
+
+func (s *Service) requireCampaignPublicCard(ctx context.Context, c model.Campaign) error {
+	if c.StoreID == nil {
+		return nil
+	}
+	if s.d.RequirePublicCard == nil {
+		return errors.New("coupon/voucher：缺少公開店家名片檢查")
+	}
+	return s.d.RequirePublicCard(ctx, *c.StoreID)
+}
+
 func uid(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func (s *Service) logOp(ctx context.Context, q *store.Queries, p store.InsertLogParams) error {
@@ -99,8 +120,15 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	if buyerID <= 0 {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
+	cardCampaign, err := s.campaignForPublicCardCheck(ctx, campaignID)
+	if err != nil {
+		return ClaimResult{}, err
+	}
+	if err := s.requireCampaignPublicCard(ctx, cardCampaign); err != nil {
+		return ClaimResult{}, err
+	}
 	var res ClaimResult
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, campaignID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -110,14 +138,6 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 			return err
 		}
 		c := rows.Campaign(crow)
-		if c.StoreID != nil {
-			if s.d.RequirePublicCard == nil {
-				return errors.New("coupon/voucher：缺少公開店家名片檢查")
-			}
-			if err := s.d.RequirePublicCard(ctx, *c.StoreID); err != nil {
-				return err
-			}
-		}
 		held, err := q.GetVoucherByCampaignBuyer(ctx, store.GetVoucherByCampaignBuyerParams{CampaignID: campaignID, BuyerID: buyerID})
 		if err == nil {
 			if model.VoucherStatus(held.Status) == model.VoucherVoided {
@@ -203,6 +223,19 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	if len(buyers) == 0 || len(buyers) > model.MaxIssueBatch {
 		return IssueResult{}, model.Invalid(ctx, "BuyerIDs", model.InvalidBuyerCountInvalid)
 	}
+	cardCampaign, err := s.campaignForPublicCardCheck(ctx, in.CampaignID)
+	if err != nil {
+		return IssueResult{}, err
+	}
+	if cardCampaign.IssuerStoreID != nil || cardCampaign.TargetType == model.TargetCompensation {
+		return IssueResult{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
+	}
+	if cardCampaign.TargetType != model.TargetDesignated {
+		return IssueResult{}, model.Precondition(ctx, model.ReasonNotDesignated)
+	}
+	if err := s.requireCampaignPublicCard(ctx, cardCampaign); err != nil {
+		return IssueResult{}, err
+	}
 	var res IssueResult
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
@@ -219,14 +252,6 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 		}
 		if c.TargetType != model.TargetDesignated {
 			return model.Precondition(ctx, model.ReasonNotDesignated)
-		}
-		if c.StoreID != nil {
-			if s.d.RequirePublicCard == nil {
-				return errors.New("coupon/voucher：缺少公開店家名片檢查")
-			}
-			if err := s.d.RequirePublicCard(ctx, *c.StoreID); err != nil {
-				return err
-			}
 		}
 		now := s.d.Now()
 		if c.Status != model.StatusActive {

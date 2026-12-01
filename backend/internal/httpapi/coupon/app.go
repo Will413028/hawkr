@@ -402,10 +402,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.ownedStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	in.StoreID = st.StoreID
 	scope := rpc.FilterScope(procedure, rpc.FormatID(st.StoreID), statusKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
@@ -434,10 +431,7 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.ownedStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	d, err := h.module.GetSellerCampaign(ctx, st.StoreID, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -462,10 +456,7 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.ownedStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	res, err := h.module.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: id, StoreID: st.StoreID})
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)

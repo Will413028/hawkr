@@ -242,6 +242,21 @@ func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.S
 	return out, nil
 }
 
+func (s *Service) classifiedStores(ctx context.Context, storeIDs []int64) ([]classified, error) {
+	if err := model.BatchIDs(storeIDs); err != nil {
+		return nil, err
+	}
+	if len(storeIDs) == 0 {
+		return []classified{}, nil
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	rows, err := q.StoresByIDs(ctx, storeIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.classify(ctx, q, inInputOrder(storeIDs, rows))
+}
+
 func (s *Service) exposedRows(ctx context.Context, q *store.Queries, rows []store.SellerStore) ([]exposedStore, error) {
 	all, err := s.classify(ctx, q, rows)
 	if err != nil {
@@ -602,24 +617,48 @@ func (s *Service) loadMany(ctx context.Context, q *store.Queries, rows []store.S
 // StoresWithExposure 是 BatchStores 加上每個店家此刻是否可以公開曝光：與 ExposableStores 同一個 classify（規則只有
 // seller.pub_exposable_stores）。固定四次查詢（店家、處分、條件、pub_exposable_stores）。
 func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]model.StoreExposure, error) {
-	if err := model.BatchIDs(storeIDs); err != nil {
-		return nil, err
-	}
-	if len(storeIDs) == 0 {
-		return []model.StoreExposure{}, nil
-	}
-	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
-	if err != nil {
-		return nil, err
-	}
-	all, err := s.classify(ctx, q, inInputOrder(storeIDs, rows))
+	all, err := s.classifiedStores(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]model.StoreExposure, len(all))
 	for i, c := range all {
 		out[i] = model.StoreExposure{Store: c.store, Exposable: c.exposable, HasPublicCard: c.hasPublicCard}
+	}
+	return out, nil
+}
+
+func (s *Service) StoreState(ctx context.Context, storeID int64) (model.StoreState, error) {
+	states, err := s.StoreStates(ctx, []int64{storeID})
+	if err != nil {
+		return model.StoreState{}, err
+	}
+	return states[0], nil
+}
+
+func (s *Service) StoreStates(ctx context.Context, storeIDs []int64) ([]model.StoreState, error) {
+	all, err := s.classifiedStores(ctx, storeIDs)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]classified, len(all))
+	for _, c := range all {
+		byID[c.store.StoreID] = c
+	}
+	out := make([]model.StoreState, 0, len(storeIDs))
+	seen := make(map[int64]struct{}, len(storeIDs))
+	for _, storeID := range storeIDs {
+		if _, ok := seen[storeID]; ok {
+			continue
+		}
+		seen[storeID] = struct{}{}
+		state := model.StoreState{StoreID: storeID}
+		if c, ok := byID[storeID]; ok {
+			state.Exists = true
+			state.Closed = c.store.Status == model.Closed
+			state.HasPublicCard = c.hasPublicCard
+		}
+		out = append(out, state)
 	}
 	return out, nil
 }

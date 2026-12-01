@@ -16,7 +16,7 @@ import "hawkr/coupon/v1alpha1/coupon.proto";
 
 // CouponAdminService 只有管理員能呼叫。
 service CouponAdminService {
-  // CreateCampaign 建立平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
+  // CreateCampaign 建立平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。限店活動的店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC。發行者是呼叫的管理員。
   // 不帶 store_id 是全平台的活動。目前不能建立 MEMBER 資格的活動（消費紀錄的資料還沒有接上），回 invalid_argument；COMPENSATION 只由系統建立。
   rpc CreateCampaign(CreateCampaignRequest) returns (CreateCampaignResponse);
 
@@ -29,7 +29,7 @@ service CouponAdminService {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // GrantVouchers 對平台的 DESIGNATED 活動指定發放：把買家加進資格名單並各建一張券。全部或全不發：新建的券會超過總量就整筆回 failed_precondition。
+  // GrantVouchers 對平台的 DESIGNATED 活動指定發放：把買家加進資格名單並各建一張券。店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC。全部或全不發：新建的券會超過總量就整筆回 failed_precondition。
   // 已持有這個活動的券的買家不再發（已持有的人數見 already_held）。活動不存在、是店家發的活動、是系統建立的補償活動（無論發行者）都回 not_found，不是 DESIGNATED、不是 ACTIVE、時間窗已過回 failed_precondition。買家不存在回 invalid_argument，指出第一個不存在的 buyer_ids 位置。
   rpc GrantVouchers(GrantVouchersRequest) returns (GrantVouchersResponse) {
     option idempotency_level = IDEMPOTENT;

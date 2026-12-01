@@ -70,20 +70,32 @@ func campaignStoreIDs(cs []coupon.Campaign) []int64 {
 	return ids
 }
 
-func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
+type storeCardSource interface {
+	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+}
+
+func loadStoreCards(ctx context.Context, stores storeCardSource, images rpc.Images, ids []int64) (map[int64]*commonpb.StoreCard, error) {
 	out := make(map[int64]*commonpb.StoreCard, len(ids))
 	for start := 0; start < len(ids); start += seller.MaxBatchSize {
-		cards, err := h.stores.StoreCards(ctx, ids[start:min(start+seller.MaxBatchSize, len(ids))])
+		cards, err := stores.StoreCards(ctx, ids[start:min(start+seller.MaxBatchSize, len(ids))])
 		if err != nil {
-			return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
+			return nil, err
 		}
 		for _, c := range cards {
-			card, err := httpseller.ToStoreCard(h.images, c)
+			card, err := httpseller.ToStoreCard(images, c)
 			if err != nil {
 				return nil, err
 			}
 			out[c.StoreID] = card
 		}
+	}
+	return out, nil
+}
+
+func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
+	out, err := loadStoreCards(ctx, h.stores, h.images, ids)
+	if err != nil {
+		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
 	}
 	return out, nil
 }
@@ -136,10 +148,9 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 	}
 	if c.StoreID != nil {
 		card := cards[*c.StoreID]
-		if card == nil {
-			card = &commonpb.StoreCard{Id: rpc.FormatID(*c.StoreID)}
+		if card != nil {
+			out.Store = card
 		}
-		out.Store = card
 	}
 	return out
 }
@@ -152,7 +163,17 @@ func (h *App) ownedStoreCard(ctx context.Context, st seller.Store) (*commonpb.St
 	if card := cards[st.StoreID]; card != nil {
 		return card, nil
 	}
-	return &commonpb.StoreCard{Id: rpc.FormatID(st.StoreID)}, nil
+	h.log.WarnContext(ctx, "coupon seller campaign store card is unavailable", "store_id", st.StoreID)
+	return nil, nil
+}
+
+func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) *commonpb.StoreCard {
+	card, err := h.ownedStoreCard(ctx, st)
+	if err != nil {
+		h.log.WarnContext(ctx, "coupon seller campaign store card read failed", "store_id", st.StoreID, "error", err)
+		return nil
+	}
+	return card
 }
 
 func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {

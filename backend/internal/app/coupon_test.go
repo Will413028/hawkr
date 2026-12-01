@@ -10,15 +10,15 @@ import (
 )
 
 type fakeStoreReader struct {
-	store    seller.Store
-	exposure []seller.StoreExposure
-	err      error
+	store seller.Store
+	state seller.StoreState
+	err   error
 }
 
 func (f fakeStoreReader) Store(context.Context, int64) (seller.Store, error) { return f.store, f.err }
 
-func (f fakeStoreReader) StoresWithExposure(context.Context, []int64) ([]seller.StoreExposure, error) {
-	return f.exposure, f.err
+func (f fakeStoreReader) StoreState(context.Context, int64) (seller.StoreState, error) {
+	return f.state, f.err
 }
 
 // 停權的店家回 true、沒有生效中停權的回 false；讀不到店家原樣回錯誤，不當成沒有停權（BD28）。
@@ -48,9 +48,9 @@ func TestCouponStoreStateUsesSellerPublicCardExposure(t *testing.T) {
 		want   coupon.StoreState
 	}{
 		"not found":          {},
-		"never public":       {reader: fakeStoreReader{exposure: []seller.StoreExposure{{Store: seller.Store{StoreID: 1}, HasPublicCard: false}}}, want: coupon.StoreState{Exists: true}},
-		"public card":        {reader: fakeStoreReader{exposure: []seller.StoreExposure{{Store: seller.Store{StoreID: 1}, HasPublicCard: true}}}, want: coupon.StoreState{Exists: true, HasPublicCard: true}},
-		"closed public card": {reader: fakeStoreReader{exposure: []seller.StoreExposure{{Store: seller.Store{StoreID: 1, Status: seller.Closed}, HasPublicCard: true}}}, want: coupon.StoreState{Exists: true, Closed: true, HasPublicCard: true}},
+		"never public":       {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true}}, want: coupon.StoreState{Exists: true}},
+		"public card":        {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true, HasPublicCard: true}}, want: coupon.StoreState{Exists: true, HasPublicCard: true}},
+		"closed public card": {reader: fakeStoreReader{state: seller.StoreState{StoreID: 1, Exists: true, Closed: true, HasPublicCard: true}}, want: coupon.StoreState{Exists: true, Closed: true, HasPublicCard: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := couponStores{test.reader}.StoreState(context.Background(), 1)
