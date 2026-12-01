@@ -67,8 +67,8 @@
    "id": "store-cards-failure-degrades",
    "stack": "go",
    "file": "backend/internal/httpapi/coupon/convert.go",
-   "old": "\t\tif err != nil {\n\t\t\treturn nil, apperr.WithCause(apperr.Unavailable(\"暫時無法讀取店家\"), err)\n\t\t}",
-   "new": "\t\tif err != nil {\n\t\t\tcontinue\n\t\t}",
+   "old": "\tif err != nil {\n\t\treturn nil, apperr.WithCause(apperr.Unavailable(\"暫時無法讀取店家\"), err)\n\t}\n\treturn out, nil",
+   "new": "\tif err != nil {\n\t\treturn out, nil\n\t}\n\treturn out, nil",
    "test": "internal/httpapi/coupon ^TestDisplayDataFailureFailsTheRequest$",
    "why": "店家卡片讀取失敗時回沒有店家的列表（舊的「失敗回空」，BD28、D3 出站），測試要紅。"
   },

@@ -337,6 +337,7 @@ func TestDisplayDataFailureFailsTheRequest(t *testing.T) {
 	if codeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("店家卡片讀取失敗應整個請求失敗（unavailable），得到 %v", err)
 	}
+	r.stores.cardsErr = nil
 	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []int64{9}}
 	r.buyers.err = errors.New("buyer down")
 	if _, err := r.app.GetCampaign(signedIn(), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()})); codeOf(err) != connect.CodeUnavailable {

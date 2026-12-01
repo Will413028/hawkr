@@ -29,7 +29,7 @@ func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { ret
 type openDirectory struct{}
 
 func (openDirectory) StoreState(context.Context, int64) (coupon.StoreState, error) {
-	return coupon.StoreState{Exists: true}, nil
+	return coupon.StoreState{Exists: true, HasPublicCard: true}, nil
 }
 
 var now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
