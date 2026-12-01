@@ -18,7 +18,6 @@ type evidenceSnapshotsTable struct {
 
 	// Columns
 	ID            postgres.ColumnString
-	CaptureID     postgres.ColumnString
 	ContentKind   postgres.ColumnString
 	ContentID     postgres.ColumnString
 	StoreID       postgres.ColumnInteger
@@ -26,8 +25,9 @@ type evidenceSnapshotsTable struct {
 	AuthorID      postgres.ColumnInteger
 	CapturedAt    postgres.ColumnTimestampz
 	Content       postgres.ColumnString
-	ContentSha256 postgres.ColumnBytea
 	CreatedAt     postgres.ColumnTimestampz
+	CaptureID     postgres.ColumnString
+	ContentSha256 postgres.ColumnBytea
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -70,7 +70,6 @@ func newEvidenceSnapshotsTable(schemaName, tableName, alias string) *EvidenceSna
 func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidenceSnapshotsTable {
 	var (
 		IDColumn            = postgres.StringColumn("id")
-		CaptureIDColumn     = postgres.StringColumn("capture_id")
 		ContentKindColumn   = postgres.StringColumn("content_kind")
 		ContentIDColumn     = postgres.StringColumn("content_id")
 		StoreIDColumn       = postgres.IntegerColumn("store_id")
@@ -78,10 +77,11 @@ func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidence
 		AuthorIDColumn      = postgres.IntegerColumn("author_id")
 		CapturedAtColumn    = postgres.TimestampzColumn("captured_at")
 		ContentColumn       = postgres.StringColumn("content")
-		ContentSha256Column = postgres.ByteaColumn("content_sha256")
 		CreatedAtColumn     = postgres.TimestampzColumn("created_at")
-		allColumns          = postgres.ColumnList{IDColumn, CaptureIDColumn, ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, ContentSha256Column, CreatedAtColumn}
-		mutableColumns      = postgres.ColumnList{CaptureIDColumn, ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, ContentSha256Column, CreatedAtColumn}
+		CaptureIDColumn     = postgres.StringColumn("capture_id")
+		ContentSha256Column = postgres.ByteaColumn("content_sha256")
+		allColumns          = postgres.ColumnList{IDColumn, ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, CreatedAtColumn, CaptureIDColumn, ContentSha256Column}
+		mutableColumns      = postgres.ColumnList{ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, CreatedAtColumn, CaptureIDColumn, ContentSha256Column}
 		defaultColumns      = postgres.ColumnList{}
 	)
 
@@ -90,7 +90,6 @@ func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidence
 
 		//Columns
 		ID:            IDColumn,
-		CaptureID:     CaptureIDColumn,
 		ContentKind:   ContentKindColumn,
 		ContentID:     ContentIDColumn,
 		StoreID:       StoreIDColumn,
@@ -98,8 +97,9 @@ func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidence
 		AuthorID:      AuthorIDColumn,
 		CapturedAt:    CapturedAtColumn,
 		Content:       ContentColumn,
-		ContentSha256: ContentSha256Column,
 		CreatedAt:     CreatedAtColumn,
+		CaptureID:     CaptureIDColumn,
+		ContentSha256: ContentSha256Column,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

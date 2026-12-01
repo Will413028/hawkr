@@ -76,10 +76,10 @@
    "id": "snapshot-section-hidden",
    "stack": "admin",
    "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
-   "old": "{snapshot === undefined ? (",
+   "old": "{reportedContent === undefined ? (",
    "new": "{true ? (",
    "test": "tests/moderation-case-snapshot-reverse.test.ts 快照：評價顯示評分",
-   "why": "The snapshot section always claims there is no snapshot."
+   "why": "案件詳情必須顯示 owner 提供的檢舉當下證據快照。"
   },
   {
    "id": "reverse-precondition-no-refetch",

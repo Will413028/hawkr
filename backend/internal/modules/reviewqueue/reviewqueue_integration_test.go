@@ -4,6 +4,7 @@ package reviewqueue_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"net/url"
 	"slices"
@@ -15,14 +16,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -35,8 +39,11 @@ func setup(t *testing.T) (*db.DB, *reviewqueue.Module) {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
+		migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
 	))
 	return d, reviewqueue.New(reviewqueue.Deps{DB: d})
@@ -486,9 +493,26 @@ func seedCase(t *testing.T, d *db.DB, c modCase, contentID *uuid.UUID, buyerID *
 	default:
 		t.Fatalf("不認得的決定 %q", c.decision)
 	}
+	owner, snapshotID := "SOCIAL", uuid.NewV7()
+	if buyerID != nil {
+		owner = "BUYER"
+		hash := sha256.Sum256([]byte(c.id.String()))
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.evidence_snapshots
+			(id, capture_id, content_kind, content_id, buyer_id, captured_at, content, content_sha256, created_at)
+			VALUES ($1, $2, 'BUYER', $3, $3, $4, '{"display_name":"測試買家"}'::jsonb, $5, $4)`, snapshotID, c.id, *buyerID, c.opened, hash[:])
+		must(t, err)
+	} else {
+		hash := sha256.Sum256([]byte(c.id.String()))
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots
+			(id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
+			VALUES ($1, $2, $3, $4, 1, 'STORE', 1, $5, '{"body":"測試內容"}'::jsonb, $6, $5)`, snapshotID, c.id, c.target, *contentID, c.opened, hash[:])
+		must(t, err)
+	}
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, placed_at) VALUES ($1, $2, 'REPORT_CASE', $3, $4)`, map[string]string{"SOCIAL": "social", "BUYER": "buyer"}[owner], snapshotID, c.id, c.opened)
+	must(t, err)
 	for i := 0; i < c.reports; i++ {
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, category, created_at) VALUES ($1, $2, $3, 'SPAM', $4)`,
-			uuid.NewV7(), c.id, reporterSeq.Add(1), c.opened.Add(time.Duration(i)*time.Minute))
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES ($1, $2, $3, 'SPAM', $4, $5, $6)`,
+			uuid.NewV7(), c.id, reporterSeq.Add(1), owner, snapshotID, c.opened.Add(time.Duration(i)*time.Minute))
 		must(t, err)
 	}
 }

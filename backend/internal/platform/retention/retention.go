@@ -89,16 +89,3 @@ func Until(applicable ...Applicable) (time.Time, bool) {
 	}
 	return latest, found
 }
-
-func Later(a, b *time.Time) *time.Time {
-	switch {
-	case a == nil:
-		return b
-	case b == nil:
-		return a
-	case b.After(*a):
-		return b
-	default:
-		return a
-	}
-}

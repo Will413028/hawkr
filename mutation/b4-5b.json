@@ -39,20 +39,20 @@
   {
    "id": "dead-holds-keep-live-ones",
    "stack": "go-integration",
-   "file": "backend/internal/modules/media/internal/store/assets.sql.go",
-   "old": "h.asset_id = $1::uuid\n      AND (h.until <= $2::timestamptz OR",
-   "new": "h.asset_id = $1::uuid\n      AND (h.until > $2::timestamptz OR",
+   "file": "backend/internal/modules/media/db/queries/assets.sql",
+   "old": "AND ((h.until IS NOT NULL AND h.until <= sqlc.arg(now)::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id)))",
+   "new": "AND ((h.until IS NOT NULL AND h.until > sqlc.arg(now)::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id)))",
    "test": "internal/modules/media ^(TestApplyDeletionsSkipsHeldAsset|TestExpiredHoldAllowsDeletion)$",
-   "why": "整理保全時清掉的是生效中的保全：被保全的資產被認領刪除（跳過保全測試紅），到期的反而清不掉（到期放行測試紅）。"
+   "why": "清除 dead holds 必須保留仍有效的 media hold，並移除已到期的 hold。"
   },
   {
    "id": "dead-holds-ignore-releases",
    "stack": "go-integration",
-   "file": "backend/internal/modules/media/internal/store/assets.sql.go",
-   "old": "h.asset_id = $1::uuid\n      AND (h.until <= $2::timestamptz OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id)))",
-   "new": "h.asset_id = $1::uuid\n      AND (h.until <= $2::timestamptz))",
+   "file": "backend/internal/modules/media/db/queries/assets.sql",
+   "old": "AND ((h.until IS NOT NULL AND h.until <= sqlc.arg(now)::timestamptz) OR EXISTS (SELECT 1 FROM media.asset_hold_releases AS r WHERE r.hold_id = h.hold_id)))",
+   "new": "AND (h.until IS NOT NULL AND h.until <= sqlc.arg(now)::timestamptz))",
    "test": "internal/modules/media ^TestTwoHoldSourcesStackAndReleasingOneKeepsAsset$",
-   "why": "整理保全不再清已解除的保全：兩個來源都解除後資產仍被保全閘門擋住、不會刪，測試要紅。"
+   "why": "media hold 清理必須辨認明確解除的 hold，不能讓已解除的來源繼續保全資產。"
   },
   {
    "id": "delete-upload-drops-hold-recheck",
@@ -220,19 +220,19 @@
    "id": "fake-hold-ignores-expired-until",
    "stack": "go-integration",
    "file": "backend/internal/modules/media/fake.go",
-   "old": "if now := f.now(); !until.After(now) {",
-   "new": "if now := f.now(); false && !until.After(now) {",
+   "old": "if until != nil && !until.After(now) {",
+   "new": "if until != nil && false {",
    "test": "internal/modules/media ^TestFakeHoldRejectsWhatTheRealModuleRejects$",
-   "why": "Fake.Hold 不再拒絕已過期的期限，測試要紅。"
+   "why": "media Fake 必須拒絕已過期的 hold 期限，與正式模組一致。"
   },
   {
    "id": "fake-is-held-ignores-expiry",
    "stack": "go-integration",
    "file": "backend/internal/modules/media/fake.go",
-   "old": "if k.asset == assetID && until.After(now) {",
-   "new": "if k.asset == assetID && (until.After(now) || true) {",
+   "old": "if k.asset == assetID && (until.IsZero() || until.After(now)) {",
+   "new": "if k.asset == assetID {",
    "test": "internal/modules/media ^TestFakeHoldExpiryDrivesIsHeldAndExtendHold$",
-   "why": "Fake.IsHeld 不看到期，測試要紅。"
+   "why": "media Fake 的 IsHeld 必須尊重有限期 hold 的到期時間。"
   }
  ]
 }

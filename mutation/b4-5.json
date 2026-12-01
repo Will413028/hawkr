@@ -10,15 +10,6 @@
       "why": "停用 BinaryExpr 常數折疊，等價保存期限運算式應由回歸測試擋下。"
     },
     {
-      "id": "retention-takes-earliest",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/retention/retention.go",
-      "old": "\tcase b.After(*a):",
-      "new": "\tcase b.Before(*a):",
-      "test": "internal/modules/social ^TestRetentionUsesLatestApplicableReason$",
-      "why": "保存期限取較早的日期而不是各適用理由的最晚日期"
-    },
-    {
       "id": "retention-until-takes-earliest",
       "stack": "go",
       "file": "backend/internal/platform/retention/retention.go",

@@ -48,7 +48,7 @@ func (f reviewSourceFake) EvidenceSnapshotsByIDs(context.Context, []uuid.UUID) (
 	return nil, nil
 }
 
-func TestOwnerContentsReadsReferencesForListsAndDetails(t *testing.T) {
+func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
 	id, snapshotID := uuid.NewV7(), uuid.NewV7()
 	calls := []*evidenceCalls{{}, {}, {}}
 	body := string(make([]rune, model.ExcerptRunes+2))
@@ -68,8 +68,12 @@ func TestOwnerContentsReadsReferencesForListsAndDetails(t *testing.T) {
 	for _, c := range calls {
 		*c = evidenceCalls{}
 	}
-	if _, err = src.MeasureEvidence(context.Background(), []model.Measure{m}, true); err != nil {
+	detail, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, true)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if got := detail[EvidenceKey{MeasureID: id, Kind: model.ContentPost, ID: id}].Body; got != body {
+		t.Fatalf("detail evidence body = %q, want full snapshot", got)
 	}
 	if calls[0].snapshots != 1 || calls[1].snapshots != 0 || calls[2].snapshots != 0 {
 		t.Fatalf("detail lookups: %+v", calls)
