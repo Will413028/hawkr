@@ -11,6 +11,7 @@ import {
 } from "./helpers/dynamic-route-catalog";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import {
+	couponMethod,
 	fulfillConnect,
 	type MockStore,
 	mockBuyerAddresses,
@@ -84,12 +85,6 @@ interface DynamicRouteCase {
 function crmMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
-	);
-}
-
-function couponMethod(method: string): RegExp {
-	return new RegExp(
-		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponAppService/${method}(?:\\?|$)`,
 	);
 }
 
