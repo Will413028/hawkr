@@ -55,9 +55,13 @@ type distanceStats struct {
 }
 
 func main() {
-	source := flag.String("source", "/private/tmp/claude-501/s/946447427602/scratchpad/te/repo/pdq/data/reg-test-input", "")
-	output := flag.String("out", "/private/tmp/claude-501/s/946447427602/scratchpad/g0-samples", "")
+	source := flag.String("source", "", "directory containing dih, labelme-subset, and pen-and-coaster.png")
+	output := flag.String("out", "", "scratch directory for generated samples")
 	flag.Parse()
+	if *source == "" || *output == "" {
+		fmt.Fprintln(os.Stderr, "both -source and -out are required")
+		os.Exit(2)
+	}
 	if err := run(*source, *output); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -170,7 +174,11 @@ func printReferenceDistances() error {
 		if readErr != nil {
 			return readErr
 		}
-		got, quality, hashErr := pdq.HashBytes(data)
+		img, _, decodeErr := image.Decode(bytes.NewReader(data))
+		if decodeErr != nil {
+			return decodeErr
+		}
+		got, quality, hashErr := hashImage(img)
 		if hashErr != nil {
 			return hashErr
 		}
@@ -186,7 +194,11 @@ func printReferenceDistances() error {
 	if err != nil {
 		return err
 	}
-	got, quality, err := pdq.DihedralBytes(data)
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	got, quality, err := dihedralImage(img)
 	if err != nil {
 		return err
 	}
@@ -234,7 +246,8 @@ func loadBaseSamples(source string) ([]imageSample, error) {
 		if err != nil {
 			return nil, err
 		}
-		hash, quality, err := pdq.HashImage(img)
+		img = flatten(img)
+		hash, quality, err := hashImage(img)
 		if err != nil {
 			return nil, err
 		}
@@ -291,9 +304,10 @@ func generateBackdropGroup(bases []imageSample, background image.Image, group, o
 }
 
 func writeSample(path, name string, img image.Image, jpegQuality int) (imageSample, error) {
+	img = flatten(img)
 	var buffer bytes.Buffer
 	if jpegQuality > 0 {
-		if err := jpeg.Encode(&buffer, flatten(img), &jpeg.Options{Quality: jpegQuality}); err != nil {
+		if err := jpeg.Encode(&buffer, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
 			return imageSample{}, err
 		}
 	} else if err := png.Encode(&buffer, img); err != nil {
@@ -305,11 +319,12 @@ func writeSample(path, name string, img image.Image, jpegQuality int) (imageSamp
 	if err := os.WriteFile(path, buffer.Bytes(), 0o644); err != nil {
 		return imageSample{}, err
 	}
-	hash, quality, err := pdq.HashBytes(buffer.Bytes())
+	decoded, err := decodeBytes(buffer.Bytes())
 	if err != nil {
 		return imageSample{}, err
 	}
-	decoded, err := decodeBytes(buffer.Bytes())
+	decoded = flatten(decoded)
+	hash, quality, err := hashImage(decoded)
 	if err != nil {
 		return imageSample{}, err
 	}
@@ -334,6 +349,37 @@ func flatten(source image.Image) *image.NRGBA {
 	draw.Draw(result, result.Bounds(), &image.Uniform{C: color.NRGBA{R: 255, G: 255, B: 255, A: 255}}, image.Point{}, draw.Src)
 	draw.Draw(result, result.Bounds(), source, source.Bounds().Min, draw.Over)
 	return result
+}
+
+func hashImage(source image.Image) (pdq.Hash, int, error) {
+	return hashRGBPixels(flatten(source))
+}
+
+func dihedralImage(source image.Image) (pdq.Dihedral, int, error) {
+	bounds := source.Bounds()
+	img := flatten(source)
+	pixels := rgbPixels(img)
+	return pdq.DihedralRGB(pixels, bounds.Dx(), bounds.Dy(), bounds.Dx()*3)
+}
+
+func hashRGBPixels(source *image.NRGBA) (pdq.Hash, int, error) {
+	width := source.Bounds().Dx()
+	height := source.Bounds().Dy()
+	return pdq.HashRGB(rgbPixels(source), width, height, width*3)
+}
+
+func rgbPixels(source *image.NRGBA) []byte {
+	width := source.Bounds().Dx()
+	height := source.Bounds().Dy()
+	pixels := make([]byte, width*height*3)
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			i := y*source.Stride + x*4
+			j := (y*width + x) * 3
+			pixels[j], pixels[j+1], pixels[j+2] = source.Pix[i], source.Pix[i+1], source.Pix[i+2]
+		}
+	}
+	return pixels
 }
 
 func resize(source image.Image, width, height int) *image.NRGBA {
@@ -601,24 +647,13 @@ func printThresholds(samePairs, differentPairs []pairDistance) {
 		fmt.Println("D50 different-content-pairs-at-or-below-high=not-applicable")
 		return
 	}
-	baselineTP, baselineFN := thresholdCounts(same, 31)
-	baselineFP, baselineTN := thresholdCounts(different, 31)
-	fmt.Printf("THRESHOLD baseline distance<=31 same-detected=%d same-missed=%d different-fp=%d different-tn=%d\n", baselineTP, baselineFN, baselineFP, baselineTN)
-	minimumDifferent := differentStats.min
-	high := min(31, minimumDifferent-5)
-	if high < 0 {
-		fmt.Printf("THRESHOLDS high=none low=%d reason=no-5-bit-margin-under-baseline31\n", sameStats.p95)
-		fmt.Println("D50 different-content-pairs-at-or-below-high=not-applicable")
-	} else {
-		highTP, highFN := thresholdCounts(same, high)
-		highFP, _ := thresholdCounts(different, high)
-		fmt.Printf("THRESHOLD high-confidence distance<=%d baseline=31 margin=%d same-detected=%d same-missed=%d different-fp=%d\n", high, minimumDifferent-high, highTP, highFN, highFP)
-		fmt.Printf("D50 different-content-pairs-at-or-below-high=%d names=%s\n", highFP, pairNamesAtOrBelow(different, high))
-	}
-	low := sameStats.p95
-	lowTP, lowFN := thresholdCounts(same, low)
-	lowFP, _ := thresholdCounts(different, low)
-	fmt.Printf("THRESHOLD low-confidence distance<=%d same-detected=%d same-missed=%d different-fp=%d\n", low, lowTP, lowFN, lowFP)
+	autoSame, autoSameMiss := thresholdCounts(same, 17)
+	autoDifferent, autoDifferentTN := thresholdCounts(different, 17)
+	fmt.Printf("RULE auto-takedown image-distance<=17 same-hit=%d same-miss=%d different-fp=%d different-tn=%d\n", autoSame, autoSameMiss, autoDifferent, autoDifferentTN)
+	reviewSame, reviewSameMiss := bandCounts(same, 18, 31)
+	reviewDifferent, reviewDifferentTN := bandCounts(different, 18, 31)
+	fmt.Printf("RULE review image-distance=18..31 image-only same-hit=%d same-outside=%d different-fp=%d different-outside=%d title-gate=Jaccard>=0.50 title-image-pair-combination=not-measurable\n", reviewSame, reviewSameMiss, reviewDifferent, reviewDifferentTN)
+	fmt.Printf("D50 different-content-pairs-at-or-below-auto=%d names=%s\n", autoDifferent, pairNamesAtOrBelow(different, 17))
 	fmt.Printf("DISTRIBUTION same[min/median/p95/max]=%d/%.1f/%d/%d different[min/median/p95/max]=%d/%.1f/%d/%d\n", sameStats.min, sameStats.median, sameStats.p95, sameStats.max, differentStats.min, differentStats.median, differentStats.p95, differentStats.max)
 	printNearestDifferent(different, 10)
 }
@@ -642,6 +677,19 @@ func thresholdCounts(pairs []pairDistance, threshold int) (int, int) {
 		}
 	}
 	return matched, missed
+}
+
+func bandCounts(pairs []pairDistance, low, high int) (int, int) {
+	matched := 0
+	outside := 0
+	for _, pair := range pairs {
+		if pair.distance >= low && pair.distance <= high {
+			matched++
+		} else {
+			outside++
+		}
+	}
+	return matched, outside
 }
 
 func pairNamesAtOrBelow(pairs []pairDistance, threshold int) string {

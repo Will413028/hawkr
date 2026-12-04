@@ -17,11 +17,24 @@ func TestSimilarityUsesCharacterBigramJaccard(t *testing.T) {
 	}
 }
 
-func TestSimilarityEmptyTitles(t *testing.T) {
-	if got := Similarity("!!!　", ""); got != 0 {
-		t.Fatalf("Similarity() for empty normalized titles = %v, want 0", got)
+func TestSimilarityTitlesShorterThanTwoRunes(t *testing.T) {
+	if got := Similarity("一", "一"); got != 1 {
+		t.Fatalf("Similarity() for matching one-rune titles = %v, want 1", got)
+	}
+	if got := Similarity("一", "二"); got != 0 {
+		t.Fatalf("Similarity() for different one-rune titles = %v, want 0", got)
 	}
 	if got := Similarity("商品", ""); got != 0 {
 		t.Fatalf("Similarity() with one empty normalized title = %v, want 0", got)
+	}
+	if got := Similarity("!!!　", ""); got != 1 {
+		t.Fatalf("Similarity() for matching empty normalized titles = %v, want 1", got)
+	}
+}
+
+func TestNormalizeStripsUnicodeSymbolsAndEmoji(t *testing.T) {
+	got := string(normalize("★限時★蘋果手機殼🔥"))
+	if got != "限時蘋果手機殼" {
+		t.Fatalf("normalize() = %q, want %q", got, "限時蘋果手機殼")
 	}
 }

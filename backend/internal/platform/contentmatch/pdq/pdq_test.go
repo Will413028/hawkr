@@ -2,8 +2,11 @@ package pdq
 
 import (
 	"bufio"
+	"bytes"
 	"image"
 	"image/color"
+	_ "image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -85,7 +88,12 @@ func TestReferenceVectors(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, quality, err := HashBytes(data)
+			img, _, err := image.Decode(bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			pixels, width, height := flattenToWhiteRGB(img)
+			got, quality, err := HashRGB(pixels, width, height, width*3)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +113,12 @@ func TestDihedralReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, quality, err := DihedralBytes(data)
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pixels, width, height := flattenToWhiteRGB(img)
+	got, quality, err := DihedralRGB(pixels, width, height, width*3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +164,6 @@ func TestRGBAndLumaBuffersMatchImageInput(t *testing.T) {
 	const stride = width*3 + 7
 	pixels := make([]byte, stride*height)
 	luma := make([]float32, width*height)
-	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
 			r := uint8((x*3 + y*5) % 256)
@@ -159,8 +171,7 @@ func TestRGBAndLumaBuffersMatchImageInput(t *testing.T) {
 			b := uint8((x*13 + y*17) % 256)
 			i := y*stride + x*3
 			pixels[i], pixels[i+1], pixels[i+2] = r, g, b
-			img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: 255})
-			luma[y*width+x] = float32(r)*float32(0.299) + float32(g)*float32(0.587) + float32(b)*float32(0.114)
+			luma[y*width+x] = rgbToLuma(r, g, b)
 		}
 	}
 	rgbHash, rgbQuality, err := HashRGB(pixels, width, height, stride)
@@ -171,16 +182,101 @@ func TestRGBAndLumaBuffersMatchImageInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	imageHash, imageQuality, err := HashImage(img)
+	if rgbHash != lumaHash {
+		t.Fatalf("RGB and luma hashes differ: %s, %s", rgbHash, lumaHash)
+	}
+	if rgbQuality != lumaQuality {
+		t.Fatalf("RGB and luma qualities differ: %d, %d", rgbQuality, lumaQuality)
+	}
+}
+
+func TestDihedralRGBMatchesLuma(t *testing.T) {
+	const width = 80
+	const height = 64
+	const stride = width*3 + 5
+	pixels := make([]byte, stride*height)
+	luma := make([]float32, width*height)
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			r := uint8((x*17 + y*3) % 256)
+			g := uint8((x*5 + y*19) % 256)
+			b := uint8((x*11 + y*7) % 256)
+			i := y*stride + x*3
+			pixels[i], pixels[i+1], pixels[i+2] = r, g, b
+			luma[y*width+x] = rgbToLuma(r, g, b)
+		}
+	}
+	rgbHashes, rgbQuality, err := DihedralRGB(pixels, width, height, stride)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rgbHash != lumaHash || rgbHash != imageHash {
-		t.Fatalf("RGB, luma, and image hashes differ: %s, %s, %s", rgbHash, lumaHash, imageHash)
+	lumaHashes, lumaQuality, err := DihedralLuma(luma, width, height, width)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if rgbQuality != lumaQuality || rgbQuality != imageQuality {
-		t.Fatalf("RGB, luma, and image qualities differ: %d, %d, %d", rgbQuality, lumaQuality, imageQuality)
+	if rgbHashes != lumaHashes || rgbQuality != lumaQuality {
+		t.Fatalf("RGB and luma dihedral results differ: %v/%d, %v/%d", rgbHashes, rgbQuality, lumaHashes, lumaQuality)
 	}
+}
+
+func TestTransparentPNGMatchesWhiteFlattenedRGB(t *testing.T) {
+	transparent := image.NewNRGBA(image.Rect(0, 0, 80, 64))
+	for y := 0; y < 64; y++ {
+		for x := 0; x < 80; x++ {
+			transparent.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(x * 3),
+				G: uint8(y * 4),
+				B: uint8((x + y) * 2),
+				A: uint8((x*7 + y*13) % 256),
+			})
+		}
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, transparent); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := png.Decode(bytes.NewReader(encoded.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pixels, width, height := flattenToWhiteRGB(decoded)
+	got, gotQuality, err := HashRGB(pixels, width, height, width*3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flattened := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			i := (y*width + x) * 3
+			flattened.SetNRGBA(x, y, color.NRGBA{R: pixels[i], G: pixels[i+1], B: pixels[i+2], A: 255})
+		}
+	}
+	flattenedPixels, _, _ := flattenToWhiteRGB(flattened)
+	flattenedHash, flattenedQuality, err := HashRGB(flattenedPixels, width, height, width*3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != flattenedHash || gotQuality != flattenedQuality || Hamming(got, flattenedHash) != 0 {
+		t.Fatalf("transparent PNG and white-flattened RGB differ: %s/%d, %s/%d", got, gotQuality, flattenedHash, flattenedQuality)
+	}
+}
+
+func flattenToWhiteRGB(img image.Image) ([]byte, int, int) {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+	pixels := make([]byte, width*height*3)
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			pixel := color.NRGBAModel.Convert(img.At(bounds.Min.X+x, bounds.Min.Y+y)).(color.NRGBA)
+			alpha := uint16(pixel.A)
+			i := (y*width + x) * 3
+			pixels[i] = uint8((uint16(pixel.R)*alpha + 255*(255-alpha) + 127) / 255)
+			pixels[i+1] = uint8((uint16(pixel.G)*alpha + 255*(255-alpha) + 127) / 255)
+			pixels[i+2] = uint8((uint16(pixel.B)*alpha + 255*(255-alpha) + 127) / 255)
+		}
+	}
+	return pixels, width, height
 }
 
 func TestInvalidBufferLayout(t *testing.T) {

@@ -2,17 +2,17 @@
 
 ## 結論
 
-PDQ 核心與 C++ 參考輸出相符：8 張參考圖品質都是 100，hash 距離為 2–6；移植的 8 個 dihedral hash 與 C++ `dihedral` 輸出距離為 4–8。圖片門檻建議高信心 `Hamming ≤ 17`、低信心 `Hamming ≤ 134`。前者在這批不同內容樣本中 0/85 誤命中，與最近的不同內容 pair 保留 5 bit 間距，因此 D50 沒有被這批樣本推翻。
+PDQ 核心與 C++ 參考輸出相符：8 張參考圖品質都是 100，hash 距離為 2–6；移植的 8 個 dihedral hash 與 C++ `dihedral` 輸出距離為 4–8。決策規則是品質 `≤ 49` 跳過；PDQ `≤ 17` 自動下架；PDQ `18–31` 且標題 Jaccard `≥ 0.50` 送人工審查；其他情況不處置。白底攤平後的不同內容樣本沒有 pair 落在 `≤ 17`，最近距離為 22；本次樣本沒有推翻 D50。
 
 ## 實作
 
-`internal/platform/contentmatch/pdq` 以 Go 標準庫解碼 JPEG／PNG，依 0.299/0.587/0.114 轉亮度，對全解析度亮度做兩輪 Jarosz box filter，再取中心點降至 64×64、計算 64→16×16 DCT、中位數位元與梯度品質。Hash 使用 32-byte 固定陣列，hex 字串順序與 C++ 一致；提供 RGB、luma、`image.Image`、bytes 輸入與 Hamming 距離。解碼不套用 EXIF 方向；C++ 工具也未做自動旋轉。
+`internal/platform/contentmatch/pdq` 不解碼圖片，只接收已解碼的 RGB 或 luma buffer；呼叫端負責解碼限制與 alpha 處理，透明像素先合成白底。套件依 0.299/0.587/0.114 轉亮度，對全解析度亮度做兩輪 Jarosz box filter，再取中心點降至 64×64、計算 64→16×16 DCT、中位數位元與梯度品質。Hash 使用 32-byte 固定陣列，hex 字串順序與 C++ 一致，並提供 Hamming 距離。參考影像用標準庫於測試／spike 解碼，未套用 EXIF 方向；C++ 工具也未做自動旋轉。
 
 `internal/platform/contentmatch/textsim` 提供 NFKC、小寫、移除標點與空白後的字元 bigram set Jaccard。只使用 `golang.org/x/text`，它已在 backend 的 `go.mod`；沒有新增或升級依賴。
 
 ## 樣本與生成方式
 
-基礎圖共 9 張：`bridge-1-original.jpg`、LabelMe `q0003.jpg`、`q0004.jpg`、`q0122.jpg`、`q0291.jpg`、`q0746.jpg`、`q1050.jpg`、`q2821.jpg`，以及 `pen-and-coaster.png`。ThreatExchange 輸入位於唯讀參考 checkout，commit `7bbfbf0e26e50d5ca04dbeac0a686c20176e1513`。
+基礎圖共 9 張：`bridge-1-original.jpg`、LabelMe `q0003.jpg`、`q0004.jpg`、`q0122.jpg`、`q0291.jpg`、`q0746.jpg`、`q1050.jpg`、`q2821.jpg`，以及 `pen-and-coaster.png`。ThreatExchange 輸入位於唯讀 checkout，commit `7bbfbf0e26e50d5ca04dbeac0a686c20176e1513`。本次重測將每張基礎圖與每個轉換樣本都先合成白底，再交給同一 RGB hash 路徑；JPEG q40 和 PNG 樣本也一致。
 
 每張基礎圖產生 7 個同內容樣本：50%／25% bilinear resize、JPEG quality 40、中心裁切（寬高各保留 90%）、左上對齊裁切（移除右側與底部各 10% 尺寸）、35%×30% 且 alpha 155/255 的 HAWKR logo 浮水印、亮度乘 1.08。浮水印覆蓋面積是 10.5%。
 
@@ -35,21 +35,23 @@ PDQ 核心與 C++ 參考輸出相符：8 張參考圖品質都是 100，hash 距
 | 全部同內容 | 63 | 49 | 0 / 24 / 134 / 154 |
 | 全部不同內容 | 108 | 85 | 22 / 118 / 138 / 156 |
 
+每一組距離都由本次一致白底攤平後重測；數值與前一輪相同。
+
 ## 門檻建議
 
-| 門檻 | 值 | 同內容命中 / 漏失 | 不同內容誤命中 | 說明 |
-|---|---:|---:|---:|---|
-| 高信心、自動處置候選 | `≤ 17` | 20/49 / 29/49 | 0/85 | 最近不同內容距離 22，保留 5 bit 間距；樣本未觸發 D50 推翻條件 |
-| 產業基線 | `≤ 31` | 28/49 / 21/49 | 1/85 | `photo/q0003` 與 `photo/q0122` 距離 22，不能直接當高信心自動處置門檻 |
-| 低信心、送人工審查候選 | `≤ 134` | 47/49 / 2/49 | 77/85 | 覆蓋 96% 可用同內容樣本，但此樣本下不同內容誤命中 91%；人工佇列量能尚未量測 |
+| 決策 | 規則 | 同內容結果 | 不同內容結果 | 說明 |
+|---|---|---:|---:|---|
+| 自動下架 | 品質 `> 49` 且 PDQ `≤ 17` | 命中 20/49、漏失 29/49 | 誤下架 0/85 | 最近不同內容距離 22，與門檻相差 5 bit；D50 條件未觸發 |
+| 人工審查 | 品質 `> 49`、PDQ `18–31` 且標題 Jaccard `≥ 0.50` | 圖片單看有 8/49 落在此距離帶 | 圖片單看有 1/85 落在此距離帶 | 標題與圖片樣本未配對，無法測得合併規則的命中與誤報數 |
+| 不處置 | 品質 `≤ 49`，或不符合以上規則 | — | — | 低品質樣本跳過；其餘不自動下架也不送審 |
 
-高信心門檻取 `min(31, 最小不同內容距離 - 5)`，其中 31 是 ThreatExchange README 建議上限，5 是本次保留的 bit 間距。低信心門檻取同內容距離的 p95。兩者都只描述這批人工挑選樣本，不是正式誤判率估計；尤其 49 個同內容與 85 個不同內容 pair 不是實際上架流量比例。
+人工審查距離帶的圖片單項結果為同內容 8 命中、41 不在帶內；不同內容 1 誤進距離帶、84 不在帶內。這些影像 pair 沒有相應的標題 pair，不能推算再套用 `Jaccard ≥ 0.50` 後的實際命中／誤報。40 組標題樣本的獨立結果列於下節。這批人工挑選樣本不是正式誤判率估計，49 個同內容與 85 個不同內容 pair 也不是實際上架流量比例。
 
-裁切距離集中在 92–154，顯示 PDQ 對本次 10% 裁切樣本的召回弱。`≤ 134` 雖符合「覆蓋大多數同內容」的要求，但 77 個不同內容 pair 也會進審查，因此不能由這次 spike 推論待審量能可接受。
+裁切距離集中在 92–154，顯示 PDQ 對本次 10% 裁切樣本的召回弱；這些距離高於送審帶，因此不會因圖片相似度單獨進入人工佇列。
 
 ## 標題相似度
 
-40 組手寫 zh-TW 與英文 pair（20 組同商品改寫／換序／加行銷字，20 組同類別不同容量、口味或型號）。字元 bigram Jaccard 的同商品分布 min/median/p95/max 為 `0.098/0.472/0.750/0.750`；不同商品為 `0.250/0.547/0.792/0.833`，分布重疊明顯。暫列 `score ≥ 0.50` 作為人工排序候選：命中 9/20 同商品、漏 11/20，同時誤標 13/20 不同商品。這個分數不適合單獨決定自動下架；它只能作為待審排序訊號，正式門檻需以真實商品標題標註集重估。
+40 組手寫 zh-TW 與英文 pair（20 組同商品改寫／換序／加行銷字，20 組同類別不同容量、口味或型號）。字元 bigram Jaccard 的同商品分布 min/median/p95/max 為 `0.098/0.472/0.750/0.750`；不同商品為 `0.250/0.547/0.792/0.833`，分布重疊明顯。`score ≥ 0.50` 在單獨標題樣本中命中 9/20 同商品、漏 11/20，並誤標 13/20 不同商品。此值只作為 PDQ `18–31` 的人工審查條件，不單獨決定處置；正式門檻需以真實商品標題標註集重估。
 
 ## 參考向量與 dihedral
 
@@ -64,12 +66,21 @@ PDQ 核心與 C++ 參考輸出相符：8 張參考圖品質都是 100，hash 距
 
 ## 重現
 
-從 `backend/` 執行；樣本只寫到 scratchpad。輸入參考 checkout 唯讀，輸出與記錄可自行換到其他 scratch 路徑。
+從 `backend/` 執行；`-source` 與 `-out` 都是必填，生成樣本只寫到 scratchpad。取得參考資料的方式如下：
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/facebook/ThreatExchange.git /private/tmp/te-repo
+git -C /private/tmp/te-repo sparse-checkout init --cone
+git -C /private/tmp/te-repo sparse-checkout set pdq/data
+git -C /private/tmp/te-repo checkout 7bbfbf0e26e50d5ca04dbeac0a686c20176e1513
+```
+
+此 commit 的輸入目錄為 `/private/tmp/te-repo/pdq/data/reg-test-input`。重現命令：
 
 ```sh
 GOWORK=off go run docs/plans/2026-11-24-b4-catalog/b4-5g0-spike/main.go \
-  -source /private/tmp/claude-501/s/946447427602/scratchpad/te/repo/pdq/data/reg-test-input \
-  -out /private/tmp/claude-501/s/946447427602/scratchpad/g0-samples
+  -source /private/tmp/te-repo/pdq/data/reg-test-input \
+  -out /private/tmp/g0-samples
 ```
 
 建立樣本的 harness 在本附件 `main.go`，帶 `//go:build ignore`，明確 `go run` 可執行，但不進 backend 的 `go vet ./...` 或 lint 掃描。完整原始輸出如下；命令 exit code 為 0。
@@ -212,10 +223,9 @@ QUALITY different/photo/pen-and-coaster.png q=100
 DIFFERENT group=same-studio-backdrop pairs=36 eligible=28 excluded-q<=49=8 distance[min/median/p95/max]=84/119.0/132/138
 DIFFERENT group=same-photo-backdrop pairs=36 eligible=36 excluded-q<=49=0 distance[min/median/p95/max]=22/98.0/126/126
 THRESHOLD_INPUT same_pairs=63 same_eligible=49 different_pairs=108 different_eligible=85
-THRESHOLD baseline distance<=31 same-detected=28 same-missed=21 different-fp=1 different-tn=84
-THRESHOLD high-confidence distance<=17 baseline=31 margin=5 same-detected=20 same-missed=29 different-fp=0
-D50 different-content-pairs-at-or-below-high=0 names=none
-THRESHOLD low-confidence distance<=134 same-detected=47 same-missed=2 different-fp=77
+RULE auto-takedown image-distance<=17 same-hit=20 same-miss=29 different-fp=0 different-tn=85
+RULE review image-distance=18..31 image-only same-hit=8 same-outside=41 different-fp=1 different-outside=84 title-gate=Jaccard>=0.50 title-image-pair-combination=not-measurable
+D50 different-content-pairs-at-or-below-auto=0 names=none
 DISTRIBUTION same[min/median/p95/max]=0/24.0/134/154 different[min/median/p95/max]=22/118.0/138/156
 NEAREST_DIFFERENT distance=22 pair=photo/q0003/photo/q0122 qualities=100,100
 NEAREST_DIFFERENT distance=34 pair=photo/q0003/photo/q0004 qualities=100,100
@@ -234,9 +244,9 @@ TITLE kind=same pair=tumbler score=0.750
 TITLE kind=same pair=vacuum score=0.607
 TITLE kind=same pair=lego-car score=0.516
 TITLE kind=same pair=air-force score=0.370
-TITLE kind=same pair=pillowcase score=0.143
+TITLE kind=same pair=pillowcase score=0.148
 TITLE kind=same pair=canon-kit score=0.483
-TITLE kind=same pair=billy score=0.367
+TITLE kind=same pair=billy score=0.393
 TITLE kind=same pair=probiotic score=0.533
 TITLE kind=same pair=switch-red score=0.273
 TITLE kind=same pair=sonicare score=0.625
@@ -270,5 +280,5 @@ TITLE kind=different pair=earbuds-model score=0.478
 TITLE_PAIRS same=20 different=20 total=40
 TITLE_DISTRIBUTION same[min/median/p95/max]=0.098/0.472/0.750/0.750 different[min/median/p95/max]=0.250/0.547/0.792/0.833
 TITLE_THRESHOLD review-score>=0.50 balanced-accuracy=0.400 same-detected=9 same-missed=11 different-fp=13 different-tn=7
-
+exit=0
 ```

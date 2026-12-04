@@ -1,13 +1,8 @@
 package pdq
 
 import (
-	"bytes"
 	"encoding/hex"
 	"errors"
-	"image"
-	"image/color"
-	_ "image/jpeg"
-	_ "image/png"
 	"math"
 	"math/bits"
 )
@@ -28,8 +23,6 @@ const (
 )
 
 var ErrInvalidImage = errors.New("pdq: invalid image dimensions or stride")
-
-var ErrUnsupportedImage = errors.New("pdq: unsupported or malformed image")
 
 var dctMatrix = func() [16][64]float32 {
 	var matrix [16][64]float32
@@ -72,10 +65,7 @@ func HashRGB(pixels []byte, width, height, stride int) (Hash, int, error) {
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
 			i := y*stride + x*3
-			red := float32(pixels[i]) * float32(0.299)
-			green := float32(pixels[i+1]) * float32(0.587)
-			blue := float32(pixels[i+2]) * float32(0.114)
-			luma[y*width+x] = red + green + blue
+			luma[y*width+x] = rgbToLuma(pixels[i], pixels[i+1], pixels[i+2])
 		}
 	}
 	hash, quality, _ := hashLuma(luma, width, height)
@@ -94,29 +84,15 @@ func HashLuma(pixels []float32, width, height, stride int) (Hash, int, error) {
 	return hash, quality, nil
 }
 
-func HashImage(img image.Image) (Hash, int, error) {
-	luma, width, height, err := imageLuma(img)
-	if err != nil {
-		return Hash{}, 0, err
+func DihedralLuma(pixels []float32, width, height, stride int) (Dihedral, int, error) {
+	if !validLayout(width, height, stride, 1, len(pixels)) {
+		return Dihedral{}, 0, ErrInvalidImage
 	}
-	hash, quality, _ := hashLuma(luma, width, height)
-	return hash, quality, nil
-}
-
-func HashBytes(data []byte) (Hash, int, error) {
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return Hash{}, 0, errors.Join(ErrUnsupportedImage, err)
+	luma := make([]float32, width*height)
+	for y := 0; y < height; y++ {
+		copy(luma[y*width:(y+1)*width], pixels[y*stride:y*stride+width])
 	}
-	return HashImage(img)
-}
-
-func DihedralBytes(data []byte) (Dihedral, int, error) {
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return Dihedral{}, 0, errors.Join(ErrUnsupportedImage, err)
-	}
-	return DihedralImage(img)
+	return dihedralLuma(luma, width, height)
 }
 
 func DihedralRGB(pixels []byte, width, height, stride int) (Dihedral, int, error) {
@@ -127,44 +103,14 @@ func DihedralRGB(pixels []byte, width, height, stride int) (Dihedral, int, error
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
 			i := y*stride + x*3
-			red := float32(pixels[i]) * float32(0.299)
-			green := float32(pixels[i+1]) * float32(0.587)
-			blue := float32(pixels[i+2]) * float32(0.114)
-			luma[y*width+x] = red + green + blue
+			luma[y*width+x] = rgbToLuma(pixels[i], pixels[i+1], pixels[i+2])
 		}
 	}
 	return dihedralLuma(luma, width, height)
 }
 
-func DihedralImage(img image.Image) (Dihedral, int, error) {
-	luma, width, height, err := imageLuma(img)
-	if err != nil {
-		return Dihedral{}, 0, err
-	}
-	return dihedralLuma(luma, width, height)
-}
-
-func imageLuma(img image.Image) ([]float32, int, int, error) {
-	if img == nil {
-		return nil, 0, 0, ErrInvalidImage
-	}
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-	if !validLayout(width, height, width, 1, width*height) {
-		return nil, 0, 0, ErrInvalidImage
-	}
-	luma := make([]float32, width*height)
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			pixel := color.NRGBAModel.Convert(img.At(bounds.Min.X+x, bounds.Min.Y+y)).(color.NRGBA)
-			red := float32(pixel.R) * float32(0.299)
-			green := float32(pixel.G) * float32(0.587)
-			blue := float32(pixel.B) * float32(0.114)
-			luma[y*width+x] = red + green + blue
-		}
-	}
-	return luma, width, height, nil
+func rgbToLuma(red, green, blue uint8) float32 {
+	return float32(red)*float32(0.299) + float32(green)*float32(0.587) + float32(blue)*float32(0.114)
 }
 
 func validLayout(width, height, stride, channels, length int) bool {

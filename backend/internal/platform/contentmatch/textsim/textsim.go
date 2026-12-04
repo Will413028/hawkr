@@ -13,11 +13,16 @@ type bigram struct {
 }
 
 func Similarity(left, right string) float64 {
-	leftBigrams := makeBigrams(normalize(left))
-	rightBigrams := makeBigrams(normalize(right))
-	if len(leftBigrams) == 0 || len(rightBigrams) == 0 {
+	leftRunes := normalize(left)
+	rightRunes := normalize(right)
+	if len(leftRunes) < 2 || len(rightRunes) < 2 {
+		if string(leftRunes) == string(rightRunes) {
+			return 1
+		}
 		return 0
 	}
+	leftBigrams := makeBigrams(leftRunes)
+	rightBigrams := makeBigrams(rightRunes)
 	intersection := 0
 	for item := range leftBigrams {
 		if _, ok := rightBigrams[item]; ok {
@@ -34,7 +39,7 @@ func normalize(value string) []rune {
 	value = norm.NFKC.String(value)
 	result := make([]rune, 0, len(value))
 	for _, character := range value {
-		if !unicode.IsPunct(character) && !unicode.IsSpace(character) {
+		if !unicode.IsPunct(character) && !unicode.IsSpace(character) && !unicode.IsSymbol(character) {
 			result = append(result, character)
 		}
 	}
