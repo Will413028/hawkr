@@ -68,9 +68,9 @@
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/convert.go",
       "old": "\t\tif err != nil {\n\t\t\treturn nil, apperr.WithCause(apperr.Unavailable(\"暫時無法讀取買家\"), err)\n\t\t}\n\t\tfor _, d := range rows {",
-      "new": "\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n\t\tfor _, d := range rows {",
+      "new": "\t\tif err != nil {\n\t\t\t_ = apperr.Unavailable(\"暫時無法讀取買家\")\n\t\t\tcontinue\n\t\t}\n\t\tfor _, d := range rows {",
       "test": "internal/httpapi/coupon ^TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes$",
-      "why": "買家顯示資料讀取失敗時照常回明細（暱稱留空），不整個失敗（D3 出站），測試要紅。"
+      "why": "忽略買家顯示查詢錯誤會讓流程落到名單缺漏錯誤，丟失原本的 UNAVAILABLE 分類；測試應阻止這個降級。"
     },
     {
       "id": "end-campaign-not-scoped-to-store",
@@ -221,9 +221,9 @@
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/convert.go",
       "old": "return nil, apperr.WithCause(apperr.Unavailable(\"暫時無法讀取買家\"), err)",
-      "new": "return nil, err",
+      "new": "return nil, fmt.Errorf(\"%v: %w\", apperr.Unavailable(\"暫時無法讀取買家\"), err)",
       "test": "internal/httpapi/coupon ^TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes$",
-      "why": "買家顯示資料讀取失敗不分類成 Unavailable（與店家卡片不同），測試要紅。"
+      "why": "買家顯示查詢失敗必須維持 UNAVAILABLE 分類；只把 UNAVAILABLE 包裝成文字、實際包住底層錯誤會改變錯誤分類。"
     },
     {
       "id": "claimable-sql-lists-other-buyers-designated",

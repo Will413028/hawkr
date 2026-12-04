@@ -23,9 +23,9 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
       "old": "copies[originalID] = secureID",
-      "new": "copies[originalID] = originalID",
+      "new": "_ = secureID\ncopies[originalID] = originalID",
       "test": "internal/app ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
-      "why": "對原公開圖片保全會讓商品編輯刪圖時無法驗證副本獨立存續。"
+      "why": "快照內容必須以 SECURE 副本 ID 取代公開原圖 ID；沿用原 ID 會讓商品編輯刪除原圖時一併失去快照圖片。"
     },
     {
       "id": "skip-secure-image-copy",
