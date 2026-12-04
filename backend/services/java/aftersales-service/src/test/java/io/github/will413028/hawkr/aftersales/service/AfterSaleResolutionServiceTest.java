@@ -5,7 +5,6 @@ import io.github.will413028.hawkr.aftersales.entity.AfterSaleCaseEntity;
 import io.github.will413028.hawkr.aftersales.entity.RefundTaskEntity;
 import io.github.will413028.hawkr.aftersales.exception.AfterSalesBusinessException;
 import io.github.will413028.hawkr.aftersales.grpc.client.CouponGrpcClient;
-import io.github.will413028.hawkr.aftersales.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.aftersales.mapper.AfterSaleCaseMapper;
 import io.github.will413028.hawkr.aftersales.mapper.AfterSaleResolutionMapper;
 import io.github.will413028.hawkr.aftersales.mapper.RefundTaskMapper;
@@ -14,12 +13,9 @@ import io.github.will413028.hawkr.common.utils.code.AfterSaleCaseStatus;
 import io.github.will413028.hawkr.common.utils.code.AfterSaleResolutionType;
 import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
 import io.github.will413028.hawkr.common.utils.code.PaymentMethod;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
 import io.github.will413028.hawkr.common.utils.code.WorkerTaskStatus;
 import io.github.will413028.hawkr.coupon.grpc.GrantSellerCompensationCouponResponse;
 import io.github.will413028.hawkr.coupon.grpc.SellerCompensationCouponData;
-import io.github.will413028.hawkr.shipping.grpc.CreateReturnShipmentResponse;
-import io.github.will413028.hawkr.shipping.grpc.ReturnShipmentData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,16 +32,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * #1150：售後決議 envelope-code 檢查（依《Java gRPC 錯誤處理規範》§7.0）。
- *
- * <p>覆蓋：
- * <ul>
- *   <li>handleCouponCompensation：coupon grant 回 code≠0（如 amount=0 被擋）→ throw + 不 insert resolution + 不關案</li>
- *   <li>handleCouponCompensation：grant 成功 → 正常 insert + 關案（success path）</li>
- *   <li>handleReturnRefund：shipping 建單回 code≠0 → throw + 不 insert resolution + 不推進 RETURN_PENDING</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSaleResolutionServiceTest {
@@ -53,7 +39,6 @@ class AfterSaleResolutionServiceTest {
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSaleResolutionMapper resolutionMapper;
     @Mock private RefundTaskMapper refundTaskMapper;
-    @Mock private ShippingGrpcClient shippingGrpcClient;
     @Mock private CouponGrpcClient couponGrpcClient;
     @Mock private AfterSaleAuditService auditService;
     @Mock private AfterSalesProperties properties;
@@ -81,7 +66,6 @@ class AfterSaleResolutionServiceTest {
         c.setBuyerId(BUYER);
         c.setStatus(AfterSaleCaseStatus.PENDING.value());
         c.setPaymentMethod(PaymentMethod.CREDIT_CARD.value());
-        c.setShippingMethod(ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value());
         c.setRefundableAmount(500L);
         c.setMerId("HAWK2683382637");
         c.setDeliveryTemp("NORMAL");
@@ -106,7 +90,7 @@ class AfterSaleResolutionServiceTest {
 
         AfterSalesBusinessException ex = assertThrows(AfterSalesBusinessException.class, () ->
                 service.resolve(SELLER, CASE_NO, AfterSaleResolutionType.COUPON_COMPENSATION.value(),
-                        null, null, null, null, 0L, 500L, "補償"));
+                        null, null, null, 0L, 500L, "補償"));
 
         assertEquals(GrpcResponseCode.AFTERSALE_COUPON_COMPENSATION_FAILED.code(), ex.code());
         verify(resolutionMapper, never()).insert(any());
@@ -125,7 +109,7 @@ class AfterSaleResolutionServiceTest {
         when(caseMapper.closeByCouponCompensation(anyString(), any())).thenReturn(1);
 
         service.resolve(SELLER, CASE_NO, AfterSaleResolutionType.COUPON_COMPENSATION.value(),
-                null, null, null, null, 100L, 600L, "補償");
+                null, null, null, 100L, 600L, "補償");
 
         verify(resolutionMapper, times(1)).insert(any());
         verify(caseMapper, times(1)).closeByCouponCompensation(eq(CASE_NO), any());
@@ -142,7 +126,7 @@ class AfterSaleResolutionServiceTest {
         when(caseMapper.closeByCouponCompensation(anyString(), any())).thenReturn(1);
 
         service.resolve(SELLER, CASE_NO, AfterSaleResolutionType.COUPON_COMPENSATION.value(),
-                null, null, null, null, 100L, 600L, "補償");
+                null, null, null, 100L, 600L, "補償");
 
         verify(couponGrpcClient).grantSellerCompensationCoupon(
                 eq(String.valueOf(SELLER)), eq(String.valueOf(BUYER)), eq("100"), eq("600"), eq("補償"),
@@ -150,23 +134,15 @@ class AfterSaleResolutionServiceTest {
     }
 
     @Test
-    void returnRefund_shipmentFailed_throwsAndDoesNotAdvance() {
-        when(shippingGrpcClient.createReturnCvsShipment(
-                anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(CreateReturnShipmentResponse.newBuilder()
-                        .setCode(GrpcResponseCode.INTERNAL_ERROR.code())
-                        .setMessage("PayUni 物流建單失敗 SHIP02080")
-                        .build());
-
+    void returnRefund_isUnsupportedAndDoesNotAdvance() {
         AfterSalesBusinessException ex = assertThrows(AfterSalesBusinessException.class, () ->
                 service.resolve(SELLER, CASE_NO, AfterSaleResolutionType.RETURN_REFUND.value(),
-                        null, ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value(), null, null, null, null, null));
+                        null, null, null, null, null, null));
 
-        assertEquals(GrpcResponseCode.RETURN_SHIPMENT_FAILED.code(), ex.code());
+        assertEquals(GrpcResponseCode.INVALID_PARAM.code(), ex.code());
         verify(resolutionMapper, never()).insert(any());
         verify(caseMapper, never()).markReturnPending(anyString(), any(), anyString(), any(), any());
     }
-
 
     @Test
     void resolve_callerIdDiffersFromCaseStoreId_throwsNotOwner() {
@@ -175,7 +151,7 @@ class AfterSaleResolutionServiceTest {
         AfterSalesBusinessException ex = assertThrows(
                 AfterSalesBusinessException.class,
                 () -> service.resolve(wrongCallerId, CASE_NO, AfterSaleResolutionType.FULL_REFUND_NO_RETURN.value(),
-                        null, null, null, null, null, null, null));
+                        null, null, null, null, null, null));
         assertEquals(GrpcResponseCode.AFTERSALE_NOT_OWNER.code(), ex.code());
     }
 
@@ -190,7 +166,7 @@ class AfterSaleResolutionServiceTest {
         when(caseMapper.markRefundProcessingFromResolution(CASE_NO)).thenReturn(1);
 
         service.resolve(SELLER, CASE_NO, AfterSaleResolutionType.FULL_REFUND_NO_RETURN.value(),
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null);
 
         ArgumentCaptor<RefundTaskEntity> taskCaptor = ArgumentCaptor.forClass(RefundTaskEntity.class);
         verify(refundTaskMapper).insert(taskCaptor.capture());

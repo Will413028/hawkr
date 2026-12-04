@@ -25,7 +25,6 @@ import io.github.will413028.hawkr.order.exception.OrderNotFoundException;
 import io.github.will413028.hawkr.order.grpc.client.PaymentGrpcClient;
 import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.payment.grpc.GetPaymentResponse;
 import io.github.will413028.hawkr.payment.grpc.PaymentDetail;
 import io.github.will413028.hawkr.buyer.grpc.BuyerDisplay;
@@ -36,10 +35,9 @@ import io.github.will413028.hawkr.order.mq.OrderEventPublisher;
 import io.github.will413028.hawkr.order.repository.OrderItemRepository;
 import io.github.will413028.hawkr.order.repository.OrderRepository;
 import io.github.will413028.hawkr.order.service.OrderService;
+import io.github.will413028.hawkr.order.constant.OrderConstants;
 import io.github.will413028.hawkr.order.util.MaskUtils;
 import io.github.will413028.hawkr.order.grpc.*;
-import io.github.will413028.hawkr.shipping.grpc.GetShipmentResponse;
-import io.github.will413028.hawkr.shipping.grpc.ShipmentDetailView;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
@@ -74,7 +72,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private final CouponReleaseService couponReleaseService;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
-    private final ShippingGrpcClient shippingGrpcClient;
     private final PaymentGrpcClient paymentGrpcClient;
     private final SellerGrpcClient sellerGrpcClient;
     private final BuyerGrpcClient buyerGrpcClient;
@@ -87,7 +84,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     public OrderGrpcService(OrderService orderService, CheckoutService checkoutService,
                             CouponReleaseService couponReleaseService,
                             OrderRepository orderRepository, OrderItemRepository orderItemRepository,
-                            ShippingGrpcClient shippingGrpcClient, PaymentGrpcClient paymentGrpcClient,
+                            PaymentGrpcClient paymentGrpcClient,
                             SellerGrpcClient sellerGrpcClient, BuyerGrpcClient buyerGrpcClient,
                             io.github.will413028.hawkr.order.grpc.client.MediaGrpcClient mediaGrpcClient,
                             MediaUrlProperties mediaUrlProperties,
@@ -99,7 +96,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         this.couponReleaseService = couponReleaseService;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
-        this.shippingGrpcClient = shippingGrpcClient;
         this.paymentGrpcClient = paymentGrpcClient;
         this.sellerGrpcClient = sellerGrpcClient;
         this.buyerGrpcClient = buyerGrpcClient;
@@ -109,45 +105,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         this.orderInvoiceSnapshotRepository = orderInvoiceSnapshotRepository;
         this.eventPublisher = eventPublisher;
     }
-
-    /**
-     * 聚合物流資訊（graceful fallback：失敗時回傳 null，使用 Order 快照）
-     */
-    /**
-     * 批次聚合 shipment（賣家列表頁專用，graceful fallback：失敗時回空 Map）
-     */
-    private Map<String, ShipmentDetailView> fetchShipmentsBatchQuietly(List<String> orderNos) {
-        if (orderNos == null || orderNos.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        try {
-            io.github.will413028.hawkr.shipping.grpc.GetShipmentsByOrderNosResponse resp =
-                    shippingGrpcClient.getShipmentsByOrderNos(orderNos);
-            Map<String, ShipmentDetailView> map = new java.util.HashMap<>();
-            for (ShipmentDetailView v : resp.getDataList()) {
-                map.put(v.getOrderNo(), v);
-            }
-            return map;
-        } catch (Exception e) {
-            log.warn("OrderGrpcService.fetchShipmentsBatch.fallback",
-                    "批次物流聚合失敗，使用 Order 快照", "count", String.valueOf(orderNos.size()));
-            return Collections.emptyMap();
-        }
-    }
-
-    private ShipmentDetailView fetchShipmentQuietly(String orderNo) {
-        try {
-            GetShipmentResponse resp = shippingGrpcClient.getShipmentByOrderNo(orderNo);
-            if (resp.getCode() == 0 && resp.hasData()) {
-                return resp.getData();
-            }
-        } catch (Exception e) {
-            log.warn("OrderGrpcService.fetchShipment.fallback",
-                    "物流資訊聚合失敗，使用 Order 快照", "order_no", orderNo);
-        }
-        return null;
-    }
-
 
     /**
      * 聚合買家資訊（graceful fallback：失敗時回傳空 Map）。
@@ -196,27 +153,12 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             io.github.will413028.hawkr.common.utils.code.OrderStatus.PARTIALLY_REFUNDED.value(),
             io.github.will413028.hawkr.common.utils.code.OrderStatus.FULLY_REFUNDED.value()
     );
-    private static final java.util.Set<String> STATUS_SHIPPING_SOURCE = java.util.Set.of(
-            io.github.will413028.hawkr.common.utils.code.OrderStatus.PENDING_SHIPMENT.value(),
-            io.github.will413028.hawkr.common.utils.code.OrderStatus.IN_TRANSIT.value(),
-            io.github.will413028.hawkr.common.utils.code.OrderStatus.WAITING_PICKUP.value(),
-            io.github.will413028.hawkr.common.utils.code.OrderStatus.SHIPPING_ABNORMAL.value(),
-            io.github.will413028.hawkr.common.utils.code.OrderStatus.DELIVERED.value()
-    );
-
-    /**
-     * 批次聚合每個 order 的 provider_status / provider_message：
-     * 依 order.status 分組決定 SoT 服務（PAYMENT / REFUND / SHIPPING / RETURN_SHIPPING），
-     * 對每組各發一次 batch RPC。部分失敗容忍（收斂規範 §6.3）。
-     */
     private Map<String, ProviderPair> resolveProviderStatusMap(List<OrderEntity> orders) {
         Map<String, ProviderPair> out = new java.util.HashMap<>();
         if (orders == null || orders.isEmpty()) return out;
 
         List<String> paymentOrderNos = new java.util.ArrayList<>();
         List<String> refundOrderNos = new java.util.ArrayList<>();
-        List<String> shippingOrderNos = new java.util.ArrayList<>();
-        List<String> returnShippingOrderNos = new java.util.ArrayList<>();
 
         for (OrderEntity o : orders) {
             String s = o.getStatus();
@@ -225,15 +167,11 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                 paymentOrderNos.add(o.getOrderNo());
             } else if (STATUS_REFUND_SOURCE.contains(s)) {
                 refundOrderNos.add(o.getOrderNo());
-            } else if (STATUS_SHIPPING_SOURCE.contains(s)) {
-                shippingOrderNos.add(o.getOrderNo());
             }
         }
 
         mergePaymentProvider(paymentOrderNos, out);
         mergeRefundProvider(refundOrderNos, out);
-        mergeShippingProvider(shippingOrderNos, false, out);
-        mergeShippingProvider(returnShippingOrderNos, true, out);
         return out;
     }
 
@@ -258,18 +196,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         } catch (Exception e) {
             log.warn("OrderGrpcService.providerStatus.refund.fallback",
                     "Refund provider 聚合失敗: " + e.getMessage());
-        }
-    }
-
-    private void mergeShippingProvider(List<String> orderNos, boolean isReturn, Map<String, ProviderPair> out) {
-        if (orderNos.isEmpty()) return;
-        try {
-            var resp = shippingGrpcClient.batchGetProviderStatusByOrderIds(orderNos, isReturn);
-            resp.getEntriesMap().forEach((k, v) ->
-                    out.put(k, new ProviderPair(v.getProviderStatus(), v.getProviderMessage())));
-        } catch (Exception e) {
-            log.warn("OrderGrpcService.providerStatus.shipping.fallback",
-                    "Shipping provider 聚合失敗 isReturn=" + isReturn + " err=" + e.getMessage());
         }
     }
 
@@ -343,10 +269,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                     ProtoConversionUtils.parseLongRequired(request.getTotalOriginalAmount(), "totalOriginalAmount"),
                     ProtoConversionUtils.parseLongRequired(request.getTotalActualAmount(), "totalActualAmount"),
                     request.getCheckoutId(),
-                    request.getDeliveryTemp().isEmpty() ? null : request.getDeliveryTemp(),
-                    request.getShippingMethod().isEmpty() ? null : request.getShippingMethod(),
-                    ProtoConversionUtils.parseLongOrDefault(request.getShippingFee(), 0L),
-                    request.getShippingFeePayer().isEmpty() ? null : request.getShippingFeePayer()
+                    request.getDeliveryTemp().isEmpty() ? null : request.getDeliveryTemp()
             );
 
             responseObserver.onNext(CreateOrderResponse.newBuilder()
@@ -400,7 +323,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                     ProtoConversionUtils.parseLongRequired(request.getStoreId(), "storeId"),
                     ProtoConversionUtils.parseLongRequired(request.getAcceptanceId(), "acceptanceId"),
                     ProtoConversionUtils.parseLongRequired(request.getTotalAmount(), "totalAmount"),
-                    ProtoConversionUtils.parseLongOrDefault(request.getShippingFee(), 0L),
+                    OrderConstants.CHECKOUT_SHIPPING_FEE,
                     request.getSkuId().isEmpty()
                             ? null
                             : ProtoConversionUtils.parseUuidRequired(request.getSkuId(), "skuId"),
@@ -578,14 +501,13 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
 
             List<OrderItemEntity> items = orderService.getOrderItems(request.getOrderNo());
             List<RefundRequestEntity> refunds = orderService.getRefundHistory(request.getOrderNo());
-            ShipmentDetailView shipment = fetchShipmentQuietly(order.getOrderNo());
 
             Map<Long, SellerMeta> sellerMetaMap = fetchSellerMetaQuietly(List.of(order.getStoreId()));
             SellerMeta sellerMeta = sellerMetaMap.get(order.getStoreId());
             String cdnBaseUrl = getCdnBaseUrl();
 
             OrderDetailView baseDetail = OrderProtoConverter.toDetailView(
-                    order, items, refunds, shipment, sellerMeta, null, cdnBaseUrl, false);
+                    order, items, refunds, sellerMeta, null, cdnBaseUrl, false);
             OrderDetailView detail = enrichProvider(baseDetail, resolveProviderStatusFor(order));
 
             responseObserver.onNext(GetOrderResponse.newBuilder()
@@ -733,9 +655,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             Map<Long, BuyerDisplay> buyerDisplayMap = fetchBuyerDisplayQuietly(buyerIds);
             String cdnBaseUrl = getCdnBaseUrl();
 
-            Map<String, ShipmentDetailView> shipmentMap = fetchShipmentsBatchQuietly(
-                    orders.stream().map(OrderEntity::getOrderNo).toList());
-
             Map<String, ProviderPair> providerMap = resolveProviderStatusMap(orders);
 
             List<OrderSummaryView> summaries = orders.stream()
@@ -743,8 +662,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                         OrderSummaryView base = OrderProtoConverter.toSummaryView(o,
                                 orderService.getOrderItems(o.getOrderNo()),
                                 sellerMetaMap.get(o.getStoreId()),
-                                buyerDisplayMap.get(o.getBuyerId()), cdnBaseUrl, true,
-                                shipmentMap.get(o.getOrderNo()));
+                                buyerDisplayMap.get(o.getBuyerId()), cdnBaseUrl, true);
                         return enrichProvider(base, providerMap.get(o.getOrderNo()));
                     })
                     .map(s -> delegation != null ? applyDelegatedProjection(s) : s)
@@ -809,7 +727,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
 
             List<OrderItemEntity> items = orderService.getOrderItems(request.getOrderNo());
             List<RefundRequestEntity> refunds = orderService.getRefundHistory(request.getOrderNo());
-            ShipmentDetailView shipment = fetchShipmentQuietly(order.getOrderNo());
 
             Map<Long, SellerMeta> sellerMetaMap = fetchSellerMetaQuietly(List.of(order.getStoreId()));
             SellerMeta sellerMeta = sellerMetaMap.get(order.getStoreId());
@@ -818,7 +735,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             String cdnBaseUrl = getCdnBaseUrl();
 
             OrderDetailView baseDetail = OrderProtoConverter.toDetailView(
-                    order, items, refunds, shipment, sellerMeta, buyerDisplay, cdnBaseUrl, true);
+                    order, items, refunds, sellerMeta, buyerDisplay, cdnBaseUrl, true);
             OrderDetailView detail = enrichProvider(baseDetail, resolveProviderStatusFor(order));
             if (delegation != null) {
                 detail = applyDelegatedProjection(detail, reveal);
@@ -872,12 +789,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private static OrderSummaryView applyDelegatedProjection(OrderSummaryView summary) {
         return summary.toBuilder()
                 .setShippingAddress(nullToEmpty(MaskUtils.maskAddressToDistrict(summary.getShippingAddress())))
-                .clearLabelKey()
-                .clearLabelExpireAt()
-                .clearPartnerId()
-                .clearOdno()
-                .clearValidationNo()
-                .clearShipmentPhotoKeys()
                 .clearPickupStoreName()
                 .clearProviderStatus()
                 .clearProviderMessage()
@@ -894,12 +805,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private static OrderDetailView applyDelegatedProjection(OrderDetailView detail, boolean reveal) {
         OrderDetailView.Builder builder = detail.toBuilder()
                 .clearShipmentNo()
-                .clearLabelKey()
-                .clearLabelExpireAt()
-                .clearPartnerId()
-                .clearOdno()
-                .clearValidationNo()
-                .clearShipmentPhotoKeys()
                 .clearReceiptPhotoKeys()
                 .clearPickupStoreName()
                 .clearCvsStoreId()
@@ -933,57 +838,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         return value != null ? value : "";
     }
 
-
-    @Override
-    public void getOrderForShipping(GetOrderForShippingRequest request, StreamObserver<GetOrderForShippingResponse> responseObserver) {
-        try {
-            String orderNo = request.getOrderNo();
-
-            log.info("OrderGrpcService.getOrderForShipping.start", "取得物流建單資訊",
-                    "order_no", orderNo);
-
-            OrderEntity order = orderService.getOrderForShipping(orderNo);
-
-            OrderItemEntity firstItem = orderItemRepository.findFirstByOrderNo(orderNo);
-            String productName = (firstItem != null) ? firstItem.getSkuName() : "";
-
-            OrderShippingInfo info = OrderShippingInfo.newBuilder()
-                    .setOrderNo(order.getOrderNo())
-                    .setStatus(order.getStatus())
-                    .setStoreId(String.valueOf(order.getStoreId()))
-                    .setBuyerId(String.valueOf(order.getBuyerId()))
-                    .setTotalActualAmount(String.valueOf(order.getTotalActualAmount()))
-                    .setRecipientName(order.getRecipientName() != null ? order.getRecipientName() : "")
-                    .setRecipientPhone(order.getRecipientPhone() != null ? order.getRecipientPhone() : "")
-                    .setShippingAddress(order.getShippingAddress() != null ? order.getShippingAddress() : "")
-                    .setCvsStoreId(order.getCvsStoreId() != null ? order.getCvsStoreId() : "")
-                    .setCvsStoreName(order.getCvsStoreName() != null ? order.getCvsStoreName() : "")
-                    .setShippingMethod(order.getShippingMethod() != null ? order.getShippingMethod() : "")
-                    .setProductName(productName)
-                    .setMerId(order.getMerId() != null ? order.getMerId() : "")
-                    .setDeliveryTemp(order.getDeliveryTemp() != null ? order.getDeliveryTemp() : "")
-                    .setDimensionSum(order.getDimensionSum() != null ? String.valueOf(order.getDimensionSum()) : "0")
-                    .build();
-
-            responseObserver.onNext(GetOrderForShippingResponse.newBuilder()
-                    .setCode(GrpcResponseCode.SUCCESS.code())
-                    .setMessage(GrpcResponseCode.SUCCESS.message())
-                    .setData(info)
-                    .build());
-            responseObserver.onCompleted();
-
-            log.info("OrderGrpcService.getOrderForShipping.done", "取得物流建單資訊完成",
-                    "order_no", orderNo);
-        } catch (OrderNotFoundException e) {
-            responseObserver.onNext(GetOrderForShippingResponse.newBuilder()
-                    .setCode(GrpcResponseCode.NOT_FOUND.code())
-                    .setMessage(e.getMessage())
-                    .build());
-            responseObserver.onCompleted();
-        } catch (Exception e) {
-            GrpcErrorHandler.handleException(responseObserver, GetOrderForShippingResponse.newBuilder(), e, "OrderGrpcService", "getOrderForShipping", GrpcResponseCode.INTERNAL_ERROR);
-        }
-    }
 
     @Override
     public void getOrderForPayment(GetOrderForPaymentRequest request, StreamObserver<GetOrderForPaymentResponse> responseObserver) {
@@ -1094,85 +948,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * Uber 即時報價中繼（Stage 8B W2-2）。
-     *
-     * <p>🔴 沒有 {@code OrderBusinessException} 分支<b>是刻意的</b>：
-     * {@code CheckoutService.uberQuote} 的契約是「業務失敗回 {@code available=false} ＋ 理由碼」，
-     * 不拋業務例外。真的冒出 {@code OrderBusinessException} 表示那條契約破了，
-     * 應該走 {@code GrpcErrorHandler} 的 500 讓它被看見，而不是靜靜轉成一個業務碼。
-     */
-    @Override
-    public void getUberQuoteForCheckout(OrderUberQuoteRequest request,
-                                        StreamObserver<OrderUberQuoteResponse> responseObserver) {
-        try {
-            GrpcAuthContext.requireAccountType(AccountType.BUYER);
-
-            OrderUberQuoteData data = checkoutService.uberQuote(
-                    request.getBuyerId(), request.getAddressId(), request.getItemsList());
-
-            responseObserver.onNext(OrderUberQuoteResponse.newBuilder()
-                    .setCode(GrpcResponseCode.SUCCESS.code())
-                    .setMessage(GrpcResponseCode.SUCCESS.message())
-                    .setData(data)
-                    .build());
-            responseObserver.onCompleted();
-        } catch (StatusRuntimeException e) {
-            Status.Code code = e.getStatus().getCode();
-            if (code != Status.Code.UNAUTHENTICATED && code != Status.Code.PERMISSION_DENIED) {
-                GrpcErrorHandler.handleException(responseObserver, OrderUberQuoteResponse.newBuilder(), e, "OrderGrpcService", "getUberQuoteForCheckout", GrpcResponseCode.INTERNAL_ERROR);
-                return;
-            }
-            responseObserver.onNext(OrderUberQuoteResponse.newBuilder()
-                    .setCode(code == Status.Code.UNAUTHENTICATED
-                            ? GrpcResponseCode.UNAUTHORIZED.code()
-                            : GrpcResponseCode.PERMISSION_DENIED.code())
-                    .setMessage(e.getStatus().getDescription())
-                    .build());
-            responseObserver.onCompleted();
-        } catch (Exception e) {
-            GrpcErrorHandler.handleException(responseObserver, OrderUberQuoteResponse.newBuilder(), e, "OrderGrpcService", "getUberQuoteForCheckout", GrpcResponseCode.INTERNAL_ERROR);
-        }
-    }
-
-    @Override
-    public void checkoutShippingFee(CheckoutShippingFeeRequest request, StreamObserver<CheckoutShippingFeeResponse> responseObserver) {
-        try {
-            GrpcAuthContext.requireAccountType(AccountType.BUYER);
-
-            CheckoutShippingFeeData data = checkoutService.shippingFee(
-                    request.getItemsList(),
-                    request.getShippingMethod(),
-                    request.getDeliveryTemp(),
-                    request.getReceiverZipCode(),
-                    request.getCvsStoreId()
-            );
-
-            responseObserver.onNext(CheckoutShippingFeeResponse.newBuilder()
-                    .setCode(GrpcResponseCode.SUCCESS.code())
-                    .setMessage(GrpcResponseCode.SUCCESS.message())
-                    .setData(data)
-                    .build());
-            responseObserver.onCompleted();
-        } catch (UnavailableItemsException e) {
-            responseObserver.onNext(CheckoutShippingFeeResponse.newBuilder()
-                    .setCode(GrpcResponseCode.INSUFFICIENT_STOCK.code())
-                    .setMessage(e.getMessage())
-                    .build());
-            responseObserver.onCompleted();
-        } catch (StatusRuntimeException e) {
-            responseObserver.onNext(CheckoutShippingFeeResponse.newBuilder()
-                    .setCode(e.getStatus().getCode() == Status.Code.UNAUTHENTICATED
-                            ? GrpcResponseCode.UNAUTHORIZED.code()
-                            : GrpcResponseCode.PERMISSION_DENIED.code())
-                    .setMessage(e.getStatus().getDescription())
-                    .build());
-            responseObserver.onCompleted();
-        } catch (Exception e) {
-            GrpcErrorHandler.handleException(responseObserver, CheckoutShippingFeeResponse.newBuilder(), e, "OrderGrpcService", "checkoutShippingFee", GrpcResponseCode.INTERNAL_ERROR);
-        }
-    }
-
     @Override
     public void checkoutPreview(CheckoutPreviewRequest request, StreamObserver<CheckoutPreviewResponse> responseObserver) {
         try {
@@ -1181,15 +956,10 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
 
             CheckoutPreviewData data = checkoutService.preview(
                     request.getItemsList(),
-                    request.getShippingMethod(),
                     request.getDeliveryTemp(),
-                    request.getReceiverZipCode(),
-                    request.getCvsStoreId(),
                     request.getCouponTemplateId(),
                     buyerId,
-                    request.getConsolidated(),
-                    request.getAddressId(),
-                    request.getUberQuoteId()
+                    request.getConsolidated()
             );
 
             responseObserver.onNext(CheckoutPreviewResponse.newBuilder()
@@ -1391,7 +1161,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             List<OrderItemEntity> items = orderService.getOrderItems(request.getOrderNo());
             List<RefundRequestEntity> refunds = orderService.getRefundHistory(request.getOrderNo());
             List<FinancialLogEntity> financialLogs = orderService.getFinancialLogs(request.getOrderNo());
-            ShipmentDetailView shipment = fetchShipmentQuietly(order.getOrderNo());
 
             Map<Long, SellerMeta> sellerMetaMap = fetchSellerMetaQuietly(List.of(order.getStoreId()));
             SellerMeta sellerMeta = sellerMetaMap.get(order.getStoreId());
@@ -1400,7 +1169,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             String cdnBaseUrl = getCdnBaseUrl();
 
             ProviderPair providerPair = resolveProviderStatusFor(order);
-            OrderDetailView baseDetailView = OrderProtoConverter.toDetailView(order, items, refunds, shipment, sellerMeta, buyerDisplay, cdnBaseUrl, true);
+            OrderDetailView baseDetailView = OrderProtoConverter.toDetailView(order, items, refunds, sellerMeta, buyerDisplay, cdnBaseUrl, true);
             OrderDetailView enrichedDetailView = enrichProvider(baseDetailView, providerPair);
 
             AdminOrderDetailData.Builder dataBuilder = AdminOrderDetailData.newBuilder()
@@ -1413,11 +1182,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                         .setProviderSource(source)
                         .setProviderStatus(providerPair.status() == null ? "" : providerPair.status())
                         .setProviderMessage(providerPair.message() == null ? "" : providerPair.message());
-                if (ProviderSource.SHIPPING.value().equals(source)) {
-                    if (shipment != null) {
-                        pcBuilder.setShipTradeNo(shipment.getShipTradeNo() == null ? "" : shipment.getShipTradeNo());
-                    }
-                }
                 if (ProviderSource.PAYMENT.value().equals(source)) {
                     pcBuilder.setProviderTradeNo(order.getTransactionId() == null ? "" : order.getTransactionId());
                 }
@@ -1458,7 +1222,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         if (status == null) return "";
         if (STATUS_PAYMENT_SOURCE.contains(status)) return ProviderSource.PAYMENT.value();
         if (STATUS_REFUND_SOURCE.contains(status)) return ProviderSource.PAYMENT_REFUND.value();
-        if (STATUS_SHIPPING_SOURCE.contains(status)) return ProviderSource.SHIPPING.value();
         return "";
     }
 

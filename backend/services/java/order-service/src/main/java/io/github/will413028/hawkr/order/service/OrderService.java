@@ -1,16 +1,13 @@
 package io.github.will413028.hawkr.order.service;
 
-import io.github.will413028.hawkr.common.utils.code.CollectionModel;
-import io.github.will413028.hawkr.common.utils.code.CommerceModel;
-import io.github.will413028.hawkr.common.utils.code.FulfillmentMode;
 import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
+import io.github.will413028.hawkr.common.utils.code.CommerceModel;
+import io.github.will413028.hawkr.common.utils.code.CollectionModel;
+import io.github.will413028.hawkr.common.utils.code.FulfillmentMode;
 import io.github.will413028.hawkr.common.utils.code.InvoiceModel;
-import io.github.will413028.hawkr.common.utils.code.ShippingFeePayer;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
 import io.github.will413028.hawkr.common.utils.code.StockOperationStatus;
-import io.github.will413028.hawkr.common.utils.validation.InputValidator;
-import io.github.will413028.hawkr.common.utils.validation.PayUniShippingConstraints;
 import io.github.will413028.hawkr.order.exception.OrderBusinessException;
+import io.github.will413028.hawkr.order.util.ColumnWidth;
 import io.github.will413028.hawkr.common.obs.log.ObsLogger;
 import io.github.will413028.hawkr.common.mq.MqConstants;
 import io.github.will413028.hawkr.common.utils.TsidUtil;
@@ -83,15 +80,6 @@ public class OrderService {
     private final OrderCreationTxHandler orderCreationTxHandler;
     private final OrderOutboxMapper orderOutboxMapper;
     private final io.github.will413028.hawkr.order.checkout.OrderPolicyResolver orderPolicyResolver;
-    /**
-     * Uber Direct 資格閘門——<b>建單路徑的最後防線</b>。
-     *
-     * <p>結帳鏈（{@code CheckoutValidator}）是源頭防線，能讓買家在選項階段就看不到／立刻知道原因；
-     * 本類別的兩支 {@code createOrder} 才是<b>所有建單路徑的共同出口</b>：
-     * gRPC {@code CreateOrder}（購物車外建單）根本不經過 {@code CheckoutService}，
-     * 只守結帳鏈等於把那條入口整個放掉。與上方 {@code recipientName} 縱深防禦同一個理由。
-     */
-    private final io.github.will413028.hawkr.order.checkout.UberOrderEligibilityGuard uberOrderEligibilityGuard;
     private final Counter ordersCreatedCounter;
     private final CouponReleaseService couponReleaseService;
 
@@ -115,7 +103,6 @@ public class OrderService {
             OrderCreationTxHandler orderCreationTxHandler,
             OrderOutboxMapper orderOutboxMapper,
             io.github.will413028.hawkr.order.checkout.OrderPolicyResolver orderPolicyResolver,
-            io.github.will413028.hawkr.order.checkout.UberOrderEligibilityGuard uberOrderEligibilityGuard,
             CouponReleaseService couponReleaseService,
             MeterRegistry meterRegistry
     ) {
@@ -139,7 +126,6 @@ public class OrderService {
         this.orderCreationTxHandler = orderCreationTxHandler;
         this.orderOutboxMapper = orderOutboxMapper;
         this.orderPolicyResolver = orderPolicyResolver;
-        this.uberOrderEligibilityGuard = uberOrderEligibilityGuard;
         this.ordersCreatedCounter = Counter.builder("hawkr_orders_created")
                 .description("訂單建立成功總數（business health，issue #1369）")
                 .register(meterRegistry);
@@ -157,14 +143,8 @@ public class OrderService {
             long totalOriginalAmount,
             long totalActualAmount,
             String checkoutId,
-            String deliveryTemp,
-            String shippingMethod,
-            long shippingFee,
-            String shippingFeePayer
+            String deliveryTemp
     ) {
-        uberOrderEligibilityGuard.requireEligible(
-                io.github.will413028.hawkr.order.checkout.UberOrderEligibilityGuard.Context.methodOnly(shippingMethod));
-
         items = new ArrayList<>(items);
         items.sort(Comparator.comparing(CreateOrderItemParam::skuId));
 
@@ -233,8 +213,9 @@ public class OrderService {
 
             String orderNo;
             try {
-                orderNo = orderCreationTxHandler.createOrderInTx(buyerId, storeId, items, totalOriginalAmount, totalActualAmount, stockTxId, checkoutId, deliveryTemp, shippingMethod, shippingFee, shippingFeePayer,
-                        orderPolicyResolver.resolve(shippingMethod));
+                orderNo = orderCreationTxHandler.createOrderInTx(buyerId, storeId, items,
+                        totalOriginalAmount, totalActualAmount, stockTxId, checkoutId, deliveryTemp,
+                        orderPolicyResolver.resolve());
             } catch (Exception e) {
                 log.error("OrderService.createOrder.dbTx.error", "建單 DB 交易失敗，執行庫存補償", e);
                 compensateStock(stockTxId, stockItems);
@@ -270,28 +251,6 @@ public class OrderService {
     public record RfqOrderResult(String orderNo, java.time.LocalDateTime paymentDeadline, boolean replayed) {
     }
 
-    /**
-     * RFQ 成交建單（64 號 §6.4）——<b>兩條 lane 都走這裡</b>。
-     *
-     * <p><b>與 {@link #createOrder} 的關係</b>：不是它的分支，是另一條 orchestration。
-     * 本路徑<b>不扣庫存、不寫 stock_tx、不鎖購物車、不進補償 worker</b>。持久化共用
-     * {@link OrderCreationTxHandler}，所以 {@code order_items} 與發票缺省快照照舊。
-     *
-     * <p>🔴 <b>為什麼 PLATFORM lane 也不扣庫存</b>：賣家回價<b>不綁任何 SKU</b>——
-     * {@code procurement_seller_response_versions} 與
-     * {@code procurement_buyer_quote_acceptances} 對 sku／product 都是零命中。賣家報的是
-     * 「200 公斤、總價 30000」這種自帶單位基準的承諾，不是「買 N 件某商品」，沒有可扣的
-     * 可售量。候選的 {@code sourceId} 是 {@code product_id} 講的是<b>候選怎麼被找到</b>，
-     * 不是成交的標的。要扣就得自己發明一條從報價回推候選商品的對應，而候選是探索產物
-     * 不是契約。⚠️ 連帶後果要明說：平台賣家的 RFQ 成交<b>不會減少他上架商品的庫存</b>。
-     *
-     * <p>⇒ lane 的差別只有兩件事：賣方是誰（{@code storeId}）、政策五欄走哪一組。
-     *
-     * <p><b>政策五欄刻意不走 {@link OrderPolicyResolver}</b>：resolver 的輸入是「配送方式」，
-     * 而 RFQ 的政策來自「賣方是誰」。⚠️ 用錯值<b>不會被 CHECK 擋下</b>——三條 CHECK 只驗
-     * 五欄彼此一致，不驗它對不對這張訂單；錯的代價是撥款與開票的法源整組錯掉而沒有任何
-     * 東西會發現。
-     */
     public RfqOrderResult createRfqOrder(
             long buyerId, long storeId, long acceptanceId,
             long totalAmount, long shippingFee,
@@ -327,8 +286,6 @@ public class OrderService {
                     buyerId, storeId, acceptanceId, items,
                     totalAmount, shippingFee,
                     deliveryTemp,
-                    ShippingMethod.MERCHANT_DELIVERY.value(),
-                    ShippingFeePayer.BUYER.value(),
                     merId,
                     policySnapshot);
             log.info("OrderService.createRfqOrder.success",
@@ -666,7 +623,6 @@ public class OrderService {
      *   <li>terminal-override（case status∈{33,50} 無申訴）售後的訂單若 order.status 未達終態則補入第三桶；</li>
      *   <li>三桶互斥、PENDING_PAYMENT(0) 不計入。</li>
      * </ul>
-     * isTcatCalled（已出貨）窗口不在此處理：order.status 由 ShippingEventConsumer 在 210/921 推進到 30，最終一致。
      * <p>
      * ⚠️ <b>第三桶是「已結束」不是「已完成」</b>：它的語意是「賣家無需再動作」，成員含
      * CANCELLED(80) 與 FULLY_REFUNDED(70)，因此<b>不是成交數</b>。賣家面（web 狀態卡 / App tab 與
@@ -966,13 +922,12 @@ public class OrderService {
         return createOrder(
                 params.buyerId(), params.storeId(), params.items(),
                 params.totalOriginalAmount(), params.totalActualAmount(),
-                params.checkoutId(), params.deliveryTemp(), params.shippingMethod(),
-                params.shippingFee(), params.shippingFeePayer(),
+                params.checkoutId(), params.deliveryTemp(),
+                params.shippingFee(),
                 params.recipientName(), params.recipientPhone(),
                 params.shippingAddress(), params.shippingNote(),
-                params.orderRemark(), params.cvsStoreId(), params.cvsStoreName(),
-                params.shippingArea(), params.senderCity(), params.senderDistrict(),
-                params.dimensionSum(), params.merId(), params.discountAmount(),
+                params.orderRemark(),
+                params.merId(), params.discountAmount(),
                 params.invoiceSnapshot(), params.policySnapshot()
         );
     }
@@ -984,32 +939,20 @@ public class OrderService {
             long buyerId, long storeId,
             List<CreateOrderItemParam> items,
             long totalOriginalAmount, long totalActualAmount,
-            String checkoutId, String deliveryTemp, String shippingMethod,
-            long shippingFee, String shippingFeePayer,
+            String checkoutId, String deliveryTemp,
+            long shippingFee,
             String recipientName, String recipientPhone,
             String shippingAddress, String shippingNote,
-            String orderRemark, String cvsStoreId, String cvsStoreName,
-            String shippingArea, String senderCity, String senderDistrict,
-            int dimensionSum, String merId, long discountAmount,
+            String orderRemark,
+            String merId, long discountAmount,
             io.github.will413028.hawkr.order.checkout.InvoiceIntakeResolver.Snapshot invoiceSnapshot,
             io.github.will413028.hawkr.order.checkout.OrderPolicySnapshot policySnapshot
     ) {
-        uberOrderEligibilityGuard.requireEligible(
-                io.github.will413028.hawkr.order.checkout.UberOrderEligibilityGuard.Context.methodOnly(shippingMethod));
-
-        if (recipientName != null && shippingMethod != null && !shippingMethod.isEmpty()) {
-            if (ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value().equals(shippingMethod)) {
-                InputValidator.requireDisplayLengthBetween(recipientName,
-                        PayUniShippingConstraints.CVS_RECIPIENT_NAME_MIN,
-                        PayUniShippingConstraints.CVS_RECIPIENT_NAME_MAX, "收件人姓名");
-            } else {
-                InputValidator.requireDisplayLengthBetween(recipientName,
-                        1, PayUniShippingConstraints.HOME_RECIPIENT_NAME_MAX, "收件人姓名");
-                if (shippingAddress != null && !shippingAddress.isEmpty()) {
-                    InputValidator.requireDisplayLengthBetween(shippingAddress,
-                            1, PayUniShippingConstraints.RECIPIENT_ADDRESS_MAX, "收件地址");
-                }
-            }
+        if (recipientName != null) {
+            ColumnWidth.requireWithin(recipientName, ColumnWidth.RECIPIENT_NAME, "收件人姓名");
+        }
+        if (shippingAddress != null) {
+            ColumnWidth.requireWithin(shippingAddress, ColumnWidth.SHIPPING_ADDRESS, "收件地址");
         }
 
         items = new ArrayList<>(items);
@@ -1086,10 +1029,9 @@ public class OrderService {
             try {
                 orderNo = orderCreationTxHandler.createOrderInTxExtended(buyerId, storeId, items,
                         totalOriginalAmount, totalActualAmount, stockTxId, checkoutId,
-                        deliveryTemp, shippingMethod, shippingFee, shippingFeePayer,
+                        deliveryTemp, shippingFee,
                         recipientName, recipientPhone, shippingAddress, shippingNote,
-                        orderRemark, cvsStoreId, cvsStoreName, shippingArea, senderCity, senderDistrict,
-                        dimensionSum, merId, discountAmount, invoiceSnapshot, policySnapshot);
+                        orderRemark, merId, discountAmount, invoiceSnapshot, policySnapshot);
             } catch (Exception e) {
                 log.error("OrderService.createOrder.dbTx.error", "建單 DB 交易失敗，執行庫存補償", e);
                 compensateStock(stockTxId, stockItems);
@@ -1158,20 +1100,12 @@ public class OrderService {
             long totalActualAmount,
             String checkoutId,
             String deliveryTemp,
-            String shippingMethod,
             long shippingFee,
-            String shippingFeePayer,
             String recipientName,
             String recipientPhone,
             String shippingAddress,
             String shippingNote,
             String orderRemark,
-            String cvsStoreId,
-            String cvsStoreName,
-            String shippingArea,
-            String senderCity,
-            String senderDistrict,
-            int dimensionSum,
             String merId,
             long discountAmount,
             /**

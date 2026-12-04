@@ -8,7 +8,6 @@ import io.github.will413028.hawkr.order.grpc.*;
 import io.github.will413028.hawkr.payment.grpc.PaymentDetail;
 import io.github.will413028.hawkr.buyer.grpc.BuyerDisplay;
 import io.github.will413028.hawkr.seller.grpc.SellerMeta;
-import io.github.will413028.hawkr.shipping.grpc.ShipmentDetailView;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -28,18 +27,6 @@ public final class OrderProtoConverter {
     public static OrderSummaryView toSummaryView(OrderEntity order, List<OrderItemEntity> items,
                                                    SellerMeta sellerMeta, BuyerDisplay buyerDisplay,
                                                    String cdnBaseUrl, boolean isSellerView) {
-        return toSummaryView(order, items, sellerMeta, buyerDisplay, cdnBaseUrl, isSellerView, null);
-    }
-
-    /**
-     * 賣家列表頁專用：傳入即時 shipment（避免快照延遲）
-     *
-     * @param liveShipment 由賣家列表 handler 透過 batch RPC 取得，null 時 fallback 到快照
-     */
-    public static OrderSummaryView toSummaryView(OrderEntity order, List<OrderItemEntity> items,
-                                                   SellerMeta sellerMeta, BuyerDisplay buyerDisplay,
-                                                   String cdnBaseUrl, boolean isSellerView,
-                                                   ShipmentDetailView liveShipment) {
         OrderSummaryView.Builder builder = OrderSummaryView.newBuilder()
                 .setOrderNo(order.getOrderNo())
                 .setCreateTime(formatIso8601(order.getCreatedAt()))
@@ -51,33 +38,11 @@ public final class OrderProtoConverter {
                 .setDeliveryTemp(order.getDeliveryTemp() != null ? order.getDeliveryTemp() : "")
                 .setPickupStoreName(order.getCvsStoreName() != null ? order.getCvsStoreName() : "")
                 .setPaymentMethod(order.getPaymentMethod() != null ? order.getPaymentMethod() : "")
-                .setShippingStatus(order.getShippingStatus() != null
-                        ? order.getShippingStatus() : "")
-                .setShippingStatusDesc(order.getShippingStatusDesc() != null ? order.getShippingStatusDesc() : "")
                 .setStatusTime(resolveStatusTime(order))
                 .setStatusSummary(resolveStatusSummary(order))
                 .setRecipientName(order.getRecipientName() != null ? order.getRecipientName() : "")
                 .setShippingAddress(order.getShippingAddress() != null ? order.getShippingAddress() : "")
                 .setBuyerId(ProtoConversionUtils.formatLong(order.getBuyerId()));
-
-        if (isSellerView) {
-            String liveLabelKey = liveShipment != null ? liveShipment.getLabelKey() : "";
-            String livePartnerId = liveShipment != null ? liveShipment.getPartnerId() : "";
-            String liveOdno = liveShipment != null ? liveShipment.getOdno() : "";
-            String liveValidationNo = liveShipment != null ? liveShipment.getValidationNo() : "";
-
-            builder.setLabelKey(firstNonBlank(liveLabelKey, order.getLabelUrl()))
-                    .setLabelExpireAt(order.getLabelExpireAt() != null ? order.getLabelExpireAt().toString() : "")
-                    .setPartnerId(firstNonBlank(livePartnerId, order.getPartnerId()))
-                    .setOdno(firstNonBlank(liveOdno, order.getOdno()))
-                    .setValidationNo(firstNonBlank(liveValidationNo, order.getValidationNo()));
-        }
-
-        if (isSellerView && liveShipment != null && liveShipment.getShipmentPhotoKeysCount() > 0) {
-            builder.addAllShipmentPhotoKeys(liveShipment.getShipmentPhotoKeysList());
-        } else if (order.getShipmentPhotoKeys() != null && !order.getShipmentPhotoKeys().isEmpty()) {
-            builder.addAllShipmentPhotoKeys(order.getShipmentPhotoKeys());
-        }
 
         if (sellerMeta != null) {
             builder.setSellerName(sellerMeta.getSellerName())
@@ -110,10 +75,6 @@ public final class OrderProtoConverter {
 
         if (order.getCountdownPausedAt() != null) {
             builder.setCountdownPausedAt(formatIso8601(order.getCountdownPausedAt()));
-        }
-
-        if (order.getProcessingDeadline() != null) {
-            builder.setProcessingDeadline(formatIso8601(order.getProcessingDeadline()));
         }
 
         if (OrderStatus.PENDING_PAYMENT.value().equals(order.getStatus()) && order.getPaymentDeadline() != null) {
@@ -152,7 +113,7 @@ public final class OrderProtoConverter {
 
 
     public static OrderDetailView toDetailView(OrderEntity order, List<OrderItemEntity> items,
-                                                List<RefundRequestEntity> refunds, ShipmentDetailView shipment,
+                                                List<RefundRequestEntity> refunds,
                                                 SellerMeta sellerMeta, BuyerDisplay buyerDisplay,
                                                 String cdnBaseUrl, boolean isSellerView) {
         OrderDetailView.Builder builder = OrderDetailView.newBuilder()
@@ -181,25 +142,7 @@ public final class OrderProtoConverter {
                 .setShippingArea(order.getShippingArea() != null ? order.getShippingArea() : "")
                 .setCouponInstanceId(order.getCouponInstanceId() != null ? order.getCouponInstanceId() : "")
                 .setDiscountAmount(ProtoConversionUtils.formatAmount(order.getDiscountAmount()))
-                .setShippingStatus(order.getShippingStatus() != null
-                        ? order.getShippingStatus() : "")
-                .setShippingStatusDesc(order.getShippingStatusDesc() != null ? order.getShippingStatusDesc() : "")
-                .setLabelKey(order.getLabelUrl() != null ? order.getLabelUrl() : "")
                 .setPaymentMethod(order.getPaymentMethod() != null ? order.getPaymentMethod() : "");
-
-        if (shipment != null) {
-            builder.setShippingStatus(shipment.getStatus());
-            if (isSellerView) {
-                builder.setLabelKey(shipment.getLabelKey())
-                        .setPartnerId(shipment.getPartnerId())
-                        .setOdno(shipment.getOdno())
-                        .setValidationNo(shipment.getValidationNo());
-            }
-        }
-
-        if (order.getShipmentPhotoKeys() != null && !order.getShipmentPhotoKeys().isEmpty()) {
-            builder.addAllShipmentPhotoKeys(order.getShipmentPhotoKeys());
-        }
 
         if (order.getReceiptPhotoKeys() != null && !order.getReceiptPhotoKeys().isEmpty()) {
             builder.addAllReceiptPhotoKeys(order.getReceiptPhotoKeys());
@@ -257,10 +200,6 @@ public final class OrderProtoConverter {
 
         if (order.getCountdownPausedAt() != null) {
             builder.setCountdownPausedAt(formatIso8601(order.getCountdownPausedAt()));
-        }
-
-        if (order.getProcessingDeadline() != null) {
-            builder.setProcessingDeadline(formatIso8601(order.getProcessingDeadline()));
         }
 
         if (OrderStatus.PENDING_PAYMENT.value().equals(order.getStatus()) && order.getPaymentDeadline() != null) {
@@ -458,19 +397,9 @@ public final class OrderProtoConverter {
         };
     }
 
-    /**
-     * 依 OrderStatus + ShippingStatus 組合產生文案
-     */
     private static String resolveStatusSummary(OrderEntity order) {
         String status = order.getStatus();
-        String ss = order.getShippingStatus();
         if (status == null) return "";
-
-        if (ss != null) {
-            if ("50".equals(ss)) return "物流異常，請聯繫客服處理。";
-            if ("60".equals(ss) || "70".equals(ss)) return "退貨處理中。";
-            if ("90".equals(ss)) return "物流需人工處理，請聯繫客服。";
-        }
 
         return switch (status) {
             case "0" -> {
@@ -521,12 +450,5 @@ public final class OrderProtoConverter {
         String base = cdnBaseUrl.endsWith("/") ? cdnBaseUrl.substring(0, cdnBaseUrl.length() - 1) : cdnBaseUrl;
         String key = objectKey.startsWith("/") ? objectKey : "/" + objectKey;
         return base + key;
-    }
-
-    private static String firstNonBlank(String preferred, String fallback) {
-        if (preferred != null && !preferred.isBlank()) {
-            return preferred;
-        }
-        return fallback != null ? fallback : "";
     }
 }

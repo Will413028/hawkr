@@ -2,7 +2,6 @@ package io.github.will413028.hawkr.order.repository;
 
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import io.github.will413028.hawkr.common.config.MyBatisPlusAutoConfiguration;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
 import io.github.will413028.hawkr.order.checkout.OrderPolicyResolver;
 import io.github.will413028.hawkr.order.checkout.OrderPolicySnapshot;
 import io.github.will413028.hawkr.order.entity.OrderEntity;
@@ -106,27 +105,15 @@ class OrderPolicySnapshotPersistenceIT {
 
 
     @Test
-    @DisplayName("3001 黑貓：五欄逐欄等於 resolver 的輸出，且 fulfillment_mode 不是 DB DEFAULT")
-    void taqbinOrderPersistsResolvedPolicy() {
-        assertPersisted(ShippingMethod.TAQBIN.value(), "ITPOL0001", "PLATFORM_LOGISTICS");
-    }
-
-    @Test
-    @DisplayName("3002 超商：同上——這兩條是本波唯一啟用的配送方式，也是 V14 回填的那 1093 列")
-    void cvsOrderPersistsResolvedPolicy() {
-        assertPersisted(ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value(), "ITPOL0002", "PLATFORM_LOGISTICS");
-    }
-
-    @Test
-    @DisplayName("3005 商家自送：fulfillment_mode = SELLER_MANAGED（與 DB DEFAULT 同值，但來源是 resolver 不是 DEFAULT）")
-    void merchantDeliveryPersistsSellerManaged() {
-        assertPersisted(ShippingMethod.MERCHANT_DELIVERY.value(), "ITPOL0005", "SELLER_MANAGED");
+    @DisplayName("結帳採用的政策五欄逐欄等於 resolver 輸出，且不是 DB DEFAULT")
+    void checkoutOrderPersistsResolvedPolicy() {
+        assertPersisted("ITPOL0001");
     }
 
     @Test
     @DisplayName("沒有人寫政策欄時 DB 會落 DEFAULT——這是本測試要防的失效本身，先證明它真的會發生")
     void withoutExplicitWriteTheRowFallsBackToDbDefault() {
-        OrderEntity order = baseOrder("ITPOL9999", ShippingMethod.TAQBIN.value());
+        OrderEntity order = baseOrder("ITPOL9999");
         orderRepository.insert(order);
 
         Map<String, Object> row = readPolicy("ITPOL9999");
@@ -135,10 +122,10 @@ class OrderPolicySnapshotPersistenceIT {
     }
 
 
-    private void assertPersisted(String shippingMethod, String orderNo, String expectedFulfillmentMode) {
-        OrderPolicySnapshot policy = resolver.resolve(shippingMethod);
+    private void assertPersisted(String orderNo) {
+        OrderPolicySnapshot policy = resolver.resolve();
 
-        OrderEntity order = baseOrder(orderNo, shippingMethod);
+        OrderEntity order = baseOrder(orderNo);
         order.setCommerceModel(policy.commerceModel());
         order.setCollectionModel(policy.collectionModel());
         order.setFulfillmentMode(policy.fulfillmentMode());
@@ -150,7 +137,7 @@ class OrderPolicySnapshotPersistenceIT {
 
         assertThat(row.get("commerce_model")).isEqualTo("SELLER_DIRECT");
         assertThat(row.get("collection_model")).isEqualTo("SELLER_MERCHANT");
-        assertThat(row.get("fulfillment_mode")).isEqualTo(expectedFulfillmentMode);
+        assertThat(row.get("fulfillment_mode")).isEqualTo("SELLER_MANAGED");
         assertThat(row.get("invoice_model")).isEqualTo("SELLER_TO_BUYER");
         assertThat(row.get("policy_version")).isEqualTo("v1-foundation");
 
@@ -169,19 +156,17 @@ class OrderPolicySnapshotPersistenceIT {
                 """, orderNo);
     }
 
-    private static OrderEntity baseOrder(String orderNo, String shippingMethod) {
+    private static OrderEntity baseOrder(String orderNo) {
         OrderEntity order = new OrderEntity();
         order.setId(Math.abs(orderNo.hashCode()) + 1_000_000L);
         order.setOrderNo(orderNo);
         order.setBuyerId(2623900520L);
         order.setStoreId(2675237784L);
         order.setTotalOriginalAmount(1000L);
-        order.setTotalActualAmount(1060L);
-        order.setStatus("3001");
+        order.setTotalActualAmount(1000L);
+        order.setStatus("0");
         order.setDeliveryTemp("3201");
-        order.setShippingMethod(shippingMethod);
-        order.setShippingFee(60L);
-        order.setShippingFeePayer("BUYER");
+        order.setShippingFee(0L);
         order.setPaymentDeadline(LocalDateTime.now().plusDays(3));
         order.setPaymentAttempts(0);
         return order;

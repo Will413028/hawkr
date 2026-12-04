@@ -20,19 +20,11 @@ import io.github.will413028.hawkr.product.entity.ProductSkuEntity;
 import io.github.will413028.hawkr.product.entity.projection.SkuNameProjection;
 import io.github.will413028.hawkr.product.exception.ProductNotFoundException;
 import io.github.will413028.hawkr.product.exception.ProductPublicNotFoundException;
-import io.github.will413028.hawkr.common.utils.shipping.SellerShippingFilter;
-import io.github.will413028.hawkr.common.utils.shipping.WeightConverter;
-import io.github.will413028.hawkr.shipping.grpc.GetSellerShippingConfigResponse;
-import io.github.will413028.hawkr.shipping.grpc.SellerShippingConfigItem;
 import io.github.will413028.hawkr.product.grpc.client.MediaGrpcClient;
 import io.github.will413028.hawkr.product.grpc.client.SellerGrpcClient;
-import io.github.will413028.hawkr.product.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.product.repository.ProductRepository;
 import io.github.will413028.hawkr.product.repository.ProductSkuRepository;
 import io.github.will413028.hawkr.seller.grpc.SellerMeta;
-import io.github.will413028.hawkr.shipping.grpc.ValidateProductShippingResponse;
-import io.github.will413028.hawkr.shipping.grpc.ValidateShippingItem;
-import io.github.will413028.hawkr.shipping.grpc.ValidateShippingResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +52,6 @@ public class ProductService {
     private final ProductCacheService cacheService;
     private final CategoryService categoryService;
     private final SellerGrpcClient sellerGrpcClient;
-    private final ShippingGrpcClient shippingGrpcClient;
     private final HashtagService hashtagService;
     private final ProductCascadeService productCascadeService;
     private final SellerInfoAssembler sellerInfoAssembler;
@@ -85,7 +76,6 @@ public class ProductService {
             ProductCacheService cacheService,
             CategoryService categoryService,
             SellerGrpcClient sellerGrpcClient,
-            ShippingGrpcClient shippingGrpcClient,
             HashtagService hashtagService,
             ProductCascadeService productCascadeService,
             SellerInfoAssembler sellerInfoAssembler,
@@ -105,7 +95,6 @@ public class ProductService {
         this.cacheService = cacheService;
         this.categoryService = categoryService;
         this.sellerGrpcClient = sellerGrpcClient;
-        this.shippingGrpcClient = shippingGrpcClient;
         this.hashtagService = hashtagService;
         this.productCascadeService = productCascadeService;
         this.sellerInfoAssembler = sellerInfoAssembler;
@@ -330,7 +319,6 @@ public class ProductService {
                 }
             }
 
-            validateSkuShippingMethods(dto.getStoreId(), dto.getSkus());
 
             List<ProductSkuEntity> skus = new ArrayList<>();
             if (dto.getSkus() != null && !dto.getSkus().isEmpty()) {
@@ -528,7 +516,6 @@ public class ProductService {
                 }
             }
 
-            validateSkuShippingMethods(dto.getStoreId(), dto.getSkus());
 
             List<ProductSkuEntity> skus = updateSkus(productId, dto.getSkus());
 
@@ -790,10 +777,7 @@ public class ProductService {
                 .ifPresent(code -> { throw new ProductPublicNotFoundException(productId, code); });
 
         Long storeId = entity.getStoreId();
-        OnboardingSnapshot onboarding = fetchOnboardingSnapshot(storeId);
-        String onboardingSig = SellerShippingFilter.onboardingSig(storeId, onboarding.availableKeys);
-
-        Optional<ProductDetailDTO> cached = cacheService.getProductDetail(productId, onboardingSig);
+        Optional<ProductDetailDTO> cached = cacheService.getProductDetail(productId);
         if (cached.isPresent()) {
             return cached.get();
         }
@@ -802,7 +786,6 @@ public class ProductService {
 
         ProductDetailDTO result = productEntityConverter.toDetailDTO(entity, skus, isStoreExposable(entity));
 
-        applyOnboardingFilterToDetail(result, onboarding.availableKeys);
 
         if (entity.getCategory() != null) {
             CategoryHierarchyDTO hierarchy = categoryService.getCategoryHierarchy(entity.getCategory(), entity.getCategoryLv2());
@@ -824,108 +807,13 @@ public class ProductService {
 
         result.setHashtags(buildHashtagItemDTOs(id));
 
-        cacheService.cacheProductDetail(productId, onboardingSig, result);
+        cacheService.cacheProductDetail(productId, result);
 
         log.info("success", "公開查詢商品成功，product_id=" + productId);
 
         return result;
     }
 
-
-    /**
-     * 賣家 onboarding 狀態快照（per-request 用，包含已啟用方式 key set + 指紋）。
-     */
-    private static final class OnboardingSnapshot {
-        final Set<String> availableKeys;
-        OnboardingSnapshot(Set<String> availableKeys) {
-            this.availableKeys = availableKeys;
-        }
-    }
-
-    /**
-     * 從 shipping-service 取得單一 seller 當下已啟用配送方式集合（02 §2.7.2）。
-     *
-     * <p>fail-graceful：RPC 失敗或 code!=0 時 log.warn 並回傳「entity 原 shipping_methods 視同已啟用」
-     * 的兜底集合，避免公開商品頁因 shipping-service 短暫故障整體掛掉（與 03 結帳 fail-close 不同）。
-     */
-    private OnboardingSnapshot fetchOnboardingSnapshot(long storeId) {
-        try {
-            GetSellerShippingConfigResponse resp = shippingGrpcClient.getSellerShippingConfig(storeId);
-            if (resp.getCode() != 0) {
-                log.warn("fetchOnboardingSnapshot.nonZeroCode",
-                        "shipping-service 回應非零碼 storeId=" + storeId
-                                + " code=" + resp.getCode() + "；degrade to permissive set");
-                return permissiveSnapshot();
-            }
-            Set<String> available = new HashSet<>();
-            for (SellerShippingConfigItem cfg : resp.getConfigsList()) {
-                if (cfg.getAvailable()) {
-                    available.add(SellerShippingFilter.toMethodKey(cfg.getShippingMethod(), cfg.getGoodsType()));
-                }
-            }
-            return new OnboardingSnapshot(available);
-        } catch (Exception e) {
-            log.warn("fetchOnboardingSnapshot.failed",
-                    "shipping-service 取得失敗 storeId=" + storeId
-                            + " err=" + e.getMessage() + "；degrade to permissive set");
-            return permissiveSnapshot();
-        }
-    }
-
-    /**
-     * 兜底集合：含特殊標記 "*:*" 讓 filter 全放行（shipping-service 不可達時不阻擋公開瀏覽）。
-     */
-    private OnboardingSnapshot permissiveSnapshot() {
-        return new OnboardingSnapshot(Set.of("*:*"));
-    }
-
-    /**
-     * 套用 onboarding filter 至 ProductDetailDTO 的 shippingMethods 與 deliveryTemp。
-     */
-    private void applyOnboardingFilterToDetail(ProductDetailDTO dto, Set<String> availableKeys) {
-        if (availableKeys.contains("*:*")) {
-            return;
-        }
-        if (dto.getShippingMethods() == null || dto.getShippingMethods().isEmpty()) {
-            return;
-        }
-        List<ShippingMethodDTO> kept = new ArrayList<>();
-        Set<String> tempUnion = new LinkedHashSet<>();
-        for (ShippingMethodDTO sm : dto.getShippingMethods()) {
-            if (SellerShippingFilter.isAvailable(sm.getType(), sm.getTemperature(), availableKeys)) {
-                kept.add(sm);
-                if (sm.getTemperature() != null && !sm.getTemperature().isEmpty()) {
-                    tempUnion.add(sm.getTemperature());
-                }
-            }
-        }
-        dto.setShippingMethods(kept);
-        dto.setDeliveryTemp(new ArrayList<>(tempUnion));
-    }
-
-    /**
-     * 套用 onboarding filter 至 ProductListItemDTO 的 shippingMethods 與 deliveryTemp。
-     */
-    private void applyOnboardingFilterToListItem(ProductListItemDTO item, Set<String> availableKeys) {
-        if (availableKeys.contains("*:*")) {
-            return;
-        }
-        if (item.getShippingMethods() == null || item.getShippingMethods().isEmpty()) {
-            return;
-        }
-        List<io.github.will413028.hawkr.product.entity.ProductSkuEntity.ShippingMethodItem> kept = new ArrayList<>();
-        Set<String> tempUnion = new LinkedHashSet<>();
-        for (io.github.will413028.hawkr.product.entity.ProductSkuEntity.ShippingMethodItem sm : item.getShippingMethods()) {
-            if (SellerShippingFilter.isAvailable(sm.getType(), sm.getTemperature(), availableKeys)) {
-                kept.add(sm);
-                if (sm.getTemperature() != null && !sm.getTemperature().isEmpty()) {
-                    tempUnion.add(sm.getTemperature());
-                }
-            }
-        }
-        item.setShippingMethods(kept);
-        item.setDeliveryTemp(new ArrayList<>(tempUnion));
-    }
 
     /**
      * 查詢商品列表（禁止 join product_spec）
@@ -1015,11 +903,7 @@ public class ProductService {
         Optional<ProductListResultDTO> cached = cacheService.getProductList(cacheKey);
         if (cached.isPresent()) {
             log.info("cacheHit", "列表快取命中", "cache_key", cacheKey);
-            ProductListResultDTO cachedResult = cached.get();
-            if (query.isPublicApi()) {
-                applyOnboardingFilterToList(cachedResult);
-            }
-            return cachedResult;
+            return cached.get();
         }
 
         List<Long> categoryLv1Ids = null;
@@ -1175,29 +1059,7 @@ public class ProductService {
 
         log.info("success", "查詢商品列表成功，total=" + result.getTotal() + "，page=" + query.getPage());
 
-        if (query.isPublicApi()) {
-            applyOnboardingFilterToList(listResult);
-        }
         return listResult;
-    }
-
-    /**
-     * 套用 onboarding filter 到列表結果（02 §2.7.2）。
-     * per-request memoize per-seller onboarding snapshot，避免 N+1 gRPC。
-     */
-    private void applyOnboardingFilterToList(ProductListResultDTO listResult) {
-        if (listResult == null || listResult.getProducts() == null || listResult.getProducts().isEmpty()) {
-            return;
-        }
-        Map<Long, OnboardingSnapshot> perSeller = new HashMap<>();
-        for (ProductListItemDTO item : listResult.getProducts()) {
-            Long sellerId = item.getStoreId();
-            if (sellerId == null) {
-                continue;
-            }
-            OnboardingSnapshot snap = perSeller.computeIfAbsent(sellerId, this::fetchOnboardingSnapshot);
-            applyOnboardingFilterToListItem(item, snap.availableKeys);
-        }
     }
 
     private ProductListResultDTO emptyResult(ProductQueryDTO query) {
@@ -1816,68 +1678,6 @@ public class ProductService {
     /**
      * 更新商品價格範圍
      */
-    /**
-     * 驗證 SKU 配送方式合法性（賣家開通狀態 + 材積/重量限制）
-     * 跳過無配送方式或缺少材積資料的 SKU
-     */
-    private void validateSkuShippingMethods(Long storeId, List<ProductSkuDTO> skus) {
-        if (skus == null || skus.isEmpty()) {
-            return;
-        }
-
-        List<ValidateShippingItem> items = new ArrayList<>();
-        for (ProductSkuDTO sku : skus) {
-            if (sku.getShippingMethods() == null || sku.getShippingMethods().isEmpty()) {
-                continue;
-            }
-            if (sku.getLengthCm() == null || sku.getWidthCm() == null
-                    || sku.getHeightCm() == null || sku.getWeight() == null || sku.getUnit() == null) {
-                continue;
-            }
-
-            long weightGrams = WeightConverter.convertToGrams(
-                    sku.getWeight().toPlainString(), WeightUnit.fromValue(sku.getUnit()));
-
-            String skuName = sku.getSkuName() != null ? sku.getSkuName() : "未命名";
-            for (ShippingMethodDTO sm : sku.getShippingMethods()) {
-                if (sm.getType() == null || sm.getType().isEmpty()) {
-                    continue;
-                }
-                items.add(ValidateShippingItem.newBuilder()
-                        .setSkuName(skuName)
-                        .setShippingMethod(sm.getType())
-                        .setTemperature(sm.getTemperature() != null ? sm.getTemperature() : "")
-                        .setLengthCm(String.valueOf(sku.getLengthCm().intValue()))
-                        .setWidthCm(String.valueOf(sku.getWidthCm().intValue()))
-                        .setHeightCm(String.valueOf(sku.getHeightCm().intValue()))
-                        .setWeightGrams(String.valueOf(weightGrams))
-                        .build());
-            }
-        }
-
-        if (items.isEmpty()) {
-            return;
-        }
-
-        ValidateProductShippingResponse response =
-                shippingGrpcClient.validateProductShipping(storeId, items);
-
-        if (!response.getAllValid()) {
-            StringBuilder sb = new StringBuilder();
-            for (ValidateShippingResult r : response.getResultsList()) {
-                if (!r.getValid()) {
-                    if (sb.length() > 0) {
-                        sb.append("; ");
-                    }
-                    sb.append("SKU「").append(r.getSkuName()).append("」的 ")
-                      .append(r.getShippingMethod()).append("/").append(r.getTemperature())
-                      .append(" 驗證失敗：").append(r.getRejectionMessage());
-                }
-            }
-            throw new IllegalArgumentException("配送方式驗證失敗：" + sb);
-        }
-    }
-
     /**
      * 計算商品的三組價格冗餘欄位（02 設計書 §2.8 / §3.2）：
      * - priceMin / priceMax：以「實際成交單價」彙總（effective_price = sale_price ?? price）

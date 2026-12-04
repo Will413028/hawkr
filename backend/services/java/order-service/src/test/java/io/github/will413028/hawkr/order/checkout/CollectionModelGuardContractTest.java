@@ -147,75 +147,40 @@ class CollectionModelGuardContractTest {
     }
 
     @Nested
-    @DisplayName("政策推導：本波受託代銷刻意未啟用")
+    @DisplayName("政策推導：結帳固定採賣家履約")
     class PolicyResolution {
 
         private final OrderPolicyResolver resolver = new OrderPolicyResolver();
 
         @Test
-        @DisplayName("一律推導出賣家直營（費率未定案 ＋ 進項發票軸未落地 ⇒ fail-closed）")
-        void alwaysSellerDirectInThisWave() {
-            for (ShippingMethod m : ShippingMethod.values()) {
-                OrderPolicySnapshot p = resolver.resolve(m.value());
-                assertThat(p.commerceModel()).isEqualTo(CommerceModel.SELLER_DIRECT.value());
-                assertThat(p.collectionModel()).isEqualTo(CollectionModel.SELLER_MERCHANT.value());
-                assertThat(p.invoiceModel()).isEqualTo(InvoiceModel.SELLER_TO_BUYER.value());
-            }
+        @DisplayName("商流、收款、履約與開票政策固定為賣家直營")
+        void resolvesSellerDirectPolicy() {
+            OrderPolicySnapshot policy = resolver.resolve();
+
+            assertThat(policy.commerceModel()).isEqualTo("SELLER_DIRECT");
+            assertThat(policy.collectionModel()).isEqualTo("SELLER_MERCHANT");
+            assertThat(policy.fulfillmentMode()).isEqualTo("SELLER_MANAGED");
+            assertThat(policy.invoiceModel()).isEqualTo("SELLER_TO_BUYER");
         }
 
-        /**
-         * 政策矩陣的雙條件式在 DB 是 {@code chk_orders_policy_matrix}。
-         * 這裡驗的是「推導出來的組合本來就滿足它」——讓錯誤在結帳前就被發現，
-         * 而不是等 INSERT 撞 CHECK。
-         */
         @Test
-        @DisplayName("推導結果必須滿足 DB 的政策矩陣雙條件式")
+        @DisplayName("推導結果滿足 DB 政策矩陣")
         void resolvedPolicySatisfiesDbMatrix() {
-            for (ShippingMethod m : ShippingMethod.values()) {
-                OrderPolicySnapshot p = resolver.resolve(m.value());
-                boolean consignment = CommerceModel.PLATFORM_CONSIGNMENT.value().equals(p.commerceModel());
-                boolean platformCollected = CollectionModel.PLATFORM_AGENT_MERCHANT.value().equals(p.collectionModel());
-                assertThat(consignment).isEqualTo(platformCollected);
+            OrderPolicySnapshot policy = resolver.resolve();
+            boolean consignment = CommerceModel.PLATFORM_CONSIGNMENT.value().equals(policy.commerceModel());
+            boolean platformCollected = CollectionModel.PLATFORM_AGENT_MERCHANT.value().equals(policy.collectionModel());
+            assertThat(consignment).isEqualTo(platformCollected);
 
-                boolean platformInvoice = InvoiceModel.PLATFORM_TO_BUYER.value().equals(p.invoiceModel());
-                assertThat(platformInvoice).isEqualTo(platformCollected);
-            }
+            boolean platformInvoice = InvoiceModel.PLATFORM_TO_BUYER.value().equals(policy.invoiceModel());
+            assertThat(platformInvoice).isEqualTo(platformCollected);
         }
 
         @Test
-        @DisplayName("商家自送必然是賣家履約（與 chk_orders_fulfillment_mode_consistent 同一條規則）")
-        void merchantDeliveryIsSellerManaged() {
-            assertThat(resolver.resolve(ShippingMethod.MERCHANT_DELIVERY.value()).fulfillmentMode())
+        @DisplayName("結帳履約模式一律為賣家履約")
+        void fulfillmentIsSellerManaged() {
+            assertThat(resolver.resolve().fulfillmentMode())
                     .isEqualTo(FulfillmentMode.SELLER_MANAGED.value());
         }
-
-        @Test
-        @DisplayName("未知配送方式 fail-closed：不得 default 成平台履約")
-        void unknownShippingMethodFailsClosed() {
-            for (String bogus : new String[]{"3099", "", "  ", "TAQBIN", "9999"}) {
-                assertThatThrownBy(() -> resolver.resolve(bogus))
-                        .as("配送方式 '" + bogus + "' 應被擋下")
-                        .isInstanceOf(OrderBusinessException.class)
-                        .satisfies(e -> assertThat(((OrderBusinessException) e).code())
-                                .isEqualTo(GrpcResponseCode.FULFILLMENT_COMMERCE_MODEL_UNKNOWN.code()));
-            }
-            assertThatThrownBy(() -> resolver.resolve(null))
-                    .as("null 也要回業務碼，不能是 NPE（NPE 會被翻成 500，指不到真正的原因）")
-                    .isInstanceOf(OrderBusinessException.class)
-                    .satisfies(e -> assertThat(((OrderBusinessException) e).code())
-                            .isEqualTo(GrpcResponseCode.FULFILLMENT_COMMERCE_MODEL_UNKNOWN.code()));
-        }
-
-        @Test
-        @DisplayName("平台物流通道推導為平台履約")
-        void platformChannelsAreePlatformLogistics() {
-            for (ShippingMethod m : new ShippingMethod[]{
-                    ShippingMethod.TAQBIN, ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP,
-                    ShippingMethod.UBER_INSTANT}) {
-                assertThat(resolver.resolve(m.value()).fulfillmentMode())
-                        .as("配送方式 " + m.value())
-                        .isEqualTo(FulfillmentMode.PLATFORM_LOGISTICS.value());
-            }
-        }
     }
+
 }
