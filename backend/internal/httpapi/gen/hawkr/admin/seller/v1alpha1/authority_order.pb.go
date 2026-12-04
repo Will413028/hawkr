@@ -691,7 +691,7 @@ type AuthorityOrderTarget struct {
 	StoreId string `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	// 店名；個資已清理的店家是空字串。
 	StoreName string `protobuf:"bytes,3,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	// 選填：指名的商品（限制或移除商品的來函），最多 50 個。
+	// 選填：catalog 商品 UUID，最多 50 個；商品須存在且屬於目標，指定店家時須屬於該店家，否則須屬於該帳號。
 	ProductIds []string `protobuf:"bytes,4,rep,name=product_ids,json=productIds,proto3" json:"product_ids,omitempty"`
 	// 保存涵蓋的範圍，逐家列出，不聚合；帳號在 seller 沒有店家時是空的，並且 no_seller_data 為 true。
 	CoveredStores []*AuthorityTargetStore `protobuf:"bytes,5,rep,name=covered_stores,json=coveredStores,proto3" json:"covered_stores,omitempty"`

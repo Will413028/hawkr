@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -38,6 +39,7 @@ import (
 type visibilityFixture struct {
 	t       *testing.T
 	d       *db.DB
+	bus     *events.Bus
 	catalog *catalog.Module
 	seller  *seller.Module
 	media   *media.Fake
@@ -61,7 +63,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	f := &visibilityFixture{t: t, d: d, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
+	f := &visibilityFixture{t: t, d: d, bus: bus, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return f.now }
 	f.media = media.NewFake()
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
@@ -72,9 +74,174 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
-	f.catalog = catalog.New(catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Media: f.media, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: lookup.hasActive})
+	f.catalog = catalog.New(catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Media: f.media, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: lookup.hasActive, StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+		store, err := f.seller.Store(ctx, storeID)
+		return store.AccountID, err
+	}})
 	subscribeCatalogMeasures(bus, f.catalog)
+	subscribeCatalogAuthorityOrders(bus, f.catalog)
 	return f
+}
+
+func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []uuid.UUID, kind seller.AuthorityOrderKind) seller.AdminAuthorityOrder {
+	f.t.Helper()
+	ids := make([]string, len(products))
+	for i, id := range products {
+		ids[i] = id.String()
+	}
+	result, err := f.seller.CreateAuthorityOrder(context.Background(), seller.CreateAuthorityOrderInput{
+		AdminID: 7, Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
+		Targets: []seller.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: ids}},
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return result.Order
+}
+
+func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	var recordedAccountID int64
+	events.Subscribe(f.bus, func(_ context.Context, event seller.AuthorityOrderTargetsRecorded) error {
+		recordedAccountID = event.AccountID
+		return nil
+	})
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	var snapshotID uuid.UUID
+	var captureID uuid.UUID
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT id, capture_id FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, p.ID).Scan(&snapshotID, &captureID); err != nil {
+		t.Fatal(err)
+	}
+	if captureID != order.ID {
+		t.Fatalf("capture_id=%s, want order %s", captureID, order.ID)
+	}
+	snapshot, err := f.catalog.GetEvidenceSnapshot(context.Background(), snapshotID)
+	if err != nil || snapshot.Content.Title != p.Title || len(snapshot.Content.Gallery) != 1 || snapshot.Content.Gallery[0].SecureAssetID == snapshot.Content.Gallery[0].OriginalAssetID {
+		t.Fatalf("snapshot=%+v err=%v", snapshot, err)
+	}
+	if recordedAccountID != accountID || !slices.Contains(f.media.Calls(), "copy-to-secure "+p.Gallery[0].AssetID.String()) {
+		t.Fatalf("recorded uploader=%d, store account=%d, media calls=%v", recordedAccountID, accountID, f.media.Calls())
+	}
+	var until time.Time
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&until); err != nil {
+		t.Fatal(err)
+	}
+	if !until.Equal(order.HoldUntil) {
+		t.Fatalf("hold until=%v, want %v", until, order.HoldUntil)
+	}
+	if err := f.d.InTx(context.Background(), func(ctx context.Context) error {
+		return events.Publish(ctx, f.bus, seller.StoreRetired{StoreID: storeID, AccountID: accountID, OccurredAt: f.now, EventID: uuid.NewV7()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var holds int
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM preservation.holds WHERE snapshot_id = $1 AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&holds); err != nil || holds != 1 {
+		t.Fatalf("store retirement holds=%d err=%v", holds, err)
+	}
+}
+
+func TestHoldExtendsWithAuthorityHoldUntil(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	p := f.productWithoutImages(storeID, accountID)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	until := f.now.Add(5000 * time.Hour)
+	updated, err := f.seller.ExtendAuthorityOrderHold(context.Background(), seller.ExtendAuthorityOrderHoldInput{
+		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got time.Time
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $1", order.ID).Scan(&got); err != nil || !got.Equal(updated.HoldUntil) {
+		t.Fatalf("until=%v err=%v, want %v", got, err, updated.HoldUntil)
+	}
+}
+
+func TestCompletingProviderOrderExtendsHold(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	p := f.productWithoutImages(storeID, accountID)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityDataRequest)
+	f.now = f.now.Add(time.Hour)
+	notifiedAt := f.now
+	updated, err := f.seller.CompleteAuthorityOrder(context.Background(), seller.CompleteAuthorityOrderInput{
+		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, ResolutionSummary: "已回覆",
+		ProvideTime: &f.now, TargetNotices: []seller.TargetNoticeInput{{Position: 0, Notice: seller.AuthorityNoticeInput{Kind: seller.AuthorityNoticeNotified, NotifiedAt: &notifiedAt}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got time.Time
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $1", order.ID).Scan(&got); err != nil || !got.Equal(updated.HoldUntil) || !got.Equal(f.now.Add(4416*time.Hour)) {
+		t.Fatalf("until=%v err=%v, want %v", got, err, f.now.Add(4416*time.Hour))
+	}
+}
+
+func TestRevokedAuthorityOrderReleasesHold(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	p := f.productWithoutImages(storeID, accountID)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	if _, err := f.seller.RevokeAuthorityOrder(context.Background(), seller.RevokeAuthorityOrderInput{
+		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, Reason: "登記錯誤",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var holds int
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $1", order.ID).Scan(&holds); err != nil || holds != 0 {
+		t.Fatalf("holds=%d err=%v", holds, err)
+	}
+}
+
+func TestUnknownProductInTargetsFailsRegistration(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	id := uuid.NewV7()
+	documentNo := uuid.NewV7().String()
+	_, err := f.seller.CreateAuthorityOrder(context.Background(), seller.CreateAuthorityOrderInput{
+		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: seller.AuthorityRestrictProduct, Summary: "商品調取",
+		Targets: []seller.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: []string{id.String()}}},
+	})
+	requireAuthorityTargetProductError(t, err, id)
+	var count int
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM seller.authority_orders WHERE document_no = $1", documentNo).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("orders=%d err=%v", count, err)
+	}
+}
+
+func TestAccountAuthorityTargetRejectsProductFromDifferentAccount(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	_, targetAccountID := f.store()
+	foreignStoreID, foreignAccountID := f.store()
+	p := f.productWithoutImages(foreignStoreID, foreignAccountID)
+	documentNo := uuid.NewV7().String()
+	_, err := f.seller.CreateAuthorityOrder(context.Background(), seller.CreateAuthorityOrderInput{
+		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: seller.AuthorityRestrictProduct, Summary: "商品調取",
+		Targets: []seller.AuthorityTargetInput{{AccountID: targetAccountID, ProductIDs: []string{p.ID.String()}}},
+	})
+	requireAuthorityTargetProductError(t, err, p.ID)
+	var count int
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM seller.authority_orders WHERE document_no = $1", documentNo).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("orders=%d err=%v", count, err)
+	}
+}
+
+func requireAuthorityTargetProductError(t *testing.T, err error, productID uuid.UUID) {
+	t.Helper()
+	var targetErr *seller.AuthorityOrderTargetEventError
+	var contentErr *catalog.TakedownContentError
+	if !errors.As(err, &targetErr) || targetErr.TargetPosition != 0 || !errors.As(err, &contentErr) || contentErr.Kind != contentkind.Product || contentErr.ID != productID {
+		t.Fatalf("error=%v, target=%+v content=%+v, want target[0].product_ids rejection for %s", err, targetErr, contentErr, productID)
+	}
 }
 
 func (f *visibilityFixture) exec(sql string, args ...any) {
@@ -128,6 +295,29 @@ func (f *visibilityFixture) product(storeID, accountID int64, status catalog.Pro
 		if p, err = f.catalog.SetProductStatus(ctx, storeID, p.ID, p.Version, to, nil); err != nil {
 			f.t.Fatal(err)
 		}
+	}
+	return p
+}
+
+func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catalog.Product {
+	f.t.Helper()
+	cats, err := f.catalog.Categories(context.Background())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	var leaf uuid.UUID
+	for _, c := range cats {
+		if c.IsLeaf() {
+			leaf = c.ID
+			break
+		}
+	}
+	f.seq++
+	p, err := f.catalog.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, uuid.NewV7(), catalog.ProductInput{
+		Title: fmt.Sprintf("無圖片商品 %d", f.seq), CategoryID: leaf, Skus: []catalog.SkuInput{{Price: 120, StockQty: 5}},
+	}, nil)
+	if err != nil {
+		f.t.Fatal(err)
 	}
 	return p
 }

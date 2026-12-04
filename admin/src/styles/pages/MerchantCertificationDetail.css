@@ -721,9 +721,9 @@
 	align-items: center;
 }
 
-.btn-force-unpublish {
-	border: 1.5px solid #e7000b;
-	color: #e7000b;
+.btn-product-takedown {
+	border: 1.5px solid var(--admin-danger);
+	color: var(--admin-danger);
 	background: transparent;
 	border-radius: 8px;
 	padding: 4px 10px;
@@ -734,8 +734,8 @@
 	white-space: nowrap;
 }
 
-.btn-force-unpublish:hover {
-	background: #fef2f2;
+.btn-product-takedown:hover {
+	background: var(--admin-danger-soft);
 }
 
 .btn-view-item {

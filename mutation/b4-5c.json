@@ -22,8 +22,8 @@
       "id": "hold-original-image",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-      "old": "copies[originalID] = secureID",
-      "new": "_ = secureID\ncopies[originalID] = originalID",
+      "old": "rowID := s.newID()\n\t\tcopies := make(map[uuid.UUID]uuid.UUID)\n\t\tfor _, originalID := range imageIDs(p) {\n\t\t\tsecureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)\n\t\t\tif err != nil {\n\t\t\t\tif apperr.KindOf(err) == apperr.KindNotFound {\n\t\t\t\t\treturn &EvidenceImageUnavailableError{ContentID: p.ID}\n\t\t\t\t}\n\t\t\t\treturn fmt.Errorf(\"catalog: copy evidence image %s: %w\", originalID, err)\n\t\t\t}\n\t\t\tcopies[originalID] = secureID\n\t\t}",
+      "new": "rowID := s.newID()\n\t\tcopies := make(map[uuid.UUID]uuid.UUID)\n\t\tfor _, originalID := range imageIDs(p) {\n\t\t\tsecureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)\n\t\t\tif err != nil {\n\t\t\t\tif apperr.KindOf(err) == apperr.KindNotFound {\n\t\t\t\t\treturn &EvidenceImageUnavailableError{ContentID: p.ID}\n\t\t\t\t}\n\t\t\t\treturn fmt.Errorf(\"catalog: copy evidence image %s: %w\", originalID, err)\n\t\t\t}\n\t\t\tcopies[originalID] = originalID\n\t\t}",
       "test": "internal/app ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
       "why": "快照內容必須以 SECURE 副本 ID 取代公開原圖 ID；沿用原 ID 會讓商品編輯刪除原圖時一併失去快照圖片。"
     },

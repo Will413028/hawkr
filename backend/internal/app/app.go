@@ -391,11 +391,13 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Media: med, Now: time.Now, Logger: log,
 	})
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive)
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
 	measureLookup.bind(sellerModule)
+	storeLookup.bind(sellerModule)
 	owners.bind(sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
@@ -938,11 +940,13 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Media: med, Now: time.Now, Logger: log,
 	})
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive)
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
 	measureLookup.bind(sellerModule)
+	storeLookup.bind(sellerModule)
 	owners.bind(sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err

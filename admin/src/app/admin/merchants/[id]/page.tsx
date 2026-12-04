@@ -23,11 +23,12 @@ import {
 	KYCStatus,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { setSellerQuotaRequest } from "@/app/admin/coupons/coupon-management";
+import ProductTakedownDialog from "@/app/admin/products/ProductTakedownDialog";
 import { Button, DeadlineLine, StatusBadge, useToast } from "@/components/UI";
 import MerchantDelegationAuthorizationPanel from "@/features/delegated-operations/components/MerchantDelegationAuthorizationPanel";
 import MerchantOperationEntry from "@/features/delegated-operations/components/MerchantOperationEntry";
@@ -96,7 +97,6 @@ import {
 } from "./measure";
 import { OnboardingSummaryCard } from "./OnboardingSummaryCard";
 import { PaymentAccountSection } from "./PaymentAccountCard";
-import ProductForceUnpublishDialog from "./ProductForceUnpublishDialog";
 import RejectKycDialog from "./RejectKycDialog";
 import SellerAccountDeleteDialog from "./SellerAccountDeleteDialog";
 import {
@@ -123,6 +123,8 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 interface ProductItem {
 	id: string;
+	storeId: string;
+	sellerName?: string;
 	name: string;
 	imageUrl: string;
 	priceMin: string;
@@ -204,7 +206,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 	const [endTargetId, setEndTargetId] = useState<string | null>(null);
 	const [showTerminationDialog, setShowTerminationDialog] = useState(false);
 	const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
-	const [unpublishTarget, setUnpublishTarget] = useState<ProductItem | null>(
+	const [takedownProduct, setTakedownProduct] = useState<ProductItem | null>(
 		null,
 	);
 	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
@@ -329,19 +331,6 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 		enabled: !!store?.accountId,
 	});
 
-	const invalidateDetail = () =>
-		queryClient.invalidateQueries({
-			queryKey: ["merchants", "detail", storeIdStr],
-		});
-
-	const forceUnpublishMutation = useMutation({
-		mutationFn: (productId: string) =>
-			api.put(`/api/v1/admin/products/${productId}/status`, {
-				status: "4003",
-			}),
-		onSuccess: invalidateDetail,
-	});
-
 	const invalidateStore = () => {
 		queryClient.invalidateQueries({
 			queryKey: createConnectQueryKey({
@@ -435,15 +424,12 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 		open();
 	};
 
-	const handleForceUnpublish = async () => {
-		if (!unpublishTarget) return;
-		const target = unpublishTarget;
-		await forceUnpublishMutation.mutateAsync(target.id);
-		setUnpublishTarget(null);
-		setNotice({
-			tone: "success",
-			text: `已強制下架「${target.name}」，買家端立即看不到這件商品；賣家仍可自行重新上架。`,
-		});
+	const handleProductTakedown = async (
+		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
+	) => {
+		await createMeasureMutation.mutateAsync(request);
+		setTakedownProduct(null);
+		setNotice({ tone: "success", text: MEASURE_CREATED_TEXT });
 	};
 
 	const handleDeleteAccount = async (reason: string) => {
@@ -661,7 +647,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 		endTarget !== undefined ||
 		showTerminationDialog ||
 		showDeleteAccountDialog ||
-		unpublishTarget !== null;
+		takedownProduct !== null;
 
 	return (
 		<div className="certification-detail-page">
@@ -1197,13 +1183,12 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 												<div className="tab-table-actions">
 													<button
 														type="button"
-														className="btn-force-unpublish"
+														className="btn-product-takedown"
 														onClick={() =>
-															openDialog(() => setUnpublishTarget(p))
+															openDialog(() => setTakedownProduct(p))
 														}
-														disabled={p.status === "4003"}
 													>
-														強制下架
+														下架商品
 													</button>
 													<button
 														type="button"
@@ -1383,13 +1368,14 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 				/>
 			)}
 
-			{unpublishTarget && (
-				<ProductForceUnpublishDialog
-					productName={unpublishTarget.name}
-					productId={unpublishTarget.id}
-					statusLabel={codeLabel(PRODUCT_STATUS_LABEL, unpublishTarget.status)}
-					onClose={() => setUnpublishTarget(null)}
-					onConfirm={handleForceUnpublish}
+			{takedownProduct && (
+				<ProductTakedownDialog
+					product={{
+						...takedownProduct,
+						storeName: takedownProduct.sellerName,
+					}}
+					onClose={() => setTakedownProduct(null)}
+					onConfirm={handleProductTakedown}
 				/>
 			)}
 

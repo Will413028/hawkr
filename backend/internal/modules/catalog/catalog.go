@@ -214,6 +214,7 @@ type Deps struct {
 	Media            Media
 	Events           *events.Bus
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
+	StoreAccount     func(context.Context, int64) (int64, error)
 	// Restock 是補貨通知的下游：catalog 的週期 worker 在 transaction 外呼叫它（B4-4 接 buyer，之前由組裝點給替身）。
 	Restock RestockNotifier
 }
@@ -250,7 +251,7 @@ func New(d Deps) *Module {
 		product:  products,
 		counter:  counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
 		restock:  rs,
-		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID, products),
+		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID, products, d.StoreAccount),
 	}
 }
 
@@ -269,6 +270,18 @@ func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreat
 		return nil
 	}
 	return m.evidence.OnMeasureCreated(ctx, event)
+}
+
+func (m *Module) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
+	return m.evidence.OnAuthorityOrderTargetsRecorded(ctx, event)
+}
+
+func (m *Module) OnAuthorityOrderHoldExtended(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
+	return m.evidence.OnAuthorityOrderHoldExtended(ctx, event)
+}
+
+func (m *Module) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
+	return m.evidence.OnAuthorityOrderRevoked(ctx, event)
 }
 
 func hasProductMeasureContent(refs []seller.ContentRef) bool {

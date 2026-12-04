@@ -144,7 +144,7 @@ message AuthorityOrderTarget {
   string store_id = 2;
   // 店名；個資已清理的店家是空字串。
   string store_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 選填：指名的商品（限制或移除商品的來函），最多 50 個。
+  // 選填：catalog 商品 UUID，最多 50 個；商品須存在且屬於目標，指定店家時須屬於該店家，否則須屬於該帳號。
   repeated string product_ids = 4;
   // 保存涵蓋的範圍，逐家列出，不聚合；帳號在 seller 沒有店家時是空的，並且 no_seller_data 為 true。
   repeated AuthorityTargetStore covered_stores = 5 [(google.api.field_behavior) = OUTPUT_ONLY];

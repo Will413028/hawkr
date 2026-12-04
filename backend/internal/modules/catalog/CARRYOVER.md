@@ -57,4 +57,4 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 | 缺口 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖 | 退場店家的個資與媒體在保存期過後要刪 | 不成立：catalog 沒有訂閱 `StoreRetired`（`rg -n StoreRetired backend/internal/modules/catalog backend/internal/app` 無 catalog 命中），退場店家的商品圖永遠不會 `MarkDeleted` | 擁有資料的模組訂閱退場事件，在同 transaction 內軟刪並登記媒體刪除（moderation、im 的寫法） | 排進計畫 B4-6：catalog 訂閱 `StoreRetired`，軟刪該店商品並對圖片 `MarkDeleted`。觸發條件：B4-5b 完成（media 保全存在後，退場刪圖才不會毀掉證據保全）。見 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6 |
+| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖片 | 退場店家的商品與目前引用圖片要在退場時標記刪除；evidence snapshots 與 SECURE 複本受 preservation 保護（D45） | 現況 catalog 未訂閱 `StoreRetired`，退場商品圖永遠不會 `MarkDeleted` | catalog 在 `StoreRetired` transaction 軟刪商品並對商品目前引用圖片 `MarkDeleted`；不直接清 evidence snapshots 或 SECURE 複本，snapshot cleanup 仍由 preservation holder 決定 | B4-6 仍排入退場商品與 live 圖片清理；B4-5e 的 `AUTHORITY_ORDER` hold 不由 `StoreRetired` 解除，snapshot／SECURE 複本保留到期限或撤銷。 |

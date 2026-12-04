@@ -60,6 +60,10 @@ type productLocker interface {
 	LockForEvidence(context.Context, uuid.UUID) (model.Product, error)
 }
 
+func productBelongsToStore(product model.Product, storeID int64) bool {
+	return product.StoreID == storeID
+}
+
 type Snapshot struct {
 	ID             uuid.UUID
 	ProductID      uuid.UUID
@@ -113,16 +117,17 @@ type SnapshotTag struct {
 }
 
 type Service struct {
-	db       *db.DB
-	media    Media
-	pres     *preservation.Registry
-	now      func() time.Time
-	newID    func() uuid.UUID
-	products productLocker
+	db           *db.DB
+	media        Media
+	pres         *preservation.Registry
+	now          func() time.Time
+	newID        func() uuid.UUID
+	products     productLocker
+	storeAccount func(context.Context, int64) (int64, error)
 }
 
-func New(database *db.DB, media Media, now func() time.Time, newID func() uuid.UUID, products productLocker) *Service {
-	return &Service{db: database, media: media, pres: preservation.New(database, now), now: now, newID: newID, products: products}
+func New(database *db.DB, media Media, now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error)) *Service {
+	return &Service{db: database, media: media, pres: preservation.New(database, now), now: now, newID: newID, products: products, storeAccount: storeAccount}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
@@ -222,6 +227,112 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: rowID}
 	}
 	return nil
+}
+
+func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("catalog: AuthorityOrderTargetsRecorded requires the seller transaction")
+	}
+	ids := slices.Clone(event.ProductIDs)
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}
+	for i, productID := range ids {
+		if i > 0 && ids[i-1] == productID {
+			continue
+		}
+		p, err := s.products.LockForEvidence(ctx, productID)
+		if errors.Is(err, model.ErrProductNotFound) {
+			return &TakedownContentError{Kind: contentkind.Product, ID: productID}
+		}
+		if err != nil {
+			return err
+		}
+		if event.StoreID != nil && !productBelongsToStore(p, *event.StoreID) {
+			return &TakedownContentError{Kind: contentkind.Product, ID: productID}
+		}
+		if event.StoreID == nil {
+			if s.storeAccount == nil {
+				return errors.New("catalog: authority account target requires a seller store lookup")
+			}
+			accountID, err := s.storeAccount(ctx, p.StoreID)
+			if err != nil {
+				return fmt.Errorf("catalog: read owner of authority evidence store %d: %w", p.StoreID, err)
+			}
+			if accountID != event.AccountID {
+				return &TakedownContentError{Kind: contentkind.Product, ID: productID}
+			}
+		}
+		identityCopies := make(map[uuid.UUID]uuid.UUID)
+		for _, id := range imageIDs(p) {
+			identityCopies[id] = id
+		}
+		contentForHash := contentOf(p, identityCopies)
+		hashBytes, err := json.Marshal(struct {
+			StoreID int64
+			Version int64
+			Content SnapshotContent
+		}{p.StoreID, p.Version, contentForHash})
+		if err != nil {
+			return fmt.Errorf("catalog: encode authority evidence content hash: %w", err)
+		}
+		contentHash := sha256.Sum256(hashBytes)
+		q := s.q(ctx)
+		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.OrderID, ProductID: p.ID, ContentSha256: contentHash[:]})
+		if err == nil {
+			if err := s.placeLocked(ctx, existing.ID, holder); err != nil {
+				return err
+			}
+			continue
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		copies := make(map[uuid.UUID]uuid.UUID)
+		uploader := media.Uploader{ID: event.AccountID}
+		for _, originalID := range imageIDs(p) {
+			secureID, err := s.media.CopyToSecure(ctx, uploader, originalID)
+			if err != nil {
+				if apperr.KindOf(err) == apperr.KindNotFound {
+					return &EvidenceImageUnavailableError{ContentID: p.ID}
+				}
+				return fmt.Errorf("catalog: copy authority evidence image %s: %w", originalID, err)
+			}
+			copies[originalID] = secureID
+		}
+		content, err := json.Marshal(contentOf(p, copies))
+		if err != nil {
+			return fmt.Errorf("catalog: encode authority evidence snapshot: %w", err)
+		}
+		snapshotID := s.newID()
+		inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
+			ID: snapshotID, CaptureID: event.OrderID, ProductID: p.ID, StoreID: p.StoreID,
+			CapturedAt: s.now().UTC(), ContentVersion: p.Version, Content: content, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
+		})
+		if err != nil {
+			return err
+		}
+		if inserted == 0 {
+			return errors.New("catalog: authority evidence snapshot was concurrently created despite product lock")
+		}
+		if err := s.placeLocked(ctx, snapshotID, holder); err != nil {
+			return err
+		}
+	}
+	return s.pres.SetUntil(ctx, preservation.OwnerCatalog, holder, event.HoldUntil)
+}
+
+func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("catalog: AuthorityOrderHoldExtended requires the seller transaction")
+	}
+	return s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}, event.HoldUntil)
+}
+
+func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("catalog: AuthorityOrderRevoked requires the seller transaction")
+	}
+	return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})
 }
 
 func (s *Service) placeLocked(ctx context.Context, id uuid.UUID, holder preservation.Holder) error {
