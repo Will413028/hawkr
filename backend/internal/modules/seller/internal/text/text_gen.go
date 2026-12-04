@@ -150,6 +150,11 @@ func AuthorityOrderNotifyTimeRange() uitext.Message {
 	return uitext.Message{Text: "告知的時間不能早於收文，也不能晚於現在。", Locale: uitext.ZhTW}
 }
 
+// AuthorityOrderProductIdInvalid 是後台員工受眾的模組句子 authority_order.product_id_invalid（只有 zh-TW）。
+func AuthorityOrderProductIdInvalid() uitext.Message {
+	return uitext.Message{Text: "商品 ID 必須是有效的 UUID。", Locale: uitext.ZhTW}
+}
+
 // AuthorityOrderProductsCount 是後台員工受眾的模組句子 authority_order.products_count（只有 zh-TW）。
 func AuthorityOrderProductsCount() uitext.Message {
 	return uitext.Message{Text: "每個對象的商品最多 50 個。", Locale: uitext.ZhTW}

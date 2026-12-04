@@ -76,7 +76,7 @@ type SellerAuthorityOrderTarget struct {
 	Position                int16
 	AccountID               int64
 	StoreID                 *int64
-	ProductIds              []string
+	ProductIds              []uuid.UUID
 	Notice                  *string
 	NotifiedAt              *time.Time
 	NoticeNote              *string

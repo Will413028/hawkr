@@ -116,6 +116,23 @@ test("內容下架的認定類別取所有對象種類的共同適用項目", ()
 	);
 });
 
+test("商品下架的認定類別只列生成適用表中的商品類別", () => {
+	assert.deepEqual(categoriesForContentKinds([ContentKind.PRODUCT]), [
+		PolicyCategory.FOOD_SAFETY,
+		PolicyCategory.PROHIBITED_GOODS,
+		PolicyCategory.UNLICENSED_SALE,
+		PolicyCategory.MISLEADING_INFO,
+		PolicyCategory.FAKE_CERTIFICATION,
+		PolicyCategory.COUNTERFEIT,
+		PolicyCategory.IP_INFRINGEMENT,
+		PolicyCategory.FRAUD,
+		PolicyCategory.OFF_PLATFORM_TRADE,
+		PolicyCategory.IMPERSONATION,
+		PolicyCategory.HATE,
+		PolicyCategory.SEXUAL_CONTENT,
+	]);
+});
+
 test("社群內容的隱藏、警告與停權可用生成的 11 個類別", () => {
 	assert.deepEqual(COMMUNITY_ASSESSABLE_CATEGORIES, [
 		PolicyCategory.MISLEADING_INFO,

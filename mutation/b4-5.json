@@ -152,6 +152,51 @@
    "new": "case false:",
    "test": "internal/modules/seller ^TestTriageRejectsCommunityOnlyCategory$",
    "why": "分案接受 HARASSMENT，店家案件的認定類別必須限於 StoreAssessable。"
+  },
+  {
+   "id": "authority-order-targets-event-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "old": "if len(t.ProductIDs) > 0 {",
+   "new": "if false && len(t.ProductIDs) > 0 {",
+   "test": "cmd/hawkr ^TestUnknownProductInTargetsFailsRegistration$",
+   "why": "略過商品目標事件後，未知商品不再使來函登記 transaction 回滾。"
+  },
+  {
+   "id": "authority-order-hold-extension-event-omitted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "cmd/hawkr ^TestHoldExtendsWithAuthorityHoldUntil$",
+   "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
+  },
+  {
+   "id": "authority-order-completion-extension-event-omitted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "cmd/hawkr ^TestCompletingProviderOrderExtendsHold$",
+   "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"
+  },
+  {
+   "id": "authority-order-revoke-keeps-holder",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})",
+   "new": "return nil",
+   "test": "cmd/hawkr ^TestRevokedAuthorityOrderReleasesHold$",
+   "why": "撤銷來函後沒有釋放商品快照的 AUTHORITY_ORDER holder。"
+  },
+  {
+   "id": "product-takedown-kind",
+   "stack": "admin",
+   "file": "admin/src/app/admin/posts/post-actions.ts",
+   "old": "return ContentKind.PRODUCT;",
+   "new": "return ContentKind.POST;",
+   "test": "tests/product-takedown-dialog.test.ts 商品下架送出 CONTENT_TAKEDOWN",
+   "why": "商品下架 request 的內容種類被換成 POST；request-shape 測試必須失敗。"
   }
  ]
 }

@@ -104,29 +104,31 @@ test("刪除賣家帳號走 DeleteAccount，帳號 ID 取店家的 account_id，
 	);
 });
 
-/**
- * 「強制下架」送的是 4003，而不是一個不存在的狀態。
- *
- * `ProductStatus`（common-core）只有 4001/4003/4004，product-service 收到別的值
- * 一律丟 `IllegalArgumentException`。這顆按鈕過去送 `"deleted"`，等於 100% 失敗
- * 而畫面照樣宣告「商品已刪除」——沒有任何 gate 擋得住這種一路綠燈的死碼。
- */
-test("強制下架送 4003，且不得再出現 deleted 這個狀態值", async () => {
-	const page = await readFile(MERCHANT_DETAIL, "utf8");
-
-	const statusPayload = page.match(/\/status`,\s*\{\s*status:\s*"([^"]*)"/u);
-	assert.ok(statusPayload, "找不到商品狀態變更的請求 payload");
-	assert.equal(
-		statusPayload[1],
-		"4003",
-		`商品狀態變更送出的是 "${statusPayload[1]}"，合法值只有 4001/4003/4004`,
+test("商品下架走 Connect CreateMeasure，商家詳情與商品列表都不打狀態 REST", async () => {
+	const merchantPage = await readFile(MERCHANT_DETAIL, "utf8");
+	const productsPage = await readFile(
+		"src/app/admin/products/page.tsx",
+		"utf8",
+	);
+	const dialog = await readFile(
+		"src/app/admin/products/ProductTakedownDialog.tsx",
+		"utf8",
 	);
 
-	assert.doesNotMatch(
-		page,
-		/"deleted"/u,
-		'"deleted" 不是合法的 ProductStatus，平台端也沒有刪除商品的端點',
+	assert.match(
+		merchantPage,
+		/SellerGovernanceAdminService\.method\.createMeasure/u,
 	);
+	assert.match(
+		productsPage,
+		/SellerGovernanceAdminService\.method\.createMeasure/u,
+	);
+	assert.match(merchantPage, /ProductTakedownDialog/u);
+	assert.match(productsPage, /ProductTakedownDialog/u);
+	assert.match(dialog, /kind=\{productTakedownKind\(\)\}/u);
+	for (const page of [merchantPage, productsPage]) {
+		assert.doesNotMatch(page, /\/api\/v1\/admin\/products\/[^`]+\/status/u);
+	}
 });
 
 /**

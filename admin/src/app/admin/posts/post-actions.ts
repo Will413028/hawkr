@@ -38,9 +38,25 @@ export interface TakedownForm {
 	note: string;
 }
 
+export interface TakedownTarget {
+	id: string;
+	storeId: string;
+}
+
+export function postTakedownKind(): ContentKind {
+	return ContentKind.POST;
+}
+
+export function productTakedownKind(): ContentKind {
+	return ContentKind.PRODUCT;
+}
+
 /** 送出前的檢查，與伺服器的規則一致（CreateMeasureRequest）；回傳第一個錯誤，沒有錯誤回 undefined。 */
-export function validateTakedown(form: TakedownForm): string | undefined {
-	if (!categoriesForContentKinds([ContentKind.POST]).includes(form.category)) {
+export function validateTakedown(
+	form: TakedownForm,
+	kind: ContentKind = ContentKind.POST,
+): string | undefined {
+	if (!categoriesForContentKinds([kind]).includes(form.category)) {
 		return "請選擇類別。";
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {
@@ -61,12 +77,12 @@ export function validateTakedown(form: TakedownForm): string | undefined {
 
 /** 輸入內容的鍵，與 request_id 一起用（merchants/[id]/measure.ts 的 requestIdFor）。 */
 export function takedownRequestKey(
-	post: AdminPost,
+	content: TakedownTarget,
 	form: TakedownForm,
 ): string {
 	return JSON.stringify([
-		post.storeId,
-		post.id,
+		content.storeId,
+		content.id,
 		form.category,
 		form.severity,
 		trimGoSpace(form.statement),
@@ -79,20 +95,21 @@ export function takedownRequestKey(
  */
 export function buildTakedown(
 	requestId: string,
-	post: AdminPost,
+	content: TakedownTarget,
 	form: TakedownForm,
+	kind: ContentKind = ContentKind.POST,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
-	const invalid = validateTakedown(form);
+	const invalid = validateTakedown(form, kind);
 	if (invalid) throw new Error(invalid);
 	return {
 		requestId,
-		storeId: post.storeId,
+		storeId: content.storeId,
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
 		measure: {
 			case: "contentTakedown",
 			value: {
-				contents: [{ kind: ContentKind.POST, id: post.id }],
+				contents: [{ kind, id: content.id }],
 				violation: {
 					finding: {
 						category: form.category,

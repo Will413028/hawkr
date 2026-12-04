@@ -2,8 +2,11 @@ package seller
 
 import (
 	"context"
+	"errors"
 	"strconv"
+	"strings"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -11,7 +14,9 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 var (
@@ -149,9 +154,40 @@ func (h *Governance) CreateAuthorityOrder(ctx context.Context, req *connect.Requ
 	}
 	result, err := h.m.CreateAuthorityOrder(ctx, in)
 	if err != nil {
+		if mapped, ok := authorityTargetProductError(ctx, err, in.Targets); ok {
+			return nil, mapped
+		}
 		return nil, rpc.WithFieldPaths(err, createAuthorityOrderPaths)
 	}
 	return connect.NewResponse(&adminpb.CreateAuthorityOrderResponse{Order: toAuthorityOrder(result.Order)}), nil
+}
+
+func authorityTargetProductError(ctx context.Context, err error, targets []model.AuthorityTargetInput) (error, bool) {
+	var targetErr *model.AuthorityOrderTargetEventError
+	if !errors.As(err, &targetErr) || targetErr.TargetPosition < 0 || targetErr.TargetPosition >= len(targets) {
+		return err, false
+	}
+	var id uuid.UUID
+	message := "商品不存在或不屬於目標帳號／店家。"
+	var bad *catalog.TakedownContentError
+	var unavailable *catalog.EvidenceImageUnavailableError
+	switch {
+	case errors.As(err, &bad):
+		id = bad.ID
+	case errors.As(err, &unavailable):
+		id = unavailable.ContentID
+		message = catalog.EvidenceImageUnavailableText(ctx)
+	default:
+		return err, false
+	}
+	for _, raw := range targets[targetErr.TargetPosition].ProductIDs {
+		productID, parseErr := uuid.Parse(strings.TrimSpace(raw))
+		if parseErr == nil && productID == id {
+			field := apperr.IndexedField("Targets", targetErr.TargetPosition) + ".ProductIDs"
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{field}, "%s", message), createAuthorityOrderPaths), true
+		}
+	}
+	return err, false
 }
 
 // ListAuthorityOrders 是來函的分頁讀取。page token 綁定篩選（狀態、帳號），換了篩選就從第一頁開始。

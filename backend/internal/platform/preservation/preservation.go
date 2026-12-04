@@ -35,8 +35,9 @@ const (
 type HolderKind string
 
 const (
-	HolderMeasure    HolderKind = "MEASURE"
-	HolderReportCase HolderKind = "REPORT_CASE"
+	HolderMeasure        HolderKind = "MEASURE"
+	HolderReportCase     HolderKind = "REPORT_CASE"
+	HolderAuthorityOrder HolderKind = "AUTHORITY_ORDER"
 )
 
 type Holder struct {
@@ -162,5 +163,5 @@ func validOwner(owner Owner) bool {
 }
 
 func validHolder(holder Holder) bool {
-	return holder.ID != uuid.Nil() && (holder.Kind == HolderMeasure || holder.Kind == HolderReportCase)
+	return holder.ID != uuid.Nil() && (holder.Kind == HolderMeasure || holder.Kind == HolderReportCase || holder.Kind == HolderAuthorityOrder)
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -72,7 +73,10 @@ func toAuthorityOrder(row store.SellerAuthorityOrder) model.AuthorityOrder {
 
 func toAuthorityTarget(row store.SellerAuthorityOrderTarget) model.AuthorityOrderTarget {
 	t := model.AuthorityOrderTarget{
-		Position: int(row.Position), AccountID: row.AccountID, StoreID: row.StoreID, ProductIDs: slices.Clone(row.ProductIds),
+		Position: int(row.Position), AccountID: row.AccountID, StoreID: row.StoreID, ProductIDs: make([]string, len(row.ProductIds)),
+	}
+	for i, id := range row.ProductIds {
+		t.ProductIDs[i] = id.String()
 	}
 	if t.ProductIDs == nil {
 		t.ProductIDs = []string{}
@@ -221,8 +225,15 @@ func validateTargets(in []model.AuthorityTargetInput) ([]model.AuthorityTargetIn
 		seen[k] = true
 		products := make([]string, 0, len(t.ProductIDs))
 		for _, p := range t.ProductIDs {
-			if p = strings.TrimSpace(p); p != "" && !slices.Contains(products, p) {
-				products = append(products, p)
+			if p = strings.TrimSpace(p); p != "" {
+				id, err := uuid.Parse(p)
+				if err != nil {
+					return nil, invalidOn(targetField(i, "ProductIDs"), text.AuthorityOrderProductIdInvalid())
+				}
+				canonical := id.String()
+				if !slices.Contains(products, canonical) {
+					products = append(products, canonical)
+				}
 			}
 		}
 		if len(products) > model.MaxAuthorityTargetProducts {
@@ -352,10 +363,21 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 			return err
 		}
 		for i, t := range targets {
+			productIDs, err := uuidIDs(t.ProductIDs)
+			if err != nil {
+				return err
+			}
 			if err := q.InsertAuthorityOrderTarget(ctx, store.InsertAuthorityOrderTargetParams{
-				OrderID: row.ID, Position: int16(i), AccountID: t.AccountID, StoreID: t.StoreID, ProductIds: t.ProductIDs,
+				OrderID: row.ID, Position: int16(i), AccountID: t.AccountID, StoreID: t.StoreID, ProductIds: productIDs,
 			}); err != nil {
 				return err
+			}
+			if len(t.ProductIDs) > 0 {
+				if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderTargetsRecorded{
+					OrderID: row.ID, AccountID: t.AccountID, StoreID: t.StoreID, ProductIDs: productIDs, HoldUntil: row.HoldUntil,
+				}, model.AuthorityOrderCatalogSubscriber); err != nil {
+					return &model.AuthorityOrderTargetEventError{TargetPosition: i, Err: err}
+				}
 			}
 		}
 		if err := q.InsertAuthorityOrderPrepurgedStores(ctx, row.ID); err != nil {
@@ -366,6 +388,18 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 		return err
 	})
 	return result, err
+}
+
+func uuidIDs(ids []string) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, len(ids))
+	for i, id := range ids {
+		parsed, err := uuid.Parse(id)
+		if err != nil {
+			return nil, fmt.Errorf("seller: invalid product id %q after target validation: %w", id, err)
+		}
+		out[i] = parsed
+	}
+	return out, nil
 }
 
 func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, adminID int64, requestID *uuid.UUID, hash []byte) (model.CreateAuthorityOrderResult, bool, error) {
@@ -531,6 +565,9 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 			}); err != nil {
 				return err
 			}
+			if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {
+				return err
+			}
 		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
 		return err
@@ -602,6 +639,9 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 		if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
 			OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: to, Cause: string(model.HoldExtensionAdmin), Reason: &reason, AdminID: in.AdminID, Now: now,
 		}); err != nil {
+			return err
+		}
+		if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {
 			return err
 		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
@@ -702,6 +742,9 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAutho
 		}); errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderVersion()
 		} else if err != nil {
+			return err
+		}
+		if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderRevoked{OrderID: in.ID}, model.AuthorityOrderCatalogSubscriber); err != nil {
 			return err
 		}
 		view, err := readAuthorityOrder(ctx, q, in.ID, now)

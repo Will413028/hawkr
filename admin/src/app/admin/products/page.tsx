@@ -1,10 +1,19 @@
 "use client";
 
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { useMutation } from "@connectrpc/connect-query";
+import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type GovernanceNotice,
+	GovernanceNoticeBanner,
+} from "@/app/admin/merchants/[id]/GovernanceNotice";
+import { MEASURE_CREATED_TEXT } from "@/app/admin/merchants/[id]/store-detail";
 import StatCard from "@/components/UI/StatCard";
 import { codeLabel, PRODUCT_STATUS_LABEL, ProductStatus } from "@/lib/codemeta";
 import { formatDate as formatTaipeiDate } from "@/lib/format";
@@ -12,6 +21,7 @@ import { formatProductPriceRange } from "@/lib/product-price";
 import { getStatusMeta } from "@/lib/product-status";
 import { api } from "@/services/api";
 import { useEnvironment } from "@/services/environment";
+import ProductTakedownDialog from "./ProductTakedownDialog";
 
 interface Product {
 	id: string;
@@ -21,6 +31,7 @@ interface Product {
 	categoryId?: string;
 	categoryName?: string;
 	storeId: string;
+	sellerName?: string;
 	priceMin?: string;
 	priceMax?: string;
 	stock?: string;
@@ -44,6 +55,12 @@ const ProductList: React.FC = () => {
 	const [searchKeyword, setSearchKeyword] = useState("");
 	const [currentPage, setCurrentPage] = useState(1);
 	const [totalCount, setTotalCount] = useState(0);
+	const [takedownProduct, setTakedownProduct] = useState<Product | null>(null);
+	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
+	const noticeRef = useRef<HTMLDivElement>(null);
+	const createMeasure = useMutation(
+		SellerGovernanceAdminService.method.createMeasure,
+	);
 	const pageSize = 10;
 	const searchKeywordRef = useRef(searchKeyword);
 	searchKeywordRef.current = searchKeyword;
@@ -79,28 +96,27 @@ const ProductList: React.FC = () => {
 		void environment;
 	}, [loadProducts, environment]);
 
+	useEffect(() => {
+		if (notice) noticeRef.current?.scrollIntoView({ block: "nearest" });
+	}, [notice]);
+
+	const openDialog = (open: () => void) => {
+		setNotice(null);
+		open();
+	};
+
 	const handleSearch = () => {
 		setCurrentPage(1);
 		loadProducts();
 	};
 
-	const handleToggleStatus = async (product: Product) => {
-		const newStatus =
-			product.status === ProductStatus.ACTIVE
-				? ProductStatus.INACTIVE
-				: ProductStatus.ACTIVE;
-		try {
-			await api.put(`/api/v1/admin/products/${product.id}/status`, {
-				status: newStatus,
-			});
-			setProducts((prev) =>
-				prev.map((p) =>
-					p.id === product.id ? { ...p, status: newStatus } : p,
-				),
-			);
-		} catch (error: unknown) {
-			alert(`操作失敗：${error instanceof Error ? error.message : "未知錯誤"}`);
-		}
+	const handleProductTakedown = async (
+		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
+	) => {
+		await createMeasure.mutateAsync(request);
+		setTakedownProduct(null);
+		setNotice({ tone: "success", text: MEASURE_CREATED_TEXT });
+		await loadProducts();
 	};
 
 	const totalProducts = totalCount;
@@ -145,6 +161,7 @@ const ProductList: React.FC = () => {
 					</button>
 				</div>
 			</div>
+			<GovernanceNoticeBanner notice={notice} ref={noticeRef} />
 
 			<div className="stats-row">
 				<StatCard
@@ -277,24 +294,16 @@ const ProductList: React.FC = () => {
 										<div className="cell-sub">{formatDate(p.createdAt)}</div>
 									</td>
 									<td>
-										{p.status !== ProductStatus.DRAFT && (
-											<button
-												type="button"
-												className="btn-reset action-link"
-												style={{
-													color:
-														p.status === ProductStatus.ACTIVE
-															? "#ef4444"
-															: "var(--color-status-success)",
-												}}
-												onClick={(e) => {
-													e.stopPropagation();
-													handleToggleStatus(p);
-												}}
-											>
-												{p.status === ProductStatus.ACTIVE ? "下架" : "上架"}
-											</button>
-										)}
+										<button
+											type="button"
+											className="btn-reset action-link"
+											onClick={(e) => {
+												e.stopPropagation();
+												openDialog(() => setTakedownProduct(p));
+											}}
+										>
+											下架商品
+										</button>
 									</td>
 								</tr>
 							))
@@ -332,6 +341,17 @@ const ProductList: React.FC = () => {
 						下一頁 <MaterialSymbol name="keyboard_arrow_right" />
 					</button>
 				</div>
+			)}
+
+			{takedownProduct && (
+				<ProductTakedownDialog
+					product={{
+						...takedownProduct,
+						storeName: takedownProduct.sellerName,
+					}}
+					onClose={() => setTakedownProduct(null)}
+					onConfirm={handleProductTakedown}
+				/>
 			)}
 		</div>
 	);

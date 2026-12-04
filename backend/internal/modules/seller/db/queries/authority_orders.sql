@@ -14,7 +14,7 @@ WHERE registered_by_admin_id = sqlc.arg(admin_id) AND request_id = sqlc.arg(requ
 
 -- name: InsertAuthorityOrderTarget :exec
 INSERT INTO seller.authority_order_targets (order_id, position, account_id, store_id, product_ids)
-VALUES (sqlc.arg(order_id), sqlc.arg(position), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.arg(product_ids)::text[]);
+VALUES (sqlc.arg(order_id), sqlc.arg(position), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.arg(product_ids)::uuid[]);
 
 -- name: InsertAuthorityOrderPrepurgedStores :exec
 INSERT INTO seller.authority_order_prepurged_stores (order_id, store_id)

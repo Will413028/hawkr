@@ -247,7 +247,7 @@ export type AuthorityOrderTarget = Message<"hawkr.admin.seller.v1alpha1.Authorit
   storeName: string;
 
   /**
-   * 選填：指名的商品（限制或移除商品的來函），最多 50 個。
+   * 選填：catalog 商品 UUID，最多 50 個；商品須存在且屬於目標，指定店家時須屬於該店家，否則須屬於該帳號。
    *
    * @generated from field: repeated string product_ids = 4;
    */

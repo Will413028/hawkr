@@ -103,13 +103,13 @@ func TestCreateAuthorityOrderDefaultsAndCoverage(t *testing.T) {
 		}
 	}
 	o := f.createOrder(t, f.orderIn(AuthorityRestrictProduct,
-		AuthorityTargetInput{AccountID: accountID, StoreID: &s.StoreID, ProductIDs: []string{" p1 ", "p1", "", "p2"}},
+		AuthorityTargetInput{AccountID: accountID, StoreID: &s.StoreID, ProductIDs: []string{" 00000000-0000-4000-8000-000000000001 ", "00000000-0000-4000-8000-000000000001", "", "00000000-0000-4000-8000-000000000002"}},
 		AuthorityTargetInput{AccountID: buyer}))
 	if len(o.Targets) != 2 {
 		t.Fatalf("targets=%+v", o.Targets)
 	}
 	first, second := o.Targets[0], o.Targets[1]
-	if !slices.Equal(first.ProductIDs, []string{"p1", "p2"}) || len(first.Stores) != 1 || first.Stores[0].Coverage != CoverageHeld || first.NoSellerData {
+	if !slices.Equal(first.ProductIDs, []string{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"}) || len(first.Stores) != 1 || first.Stores[0].Coverage != CoverageHeld || first.NoSellerData {
 		t.Fatalf("第一個對象：%+v", first)
 	}
 	if !second.NoSellerData || len(second.Stores) != 0 {
@@ -154,6 +154,7 @@ func TestCreateAuthorityOrderRejectsBadInput(t *testing.T) {
 		products[i] = uuid.NewV7().String()
 	}
 	wantInvalid(t, in(func(i *CreateAuthorityOrderInput) { i.Targets[0].ProductIDs = products }), "Targets[0].ProductIDs", "每個對象的商品最多 50 個")
+	wantInvalid(t, in(func(i *CreateAuthorityOrderInput) { i.Targets[0].ProductIDs = []string{"not-a-uuid"} }), "Targets[0].ProductIDs", "商品 ID 必須是有效的 UUID")
 	wantInvalid(t, in(func(i *CreateAuthorityOrderInput) { i.Targets[0].AccountID = 999_999 }), "Targets[0].AccountID", "找不到這個帳號")
 	wantInvalid(t, in(func(i *CreateAuthorityOrderInput) { i.Targets[0].StoreID = &other.StoreID }), "Targets[0].StoreID", "這個店家不屬於這個帳號")
 	missing := int64(987_654)
@@ -1008,7 +1009,7 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 	for _, v := range []struct{ name, constraint, sql string }{
 		{"店家不屬於帳號", "authority_order_targets_store_fkey", target(1, accountID, fmt.Sprint(other.StoreID), "", "")},
 		{"位置超過 19", "authority_order_targets_position_check", fmt.Sprintf("INSERT INTO seller.authority_order_targets (order_id, position, account_id) SELECT '%s', p, %d + p FROM generate_series(1, 20) p", o.ID, accountID+100)},
-		{"商品超過 50 個", "authority_order_targets_products_check", target(1, accountID+1, "NULL", ", product_ids", ", array_fill('p'::text, ARRAY[51])")},
+		{"商品超過 50 個", "authority_order_targets_products_check", target(1, accountID+1, "NULL", ", product_ids", ", array_fill('00000000-0000-4000-8000-000000000001'::uuid, ARRAY[51])")},
 		{"帳號是 0", "authority_order_targets_account_check", target(1, 0, "NULL", "", "")},
 		{"同一個帳號整個列兩次", "authority_order_targets_unique", target(1, accountID, "NULL", "", "")},
 		{"告知只有說明", "authority_order_targets_notice_check", target(1, accountID+1, "NULL", ", notice_note", ", 'x'")},

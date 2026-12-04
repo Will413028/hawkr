@@ -317,6 +317,10 @@
       "message": "告知的時間不能早於收文，也不能晚於現在。",
       "description": "完成來函或記下告知：已告知沒有填告知的時間，或時間不在 [收文時間, 現在] 之內。"
     },
+    "authority_order.product_id_invalid": {
+      "message": "商品 ID 必須是有效的 UUID。",
+      "description": "登記來函：商品目標中的 ID 不是有效 UUID。"
+    },
     "authority_order.products_count": {
       "message": "每個對象的商品最多 50 個。",
       "description": "登記來函：一個對象指名的商品超過 50 個。"

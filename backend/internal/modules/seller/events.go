@@ -2,6 +2,16 @@ package seller
 
 import "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 
+const AuthorityOrderCatalogSubscriber = model.AuthorityOrderCatalogSubscriber
+
+type AuthorityOrderTargetsRecorded = model.AuthorityOrderTargetsRecorded
+
+type AuthorityOrderTargetEventError = model.AuthorityOrderTargetEventError
+
+type AuthorityOrderHoldExtended = model.AuthorityOrderHoldExtended
+
+type AuthorityOrderRevoked = model.AuthorityOrderRevoked
+
 // StoreOpened 在開店的 transaction 內發出。
 type StoreOpened = model.StoreOpened
 
