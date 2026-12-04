@@ -118,10 +118,7 @@ class AddCouponScreen extends HookConsumerWidget {
       } else {
         targetType = pb.TargetType.TARGET_TYPE_ALL;
       }
-      final designatedBuyerIds =
-          targetType != pb.TargetType.TARGET_TYPE_DESIGNATED
-          ? const <String>[]
-          : selectedTargetGroup.value == 'TAG 標籤'
+      final selectedBuyers = selectedTargetGroup.value == 'TAG 標籤'
           ? tagCustomers.value
                 .map((customer) => customer.id)
                 .where((id) => id.isNotEmpty && id != '0')
@@ -130,6 +127,12 @@ class AddCouponScreen extends HookConsumerWidget {
                 .map((user) => user['id'] ?? '')
                 .where((id) => id.isNotEmpty)
                 .toList();
+      final List<String> designatedBuyerIds;
+      if (targetType == pb.TargetType.TARGET_TYPE_DESIGNATED) {
+        designatedBuyerIds = selectedBuyers;
+      } else {
+        designatedBuyerIds = const <String>[];
+      }
       return CouponFormModel(
         title: nameCtrl.text,
         discountType: discountType.value,

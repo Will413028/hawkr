@@ -220,6 +220,9 @@ func (m *Module) CreateCampaignWithStoreState(ctx context.Context, in CreateCamp
 		if !state.Exists {
 			return Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)
 		}
+		if state.Closed {
+			return Campaign{}, StoreState{}, model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
+		}
 		if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {
 			return Campaign{}, StoreState{}, err
 		}

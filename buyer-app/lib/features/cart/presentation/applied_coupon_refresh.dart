@@ -36,7 +36,8 @@ class AppliedCouponRefresh {
   final AvailableCouponsLoader loadCoupons;
   final void Function(bool refreshing) onRefreshChanged;
   final AppliedCouponRefreshListener onRefreshed;
-  final void Function({required String campaignId})? onRefreshFailed;
+  final void Function({required String campaignId, required Object error})?
+  onRefreshFailed;
   final Duration debounce;
 
   Timer? _timer;
@@ -67,9 +68,9 @@ class AppliedCouponRefresh {
           orderAmount: orderAmount,
           availableCoupons: availableCoupons,
         );
-      } on Object {
+      } on Object catch (error) {
         if (generation == _generation) {
-          onRefreshFailed?.call(campaignId: campaignId);
+          onRefreshFailed?.call(campaignId: campaignId, error: error);
         }
         return;
       } finally {

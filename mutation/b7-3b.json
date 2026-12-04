@@ -255,20 +255,20 @@
     {
       "id": "create-skips-store-existence",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/admin/admin.go",
-      "old": "\tif in.StoreID != 0 {\n\t\treturn model.Campaign{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreOrTargetInvalid)\n\t}",
-      "new": "\tif false {\n\t\treturn model.Campaign{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreOrTargetInvalid)\n\t}",
-      "test": "internal/modules/coupon ^TestAdminCreateCampaignRejectsStoreScope$",
-      "why": "建立不檢查店家是否存在：限店活動指向不存在的店家，測試要紅。"
+      "file": "backend/internal/modules/coupon/coupon.go",
+      "old": "if !state.Exists {\n\t\t\treturn Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t\t}",
+      "new": "if false {\n\t\t\treturn Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t\t}",
+      "test": "internal/modules/coupon ^TestCreateCampaignRejectsMissingStore$",
+      "why": "賣家建立活動必須拒絕不存在的店家，並且不能寫入活動。"
     },
     {
       "id": "create-allows-closed-store",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/admin/admin.go",
-      "old": "\tif in.StoreID != 0 {\n\t\treturn model.Campaign{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreOrTargetInvalid)\n\t}",
-      "new": "\tif in.StoreID != 0 && false {\n\t\treturn model.Campaign{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreOrTargetInvalid)\n\t}",
-      "test": "internal/modules/coupon ^TestAdminCreateCampaignRejectsStoreScope$",
-      "why": "限店活動的店家已關閉仍可建立，測試要紅。"
+      "file": "backend/internal/modules/coupon/coupon.go",
+      "old": "if state.Closed {\n\t\t\treturn Campaign{}, StoreState{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t\t}",
+      "new": "if false {\n\t\t\treturn Campaign{}, StoreState{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t\t}",
+      "test": "internal/modules/coupon ^TestCreateCampaignRejectsClosedStore$",
+      "why": "賣家建立活動必須拒絕已關閉的店家，並且不能寫入活動。"
     },
     {
       "id": "create-looks-up-buyers-for-any-target",

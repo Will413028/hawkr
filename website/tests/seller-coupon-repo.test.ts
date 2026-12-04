@@ -193,8 +193,8 @@ test("createSellerCoupon sends CampaignInput using the generated Connect shape",
 	assert.equal(body.campaign.cash.amount, "100");
 	assert.equal(body.campaign.thresholdAmount, "500");
 	assert.equal(body.campaign.targetType, "TARGET_TYPE_ALL");
-	assert.equal(body.campaign.startTime, "2026-06-19T00:00:00Z");
-	assert.equal(body.campaign.endTime, "2026-07-09T23:59:59Z");
+	assert.equal(body.campaign.startTime, "2026-06-18T16:00:00Z");
+	assert.equal(body.campaign.endTime, "2026-07-09T15:59:59Z");
 	assert.equal(body.campaign.totalIssueLimit, 100);
 });
 

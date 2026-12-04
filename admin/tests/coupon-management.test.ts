@@ -84,7 +84,7 @@ test("提前結束與指定發放顯示伺服器回傳數量", () => {
 	);
 });
 
-test("只有平台 ALL 與 DESIGNATED 活動有平台寫入操作", () => {
+test("只有平台 ALL 與 DESIGNATED 活動有平台寫入操作，店家活動沒有", () => {
 	const platformCampaign = {
 		issuer: { case: "issuerAdminId" as const, value: "admin-1" },
 	};

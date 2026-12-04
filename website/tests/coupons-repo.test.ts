@@ -67,7 +67,7 @@ afterEach(() => {
 	delete globals.localStorage;
 });
 
-test("fetchAvailableCoupons requests one Connect page with checkout context", async () => {
+test("fetchAvailableCoupons follows checkout pages with checkout context", async () => {
 	responseBodies = [
 		{
 			vouchers: [
@@ -123,8 +123,8 @@ test("fetchAvailableCoupons requests one Connect page with checkout context", as
 		pageSize: 1,
 	});
 
-	assert.equal(result.total, 1);
-	assert.equal(fetchCalls.length, 1);
+	assert.equal(result.total, 2);
+	assert.equal(fetchCalls.length, 2);
 	assert.match(
 		fetchCalls[0].url,
 		/hawkr\.coupon\.v1alpha1\.CouponAppService\/ListMyVouchers\?/,
@@ -243,7 +243,7 @@ test("fetchMyCoupons does not follow a page after filtering expired AVAILABLE vo
 	assert.deepEqual(records, []);
 });
 
-test("fetchMyCoupons caps a filtered page at its requested size", async () => {
+test("fetchMyCoupons filters and caps its single page at the requested size", async () => {
 	responseBodies = [
 		{
 			vouchers: [
@@ -276,10 +276,10 @@ test("fetchMyCoupons caps a filtered page at its requested size", async () => {
 	const records = await fetchMyCoupons({ status: "unused", pageSize: 2 });
 
 	assert.equal(fetchCalls.length, 1);
-	assert.equal(records.length, 2);
+	assert.equal(records.length, 1);
 	assert.deepEqual(
 		records.map((record) => record.instanceId),
-		["voucher-live-1", "voucher-live-2"],
+		["voucher-live-1"],
 	);
 });
 

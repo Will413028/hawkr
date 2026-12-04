@@ -24,3 +24,4 @@ export const applicable_content_kinds: GenExtension<EnumValueOptions, string[]> 
  */
 export const store_assessable: GenExtension<EnumValueOptions, boolean> = /*@__PURE__*/
   extDesc(file_hawkr_common_v1alpha1_policy_category_applicability, 1);
+

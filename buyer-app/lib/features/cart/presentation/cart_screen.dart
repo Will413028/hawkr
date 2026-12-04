@@ -1,4 +1,5 @@
 import 'package:hawkr_buyer/core/l10n/ui_locale.dart';
+import 'package:hawkr_api/errors.dart' show errorText;
 import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 
 import 'cart_typography.dart';
@@ -111,13 +112,16 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               _couponFuture = Future.value(availableCoupons);
             });
           },
-      onRefreshFailed: ({required campaignId}) {
+      onRefreshFailed: ({required campaignId, required error}) {
         if (!mounted) return;
         setState(() {
           removeAppliedCouponByCampaignId(_appliedCoupons, campaignId);
           _couponRefreshTarget = null;
         });
-        showCommonSnackBar(context, '購物車更新失敗，請稍後再試');
+        showCommonSnackBar(
+          context,
+          errorText(error, defaults: ref.read(defaultErrorTextProvider)),
+        );
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {

@@ -106,10 +106,7 @@ class CouponEditorScreen extends HookConsumerWidget {
       } else {
         targetType = pb.TargetType.TARGET_TYPE_ALL;
       }
-      final designatedBuyerIds =
-          targetType != pb.TargetType.TARGET_TYPE_DESIGNATED
-          ? const <String>[]
-          : targetUserType.value == 'TAG 標籤'
+      final selectedBuyers = targetUserType.value == 'TAG 標籤'
           ? tagCustomers.value
                 .map((customer) => customer.id)
                 .where((id) => id.isNotEmpty && id != '0')
@@ -118,6 +115,12 @@ class CouponEditorScreen extends HookConsumerWidget {
                 .map((user) => user['accountId'] ?? user['id'] ?? '')
                 .where((id) => id.isNotEmpty)
                 .toList();
+      final List<String> designatedBuyerIds;
+      if (targetType == pb.TargetType.TARGET_TYPE_DESIGNATED) {
+        designatedBuyerIds = selectedBuyers;
+      } else {
+        designatedBuyerIds = const <String>[];
+      }
       final endDate = noExpiry.value
           ? DateTime(initialNow.year + 1, initialNow.month, initialNow.day)
           : validUntil.value;

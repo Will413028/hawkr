@@ -156,6 +156,7 @@ void main() {
       );
       final applied = {'cart-item-1': original};
       String? failedCampaignId;
+      Object? failedError;
       final refresh = AppliedCouponRefresh(
         loadCoupons: ({required storeId, required orderAmount}) async {
           throw StateError('offline');
@@ -169,8 +170,9 @@ void main() {
               required orderAmount,
               required availableCoupons,
             }) {},
-        onRefreshFailed: ({required campaignId}) {
+        onRefreshFailed: ({required campaignId, required error}) {
           failedCampaignId = campaignId;
+          failedError = error;
           removeAppliedCouponByCampaignId(applied, campaignId);
         },
       );
@@ -185,6 +187,7 @@ void main() {
       await tester.pump();
 
       expect(failedCampaignId, 'campaign-1');
+      expect(failedError, isA<StateError>());
       expect(applied, isEmpty);
     },
   );
