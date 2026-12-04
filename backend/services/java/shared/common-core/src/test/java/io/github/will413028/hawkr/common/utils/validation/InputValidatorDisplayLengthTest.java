@@ -38,8 +38,7 @@ class InputValidatorDisplayLengthTest {
     void cvsRecipientName_tooShort_rejected() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 InputValidator.requireDisplayLengthBetween("Ca",
-                        PayUniShippingConstraints.CVS_RECIPIENT_NAME_MIN,
-                        PayUniShippingConstraints.CVS_RECIPIENT_NAME_MAX, "收件人姓名"));
+                        4, 10, "收件人姓名"));
         assertTrue(ex.getMessage().contains("長度過短"));
     }
 
@@ -47,8 +46,7 @@ class InputValidatorDisplayLengthTest {
     void cvsRecipientName_singleChineseName_rejected() {
         assertThrows(IllegalArgumentException.class, () ->
                 InputValidator.requireDisplayLengthBetween("王",
-                        PayUniShippingConstraints.CVS_RECIPIENT_NAME_MIN,
-                        PayUniShippingConstraints.CVS_RECIPIENT_NAME_MAX, "收件人姓名"));
+                        4, 10, "收件人姓名"));
     }
 
     @Test

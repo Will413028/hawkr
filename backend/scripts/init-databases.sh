@@ -59,12 +59,10 @@ fi
 DATABASES=(
   "hawkr"
   "hawkr_seller"
-  "hawkr_shipping"
   "hawkr_aftersales"
   "hawkr_order"
   "hawkr_product"
   "hawkr_cart"
-  "hawkr_webhook"
   "hawkr_coupon"
   "hawkr_invoice"
 )

@@ -128,8 +128,6 @@ public final class MqConstants {
      *  取代原 coupon.account.deleted 綁定，見 BuyerDeletedConsumer） */
     public static final String QUEUE_COUPON_BUYER_DELETED = "coupon.buyer.deleted";
     public static final String QUEUE_COUPON_BUYER_DELETED_DLQ = "coupon.buyer.deleted.dlq";
-    public static final String ROUTING_KEY_ORDER_SHIPMENT_CREATE_REQUESTED = "order.shipment.create_requested";
-    public static final String ROUTING_KEY_ORDER_SHIPMENT_CREATION_FAILED = "order.shipment.creation_failed";
 
     public static final String ROUTING_KEY_PAYMENT_SUCCESS = "payment.success";
     public static final String ROUTING_KEY_PAYMENT_FAILED = "payment.failed";
@@ -158,92 +156,9 @@ public final class MqConstants {
     public static final String ROUTING_KEY_REFUND_SUCCEEDED = "refund.succeeded";
     public static final String ROUTING_KEY_REFUND_FAILED = "refund.failed";
 
-    public static final String EXCHANGE_SHIPPING = "hawkr.shipping";
-    public static final String EXCHANGE_SHIPPING_DLX = "hawkr.shipping.dlx";
-    public static final String ROUTING_KEY_SHIPMENT_CREATED = "shipment.created";
-    public static final String ROUTING_KEY_SHIPMENT_LABEL_UPDATED = "shipment.label.updated";
-    public static final String ROUTING_KEY_SHIPMENT_DELIVERED = "shipment.delivered";
-    public static final String ROUTING_KEY_SHIPMENT_PHOTO_UPDATED = "shipment.photo.updated";
-
-    public static final String ROUTING_KEY_SHIPMENT_ANOMALY_DETECTED = "shipment.anomaly.detected";
-    public static final String EVENT_TYPE_SHIPMENT_ANOMALY_DETECTED = "SHIPMENT_ANOMALY_DETECTED";
-
-    /** 責任判定未決：證據不足，尚未決定退不退款。🔴 不帶任何 financially-final 語意。 */
-    public static final String ROUTING_KEY_FULFILLMENT_RESPONSIBILITY_UNRESOLVED =
-            "fulfillment.responsibility.unresolved";
-    public static final String EVENT_TYPE_FULFILLMENT_RESPONSIBILITY_UNRESOLVED =
-            "FULFILLMENT_RESPONSIBILITY_UNRESOLVED";
-    /**
-     * 責任判定 financially final。
-     *
-     * 🔴 是 {@code finalized} 不是 {@code resolved}：後者只表示「有人做了判定」，而 consumer 要的是
-     * 「不再有任何會改變退款權利的待覆核提案」。留 {@code resolved} 這個名字，consumer 會在判定
-     * 還可能翻案時就把 Order 35 推進 54 並建撥款任務，而 54 是 immutable financial terminal。
-     */
-    public static final String ROUTING_KEY_FULFILLMENT_RESPONSIBILITY_FINALIZED =
-            "fulfillment.responsibility.finalized";
-    public static final String EVENT_TYPE_FULFILLMENT_RESPONSIBILITY_FINALIZED =
-            "FULFILLMENT_RESPONSIBILITY_FINALIZED";
-
-    /**
-     * provider 這條 fulfillment leg <b>已產生成本</b>（70 §7.1）。
-     *
-     * <p>🔴 <b>語意不是「送達完成」</b>——送達／取件後取消／買家無法投遞／返程 leg
-     * 四種情形都算（70 §3.1.1）。
-     *
-     * <p>🔴 <b>Cost Fact ≠ Responsibility Decision</b>：本事件<b>不攜帶</b>責任成因，
-     * 唯一的 responsibility authority 是 {@link #ROUTING_KEY_FULFILLMENT_RESPONSIBILITY_FINALIZED}。
-     * 兩個事實是獨立的 business fact，任一方都不得成為另一方的發送前置條件；
-     * 它們如何 durable join（且抵達順序不影響最終結果）見 70 §3.1.4。
-     *
-     * <p>⚠️ producer 是 <b>shipping-service</b>（domain ownership：「這趟配送 provider
-     * 成本多少」是 shipping domain fact），但 exchange 仍是
-     * {@link #EXCHANGE_SHIPPING}——值域錨在 routing key ＋ exchange，不在 publisher 服務。
-     */
-    public static final String ROUTING_KEY_LOGISTICS_COST_INCURRED =
-            "logistics.cost.incurred";
-    public static final String EVENT_TYPE_LOGISTICS_COST_INCURRED =
-            "LOGISTICS_COST_INCURRED";
-
-
-    public static final String QUEUE_SHIPPING_PAYUNI_WEBHOOK = "shipping.payuni.webhook";
-    public static final String QUEUE_SHIPPING_PAYUNI_WEBHOOK_DLQ = "shipping.payuni.webhook.dlq";
-    public static final String EXCHANGE_SHIPPING_WEBHOOK_DLX = "shipping.webhook.dlx";
-    /** Uber Direct 貨態回調 queue（綁 {@link #ROUTING_KEY_UBER_SHIPPING_STATUS}）。 */
-    public static final String QUEUE_SHIPPING_UBER_WEBHOOK = "shipping.uber.webhook";
-    public static final String QUEUE_SHIPPING_UBER_WEBHOOK_DLQ = "shipping.uber.webhook.dlq";
-
-    public static final String ROUTING_KEY_SHIPMENT_STATUS_CHANGED = "shipment.status.changed";
-    public static final String ROUTING_KEY_RETURN_SHIPMENT_STATUS_CHANGED = "shipment.return.status_changed";
-    public static final String EVENT_TYPE_RETURN_SHIPMENT_STATUS_CHANGED = "RETURN_SHIPMENT_STATUS_CHANGED";
-
-    public static final String ROUTING_KEY_SHIPMENT_PROCESSING_TIMEOUT = "shipment.processing.timeout";
-    public static final String ROUTING_KEY_SHIPMENT_PROCESSING_CLEARED = "shipment.processing.cleared";
-    public static final String QUEUE_AFTERSALES_SHIPMENT_PROCESSING_TIMEOUT = "aftersales.shipment.processing.timeout";
-    public static final String QUEUE_ORDER_SHIPMENT_PROCESSING_CLEARED = "order.shipment.processing.cleared";
-    public static final String EVENT_TYPE_SHIPMENT_PROCESSING_TIMEOUT = "SHIPMENT_PROCESSING_TIMEOUT";
-    public static final String EVENT_TYPE_SHIPMENT_PROCESSING_CLEARED = "SHIPMENT_PROCESSING_CLEARED";
-
-    public static final String EVENT_TYPE_SHIPMENT_STATUS_CHANGED = "SHIPMENT_STATUS_CHANGED";
-
-    public static final String QUEUE_ORDER_SHIPPING_CREATED = "order.shipping.created";
-    public static final String QUEUE_ORDER_SHIPPING_LABEL = "order.shipping.label";
-    public static final String QUEUE_ORDER_SHIPPING_STATUS = "order.shipping.status";
-    public static final String QUEUE_ORDER_SHIPPING_DELIVERED = "order.shipping.delivered";
-    public static final String QUEUE_ORDER_SHIPPING_PHOTO = "order.shipping.photo";
-
     public static final String ROUTING_KEY_ORDER_DELIVERED = "order.delivered";
 
     public static final String ROUTING_KEY_ORDER_RECEIPT_CONFIRMED = "order.receipt.confirmed";
-
-    public static final String QUEUE_SHIPPING_ORDER_RECEIPT_CONFIRMED = "shipping.order.receipt.confirmed";
-
-    public static final String QUEUE_SHIPPING_ORDER_PAID = "shipping.order.paid";
-    public static final String QUEUE_SHIPPING_ORDER_PAID_DLQ = "shipping.order.paid.dlq";
-
-    public static final String QUEUE_SHIPPING_SHIPMENT_CREATE_REQUESTED = "shipping.shipment.create_requested";
-    public static final String QUEUE_SHIPPING_SHIPMENT_CREATE_REQUESTED_DLQ = "shipping.shipment.create_requested.dlq";
-    public static final String QUEUE_AFTERSALES_SHIPMENT_CREATION_FAILED = "aftersales.shipment.creation_failed";
 
     public static final String EXCHANGE_CONTENT = "hawkr.content";
     public static final String EXCHANGE_CONTENT_DLX = "hawkr.content.dlx";
@@ -262,26 +177,6 @@ public final class MqConstants {
     public static final String ROUTING_KEY_CHAT_MESSAGE_SENT = "chat.message.sent";
 
     public static final String EXCHANGE_PAYUNI_WEBHOOK = "payuni.events";
-    public static final String ROUTING_KEY_PAYUNI_SHIPPING_STATUS = "payuni.shipping.status";
-
-    /**
-     * Uber Direct 貨態回調（本波唯一新增的 routing key）。
-     *
-     * <p>🔴 <b>exchange 沿用 {@link #EXCHANGE_PAYUNI_WEBHOOK}</b>（{@code payuni.events}）：
-     * 沿用既有 PayUni 的形狀（那條路徑已經證明可行），36 §3.5 註記
-     * 「exchange 名 未逐字指定（沿用 payuni.events 家族形狀）⇒ 待坐實」。
-     * 本常數即為那個坐實。取捨：
-     * <ul>
-     *   <li>✅ 不新增 exchange ⇒ topology pin 的 exchanges 不動、broker 少一個要先建的前置</li>
-     *   <li>✅ 該 exchange 上<b>沒有任何 {@code #} 綁定</b>（實查 topology.yaml，七條 binding 全是明確
-     *       routing key）⇒ Uber 事件不會外溢到 PayUni 的 consumer</li>
-     *   <li>⚠️ 代價：exchange 名字叫 {@code payuni.events} 而承載的不只是 PayUni。
-     *       這是<b>已知的命名債</b>，登記在 36 §3.5；要還的話是整個 domain 改名，不是本波的事</li>
-     * </ul>
-     */
-    public static final String ROUTING_KEY_UBER_SHIPPING_STATUS = "uber.shipping.status";
-
-    public static final String EVENT_TYPE_PAYUNI_SHIPPING_STATUS = "PAYUNI_SHIPPING_STATUS";
     public static final String EVENT_TYPE_PAYUNI_AGENT_NOTIFY = "PAYUNI_AGENT_NOTIFY";
 
 
@@ -291,19 +186,10 @@ public final class MqConstants {
     public static final String QUEUE_ORDER_PAYMENT_RESULT_DLQ = "order.payment.result.dlq";
     public static final String QUEUE_ORDER_REFUND_RESULT_DLQ = "order.refund.result.dlq";
 
-    public static final String QUEUE_ORDER_SHIPPING_CREATED_DLQ = "order.shipping.created.dlq";
-    public static final String QUEUE_ORDER_SHIPPING_STATUS_DLQ = "order.shipping.status.dlq";
-    public static final String QUEUE_ORDER_SHIPPING_LABEL_DLQ = "order.shipping.label.dlq";
-    public static final String QUEUE_ORDER_SHIPPING_DELIVERED_DLQ = "order.shipping.delivered.dlq";
-    public static final String QUEUE_ORDER_SHIPPING_PHOTO_DLQ = "order.shipping.photo.dlq";
-    public static final String QUEUE_ORDER_SHIPMENT_PROCESSING_CLEARED_DLQ = "order.shipment.processing.cleared.dlq";
-
     public static final String QUEUE_ORDER_AFTERSALES_REFUND_COMPLETED_DLQ = "order.aftersales.refund.completed.dlq";
     public static final String QUEUE_ORDER_AFTERSALES_CANCEL_COMPLETED_DLQ = "order.aftersales.cancel.completed.dlq";
     public static final String QUEUE_ORDER_AFTERSALES_COUNTDOWN_DLQ = "order.aftersales.countdown.dlq";
     public static final String QUEUE_ORDER_REVIEW_CREATED_DLQ = "order.review.created.dlq";
-
-    public static final String QUEUE_SHIPPING_ORDER_RECEIPT_CONFIRMED_DLQ = "shipping.order.receipt.confirmed.dlq";
 
     public static final String QUEUE_PRODUCT_ORDER_CANCELLED = "product.order.cancelled";
     public static final String QUEUE_PRODUCT_ORDER_CANCELLED_DLQ = "product.order.cancelled.dlq";
@@ -340,11 +226,6 @@ public final class MqConstants {
     public static final String EVENT_TYPE_PRODUCT_STATUS_CHANGED = "PRODUCT_STATUS_CHANGED";
     public static final String EVENT_TYPE_REVIEW_POSTED = "REVIEW_POSTED";
 
-    public static final String EVENT_TYPE_SHIPMENT_CREATED = "SHIPMENT_CREATED";
-    public static final String EVENT_TYPE_SHIPMENT_LABEL_UPDATED = "SHIPMENT_LABEL_UPDATED";
-    public static final String EVENT_TYPE_SHIPMENT_DELIVERED = "SHIPMENT_DELIVERED";
-    public static final String EVENT_TYPE_SHIPMENT_PHOTO_UPDATED = "SHIPMENT_PHOTO_UPDATED";
-
     public static final String EVENT_TYPE_POST_CREATED = "POST_CREATED";
     public static final String EVENT_TYPE_POST_UPDATED = "POST_UPDATED";
     public static final String EVENT_TYPE_POST_DELETED = "POST_DELETED";
@@ -370,9 +251,6 @@ public final class MqConstants {
     public static final String QUEUE_ORDER_AFTERSALES_COUNTDOWN = "order.aftersales.countdown";
 
     public static final String EXCHANGE_AFTERSALES_DLX = "aftersales.events.dlx";
-
-    public static final String QUEUE_AFTERSALES_RETURN_SHIPMENT_STATUS = "aftersales.shipping.return.status";
-    public static final String QUEUE_AFTERSALES_SHIPMENT_LABEL = "aftersales.shipping.label";
 
     public static final String EVENT_TYPE_AFTERSALES_REFUND_COMPLETED = "AFTERSALES_REFUND_COMPLETED";
     public static final String EVENT_TYPE_AFTERSALES_CANCEL_COMPLETED = "AFTERSALES_CANCEL_COMPLETED";

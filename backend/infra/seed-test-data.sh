@@ -33,7 +33,6 @@ declare -a SEEDS=(
   "@dev-seed-stores:hawkr:賣家（seller 模組）"
   "04-product.sql:hawkr_product:商品"
   "05-coupon.sql:hawkr_coupon:優惠券"
-  "06-shipping.sql:hawkr_shipping:配送設定"
   "@reannounce-exposures:hawkr:全量重新公告可曝光"
 )
 
