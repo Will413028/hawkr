@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, crmCustomerSort, crmCustomerType, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
 import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
@@ -45,6 +45,27 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_OPEN": 1,
 	"hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_PAUSED": 2,
 	"hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_UNSPECIFIED": 0,
+	"hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": 2,
+	"hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_DRAFT": 1,
+	"hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_ENDED": 3,
+	"hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_UNSPECIFIED": 0,
+	"hawkr.coupon.v1alpha1.DiscountType.DISCOUNT_TYPE_CASH": 1,
+	"hawkr.coupon.v1alpha1.DiscountType.DISCOUNT_TYPE_PERCENT": 2,
+	"hawkr.coupon.v1alpha1.DiscountType.DISCOUNT_TYPE_UNSPECIFIED": 0,
+	"hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_ALL": 1,
+	"hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_COMPENSATION": 4,
+	"hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_DESIGNATED": 3,
+	"hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_MEMBER": 2,
+	"hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_UNSPECIFIED": 0,
+	"hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": 1,
+	"hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": 3,
+	"hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_GRANT": 2,
+	"hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_UNSPECIFIED": 0,
+	"hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_AVAILABLE": 1,
+	"hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_LOCKED": 2,
+	"hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_REDEEMED": 3,
+	"hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_UNSPECIFIED": 0,
+	"hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_VOIDED": 4,
 	"hawkr.crm.v1alpha1.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME": 1,
 	"hawkr.crm.v1alpha1.CustomerSort.CUSTOMER_SORT_ORDER_COUNT": 3,
 	"hawkr.crm.v1alpha1.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT": 2,
@@ -382,6 +403,21 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "common.unknown": {
 		return commonUnknown();
+	}
+	case "coupon.CampaignStatus": {
+		return couponCampaignStatus(num("hawkr.coupon.v1alpha1.CampaignStatus", c.value));
+	}
+	case "coupon.DiscountType": {
+		return couponDiscountType(num("hawkr.coupon.v1alpha1.DiscountType", c.value));
+	}
+	case "coupon.TargetType": {
+		return couponTargetType(num("hawkr.coupon.v1alpha1.TargetType", c.value));
+	}
+	case "coupon.VoucherOrigin": {
+		return couponVoucherOrigin(num("hawkr.coupon.v1alpha1.VoucherOrigin", c.value));
+	}
+	case "coupon.VoucherStatus": {
+		return couponVoucherStatus(num("hawkr.coupon.v1alpha1.VoucherStatus", c.value));
 	}
 	case "crm.CustomerSort": {
 		return crmCustomerSort(num("hawkr.crm.v1alpha1.CustomerSort", c.value));

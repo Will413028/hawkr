@@ -4,7 +4,6 @@ package admin
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"uuid"
 
@@ -33,7 +32,6 @@ type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
 }
 
-// StoreState 是店家在建立限店活動時需要的狀態；停權不在這裡（停權只在領券與鎖券時看）。
 type StoreState struct {
 	StoreID       int64
 	Exists        bool
@@ -43,7 +41,6 @@ type StoreState struct {
 	Card          *seller.StoreCard
 }
 
-// StoreDirectory 是店家的來源：限店的平台活動的店家必須存在而且沒有關閉。店家不存在回 Exists=false；讀取失敗回錯誤。
 type StoreDirectory interface {
 	StoreState(ctx context.Context, storeID int64) (StoreState, error)
 }
@@ -106,56 +103,18 @@ func (s *Service) requireBuyers(ctx context.Context, field string, ids []int64, 
 	return nil
 }
 
-func (s *Service) storeForCampaign(ctx context.Context, storeID int64) (StoreState, error) {
-	state, err := s.d.Directory.StoreState(ctx, storeID)
-	if err != nil {
-		return StoreState{}, err
-	}
-	if !state.Exists {
-		return StoreState{}, model.Invalid(ctx, "StoreID", model.InvalidStoreNotFound)
-	}
-	if state.Closed {
-		return StoreState{}, model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
-	}
-	if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {
-		return StoreState{}, err
-	}
-	state.StoreID = storeID
-	if state.Card == nil {
-		return StoreState{}, errors.New("coupon/admin：已公開店家缺少 StoreCard")
-	}
-	return state, nil
-}
-
-func (s *Service) requireOpenStore(ctx context.Context, storeID int64) error {
-	_, err := s.storeForCampaign(ctx, storeID)
-	return err
-}
-
-// CreateCampaign 以 actor 為發行者建立平台活動（DRAFT）；in.Issuer 被覆蓋。
-// 寫入前檢查：限店的店家存在且沒有關閉；DESIGNATED 的名單都是存在的買家（其他資格帶名單由 campaign.Create 以自己的錯誤拒絕，不查買家）。
 func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in campaign.CreateInput) (model.Campaign, error) {
-	c, _, err := s.CreateCampaignWithStoreState(ctx, actor, in)
-	return c, err
-}
-
-func (s *Service) CreateCampaignWithStoreState(ctx context.Context, actor adminaudit.Actor, in campaign.CreateInput) (model.Campaign, StoreState, error) {
 	in.Issuer = model.Issuer{AdminID: actor.AdminID}
-	var state StoreState
-	if in.StoreID > 0 {
-		var err error
-		state, err = s.storeForCampaign(ctx, in.StoreID)
-		if err != nil {
-			return model.Campaign{}, StoreState{}, err
-		}
+	if in.StoreID != 0 {
+		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	if in.TargetType == model.TargetDesignated && len(in.TargetBuyers) > 0 && len(in.TargetBuyers) <= model.MaxTargetBuyers {
 		ids, index, err := uniqueBuyers(ctx, "TargetBuyers", in.TargetBuyers, model.MaxTargetBuyers)
 		if err != nil {
-			return model.Campaign{}, StoreState{}, err
+			return model.Campaign{}, err
 		}
 		if err := s.requireBuyers(ctx, "TargetBuyers", ids, index); err != nil {
-			return model.Campaign{}, StoreState{}, err
+			return model.Campaign{}, err
 		}
 	}
 	var out model.Campaign
@@ -166,10 +125,10 @@ func (s *Service) CreateCampaignWithStoreState(ctx context.Context, actor admina
 		}
 		out = c
 		return s.record(ctx, actor, auditCampaign, c.ID.String(), map[string]any{
-			"title": c.Title, "target_type": string(c.TargetType), "store_id": c.StoreID, "total_limit": c.TotalLimit,
+			"title": c.Title, "target_type": string(c.TargetType), "total_limit": c.TotalLimit,
 		})
 	})
-	return out, state, err
+	return out, err
 }
 
 // PublishCampaign 把平台發的 DRAFT 活動發布成 ACTIVE（店家的與補償活動回 NotFound）。

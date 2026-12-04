@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -37,13 +36,10 @@ func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
 }
 
 type fakeDirectory struct {
-	state map[int64]StoreState
-	asked []int64
 }
 
-func (f *fakeDirectory) StoreState(_ context.Context, id int64) (StoreState, error) {
-	f.asked = append(f.asked, id)
-	return f.state[id], nil
+func (*fakeDirectory) StoreState(context.Context, int64) (StoreState, error) {
+	return StoreState{Exists: true}, nil
 }
 
 func newService(b *fakeBuyers, d *fakeDirectory) *Service {
@@ -108,37 +104,13 @@ func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 }
 
 // DESIGNATED 的名單與限店的店家在寫入前檢查：名單指出第一個不存在的位置；店家不存在或已關閉指出 StoreID，停權不擋。
-func TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting(t *testing.T) {
+func TestCreateCampaignChecksTheTargetListBeforeWriting(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true}}
-	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true, FirstExposed: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: 11}}, 12: {Exists: true, Closed: true}}}
-	s := newService(b, d)
+	s := newService(b, &fakeDirectory{})
 	spec := model.CampaignSpec{Title: "t"}
 
 	_, err := s.CreateCampaign(context.Background(), actor, campaign.CreateInput{CampaignSpec: spec, TargetType: model.TargetDesignated, TargetBuyers: []int64{9, 10, 12}})
 	if !slices.Equal(fields(t, err), []string{"TargetBuyers[2]"}) {
 		t.Fatalf("名單：err=%v 欄位=%v", err, fields(t, err))
-	}
-	for _, c := range []struct {
-		name  string
-		store int64
-	}{{"不存在", 99}, {"已關閉", 12}} {
-		name := c.name
-		_, err = s.CreateCampaign(context.Background(), actor, campaign.CreateInput{CampaignSpec: spec, TargetType: model.TargetAll, StoreID: c.store})
-		if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(fields(t, err), []string{"StoreID"}) {
-			t.Fatalf("店家%s：err=%v 欄位=%v，預期 invalid_input 指出 StoreID", name, err, fields(t, err))
-		}
-	}
-	if !slices.Equal(d.asked, []int64{99, 12}) {
-		t.Fatalf("店家查詢：%v", d.asked)
-	}
-}
-
-func TestRequireOpenStoreRejectsExposureStampLag(t *testing.T) {
-	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: 11}}}}
-	s := newService(&fakeBuyers{}, d)
-
-	err := s.requireOpenStore(context.Background(), 11)
-	if got := model.ReasonOf(err); got != model.Reason("COUPON_STORE_NOT_PUBLIC") {
-		t.Fatalf("尚未記錄首次公開的店家錯誤原因=%q，預期 COUPON_STORE_NOT_PUBLIC；err=%v", got, err)
 	}
 }

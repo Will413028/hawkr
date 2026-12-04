@@ -390,11 +390,9 @@ type AdminCampaignInput struct {
 	Discount isAdminCampaignInput_Discount `protobuf_oneof:"discount"`
 	// 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
 	ThresholdAmount int64 `protobuf:"varint,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
-	// 可以是 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument，COMPENSATION 只由系統建立。
-	TargetType v1alpha1.TargetType `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
-	// 適用的店家；不設是全平台。店家不存在或已關閉（CLOSED）回 invalid_argument，指出 campaign.store_id；停權的店家不擋。
-	StoreId   *string                `protobuf:"bytes,6,opt,name=store_id,json=storeId,proto3,oneof" json:"store_id,omitempty"`
-	StartTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	// 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
+	TargetType v1alpha1.TargetType    `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
+	StartTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// 必須晚於現在與 start_time。
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// 總發行量；不設是無上限，設了至少 1（0 回 invalid_argument，不當成無上限）。
@@ -479,13 +477,6 @@ func (x *AdminCampaignInput) GetTargetType() v1alpha1.TargetType {
 		return x.TargetType
 	}
 	return v1alpha1.TargetType(0)
-}
-
-func (x *AdminCampaignInput) GetStoreId() string {
-	if x != nil && x.StoreId != nil {
-		return *x.StoreId
-	}
-	return ""
 }
 
 func (x *AdminCampaignInput) GetStartTime() *timestamppb.Timestamp {
@@ -1601,25 +1592,23 @@ const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\fIssuerFilter\x12I\n" +
 	"\bplatform\x18\x01 \x01(\v2+.hawkr.admin.coupon.v1alpha1.PlatformIssuerH\x00R\bplatform\x12\x1b\n" +
 	"\bstore_id\x18\x02 \x01(\tH\x00R\astoreIdB\b\n" +
-	"\x06issuer\"\xd0\x04\n" +
+	"\x06issuer\"\xb3\x04\n" +
 	"\x12AdminCampaignInput\x12\x19\n" +
 	"\x05title\x18\x01 \x01(\tB\x03\xe0A\x02R\x05title\x129\n" +
 	"\x04cash\x18\x02 \x01(\v2#.hawkr.coupon.v1alpha1.CashDiscountH\x00R\x04cash\x12B\n" +
 	"\apercent\x18\x03 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountH\x00R\apercent\x12)\n" +
 	"\x10threshold_amount\x18\x04 \x01(\x03R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x05 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x02R\n" +
-	"targetType\x12\x1e\n" +
-	"\bstore_id\x18\x06 \x01(\tH\x01R\astoreId\x88\x01\x01\x12>\n" +
+	"targetType\x12>\n" +
 	"\n" +
 	"start_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\tstartTime\x12:\n" +
 	"\bend_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\aendTime\x12/\n" +
-	"\x11total_issue_limit\x18\t \x01(\x05H\x02R\x0ftotalIssueLimit\x88\x01\x01\x120\n" +
+	"\x11total_issue_limit\x18\t \x01(\x05H\x01R\x0ftotalIssueLimit\x88\x01\x01\x120\n" +
 	"\x14designated_buyer_ids\x18\n" +
 	" \x03(\tR\x12designatedBuyerIdsB\n" +
 	"\n" +
-	"\bdiscountB\v\n" +
-	"\t_store_idB\x14\n" +
-	"\x12_total_issue_limit\"i\n" +
+	"\bdiscountB\x14\n" +
+	"\x12_total_issue_limitJ\x04\b\x06\x10\aR\bstore_id\"i\n" +
 	"\x15CreateCampaignRequest\x12P\n" +
 	"\bcampaign\x18\x01 \x01(\v2/.hawkr.admin.coupon.v1alpha1.AdminCampaignInputB\x03\xe0A\x02R\bcampaign\"`\n" +
 	"\x16CreateCampaignResponse\x12F\n" +

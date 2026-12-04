@@ -1140,7 +1140,7 @@ type CampaignInput struct {
 	Discount isCampaignInput_Discount `protobuf_oneof:"discount"`
 	// 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
 	ThresholdAmount int64 `protobuf:"varint,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
-	// 店家只能建 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument（消費紀錄的資料還沒有接上）。
+	// 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
 	TargetType TargetType             `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
 	StartTime  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// 必須晚於現在與 start_time。

@@ -227,7 +227,7 @@ message CampaignInput {
   }
   // 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
   int64 threshold_amount = 4;
-  // 店家只能建 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument（消費紀錄的資料還沒有接上）。
+  // 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
   TargetType target_type = 5 [(google.api.field_behavior) = REQUIRED];
   google.protobuf.Timestamp start_time = 6 [(google.api.field_behavior) = REQUIRED];
   // 必須晚於現在與 start_time。

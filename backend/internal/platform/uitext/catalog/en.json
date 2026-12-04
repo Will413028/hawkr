@@ -102,6 +102,54 @@
     "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": {
       "message": "Temporarily closed"
     },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
+      "message": "Active"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT": {
+      "message": "Draft"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED": {
+      "message": "Ended"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_CASH": {
+      "message": "Fixed amount"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_PERCENT": {
+      "message": "Percentage"
+    },
+    "coupon.TargetType.TARGET_TYPE_ALL": {
+      "message": "All buyers"
+    },
+    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
+      "message": "Compensation"
+    },
+    "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
+      "message": "Designated list"
+    },
+    "coupon.TargetType.TARGET_TYPE_MEMBER": {
+      "message": "Members"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
+      "message": "Claimed"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
+      "message": "Compensation"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
+      "message": "Granted"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE": {
+      "message": "Available"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED": {
+      "message": "Locked"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED": {
+      "message": "Used"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED": {
+      "message": "Voided"
+    },
     "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME": {
       "message": "First order date"
     },

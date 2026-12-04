@@ -400,9 +400,6 @@ func (d *connectDriver) AdminCreate(ctx context.Context, c ch.Caller, in Templat
 	case TypePercent:
 		campaign.Discount = &adminpb.AdminCampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: int32(in.DiscountPercent), MaxAmount: in.MaxDiscount}} //nolint:gosec // 情境的百分比很小
 	}
-	if in.StoreID != "" {
-		campaign.StoreId = &in.StoreID
-	}
 	if in.TotalIssueLimit > 0 {
 		limit := int32(in.TotalIssueLimit) //nolint:gosec // 情境的上限很小
 		campaign.TotalIssueLimit = &limit

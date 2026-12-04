@@ -265,7 +265,7 @@ const (
 	InvalidIssuerInvalid                    InvalidKey = "invalid.issuer_invalid"
 	InvalidTotalLimitNegative               InvalidKey = "invalid.total_limit_negative"
 	InvalidStoreOrTargetInvalid             InvalidKey = "invalid.store_or_target_invalid"
-	InvalidMemberNeedsStore                 InvalidKey = "invalid.member_needs_store"
+	InvalidAdminMemberTarget                InvalidKey = "invalid.admin_member_target"
 	InvalidCompensationNotCreatable         InvalidKey = "invalid.compensation_not_creatable"
 	InvalidTargetTypeInvalid                InvalidKey = "invalid.target_type_invalid"
 	InvalidTargetListOnlyDesignated         InvalidKey = "invalid.target_list_only_designated"
@@ -306,7 +306,7 @@ var invalidText = map[InvalidKey]func(uitext.Locale) uitext.Message{
 	InvalidIssuerInvalid:                    text.InvalidIssuerInvalid,
 	InvalidTotalLimitNegative:               text.InvalidTotalLimitNegative,
 	InvalidStoreOrTargetInvalid:             text.InvalidStoreOrTargetInvalid,
-	InvalidMemberNeedsStore:                 text.InvalidMemberNeedsStore,
+	InvalidAdminMemberTarget:                text.InvalidAdminMemberTarget,
 	InvalidCompensationNotCreatable:         text.InvalidCompensationNotCreatable,
 	InvalidTargetTypeInvalid:                text.InvalidTargetTypeInvalid,
 	InvalidTargetListOnlyDesignated:         text.InvalidTargetListOnlyDesignated,

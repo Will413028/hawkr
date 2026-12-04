@@ -175,12 +175,12 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 		"百分比沒有上限": func(in *coupon.CreateCampaignInput) {
 			in.DiscountType, in.DiscountAmount, in.DiscountPercent = coupon.DiscountPercent, 0, 10
 		},
-		"門檻為負":        func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = -1 },
-		"起日晚於迄日":      func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
-		"未知的折抵方式":     func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
-		"補償券不能直接建立":   func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetCompensation },
-		"MEMBER 沒有店家": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
-		"ALL 帶名單":     func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
+		"門檻為負":          func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = -1 },
+		"起日晚於迄日":        func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
+		"未知的折抵方式":       func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
+		"補償券不能直接建立":     func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetCompensation },
+		"平台活動不能以會員設定對象": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
+		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
 		"名單含非正數": func(in *coupon.CreateCampaignInput) {
 			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{0}
 		},
@@ -207,6 +207,14 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 	}
 	wantReason(t, f.m.PublishCampaign(context.Background(), c.ID), coupon.ReasonInvalidStatus)
 	wantReason(t, f.m.PublishCampaign(context.Background(), coupon.Campaign{}.ID), coupon.ReasonCampaignNotFound)
+}
+
+func TestSellerCanCreateMemberCampaign(t *testing.T) {
+	f := setup(t)
+	c := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
+	if c.TargetType != coupon.TargetMember || c.IssuerStoreID == nil || *c.IssuerStoreID != storeA {
+		t.Fatalf("賣家會員活動 = %+v", c)
+	}
 }
 
 func TestCreateCampaignRequiresFirstExposure(t *testing.T) {

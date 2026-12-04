@@ -16,6 +16,15 @@ func InvalidAdminIdInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "操作的管理員不正確", Locale: uitext.ZhTW}
 }
 
+// InvalidAdminMemberTarget 是模組句子 invalid.admin_member_target；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func InvalidAdminMemberTarget(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform campaigns cannot target members", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台活動不能以會員設定對象", Locale: uitext.ZhTW}
+}
+
 // InvalidAmountInvalid 是模組句子 invalid.amount_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
@@ -140,15 +149,6 @@ func InvalidIssuerInvalid(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The issuer must be either the platform or one store", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "發行者必須是平台或一家店家", Locale: uitext.ZhTW}
-}
-
-// InvalidMemberNeedsStore 是模組句子 invalid.member_needs_store；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func InvalidMemberNeedsStore(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A member campaign needs a store", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "會員活動必須指定店家", Locale: uitext.ZhTW}
 }
 
 // InvalidOrderAmountInvalid 是模組句子 invalid.order_amount_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。

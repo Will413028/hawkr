@@ -86,7 +86,7 @@ func TestListVouchersCheckoutUsesTheLockChecks(t *testing.T) {
 	f := setup(t)
 	ok := f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 200 }), buyer1)
 	f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 5000 }), buyer1)
-	f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.StoreID = storeB }), buyer1)
+	f.claim(f.sellerCampaign(storeB), buyer1)
 	co := &coupon.Checkout{StoreID: storeA, OrderAmount: 1000}
 	p, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1, Checkout: co})
 	if err != nil || len(p.Vouchers) != 1 || p.Vouchers[0].Voucher.ID != ok.ID || p.Vouchers[0].EstimatedDiscount != 100 {
@@ -158,7 +158,7 @@ func TestListClaimableScopesToTheStoreAndFailsWhenAPortFails(t *testing.T) {
 	if len(ids) != 2 || !slices.Contains(ids, platform.ID) || !slices.Contains(ids, mine.ID) {
 		t.Fatalf("store_id=A 應是全平台與 A 店的活動：%v", ids)
 	}
-	member := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.StoreID = coupon.TargetMember, storeA })
+	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	has := func() bool {
 		p, err := f.m.ListClaimable(context.Background(), coupon.ClaimableInput{BuyerID: buyer1})
 		if err != nil {

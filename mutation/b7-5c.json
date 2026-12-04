@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "void-selected-voucher-id",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "voucherId: voucher.id,",
+      "new": "voucherId: \"voucher-first\",",
+      "test": "tests/coupon-management.test.ts 作廢請求使用選取列的券 ID",
+      "why": "確保作廢請求使用操作者選取列的券 ID。"
+    },
+    {
+      "id": "unlimited-campaign-issue-limit",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "form.issueLimit.kind === \"limited\"\n\t\t\t\t? Number(form.issueLimit.amount)\n\t\t\t\t: undefined,",
+      "new": "form.issueLimit.kind === \"limited\"\n\t\t\t\t? Number(form.issueLimit.amount)\n\t\t\t\t: 0,",
+      "test": "tests/coupon-management.test.ts 建立平台活動把不限與數量分別映射，百分比帶最高折抵",
+      "why": "確保不限發行量維持 optional 未設定，不映射成 0。"
+    },
+    {
+      "id": "store-campaign-read-only",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "campaign.issuer.case === \"issuerAdminId\"",
+      "new": "campaign.issuer.case === \"issuerAdminId\" || campaign.issuer.case === \"issuerStoreId\"",
+      "test": "tests/coupon-management.test.ts 店家活動沒有平台寫入操作，平台草稿有發布、提前結束與指定發放",
+      "why": "確保店家活動不會出現平台的發布、提前結束或指定發放操作。"
+    },
+    {
+      "id": "admin-member-campaign-rejection",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
+      "old": "case model.TargetMember:\n\t\tif !seller {\n\t\t\treturn \"\", nil, false, model.Invalid(ctx, \"TargetType\", model.InvalidAdminMemberTarget)\n\t\t}",
+      "new": "case model.TargetMember:",
+      "test": "internal/modules/coupon/internal/campaign ^TestCreateRejectsAdminMemberTarget$",
+      "why": "確保平台活動拒絕 MEMBER 對象，而 MEMBER 只由賣家活動建立。"
+    }
+  ]
+}

@@ -167,6 +167,11 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				icon: "campaign",
 			},
 			{
+				href: "/admin/coupons",
+				label: "優惠券",
+				icon: "sell",
+			},
+			{
 				href: "/admin/unreached-notifications",
 				label: "未觸達通知",
 				icon: "notifications",

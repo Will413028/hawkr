@@ -8,6 +8,7 @@ import 'package:hawkr_api/gen/hawkr/assistant/v1alpha1/assistant.pbenum.dart' as
 import 'package:hawkr_api/gen/hawkr/buyer/v1alpha1/buyer.pbenum.dart' as hawkr_buyer_v1alpha1_buyer;
 import 'package:hawkr_api/gen/hawkr/common/v1alpha1/policy_category.pbenum.dart' as hawkr_common_v1alpha1_policy_category;
 import 'package:hawkr_api/gen/hawkr/common/v1alpha1/store_card.pbenum.dart' as hawkr_common_v1alpha1_store_card;
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart' as hawkr_coupon_v1alpha1_coupon;
 import 'package:hawkr_api/gen/hawkr/crm/v1alpha1/crm.pbenum.dart' as hawkr_crm_v1alpha1_crm;
 import 'package:hawkr_api/gen/hawkr/media/v1alpha1/media.pbenum.dart' as hawkr_media_v1alpha1_media;
 import 'package:hawkr_api/gen/hawkr/moderation/v1alpha1/moderation.pbenum.dart' as hawkr_moderation_v1alpha1_moderation;
@@ -114,6 +115,93 @@ _ => null,
 extension CommonStoreCardStatusUiText on hawkr_common_v1alpha1_store_card.StoreCardStatus {
   /// common.StoreCardStatus 的名詞；UNSPECIFIED 與不認得的值回 null，要顯示「未知」的呼叫端自己用 commonUnknown(l)。
   String? uiText(UiLocale l) => _commonStoreCardStatus(l, value);
+}
+
+String? _couponCampaignStatus(UiLocale l, int value) {
+return switch ((l, value)) {
+(UiLocale.zhTW, 1) => '草稿',
+(UiLocale.en, 1) => 'Draft',
+(UiLocale.zhTW, 2) => '進行中',
+(UiLocale.en, 2) => 'Active',
+(UiLocale.zhTW, 3) => '已結束',
+(UiLocale.en, 3) => 'Ended',
+_ => null,
+};
+}
+
+extension CouponCampaignStatusUiText on hawkr_coupon_v1alpha1_coupon.CampaignStatus {
+  /// coupon.CampaignStatus 的名詞；UNSPECIFIED 與不認得的值回 null，要顯示「未知」的呼叫端自己用 commonUnknown(l)。
+  String? uiText(UiLocale l) => _couponCampaignStatus(l, value);
+}
+
+String? _couponDiscountType(UiLocale l, int value) {
+return switch ((l, value)) {
+(UiLocale.zhTW, 1) => '現金',
+(UiLocale.en, 1) => 'Fixed amount',
+(UiLocale.zhTW, 2) => '百分比',
+(UiLocale.en, 2) => 'Percentage',
+_ => null,
+};
+}
+
+extension CouponDiscountTypeUiText on hawkr_coupon_v1alpha1_coupon.DiscountType {
+  /// coupon.DiscountType 的名詞；UNSPECIFIED 與不認得的值回 null，要顯示「未知」的呼叫端自己用 commonUnknown(l)。
+  String? uiText(UiLocale l) => _couponDiscountType(l, value);
+}
+
+String? _couponTargetType(UiLocale l, int value) {
+return switch ((l, value)) {
+(UiLocale.zhTW, 1) => '全部',
+(UiLocale.en, 1) => 'All buyers',
+(UiLocale.zhTW, 2) => '會員',
+(UiLocale.en, 2) => 'Members',
+(UiLocale.zhTW, 3) => '指定名單',
+(UiLocale.en, 3) => 'Designated list',
+(UiLocale.zhTW, 4) => '系統補償',
+(UiLocale.en, 4) => 'Compensation',
+_ => null,
+};
+}
+
+extension CouponTargetTypeUiText on hawkr_coupon_v1alpha1_coupon.TargetType {
+  /// coupon.TargetType 的名詞；UNSPECIFIED 與不認得的值回 null，要顯示「未知」的呼叫端自己用 commonUnknown(l)。
+  String? uiText(UiLocale l) => _couponTargetType(l, value);
+}
+
+String? _couponVoucherOrigin(UiLocale l, int value) {
+return switch ((l, value)) {
+(UiLocale.zhTW, 1) => '買家領取',
+(UiLocale.en, 1) => 'Claimed',
+(UiLocale.zhTW, 2) => '指定發放',
+(UiLocale.en, 2) => 'Granted',
+(UiLocale.zhTW, 3) => '系統補償',
+(UiLocale.en, 3) => 'Compensation',
+_ => null,
+};
+}
+
+extension CouponVoucherOriginUiText on hawkr_coupon_v1alpha1_coupon.VoucherOrigin {
+  /// coupon.VoucherOrigin 的名詞；UNSPECIFIED 與不認得的值回 null，要顯示「未知」的呼叫端自己用 commonUnknown(l)。
+  String? uiText(UiLocale l) => _couponVoucherOrigin(l, value);
+}
+
+String? _couponVoucherStatus(UiLocale l, int value) {
+return switch ((l, value)) {
+(UiLocale.zhTW, 1) => '可用',
+(UiLocale.en, 1) => 'Available',
+(UiLocale.zhTW, 2) => '鎖定',
+(UiLocale.en, 2) => 'Locked',
+(UiLocale.zhTW, 3) => '已用',
+(UiLocale.en, 3) => 'Used',
+(UiLocale.zhTW, 4) => '作廢',
+(UiLocale.en, 4) => 'Voided',
+_ => null,
+};
+}
+
+extension CouponVoucherStatusUiText on hawkr_coupon_v1alpha1_coupon.VoucherStatus {
+  /// coupon.VoucherStatus 的名詞；UNSPECIFIED 與不認得的值回 null，要顯示「未知」的呼叫端自己用 commonUnknown(l)。
+  String? uiText(UiLocale l) => _couponVoucherStatus(l, value);
 }
 
 String? _crmCustomerSort(UiLocale l, int value) {

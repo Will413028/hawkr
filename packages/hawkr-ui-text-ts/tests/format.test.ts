@@ -189,6 +189,6 @@ describe("manifest", () => {
 		).toMatchObject({
 			serverOwned: true,
 		});
-		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(45);
+		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(50);
 	});
 });

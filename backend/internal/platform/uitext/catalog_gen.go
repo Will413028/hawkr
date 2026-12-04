@@ -267,6 +267,130 @@ func (t Text) CommonUnknown() string {
 	return "未知"
 }
 
+// CouponCampaignStatus 是 coupon.CampaignStatus 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponCampaignStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DRAFT":
+			return "Draft", true
+		case "ACTIVE":
+			return "Active", true
+		case "ENDED":
+			return "Ended", true
+		}
+	}
+	switch v {
+	case "DRAFT":
+		return "草稿", true
+	case "ACTIVE":
+		return "進行中", true
+	case "ENDED":
+		return "已結束", true
+	}
+	return "", false
+}
+
+// CouponDiscountType 是 coupon.DiscountType 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponDiscountType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CASH":
+			return "Fixed amount", true
+		case "PERCENT":
+			return "Percentage", true
+		}
+	}
+	switch v {
+	case "CASH":
+		return "現金", true
+	case "PERCENT":
+		return "百分比", true
+	}
+	return "", false
+}
+
+// CouponTargetType 是 coupon.TargetType 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponTargetType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ALL":
+			return "All buyers", true
+		case "MEMBER":
+			return "Members", true
+		case "DESIGNATED":
+			return "Designated list", true
+		case "COMPENSATION":
+			return "Compensation", true
+		}
+	}
+	switch v {
+	case "ALL":
+		return "全部", true
+	case "MEMBER":
+		return "會員", true
+	case "DESIGNATED":
+		return "指定名單", true
+	case "COMPENSATION":
+		return "系統補償", true
+	}
+	return "", false
+}
+
+// CouponVoucherOrigin 是 coupon.VoucherOrigin 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponVoucherOrigin(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CLAIM":
+			return "Claimed", true
+		case "GRANT":
+			return "Granted", true
+		case "COMPENSATION":
+			return "Compensation", true
+		}
+	}
+	switch v {
+	case "CLAIM":
+		return "買家領取", true
+	case "GRANT":
+		return "指定發放", true
+	case "COMPENSATION":
+		return "系統補償", true
+	}
+	return "", false
+}
+
+// CouponVoucherStatus 是 coupon.VoucherStatus 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponVoucherStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "AVAILABLE":
+			return "Available", true
+		case "LOCKED":
+			return "Locked", true
+		case "REDEEMED":
+			return "Used", true
+		case "VOIDED":
+			return "Voided", true
+		}
+	}
+	switch v {
+	case "AVAILABLE":
+		return "可用", true
+	case "LOCKED":
+		return "鎖定", true
+	case "REDEEMED":
+		return "已用", true
+	case "VOIDED":
+		return "作廢", true
+	}
+	return "", false
+}
+
 // CrmCustomerSort 是 crm.CustomerSort 的文案。
 // 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CrmCustomerSort(v string) (string, bool) {

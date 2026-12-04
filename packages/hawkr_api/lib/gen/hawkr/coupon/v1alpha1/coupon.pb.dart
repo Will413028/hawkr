@@ -1285,7 +1285,7 @@ class CampaignInput extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearThresholdAmount() => $_clearField(4);
 
-  /// 店家只能建 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument（消費紀錄的資料還沒有接上）。
+  /// 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
   @$pb.TagNumber(5)
   TargetType get targetType => $_getN(4);
   @$pb.TagNumber(5)

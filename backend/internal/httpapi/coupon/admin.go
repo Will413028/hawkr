@@ -24,7 +24,6 @@ import (
 // AdminModule 是後台用的 coupon 模組（*coupon.Module）。寫入方法在領域變更的同一個 transaction 內寫後台動作紀錄，所以呼叫者帶 actor。
 type AdminModule interface {
 	AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, error)
-	AdminCreateCampaignWithStoreState(ctx context.Context, actor adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error)
 	AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error
 	AdminEndCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 	AdminIssue(ctx context.Context, actor adminaudit.Actor, in coupon.IssueInput) (coupon.IssueResult, error)
@@ -77,7 +76,6 @@ var (
 		"StartAt":           "campaign.start_time",
 		"EndAt":             "campaign.end_time",
 		"TotalLimit":        "campaign.total_issue_limit",
-		"StoreID":           "campaign.store_id",
 		"TargetBuyers":      "campaign.designated_buyer_ids",
 		"TargetBuyers[]":    "campaign.designated_buyer_ids[]",
 	}
@@ -123,30 +121,17 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	create := coupon.CreateCampaignInput{
 		CampaignSpec: spec, TargetType: rpc.EnumFromProto[coupon.TargetType](in.GetTargetType()), TargetBuyers: buyers,
 	}
-	if in.StoreId != nil {
-		if create.StoreID, err = rpc.ParseID("campaign.store_id", in.GetStoreId()); err != nil {
-			return nil, err
-		}
-	}
 	if in.TotalIssueLimit != nil {
 		if in.GetTotalIssueLimit() < 1 {
 			return nil, rpc.RequiredField("campaign.total_issue_limit", "total_issue_limit 至少是 1；不設表示不限量")
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
-	c, state, err := h.m.AdminCreateCampaignWithStoreState(ctx, actor, create)
+	c, err := h.m.AdminCreateCampaign(ctx, actor, create)
 	if err != nil {
 		return nil, h.failure(err, adminCreatePaths)
 	}
-	card, err := admissionStoreCard(h.images, state)
-	if err != nil {
-		return nil, err
-	}
-	cards := map[int64]*commonpb.StoreCard{}
-	if card != nil {
-		cards[state.StoreID] = card
-	}
-	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: toAdminCampaign(c, false, cards)}), nil
+	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: toAdminCampaign(c, false, nil)}), nil
 }
 
 func adminSpecOf(in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, error) {

@@ -200,6 +200,70 @@
       "message": "未知",
       "description": "不認得的值與 UNSPECIFIED 一律顯示這個字。"
     },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
+      "message": "進行中",
+      "description": "CampaignStatus 是活動的狀態。到期不是狀態：看 Campaign 的 end_time。（值 CAMPAIGN_STATUS_ACTIVE）"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT": {
+      "message": "草稿",
+      "description": "CampaignStatus 是活動的狀態。到期不是狀態：看 Campaign 的 end_time。（值 CAMPAIGN_STATUS_DRAFT）"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED": {
+      "message": "已結束",
+      "description": "提前結束。"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_CASH": {
+      "message": "現金",
+      "description": "現金折抵固定金額。"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_PERCENT": {
+      "message": "百分比",
+      "description": "百分比折抵，有折抵上限。"
+    },
+    "coupon.TargetType.TARGET_TYPE_ALL": {
+      "message": "全部",
+      "description": "每一位買家。"
+    },
+    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
+      "message": "系統補償",
+      "description": "售後或營運補償：只有收補償的那位買家，由系統建立。"
+    },
+    "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
+      "message": "指定名單",
+      "description": "名單內的買家。"
+    },
+    "coupon.TargetType.TARGET_TYPE_MEMBER": {
+      "message": "會員",
+      "description": "在該店有消費紀錄的買家。"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
+      "message": "買家領取",
+      "description": "買家自己領取。"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
+      "message": "系統補償",
+      "description": "補償。"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
+      "message": "指定發放",
+      "description": "指定發放。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE": {
+      "message": "可用",
+      "description": "可使用。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED": {
+      "message": "鎖定",
+      "description": "已被一筆訂單鎖定。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED": {
+      "message": "已用",
+      "description": "已使用（訂單核銷）。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED": {
+      "message": "作廢",
+      "description": "已作廢（活動被結束或營運作廢）。"
+    },
     "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME": {
       "message": "首購時間",
       "description": "首筆完成訂單的時間。"

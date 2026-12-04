@@ -76,7 +76,7 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 	f.claim(all, buyer1)
 	f.claim(all, buyer2)
 
-	member := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.StoreID = coupon.TargetMember, storeA })
+	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	_, err := f.m.Claim(context.Background(), member.ID, buyer1)
 	wantReason(t, err, coupon.ReasonNotEligible)
 	f.member(buyer1, storeB)
@@ -223,8 +223,8 @@ func TestLockRechecksEligibility(t *testing.T) {
 func TestLockChecksWindowScopeThresholdAndComputesDiscount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	cash := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.StoreID, in.ThresholdAmount, in.DiscountAmount = storeA, 300, 200
+	cash := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
+		in.ThresholdAmount, in.DiscountAmount = 300, 200
 	})
 	v := f.claim(cash, buyer1)
 
@@ -446,9 +446,7 @@ func TestIssueCompensationRequiresFirstExposure(t *testing.T) {
 
 func TestClaimRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
-	c := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.StoreID, in.Issuer = storeA, coupon.Issuer{StoreID: storeA}
-	})
+	c := f.sellerCampaign(storeA)
 	f.dir.firstExposed[storeA] = true
 	_, err := f.m.Claim(context.Background(), c.ID, buyer1)
 	wantReason(t, err, coupon.ReasonStoreNotPublic)
@@ -459,36 +457,6 @@ func TestClaimRequiresFirstExposure(t *testing.T) {
 	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
 	if err != nil || !r.Created {
 		t.Fatalf("有公開名片時領券要成功：result=%+v err=%v", r, err)
-	}
-}
-
-func TestIssueRequiresFirstExposure(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	c := f.adminDraft(func(in *coupon.CreateCampaignInput) {
-		in.StoreID = storeA
-		in.TargetType = coupon.TargetDesignated
-		in.TargetBuyers = []int64{buyer1, buyer2}
-	})
-	if err := f.m.AdminPublishCampaign(ctx, actor("publish"), c.ID); err != nil {
-		t.Fatal(err)
-	}
-	res, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer1}})
-	if err != nil || res.Issued != 1 {
-		t.Fatalf("有公開名片的店家活動可指定發放：result=%+v err=%v", res, err)
-	}
-	f.dir.firstExposed[storeA] = true
-	targetCountBefore := f.scalar("SELECT count(*) FROM coupon.coupon_target_accounts WHERE campaign_id = $1", c.ID)
-	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer2}})
-	wantReason(t, err, coupon.ReasonStoreNotPublic)
-	if got := f.issued(c.ID); got != 1 {
-		t.Fatalf("拒絕指定發放後 issued_count = %d，要維持 1", got)
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); got != 1 {
-		t.Fatalf("拒絕指定發放後券數 = %d，要維持 1", got)
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_target_accounts WHERE campaign_id = $1", c.ID); got != targetCountBefore {
-		t.Fatalf("拒絕指定發放後資格列數 = %d，呼叫前是 %d", got, targetCountBefore)
 	}
 }
 

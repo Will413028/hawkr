@@ -43,9 +43,8 @@ func Migrations() fs.FS {
 
 // Deps 是模組需要的外部依賴，全部在組裝點提供。
 type Deps struct {
-	DB     *db.DB
-	Stores Stores
-	// Buyers 與 StoreDirectory 是後台寫入前的存在檢查（admin 建立限店活動與指定發放）。
+	DB             *db.DB
+	Stores         Stores
 	Buyers         Buyers
 	StoreDirectory StoreDirectory
 	// Events 是 VoucherExpiring 的發布點；只有到期提醒需要，沒給時 AddWorkers 與 PeriodicJobs 會 panic。

@@ -12,5 +12,4 @@ type Stores = qualify.Stores
 // Buyers 是「這些買家存在」的 port：後台建立 DESIGNATED 活動與指定發放寫入前檢查名單。Existing 回傳 ids 之中存在的買家。組裝點由 buyer 模組的 `BatchMeta` 接上。
 type Buyers = admin.Buyers
 
-// StoreDirectory 是「店家存在、是否已關閉」的 port：後台建立限店活動寫入前檢查。組裝點由 seller 模組的 `Store(ctx, id)` 接上。
 type StoreDirectory = admin.StoreDirectory

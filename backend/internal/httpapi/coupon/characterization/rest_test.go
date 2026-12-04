@@ -356,9 +356,6 @@ func (d *restDriver) SellerRevoke(ctx context.Context, c ch.Caller, templateID, 
 
 func (d *restDriver) AdminCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error) {
 	body := templateBody(in)
-	if in.StoreID != "" {
-		body["applicableStoreId"] = in.StoreID
-	}
 	if in.TotalIssueLimit != 0 {
 		body["totalIssueLimit"] = strconv.Itoa(in.TotalIssueLimit)
 	}

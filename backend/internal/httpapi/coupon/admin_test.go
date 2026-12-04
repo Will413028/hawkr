@@ -35,17 +35,16 @@ type fakeAdminModule struct {
 	calls  []string
 	events *[]string
 
-	actor       adminaudit.Actor
-	createIn    coupon.CreateCampaignInput
-	createState coupon.StoreState
-	endIn       coupon.EndCampaignInput
-	issueIn     coupon.IssueInput
-	voidIn      coupon.VoidVoucherInput
-	quotaStore  int64
-	quotaMax    int32
-	quotaValue  int32
-	listIn      coupon.AdminListInput
-	vouchersIn  coupon.VoucherListInput
+	actor      adminaudit.Actor
+	createIn   coupon.CreateCampaignInput
+	endIn      coupon.EndCampaignInput
+	issueIn    coupon.IssueInput
+	voidIn     coupon.VoidVoucherInput
+	quotaStore int64
+	quotaMax   int32
+	quotaValue int32
+	listIn     coupon.AdminListInput
+	vouchersIn coupon.VoucherListInput
 
 	created coupon.Campaign
 	detail  coupon.CampaignDetail
@@ -56,11 +55,6 @@ type fakeAdminModule struct {
 func (f *fakeAdminModule) AdminCreateCampaign(_ context.Context, a adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, error) {
 	f.calls, f.actor, f.createIn = append(f.calls, "Create"), a, in
 	return f.created, f.err
-}
-
-func (f *fakeAdminModule) AdminCreateCampaignWithStoreState(_ context.Context, a adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error) {
-	f.calls, f.actor, f.createIn = append(f.calls, "Create"), a, in
-	return f.created, f.createState, f.err
 }
 
 func (f *fakeAdminModule) AdminPublishCampaign(_ context.Context, a adminaudit.Actor, _ uuid.UUID) error {
@@ -152,7 +146,7 @@ func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	t.Helper()
 	storeName := "店家"
 	events := []string{}
-	m := &fakeAdminModule{createState: coupon.StoreState{StoreID: callerStoreID, FirstExposed: true, HasPublicCard: true, Card: &seller.StoreCard{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}}
+	m := &fakeAdminModule{}
 	m.events = &events
 	stores := &fakeAdminStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}, events: &events}
 	images, err := rpc.NewImages("https://media.example.test")
@@ -352,47 +346,14 @@ func TestAdminCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	}
 }
 
-func TestAdminCreateCampaignUsesAdmissionCardWithoutReadingAfterCommit(t *testing.T) {
-	r := newAdminRig(t, adminPrincipal())
-	r.module.created = campaign()
-	in := adminCashInput()
-	store := "11"
-	in.StoreId = &store
-	res, err := r.client.CreateCampaign(context.Background(), connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Msg.GetCampaign().GetCampaign().GetCampaign().GetStore().GetId() != store || len(r.stores.asked) != 0 {
-		t.Fatalf("建立回應未使用准入讀取的卡片或再次讀取：store=%+v asked=%v", res.Msg.GetCampaign().GetCampaign().GetCampaign().GetStore(), r.stores.asked)
-	}
-}
-
-// MEMBER 活動可以建立：入口不擋，傳給模組的目標型別是 MEMBER（店家範圍由模組檢查）。
-func TestAdminCreateCampaignAcceptsMemberTargetType(t *testing.T) {
-	r := newAdminRig(t, adminPrincipal())
-	r.module.created = platformCampaign()
-	in := adminCashInput()
-	in.TargetType = pb.TargetType_TARGET_TYPE_MEMBER
-	store := "5"
-	in.StoreId = &store
-	if _, err := r.client.CreateCampaign(context.Background(), connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in})); err != nil {
-		t.Fatal(err)
-	}
-	if r.module.createIn.TargetType != coupon.TargetMember {
-		t.Fatalf("target=%q", r.module.createIn.TargetType)
-	}
-}
-
-// 建立只接受平台活動的合法輸入：折抵必須二選一、時間必填、店家 ID 與名單的格式錯誤指出欄位，全部不呼叫模組。
 func TestAdminCreateCampaignRejectsBadInputWithoutCallingTheModule(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()
 	for name, mod := range map[string]func(*adminpb.AdminCampaignInput){
-		"沒有折抵":       func(in *adminpb.AdminCampaignInput) { in.Discount = nil },
-		"沒有開始時間":     func(in *adminpb.AdminCampaignInput) { in.StartTime = nil },
-		"沒有結束時間":     func(in *adminpb.AdminCampaignInput) { in.EndTime = nil },
-		"店家 ID 格式錯誤": func(in *adminpb.AdminCampaignInput) { bad := "x"; in.StoreId = &bad },
-		"名單格式錯誤":     func(in *adminpb.AdminCampaignInput) { in.DesignatedBuyerIds = []string{"9", "x"} },
+		"沒有折抵":   func(in *adminpb.AdminCampaignInput) { in.Discount = nil },
+		"沒有開始時間": func(in *adminpb.AdminCampaignInput) { in.StartTime = nil },
+		"沒有結束時間": func(in *adminpb.AdminCampaignInput) { in.EndTime = nil },
+		"名單格式錯誤": func(in *adminpb.AdminCampaignInput) { in.DesignatedBuyerIds = []string{"9", "x"} },
 		"名單過長": func(in *adminpb.AdminCampaignInput) {
 			for range coupon.MaxTargetBuyers + 1 {
 				in.DesignatedBuyerIds = append(in.DesignatedBuyerIds, "9")
@@ -413,14 +374,13 @@ func TestAdminCreateCampaignRejectsBadInputWithoutCallingTheModule(t *testing.T)
 		t.Fatalf("不能呼叫模組：%v", r.module.calls)
 	}
 	in := adminCashInput()
-	store := "11"
-	in.StoreId, in.TargetType, in.DesignatedBuyerIds = &store, pb.TargetType_TARGET_TYPE_DESIGNATED, []string{"9"}
+	in.TargetType, in.DesignatedBuyerIds = pb.TargetType_TARGET_TYPE_DESIGNATED, []string{"9"}
 	r.module.created = platformCampaign()
 	if _, err := r.client.CreateCampaign(ctx, connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in})); err != nil {
 		t.Fatal(err)
 	}
 	got := r.module.createIn
-	if got.StoreID != 11 || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []int64{9}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
+	if got.StoreID != 0 || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []int64{9}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
 		t.Fatalf("交給模組的輸入 = %+v", got)
 	}
 }
@@ -756,48 +716,6 @@ func TestAdminMapsTheModulesExistenceErrorsToRequestPaths(t *testing.T) {
 		t.Fatalf("發放：err=%v 欄位=%v，預期 invalid_argument 指出 buyer_ids[2]", err, fieldViolations(t, err))
 	}
 
-	r.module.err = apperr.InvalidInputOn([]string{"StoreID"}, "店家不存在")
-	in = adminCashInput()
-	store := "99"
-	in.StoreId = &store
-	_, err = r.client.CreateCampaign(ctx, connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fieldViolations(t, err), []string{"campaign.store_id"}) {
-		t.Fatalf("店家：err=%v 欄位=%v，預期 invalid_argument 指出 campaign.store_id", err, fieldViolations(t, err))
-	}
-}
-
-func TestAdminStoreWithoutPublicCardUsesPreconditionReason(t *testing.T) {
-	r := newAdminRig(t, adminPrincipal())
-	r.admin.reasonOf = func(error) coupon.Reason { return coupon.ReasonStoreNotPublic }
-	r.module.err = apperr.FailedPrecondition("店家沒有公開店家卡片").WithReason(apperr.ReasonCouponStoreNotPublic)
-	in := adminCashInput()
-	store := "11"
-	in.StoreId = &store
-	_, err := r.client.CreateCampaign(context.Background(), connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("錯誤碼 = %v，預期 failed_precondition", connect.CodeOf(err))
-	}
-	reason := ""
-	fieldCount := 0
-	var ce *connect.Error
-	if !errors.As(err, &ce) {
-		t.Fatalf("不是 connect 錯誤：%v", err)
-	}
-	for _, detail := range ce.Details() {
-		value, e := detail.Value()
-		if e != nil {
-			continue
-		}
-		switch value := value.(type) {
-		case *errdetails.ErrorInfo:
-			reason = value.GetReason()
-		case *errdetails.BadRequest:
-			fieldCount += len(value.GetFieldViolations())
-		}
-	}
-	if reason != "COUPON_STORE_NOT_PUBLIC" || fieldCount != 0 {
-		t.Fatalf("錯誤 reason=%q 欄位數=%d，預期 COUPON_STORE_NOT_PUBLIC 且沒有欄位錯誤", reason, fieldCount)
-	}
 }
 
 func TestAdminCampaignResponseFailsWhenStoreCardIsMissing(t *testing.T) {

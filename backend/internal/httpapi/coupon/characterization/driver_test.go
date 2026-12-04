@@ -91,9 +91,7 @@ type TemplateInput struct {
 	StartAt         time.Time
 	EndAt           time.Time
 	// BuyerAccounts 是指定買家的帳號 ID。
-	BuyerAccounts []string
-	// StoreID 與 TotalIssueLimit、ClaimRequired 只有 admin 能設。
-	StoreID         string
+	BuyerAccounts   []string
 	TotalIssueLimit int
 	// ClaimRequired 為 nil 時不送，admin 的預設是需要領取。
 	ClaimRequired *bool

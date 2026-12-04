@@ -36,8 +36,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 type CreateInput struct {
 	model.CampaignSpec
 	TargetType model.TargetType
-	// StoreID 是適用店家；0 是全平台（只有 admin 的 ALL、DESIGNATED 可以）。賣家發的券一律是自己的店。
-	StoreID int64
+	StoreID    int64
 	// TotalLimit 是總發行量；0 是無上限（有上限時至少 1）。
 	TotalLimit int32
 	Issuer     model.Issuer
@@ -45,46 +44,57 @@ type CreateInput struct {
 	TargetBuyers []int64
 }
 
-// Create 建立活動。賣家（Issuer.StoreID）建立的活動直接 ACTIVE，並在鎖住配額列之後檢查同時進行的活動數（BD15）；
-// admin 建立的是 DRAFT，經 Publish 才生效。COMPENSATION 只由 voucher.IssueCompensation 建立。
-func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, error) {
+func validateCreateInput(ctx context.Context, in CreateInput) (string, []int64, bool, error) {
 	title, err := in.Validate(ctx)
 	if err != nil {
-		return model.Campaign{}, err
+		return "", nil, false, err
 	}
 	if !in.Issuer.Valid() {
-		return model.Campaign{}, model.Invalid(ctx, "Issuer", model.InvalidIssuerInvalid)
+		return "", nil, false, model.Invalid(ctx, "Issuer", model.InvalidIssuerInvalid)
 	}
 	if in.TotalLimit < 0 {
-		return model.Campaign{}, model.Invalid(ctx, "TotalLimit", model.InvalidTotalLimitNegative)
+		return "", nil, false, model.Invalid(ctx, "TotalLimit", model.InvalidTotalLimitNegative)
 	}
 	if in.StoreID < 0 || len(in.TargetBuyers) > model.MaxTargetBuyers {
-		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
+		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	seller := in.Issuer.StoreID > 0
+	if !seller && in.StoreID != 0 {
+		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
+	}
 	switch in.TargetType {
 	case model.TargetAll, model.TargetDesignated:
 	case model.TargetMember:
-		if in.StoreID == 0 && !seller {
-			return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidMemberNeedsStore)
+		if !seller {
+			return "", nil, false, model.Invalid(ctx, "TargetType", model.InvalidAdminMemberTarget)
 		}
 	case model.TargetCompensation:
-		return model.Campaign{}, model.Invalid(ctx, "TargetType", model.InvalidCompensationNotCreatable)
+		return "", nil, false, model.Invalid(ctx, "TargetType", model.InvalidCompensationNotCreatable)
 	default:
-		return model.Campaign{}, model.Invalid(ctx, "TargetType", model.InvalidTargetTypeInvalid)
+		return "", nil, false, model.Invalid(ctx, "TargetType", model.InvalidTargetTypeInvalid)
 	}
 	if in.TargetType != model.TargetDesignated && len(in.TargetBuyers) > 0 {
-		return model.Campaign{}, model.Invalid(ctx, "TargetBuyers", model.InvalidTargetListOnlyDesignated)
+		return "", nil, false, model.Invalid(ctx, "TargetBuyers", model.InvalidTargetListOnlyDesignated)
 	}
 	buyers, err := model.PositiveUnique(ctx, "TargetBuyers", in.TargetBuyers)
 	if err != nil {
-		return model.Campaign{}, err
+		return "", nil, false, err
 	}
 	if seller && in.TargetType == model.TargetDesignated && len(buyers) == 0 {
-		return model.Campaign{}, model.Invalid(ctx, "TargetBuyers", model.InvalidDesignatedNeedsBuyers)
+		return "", nil, false, model.Invalid(ctx, "TargetBuyers", model.InvalidDesignatedNeedsBuyers)
 	}
 	if seller && in.StoreID != 0 && in.StoreID != in.Issuer.StoreID {
-		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidOwnStoreOnly)
+		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidOwnStoreOnly)
+	}
+	return title, buyers, seller, nil
+}
+
+// Create 建立活動。賣家（Issuer.StoreID）建立的活動直接 ACTIVE，並在鎖住配額列之後檢查同時進行的活動數（BD15）；
+// admin 建立的是 DRAFT，經 Publish 才生效。COMPENSATION 只由 voucher.IssueCompensation 建立。
+func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, error) {
+	title, buyers, seller, err := validateCreateInput(ctx, in)
+	if err != nil {
+		return model.Campaign{}, err
 	}
 
 	now := s.d.Now()

@@ -424,45 +424,31 @@ func TestAdminPublishRejectsAStoreCampaign(t *testing.T) {
 	f.platformDesignated(buyer1)
 }
 
-// 限店的平台活動：店家不存在或已關閉回 InvalidInput 指出 StoreID 且不建活動；存在的（含停權的）照常建立。
-func TestAdminCreateCampaignChecksTheStoreBeforeWriting(t *testing.T) {
+func TestAdminCreateCampaignRejectsStoreScope(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	f.dir.missing[storeB+1] = true
-	f.dir.closed[storeB] = true
-	for name, store := range map[string]int64{"不存在": storeB + 1, "已關閉": storeB} {
-		_, err := f.m.AdminCreateCampaign(ctx, actor("create"), coupon.CreateCampaignInput{
-			CampaignSpec: coupon.CampaignSpec{Title: "限店", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
-			TargetType:   coupon.TargetAll, StoreID: store,
-		})
-		if err == nil || !strings.Contains(err.Error(), "店家") {
-			t.Fatalf("店家%s：err=%v，預期店家的欄位錯誤", name, err)
-		}
+	_, err := f.m.AdminCreateCampaign(ctx, actor("create"), coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "平台活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetAll, StoreID: storeA,
+	})
+	if err == nil {
+		t.Fatal("平台活動不接受店家範圍")
 	}
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns"); n != 0 {
 		t.Fatalf("被拒的建立不該寫入活動，有 %d 個", n)
 	}
-	f.stores.set(storeA, true)
-	f.adminDraft(func(in *coupon.CreateCampaignInput) { in.StoreID = storeA })
 }
 
-func TestAdminCreateDesignatedCampaignRequiresFirstExposure(t *testing.T) {
+func TestAdminCreateDesignatedCampaignHasNoStoreScope(t *testing.T) {
 	f := setup(t)
-	ctx := context.Background()
 	f.dir.firstExposed[storeA] = true
 	in := coupon.CreateCampaignInput{
-		CampaignSpec: coupon.CampaignSpec{Title: "指定店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
-		TargetType:   coupon.TargetDesignated, StoreID: storeA, TargetBuyers: []int64{buyer1},
+		CampaignSpec: coupon.CampaignSpec{Title: "指定名單活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetDesignated, TargetBuyers: []int64{buyer1},
 	}
-	_, err := f.m.AdminCreateCampaign(ctx, actor("create"), in)
-	wantReason(t, err, coupon.ReasonStoreNotPublic)
-	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE store_id = $1", storeA); n != 0 {
-		t.Fatalf("拒絕的指定活動仍寫入資料庫：%d", n)
-	}
-	f.dir.firstExposed[storeA] = false
-	c, err := f.m.AdminCreateCampaign(ctx, actor("create"), in)
-	if err != nil || c.StoreID == nil || *c.StoreID != storeA {
-		t.Fatalf("有公開名片的店家建立指定活動：campaign=%+v err=%v", c, err)
+	c, err := f.m.AdminCreateCampaign(context.Background(), actor("create"), in)
+	if err != nil || c.StoreID != nil || c.TargetType != coupon.TargetDesignated {
+		t.Fatalf("平台指定名單活動：campaign=%+v err=%v", c, err)
 	}
 }
 

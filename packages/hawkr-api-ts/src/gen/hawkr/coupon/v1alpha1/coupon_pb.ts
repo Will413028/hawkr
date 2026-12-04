@@ -465,7 +465,7 @@ export type CampaignInput = Message<"hawkr.coupon.v1alpha1.CampaignInput"> & {
   thresholdAmount: bigint;
 
   /**
-   * 店家只能建 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument（消費紀錄的資料還沒有接上）。
+   * 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
    *
    * @generated from field: hawkr.coupon.v1alpha1.TargetType target_type = 5;
    */
