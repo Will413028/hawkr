@@ -233,7 +233,6 @@ overrides:
   brace-expansion@^2.0.0: ^2.1.7
   fast-uri: ^3.1.8
   browserslist: ^4.28.7
-  seroval: ^1.6.3
   source-map-js: ^1.2.2
   brace-expansion@^1.0.0: ^1.1.21
   form-data@^4.0.0: ^4.0.6
@@ -5550,10 +5549,10 @@ packages:
     resolution: {integrity: sha512-+reiwp/lYxiyctSrdvX7OQ1YLrcbWYgBiZrhSFL+V43b0/DGRLNVSDyZINbQe+tWplPOI2fw2dPrdv6hcc09kQ==}
     engines: {node: '>=10'}
     peerDependencies:
-      seroval: ^1.6.3
+      seroval: ^1.0
 
-  seroval@1.6.8:
-    resolution: {integrity: sha512-HlSgSAkTk4EqHcje1ptJjfZi1YDv5KbhVJ/d3P7T/nAXua2VmDu+AKDX5VTdFfZf48nDkWB2TKYt0DrCSa+3wg==}
+  seroval@1.6.12:
+    resolution: {integrity: sha512-CqbIVfk/7GL3ITwZI55lcPbpQbjHZ2DD5cUj4iH7E9YsCfHNJV1mx7yNp86Z84w5IpmkZZS/2s5vPOWmVWSdQg==}
     engines: {node: '>=10'}
 
   serve-static@2.2.1:
@@ -10972,11 +10971,11 @@ snapshots:
 
   sentry@0.50.0: {}
 
-  seroval-plugins@1.6.12(seroval@1.6.8):
+  seroval-plugins@1.6.12(seroval@1.6.12):
     dependencies:
-      seroval: 1.6.8
+      seroval: 1.6.12
 
-  seroval@1.6.8: {}
+  seroval@1.6.12: {}
 
   serve-static@2.2.1(supports-color@10.2.2):
     dependencies:
@@ -11087,8 +11086,8 @@ snapshots:
   solid-js@1.9.20:
     dependencies:
       csstype: 3.2.3
-      seroval: 1.6.8
-      seroval-plugins: 1.6.12(seroval@1.6.8)
+      seroval: 1.6.12
+      seroval-plugins: 1.6.12(seroval@1.6.12)
 
   solid-presence@0.2.0(solid-js@1.9.20):
     dependencies:

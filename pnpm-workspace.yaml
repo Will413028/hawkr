@@ -139,13 +139,6 @@ overrides:
   # fast-uri entry: an unbounded `>=` is a subscription, not a pin).
   # REMOVE-WHEN: requesters-demand >=4.28.7
   browserslist: ^4.28.7
-  # GHSA-jp82-f5mq-hwhp 等（critical＋high）：seroval <=1.6.2。只經 admin 的
-  # @tanstack/react-query-devtools>@tanstack/query-devtools>@kobalte/core>…>solid-js
-  # 進 --prod；solid-js 1.9.15（latest）宣告 `~1.5.4`，沒有可升的上游，故以有界 override
-  # 留在 1.x 內。
-  # EXCEEDS-UPSTREAM: solid-js — 宣告 ~1.5.4，這裡提高到 ^1.6.3
-  # REMOVE-WHEN: requesters-demand >=1.6.3
-  seroval: ^1.6.3
   # GHSA-68fv-2mgg-jv7q：source-map-js <1.2.2 的 indexed source-map 可造成 event-loop DoS。
   # postcss 宣告 `^1.2.1`，修補版 1.2.2 仍在宣告範圍內，不需要 EXCEEDS-UPSTREAM。
   # REMOVE-WHEN: requesters-demand >=1.2.2
