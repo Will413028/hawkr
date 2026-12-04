@@ -32,8 +32,6 @@ type ImageResult struct {
 	BlockReason  string
 }
 
-// ImageGenerator 是圖片模型的窄介面：ADK 的 model.LLM 在 prompt 被擋、沒有候選時只回「empty response」錯誤，丟掉 BlockReason，
-// 所以圖片角色不經 ADK，直接用 genai client，並只暴露這一個方法。
 type ImageGenerator interface {
 	GenerateImage(ctx context.Context, req ImageRequest) (ImageResult, error)
 }
