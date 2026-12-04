@@ -165,8 +165,8 @@ async function listVouchers({
 			? vouchers.filter((voucher) => voucherStatus(voucher) === collectStatus)
 					.length
 			: 0;
-		pageToken =
-			collectStatus && matchingCount < pageSize ? response.nextPageToken : "";
+		pageToken = response.nextPageToken;
+		if (collectStatus && matchingCount >= pageSize) pageToken = "";
 	} while (pageToken);
 	return vouchers;
 }

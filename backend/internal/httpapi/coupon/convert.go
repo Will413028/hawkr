@@ -100,14 +100,6 @@ func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.
 	return out, nil
 }
 
-func (h *App) campaignHasPublicCard(ctx context.Context, c coupon.Campaign, cards map[int64]*commonpb.StoreCard) bool {
-	if c.StoreID == nil || cards[*c.StoreID] != nil {
-		return true
-	}
-	h.log.WarnContext(ctx, "coupon campaign store card is unavailable", "campaign_id", c.ID.String(), "store_id", *c.StoreID)
-	return false
-}
-
 func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuyer, error) {
 	displays := make(map[int64]buyer.Display, len(ids))
 	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
@@ -169,12 +161,9 @@ func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) (*co
 	cards, err := h.storeCards(ctx, []int64{st.StoreID})
 	if err != nil {
 		h.log.WarnContext(ctx, "coupon seller campaign store card read failed", "store_id", st.StoreID, "error", err)
-		return nil, nil
+		return nil, err
 	}
-	if card := cards[st.StoreID]; card != nil {
-		return card, nil
-	}
-	return nil, fmt.Errorf("httpapi/coupon：店家 %d 的限店活動沒有 StoreCard", st.StoreID)
+	return cards[st.StoreID], nil
 }
 
 func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {

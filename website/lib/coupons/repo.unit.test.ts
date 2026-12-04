@@ -11,15 +11,18 @@ import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
 const mocks = vi.hoisted(() => ({
 	claimCoupon: vi.fn(),
 	listMyVouchers: vi.fn(),
+	createCampaign: vi.fn(),
 }));
 
 vi.mock("../connect/coupon", () => ({
 	couponAppClient: () => ({
 		claimCoupon: mocks.claimCoupon,
 		listMyVouchers: mocks.listMyVouchers,
+		createCampaign: mocks.createCampaign,
 	}),
 }));
 
+import { createSellerCoupon } from "../seller/repo";
 import { claimCoupon, fetchAvailableCoupons } from "./repo";
 
 describe("claimCoupon", () => {
@@ -72,5 +75,62 @@ describe("fetchAvailableCoupons", () => {
 				now: Date.parse("2026-07-11T00:00:00.000Z"),
 			}),
 		).toEqual({ usable: true, reason: null });
+	});
+
+	it("follows checkout voucher pages to keep later coupons available", async () => {
+		vi.clearAllMocks();
+		mocks.listMyVouchers
+			.mockResolvedValueOnce({ vouchers: [], nextPageToken: "page-2" })
+			.mockResolvedValueOnce({
+				vouchers: [
+					create(VoucherSchema, {
+						id: "voucher-2",
+						campaign: create(CampaignSchema, {
+							id: "campaign-2",
+							discount: { case: "cash", value: { amount: BigInt(50) } },
+						}),
+						status: VoucherStatus.AVAILABLE,
+						estimatedDiscount: BigInt(50),
+					}),
+				],
+				nextPageToken: "",
+			});
+
+		const result = await fetchAvailableCoupons({
+			storeId: "store-1",
+			orderAmount: 500,
+			pageSize: 1,
+		});
+
+		expect(mocks.listMyVouchers).toHaveBeenCalledTimes(2);
+		expect(mocks.listMyVouchers.mock.calls[1]?.[0].pageToken).toBe("page-2");
+		expect(result.records.map((coupon) => coupon.instanceId)).toEqual([
+			"voucher-2",
+		]);
+	});
+});
+
+describe("createSellerCoupon", () => {
+	it("uses Taipei calendar day boundaries for campaign timestamps", async () => {
+		vi.clearAllMocks();
+		mocks.createCampaign.mockResolvedValue({ campaign: undefined });
+
+		await createSellerCoupon({
+			name: "回購券",
+			type: "amount",
+			value: 100,
+			starts_at: Date.parse("2026-06-18T18:00:00Z") / 1000,
+			expires_at: Date.parse("2026-07-09T18:00:00Z") / 1000,
+			targetType: "all",
+			status: "active",
+		});
+
+		const request = mocks.createCampaign.mock.calls[0]?.[0];
+		expect(new Date(Number(request.campaign.startTime.seconds) * 1000)).toEqual(
+			new Date("2026-06-18T16:00:00Z"),
+		);
+		expect(new Date(Number(request.campaign.endTime.seconds) * 1000)).toEqual(
+			new Date("2026-07-10T15:59:59Z"),
+		);
 	});
 });

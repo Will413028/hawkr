@@ -113,6 +113,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               _couponFuture = Future.value(availableCoupons);
             });
           },
+      onRefreshFailed: ({required campaignId}) {
+        if (!mounted) return;
+        setState(() {
+          for (final key in _appliedCoupons.keys.toList()) {
+            final coupon = _appliedCoupons[key];
+            if (coupon?.campaign.id == campaignId) {
+              _appliedCoupons[key] = Voucher()
+                ..mergeFromMessage(coupon!)
+                ..clearEstimatedDiscount();
+            }
+          }
+          _couponRefreshTarget = null;
+        });
+      },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _skipRouteTransition();

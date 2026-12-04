@@ -258,9 +258,6 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	out := make([]*pb.Voucher, 0, len(page.Vouchers))
 	for _, v := range page.Vouchers {
-		if !h.campaignHasPublicCard(ctx, v.Campaign, cards) {
-			continue
-		}
 		out = append(out, toVoucher(v, cards, in.Checkout != nil))
 	}
 	return connect.NewResponse(&pb.ListMyVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
@@ -298,9 +295,6 @@ func (h *App) ListClaimableCampaigns(ctx context.Context, req *connect.Request[p
 	}
 	out := make([]*pb.Campaign, 0, len(page.Campaigns))
 	for _, c := range page.Campaigns {
-		if !h.campaignHasPublicCard(ctx, c, cards) {
-			continue
-		}
 		out = append(out, toCampaign(c, cards))
 	}
 	return connect.NewResponse(&pb.ListClaimableCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil

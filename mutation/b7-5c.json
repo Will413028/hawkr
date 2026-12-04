@@ -35,6 +35,42 @@
       "new": "case model.TargetMember:",
       "test": "internal/modules/coupon/internal/campaign ^TestCreateRejectsAdminMemberTarget$",
       "why": "確保平台活動拒絕 MEMBER 對象，而 MEMBER 只由賣家活動建立。"
+    },
+    {
+      "id": "seller-campaign-without-public-card",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "return cards[st.StoreID], nil",
+      "new": "if cards[st.StoreID] == nil {\n\t\treturn nil, fmt.Errorf(\"httpapi/coupon：店家 %d 的限店活動沒有 StoreCard\", st.StoreID)\n\t}\n\treturn cards[st.StoreID], nil",
+      "test": "internal/httpapi/coupon ^TestSellerCampaignReadsAllowMissingOwnStoreCard$",
+      "why": "確保賣家自己的活動讀取不依賴裝飾用的公開店家卡片。"
+    },
+    {
+      "id": "checkout-voucher-next-page",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "pageToken = response.nextPageToken;\n\t\tif (collectStatus && matchingCount >= pageSize) pageToken = \"\";",
+      "new": "pageToken =\n\t\t\tcollectStatus && matchingCount < pageSize ? response.nextPageToken : \"\";",
+      "test": "lib/coupons/repo.unit.test.ts follows checkout voucher pages to keep later coupons available",
+      "why": "確保 checkout 查詢沿著 nextPageToken 找到後續頁面的可用券。"
+    },
+    {
+      "id": "admin-end-writes-before-store-card-read",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/admin.go",
+      "old": "res, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})",
+      "new": "before, err := h.m.AdminGetCampaign(ctx, id)\n\tif err != nil {\n\t\treturn nil, h.failure(err, noFieldPaths)\n\t}\n\tif _, err := h.writeResponseStoreCards(ctx, campaignStoreIDs([]coupon.Campaign{before.Campaign})); err != nil {\n\t\treturn nil, err\n\t}\n\tres, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})",
+      "test": "internal/httpapi/coupon ^TestAdminPublishAndEndRunBeforeStoreCardRead$",
+      "why": "確保後台結束活動先提交領域寫入，再讀取只供回應顯示的店卡。"
+    },
+    {
+      "id": "seller-coupon-date-taipei-boundary",
+      "stack": "website",
+      "file": "website/lib/seller/repo.ts",
+      "old": "return timestampFromDate(new Date(boundary));",
+      "new": "return timestampFromDate(new Date(seconds * 1000));",
+      "test": "lib/coupons/repo.unit.test.ts uses Taipei calendar day boundaries for campaign timestamps",
+      "why": "確保建立賣家活動時依台北日曆日轉換開始與結束時間。"
     }
   ]
 }

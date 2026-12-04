@@ -64,6 +64,14 @@ func (h *Admin) storeCards(ctx context.Context, ids []int64) (map[int64]*commonp
 	return cards, nil
 }
 
+func (h *Admin) writeResponseStoreCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
+	cards, err := loadStoreCards(ctx, h.stores, h.images, ids)
+	if err != nil {
+		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
+	}
+	return cards, nil
+}
+
 var (
 	adminCreatePaths = rpc.FieldPaths{
 		"Title":             "campaign.title",
@@ -163,13 +171,8 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	before, err := h.m.AdminGetCampaign(ctx, id)
-	if err != nil {
+	if _, err := h.m.AdminGetCampaign(ctx, id); err != nil {
 		return nil, h.failure(err, noFieldPaths)
-	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{before.Campaign}))
-	if err != nil {
-		return nil, err
 	}
 	if err := h.m.AdminPublishCampaign(ctx, actor, id); err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -177,6 +180,10 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 	d, err := h.m.AdminGetCampaign(ctx, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
+	}
+	cards, err := h.writeResponseStoreCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&adminpb.PublishCampaignResponse{Campaign: toAdminCampaign(d.Campaign, d.Expired, cards)}), nil
 }
@@ -190,13 +197,8 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	if err != nil {
 		return nil, err
 	}
-	before, err := h.m.AdminGetCampaign(ctx, id)
-	if err != nil {
+	if _, err := h.m.AdminGetCampaign(ctx, id); err != nil {
 		return nil, h.failure(err, noFieldPaths)
-	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{before.Campaign}))
-	if err != nil {
-		return nil, err
 	}
 	res, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})
 	if err != nil {
@@ -205,6 +207,10 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	d, err := h.m.AdminGetCampaign(ctx, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
+	}
+	cards, err := h.writeResponseStoreCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&adminpb.EndCampaignResponse{
 		Campaign: toAdminCampaign(d.Campaign, d.Expired, cards), VoidedVouchers: int32(min(res.Voided, 1<<31-1)), //nolint:gosec // 夾在 int32 範圍內

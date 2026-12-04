@@ -27,6 +27,11 @@ import {
 import { couponAppClient } from "../connect/coupon";
 import { sellerAppClient } from "../connect/seller";
 import { socialAppClient } from "../connect/social";
+import {
+	formatTaipeiIsoDate,
+	taipeiDayEndUtc,
+	taipeiDayStartUtc,
+} from "../date/taipei";
 import { createOwnerPostApi, type OwnerPostClient } from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
 
@@ -346,9 +351,9 @@ export type CreateSellerCouponInput = Omit<
 > & { starts_at: number; expires_at: number };
 
 function campaignDate(seconds: number, endOfDay = false) {
-	const date = new Date(seconds * 1000);
-	if (endOfDay) date.setUTCHours(23, 59, 59, 0);
-	return timestampFromDate(date);
+	const day = formatTaipeiIsoDate(seconds);
+	const boundary = endOfDay ? taipeiDayEndUtc(day) : taipeiDayStartUtc(day);
+	return timestampFromDate(new Date(boundary));
 }
 
 export async function createSellerCoupon(

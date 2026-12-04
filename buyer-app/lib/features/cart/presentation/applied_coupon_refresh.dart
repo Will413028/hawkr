@@ -22,12 +22,14 @@ class AppliedCouponRefresh {
     required this.loadCoupons,
     required this.onRefreshChanged,
     required this.onRefreshed,
+    this.onRefreshFailed,
     this.debounce = const Duration(milliseconds: 350),
   });
 
   final AvailableCouponsLoader loadCoupons;
   final void Function(bool refreshing) onRefreshChanged;
   final AppliedCouponRefreshListener onRefreshed;
+  final void Function({required String campaignId})? onRefreshFailed;
   final Duration debounce;
 
   Timer? _timer;
@@ -59,6 +61,9 @@ class AppliedCouponRefresh {
           availableCoupons: availableCoupons,
         );
       } on Object {
+        if (generation == _generation) {
+          onRefreshFailed?.call(campaignId: campaignId);
+        }
         return;
       } finally {
         if (generation == _generation) onRefreshChanged(false);

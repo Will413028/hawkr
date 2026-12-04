@@ -313,6 +313,39 @@ func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	}
 }
 
+func TestAdminPublishAndEndRunBeforeStoreCardRead(t *testing.T) {
+	for _, method := range []string{"publish", "end"} {
+		t.Run(method, func(t *testing.T) {
+			r := newAdminRig(t, adminPrincipal())
+			r.module.detail = coupon.CampaignDetail{Campaign: campaign()}
+			r.stores.err = errors.New("seller unavailable")
+			ctx := context.Background()
+			var err error
+			if method == "publish" {
+				_, err = r.client.PublishCampaign(ctx, connect.NewRequest(&adminpb.PublishCampaignRequest{CampaignId: campaignIDString()}))
+			} else {
+				_, err = r.client.EndCampaign(ctx, connect.NewRequest(&adminpb.EndCampaignRequest{CampaignId: campaignIDString(), Reason: "done"}))
+			}
+			if connect.CodeOf(err) != connect.CodeUnavailable {
+				t.Fatalf("卡片讀取失敗應按 Unavailable 回應：%v", err)
+			}
+			write := "Publish"
+			if method == "end" {
+				write = "End"
+			}
+			if len(r.module.calls) < 2 || r.module.calls[1] != write {
+				t.Fatalf("管理員寫入必須先於店卡讀取完成：module calls=%v", r.module.calls)
+			}
+			if len(*r.events) < 3 || (*r.events)[1] != write || (*r.events)[2] != "Get" {
+				t.Fatalf("管理員寫入與回讀順序錯誤：%v", *r.events)
+			}
+			if got := (*r.events)[len(*r.events)-1]; got != "StoreCards" {
+				t.Fatalf("店卡應在寫入與回讀後才讀：%v", *r.events)
+			}
+		})
+	}
+}
+
 // 無發放上限與上限 0 是兩回事：不設送給模組 0（模組的無上限），設 0 在入口擋下、不碰模組，設正值照傳；回應的無上限不設欄位。
 func TestAdminCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
@@ -519,7 +552,7 @@ func TestAdminListCampaignsReturnsInternalErrorWhenStoreCardIsMissing(t *testing
 	}
 }
 
-func TestAdminPublishAndEndReadStoreCardBeforeMutation(t *testing.T) {
+func TestAdminPublishAndEndWriteBeforeStoreCardRead(t *testing.T) {
 	for _, name := range []string{"publish", "end"} {
 		t.Run(name, func(t *testing.T) {
 			r := newAdminRig(t, adminPrincipal())
@@ -547,8 +580,8 @@ func TestAdminPublishAndEndReadStoreCardBeforeMutation(t *testing.T) {
 					writeAt = i
 				}
 			}
-			if readAt < 0 || writeAt < 0 || readAt >= writeAt {
-				t.Fatalf("事件順序=%v，StoreCards 必須早於 %s", *r.events, write)
+			if readAt < 0 || writeAt < 0 || writeAt >= readAt {
+				t.Fatalf("事件順序=%v，%s 必須早於 StoreCards", *r.events, write)
 			}
 		})
 	}
