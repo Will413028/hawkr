@@ -69,7 +69,7 @@ jobs:
           persist-credentials: false
       - name: 安裝 libvips（media 模組以 cgo 連結）
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
           cache-dependency-path: backend/go.sum
@@ -103,7 +103,7 @@ jobs:
         run: python3 -m unittest scripts/test_integration_packages.py
       - name: 安裝 libvips（media 模組以 cgo 連結）
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
           cache: false
@@ -168,7 +168,7 @@ jobs:
           persist-credentials: false
       - name: 安裝 libvips（media 模組以 cgo 連結）
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
           cache: false
