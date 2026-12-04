@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func TestMeasureContentsHoldsOnlyTargets(t *testing.T) {
@@ -20,7 +21,7 @@ func TestMeasureContentsHoldsOnlyTargets(t *testing.T) {
 	_, s := f.open(t)
 	product := TakedownContent{ContentRef: ContentRef{Kind: ContentProduct, ID: uuid.NewV7()}}
 	post := targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})[0]
-	m := f.takedownTargets(t, s.StoreID, []TakedownContent{product, post})
+	m := f.takedownTargetsWithCategory(t, s.StoreID, []TakedownContent{product, post}, policy.MisleadingInfo)
 
 	rows, err := f.db.Pool().Query(ctx, `SELECT column_name FROM information_schema.columns WHERE table_schema = 'seller' AND table_name = 'measure_contents' ORDER BY column_name`)
 	must(t, err)
@@ -52,10 +53,10 @@ func TestProductTakedownStoresCatalogEvidence(t *testing.T) {
 	f := setup(t)
 	_, s := f.open(t)
 	productID, snapshotID := uuid.NewV7(), uuid.NewV7()
-	m := f.takedownTargets(t, s.StoreID, []TakedownContent{{
+	m := f.takedownTargetsWithCategory(t, s.StoreID, []TakedownContent{{
 		ContentRef:  ContentRef{Kind: ContentProduct, ID: productID},
 		EvidenceRef: &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerCatalog, SnapshotID: snapshotID},
-	}})
+	}}, policy.Counterfeit)
 	if len(m.Contents) != 1 || m.Contents[0].EvidenceRef == nil || m.Contents[0].EvidenceRef.OwnerKind != EvidenceOwnerCatalog || m.Contents[0].EvidenceRef.SnapshotID != snapshotID {
 		t.Fatalf("product takedown response must retain its catalog evidence reference: %+v", m.Contents)
 	}
@@ -79,11 +80,11 @@ func TestCreateMeasureRejectsAnOwnerEvidenceReferenceOnAProductAndAProductTarget
 	_, s := f.open(t)
 	id, evidenceID := uuid.NewV7(), uuid.NewV7()
 	withEvidence := []TakedownContent{{ContentRef: ContentRef{Kind: ContentProduct, ID: id}, EvidenceRef: &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: evidenceID}}}
-	if _, err := f.module.CreateMeasure(ctx, f.takedownWith(s.StoreID, withEvidence)); err == nil {
+	if _, err := f.module.CreateMeasure(ctx, f.takedownWithCategory(s.StoreID, withEvidence, policy.Counterfeit)); err == nil {
 		t.Fatal("商品帶 owner 證據參照必須被拒絕")
 	}
-	f.takedownTargets(t, s.StoreID, []TakedownContent{{ContentRef: ContentRef{Kind: ContentProduct, ID: id}}})
-	if _, err := f.module.CreateMeasure(ctx, f.takedownWith(s.StoreID, []TakedownContent{{ContentRef: ContentRef{Kind: ContentProduct, ID: id}}})); err == nil {
+	f.takedownTargetsWithCategory(t, s.StoreID, []TakedownContent{{ContentRef: ContentRef{Kind: ContentProduct, ID: id}}}, policy.Counterfeit)
+	if _, err := f.module.CreateMeasure(ctx, f.takedownWithCategory(s.StoreID, []TakedownContent{{ContentRef: ContentRef{Kind: ContentProduct, ID: id}}}, policy.Counterfeit)); err == nil {
 		t.Fatal("同一件商品已有生效中的下架措施，不能再建一個")
 	}
 }
@@ -112,7 +113,7 @@ func TestMeasureContentsEvidenceReferenceCheckMatchesOwnerMapping(t *testing.T) 
 			EvidenceRef: &EvidenceSnapshotRef{OwnerKind: c.owner, SnapshotID: uuid.NewV7()},
 		}
 	}
-	m := f.takedownTargets(t, s.StoreID, contents)
+	m := f.takedownTargetsWithCategory(t, s.StoreID, contents, policy.MisleadingInfo)
 	for _, c := range cases {
 		_, err := f.db.Pool().Exec(ctx, `
 			UPDATE seller.measure_contents

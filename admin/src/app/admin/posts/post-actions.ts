@@ -15,7 +15,7 @@ import {
 	STATEMENT_MAX_LENGTH,
 } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
-import { CONTENT_TAKEDOWN_CATEGORIES } from "@/lib/policy-category";
+import { categoriesForContentKinds } from "@/lib/policy-category";
 
 export const POSTS_PAGE_SIZE = 20;
 
@@ -40,7 +40,7 @@ export interface TakedownForm {
 
 /** 送出前的檢查，與伺服器的規則一致（CreateMeasureRequest）；回傳第一個錯誤，沒有錯誤回 undefined。 */
 export function validateTakedown(form: TakedownForm): string | undefined {
-	if (!CONTENT_TAKEDOWN_CATEGORIES.includes(form.category)) {
+	if (!categoriesForContentKinds([ContentKind.POST]).includes(form.category)) {
 		return "請選擇類別。";
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {

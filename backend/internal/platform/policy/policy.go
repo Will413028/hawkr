@@ -16,7 +16,11 @@
 // POLICY_CATEGORY_ 前綴）；儲存的代碼是 UPPER_SNAKE，各表的 CHECK 對自己的子集（模組的 TestChecksMatchGo）。platform 不得依賴任何模組。
 package policy
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+)
 
 // Category 是政策分類的值。
 type Category string
@@ -76,15 +80,18 @@ func ReporterSelectable() []Category { return slices.Clone(acceptedSellerCreateR
 // Assessable 回傳店家治理的平台判定類別與認定可用的類別（全部除了 Other，含社群類別），與 violations.category、cases.category 的 CHECK 一致。
 func Assessable() []Category { return without(Values(), Other) }
 
+func StoreAssessable() []Category { return slices.Clone(storeAssessableCategoriesGenerated) }
+
+func AppliesTo(kind contentkind.Kind) []Category {
+	return slices.Clone(applicableCategoriesByKind[kind])
+}
+
 // CommunityAssessable 回傳社群內容的隱藏與警告可用的類別，與 social.hides、social.sanctions 的 CHECK 一致：社群類別（Spam、
 // Harassment、Hate）加上對買家言論成立的類別（MisleadingInfo、IPInfringement、Fraud、OffPlatformTrade、Privacy、Impersonation、
 // PlatformAbuse）。商品與賣家才成立的類別（FoodSafety、ProhibitedGoods、UnlicensedSale、FakeCertification、Counterfeit）與 Other 不在
 // 其中。明列允許的類別而不是排除：新增的類別預設不能用在社群內容，要加進來是一次明確的決定（TestCommunityAssessableIsExplicit）。
 func CommunityAssessable() []Category {
-	return []Category{
-		MisleadingInfo, IPInfringement, Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse,
-		Spam, Harassment, Hate, SexualContent,
-	}
+	return slices.Clone(communityAssessableCategoriesGenerated)
 }
 
 // CommunityReporterSelectable 回傳社群檢舉入口（moderation）的檢舉人可以選的類別，與 moderation 的 reports.category CHECK 一致。清單的來源是
@@ -101,6 +108,12 @@ func (c Category) ReporterSelectable() bool {
 
 // Assessable 說明店家治理的平台判定與認定可不可以用這個類別。
 func (c Category) Assessable() bool { return c != Other && c.valid() }
+
+func (c Category) StoreAssessable() bool { return slices.Contains(StoreAssessable(), c) }
+
+func (c Category) AppliesTo(kind contentkind.Kind) bool {
+	return slices.Contains(applicableCategoriesByKind[kind], c)
+}
 
 // CommunityReporterSelectable 說明社群檢舉入口的檢舉人可不可以選這個類別。
 func (c Category) CommunityReporterSelectable() bool {

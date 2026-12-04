@@ -107,6 +107,51 @@
    "new": "if err := error(nil); len(assets) < 0 && err != nil {",
    "test": "cmd/hawkr ^TestSecureCopyDeletedOnlyBySnapshotPurge$",
    "why": "owner cleanup 刪除 evidence snapshot 時必須在同一 transaction 對其 SECURE 副本呼叫 MarkDeleted；省略後複本不會進入 DELETING。"
+  },
+  {
+   "id": "takedown-finding-must-apply-to-every-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "old": "!findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents)",
+   "new": "false",
+   "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
+   "why": "移除逐一檢查會讓 PRODUCT 上的 HARASSMENT 認定通過。"
+  },
+  {
+   "id": "takedown-finding-checks-only-first-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "old": "for _, content := range contents {",
+   "new": "for _, content := range contents[:1] {",
+   "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
+   "why": "只檢查第一個對象會讓 FOOD_SAFETY 用在混合的 PRODUCT 與 POST 下架上。"
+  },
+  {
+   "id": "store-measures-use-all-assessable-categories",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "old": "categories := policy.StoreAssessable()",
+   "new": "categories := policy.Assessable()",
+   "test": "internal/modules/seller ^TestCreateMeasureValidates$",
+   "why": "店家措施若使用全部可認定類別，新增 SPAM 認定會通過。"
+  },
+  {
+   "id": "moderation-takedown-skips-category-applicability",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/handle/handle.go",
+   "old": "categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))",
+   "new": "categoryAllowed = in.Category.Assessable() || contentkind.Kind(c.Target.Kind) == \"\"",
+   "test": "internal/modules/moderation ^TestTakedownCategoryMustApplyToTheTargetContentKind$",
+   "why": "下架決定略過目標內容種類檢查，POST 上的 FOOD_SAFETY 會被接受。"
+  },
+  {
+   "id": "seller-triage-accepts-community-only-category",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/governance/governance.go",
+   "old": "case !category.StoreAssessable():",
+   "new": "case false:",
+   "test": "internal/modules/seller ^TestTriageRejectsCommunityOnlyCategory$",
+   "why": "分案接受 HARASSMENT，店家案件的認定類別必須限於 StoreAssessable。"
   }
  ]
 }

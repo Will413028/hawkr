@@ -21,8 +21,8 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// PolicyCategory 是平台的政策分類（step10e-reports-brief R10）：檢舉人選的類別、平台判定類別與認定的類別共用一份，
-// 各入口只接受自己的子集：檢舉入口的子集列在請求欄位的 accepted_policy_categories，認定的子集見各值的說明。店家治理的值對應賣家合作條款的依據，給賣家的理由要能指到條款；社群內容的值（SPAM、HARASSMENT、HATE、SEXUAL_CONTENT）給買家寫的內容的隱藏與內容下架用，買家條款訂出後補條款依據；店家檢舉入口不接受它們，社群檢舉入口接受這四個與部分店家治理的值（各入口以自己請求欄位的 accepted_policy_categories 為準）；認定與案件類別都可以用。
+// PolicyCategory 是平台共用的政策分類；各檢舉入口的可選子集見請求欄位的 accepted_policy_categories。
+// 內容下架依各值的 applicable_content_kinds option 判定適用種類；店家治理的新認定與案件類別依 store_assessable option 判定。店家治理的值對應賣家合作條款，給賣家的理由要能指到條款。
 type PolicyCategory int32
 
 const (
@@ -45,11 +45,11 @@ const (
 	PolicyCategory_POLICY_CATEGORY_FRAUD PolicyCategory = 8
 	// 引導買家繞過平台付款，或規避平台服務費（第十六條第 3 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
 	PolicyCategory_POLICY_CATEGORY_OFF_PLATFORM_TRADE PolicyCategory = 9
-	// 未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+	// 未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類與店家治理可認定與否見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
 	PolicyCategory_POLICY_CATEGORY_PRIVACY PolicyCategory = 10
 	// 冒用平台名義、未經授權的保證，或讓買家誤認交易主體（第十六條第 8 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
 	PolicyCategory_POLICY_CATEGORY_IMPERSONATION PolicyCategory = 11
-	// 干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+	// 干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類與店家治理可認定與否見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
 	PolicyCategory_POLICY_CATEGORY_PLATFORM_ABUSE PolicyCategory = 12
 	// 檢舉人無法歸類時選。理由要指到條款，所以分案時要改判成有依據的類別，或直接設定結果。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定不能用。
 	PolicyCategory_POLICY_CATEGORY_OTHER PolicyCategory = 13
@@ -57,9 +57,9 @@ const (
 	PolicyCategory_POLICY_CATEGORY_SPAM PolicyCategory = 14
 	// 社群內容的騷擾或霸凌：針對特定的人或店家的辱罵、威脅或持續打擾（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。
 	PolicyCategory_POLICY_CATEGORY_HARASSMENT PolicyCategory = 15
-	// 社群內容的仇恨或歧視言論：以身分、族群或特徵攻擊他人（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。
+	// 仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類與店家治理是否可新增認定，分別見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
 	PolicyCategory_POLICY_CATEGORY_HATE PolicyCategory = 16
-	// 社群內容中的色情、裸露或性暴力內容（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。
+	// 色情、裸露或性暴力內容。內容下架適用種類與店家治理是否可新增認定，分別見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
 	PolicyCategory_POLICY_CATEGORY_SEXUAL_CONTENT PolicyCategory = 17
 )
 
@@ -138,27 +138,27 @@ var File_hawkr_common_v1alpha1_policy_category_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_policy_category_proto_rawDesc = "" +
 	"\n" +
-	"+hawkr/common/v1alpha1/policy_category.proto\x12\x15hawkr.common.v1alpha1*\xea\x04\n" +
+	"+hawkr/common/v1alpha1/policy_category.proto\x12\x15hawkr.common.v1alpha1\x1a9hawkr/common/v1alpha1/policy_category_applicability.proto*\xa1\x13\n" +
 	"\x0ePolicyCategory\x12\x1f\n" +
-	"\x1bPOLICY_CATEGORY_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bPOLICY_CATEGORY_FOOD_SAFETY\x10\x01\x12$\n" +
-	" POLICY_CATEGORY_PROHIBITED_GOODS\x10\x02\x12#\n" +
-	"\x1fPOLICY_CATEGORY_UNLICENSED_SALE\x10\x03\x12#\n" +
-	"\x1fPOLICY_CATEGORY_MISLEADING_INFO\x10\x04\x12&\n" +
-	"\"POLICY_CATEGORY_FAKE_CERTIFICATION\x10\x05\x12\x1f\n" +
-	"\x1bPOLICY_CATEGORY_COUNTERFEIT\x10\x06\x12#\n" +
-	"\x1fPOLICY_CATEGORY_IP_INFRINGEMENT\x10\a\x12\x19\n" +
-	"\x15POLICY_CATEGORY_FRAUD\x10\b\x12&\n" +
-	"\"POLICY_CATEGORY_OFF_PLATFORM_TRADE\x10\t\x12\x1b\n" +
+	"\x1bPOLICY_CATEGORY_UNSPECIFIED\x10\x00\x12=\n" +
+	"\x1bPOLICY_CATEGORY_FOOD_SAFETY\x10\x01\x1a\x1c\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x98\xb5\x18\x01\x12B\n" +
+	" POLICY_CATEGORY_PROHIBITED_GOODS\x10\x02\x1a\x1c\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x98\xb5\x18\x01\x12A\n" +
+	"\x1fPOLICY_CATEGORY_UNLICENSED_SALE\x10\x03\x1a\x1c\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x98\xb5\x18\x01\x12\xc5\x01\n" +
+	"\x1fPOLICY_CATEGORY_MISLEADING_INFO\x10\x04\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12D\n" +
+	"\"POLICY_CATEGORY_FAKE_CERTIFICATION\x10\x05\x1a\x1c\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x98\xb5\x18\x01\x12=\n" +
+	"\x1bPOLICY_CATEGORY_COUNTERFEIT\x10\x06\x1a\x1c\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x98\xb5\x18\x01\x12\xc5\x01\n" +
+	"\x1fPOLICY_CATEGORY_IP_INFRINGEMENT\x10\a\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12\xbb\x01\n" +
+	"\x15POLICY_CATEGORY_FRAUD\x10\b\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12\xc8\x01\n" +
+	"\"POLICY_CATEGORY_OFF_PLATFORM_TRADE\x10\t\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12\xa5\x01\n" +
 	"\x17POLICY_CATEGORY_PRIVACY\x10\n" +
-	"\x12!\n" +
-	"\x1dPOLICY_CATEGORY_IMPERSONATION\x10\v\x12\"\n" +
-	"\x1ePOLICY_CATEGORY_PLATFORM_ABUSE\x10\f\x12\x19\n" +
-	"\x15POLICY_CATEGORY_OTHER\x10\r\x12\x18\n" +
-	"\x14POLICY_CATEGORY_SPAM\x10\x0e\x12\x1e\n" +
-	"\x1aPOLICY_CATEGORY_HARASSMENT\x10\x0f\x12\x18\n" +
-	"\x14POLICY_CATEGORY_HATE\x10\x10\x12\"\n" +
-	"\x1ePOLICY_CATEGORY_SEXUAL_CONTENT\x10\x11B\x85\x02\n" +
+	"\x1a\x87\x01\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12\xc3\x01\n" +
+	"\x1dPOLICY_CATEGORY_IMPERSONATION\x10\v\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12\xac\x01\n" +
+	"\x1ePOLICY_CATEGORY_PLATFORM_ABUSE\x10\f\x1a\x87\x01\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x01\x12\x19\n" +
+	"\x15POLICY_CATEGORY_OTHER\x10\r\x12\xa2\x01\n" +
+	"\x14POLICY_CATEGORY_SPAM\x10\x0e\x1a\x87\x01\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x00\x12\xa8\x01\n" +
+	"\x1aPOLICY_CATEGORY_HARASSMENT\x10\x0f\x1a\x87\x01\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x00\x12\xba\x01\n" +
+	"\x14POLICY_CATEGORY_HATE\x10\x10\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x00\x12\xc4\x01\n" +
+	"\x1ePOLICY_CATEGORY_SEXUAL_CONTENT\x10\x11\x1a\x9f\x01\x92\xb5\x18\x14CONTENT_KIND_PRODUCT\x92\xb5\x18\x11CONTENT_KIND_POST\x92\xb5\x18\x14CONTENT_KIND_COMMENT\x92\xb5\x18\x18CONTENT_KIND_FORUM_ENTRY\x92\xb5\x18\x19CONTENT_KIND_CHAT_MESSAGE\x92\xb5\x18\x19CONTENT_KIND_REVIEW_REPLY\x98\xb5\x18\x00B\x85\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x13PolicyCategoryProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (
@@ -190,6 +190,7 @@ func file_hawkr_common_v1alpha1_policy_category_proto_init() {
 	if File_hawkr_common_v1alpha1_policy_category_proto != nil {
 		return
 	}
+	file_hawkr_common_v1alpha1_policy_category_applicability_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

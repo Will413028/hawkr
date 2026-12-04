@@ -159,11 +159,13 @@ export default function DecideModerationCaseDialog({
 						}
 					>
 						<option value={PolicyCategory.UNSPECIFIED}>請選擇</option>
-						{categoriesFor(form.action).map((option) => (
-							<option key={option} value={option}>
-								{policyCategoryText(option)}
-							</option>
-						))}
+						{categoriesFor(form.action, kase.target?.kind ?? 0).map(
+							(option) => (
+								<option key={option} value={option}>
+									{policyCategoryText(option)}
+								</option>
+							),
+						)}
 					</select>
 					{takedown && (
 						<>

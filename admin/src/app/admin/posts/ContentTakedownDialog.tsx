@@ -4,7 +4,10 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import type { AdminPost } from "@hawkr/api/gen/hawkr/admin/social/v1alpha1/social_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	ContentKind,
+	ViolationSeverity,
+} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
@@ -19,7 +22,7 @@ import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation
 import { Button, Dialog } from "@/components/UI";
 import { actionErrorText } from "@/lib/connect-action";
 import {
-	CONTENT_TAKEDOWN_CATEGORIES,
+	categoriesForContentKinds,
 	policyCategoryText,
 } from "@/lib/policy-category";
 import {
@@ -59,6 +62,7 @@ export default function ContentTakedownDialog({
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const edited = () => setError(null);
+	const categories = categoriesForContentKinds([ContentKind.POST]);
 
 	const submit = async () => {
 		if (submitting) return;
@@ -123,7 +127,7 @@ export default function ContentTakedownDialog({
 				}}
 			>
 				<option value={PolicyCategory.UNSPECIFIED}>請選擇</option>
-				{CONTENT_TAKEDOWN_CATEGORIES.map((option) => (
+				{categories.map((option) => (
 					<option key={option} value={option}>
 						{policyCategoryText(option)}
 					</option>

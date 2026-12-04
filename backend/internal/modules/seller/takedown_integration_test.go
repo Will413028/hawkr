@@ -47,9 +47,13 @@ func (f *fixture) takedownFrom(storeID int64, contents []ContentRef) CreateMeasu
 }
 
 func (f *fixture) takedownWith(storeID int64, contents []TakedownContent) CreateMeasureInput {
+	return f.takedownWithCategory(storeID, contents, policy.Spam)
+}
+
+func (f *fixture) takedownWithCategory(storeID int64, contents []TakedownContent, category policy.Category) CreateMeasureInput {
 	return CreateMeasureInput{
 		AdminID: 7, StoreID: storeID, Kind: MeasureContentTakedown, StatementToSeller: "貼文含垃圾訊息", Note: "內部紀錄",
-		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}},
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: category, Severity: SeverityLow}},
 		Takedown:  &ContentTakedown{Contents: contents},
 	}
 }
@@ -60,10 +64,36 @@ func (f *fixture) takedown(t *testing.T, storeID int64, contents []ContentRef) M
 }
 
 func (f *fixture) takedownTargets(t *testing.T, storeID int64, contents []TakedownContent) Measure {
+	return f.takedownTargetsWithCategory(t, storeID, contents, policy.Spam)
+}
+
+func (f *fixture) takedownTargetsWithCategory(t *testing.T, storeID int64, contents []TakedownContent, category policy.Category) Measure {
 	t.Helper()
-	r, err := f.module.CreateMeasure(context.Background(), f.takedownWith(storeID, contents))
+	r, err := f.module.CreateMeasure(context.Background(), f.takedownWithCategory(storeID, contents, category))
 	must(t, err)
 	return r.Measure
+}
+
+func TestTakedownFindingMustApplyToEveryContentKind(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.open(t)
+	product := ContentRef{Kind: ContentProduct, ID: uuid.NewV7()}
+	post := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	for name, test := range map[string]struct {
+		category policy.Category
+		contents []ContentRef
+	}{
+		"product rejects HARASSMENT":     {policy.Harassment, []ContentRef{product}},
+		"mixed kinds reject FOOD_SAFETY": {policy.FoodSafety, []ContentRef{product, post}},
+	} {
+		in := f.takedownFrom(s.StoreID, test.contents)
+		in.Violation.Finding.Category = test.category
+		_, err := f.module.CreateMeasure(context.Background(), in)
+		if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"Violation.Finding.Category"}) {
+			t.Errorf("%s：要在認定類別欄位回 invalid_argument：%v", name, err)
+		}
+	}
 }
 
 func sortedContents(refs []ContentRef) []ContentRef {

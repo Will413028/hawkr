@@ -75,7 +75,7 @@ export function validateDecide(
 	if (form.decision !== CaseDecision.VIOLATION) return "請選擇決定。";
 	const kind = kase.target?.kind ?? 0;
 	if (!actionsFor(kind).includes(form.action)) return "請選擇處置。";
-	if (!categoriesFor(form.action).includes(form.category)) {
+	if (!categoriesFor(form.action, kind).includes(form.category)) {
 		return "請選擇類別。";
 	}
 	const reason = trimGoSpace(form.reason);

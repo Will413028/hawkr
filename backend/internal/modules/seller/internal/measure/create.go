@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -123,8 +124,15 @@ func validateCreate(in *model.CreateMeasureInput) error {
 	}
 	switch {
 	case in.Violation != nil:
-		if err := validateViolationBasis(violationField, in.Violation); err != nil {
+		categories := policy.StoreAssessable()
+		if in.Kind == model.MeasureContentTakedown {
+			categories = policy.Assessable()
+		}
+		if err := validateViolationBasis(violationField, in.Violation, categories); err != nil {
 			return err
+		}
+		if in.Kind == model.MeasureContentTakedown && in.Violation.Finding != nil && !findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents) {
+			return apperr.InvalidInputOn([]string{violationField + ".Finding.Category"}, "%s", text.MeasureFindingCategoryNotApplicable().Text)
 		}
 		if in.ReviewBy != nil {
 			return apperr.InvalidInputOn([]string{"ReviewBy"}, "依據認定的措施沒有複審期限")
@@ -177,12 +185,12 @@ func validateTermination(in *model.CreateMeasureInput) error {
 		return apperr.InvalidInputOn([]string{terminationField + ".SourceMeasureID"}, "只有關聯帳號的終止要指定來源措施，而且一定要")
 	}
 	if t.Violation != nil {
-		return validateViolationBasis(terminationField+".Violation", t.Violation)
+		return validateViolationBasis(terminationField+".Violation", t.Violation, policy.StoreAssessable())
 	}
 	return nil
 }
 
-func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
+func validateViolationBasis(prefix string, b *model.ViolationBasis, categories []policy.Category) error {
 	if b.Finding == nil && len(b.CitedFindingIDs) == 0 {
 		return apperr.InvalidInputOn([]string{prefix}, "依據至少要有一筆認定")
 	}
@@ -209,7 +217,7 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
 		seen[id] = true
 	}
 	if f := b.Finding; f != nil {
-		if err := model.OneOf(f.Category, policy.Assessable(), prefix+".Finding.Category", "違規類別不合法"); err != nil {
+		if err := model.OneOf(f.Category, categories, prefix+".Finding.Category", "違規類別不合法"); err != nil {
 			return err
 		}
 		if err := model.OneOf(f.Severity, model.SeverityValues(), prefix+".Finding.Severity", "嚴重度不合法"); err != nil {
@@ -217,6 +225,18 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
 		}
 	}
 	return nil
+}
+
+func findingAppliesToContents(category policy.Category, contents []model.TakedownContent) bool {
+	if len(contents) == 0 {
+		return false
+	}
+	for _, content := range contents {
+		if !category.AppliesTo(contentkind.Kind(content.Kind)) {
+			return false
+		}
+	}
+	return true
 }
 
 func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {

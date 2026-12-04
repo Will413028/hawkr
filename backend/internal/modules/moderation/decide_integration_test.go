@@ -173,6 +173,24 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 	}
 }
 
+func TestTakedownCategoryMustApplyToTheTargetContentKind(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	c := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
+	_, err := f.decide(t, c, ActionTakedown, policy.FoodSafety)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "Category" {
+		t.Fatalf("POST 的下架類別要指向 Category 並回 InvalidInput：%v", err)
+	}
+	if got := mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID)); got.Case.ClosedAt != nil {
+		t.Fatal("類別不適用時案件不能結案")
+	}
+	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 0 {
+		t.Fatalf("類別不適用時不能建立下架措施：%d", n)
+	}
+}
+
 // 有店的帳號不能停權：案件仍是進行中，帳號沒有被停權。
 func TestBanRefusesAnAccountThatOwnsAStore(t *testing.T) {
 	t.Parallel()

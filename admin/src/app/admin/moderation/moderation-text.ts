@@ -9,6 +9,7 @@ import {
 	type ReportOutcome,
 	ReportTargetKind,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	adminModerationCaseReportOutcomeUnset,
 	moderationReportOutcome,
@@ -16,7 +17,7 @@ import {
 } from "@hawkr/ui-text/keys";
 import {
 	COMMUNITY_ASSESSABLE_CATEGORIES,
-	CONTENT_TAKEDOWN_CATEGORIES,
+	categoriesForContentKinds,
 } from "@/lib/policy-category";
 import { staffTextOrUnknown, unknownText } from "@/lib/ui-text";
 
@@ -123,11 +124,25 @@ export function actionsFor(kind: ReportTargetKind): readonly CaseAction[] {
 	}
 }
 
-/** 這種處置接受的認定類別（與伺服器的 `Action.CategoryAllowed` 一致）。 */
-export function categoriesFor(action: CaseAction): readonly PolicyCategory[] {
-	return action === CaseAction.TAKEDOWN
-		? CONTENT_TAKEDOWN_CATEGORIES
-		: COMMUNITY_ASSESSABLE_CATEGORIES;
+const CONTENT_KIND_BY_TARGET_KIND: Partial<
+	Record<ReportTargetKind, ContentKind>
+> = {
+	[ReportTargetKind.POST]: ContentKind.POST,
+	[ReportTargetKind.COMMENT]: ContentKind.COMMENT,
+	[ReportTargetKind.FORUM_ENTRY]: ContentKind.FORUM_ENTRY,
+	[ReportTargetKind.CHAT_MESSAGE]: ContentKind.CHAT_MESSAGE,
+	[ReportTargetKind.REVIEW_REPLY]: ContentKind.REVIEW_REPLY,
+};
+
+export function categoriesFor(
+	action: CaseAction,
+	targetKind: ReportTargetKind,
+): readonly PolicyCategory[] {
+	if (action !== CaseAction.TAKEDOWN) return COMMUNITY_ASSESSABLE_CATEGORIES;
+	const contentKind = CONTENT_KIND_BY_TARGET_KIND[targetKind];
+	return contentKind === undefined
+		? []
+		: categoriesForContentKinds([contentKind]);
 }
 
 /** 檢舉人：買家或店家（`CaseReport.reporter` 恰好設一個）；兩者都沒有（不認得的值）顯示「未知」。 */

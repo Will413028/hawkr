@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -121,12 +122,12 @@ func (a Action) AllowedOn(k TargetKind) bool {
 	return false
 }
 
-// CategoryAllowed 說明這個處置種類接受的認定類別：店家分支（下架）用 seller 的 Assessable，買家分支用社群內容可用的類別。
-func (a Action) CategoryAllowed(c policy.Category) bool {
-	if a == ActionTakedown {
-		return c.Assessable()
-	}
-	return c.CommunityAssessable()
+func (a Action) BuyerContentCategoryAllowed(c policy.Category) bool {
+	return a != ActionTakedown && c.CommunityAssessable()
+}
+
+func (a Action) TakedownCategoryAllowed(c policy.Category, kind contentkind.Kind) bool {
+	return a == ActionTakedown && c.AppliesTo(kind)
 }
 
 // Outcome 是一筆檢舉的結果，由所屬案件的決定推導。

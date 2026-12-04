@@ -18,8 +18,8 @@ import {
 	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
-	ASSESSABLE_CATEGORIES,
 	policyCategoryText,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
 import {
 	bodyText,
@@ -122,7 +122,7 @@ const FRAUD = PolicyCategory.FRAUD;
  * `except` 是移動時不含的目前類別。
  */
 function serverTargets(except?: PolicyCategory) {
-	return ASSESSABLE_CATEGORIES.filter((c) => c !== except).map((c) =>
+	return STORE_ASSESSABLE_CATEGORIES.filter((c) => c !== except).map((c) =>
 		c === FOOD
 			? target(c, {
 					caseId: "c-food",
@@ -168,7 +168,7 @@ test("分案：不讀案件清單；一開啟就能送出，類別選項只列�
 	assert.equal(buttonByText("確認分案")?.disabled, false);
 	assert.deepEqual(
 		optionTexts("triage-report-category").slice(1),
-		ASSESSABLE_CATEGORIES.map((c) => policyCategoryText(c)),
+		STORE_ASSESSABLE_CATEGORIES.map((c) => policyCategoryText(c)),
 	);
 });
 

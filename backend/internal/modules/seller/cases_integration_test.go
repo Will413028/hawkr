@@ -782,7 +782,7 @@ func TestReportDetailListsTheTriageTargetsOfTheStore(t *testing.T) {
 	f.newCase(t, other.StoreID, policy.Privacy, SeverityLow, 1)
 	awaiting := f.reportBy(t, s.StoreID, policy.Counterfeit)
 
-	categories := policy.Assessable()
+	categories := policy.StoreAssessable()
 	targets := f.reportOf(t, awaiting.ID).Targets
 	if len(targets) != len(categories) {
 		t.Fatalf("待分案的通報：%d 個去處，預期 %d", len(targets), len(categories))
@@ -819,6 +819,31 @@ func TestReportDetailListsTheTriageTargetsOfTheStore(t *testing.T) {
 	})
 	if err != nil || joined.CaseID == nil || *joined.CaseID != c.ID {
 		t.Fatalf("joined=%+v err=%v", joined.Report, err)
+	}
+}
+
+func TestTriageRejectsCommunityOnlyCategory(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.open(t)
+	r := f.reportBy(t, s.StoreID, policy.Fraud)
+	before := f.reportOf(t, r.ID)
+	_, err := f.triage(t, r.ID, policy.Harassment, severityPtr(SeverityLow))
+	if got := invalidFields(t, err); !slices.Equal(got, []string{"AssessedCategory"}) {
+		t.Fatalf("店家分案不得使用 HARASSMENT：欄位 %v，預期 AssessedCategory", got)
+	}
+	if f.count(t, "SELECT count(*) FROM seller.cases") != 0 || f.reportOf(t, r.ID).Version != before.Version {
+		t.Fatal("拒絕 HARASSMENT 分案後不能建立案件或更新通報")
+	}
+}
+
+func TestAdminCasesFilterRejectsCommunityOnlyCategory(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	category := policy.Harassment
+	_, err := f.module.AdminCases(context.Background(), CaseListInput{Category: &category})
+	if got := invalidFields(t, err); !slices.Equal(got, []string{"Category"}) {
+		t.Fatalf("店家案件篩選不得使用 HARASSMENT：欄位 %v，預期 Category", got)
 	}
 }
 

@@ -440,6 +440,11 @@ func ListStateInvalid() uitext.Message {
 	return uitext.Message{Text: "狀態不合法。", Locale: uitext.ZhTW}
 }
 
+// MeasureFindingCategoryNotApplicable 是後台員工受眾的模組句子 measure.finding_category_not_applicable（只有 zh-TW）。
+func MeasureFindingCategoryNotApplicable() uitext.Message {
+	return uitext.Message{Text: "這個認定類別不適用於所選內容。", Locale: uitext.ZhTW}
+}
+
 // MeasureRetryExhausted 是模組句子 measure.retry_exhausted；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MeasureRetryExhausted(l uitext.Locale) uitext.Message {
 	switch l {
