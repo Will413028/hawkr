@@ -598,7 +598,7 @@ func (q *Queries) InsertAuthorityOrderPrepurgedStores(ctx context.Context, order
 
 const insertAuthorityOrderTarget = `-- name: InsertAuthorityOrderTarget :exec
 INSERT INTO seller.authority_order_targets (order_id, position, account_id, store_id, product_ids)
-VALUES ($1, $2, $3, $4, $5::text[])
+VALUES ($1, $2, $3, $4, $5::uuid[])
 `
 
 type InsertAuthorityOrderTargetParams struct {
@@ -606,7 +606,7 @@ type InsertAuthorityOrderTargetParams struct {
 	Position   int16
 	AccountID  int64
 	StoreID    *int64
-	ProductIds []string
+	ProductIds []uuid.UUID
 }
 
 func (q *Queries) InsertAuthorityOrderTarget(ctx context.Context, arg InsertAuthorityOrderTargetParams) error {

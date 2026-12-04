@@ -98,9 +98,10 @@
 ## 10. 商品措施證據（B4-5c）
 
 - `MeasureCreated` 與 `MeasureRevoked` 由 catalog 在原 seller transaction 內同步訂閱。建立時只處理 `PRODUCT` 對象，鎖商品列並確認商品所屬店家等於措施店家；不符時整筆措施交易回滾。每個措施、商品只保存一份快照，內容包括商品文字、分類、價格、圖片引用、描述、選項、SKU 與 hashtag。
-- `capture_id` 是直接措施的 measure ID；報告建立的快照用案件 ID。快照內容不可變，依 `(capture_id, content_kind, content_id, content_sha256)` 去重。直接措施在 seller transaction 中建立快照與 `MEASURE` hold；以案件快照建立措施時沿用該 ID，另加 `MEASURE` hold。
+- `AuthorityOrderTargetsRecorded`、`AuthorityOrderHoldExtended` 與 `AuthorityOrderRevoked` 由 catalog 在 seller transaction 內同步訂閱。來函指名的商品各以 order ID 為 `capture_id` 凍結快照，SECURE 圖片副本以事件帶入的目標帳號作 `CopyToSecure` uploader，並設 `AUTHORITY_ORDER` hold 到來函 `hold_until`；商品不存在或不屬於目標帳號／指定店家時，登記 transaction 回滾。期限延長更新該 holder，撤銷釋放該 holder。`StoreRetired` 不解除主管機關來函保全；B4-6 會清理退場商品與其 live 圖片，evidence snapshots 與 SECURE 複本仍由 preservation holder 管理。
+- `capture_id` 是直接措施的 measure ID、主管機關來函的 order ID；報告建立的快照用案件 ID。快照內容不可變，依 `(capture_id, content_kind, content_id, content_sha256)` 去重。直接措施在 seller transaction 中建立快照與 `MEASURE` hold；以案件快照建立措施時沿用該 ID，另加 `MEASURE` hold；來函 snapshot 使用 `AUTHORITY_ORDER` hold。
 - 圖片先複製到 SECURE，由 evidence snapshot 擁有複本。案件結案、措施撤銷或店家退場只更新 preservation holder 的期限。Cleanup 以 `FOR UPDATE SKIP LOCKED` 立即刪除沒有 active preservation hold 的快照，並在同一 transaction 對 SECURE 副本呼叫 `MarkDeleted`；不設 grace。
-- `GetEvidenceSnapshot` 依 snapshot ID 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。`AUTHORITY_ORDER` 來源供 B4-5e 使用；本步只建立 `MEASURE` 快照。
+- `GetEvidenceSnapshot` 依 snapshot ID 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。快照來源包括 `MEASURE`、`AUTHORITY_ORDER` 與案件證據，各自由 preservation holder 控制保存期限。
 - 建立快照時，`CopyToSecure` 回 NotFound 代表引用的證據圖片無法使用，回傳帶商品 ID 的 `EvidenceImageUnavailableError`；seller handler 把錯誤映射到對應的 `Takedown.Contents[i]`，使用 catalog `internal/text` 的句子。這與商品不存在或不屬於措施店家的 `TakedownContentError` 分開處理。
 - admin 轉換證據描述時，缺少圖片資料的圖片區塊或未知區塊種類都回內部錯誤，不輸出未設定 oneof 的 `EvidenceBlock`。
 

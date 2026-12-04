@@ -14,8 +14,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-func newCatalog(d *db.DB, bus *events.Bus, med catalog.Media, buyers *buyer.Module, hasActiveMeasure func(context.Context, uuid.UUID) (bool, error)) *catalog.Module {
-	return catalog.New(catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: med, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: hasActiveMeasure})
+func newCatalog(d *db.DB, bus *events.Bus, med catalog.Media, buyers *buyer.Module, hasActiveMeasure func(context.Context, uuid.UUID) (bool, error), storeAccount ...func(context.Context, int64) (int64, error)) *catalog.Module {
+	deps := catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: med, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: hasActiveMeasure}
+	if len(storeAccount) > 0 {
+		deps.StoreAccount = storeAccount[0]
+	}
+	return catalog.New(deps)
 }
 
 type sellerMeasureLookup struct{ module *seller.Module }
@@ -28,6 +32,21 @@ func (l *sellerMeasureLookup) hasActive(ctx context.Context, productID uuid.UUID
 	}
 	measureID, err := l.module.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: productID})
 	return measureID != nil, err
+}
+
+type sellerStoreAccountLookup struct{ module *seller.Module }
+
+func (l *sellerStoreAccountLookup) bind(module *seller.Module) { l.module = module }
+
+func (l *sellerStoreAccountLookup) accountID(ctx context.Context, storeID int64) (int64, error) {
+	if l.module == nil {
+		return 0, errors.New("catalog: seller store account lookup is not bound")
+	}
+	store, err := l.module.Store(ctx, storeID)
+	if err != nil {
+		return 0, err
+	}
+	return store.AccountID, nil
 }
 
 type restockBuyers interface {
@@ -80,5 +99,17 @@ func subscribeCatalogFavorites(bus *events.Bus, module *catalog.Module) {
 func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {
 	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureCreated) error {
 		return module.OnMeasureCreated(ctx, event)
+	})
+}
+
+func subscribeCatalogAuthorityOrders(bus *events.Bus, module *catalog.Module) {
+	events.SubscribeNamed(bus, seller.AuthorityOrderCatalogSubscriber, func(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
+		return module.OnAuthorityOrderTargetsRecorded(ctx, event)
+	})
+	events.SubscribeNamed(bus, seller.AuthorityOrderCatalogSubscriber, func(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
+		return module.OnAuthorityOrderHoldExtended(ctx, event)
+	})
+	events.SubscribeNamed(bus, seller.AuthorityOrderCatalogSubscriber, func(ctx context.Context, event seller.AuthorityOrderRevoked) error {
+		return module.OnAuthorityOrderRevoked(ctx, event)
 	})
 }

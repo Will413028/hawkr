@@ -390,7 +390,7 @@ CREATE TABLE seller.authority_order_targets (
     position                    SMALLINT NOT NULL,
     account_id                  BIGINT NOT NULL,
     store_id                    BIGINT,
-    product_ids                 TEXT[] NOT NULL DEFAULT '{}',
+    product_ids                 UUID[] NOT NULL DEFAULT '{}',
     notice                      TEXT,
     notified_at                 TIMESTAMPTZ,
     notice_note                 TEXT,

@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -18,8 +19,10 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -190,6 +193,36 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	}
 	if _, err := h.CreateAuthorityOrder(context.Background(), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{})); err == nil || m.calls != calls {
 		t.Fatal("不是管理員不得呼叫模組")
+	}
+}
+
+func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
+	bad := uuid.NewV7()
+	for name, cause := range map[string]error{
+		"unknown product":   &catalog.TakedownContentError{Kind: contentkind.Product, ID: bad},
+		"unavailable image": &catalog.EvidenceImageUnavailableError{ContentID: bad},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := &authorityModule{err: &model.AuthorityOrderTargetEventError{TargetPosition: 1, Err: fmt.Errorf("synchronous subscriber: %w", cause)}}
+			h := NewTestGovernance(t, m)
+			req := &adminpb.CreateAuthorityOrderRequest{
+				Targets: []*adminpb.AuthorityOrderTarget{
+					{AccountId: "5", ProductIds: []string{bad.String()}},
+					{AccountId: "6", ProductIds: []string{bad.String()}},
+				},
+			}
+			var logs strings.Builder
+			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+				return h.CreateAuthorityOrder(ctx, connect.NewRequest(req))
+			})
+			_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateAuthorityOrderProcedure, msg: req})
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("code=%s, err=%v, want invalid_argument", connect.CodeOf(err), err)
+			}
+			if fields := reportErrFields(t, err); !slices.Equal(fields, []string{"targets[1].product_ids"}) {
+				t.Fatalf("fields=%v, want targets[1].product_ids", fields)
+			}
+		})
 	}
 }
 

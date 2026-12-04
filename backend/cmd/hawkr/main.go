@@ -204,13 +204,16 @@ func runServe(ctx context.Context) error {
 	})
 	subscribeBuyerLifecycle(bus, buyerModule)
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive)
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
 	subscribeCatalogFavorites(bus, catalogModule)
 	subscribeCatalogMeasures(bus, catalogModule)
+	subscribeCatalogAuthorityOrders(bus, catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
 	measureLookup.bind(sellerModule)
+	storeLookup.bind(sellerModule)
 	owners.bind(sellerModule)
 	subscribeSellerPayout(bus, sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
@@ -410,13 +413,16 @@ func runWorker(ctx context.Context) error {
 	})
 	subscribeBuyerLifecycle(bus, buyerModule)
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive)
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
 	subscribeCatalogFavorites(bus, catalogModule)
 	subscribeCatalogMeasures(bus, catalogModule)
+	subscribeCatalogAuthorityOrders(bus, catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
 	measureLookup.bind(sellerModule)
+	storeLookup.bind(sellerModule)
 	owners.bind(sellerModule)
 	subscribeSellerPayout(bus, sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {

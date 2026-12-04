@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"time"
 	"uuid"
 
@@ -354,6 +355,36 @@ type AuthorityTargetInput struct {
 	AccountID  int64
 	StoreID    *int64
 	ProductIDs []string
+}
+
+type AuthorityOrderTargetsRecorded struct {
+	OrderID    uuid.UUID
+	AccountID  int64
+	StoreID    *int64
+	ProductIDs []uuid.UUID
+	HoldUntil  time.Time
+}
+
+type AuthorityOrderTargetEventError struct {
+	TargetPosition int
+	Err            error
+}
+
+func (e *AuthorityOrderTargetEventError) Error() string {
+	return fmt.Sprintf("seller: authority order target %d event failed: %v", e.TargetPosition, e.Err)
+}
+
+func (e *AuthorityOrderTargetEventError) Unwrap() error { return e.Err }
+
+const AuthorityOrderCatalogSubscriber = "catalog.authority_order"
+
+type AuthorityOrderHoldExtended struct {
+	OrderID   uuid.UUID
+	HoldUntil time.Time
+}
+
+type AuthorityOrderRevoked struct {
+	OrderID uuid.UUID
 }
 
 // CreateAuthorityOrderInput 是登記來函的輸入。DueAt 為 nil 是收文後 DefaultAuthorityDue(Kind)，指定時必須在收文後 AuthorityDueMin 到 AuthorityDueMax 之間。

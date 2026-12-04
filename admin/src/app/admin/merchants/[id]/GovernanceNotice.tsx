@@ -10,8 +10,6 @@ import { errorMessage } from "@/lib/error-text";
 import { ApiClientError } from "@/services/api-error";
 
 /**
- * 商家詳情頁的治理操作結果（停權／解除／退回／核准／強制下架／刪除帳號共用一份）。
- *
  * 外觀完全沿用 `DelegatedOperations.css` 既有的兩個 class，不另立第三套視覺：
  * 成功走 `.adm-authorization-notice`、失敗走 `.adm-operation-error`。
  */
