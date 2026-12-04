@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -253,6 +254,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	f := &fixture{

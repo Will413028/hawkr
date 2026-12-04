@@ -182,8 +182,6 @@ type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
 	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.Time) error
-	ReleaseHold(context.Context, string, uuid.UUID) error
 }
 
 // Image 是一張圖片的引用。輸入時給 Token（新上傳的 staged token）或 AssetID（商品現有的圖）其中一個；讀取時 AssetID 與 ObjectKey 有值。

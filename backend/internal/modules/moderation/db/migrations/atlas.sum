@@ -1,4 +1,4 @@
-h1:IN6/63S/iXHO5Sz3Mzj2/F2BJW+g2NPc3+WZPPIzQww=
+h1:U0qy93iJq5uWN96yU68D39jBhFieyuEQ/w5VwQLpie0=
 20261115033604_moderation_schema.sql h1:NxGRyo9IgDQaNLpubEz/34IoSmpbB3w3PKzcztDg6o0=
 20261115120000_moderation_objects.sql h1:S02vCC2+9dnhtEYNyS2OJhdtjApRobVS6PtOvrcJis8=
 20261116035903_report_requests.sql h1:RjW4lys7kdf94RSmVZmSwoW9opylzu7Tx0oin0NgXys=
@@ -8,3 +8,4 @@ h1:IN6/63S/iXHO5Sz3Mzj2/F2BJW+g2NPc3+WZPPIzQww=
 20261121104754_report_store_reporters_and_takedown_kinds.sql h1://4lHTYGL78v4PH9T7BLt6KpSh2kqQfnP1xoLm9YS7o=
 20261121145839_reports_store_reporter_index.sql h1:bQvftgE+9QmqcUaijacf6BrTT6KgmNsUu9MAejEIp9o=
 20261123044829_moderation_snapshot_owns_assets.sql h1:Q/ZGnRg9VFY9sap656YpMtMt6d1VDbq6JVfgDhS44G0=
+20261130192707_b4_5f2_moderation_owner_evidence.sql h1:/y6FZAAN/7O5ybc60T7+UdySnepCccekQFSK3h0M7TA=

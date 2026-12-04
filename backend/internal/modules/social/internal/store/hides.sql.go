@@ -36,91 +36,6 @@ func (q *Queries) AvailableLinkPosts(ctx context.Context, postIds []uuid.UUID) (
 	return items, nil
 }
 
-const getCommentSnapshot = `-- name: GetCommentSnapshot :one
-SELECT actor_kind, actor_id, body, post_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
-FROM social.comments
-WHERE id = $1
-`
-
-type GetCommentSnapshotRow struct {
-	ActorKind  string
-	ActorID    int64
-	Body       *string
-	PostID     uuid.UUID
-	AuthoredAt time.Time
-	ExistsNow  bool
-}
-
-func (q *Queries) GetCommentSnapshot(ctx context.Context, id uuid.UUID) (GetCommentSnapshotRow, error) {
-	row := q.db.QueryRow(ctx, getCommentSnapshot, id)
-	var i GetCommentSnapshotRow
-	err := row.Scan(
-		&i.ActorKind,
-		&i.ActorID,
-		&i.Body,
-		&i.PostID,
-		&i.AuthoredAt,
-		&i.ExistsNow,
-	)
-	return i, err
-}
-
-const getForumEntrySnapshot = `-- name: GetForumEntrySnapshot :one
-SELECT actor_kind, actor_id, body, thread_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
-FROM social.forum_entries
-WHERE id = $1
-`
-
-type GetForumEntrySnapshotRow struct {
-	ActorKind  string
-	ActorID    int64
-	Body       *string
-	ThreadID   uuid.UUID
-	AuthoredAt time.Time
-	ExistsNow  bool
-}
-
-func (q *Queries) GetForumEntrySnapshot(ctx context.Context, id uuid.UUID) (GetForumEntrySnapshotRow, error) {
-	row := q.db.QueryRow(ctx, getForumEntrySnapshot, id)
-	var i GetForumEntrySnapshotRow
-	err := row.Scan(
-		&i.ActorKind,
-		&i.ActorID,
-		&i.Body,
-		&i.ThreadID,
-		&i.AuthoredAt,
-		&i.ExistsNow,
-	)
-	return i, err
-}
-
-const getPostSnapshot = `-- name: GetPostSnapshot :one
-SELECT store_id, body, image_asset_id, COALESCE(published_at, created_at)::timestamptz AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
-FROM social.posts
-WHERE id = $1
-`
-
-type GetPostSnapshotRow struct {
-	StoreID      int64
-	Body         string
-	ImageAssetID *uuid.UUID
-	AuthoredAt   time.Time
-	ExistsNow    bool
-}
-
-func (q *Queries) GetPostSnapshot(ctx context.Context, id uuid.UUID) (GetPostSnapshotRow, error) {
-	row := q.db.QueryRow(ctx, getPostSnapshot, id)
-	var i GetPostSnapshotRow
-	err := row.Scan(
-		&i.StoreID,
-		&i.Body,
-		&i.ImageAssetID,
-		&i.AuthoredAt,
-		&i.ExistsNow,
-	)
-	return i, err
-}
-
 const hasActiveCommentHide = `-- name: HasActiveCommentHide :one
 SELECT EXISTS (SELECT 1 FROM social.hides WHERE comment_id = $1 AND restored_at IS NULL)
 `
@@ -396,6 +311,91 @@ func (q *Queries) ListSanctions(ctx context.Context, arg ListSanctionsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const readCommentForEvidence = `-- name: ReadCommentForEvidence :one
+SELECT actor_kind, actor_id, body, post_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.comments
+WHERE id = $1
+`
+
+type ReadCommentForEvidenceRow struct {
+	ActorKind  string
+	ActorID    int64
+	Body       *string
+	PostID     uuid.UUID
+	AuthoredAt time.Time
+	ExistsNow  bool
+}
+
+func (q *Queries) ReadCommentForEvidence(ctx context.Context, id uuid.UUID) (ReadCommentForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readCommentForEvidence, id)
+	var i ReadCommentForEvidenceRow
+	err := row.Scan(
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.PostID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
+const readForumEntryForEvidence = `-- name: ReadForumEntryForEvidence :one
+SELECT actor_kind, actor_id, body, thread_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.forum_entries
+WHERE id = $1
+`
+
+type ReadForumEntryForEvidenceRow struct {
+	ActorKind  string
+	ActorID    int64
+	Body       *string
+	ThreadID   uuid.UUID
+	AuthoredAt time.Time
+	ExistsNow  bool
+}
+
+func (q *Queries) ReadForumEntryForEvidence(ctx context.Context, id uuid.UUID) (ReadForumEntryForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readForumEntryForEvidence, id)
+	var i ReadForumEntryForEvidenceRow
+	err := row.Scan(
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.ThreadID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
+const readPostForEvidence = `-- name: ReadPostForEvidence :one
+SELECT store_id, body, image_asset_id, COALESCE(published_at, created_at)::timestamptz AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.posts
+WHERE id = $1
+`
+
+type ReadPostForEvidenceRow struct {
+	StoreID      int64
+	Body         string
+	ImageAssetID *uuid.UUID
+	AuthoredAt   time.Time
+	ExistsNow    bool
+}
+
+func (q *Queries) ReadPostForEvidence(ctx context.Context, id uuid.UUID) (ReadPostForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readPostForEvidence, id)
+	var i ReadPostForEvidenceRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.Body,
+		&i.ImageAssetID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
 }
 
 const restoreCommentHide = `-- name: RestoreCommentHide :one

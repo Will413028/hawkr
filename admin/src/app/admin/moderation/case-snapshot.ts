@@ -1,8 +1,8 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type {
-	CaseSnapshot,
 	ChatContextMessage,
 	ChatSnapshot,
+	ReportedContentSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { chatPreviewErased, chatPreviewHidden } from "@hawkr/ui-text/keys";
 import { formatStaff } from "@hawkr/ui-text/zh-TW";
@@ -111,7 +111,7 @@ function chatTimeline(chat: ChatSnapshot): ContextLine[] {
 
 /** 被檢舉內容快照的顯示列；依 oneof 種類各一份，不認得的種類回 undefined（呼叫端顯示未知）。 */
 export function snapshotView(
-	snapshot: CaseSnapshot | undefined,
+	snapshot: ReportedContentSnapshot | undefined,
 ): SnapshotView | undefined {
 	const content = snapshot?.content;
 	switch (content?.case) {

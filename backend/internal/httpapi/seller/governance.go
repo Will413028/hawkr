@@ -66,25 +66,23 @@ type GovernanceModule interface {
 
 // Governance 是 SellerGovernanceAdminService 的 handler。授權（管理員、每支方法的權限）由 adminauth 的 interceptor 檢查。
 type Governance struct {
-	m         GovernanceModule
-	images    rpc.Images
-	snapshots ContentSnapshots
-	links     ContentSource
+	m      GovernanceModule
+	images rpc.Images
+	owners ContentOwners
+	links  ContentSource
 }
 
-// ContentSnapshots 回報一則內容此刻的歸屬與內容快照，給後台在建立內容下架前一次讀取、同時核對歸屬與取得處分依據的內容版本（social.Module 實作）。
-type ContentSnapshots interface {
-	ContentSnapshot(ctx context.Context, t social.Target) (social.ContentSnapshot, error)
+type ContentOwners interface {
+	ContentOwner(ctx context.Context, t social.Target) (social.ContentOwner, error)
 }
 
 var _ sellerv1alpha1connect.SellerGovernanceAdminServiceHandler = (*Governance)(nil)
 
 // GovernanceDeps 是 NewGovernance 的相依，全部必填。
 type GovernanceDeps struct {
-	Module GovernanceModule
-	Images rpc.Images
-	// ContentSnapshots 在後台建立內容下架前核對內容歸屬並取得內容快照。
-	ContentSnapshots ContentSnapshots
+	Module        GovernanceModule
+	Images        rpc.Images
+	ContentOwners ContentOwners
 	// Links 回報措施內容快照的連結目標還在不在（讀措施時用）。
 	Links ContentSource
 }
@@ -94,13 +92,13 @@ func NewGovernance(d GovernanceDeps) (*Governance, error) {
 	if d.Module == nil {
 		return nil, errors.New("seller governance：需要 Module")
 	}
-	if d.ContentSnapshots == nil {
-		return nil, errors.New("seller governance：需要 ContentSnapshots")
+	if d.ContentOwners == nil {
+		return nil, errors.New("seller governance：需要 ContentOwners")
 	}
 	if d.Links == nil {
 		return nil, errors.New("seller governance：需要 Links")
 	}
-	return &Governance{m: d.Module, images: d.Images, snapshots: d.ContentSnapshots, links: d.Links}, nil
+	return &Governance{m: d.Module, images: d.Images, owners: d.ContentOwners, links: d.Links}, nil
 }
 
 var (

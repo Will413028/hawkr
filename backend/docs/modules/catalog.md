@@ -21,7 +21,7 @@
 | `product_hashtags` | 商品的 hashtag 值集合 |
 | `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
 | `restock_queue`、`restock_purge_queue` | 補貨通知與清訂閱的佇列（D26）：`sku_id` 主鍵，`due_at`、`requested_at`、`claimed_until`（租約）、`attempts`、`last_error`、`failed_at` |
-| `evidence_snapshots` | 措施來源、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(source, source_id, product_id)`，建立後不可改內容，撤銷後只設定 `retain_until` |
+| `evidence_snapshots` | `capture_id`、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(capture_id, content_kind, content_id, content_sha256)`，建立後不可改內容 |
 
 ## 3. 庫存
 
@@ -98,13 +98,14 @@
 ## 10. 商品措施證據（B4-5c）
 
 - `MeasureCreated` 與 `MeasureRevoked` 由 catalog 在原 seller transaction 內同步訂閱。建立時只處理 `PRODUCT` 對象，鎖商品列並確認商品所屬店家等於措施店家；不符時整筆措施交易回滾。每個措施、商品只保存一份快照，內容包括商品文字、分類、價格、圖片引用、描述、選項、SKU 與 hashtag。
-- 快照鍵為 `(source, source_id, product_id)`。建立後快照內容不可變；撤銷只寫 `retain_until = revoked_at + 184 days`。圖片先複製到 SECURE，再只對副本登記保全；清理 job 在期限後釋放保全、刪除副本並刪除快照列。
-- `GetEvidenceSnapshot` 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。`AUTHORITY_ORDER` 來源供 B4-5e 使用；本步只建立 `MEASURE` 快照。
+- `capture_id` 是直接措施的 measure ID；報告建立的快照用案件 ID。快照內容不可變，依 `(capture_id, content_kind, content_id, content_sha256)` 去重。直接措施在 seller transaction 中建立快照與 `MEASURE` hold；以案件快照建立措施時沿用該 ID，另加 `MEASURE` hold。
+- 圖片先複製到 SECURE，由 evidence snapshot 擁有複本。案件結案、措施撤銷或店家退場只更新 preservation holder 的期限。Cleanup 以 `FOR UPDATE SKIP LOCKED` 立即刪除沒有 active preservation hold 的快照，並在同一 transaction 對 SECURE 副本呼叫 `MarkDeleted`；不設 grace。
+- `GetEvidenceSnapshot` 依 snapshot ID 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。`AUTHORITY_ORDER` 來源供 B4-5e 使用；本步只建立 `MEASURE` 快照。
 - 建立快照時，`CopyToSecure` 回 NotFound 代表引用的證據圖片無法使用，回傳帶商品 ID 的 `EvidenceImageUnavailableError`；seller handler 把錯誤映射到對應的 `Takedown.Contents[i]`，使用 catalog `internal/text` 的句子。這與商品不存在或不屬於措施店家的 `TakedownContentError` 分開處理。
 - admin 轉換證據描述時，缺少圖片資料的圖片區塊或未知區塊種類都回內部錯誤，不輸出未設定 oneof 的 `EvidenceBlock`。
 
 ## 11. 內部結構
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/evidence` 是措施快照、媒體副本保全與清理 worker；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/evidence` 是措施快照與清理；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `cmd/hawkr` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。

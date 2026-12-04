@@ -10,7 +10,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -131,114 +130,7 @@ func TestTakedownNoteCountsEveryReportButCitesTheEarliestTwenty(t *testing.T) {
 	}
 }
 
-// B1-D20 證據保全：快照裡的圖片是 moderation 自己確認的複本；擁有者清除貼文（MarkDeleted 來源圖片）之後複本仍是 ACTIVE，快照刪除之後複本也不被 moderation 刪除。
-func TestASnapshotKeepsItsOwnConfirmedCopyOfTheImage(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := f.world(t)
-	ctx := context.Background()
-	var source uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT image_asset_id FROM social.posts WHERE id = $1", w.post.ID).Scan(&source); err != nil {
-		t.Fatal(err)
-	}
-
-	reporter, _ := f.newBuyer(t)
-	r := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo)
-	snap := *r.Report.SnapshotID
-	var owned []uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_ids FROM moderation.case_snapshots WHERE id = $1", snap).Scan(&owned); err != nil {
-		t.Fatal(err)
-	}
-	if len(owned) != 1 || owned[0] == source {
-		t.Fatalf("快照要擁有一份不同於來源的複本：來源 %v，快照的圖片 %v", source, owned)
-	}
-	var content string
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT content::text FROM moderation.case_snapshots WHERE id = $1", snap).Scan(&content); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(content, owned[0].String()) || strings.Contains(content, source.String()) {
-		t.Fatalf("快照內容的圖片參照要換成複本 %v、不留來源 %v：%s", owned[0], source, content)
-	}
-	if st := f.assetState(t, owned[0]); st != "ACTIVE" {
-		t.Fatalf("複本在送出的 transaction 內確認，狀態 %s，預期 ACTIVE", st)
-	}
-
-	must(t, f.social.PurgeStoreContent(ctx, w.storeID))
-	if st := f.assetState(t, source); st == "ACTIVE" {
-		t.Fatal("擁有者清除貼文之後來源圖片要被標記刪除")
-	}
-	if st := f.assetState(t, owned[0]); st != "ACTIVE" {
-		t.Fatalf("擁有者刪圖之後快照的複本狀態 %s，預期仍是 ACTIVE", st)
-	}
-
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(retention.Period(retention.Appeal) + time.Hour)
-	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {
-		t.Fatalf("刪了 %d 份快照", n)
-	}
-	if st := f.assetState(t, owned[0]); st == "ACTIVE" {
-		t.Fatalf("快照過保留期被刪除之後複本要被標記刪除，狀態 %s", st)
-	}
-}
-
-// 被檢舉買家的頭像與其他證據圖片同一條保全路徑：快照擁有自己的複本，買家換頭像之後複本仍是 ACTIVE，快照過保留期才標記刪除。
-func TestASnapshotKeepsItsOwnCopyOfTheReportedBuyersAvatar(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	target, targetAccount := f.newBuyer(t)
-	p, err := f.buyer.Profile(ctx, targetAccount)
-	must(t, err)
-	token := f.stage(t)
-	_, err = f.buyer.UpdateProfile(ctx, buyer.UpdateProfileInput{BuyerID: target, ExpectedVersion: p.Version, AvatarStagedToken: &token})
-	must(t, err)
-	var source uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id = $1", target).Scan(&source); err != nil {
-		t.Fatal(err)
-	}
-
-	reporter, _ := f.newBuyer(t)
-	r := f.submit(t, reporter, Target{Kind: TargetBuyer, BuyerID: target}, policy.Spam)
-	snap := *r.Report.SnapshotID
-	var owned []uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_ids FROM moderation.case_snapshots WHERE id = $1", snap).Scan(&owned); err != nil {
-		t.Fatal(err)
-	}
-	if len(owned) != 1 || owned[0] == source {
-		t.Fatalf("快照要擁有一份不同於買家頭像的複本：頭像 %v，快照的圖片 %v", source, owned)
-	}
-	var content string
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT content::text FROM moderation.case_snapshots WHERE id = $1", snap).Scan(&content); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(content, owned[0].String()) || strings.Contains(content, source.String()) {
-		t.Fatalf("快照內容的頭像資產要換成複本 %v、不留來源 %v：%s", owned[0], source, content)
-	}
-
-	p, err = f.buyer.Profile(ctx, targetAccount)
-	must(t, err)
-	next := f.stage(t)
-	_, err = f.buyer.UpdateProfile(ctx, buyer.UpdateProfileInput{BuyerID: target, ExpectedVersion: p.Version, AvatarStagedToken: &next})
-	must(t, err)
-	if st := f.assetState(t, source); st == "ACTIVE" {
-		t.Fatal("買家換頭像之後來源頭像要被標記刪除")
-	}
-	if st := f.assetState(t, owned[0]); st != "ACTIVE" {
-		t.Fatalf("買家換頭像之後快照的複本狀態 %s，預期仍是 ACTIVE", st)
-	}
-
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(retention.Period(retention.Appeal) + time.Hour)
-	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {
-		t.Fatalf("刪了 %d 份快照", n)
-	}
-	if st := f.assetState(t, owned[0]); st == "ACTIVE" {
-		t.Fatalf("快照過保留期被刪除之後複本要被標記刪除，狀態 %s", st)
-	}
-}
-
-// 建快照的 transaction 回滾時，這一輪確認的複本回到未確認（STAGED），由 media 回收；沒有快照列指著它。
-func TestASnapshotRollbackLeavesTheCopyUnconfirmed(t *testing.T) {
+func TestReportRollbackLeavesNoEvidenceCopy(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -252,15 +144,22 @@ func TestASnapshotRollbackLeavesTheCopyUnconfirmed(t *testing.T) {
 		}
 	}
 	before := f.stagedAssets(t)
+	beforeCopies := f.count(t, "SELECT count(*) FROM media.asset_copy_requests")
 	reporter, _ := f.newBuyer(t)
 	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.MisleadingInfo}); err == nil {
 		t.Fatal("寫入檢舉被觸發器擋下，送出要失敗")
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots"); n != 0 {
-		t.Fatalf("回滾之後不該有快照列：%d", n)
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1", w.post.ID); n != 0 {
+		t.Fatalf("回滾之後不該有 owner 證據列：%d", n)
 	}
-	if n := f.stagedAssets(t); n != before+1 {
-		t.Fatalf("回滾之後複本要留在 STAGED（未確認）：之前 %d，之後 %d", before, n)
+	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND holder_kind = 'REPORT_CASE'"); n != 0 {
+		t.Fatalf("回滾之後不該留下 REPORT_CASE hold：%d", n)
+	}
+	if n := f.stagedAssets(t); n != before {
+		t.Fatalf("回滾不可留下未確認資產：之前 %d，之後 %d", before, n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM media.asset_copy_requests"); n != beforeCopies {
+		t.Fatalf("回滾不可留下媒體複本請求：之前 %d，之後 %d", beforeCopies, n)
 	}
 }
 
@@ -276,12 +175,12 @@ func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	open := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明"}))
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 	f.advance(retention.Period(retention.Appeal) - time.Hour)
-	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
+	must(t, f.module.PurgeExpiredReports(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE description IS NOT NULL"); n != 2 {
 		t.Fatalf("未滿保留期說明都要留著：%d", n)
 	}
 	f.advance(2 * time.Hour)
-	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
+	must(t, f.module.PurgeExpiredReports(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NULL", closed.Report.ID); n != 1 {
 		t.Fatal("結案滿 184 天的說明要清掉，檢舉列留著")
 	}
@@ -399,12 +298,12 @@ func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明", RequestID: &openRID}))
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 	f.advance(retention.Period(retention.Appeal) - time.Hour)
-	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
+	must(t, f.module.PurgeExpiredReports(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id = $1", reporter); n != 2 {
 		t.Fatalf("未滿保留期冪等紀錄都要留著：%d", n)
 	}
 	f.advance(2 * time.Hour)
-	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
+	must(t, f.module.PurgeExpiredReports(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE report_id = $1", closed.Report.ID); n != 0 {
 		t.Fatalf("結案滿 184 天的冪等紀錄要清掉：%d", n)
 	}
@@ -578,76 +477,5 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 	must(t, err)
 	if len(none.Items) != 0 {
 		t.Fatalf("沒送過檢舉的店：%+v", none)
-	}
-}
-
-func TestCaseSnapshotReferencedByMeasureSurvivesCasePurge(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	w := f.world(t)
-	caseWithMeasure := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
-	unreferenced := f.openCase(t, commentTarget(f.comment(t, w.post.ID, w.author, "unreferenced")))
-	closed := mustV[CaseDetail](t)(f.decide(t, caseWithMeasure, ActionTakedown, policy.Spam))
-	var snapshotID uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.case_snapshots WHERE case_id = $1", caseWithMeasure.ID).Scan(&snapshotID); err != nil {
-		t.Fatal(err)
-	}
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: unreferenced.ID, Version: unreferenced.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
-	f.advance(retention.Period(retention.Appeal) + time.Hour)
-	if n := mustV[int64](t)(f.module.PurgeSnapshots(ctx)); n != 1 {
-		t.Fatalf("只應刪除未被措施引用的快照，刪除數 %d", n)
-	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE id = $1", snapshotID); n != 1 {
-		t.Fatal("ENFORCED 措施引用的案件快照應保留")
-	}
-	measureID := *closed.Case.MeasureID
-	f.revokeMeasure(t, measureID)
-	f.advance(retention.Period(retention.Appeal) - time.Hour)
-	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE id = $1", snapshotID); n != 1 {
-		t.Fatal("撤銷後申覆保留期未滿的快照應保留")
-	}
-	f.advance(2 * time.Hour)
-	mustV[int64](t)(f.module.PurgeSnapshots(ctx))
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE id = $1", snapshotID); n != 0 {
-		t.Fatal("撤銷後申覆保留期已滿的快照應刪除")
-	}
-}
-
-func TestCaseSnapshotHoldUntilIncludesRetiredStore(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := f.world(t)
-	c := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
-	detail := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.takedownInput(c)))
-	var snapshotID uuid.UUID
-	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT case_snapshot_id FROM seller.measure_contents WHERE measure_id = $1", *detail.Case.MeasureID).Scan(&snapshotID); err != nil {
-		t.Fatal(err)
-	}
-	ids := []uuid.UUID{snapshotID}
-	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got != nil {
-		t.Fatalf("未退場的 ENFORCED 措施應無限期保留，實際 %v", got)
-	}
-	retiredAt := f.clock()
-	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1, $2, 'ACCOUNT_OWNER')", w.storeID, retiredAt); err != nil {
-			return err
-		}
-		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, retired_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL WHERE store_id = $1", w.storeID, retiredAt)
-		return err
-	}))
-	want := retiredAt.Add(retention.Period(retention.StoreClosure))
-	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got == nil || !got.Equal(want) {
-		t.Fatalf("退場店家的 ENFORCED 措施應保留至 %s，實際 %v", want, got)
-	}
-	f.revokeMeasure(t, *detail.Case.MeasureID)
-	var revokedAt time.Time
-	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT revoked_at FROM seller.measures WHERE id = $1", *detail.Case.MeasureID).Scan(&revokedAt); err != nil {
-		t.Fatal(err)
-	}
-	want = revokedAt.Add(retention.Period(retention.Appeal))
-	if got := mustV[map[uuid.UUID]*time.Time](t)(f.seller.CaseSnapshotHoldUntil(context.Background(), ids))[snapshotID]; got == nil || !got.Equal(want) {
-		t.Fatalf("撤銷後應保留至申覆期限 %s，實際 %v", want, got)
 	}
 }

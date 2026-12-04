@@ -563,11 +563,21 @@ CREATE TABLE seller.measure_contents (
     content_kind TEXT NOT NULL,
     content_id   UUID NOT NULL,
     measure_status TEXT NOT NULL DEFAULT 'ENFORCED',
-    case_snapshot_id UUID,
+    evidence_owner_kind TEXT,
+    evidence_snapshot_id UUID,
     PRIMARY KEY (measure_id, content_kind, content_id),
     CONSTRAINT measure_contents_measure_status_fkey FOREIGN KEY (measure_id, measure_status) REFERENCES seller.measures (id, status) ON UPDATE CASCADE,
     CONSTRAINT measure_contents_content_kind_check CHECK (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE', 'REVIEW_REPLY', 'PRODUCT')),
-    CONSTRAINT measure_contents_case_snapshot_check CHECK (case_snapshot_id IS NULL OR content_kind <> 'PRODUCT')
+    CONSTRAINT measure_contents_evidence_ref_check CHECK (
+        (evidence_owner_kind IS NULL) = (evidence_snapshot_id IS NULL)
+        AND (
+            evidence_owner_kind IS NULL
+            OR (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY') AND evidence_owner_kind = 'SOCIAL')
+            OR (content_kind = 'CHAT_MESSAGE' AND evidence_owner_kind = 'IM')
+            OR (content_kind = 'REVIEW_REPLY' AND evidence_owner_kind = 'REVIEW')
+            OR (content_kind = 'PRODUCT' AND evidence_owner_kind = 'CATALOG')
+        )
+    )
 );
 CREATE UNIQUE INDEX measure_contents_one_enforced ON seller.measure_contents (content_kind, content_id) WHERE measure_status = 'ENFORCED';
 

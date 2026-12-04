@@ -6,6 +6,7 @@ package review
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"slices"
@@ -26,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -93,6 +95,7 @@ type (
 	EvidenceSnapshot     = evidence.Snapshot
 	EvidenceExcerpt      = evidence.Excerpt
 	EvidenceContent      = evidence.Content
+	EvidenceImage        = evidence.Image
 	EvidenceRef          = evidence.Ref
 	EvidenceFreezeInput  = evidence.FreezeInput
 	ProductStats         = model.ProductStats
@@ -107,8 +110,6 @@ type (
 )
 
 const (
-	EvidenceSourceMeasure    = evidence.SourceMeasure
-	EvidenceSourceReport     = evidence.SourceReport
 	MaxContentRunes          = model.MaxContentRunes
 	MaxImages                = model.MaxImages
 	MaxPageSize              = model.MaxPageSize
@@ -147,7 +148,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{
-		evidence: evidence.New(d.DB, d.Now, d.NewID),
+		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID),
 		write: write.New(write.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
@@ -240,10 +241,6 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
 }
 
-func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	return m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt)
-}
-
 // PurgeAuthor 刪除買家的評價（分批，冪等）。它是 review.purge_author job 的內容，給 worker 與測試呼叫。
 func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
 	return m.purge.Purge(ctx, buyerID)
@@ -282,34 +279,68 @@ func (m *Module) ReconcileRatings(ctx context.Context) (int, error) { return m.r
 // 鎖住列並核對歸屬，不存複本（讀取述詞 join seller.pub_content_takedowns()，A6-D21）；對象不是措施的店家的評價回覆時回 *TakedownContentError 讓措施回滾。
 // 鎖的順序 seller → review（moderation 的 Decide 先建立措施、後寫案件列）。
 func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	if err := m.write.TakedownCreated(ctx, e); err != nil {
-		return err
+	if e.Kind != seller.MeasureContentTakedown {
+		return nil
 	}
 	var refs []evidence.Ref
 	for _, c := range e.Contents {
 		if c.Kind != contentkind.ReviewReply {
 			continue
 		}
-		if _, referenced := e.CaseSnapshots[c]; !referenced {
+		if _, referenced := e.EvidenceSnapshots[c]; !referenced {
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+		return errors.New("review: MeasureCreated evidence references must be writable")
+	}
+	if err := m.write.TakedownCreated(ctx, e); err != nil {
+		return err
+	}
+	for ref, evidenceRef := range e.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == seller.EvidenceOwnerReview && ref.Kind == contentkind.ReviewReply {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+				return err
+			}
 		}
 	}
 	if len(refs) == 0 {
 		return nil
 	}
-	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
+		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerReview, SnapshotID: row.ID}
+	}
+	return nil
 }
 
 func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	_, err := m.evidence.Freeze(ctx, in)
+	return err
+}
+
+func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
 	return m.evidence.Freeze(ctx, in)
 }
 
-func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
-	return m.evidence.Snapshots(ctx, source, sourceIDs)
+func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, ids)
 }
 
-func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
-	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return m.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, ids, excerptRunes)
 }
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
@@ -319,17 +350,5 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	if err := m.write.TakedownRevoked(ctx, e); err != nil {
 		return err
 	}
-	if !hasReviewTakedownContent(e.Contents) {
-		return nil
-	}
-	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
-}
-
-func hasReviewTakedownContent(refs []seller.ContentRef) bool {
-	for _, ref := range refs {
-		if ref.Kind == contentkind.ReviewReply {
-			return true
-		}
-	}
-	return false
+	return nil
 }

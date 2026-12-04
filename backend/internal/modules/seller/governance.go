@@ -541,9 +541,11 @@ type (
 	// ContentTakedown 是內容下架措施的對象。
 	ContentTakedown = model.ContentTakedown
 	// ContentRef 是內容下架措施的一個對象（種類加 social 的列 ID）。
-	ContentRef      = model.ContentRef
-	TakedownContent = model.TakedownContent
-	MeasureContent  = model.MeasureContent
+	ContentRef          = model.ContentRef
+	TakedownContent     = model.TakedownContent
+	MeasureContent      = model.MeasureContent
+	EvidenceSnapshotRef = model.EvidenceSnapshotRef
+	EvidenceOwnerKind   = model.EvidenceOwnerKind
 	// SnapshotState 是內容對象上快照的狀態。
 	SnapshotState = model.SnapshotState
 	// TerminationEffect 是建立終止合作之後措施何時生效（立即或排程）。
@@ -580,6 +582,13 @@ type (
 	StoreMeasures = model.StoreMeasures
 	// EffectiveMeasure 是帳號此刻生效中的一個停權措施。
 	EffectiveMeasure = model.EffectiveMeasure
+)
+
+const (
+	EvidenceOwnerSocial  = model.EvidenceOwnerSocial
+	EvidenceOwnerIM      = model.EvidenceOwnerIM
+	EvidenceOwnerReview  = model.EvidenceOwnerReview
+	EvidenceOwnerCatalog = model.EvidenceOwnerCatalog
 )
 
 // SubmitReport 提出檢舉（登入的買家，ReporterBuyerID 必須大於零）；必須在 transaction 外呼叫（佐證先轉正）。去重的期間內已有同一個檢舉人、還沒有結果的通報時，這次的內容補充到它

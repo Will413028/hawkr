@@ -7,6 +7,7 @@ package social
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -32,10 +33,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -151,7 +154,6 @@ type (
 	HiddenPage         = model.HiddenPage
 	ContentOwner       = model.ContentOwner
 	ContentAuthor      = model.ContentAuthor
-	ContentSnapshot    = model.ContentSnapshot
 	ForumThread        = model.ForumThread
 	ForumThreadView    = model.ForumThreadView
 	LinkAvailability   = model.LinkAvailability
@@ -169,20 +171,18 @@ type (
 )
 
 const (
-	EvidenceSourceMeasure = evidence.SourceMeasure
-	EvidenceSourceReport  = evidence.SourceReport
-	StatusDraft           = model.StatusDraft
-	StatusPublished       = model.StatusPublished
-	StatusUnpublished     = model.StatusUnpublished
-	ActorBuyer            = model.ActorBuyer
-	ActorStore            = model.ActorStore
-	CommentVisible        = model.CommentVisible
-	CommentDeleted        = model.CommentDeleted
-	CommentHidden         = model.CommentHidden
-	TargetComment         = model.TargetComment
-	TargetForumEntry      = model.TargetForumEntry
-	TargetPost            = model.TargetPost
-	SanctionWarning       = model.SanctionWarning
+	StatusDraft       = model.StatusDraft
+	StatusPublished   = model.StatusPublished
+	StatusUnpublished = model.StatusUnpublished
+	ActorBuyer        = model.ActorBuyer
+	ActorStore        = model.ActorStore
+	CommentVisible    = model.CommentVisible
+	CommentDeleted    = model.CommentDeleted
+	CommentHidden     = model.CommentHidden
+	TargetComment     = model.TargetComment
+	TargetForumEntry  = model.TargetForumEntry
+	TargetPost        = model.TargetPost
+	SanctionWarning   = model.SanctionWarning
 	// MaxTopPosts 是 TopPosts 能回的篇數上限。
 	MaxTopPosts = model.MaxTopPosts
 	// DefaultTrendingWindow 是熱門標籤呼叫端沒給時間窗時用的長度，也是時間窗的上限。
@@ -575,11 +575,6 @@ func (m *Module) ContentAuthorFor(ctx context.Context, c Caller, t Target) (Cont
 	return m.sanction.AuthorFor(ctx, c, t)
 }
 
-// ContentSnapshot 回傳內容此刻的歸屬（同 ContentOwner，含是否公開可讀）、本文與媒體參照，給 moderation 在檢舉送出時凍結（唯讀，不鎖）；內容不存在或已刪除回 Exists 為假。
-func (m *Module) ContentSnapshot(ctx context.Context, t Target) (ContentSnapshot, error) {
-	return m.sanction.Snapshot(ctx, t)
-}
-
 // AvailableLinks 回傳一批連結目標（貼文 id、討論串）此刻哪些還在，給後台與賣家讀措施的內容快照時決定要不要顯示連結；每類一個查詢，與目標數無關（唯讀，不鎖，不套可見性規則）。
 func (m *Module) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threads []ForumThread) (LinkAvailability, error) {
 	return m.sanction.AvailableLinks(ctx, postIDs, threads)
@@ -661,35 +656,77 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 // content_takedowns，讓被下架的留言與討論區留言重新求值，並排受影響的貼文與店面頁的快取失效（貼文的公開讀取直接探測複本）。內容不存在、已刪除或不是措施的店家寫的時回 *TakedownContentError（歸屬核對在這裡，每條建立入口共用），
 // 措施跟著回滾。鎖的順序 identity → buyer → seller → social：訂閱者在 seller 的事件裡鎖 social 的列。
 func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
+	if e.Kind != seller.MeasureContentTakedown {
+		return nil
+	}
 	contents := takedownContents(e.Contents)
 	if len(contents) == 0 {
 		return nil
 	}
+	var refs []evidence.Ref
+	for _, c := range contents {
+		if _, referenced := e.EvidenceSnapshots[seller.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+		return errors.New("social: MeasureCreated evidence references must be writable")
+	}
 	if err := m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, contents); err != nil {
 		return err
 	}
-	var refs []evidence.Ref
-	for _, c := range contents {
-		if _, referenced := e.CaseSnapshots[seller.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
-			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+	for ref, evidenceRef := range e.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == seller.EvidenceOwnerSocial && ref.Kind.Social() {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+				return err
+			}
 		}
 	}
 	if len(refs) == 0 {
 		return nil
 	}
-	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
+		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: row.ID}
+	}
+	return nil
 }
 
 func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
-	return m.evidence.Freeze(ctx, in)
+	_, err := m.evidence.Freeze(ctx, in)
+	return evidenceFreezeError(ctx, err)
 }
 
-func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
-	return m.evidence.Snapshots(ctx, source, sourceIDs)
+func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
+	rows, err := m.evidence.Freeze(ctx, in)
+	return rows, evidenceFreezeError(ctx, err)
 }
 
-func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
-	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
+func evidenceFreezeError(ctx context.Context, err error) error {
+	if errors.Is(err, evidence.ErrReportTargetNotFound) {
+		return apperr.NotFound("%s", text.HideContentNotFound())
+	}
+	return err
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, ids)
+}
+
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return m.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, ids, excerptRunes)
 }
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
@@ -707,7 +744,7 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	if !hasSocialTakedownContent(e.Contents) {
 		return nil
 	}
-	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
+	return nil
 }
 
 func hasSocialTakedownContent(refs []seller.ContentRef) bool {
@@ -731,9 +768,6 @@ func takedownContents(refs []seller.ContentRef) []stats.Content {
 
 // OnStoreRetired 是店家退場時同 transaction 的訂閱者：只排清除 job；可見性由 seller.pub_exposable_stores 在讀取時擋住。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	if err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {
-		return err
-	}
 	return purge.EnqueueStore(ctx, m.jobs, e.StoreID)
 }
 

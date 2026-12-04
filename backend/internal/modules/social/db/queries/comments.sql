@@ -17,7 +17,7 @@ SELECT sqlc.embed(c), p.store_id AS post_store_id
 FROM social.comments c
 JOIN social.posts p ON p.id = c.post_id
 WHERE c.id = sqlc.arg(id)
-FOR UPDATE OF c;
+FOR NO KEY UPDATE OF c;
 
 -- name: GetComment :one
 SELECT sqlc.embed(c), p.store_id AS post_store_id

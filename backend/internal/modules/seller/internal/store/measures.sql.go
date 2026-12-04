@@ -786,47 +786,6 @@ func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]SellerG
 	return items, nil
 }
 
-const caseSnapshotRetention = `-- name: CaseSnapshotRetention :many
-SELECT c.case_snapshot_id, m.status, m.revoked_at, s.retired_at
-FROM seller.measure_contents c
-JOIN seller.measures m ON m.id = c.measure_id
-JOIN seller.stores s ON s.store_id = m.store_id
-WHERE c.case_snapshot_id = ANY($1::uuid[])
-ORDER BY c.case_snapshot_id, m.id
-`
-
-type CaseSnapshotRetentionRow struct {
-	CaseSnapshotID *uuid.UUID
-	Status         string
-	RevokedAt      *time.Time
-	RetiredAt      *time.Time
-}
-
-func (q *Queries) CaseSnapshotRetention(ctx context.Context, ids []uuid.UUID) ([]CaseSnapshotRetentionRow, error) {
-	rows, err := q.db.Query(ctx, caseSnapshotRetention, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CaseSnapshotRetentionRow{}
-	for rows.Next() {
-		var i CaseSnapshotRetentionRow
-		if err := rows.Scan(
-			&i.CaseSnapshotID,
-			&i.Status,
-			&i.RevokedAt,
-			&i.RetiredAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const closeEndedRemediations = `-- name: CloseEndedRemediations :many
 UPDATE seller.measure_requests r
 SET state = 'CLOSED',
@@ -1209,17 +1168,19 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 }
 
 const insertMeasureContents = `-- name: InsertMeasureContents :exec
-INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, case_snapshot_id)
+INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id)
 SELECT $1::uuid, ($2::text[])[i], ($3::uuid[])[i],
-       NULLIF(($4::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
+       NULLIF(($4::text[])[i], ''),
+       NULLIF(($5::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
 FROM generate_series(1, cardinality($3::uuid[])) AS i
 `
 
 type InsertMeasureContentsParams struct {
-	MeasureID       uuid.UUID
-	Kinds           []string
-	Ids             []uuid.UUID
-	CaseSnapshotIds []uuid.UUID
+	MeasureID           uuid.UUID
+	Kinds               []string
+	Ids                 []uuid.UUID
+	EvidenceOwnerKinds  []string
+	EvidenceSnapshotIds []uuid.UUID
 }
 
 func (q *Queries) InsertMeasureContents(ctx context.Context, arg InsertMeasureContentsParams) error {
@@ -1227,7 +1188,8 @@ func (q *Queries) InsertMeasureContents(ctx context.Context, arg InsertMeasureCo
 		arg.MeasureID,
 		arg.Kinds,
 		arg.Ids,
-		arg.CaseSnapshotIds,
+		arg.EvidenceOwnerKinds,
+		arg.EvidenceSnapshotIds,
 	)
 	return err
 }
@@ -1446,6 +1408,40 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceMeasureID *uuid.UU
 	return items, nil
 }
 
+const lockActiveMeasureEvidenceRefsByStore = `-- name: LockActiveMeasureEvidenceRefsByStore :many
+SELECT m.id AS measure_id, c.evidence_owner_kind
+FROM seller.measures m
+JOIN seller.measure_contents c ON c.measure_id = m.id
+WHERE m.store_id = ANY($1::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
+ORDER BY m.id, c.evidence_owner_kind
+FOR UPDATE OF m
+`
+
+type LockActiveMeasureEvidenceRefsByStoreRow struct {
+	MeasureID         uuid.UUID
+	EvidenceOwnerKind *string
+}
+
+func (q *Queries) LockActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds []int64) ([]LockActiveMeasureEvidenceRefsByStoreRow, error) {
+	rows, err := q.db.Query(ctx, lockActiveMeasureEvidenceRefsByStore, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockActiveMeasureEvidenceRefsByStoreRow{}
+	for rows.Next() {
+		var i LockActiveMeasureEvidenceRefsByStoreRow
+		if err := rows.Scan(&i.MeasureID, &i.EvidenceOwnerKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockLinkedMeasures = `-- name: LockLinkedMeasures :many
 SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
 FROM seller.measures
@@ -1628,15 +1624,17 @@ func (q *Queries) MeasureByRequest(ctx context.Context, arg MeasureByRequestPara
 }
 
 const measureContentRefs = `-- name: MeasureContentRefs :many
-SELECT content_kind, content_id
+SELECT content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
 FROM seller.measure_contents
 WHERE measure_id = $1
 ORDER BY content_kind COLLATE "C", content_id
 `
 
 type MeasureContentRefsRow struct {
-	ContentKind string
-	ContentID   uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
 }
 
 func (q *Queries) MeasureContentRefs(ctx context.Context, measureID uuid.UUID) ([]MeasureContentRefsRow, error) {
@@ -1648,7 +1646,12 @@ func (q *Queries) MeasureContentRefs(ctx context.Context, measureID uuid.UUID) (
 	items := []MeasureContentRefsRow{}
 	for rows.Next() {
 		var i MeasureContentRefsRow
-		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
+		if err := rows.Scan(
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1660,17 +1663,18 @@ func (q *Queries) MeasureContentRefs(ctx context.Context, measureID uuid.UUID) (
 }
 
 const measureContents = `-- name: MeasureContents :many
-SELECT measure_id, content_kind, content_id, case_snapshot_id
+SELECT measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
 FROM seller.measure_contents
 WHERE measure_id = ANY($1::uuid[])
 ORDER BY measure_id, content_kind COLLATE "C", content_id
 `
 
 type MeasureContentsRow struct {
-	MeasureID      uuid.UUID
-	ContentKind    string
-	ContentID      uuid.UUID
-	CaseSnapshotID *uuid.UUID
+	MeasureID          uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
 }
 
 func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) ([]MeasureContentsRow, error) {
@@ -1686,7 +1690,8 @@ func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) (
 			&i.MeasureID,
 			&i.ContentKind,
 			&i.ContentID,
-			&i.CaseSnapshotID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
 		); err != nil {
 			return nil, err
 		}

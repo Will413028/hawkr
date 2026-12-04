@@ -4,8 +4,9 @@
 
 ## 不變量
 
-- 快照在措施當下（`OnMeasureCreated`，seller transaction 內）或檢舉當下（`FreezeEvidence`，呼叫方的 transaction）凍結，必須在 transaction 內（沒有 transaction 就失敗）。
-- 內容寫入後不改；只有 `retain_until` 會設定：措施生效中是 NULL（保全中），撤銷時取現有值與申覆期（`platform/retention`）的較晚者。
-- 帶 moderation 案件快照參照的對象（`MeasureCreated.CaseSnapshots`）不在措施當下凍結；這個過渡路徑在 B4-5f2 刪除。
-- 每日 `cleanup_evidence_snapshots` 刪保存期限已過者；作者或店家清除只刪保全已過的快照，保全中的不動。
-- 守門：`TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction`、`TestSocialSnapshotSurvivesAuthorEdit`、`TestOwnerPurgeSkipsHeldSnapshot`、`TestRetentionUsesLatestApplicableReason`。
+- 快照依 `capture_id`、種類、對象與內容雜湊唯一；owner transaction 凍結內容，讀取以 snapshot ID 為鍵。
+- social 以案件 ID 作 `capture_id`，並在凍結貼文、留言或討論區留言的同一 transaction 建 snapshot 與首個 `REPORT_CASE` preservation hold；措施引用再加 `MEASURE` hold。
+- `internal/platform/preservation` 管理 holder 期限。結案與撤銷只更新各自 holder；seller 退場更新自己的 active measure holds，不縮短 `REPORT_CASE` hold。
+- social snapshot 擁有自己的 SECURE copy；cleanup 依 preservation registry 判斷是否可清，並在同一 transaction 刪 snapshot、呼叫 `MarkDeleted`。不設 grace。
+- 作者或店家 purge 跳過 active-held 快照。`OnStoreRetired` 仍排 social 內容 purge job，和 evidence hold lifecycle 分開；每日 sweep 為 backstop。
+- 守門：`TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction`、`TestSocialSnapshotSurvivesAuthorEdit`、`TestOwnerPurgeSkipsHeldSnapshot`、`TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds`。

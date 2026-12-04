@@ -166,9 +166,11 @@ type Case struct {
 	ClosedAt       *time.Time
 	// ReportCount 是案件的全部檢舉數；MeasureID 是 TAKEDOWN 決定建立的 seller 措施；StoreID 是快照凍結的作者店家
 	// （買家對象、沒有快照或內容不是店家寫的是 nil）。
-	ReportCount int64
-	MeasureID   *uuid.UUID
-	StoreID     *int64
+	ReportCount        int64
+	MeasureID          *uuid.UUID
+	StoreID            *int64
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
 	// Reversal 是 HIDE 決定的撤銷（ReverseHide）；沒有撤銷是 nil。決定本身不改。
 	Reversal *Reversal
 }
@@ -185,13 +187,14 @@ type Report struct {
 	ID     uuid.UUID
 	CaseID uuid.UUID
 	// ReporterBuyerID 與 ReporterStoreID 恰好一個是正數（買家或店家檢舉人，A6-D21 W3）。
-	ReporterBuyerID int64
-	ReporterStoreID int64
-	Category        policy.Category
-	Description     string
-	SnapshotID      *uuid.UUID
-	CreatedAt       time.Time
-	Outcome         Outcome
+	ReporterBuyerID    int64
+	ReporterStoreID    int64
+	Category           policy.Category
+	Description        string
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+	CreatedAt          time.Time
+	Outcome            Outcome
 }
 
 // SubmitInput 是送出檢舉的輸入。

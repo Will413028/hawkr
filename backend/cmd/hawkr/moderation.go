@@ -16,14 +16,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-func newModerationRetention(d *db.DB, buyers *buyer.Module, sellers *seller.Module, med mediaPort, log *slog.Logger) *moderation.Retention {
-	return moderation.NewRetention(moderation.RetentionDeps{DB: d, Buyer: buyers, Seller: sellers, Media: med, Now: time.Now, Logger: log})
+func newModerationRetention(d *db.DB, buyers *buyer.Module, log *slog.Logger) *moderation.Retention {
+	return moderation.NewRetention(moderation.RetentionDeps{DB: d, Buyer: buyers, Now: time.Now, Logger: log})
 }
 
-func newModeration(d *db.DB, bus *events.Bus, soc *social.Module, rev *review.Module, chat *im.Module, sel *seller.Module, buyers *buyer.Module, suspension *accountsuspension.Module, med mediaPort, log *slog.Logger) *moderation.Module {
+func newModeration(d *db.DB, bus *events.Bus, soc *social.Module, rev *review.Module, chat *im.Module, sel *seller.Module, buyers *buyer.Module, suspension *accountsuspension.Module, log *slog.Logger) *moderation.Module {
 	return moderation.New(moderation.Deps{
 		DB: d, Events: bus, Social: soc, Review: rev, IM: chat, Seller: sel, Buyer: buyers, Suspension: suspension,
-		Media: med, NewID: uuid.NewV7, Now: time.Now, Logger: log,
+		NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 }
 

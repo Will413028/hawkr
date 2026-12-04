@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -51,12 +50,6 @@ func (*stagedMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil
 func (*stagedMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
 	return uuid.NewV7(), nil
 }
-
-func (*stagedMedia) Hold(context.Context, []uuid.UUID, string, uuid.UUID, time.Time) error {
-	return nil
-}
-
-func (*stagedMedia) ReleaseHold(context.Context, string, uuid.UUID) error { return nil }
 
 func (m *stagedMedia) ReadSecure(_ context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
 	m.mu.Lock()

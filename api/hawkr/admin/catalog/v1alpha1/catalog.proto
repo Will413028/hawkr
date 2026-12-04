@@ -56,9 +56,7 @@ message GetProductResponse {
 }
 
 message GetEvidenceSnapshotRequest {
-  EvidenceSource source = 1 [(google.api.field_behavior) = REQUIRED];
-  string source_id = 2 [(google.api.field_behavior) = REQUIRED];
-  string product_id = 3 [(google.api.field_behavior) = REQUIRED];
+  string snapshot_id = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
 message GetEvidenceSnapshotResponse {
@@ -66,28 +64,20 @@ message GetEvidenceSnapshotResponse {
 }
 
 message EvidenceSnapshot {
-  EvidenceSource source = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string source_id = 2 [(google.api.field_behavior) = IDENTIFIER];
-  string product_id = 3 [(google.api.field_behavior) = IDENTIFIER];
-  string store_id = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 content_version = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  google.protobuf.Timestamp captured_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  google.protobuf.Timestamp retain_until = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string title = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string category_id = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated EvidenceImage gallery = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated EvidenceBlock description = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated hawkr.catalog.v1alpha1.OptionAxis axes = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated EvidenceSku skus = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
-}
-
-enum EvidenceSource {
-  EVIDENCE_SOURCE_UNSPECIFIED = 0;
-  EVIDENCE_SOURCE_MEASURE = 1;
-  EVIDENCE_SOURCE_AUTHORITY_ORDER = 2;
+  string snapshot_id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string product_id = 2 [(google.api.field_behavior) = IDENTIFIER];
+  string store_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 content_version = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp captured_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string title = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string category_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 min_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 max_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceImage gallery = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceBlock description = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.catalog.v1alpha1.OptionAxis axes = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceSku skus = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message EvidenceImage {

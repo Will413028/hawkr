@@ -6,14 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/snapshot"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -54,7 +52,7 @@ func Case(r store.ModerationCase) model.Case {
 func Report(r store.ModerationReport, decision *string) model.Report {
 	out := model.Report{
 		ID: r.ID, CaseID: r.CaseID, ReporterBuyerID: deref(r.ReporterBuyerID), ReporterStoreID: deref(r.ReporterStoreID), Category: policy.Category(r.Category),
-		SnapshotID: r.SnapshotID, CreatedAt: r.CreatedAt, Outcome: model.OutcomeOf(decision),
+		EvidenceOwnerKind: r.EvidenceOwnerKind, EvidenceSnapshotID: r.EvidenceSnapshotID, CreatedAt: r.CreatedAt, Outcome: model.OutcomeOf(decision),
 	}
 	if r.Description != nil {
 		out.Description = *r.Description
@@ -74,13 +72,12 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 	}
 	out := model.CaseDetail{Case: Case(row), Reports: make([]model.Report, 0, len(reports))}
 	out.Case.ReportCount = int64(len(reports))
-	if body, err := q.LatestSnapshotContent(ctx, id); err == nil {
-		out.Case.StoreID = snapshot.StoreOf(body)
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return model.CaseDetail{}, err
-	}
 	for _, r := range reports {
 		out.Reports = append(out.Reports, Report(r, row.Decision))
+	}
+	if len(reports) > 0 {
+		out.Case.EvidenceOwnerKind = reports[len(reports)-1].EvidenceOwnerKind
+		out.Case.EvidenceSnapshotID = reports[len(reports)-1].EvidenceSnapshotID
 	}
 	return out, nil
 }
@@ -95,46 +92,6 @@ func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error
 		return model.CaseDetail{}, apperr.NotFound("%s", text.CaseNotFound())
 	}
 	return d, err
-}
-
-// Snapshot 讀案件最近一份凍結的內容快照；案件不存在回 NotFound，沒有快照（已過保留期被清除）回 nil。
-func (r Reader) Snapshot(ctx context.Context, id uuid.UUID) (*snapshot.Content, error) {
-	q := store.New(r.DB.Conn(ctx))
-	if _, err := q.GetCase(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperr.NotFound("%s", text.CaseNotFound())
-	} else if err != nil {
-		return nil, fmt.Errorf("moderation：讀取案件 %s：%w", id, err)
-	}
-	body, err := q.LatestSnapshotContent(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("moderation：讀取案件 %s 的快照：%w", id, err)
-	}
-	c, err := snapshot.Decode(body)
-	if err != nil {
-		return nil, fmt.Errorf("moderation：解讀案件 %s 的快照：%w", id, err)
-	}
-	return &c, nil
-}
-
-// CaseWithSnapshot 在同一個唯讀快照（InReadSnapshot）裡讀案件與它最近的快照，兩者來自同一個時間點（不會一個是結案前、一個是清除後）；
-// 案件不存在回 NotFound，沒有快照回 nil。ctx 不可已在 transaction 內。
-func (r Reader) CaseWithSnapshot(ctx context.Context, id uuid.UUID) (model.CaseDetail, *snapshot.Content, error) {
-	var (
-		d    model.CaseDetail
-		snap *snapshot.Content
-	)
-	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
-		var err error
-		if d, err = r.Case(ctx, id); err != nil {
-			return err
-		}
-		snap, err = r.Snapshot(ctx, id)
-		return err
-	})
-	return d, snap, err
 }
 
 // Cases 列案件（不含檢舉），開案時間新的在前（keyset，不回總數）。篩選的狀態或對象種類不是合法的值回 InvalidInput；size 依 pagination.PageSize。
@@ -191,21 +148,26 @@ func (r Reader) annotate(ctx context.Context, q *store.Queries, rows []store.Mod
 	if err != nil {
 		return fmt.Errorf("moderation：計算案件的檢舉數：%w", err)
 	}
-	snaps, err := q.LatestSnapshotContentsOfCases(ctx, ids)
-	if err != nil {
-		return fmt.Errorf("moderation：讀取案件的快照：%w", err)
-	}
 	reports := make(map[uuid.UUID]int64, len(counts))
 	for _, c := range counts {
 		reports[c.CaseID] = c.Reports
 	}
-	stores := make(map[uuid.UUID]*int64, len(snaps))
-	for _, s := range snaps {
-		stores[s.CaseID] = snapshot.StoreOf(s.Content)
-	}
 	for i := range cases {
 		cases[i].ReportCount = reports[cases[i].ID]
-		cases[i].StoreID = stores[cases[i].ID]
+	}
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("moderation：讀取案件的最新證據參照：%w", err)
+	}
+	byCase := make(map[uuid.UUID]store.LatestEvidenceReportsOfCasesRow, len(latest))
+	for _, row := range latest {
+		byCase[row.CaseID] = row
+	}
+	for i := range cases {
+		if row, ok := byCase[cases[i].ID]; ok {
+			cases[i].EvidenceOwnerKind = row.EvidenceOwnerKind
+			cases[i].EvidenceSnapshotID = row.EvidenceSnapshotID
+		}
 	}
 	return nil
 }
@@ -269,76 +231,6 @@ func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.
 	}
 	if more {
 		out.Next = rows[len(rows)-1].ReporterID
-	}
-	return out, nil
-}
-
-type SnapshotView struct {
-	ID         uuid.UUID
-	Body       string
-	AuthoredAt time.Time
-	ImageCount int32
-	PostID     uuid.UUID
-	ThreadID   uuid.UUID
-	StoreID    int64
-}
-
-func (r Reader) SnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]SnapshotView, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	rows, err := store.New(r.DB.Conn(ctx)).SnapshotExcerptsByIDs(ctx, store.SnapshotExcerptsByIDsParams{Ids: ids, ExcerptRunes: excerptRunes})
-	if err != nil {
-		return nil, fmt.Errorf("moderation：讀取案件快照摘要：%w", err)
-	}
-	out := make([]SnapshotView, 0, len(rows))
-	for _, row := range rows {
-		v := SnapshotView{ID: row.ID, Body: row.Excerpt, ImageCount: row.ImageCount, StoreID: row.StoreID}
-		if row.AuthoredAt != "" {
-			v.AuthoredAt, err = time.Parse(time.RFC3339Nano, row.AuthoredAt)
-			if err != nil {
-				return nil, fmt.Errorf("moderation：解讀案件快照時間 %s：%w", row.ID, err)
-			}
-		}
-		if row.PostID != "" {
-			v.PostID, _ = uuid.Parse(row.PostID)
-		}
-		if row.ThreadID != "" {
-			v.ThreadID, _ = uuid.Parse(row.ThreadID)
-		}
-		out = append(out, v)
-	}
-	return out, nil
-}
-
-func (r Reader) SnapshotViews(ctx context.Context, ids []uuid.UUID) ([]SnapshotView, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	rows, err := store.New(r.DB.Conn(ctx)).SnapshotContentsByIDs(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("moderation：讀取案件快照：%w", err)
-	}
-	out := make([]SnapshotView, 0, len(rows))
-	for _, row := range rows {
-		c, err := snapshot.Decode(row.Content)
-		if err != nil {
-			return nil, fmt.Errorf("moderation：解讀案件快照 %s：%w", row.ID, err)
-		}
-		v := SnapshotView{ID: row.ID}
-		switch {
-		case c.Social != nil:
-			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Social.Body, c.Social.AuthoredAt, int32(len(c.Social.MediaRefs)), c.Social.StoreID //nolint:gosec
-			v.PostID, _ = uuid.Parse(c.Social.PostID)
-			v.ThreadID, _ = uuid.Parse(c.Social.ThreadID)
-		case c.Chat != nil:
-			v.Body, v.AuthoredAt, v.ImageCount, v.StoreID = c.Chat.Body, c.Chat.AuthoredAt, int32(len(c.Chat.MediaRefs)), c.Chat.StoreID //nolint:gosec
-		case c.ReviewReply != nil:
-			v.Body, v.AuthoredAt, v.StoreID = c.ReviewReply.Body, c.ReviewReply.AuthoredAt, c.ReviewReply.StoreID
-		default:
-			continue
-		}
-		out = append(out, v)
 	}
 	return out, nil
 }

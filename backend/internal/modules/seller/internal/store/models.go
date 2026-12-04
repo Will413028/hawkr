@@ -302,11 +302,12 @@ type SellerMeasure struct {
 }
 
 type SellerMeasureContent struct {
-	MeasureID      uuid.UUID
-	ContentKind    string
-	ContentID      uuid.UUID
-	MeasureStatus  string
-	CaseSnapshotID *uuid.UUID
+	MeasureID          uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	MeasureStatus      string
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
 }
 
 type SellerMeasureFinding struct {

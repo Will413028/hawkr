@@ -4,6 +4,8 @@ package social_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -11,22 +13,42 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-func (f *fixture) retainUntil(t *testing.T, measureID uuid.UUID, kind string) *time.Time {
+func (f *fixture) measureSnapshotID(t *testing.T, measureID uuid.UUID, kind string) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
+		"SELECT evidence_snapshot_id FROM seller.measure_contents WHERE measure_id = $1 AND content_kind = $2 AND evidence_owner_kind = 'SOCIAL'", measureID, kind).Scan(&id))
+	return id
+}
+
+func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind preservation.HolderKind, holderID uuid.UUID) *time.Time {
 	t.Helper()
 	var got *time.Time
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT retain_until FROM social.evidence_snapshots WHERE source = 'MEASURE' AND source_id = $1 AND content_kind = $2", measureID, kind).Scan(&got))
+		"SELECT until FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = $2 AND holder_id = $3", snapshotID, holderKind, holderID).Scan(&got))
 	return got
 }
 
 func (f *fixture) snapshotBodies(t *testing.T, measureID uuid.UUID) map[string]string {
 	t.Helper()
-	rows := mustV[[]social.EvidenceSnapshot](t)(f.module.EvidenceSnapshots(context.Background(), social.EvidenceSourceMeasure, []uuid.UUID{measureID}))
+	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT evidence_snapshot_id FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL'", measureID)
+	must(t, err)
+	ids := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		must(t, rows.Scan(&id))
+		ids = append(ids, id)
+	}
+	must(t, rows.Err())
+	rows.Close()
+	snapshots := mustV[[]social.EvidenceSnapshot](t)(f.module.EvidenceSnapshotsByIDs(context.Background(), ids))
 	out := map[string]string{}
-	for _, r := range rows {
+	for _, r := range snapshots {
 		out[string(r.Kind)] = r.Content.Body
 	}
 	return out
@@ -63,12 +85,13 @@ func TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 		t.Fatalf("措施提交後三則內容的快照都在：%v", got)
 	}
 	for _, kind := range []string{"POST", "COMMENT", "FORUM_ENTRY"} {
-		if f.retainUntil(t, id, kind) != nil {
-			t.Errorf("%s：措施生效中的快照保全中，沒有 retain_until", kind)
+		snapshotID := f.measureSnapshotID(t, id, kind)
+		if f.retainUntil(t, snapshotID, preservation.HolderMeasure, id) != nil {
+			t.Errorf("%s：措施生效中的快照應有 indefinite MEASURE hold", kind)
 		}
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND case_snapshot_id IS NULL", id); n != 3 {
-		t.Fatalf("措施只存對象：%d", n)
+	if n := f.scalar(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", id); n != 3 {
+		t.Fatalf("措施要存目標與 owner 快照參照：%d", n)
 	}
 }
 
@@ -97,19 +120,19 @@ func TestOwnerPurgeSkipsHeldSnapshot(t *testing.T) {
 	held := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
 
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1", held); n != 1 {
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 1 {
 		t.Fatalf("保全中的快照不被店家清除刪掉：%d", n)
 	}
 
 	td.revoke(t, w.storeID, held, ref(seller.ContentPost, w.post.ID))
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1", held); n != 1 {
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 1 {
 		t.Fatalf("撤銷後仍在申覆期內，快照不被清除刪掉：%d", n)
 	}
 
 	f.advance(retention.Period(retention.Appeal) + time.Hour)
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1", held); n != 0 {
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 0 {
 		t.Fatalf("保存期限過了、不再保全的快照由清除刪掉：%d", n)
 	}
 }
@@ -120,45 +143,69 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	first := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
-	second := td.create(t, w.storeID, ref(seller.ContentComment, w.comment.ID))
-
-	later := f.clock().Add(2 * retention.Period(retention.Appeal))
-	f.exec(t, "UPDATE social.evidence_snapshots SET retain_until = $2 WHERE source_id = $1", second, later)
-
-	f.advance(time.Hour)
-	revokedAt := f.clock()
-	td.revoke(t, w.storeID, first, ref(seller.ContentPost, w.post.ID))
-	td.revoke(t, w.storeID, second, ref(seller.ContentComment, w.comment.ID))
-
-	appeal, _ := retention.Until(retention.Applicable{Reason: retention.Appeal, From: revokedAt})
-	if got := f.retainUntil(t, first, "POST"); got == nil || !got.Equal(appeal.Truncate(time.Microsecond)) {
-		t.Fatalf("只有申覆期：撤銷時間加申覆期 %s，實際 %v", appeal, got)
+	snapshotID := f.measureSnapshotID(t, first, "POST")
+	registry := preservation.New(f.db, f.clock)
+	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
+		return registry.Release(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: first})
+	}))
+	measureOne, measureTwo := uuid.NewV7(), uuid.NewV7()
+	firstUntil := f.clock().Add(retention.Period(retention.Appeal))
+	secondUntil := firstUntil.Add(retention.Period(retention.Appeal))
+	for _, holder := range []struct {
+		id    uuid.UUID
+		until time.Time
+	}{{measureOne, firstUntil}, {measureTwo, secondUntil}} {
+		must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
+			exists := func(ctx context.Context, id uuid.UUID) (bool, error) {
+				var found bool
+				err := f.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM social.evidence_snapshots WHERE id = $1)", id).Scan(&found)
+				return found, err
+			}
+			if err := registry.Place(ctx, preservation.OwnerSocial, snapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: holder.id}, exists); err != nil {
+				return err
+			}
+			return registry.SetUntil(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: holder.id}, holder.until)
+		}))
 	}
-	if got := f.retainUntil(t, second, "COMMENT"); got == nil || !got.Equal(later.Truncate(time.Microsecond)) {
-		t.Fatalf("另一個理由的日期更晚時取更晚的 %s，實際 %v", later, got)
+	f.advance(firstUntil.Sub(f.clock()) + time.Second)
+	var held []uuid.UUID
+	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.clock())
+		return err
+	}))
+	if len(held) != 1 {
+		t.Fatalf("稍晚的有效 holder 應保留快照：%v", held)
+	}
+	f.advance(secondUntil.Sub(f.clock()) + time.Second)
+	mustV[int64](t)(f.module.CleanupEvidence(context.Background()))
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", snapshotID); n != 0 {
+		t.Fatalf("最後一個期限也過期後可清除快照：%d", n)
 	}
 }
 
-func TestRetiredStoreHeldSnapshotGetsClosureRetention(t *testing.T) {
+func TestStoreRetirementQueuesContentPurgeWithoutChangingEvidenceHold(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	held := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
-	unchanged := td.create(t, w.storeID, ref(seller.ContentComment, w.comment.ID))
-	later := f.clock().Add(2 * retention.Period(retention.StoreClosure))
-	f.exec(t, "UPDATE social.evidence_snapshots SET retain_until = $2 WHERE source_id = $1", unchanged, later)
+	snapshotID := f.measureSnapshotID(t, held, "POST")
 	at := f.clock()
+	f.jobs.reset()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return f.module.OnStoreRetired(ctx, seller.StoreRetired{StoreID: w.storeID, OccurredAt: at})
 	}))
-	want := at.Add(retention.Period(retention.StoreClosure))
-	if got := f.retainUntil(t, held, "POST"); got == nil || !got.Equal(want.Truncate(time.Microsecond)) {
-		t.Fatalf("保全中的 owner 快照應於退場保留至 %s，實際 %v", want, got)
+	if got := f.jobs.kinds(); len(got) != 1 || got[0] != "social.purge_store_content" {
+		t.Fatalf("退場事件仍要排社群內容清除 job：%v", got)
 	}
-	if got := f.retainUntil(t, unchanged, "COMMENT"); got == nil || !got.Equal(later.Truncate(time.Microsecond)) {
-		t.Fatalf("已有期限的快照應維持 %s，實際 %v", later, got)
+	if got := f.retainUntil(t, snapshotID, preservation.HolderMeasure, held); got != nil {
+		t.Fatalf("social StoreRetired 不更新 owner evidence hold：%v", got)
+	}
+	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", snapshotID); n != 1 {
+		t.Fatalf("內容 purge 仍跳過 active-held snapshot：%d", n)
 	}
 }
 
@@ -169,10 +216,11 @@ func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 	w := f.takedownWorld(t)
 	reportID := uuid.NewV7()
 	freeze := func(ctx context.Context) error {
-		return f.module.FreezeEvidence(ctx, social.EvidenceFreezeInput{
-			Source: social.EvidenceSourceReport, SourceID: reportID, AccountID: 1, CapturedAt: f.clock(),
+		_, err := f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			CaptureID: reportID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: reportID}, AccountID: 1, CapturedAt: f.clock(),
 			Refs: []social.EvidenceRef{{Kind: "POST", ID: w.post.ID}},
 		})
+		return err
 	}
 	errRollback := context.Canceled
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -183,16 +231,100 @@ func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 	}); !errors.Is(err, errRollback) {
 		t.Fatal(err)
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source = 'REPORT'"); n != 0 {
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE capture_id = $1", reportID); n != 0 {
 		t.Fatalf("呼叫方回滾時快照跟著回滾：%d", n)
 	}
 	must(t, f.db.InTx(ctx, freeze))
 	must(t, f.db.InTx(ctx, freeze))
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source = 'REPORT' AND source_id = $1", reportID); n != 1 {
-		t.Fatalf("同一個來源重複凍結只有一份：%d", n)
+	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE capture_id = $1", reportID); n != 1 {
+		t.Fatalf("同一 capture 的相同版本重複凍結只有一份：%d", n)
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = (SELECT id FROM social.evidence_snapshots WHERE capture_id = $1) AND holder_kind = 'REPORT_CASE' AND holder_id = $1", reportID); n != 1 {
+		t.Fatalf("快照提交時必須同時有第一個 REPORT_CASE hold：%d", n)
 	}
 	if err := freeze(ctx); err == nil {
 		t.Fatal("沒有呼叫方的 transaction 必須失敗")
+	}
+}
+
+func TestConcurrentSameVersionFreezeDeletesLosingSecureCopy(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, accountID := f.exposableStore(t)
+	post := f.publishedPost(t, storeID, "有圖片的貼文", "organic")
+	snapshotID := uuid.NewV7()
+	winnerSnapshotID := uuid.NewV7()
+	var sourceID uuid.UUID
+	var body string
+	var authoredAt time.Time
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT image_asset_id, body, created_at FROM social.posts WHERE id = $1`, post.ID).Scan(&sourceID, &body, &authoredAt); err != nil {
+		t.Fatal(err)
+	}
+	contentHashInput, err := json.Marshal(struct {
+		Body       string      `json:"body"`
+		AuthoredAt time.Time   `json:"authored_at"`
+		PostID     uuid.UUID   `json:"post_id"`
+		ThreadID   uuid.UUID   `json:"thread_id"`
+		StoreID    int64       `json:"store_id"`
+		AuthorKind string      `json:"author_kind"`
+		AuthorID   int64       `json:"author_id"`
+		ImageIDs   []uuid.UUID `json:"image_ids"`
+	}{Body: body, AuthoredAt: authoredAt.UTC(), PostID: post.ID, StoreID: storeID, AuthorKind: "STORE", AuthorID: storeID, ImageIDs: []uuid.UUID{sourceID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contentHash := sha256.Sum256(contentHashInput)
+	capturedAt := f.clock()
+	var losingCopyID uuid.UUID
+	f.posts.mu.Lock()
+	f.posts.afterSecureCopy = func(copyID uuid.UUID) error {
+		losingCopyID = copyID
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots
+			(id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
+			VALUES ($1, $2, 'POST', $3, $4, 'STORE', $4, $5, '{"body":"winner"}', $6, $5)`,
+			winnerSnapshotID, snapshotID, post.ID, storeID, capturedAt, contentHash[:])
+		return err
+	}
+	f.posts.mu.Unlock()
+	result, err := f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+		CaptureID: snapshotID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: snapshotID}, AccountID: accountID, CapturedAt: capturedAt,
+		Refs: []social.EvidenceRef{{Kind: "POST", ID: post.ID}},
+	})
+	if err == nil {
+		t.Fatal("evidence freeze outside the caller transaction must fail")
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var freezeErr error
+		result, freezeErr = f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			CaptureID: snapshotID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: snapshotID}, AccountID: accountID, CapturedAt: capturedAt,
+			Refs: []social.EvidenceRef{{Kind: "POST", ID: post.ID}},
+		})
+		return freezeErr
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(result) != 1 || result[0].ID != winnerSnapshotID {
+		t.Fatalf("freeze should reuse the concurrently inserted snapshot: result=%+v losingCopy=%s", result, losingCopyID)
+	}
+	if losingCopyID == uuid.Nil() || f.assetState(t, losingCopyID) != "DELETING" {
+		t.Fatalf("losing SECURE copy should be marked deleted: asset=%s state=%s", losingCopyID, f.assetState(t, losingCopyID))
+	}
+}
+
+func TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	captureID := uuid.NewV7()
+	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		_, err := f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			CaptureID: captureID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: captureID},
+			AccountID: 1, CapturedAt: f.clock(), Refs: []social.EvidenceRef{{Kind: "POST", ID: uuid.NewV7()}},
+		})
+		return err
+	})
+	if apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("missing report target must return typed NotFound: %v", err)
 	}
 }
 
@@ -203,10 +335,10 @@ func TestEvidenceExcerptsReturnsPrefixAndImageCount(t *testing.T) {
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	id := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(jsonb_set(content, '{body}', to_jsonb($1::text)), '{images}', '[{}]'::jsonb) WHERE source_id=$2::uuid", "abcdef", id.String()); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(jsonb_set(content, '{body}', to_jsonb($1::text)), '{images}', '[{}]'::jsonb) WHERE id=$2::uuid", "abcdef", f.measureSnapshotID(t, id, "POST")); err != nil {
 		t.Fatal(err)
 	}
-	rows := mustV[[]social.EvidenceExcerpt](t)(f.module.EvidenceExcerpts(ctx, social.EvidenceSourceMeasure, []uuid.UUID{id}, 3))
+	rows := mustV[[]social.EvidenceExcerpt](t)(f.module.EvidenceExcerpts(ctx, []uuid.UUID{f.measureSnapshotID(t, id, "POST")}, 3))
 	if len(rows) != 1 || rows[0].Excerpt != "abc" || len([]rune(rows[0].Excerpt)) != 3 || rows[0].ImageCount != 1 || rows[0].PostID != w.post.ID {
 		t.Fatalf("excerpts=%+v", rows)
 	}

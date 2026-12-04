@@ -369,8 +369,8 @@ l AS (DELETE FROM social.comments WHERE post_id = $1)
 DELETE FROM social.posts WHERE id = $1`, purged.ID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, purged.ID), ref(seller.ContentComment, uuid.NewV7()), ref(seller.ContentForumEntry, uuid.NewV7()), ref(seller.ContentPost, w.post.ID)},
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
+			Contents: []seller.ContentRef{ref(seller.ContentPost, purged.ID), ref(seller.ContentComment, uuid.NewV7()), ref(seller.ContentForumEntry, uuid.NewV7()), ref(seller.ContentPost, w.post.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
 		})
 	}))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {
@@ -385,7 +385,7 @@ func TestTakedownOfUnknownContentKindFailsTheCallersTransaction(t *testing.T) {
 	f.takedowns(t)
 	w := f.takedownWorld(t)
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), StoreID: w.storeID, OccurredAt: f.clock(), Contents: []seller.ContentRef{ref("BOGUS", w.post.ID)}})
+		return events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), StoreID: w.storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(), Contents: []seller.ContentRef{ref("BOGUS", w.post.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef)})
 	})
 	if err == nil {
 		t.Fatal("不認得的內容種類要讓建立失敗")
@@ -417,8 +417,8 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	} {
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, seller.MeasureCreated{
-				MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
-				Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), tc},
+				MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
+				Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), tc}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
 			})
 		})
 		var bad *social.TakedownContentError
@@ -447,8 +447,8 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	must(t, f.module.DeleteComment(ctx, f.asStore(t, w.storeID), deletedComment.ID, 0))
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentComment, deletedComment.ID)},
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
+			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentComment, deletedComment.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
 		})
 	}))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -456,8 +456,8 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentPost, w.post.ID)},
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
+			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentPost, w.post.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
 		})
 	}))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {

@@ -377,7 +377,7 @@ func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs [
 			out = append(out, model.TakedownContent{ContentRef: c})
 			continue
 		}
-		sn, err := h.snapshots.ContentSnapshot(ctx, social.Target{Kind: social.TargetKind(c.Kind), ID: c.ID})
+		sn, err := h.owners.ContentOwner(ctx, social.Target{Kind: social.TargetKind(c.Kind), ID: c.ID})
 		if err != nil {
 			return nil, err
 		}

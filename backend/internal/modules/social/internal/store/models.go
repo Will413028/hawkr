@@ -105,18 +105,17 @@ type SocialContentTakedown struct {
 }
 
 type SocialEvidenceSnapshot struct {
-	ID          uuid.UUID
-	Source      string
-	SourceID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-	StoreID     int64
-	AuthorKind  string
-	AuthorID    int64
-	CapturedAt  time.Time
-	Content     []byte
-	RetainUntil *time.Time
-	CreatedAt   time.Time
+	ID            uuid.UUID
+	CaptureID     uuid.UUID
+	ContentKind   string
+	ContentID     uuid.UUID
+	StoreID       int64
+	AuthorKind    string
+	AuthorID      int64
+	CapturedAt    time.Time
+	Content       []byte
+	ContentSha256 []byte
+	CreatedAt     time.Time
 }
 
 type SocialForumEntry struct {

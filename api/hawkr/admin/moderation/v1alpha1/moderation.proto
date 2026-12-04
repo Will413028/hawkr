@@ -105,8 +105,7 @@ message CaseReversal {
   string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// CaseSnapshot 是案件最近一份凍結的被檢舉內容（檢舉當下的版本）：依對象種類恰好設一個欄位。
-message CaseSnapshot {
+message ReportedContentSnapshot {
   oneof content {
     SocialSnapshot social = 1;
     BuyerSnapshot buyer = 2;
@@ -130,7 +129,6 @@ message SocialSnapshot {
 // BuyerSnapshot 是被檢舉買家的公開檔案快照。
 message BuyerSnapshot {
   string display_name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 頭像的資產 ID（moderation 自己保存的複本）；沒有頭像是空字串。
   string avatar_asset_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
@@ -154,7 +152,6 @@ message ReviewReplySnapshot {
   string store_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 評價 ID（回覆沒有自己的 ID）。
   string review_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 評價的買家（上下文）。
   string reviewer_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string body = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional google.protobuf.Timestamp authored_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -230,7 +227,7 @@ message GetCaseResponse {
   // 全部檢舉，送出時間由舊到新。
   repeated CaseReport reports = 2;
   // 案件最近一份凍結的被檢舉內容；沒有快照（結案滿保留期後被清除）不設。
-  optional CaseSnapshot snapshot = 3;
+  optional ReportedContentSnapshot snapshot = 3;
 }
 
 message DecideCaseRequest {

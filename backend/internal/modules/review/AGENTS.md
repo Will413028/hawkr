@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`review_images`（最多 4 張）、`hides`（隱藏紀錄，含還原）、`rating_recompute_queue`（商品評分待重算佇列）。附圖的資產 ID 是 UUID，資產由 media 擁有。讀取模型：無。
+schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`review_images`（最多 4 張）、`hides`、`evidence_snapshots`（評價及店家回覆證據，依 `capture_id` 去重，由 `internal/platform/preservation` 管理）、`rating_recompute_queue`。附圖資產 ID 是 UUID，由 media 擁有。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -39,4 +39,4 @@ schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`
 
 ## 決策紀錄
 
-從 review-service 沿用的每個機制、當時的決定與理由，以及與 review-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。
+review-service 沿用盤點見 `CARRYOVER.md`；改動前先讀相關列。

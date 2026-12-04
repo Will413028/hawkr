@@ -3,9 +3,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
 	"testing"
@@ -25,7 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -49,6 +53,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 	))
 	bus := events.NewBus()
 	queue, err := jobs.NewInsertOnly(d)
@@ -59,7 +64,6 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f := &visibilityFixture{t: t, d: d, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return f.now }
 	f.media = media.NewFake()
-	f.media.Now = clock
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	f.seller = seller.New(seller.Deps{
@@ -154,6 +158,14 @@ func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) seller.
 		f.t.Fatal(err)
 	}
 	return r.Measure
+}
+
+func evidenceSnapshotID(t *testing.T, measure seller.Measure) uuid.UUID {
+	t.Helper()
+	if len(measure.Contents) != 1 || measure.Contents[0].EvidenceRef == nil || measure.Contents[0].EvidenceRef.OwnerKind != seller.EvidenceOwnerCatalog {
+		t.Fatalf("商品措施沒有 catalog 證據快照參照：%+v", measure.Contents)
+	}
+	return measure.Contents[0].EvidenceRef.SnapshotID
 }
 
 func (f *visibilityFixture) revoke(m seller.Measure) {
@@ -366,7 +378,7 @@ func TestMeasureCreatedHidesProductAndSellerCannotReactivate(t *testing.T) {
 	if err != nil || updated.Status != catalog.StatusArchived || updated.Title != in.Title {
 		t.Fatalf("措施期間仍可編輯且狀態不變：product=%+v err=%v", updated, err)
 	}
-	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, evidenceSnapshotID(t, measure))
 	if err != nil || snapshot.Content.Title != p.Title {
 		t.Fatalf("建立時快照沒有保留原標題：snapshot=%+v err=%v", snapshot, err)
 	}
@@ -384,10 +396,14 @@ func TestRevokeMakesActiveProductVisibleAgain(t *testing.T) {
 	if err != nil || got.Status != catalog.StatusActive {
 		t.Fatalf("撤銷後原 ACTIVE 商品應立即恢復可見：product=%+v err=%v", got, err)
 	}
-	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
-	wantRetainUntil := f.now.Add(retention.Period(retention.Appeal))
-	if err != nil || snapshot.RetainUntil == nil || !snapshot.RetainUntil.Equal(wantRetainUntil) {
-		t.Fatalf("撤銷時間起算的保留期限錯誤：snapshot=%+v err=%v", snapshot, err)
+	snapshotID := evidenceSnapshotID(t, measure)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID)
+	var until time.Time
+	if err == nil {
+		err = f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until)
+	}
+	if err != nil || !until.Equal(f.now.Add(184*24*time.Hour)) || snapshot.Content.Title != p.Title {
+		t.Fatalf("撤銷時間起算的集中保留期限錯誤：snapshot=%+v until=%v err=%v", snapshot, until, err)
 	}
 }
 
@@ -422,7 +438,8 @@ func TestSnapshotEqualsContentAtCreationAndSurvivesEdits(t *testing.T) {
 	storeID, accountID := f.store()
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
 	measure := f.takedown(storeID, p.ID)
-	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	snapshotID := evidenceSnapshotID(t, measure)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +454,7 @@ func TestSnapshotEqualsContentAtCreationAndSurvivesEdits(t *testing.T) {
 	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
 		t.Fatal(err)
 	}
-	after, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	after, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID)
 	if err != nil || after.ContentVersion != snapshot.ContentVersion || after.Content.Title != p.Title || after.Content.Skus[0].Price != p.Skus[0].Price || len(after.Content.Description) != 0 {
 		t.Fatalf("修改商品不應改變不可變快照：snapshot=%+v err=%v", after, err)
 	}
@@ -453,7 +470,7 @@ func TestOriginalImageDeletedAfterEditButSecureCopyKept(t *testing.T) {
 	content := []byte("evidence-image")
 	f.media.PutSecure(originalID, content)
 	measure := f.takedown(storeID, p.ID)
-	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, evidenceSnapshotID(t, measure))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,36 +502,180 @@ func TestOriginalImageDeletedAfterEditButSecureCopyKept(t *testing.T) {
 	}
 }
 
-func TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention(t *testing.T) {
+func TestSnapshotCleanupMarksCopiesDeletedAfterRetention(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
 	storeID, accountID := f.store()
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
 	measure := f.takedown(storeID, p.ID)
-	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
+	snapshotID := evidenceSnapshotID(t, measure)
+	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	secureID := snapshot.Content.Gallery[0].SecureAssetID
-	if !f.media.IsHeld(secureID) {
-		t.Fatal("措施期間 SECURE 副本應保全")
-	}
-	f.now = f.now.Add(2 * 24 * time.Hour)
+	f.now = f.now.Add(30 * 24 * time.Hour)
 	f.revoke(measure)
-	retained, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID)
-	if err != nil || retained.RetainUntil == nil || !retained.RetainUntil.Equal(f.now.Add(retention.Period(retention.Appeal))) {
-		t.Fatalf("撤銷後快照未設定 184 天期限：snapshot=%+v err=%v", retained, err)
+	var until time.Time
+	if err := f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until); err != nil || !until.Equal(f.now.Add(184*24*time.Hour)) {
+		t.Fatalf("撤銷後集中 hold 未設定 184 天期限：until=%v err=%v", until, err)
 	}
-	f.now = retained.RetainUntil.Add(time.Nanosecond)
+	f.now = until.Add(time.Nanosecond)
 	count, err := f.catalog.RunEvidenceCleanup(ctx)
 	if err != nil || count != 1 {
 		t.Fatalf("清理快照數=%d err=%v，預期清理 1 筆", count, err)
 	}
-	if _, err := f.catalog.GetEvidenceSnapshot(ctx, "MEASURE", measure.ID, p.ID); !errors.Is(err, catalog.ErrEvidenceSnapshotNotFound) {
+	if _, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID); !errors.Is(err, catalog.ErrEvidenceSnapshotNotFound) {
 		t.Fatalf("過期快照仍存在：%v", err)
 	}
-	if f.media.IsHeld(secureID) || !f.media.IsDeleted(secureID) || f.media.IsDeleted(p.Gallery[0].AssetID) {
-		t.Fatalf("清理應解除副本保全、刪除副本、保留公開原圖：held=%v copyDeleted=%v originalDeleted=%v", f.media.IsHeld(secureID), f.media.IsDeleted(secureID), f.media.IsDeleted(p.Gallery[0].AssetID))
+	if !f.media.IsDeleted(secureID) || f.media.IsDeleted(p.Gallery[0].AssetID) {
+		t.Fatalf("清理應標記副本刪除、保留公開原圖：copyDeleted=%v originalDeleted=%v", f.media.IsDeleted(secureID), f.media.IsDeleted(p.Gallery[0].AssetID))
 	}
+}
+
+func TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	firstProduct := f.product(storeID, accountID, catalog.StatusActive, 5)
+	secondProduct := f.product(storeID, accountID, catalog.StatusActive, 5)
+	firstMeasure := f.takedown(storeID, firstProduct.ID)
+	secondMeasure := f.takedown(storeID, secondProduct.ID)
+	firstSnapshotID := evidenceSnapshotID(t, firstMeasure)
+	secondSnapshotID := evidenceSnapshotID(t, secondMeasure)
+	firstSnapshot, err := f.catalog.GetEvidenceSnapshot(ctx, firstSnapshotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondSnapshot, err := f.catalog.GetEvidenceSnapshot(ctx, secondSnapshotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstCopy := firstSnapshot.Content.Gallery[0].SecureAssetID
+	secondCopy := secondSnapshot.Content.Gallery[0].SecureAssetID
+	registry := preservation.New(f.d, func() time.Time { return f.now })
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: firstMeasure.ID}, f.now.Add(-time.Hour))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	count, err := f.catalog.RunEvidenceCleanup(ctx)
+	if err != nil || count != 1 {
+		t.Fatalf("cleanup count=%d err=%v, want one expired-hold snapshot", count, err)
+	}
+	if _, err := f.catalog.GetEvidenceSnapshot(ctx, firstSnapshotID); !errors.Is(err, catalog.ErrEvidenceSnapshotNotFound) {
+		t.Fatalf("expired snapshot remains: %v", err)
+	}
+	if _, err := f.catalog.GetEvidenceSnapshot(ctx, secondSnapshotID); err != nil {
+		t.Fatalf("active-held snapshot was deleted: %v", err)
+	}
+	if !f.media.IsDeleted(firstCopy) {
+		t.Fatal("刪除的快照必須在同一 transaction 標記副本刪除")
+	}
+	if f.media.IsDeleted(secondCopy) {
+		t.Fatal("仍有 preservation hold 的快照副本必須保留")
+	}
+}
+
+func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	measure := f.takedown(storeID, p.ID)
+	snapshotID := evidenceSnapshotID(t, measure)
+	var source media.ConfirmedAsset
+	var copyID uuid.UUID
+	keyring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue, err := jobs.NewInsertOnly(f.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	realMedia := media.New(media.Deps{
+		DB: f.d, Jobs: queue, Store: media.NewMemoryStore(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Keyring: keyring,
+	})
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := realMedia.PutPublic(ctx, media.Uploader{ID: accountID}, bytes.NewReader(pngData.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		source, err = realMedia.Confirm(ctx, media.Uploader{ID: accountID}, staged.Token, media.VisibilityPublic)
+		if err != nil {
+			return err
+		}
+		copyID, err = realMedia.CopyToSecure(ctx, media.Uploader{ID: accountID}, source.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := realMedia.ProcessCopies(ctx); err != nil || n != 1 {
+		t.Fatalf("完成 SECURE 副本 = %d, %v", n, err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE catalog.evidence_snapshots
+		SET content = jsonb_set(jsonb_set(content, '{gallery,0,original_asset_id}', to_jsonb($1::text)), '{gallery,0,secure_asset_id}', to_jsonb($2::text))
+		WHERE id = $3`, source.ID, copyID, snapshotID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE media.staged_uploads SET expires_at = $2 WHERE asset_id = $1`, copyID, f.now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var referenced bool
+	if err := f.d.Pool().QueryRow(ctx, `SELECT content->'gallery'->0->>'secure_asset_id' = $2 FROM catalog.evidence_snapshots WHERE id = $1`, snapshotID, copyID.String()).Scan(&referenced); err != nil || !referenced {
+		t.Fatalf("active snapshot 不再引用 SECURE 副本：referenced=%v err=%v", referenced, err)
+	}
+	gc, err := realMedia.CollectGarbage(ctx)
+	if err != nil || gc.Claimed != 0 || gc.Deleted != 0 {
+		t.Fatalf("live snapshot 引用的 SECURE 副本遭 upload reclaim：result=%+v err=%v", gc, err)
+	}
+	if got := mediaPhysicalState(t, f, copyID); got != "STAGED" {
+		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
+	}
+	cleanup := catalog.New(catalog.Deps{
+		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia,
+		Restock: seedRestock{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil },
+	})
+	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {
+		t.Fatalf("snapshot 有 active preservation hold 時 cleanup = %d, %v，預期保留", n, err)
+	}
+	if got := mediaPhysicalState(t, f, copyID); got != "STAGED" {
+		t.Fatalf("active preservation hold 下 SECURE 複本狀態 = %s，預期 STAGED", got)
+	}
+	registry := preservation.New(f.d, func() time.Time { return f.now })
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: measure.ID}, f.now.Add(-time.Hour))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 1 {
+		t.Fatalf("preservation hold 到期後 cleanup = %d, %v，預期刪除快照", n, err)
+	}
+	if _, err := cleanup.GetEvidenceSnapshot(ctx, snapshotID); !errors.Is(err, catalog.ErrEvidenceSnapshotNotFound) {
+		t.Fatalf("purge 後快照仍存在：%v", err)
+	}
+	if n, err := realMedia.ApplyDeletions(ctx); err != nil || n != 1 {
+		t.Fatalf("套用 snapshot purge 的 media 刪除請求 = %d, %v", n, err)
+	}
+	if got := mediaPhysicalState(t, f, copyID); got != "DELETING" {
+		t.Fatalf("snapshot purge 後 SECURE 複本狀態 = %s，預期 DELETING", got)
+	}
+}
+
+func mediaPhysicalState(t *testing.T, f *visibilityFixture, id uuid.UUID) string {
+	t.Helper()
+	var state string
+	if err := f.d.Pool().QueryRow(t.Context(), `SELECT state FROM media.assets WHERE id = $1`, id).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	return state
 }

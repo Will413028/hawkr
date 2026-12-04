@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -24,19 +23,8 @@ const batchSize = 500
 type Deps struct {
 	DB     *db.DB
 	Buyer  *buyer.Module
-	Seller Seller
-	Media  Media
 	Now    func() time.Time
 	Logger *slog.Logger
-}
-
-type Seller interface {
-	CaseSnapshotHoldUntil(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*time.Time, error)
-}
-
-// Media 是保留期清理對 media 的依賴（*media.Module）：刪除過期快照時把它擁有的圖片複本 MarkDeleted，ctx 必須帶 transaction。
-type Media interface {
-	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
 }
 
 // Service 是保留期清理與檢舉人資料清除的 use case。
@@ -45,28 +33,14 @@ type Service struct{ d Deps }
 // New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
-// PurgeSnapshots 刪除結案超過保留期的案件的快照並清掉檢舉的說明與冪等紀錄，回傳刪除的快照數；冪等。
-func (s *Service) PurgeSnapshots(ctx context.Context) (int64, error) {
+func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
-	var total int64
-	after := uuid.Nil()
-	for {
-		n, selected, last, err := s.purgeBatch(ctx, cutoff, after)
-		if err != nil {
-			return total, err
-		}
-		total += n
-		if selected < batchSize {
-			break
-		}
-		after = last
-	}
 	if err := s.drain(ctx, "清除過期的檢舉說明", func(q *store.Queries) (int64, error) {
 		return q.ClearExpiredDescriptionsBatch(ctx, store.ClearExpiredDescriptionsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
 	}); err != nil {
-		return total, err
+		return err
 	}
-	return total, s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(q *store.Queries) (int64, error) {
+	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(q *store.Queries) (int64, error) {
 		return q.DeleteExpiredReportRequestsBatch(ctx, store.DeleteExpiredReportRequestsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
 	})
 }
@@ -86,64 +60,6 @@ func (s *Service) drain(ctx context.Context, what string, batch func(q *store.Qu
 			return nil
 		}
 	}
-}
-
-func (s *Service) purgeBatch(ctx context.Context, cutoff time.Time, after uuid.UUID) (deleted int64, selected int, last uuid.UUID, err error) {
-	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := store.New(s.d.DB.Conn(ctx))
-		rows, err := q.ExpiredSnapshotsBatch(ctx, store.ExpiredSnapshotsBatchParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
-		if err != nil {
-			return err
-		}
-		selected = len(rows)
-		if selected == 0 {
-			return nil
-		}
-		last = rows[len(rows)-1]
-		holds, err := s.d.Seller.CaseSnapshotHoldUntil(ctx, rows)
-		if err != nil {
-			return err
-		}
-		now := s.d.Now().UTC()
-		kept := make([]uuid.UUID, 0, len(rows))
-		for _, id := range rows {
-			until, held := holds[id]
-			if !held || (until != nil && !until.After(now)) {
-				kept = append(kept, id)
-			}
-		}
-		if len(kept) == 0 {
-			return nil
-		}
-		owned, err := q.DeleteSnapshots(ctx, kept)
-		if err != nil {
-			return err
-		}
-		deleted = int64(len(owned))
-		return s.retireAssets(ctx, owned)
-	})
-	if err != nil {
-		return 0, selected, last, fmt.Errorf("moderation：清除過期的快照：%w", err)
-	}
-	return deleted, selected, last, nil
-}
-
-func (s *Service) retireAssets(ctx context.Context, owned [][]uuid.UUID) error {
-	var assets []uuid.UUID
-	for _, ids := range owned {
-		for _, id := range ids {
-			if !slices.Contains(assets, id) {
-				assets = append(assets, id)
-			}
-		}
-	}
-	if len(assets) == 0 {
-		return nil
-	}
-	if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
-		return fmt.Errorf("moderation：標記快照圖片刪除：%w", err)
-	}
-	return nil
 }
 
 // OnBuyerDeletionRequested 是買家進入刪除中時同 transaction 的訂閱者（單體規則 4 的原子狀態變更）：清掉這位檢舉人（含同一帳號的歷史身分）全部檢舉的說明、冪等紀錄與每日計數列；
@@ -196,37 +112,36 @@ func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) e
 	return nil
 }
 
-// PurgeSnapshotsArgs 是每日清除過期快照的 River job。
-type PurgeSnapshotsArgs struct{}
+type PurgeExpiredReportsArgs struct{}
 
 // Kind 是 River 的 job 種類。
-func (PurgeSnapshotsArgs) Kind() string { return "moderation.purge_snapshots" }
+func (PurgeExpiredReportsArgs) Kind() string { return "moderation.purge_expired_reports" }
 
 // InsertOpts 讓同一個時段內的排程與重啟合併。
-func (PurgeSnapshotsArgs) InsertOpts() river.InsertOpts {
+func (PurgeExpiredReportsArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(12 * time.Hour)
 }
 
 type purgeWorker struct {
-	river.WorkerDefaults[PurgeSnapshotsArgs]
+	river.WorkerDefaults[PurgeExpiredReportsArgs]
 	svc *Service
 }
 
-func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeSnapshotsArgs]) error {
-	_, err := w.svc.PurgeSnapshots(ctx)
-	return err
+func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeExpiredReportsArgs]) error {
+	return w.svc.PurgeExpiredReports(ctx)
 }
 
-func (w *purgeWorker) Timeout(*river.Job[PurgeSnapshotsArgs]) time.Duration { return 30 * time.Minute }
+func (w *purgeWorker) Timeout(*river.Job[PurgeExpiredReportsArgs]) time.Duration {
+	return 30 * time.Minute
+}
 
 // AddWorkers 登記清除的 worker。
 func (s *Service) AddWorkers(workers *river.Workers) { river.AddWorker(workers, &purgeWorker{svc: s}) }
 
-// PeriodicJobs 是每日清除過期快照（啟動時也跑一次）。
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(
 		river.PeriodicInterval(24*time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) { return PurgeSnapshotsArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "moderation.purge_snapshots", RunOnStart: true},
+		func() (river.JobArgs, *river.InsertOpts) { return PurgeExpiredReportsArgs{}, nil },
+		&river.PeriodicJobOpts{ID: "moderation.purge_expired_reports", RunOnStart: true},
 	)}
 }

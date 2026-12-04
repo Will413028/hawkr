@@ -187,8 +187,8 @@ export default function ModerationCaseDetailPage() {
 		}
 		closeReverse();
 	};
-	const snapshot = detail.data?.snapshot;
-	const snapshotRows = snapshotView(snapshot);
+	const reportedContent = detail.data?.snapshot;
+	const snapshotRows = snapshotView(reportedContent);
 
 	return (
 		<div className="certification-detail-page">
@@ -267,7 +267,7 @@ export default function ModerationCaseDetailPage() {
 				icon="description"
 				title="被檢舉內容"
 			>
-				{snapshot === undefined ? (
+				{reportedContent === undefined ? (
 					<p>沒有內容快照（結案滿保留期後已清除）。</p>
 				) : snapshotRows === undefined ? (
 					<p>內容種類無法辨識。</p>
