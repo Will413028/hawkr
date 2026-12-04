@@ -141,12 +141,7 @@ WHERE u.id IN (
     FOR NO KEY UPDATE OF u2 SKIP LOCKED)
   AND u.state = 'READY';
 
--- name: LockDeletingUpload :one
-SELECT id, asset_id, planned_asset_id FROM media.staged_uploads WHERE id = sqlc.arg(id) AND state = 'DELETING' FOR NO KEY UPDATE;
 
--- name: RestoreHeldUpload :execrows
-UPDATE media.staged_uploads SET state = 'READY', updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND state = 'DELETING' AND asset_id IS NOT NULL AND reject_reason IS NULL;
 
 -- name: InsertCopyUpload :exec
 INSERT INTO media.staged_uploads (

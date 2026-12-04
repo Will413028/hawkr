@@ -206,7 +206,7 @@ func (s *Service) AdminCases(ctx context.Context, in model.CaseListInput) (model
 		}
 	}
 	if in.Category != nil {
-		if err := model.OneOf(*in.Category, policy.Assessable(), "Category", text.ListCategoryInvalid().Text); err != nil {
+		if err := model.OneOf(*in.Category, policy.StoreAssessable(), "Category", text.ListCategoryInvalid().Text); err != nil {
 			return model.AdminCasePage{}, err
 		}
 	}

@@ -5,12 +5,12 @@
 ## 1. 範圍與公開介面
 
 - 模組目前只有根套件 API 與 job，沒有對外入口（Connect handler）。
-- 資料在 schema `social`（`db/schema.sql`）：`posts`、`post_schedules`（排程發布，見 §2）、`post_hashtags`、`comments`、`comment_likes`、`post_likes`、`forum_entries`、`hides`、`sanctions`、`inactive_authors`（買家刪帳的複本）、`content_takedowns`（seller 內容下架措施的複本）、`post_stats`、`comment_stats`、`forum_entry_stats`、`post_views`、`view_salts`、`post_shares`。貼文圖的資產 ID 是 UUID，資產由 media 擁有。函式與 trigger 在 `db/objects.sql`，沒有 view。
+- 資料在 schema `social`（`db/schema.sql`）：`posts`、`post_schedules`（排程發布，見 §2）、`post_hashtags`、`comments`、`comment_likes`、`post_likes`、`forum_entries`、`hides`、`sanctions`、`inactive_authors`（買家刪帳的複本）、`content_takedowns`（seller 內容下架措施的複本）、`post_stats`、`comment_stats`、`forum_entry_stats`、`post_views`、`view_salts`、`post_shares`、`evidence_snapshots`（報告與措施當下的 owner 證據）。貼文圖的資產 ID 是 UUID，資產由 media 擁有。函式與 trigger 在 `db/objects.sql`，沒有 view。
 - migration 是兩支基線：`social_baseline`（Atlas 從 `schema.sql` 生成，含 `CREATE SCHEMA`）與手寫的 `social_objects`（`objects.sql` 的函式與 trigger）；部署後不得改已套用的 migration。
 - 模組事件 `PostPublished`（帶 `origin`：`DIRECT` 或 `SCHEDULED`，排程的另帶排程 ID 與發起者）、`PostScheduleCanceled{schedule_id, post_id, reason}`、貼文寫入事件 `PostCreated`、`PostUpdated`、`PostUnpublished`、`PostScheduled`（冪等 no-op 發 `PostPublishRepeated`、`PostUnpublishRepeated`；每個成功的寫入一次，店主與代行都發，選用的 Actor 是代行者，A7-D27）、`CommentCreated`、`CommentReplied`、`PostLiked`、`CommentLiked`（留言被按讚，帶按讚者與留言作者的 (kind, id)；只在真的新增一列時發）只帶領域鍵。A7-3 的 legacy relay 另經 `Module.CommentForRelay`（不帶觀看者、按 ID 讀留言此刻的內容與計數）補通知的留言快照，隨 relay 在 A8 刪除。
-- 買家的社群處分（`sanctions`）與隱藏紀錄（`hides`）對 moderation 提供 `Hide`、`Restore`、`Warn`、`ContentOwner`，對 moderation 與 `httpapi` 提供 `ContentSnapshot`（內容此刻的歸屬、本文與媒體參照，加作者發文時間與連結目標：貼文與貼文留言連到貼文 `PostID`，討論區留言連到討論串 `ThreadID`＋店家；後台建立內容下架時取它當措施的內容快照，A7-D29），對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對作者提供 `MySanctions`、`MyHiddenContent`，對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
+- 買家的社群處分（`sanctions`）與隱藏紀錄（`hides`）對 moderation 提供 `Hide`、`Restore`、`Warn`、`ContentOwner`；證據以 owner freeze、snapshot ID 讀取與 `platform/preservation` holder API 管理。seller 讀取依 owner 公開 API 取摘要或完整快照。對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對作者提供 `MySanctions`、`MyHiddenContent`，對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
 - 後台貼文列表 `ListAdminPosts`（A7-2f-5）：不含草稿與已刪除的貼文，建立時間新到舊（keyset `(created_at, id)`，預設 20、上限 50），`AdminPostFilter.TakenDown` 為真只列有內容下架複本的貼文，每篇帶 `TakedownMeasureID`（同 `ListOwnPosts` 的規則）；授權在 `httpapi` 的後台 interceptor。貼文是店家的內容，沒有平台隱藏（A7-D5′）：解除下架走 seller 的措施撤銷。對外是 `httpapi/social` 的 `SocialAdminService.ListPosts`（權限 `social.posts.list`），handler 組合本方法與 moderation 的 `OpenReportCounts`。
-- 買家刪帳與店家退場各有實體清除 job；貼文的快取失效經 `platform/revalidate` 的 tag。
+- 買家刪帳與店家退場各有實體清除 job；social 的 `StoreRetired` 訂閱者保留內容 purge 排程，purge 略過 active-held evidence snapshot，週期 sweep 為 backstop。此訂閱只處理內容 purge，不再更新 evidence holds；貼文的快取失效經 `platform/revalidate` 的 tag。
 - 依賴：`buyer`、`seller`、`media`；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 2. 貼文與 hashtag
@@ -46,7 +46,7 @@
 - 固定代碼（`PUBLISHED`、`BUYER`）是 SQL 常數，不是 bind 參數：generic plan 無法用 `$1` 證明 partial index 的述詞。
 - 時間一律是請求的 clock（`now` 參數），不用 `now()`。
 - **keyset 的游標條件是單一列比較，沒有布林開關**：`(a, id) < (sqlc.arg(after_a), sqlc.arg(after_id))`；第一頁由 `model.*Cursor.Key()`（nil 回 `DescStart`／`AscStart` 的極值）給參數，所有頁同一個 prepared statement。`NOT has_cursor OR (…)` 在 generic plan 下是 Filter。
-- **回覆的 partial index 的述詞是旗標**：`comments_replies`、`forum_entries_replies` 是 `WHERE counted`。讀取只看 `counted`，planner 無法從它證明 `deleted_at IS NULL`，述詞寫成後者索引就用不上。改讀取的述詞時重量效能（`backend/docs/plans/2026-10-18-a7-social/step-1a-perf/README.md`）。
+- **回覆的 partial index 的述詞是旗標**：`comments_replies`、`forum_entries_replies` 是 `WHERE counted`。讀取只看 `counted`，planner 無法從它證明 `deleted_at IS NULL`，述詞寫成後者索引就用不上。改讀取的述詞時重量效能（`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-perf/README.md`）。
 
 ## 5. 個人封鎖與店家封鎖
 
@@ -58,7 +58,7 @@
 - 寫入端的讀取類前置檢查（貼文公開可讀、回覆目標可讀、讚的對象可讀、討論區可讀）帶呼叫者本人的觀看者，讀不到就不能寫。
 - 店家封鎖（`seller.StoreBlocksBuyer`，單向，不發布 `seller.pub_*`）併在寫入的身分解析：買家身分的寫入一律經 `actor.Resolver` 的 `ForWrite`（留言、討論區發言、留言讚）、`ForAuthor`（編輯自己的留言與發言）、`ForBuyerWrite`（貼文讚）。這三個入口先確認買家營運中，再檢查這家店有沒有封鎖他（PermissionDenied）。
 - 不檢查店家封鎖的路徑：`ForSelfService`（分享）、刪除自己的內容、取消讚（不解析買家身分）；瀏覽不經身分解析。被店家封鎖的買家仍讀得到店家的公開內容。
-- 封鎖檢查的來源是 `Deps.StoreBlocks`：必要依賴，`New` 缺它就 panic；型別是只含 `StoreBlocksBuyer` 的介面，正式組裝傳 `seller.Module`（`seller.Reader` 不提供它）。封鎖查詢的量測在 `backend/docs/plans/2026-10-18-a7-social/step-1b-perf/README.md`。
+- 封鎖檢查的來源是 `Deps.StoreBlocks`：必要依賴，`New` 缺它就 panic；型別是只含 `StoreBlocksBuyer` 的介面，正式組裝傳 `seller.Module`（`seller.Reader` 不提供它）。封鎖查詢的量測在 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1b-perf/README.md`。
 
 ## 6. 計數
 
@@ -90,9 +90,10 @@
 - 處分 `sanctions` 的 `kind` 目前只有 `WARNING`，`ends_at` 可為空。警告是紀錄，作者讀得到，不限制參與。
 - 案件以不透明的 `source_ref` 參照；social 只存隱藏與警告的紀錄。
 - 店家與買家的名稱、頭像在讀取時由 seller、buyer 批次補，social 不存快照。
+- `evidence_snapshots` 以案件或 measure ID 作 `capture_id`，依捕捉來源、內容種類、內容 ID 與內容雜湊去重；同案件同版本重報沿用 snapshot ID，案件措施另加 `MEASURE` hold。direct measure 以 measure ID 建新快照。Hold 期限由 `platform/preservation` 管理；建立快照與首個 hold 同 transaction。快照擁有其 SECURE 圖片副本；無 active preservation hold 時，cleanup 在刪快照的同一 transaction 呼叫 `MarkDeleted`。清除無 grace，最後一個 hold 結束後即可刪除。
 
 ## 9. 已知限制
 
 - 標籤的「包含」搜尋沒有索引（子字串 `LIKE`）：10⁵ 貼文下完整的建議 query p95 ≤ 146 ms。量測結果在 `CARRYOVER.md`「pg_trgm spike 與效能量測」。包含搜尋的 p95 超過 300 ms 時要重新評估。
-- `ListHiddenContentOf` 的游標條件是 join 上的 Filter：作者自己被隱藏的內容是有界集合，成本與游標深度無關。其餘 keyset query 都是 Index Cond，包含 `ListHashtagPosts`（排序鍵複製在 `post_hashtags.published_at`，由 trigger 維護）。實測 p95 超過 300 ms 時要重新評估；量測在 `backend/docs/plans/2026-10-18-a7-social/step-1a-perf/README.md`。
+- `ListHiddenContentOf` 的游標條件是 join 上的 Filter：作者自己被隱藏的內容是有界集合，成本與游標深度無關。其餘 keyset query 都是 Index Cond，包含 `ListHashtagPosts`（排序鍵複製在 `post_hashtags.published_at`，由 trigger 維護）。實測 p95 超過 300 ms 時要重新評估；量測在 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-perf/README.md`。
 - 商品驗證經 port 呼叫舊的 product-service（跨行程），在 transaction 之前呼叫。

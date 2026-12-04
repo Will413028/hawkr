@@ -1,8 +1,3 @@
-// Package report 是檢舉的送出：驗證對象存在而且公開可讀、不能檢舉自己、凍結內容快照、開案或掛進進行中的案件、去重與每日上限。
-//
-// 順序有意義（A7-D14、A7-D20）：先查「這位檢舉人是不是已經檢舉過」（重送回傳既有檢舉、不吃額度，不管內容現在還看不看得到），再做不鎖列的讀取（對象、作者、快照，
-// 單體規則 4 由下往上），才扣每日額度（單一 upsert），之後是 moderation 自己的列：開案（ON CONFLICT DO NOTHING 再讀）、掛進案件（版本加一並鎖住案件列）、快照、檢舉。
-// 同一位檢舉人的並行重送在最後一步撞到 (case_id, reporter_buyer_id)：整個 transaction 回滾（額度與版本跟著退回）再重來一次，第二次會在「已檢舉過」那一步回傳既有的。
 package report
 
 import (
@@ -19,9 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/snapshot"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	moderationtext "github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
@@ -29,10 +22,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -40,18 +35,18 @@ import (
 
 const maxAttempts = 4
 
-const maxCopyRounds = 3
-
 var errRetry = errors.New("moderation：並行競爭，重來")
 
 // Reviews 是送出檢舉用到的 review 方法（*review.Module）：唯讀的證據讀取。
 type Reviews interface {
 	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.ReportedReview, error)
+	FreezeEvidenceSnapshots(ctx context.Context, in review.EvidenceFreezeInput) ([]review.EvidenceSnapshot, error)
 }
 
 // Chats 是送出檢舉用到的 im 方法（*im.Module）：唯讀的證據讀取。
 type Chats interface {
 	MessageForReport(ctx context.Context, messageID uuid.UUID, reporter im.Party, window int) (im.ReportedMessage, error)
+	FreezeReportEvidence(ctx context.Context, in im.ReportEvidenceFreezeInput) (im.EvidenceSnapshot, error)
 }
 
 // Deps 是送出檢舉的依賴，全部必填。
@@ -63,21 +58,9 @@ type Deps struct {
 	IM     Chats
 	Seller *seller.Module
 	Buyer  *buyer.Module
-	Media  Media
 	NewID  func() uuid.UUID
 	Now    func() time.Time
 }
-
-// Media 是證據快照對 media 的依賴（B1-D20）：圖片在 transaction 外複製成新資產，在建快照的 transaction 內 Confirm；擁有者的流程沒有 MarkDeleted，
-// 快照的複本只由保留期清理在快照過期時刪除（retention）。
-type Media interface {
-	CopyPublic(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (media.PutPublicResult, error)
-	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
-}
-
-type needCopies struct{ sources []string }
-
-func (needCopies) Error() string { return "moderation：快照的圖片還沒有複本" }
 
 // Service 是檢舉送出的 use case。
 type Service struct {
@@ -125,28 +108,14 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Submi
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
-	copies := map[string]string{}
-	sourceGone := false
-	for attempts, rounds := 0, 0; attempts < maxAttempts; {
+	for attempts := 0; attempts < maxAttempts; {
 		var out model.SubmitResult
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			var err error
-			out, err = s.attempt(ctx, in, copies)
+			out, err = s.attempt(ctx, in)
 			return err
 		})
-		var need needCopies
 		switch {
-		case errors.As(err, &need):
-			if rounds++; rounds > maxCopyRounds {
-				return model.SubmitResult{}, copyRoundsExhausted(ctx, sourceGone)
-			}
-			if err := s.copySources(ctx, in, need.sources, copies); err != nil {
-				if apperr.KindOf(err) != apperr.KindNotFound {
-					return model.SubmitResult{}, err
-				}
-				sourceGone = true
-				attempts++
-			}
 		case errors.Is(err, errRetry):
 			attempts++
 		default:
@@ -154,21 +123,6 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Submi
 		}
 	}
 	return model.SubmitResult{}, fmt.Errorf("moderation：送出檢舉連續 %d 次遇到並行競爭", maxAttempts)
-}
-
-func copyRoundsExhausted(ctx context.Context, sourceGone bool) error {
-	if sourceGone {
-		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
-	}
-	return fmt.Errorf("moderation：送出檢舉連續 %d 輪複製證據圖片，內容仍在變動", maxCopyRounds)
-}
-
-func (s *Service) uploader(ctx context.Context, in model.SubmitInput) (media.Uploader, error) {
-	accountID, err := s.accountOf(ctx, in)
-	if err != nil {
-		return media.Uploader{}, err
-	}
-	return media.Uploader{ID: accountID}, nil
 }
 
 func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (int64, error) {
@@ -180,56 +134,6 @@ func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (
 		return st.AccountID, nil
 	}
 	return s.d.Buyer.AccountIDByBuyerID(ctx, in.ReporterBuyerID)
-}
-
-func (s *Service) copySources(ctx context.Context, in model.SubmitInput, sources []string, copies map[string]string) error {
-	up, err := s.uploader(ctx, in)
-	if err != nil {
-		return err
-	}
-	for _, src := range sources {
-		if _, ok := copies[src]; ok {
-			continue
-		}
-		id, err := uuid.Parse(src)
-		if err != nil {
-			return fmt.Errorf("moderation：快照的圖片資產 ID %q 不是 UUID：%w", src, err)
-		}
-		res, err := s.d.Media.CopyPublic(ctx, up, id)
-		if err != nil {
-			return err
-		}
-		copies[src] = res.Token
-	}
-	return nil
-}
-
-func (s *Service) ownCopies(ctx context.Context, in model.SubmitInput, content snapshot.Content, sources []string, copies map[string]string) (snapshot.Content, []uuid.UUID, error) {
-	var missing []string
-	for _, src := range sources {
-		if _, ok := copies[src]; !ok {
-			missing = append(missing, src)
-		}
-	}
-	if len(missing) > 0 {
-		return snapshot.Content{}, nil, needCopies{sources: missing}
-	}
-	up, err := s.uploader(ctx, in)
-	if err != nil {
-		return snapshot.Content{}, nil, err
-	}
-	to := make(map[string]string, len(sources))
-	owned := make([]uuid.UUID, 0, len(sources))
-	for _, src := range sources {
-		a, err := s.d.Media.Confirm(ctx, up, copies[src], media.VisibilityPublic)
-		if err != nil {
-			return snapshot.Content{}, nil, fmt.Errorf("moderation：確認證據圖片 %s 的複本：%w", src, err)
-		}
-		to[src] = a.ID.String()
-		owned = append(owned, a.ID)
-	}
-	slices.SortFunc(owned, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-	return content.ReplaceAssets(to), owned, nil
 }
 
 func (s *Service) lockReporter(ctx context.Context, in model.SubmitInput) error {
@@ -245,10 +149,7 @@ func (s *Service) lockReporter(ctx context.Context, in model.SubmitInput) error 
 	return err
 }
 
-func (s *Service) attempt(ctx context.Context, in model.SubmitInput, copies map[string]string) (model.SubmitResult, error) {
-	if err := s.lockReporter(ctx, in); err != nil {
-		return model.SubmitResult{}, err
-	}
+func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.SubmitResult, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	var hash []byte
 	if in.RequestID != nil {
@@ -258,6 +159,9 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput, copies map[
 		case err == nil:
 			if !bytes.Equal(first.RequestHash, hash) {
 				return model.SubmitResult{}, apperr.InvalidInputOn([]string{"RequestID"}, "%s", moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx)))
+			}
+			if err := s.lockReporter(ctx, in); err != nil {
+				return model.SubmitResult{}, err
 			}
 			return s.replay(ctx, q, first.ModerationReport)
 		case !errors.Is(err, pgx.ErrNoRows):
@@ -269,6 +173,9 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput, copies map[
 	})
 	switch {
 	case err == nil:
+		if err := s.lockReporter(ctx, in); err != nil {
+			return model.SubmitResult{}, err
+		}
 		if err := s.recordRequest(ctx, q, in, existing.ID, hash); err != nil {
 			return model.SubmitResult{}, err
 		}
@@ -277,27 +184,35 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput, copies map[
 		return model.SubmitResult{}, fmt.Errorf("moderation：查既有的檢舉：%w", err)
 	}
 
-	content, err := s.freeze(ctx, in)
-	if err != nil {
-		return model.SubmitResult{}, err
-	}
-	_, sum := snapshot.Encode(content)
 	now := s.d.Now().UTC()
-
-	if _, err := s.bump(ctx, q, in, now); errors.Is(err, pgx.ErrNoRows) {
-		return model.SubmitResult{}, apperr.ResourceExhausted(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now), "%s",
-			moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit}))
-	} else if err != nil {
-		return model.SubmitResult{}, fmt.Errorf("moderation：計每日檢舉數：%w", err)
+	if err := s.checkQuota(ctx, q, in, now); err != nil {
+		return model.SubmitResult{}, err
 	}
-
-	c, created, err := s.openCase(ctx, q, in.Target, now)
+	if err := s.lockReportParticipants(ctx, in); err != nil {
+		return model.SubmitResult{}, err
+	}
+	reportID := s.d.NewID()
+	var c store.ModerationCase
+	var created bool
+	prepareCapture := func(ctx context.Context) (uuid.UUID, error) {
+		var err error
+		c, created, err = s.openCase(ctx, q, in.Target, now)
+		if err != nil {
+			return uuid.Nil(), err
+		}
+		if _, err := s.bump(ctx, q, in, now); errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil(), s.quotaExceeded(ctx, now)
+		} else if err != nil {
+			return uuid.Nil(), fmt.Errorf("moderation：計每日檢舉數：%w", err)
+		}
+		return c.ID, nil
+	}
+	ownerKind, evidenceSnapshotID, err := s.freezeEvidence(ctx, in, now, prepareCapture)
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
-	attached := c
 	if !created {
-		attached, err = q.AttachToCase(ctx, c.ID)
+		c, err = q.AttachToCase(ctx, c.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.SubmitResult{}, errRetry
 		}
@@ -306,42 +221,13 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput, copies map[
 		}
 	}
 
-	stored, owned := content, []uuid.UUID{}
-	if sources := content.AssetIDs(); len(sources) > 0 {
-		_, err := q.SnapshotIDByHash(ctx, store.SnapshotIDByHashParams{CaseID: c.ID, ContentSha256: sum[:]})
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			if stored, owned, err = s.ownCopies(ctx, in, content, sources, copies); err != nil {
-				return model.SubmitResult{}, err
-			}
-		case err != nil:
-			return model.SubmitResult{}, fmt.Errorf("moderation：查既有的快照：%w", err)
-		}
-	}
-	body, _ := snapshot.Encode(stored)
-
-	snapshotID := s.d.NewID()
-	n, err := q.InsertSnapshot(ctx, store.InsertSnapshotParams{
-		ID: snapshotID, CaseID: c.ID, ContentSha256: sum[:], Content: body, AssetIds: owned, CapturedAt: now,
-	})
-	if err != nil {
-		return model.SubmitResult{}, fmt.Errorf("moderation：寫入快照：%w", err)
-	}
-	if n == 0 && len(owned) > 0 {
-		return model.SubmitResult{}, errRetry
-	}
-	if n == 0 {
-		if snapshotID, err = q.SnapshotIDByHash(ctx, store.SnapshotIDByHashParams{CaseID: c.ID, ContentSha256: sum[:]}); err != nil {
-			return model.SubmitResult{}, fmt.Errorf("moderation：讀取快照：%w", err)
-		}
-	}
 	var desc *string
 	if in.Description != "" {
 		desc = &in.Description
 	}
 	row, err := q.InsertReport(ctx, store.InsertReportParams{
-		ID: s.d.NewID(), CaseID: c.ID, ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), Category: string(in.Category),
-		Description: desc, SnapshotID: &snapshotID, CreatedAt: now,
+		ID: reportID, CaseID: c.ID, ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), Category: string(in.Category),
+		Description: desc, EvidenceOwnerKind: ownerKind, EvidenceSnapshotID: evidenceSnapshotID, CreatedAt: now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.SubmitResult{}, errRetry
@@ -358,7 +244,49 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput, copies map[
 	}); err != nil {
 		return model.SubmitResult{}, err
 	}
-	return model.SubmitResult{Report: view.Report(row, nil), Case: view.Case(attached), Created: true}, nil
+	return model.SubmitResult{Report: view.Report(row, nil), Case: view.Case(c), Created: true}, nil
+}
+
+func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) error {
+	var count int32
+	var err error
+	if in.ReporterStoreID > 0 {
+		count, err = q.StoreDailyCount(ctx, store.StoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now)})
+	} else {
+		count, err = q.BuyerDailyCount(ctx, store.BuyerDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now)})
+	}
+	if err != nil {
+		return fmt.Errorf("moderation：查每日檢舉額度：%w", err)
+	}
+	if count >= model.DailyReportLimit {
+		return s.quotaExceeded(ctx, now)
+	}
+	return nil
+}
+
+func (s *Service) quotaExceeded(ctx context.Context, now time.Time) error {
+	return apperr.ResourceExhausted(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now), "%s",
+		moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit}))
+}
+
+func (s *Service) lockReportParticipants(ctx context.Context, in model.SubmitInput) error {
+	if in.Target.Kind != model.TargetBuyer || in.ReporterBuyerID <= 0 {
+		return s.lockReporter(ctx, in)
+	}
+	ids := []int64{in.ReporterBuyerID, in.Target.BuyerID}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	for _, id := range ids {
+		if err := s.d.Buyer.LockNotClosed(ctx, id); apperr.KindOf(err) == apperr.KindNotFound {
+			if id == in.ReporterBuyerID {
+				return apperr.NotFound("%s", moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
+			}
+			return apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func buyerPtr(in model.SubmitInput) *int64 {
@@ -496,39 +424,128 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, t model.Target
 	return row, false, nil
 }
 
-func (s *Service) freeze(ctx context.Context, in model.SubmitInput) (snapshot.Content, error) {
+func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, prepareCapture func(context.Context) (uuid.UUID, error)) (string, uuid.UUID, error) {
+	accountID, err := s.accountOf(ctx, in)
+	if err != nil {
+		return "", uuid.Nil(), err
+	}
+	missing := func() (string, uuid.UUID, error) {
+		return "", uuid.Nil(), apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+	}
 	switch in.Target.Kind {
 	case model.TargetBuyer:
-		return s.freezeBuyer(ctx, in)
-	case model.TargetReview:
-		return s.freezeReview(ctx, in)
-	case model.TargetChatMessage:
-		return s.freezeChatMessage(ctx, in)
-	case model.TargetReviewReply:
-		return s.freezeReviewReply(ctx, in)
+		same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
+		if err != nil {
+			return "", uuid.Nil(), err
+		}
+		if same {
+			return "", uuid.Nil(), apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx)))
+		}
+		snap, err := s.d.Buyer.FreezeReportEvidence(ctx, buyer.EvidenceFreezeInput{BuyerID: in.Target.BuyerID, AccountID: accountID, CapturedAt: now, PrepareCapture: prepareCapture})
+		if err != nil {
+			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+		}
+		return "BUYER", snap.ID, nil
 	case model.TargetPost, model.TargetComment, model.TargetForumEntry:
-		return s.freezeSocial(ctx, in)
+		rows, err := s.d.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			Holder: preservation.Holder{Kind: preservation.HolderReportCase}, PrepareCapture: prepareCapture, AccountID: accountID, CapturedAt: now,
+			Refs: []social.EvidenceRef{{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}},
+		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		for _, row := range rows {
+			if row.Kind == contentkind.Kind(in.Target.Kind) && row.ContentID == in.Target.ContentID {
+				if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}); err != nil {
+					return "", uuid.Nil(), err
+				}
+				return "SOCIAL", row.ID, nil
+			}
+		}
+		return missing()
+	case model.TargetReview, model.TargetReviewReply:
+		reported, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
+		if err != nil {
+			return "", uuid.Nil(), contentNotFound(ctx, err)
+		}
+		kind := contentkind.Kind("REVIEW")
+		if in.Target.Kind == model.TargetReview {
+			if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID}); err != nil {
+				return "", uuid.Nil(), err
+			}
+		} else {
+			if reported.Reply == nil {
+				return missing()
+			}
+			kind = contentkind.ReviewReply
+			if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorStore, ID: reported.StoreID}); err != nil {
+				return "", uuid.Nil(), err
+			}
+		}
+		rows, err := s.d.Review.FreezeEvidenceSnapshots(ctx, review.EvidenceFreezeInput{
+			Holder: preservation.Holder{Kind: preservation.HolderReportCase}, PrepareCapture: prepareCapture, AccountID: accountID, CapturedAt: now,
+			Refs: []review.EvidenceRef{{Kind: kind, ID: in.Target.ContentID}},
+		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		for _, row := range rows {
+			if row.Kind == kind && row.ContentID == in.Target.ContentID {
+				return "REVIEW", row.ID, nil
+			}
+		}
+		return missing()
+	case model.TargetChatMessage:
+		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
+		if in.ReporterStoreID > 0 {
+			st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
+			if err != nil {
+				return "", uuid.Nil(), contentNotFound(ctx, err)
+			}
+			party = im.Party{Kind: im.PartyStore, Store: &st}
+		}
+		reported, err := s.d.IM.MessageForReport(ctx, in.Target.ContentID, party, model.ChatContextWindow)
+		if err != nil {
+			return "", uuid.Nil(), contentNotFound(ctx, err)
+		}
+		author := social.Actor{Kind: social.ActorBuyer, ID: reported.Message.SenderID}
+		if reported.Message.SenderKind == im.PartyStore {
+			author.Kind = social.ActorStore
+		}
+		if err := s.notSelf(ctx, in, author); err != nil {
+			return "", uuid.Nil(), err
+		}
+		snap, err := s.d.IM.FreezeReportEvidence(ctx, im.ReportEvidenceFreezeInput{
+			MessageID: in.Target.ContentID, AccountID: accountID, CapturedAt: now, Reporter: party, Window: model.ChatContextWindow, PrepareCapture: prepareCapture,
+		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		return "IM", snap.ID, nil
+	default:
+		return "", uuid.Nil(), apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx)))
 	}
-	return snapshot.Content{}, apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx)))
 }
 
-func (s *Service) freezeSocial(ctx context.Context, in model.SubmitInput) (snapshot.Content, error) {
-	l := uitext.LocaleFrom(ctx)
-	st := social.Target{Kind: social.TargetKind(in.Target.Kind), ID: in.Target.ContentID}
-	snap, err := s.d.Social.ContentSnapshot(ctx, st)
-	if err != nil {
-		return snapshot.Content{}, err
+func buyerEvidenceError(ctx context.Context, err error) error {
+	var image *buyer.EvidenceImageUnavailableError
+	if errors.As(err, &image) {
+		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
-	if !snap.Exists || !snap.Readable {
-		return snapshot.Content{}, apperr.NotFound("%s", moderationtext.ReportContentNotFound(l))
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
 	}
-	if err := s.notSelf(ctx, in, snap.Author); err != nil {
-		return snapshot.Content{}, err
+	return err
+}
+
+func reportEvidenceError(ctx context.Context, err error) error {
+	var socialImage *social.EvidenceImageUnavailableError
+	var imImage *im.EvidenceImageUnavailableError
+	var buyerImage *buyer.EvidenceImageUnavailableError
+	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) || apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
-	return snapshot.Content{Kind: in.Target.Kind, Social: &snapshot.Social{
-		AuthorKind: string(snap.Author.Kind), AuthorID: snap.Author.ID, StoreID: snap.StoreID,
-		Body: snap.Body, MediaRefs: snap.MediaRefs, AuthoredAt: snap.AuthoredAt, PostID: uuidString(snap.PostID), ThreadID: uuidString(snap.ThreadID),
-	}}, nil
+	return err
 }
 
 func (s *Service) notSelf(ctx context.Context, in model.SubmitInput, author social.Actor) error {
@@ -549,120 +566,8 @@ func contentNotFound(ctx context.Context, err error) error {
 	return err
 }
 
-func (s *Service) freezeReview(ctx context.Context, in model.SubmitInput) (snapshot.Content, error) {
-	r, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
-	if err != nil {
-		return snapshot.Content{}, contentNotFound(ctx, err)
-	}
-	if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: r.BuyerID}); err != nil {
-		return snapshot.Content{}, err
-	}
-	out := snapshot.Review{
-		AuthorID: r.BuyerID, SubjectStoreID: r.StoreID, ProductID: r.ProductID, Rating: r.Rating,
-		Body: r.Content, MediaRefs: r.AssetIDs, AuthoredAt: r.CreatedAt,
-	}
-	if r.Reply != nil {
-		out.ReplyBody = r.Reply.Content
-	}
-	return snapshot.Content{Kind: model.TargetReview, Review: &out}, nil
-}
-
-func (s *Service) freezeChatMessage(ctx context.Context, in model.SubmitInput) (snapshot.Content, error) {
-	party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
-	if in.ReporterStoreID > 0 {
-		st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
-		if err != nil {
-			return snapshot.Content{}, contentNotFound(ctx, err)
-		}
-		party = im.Party{Kind: im.PartyStore, Store: &st}
-	}
-	m, err := s.d.IM.MessageForReport(ctx, in.Target.ContentID, party, model.ChatContextWindow)
-	if err != nil {
-		return snapshot.Content{}, contentNotFound(ctx, err)
-	}
-	author := social.Actor{Kind: social.ActorBuyer, ID: m.Message.SenderID}
-	var storeID int64
-	if m.Message.SenderKind == im.PartyStore {
-		author.Kind, storeID = social.ActorStore, m.Message.SenderID
-	}
-	if err := s.notSelf(ctx, in, author); err != nil {
-		return snapshot.Content{}, err
-	}
-	out := snapshot.Chat{
-		AuthorKind: string(author.Kind), AuthorID: author.ID, StoreID: storeID, Body: m.Message.Text, MediaRefs: assetRefs(m.Message.AssetID),
-		AuthoredAt: m.Message.CreatedAt, ConversationID: m.ConversationID.String(), Seq: m.Message.Seq,
-		Context: make([]snapshot.ContextMessage, len(m.Context)),
-	}
-	for i, c := range m.Context {
-		out.Context[i] = snapshot.ContextMessage{
-			Seq: c.Seq, SenderKind: string(c.SenderKind), SenderID: c.SenderID, Type: string(c.Type), Body: c.Text, MediaRefs: assetRefs(c.AssetID),
-			SentAt: c.CreatedAt, Hidden: c.Hidden, Erased: c.Erased,
-		}
-	}
-	return snapshot.Content{Kind: model.TargetChatMessage, Chat: &out}, nil
-}
-
-func (s *Service) freezeReviewReply(ctx context.Context, in model.SubmitInput) (snapshot.Content, error) {
-	r, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
-	if err != nil {
-		return snapshot.Content{}, contentNotFound(ctx, err)
-	}
-	if r.Reply == nil {
-		return snapshot.Content{}, apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
-	}
-	if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorStore, ID: r.StoreID}); err != nil {
-		return snapshot.Content{}, err
-	}
-	return snapshot.Content{Kind: model.TargetReviewReply, ReviewReply: &snapshot.ReviewReply{
-		StoreID: r.StoreID, ReviewID: r.ID.String(), ReviewerID: r.BuyerID, Body: r.Reply.Content, AuthoredAt: r.Reply.RepliedAt,
-	}}, nil
-}
-
-func assetRefs(id string) []string {
-	if id == "" {
-		return nil
-	}
-	return []string{id}
-}
-
-func (s *Service) freezeBuyer(ctx context.Context, in model.SubmitInput) (snapshot.Content, error) {
-	displays, err := s.d.Buyer.BatchDisplay(ctx, []int64{in.Target.BuyerID})
-	if err != nil {
-		return snapshot.Content{}, err
-	}
-	if len(displays) != 1 || displays[0].Deleted {
-		return snapshot.Content{}, apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
-	}
-	same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
-	if err != nil {
-		return snapshot.Content{}, err
-	}
-	if same {
-		return snapshot.Content{}, apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx)))
-	}
-	c := snapshot.Buyer{}
-	if displays[0].DisplayName != nil {
-		c.DisplayName = *displays[0].DisplayName
-	}
-	if displays[0].AvatarAssetID != nil {
-		c.AvatarAssetID = displays[0].AvatarAssetID.String()
-	}
-	return snapshot.Content{Kind: model.TargetBuyer, Buyer: &c}, nil
-}
-
-func (s *Service) reporterAccount(ctx context.Context, in model.SubmitInput) (int64, error) {
-	if in.ReporterStoreID > 0 {
-		st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
-		if err != nil {
-			return 0, err
-		}
-		return st.AccountID, nil
-	}
-	return s.d.Buyer.AccountIDByBuyerID(ctx, in.ReporterBuyerID)
-}
-
 func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author social.Actor) (bool, error) {
-	reporter, err := s.reporterAccount(ctx, in)
+	reporter, err := s.accountOf(ctx, in)
 	if err != nil {
 		return false, err
 	}
@@ -687,11 +592,4 @@ func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author 
 		return st.AccountID == reporter, nil
 	}
 	return false, nil
-}
-
-func uuidString(id uuid.UUID) string {
-	if id == uuid.Nil() {
-		return ""
-	}
-	return id.String()
 }

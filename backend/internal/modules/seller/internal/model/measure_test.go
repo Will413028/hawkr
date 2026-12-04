@@ -947,7 +947,7 @@ func TestValidateContentTargetsRules(t *testing.T) {
 		f(&c)
 		return []TakedownContent{c}
 	}
-	caseID := id(77)
+	evidenceID := id(77)
 	tests := []struct {
 		name string
 		in   []TakedownContent
@@ -960,11 +960,17 @@ func TestValidateContentTargetsRules(t *testing.T) {
 		{"重複", []TakedownContent{post(ContentPost, 1), post(ContentPost, 1)}, false},
 		{"未知種類", []TakedownContent{post("STORE", 1)}, false},
 		{"空 ID", []TakedownContent{post(ContentPost, 0)}, false},
-		{"帶案件快照參照", with(post(ContentChatMessage, 1), func(c *TakedownContent) { c.CaseSnapshotID = &caseID }), true},
-		{"案件快照參照為空 UUID", with(post(ContentChatMessage, 1), func(c *TakedownContent) { zero := uuid.Nil(); c.CaseSnapshotID = &zero }), false},
+		{"聊天目標帶 owner 證據參照", with(post(ContentChatMessage, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerIM, SnapshotID: evidenceID}
+		}), true},
+		{"owner 證據參照為空 UUID", with(post(ContentChatMessage, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerIM, SnapshotID: uuid.Nil()}
+		}), false},
 		{"商品", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}}, true},
 		{"商品與貼文混合", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}, post(ContentPost, 2)}, true},
-		{"商品帶案件快照參照", with(post(ContentProduct, 1), func(c *TakedownContent) { c.CaseSnapshotID = &caseID }), false},
+		{"商品不能帶 owner 證據參照", with(post(ContentProduct, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: evidenceID}
+		}), false},
 		{"超過上限", func() []TakedownContent {
 			var out []TakedownContent
 			for i := range MaxTakedownContents + 1 {

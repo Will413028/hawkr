@@ -2,98 +2,88 @@ package seller
 
 import (
 	"context"
+	"testing"
+	"time"
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"testing"
-	"time"
-	"uuid"
 )
 
-type evidenceCalls struct{ snapshots, excerpts int }
+type evidenceCalls struct{ snapshots int }
 type socialSourceFake struct {
-	c   *evidenceCalls
-	row social.EvidenceExcerpt
+	c    *evidenceCalls
+	rows []social.EvidenceSnapshot
 }
 
 func (f socialSourceFake) AvailableLinks(context.Context, []uuid.UUID, []social.ForumThread) (social.LinkAvailability, error) {
 	return social.LinkAvailability{}, nil
 }
-func (f socialSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([]social.EvidenceSnapshot, error) {
+func (f socialSourceFake) EvidenceSnapshotsByIDs(_ context.Context, ids []uuid.UUID) ([]social.EvidenceSnapshot, error) {
 	f.c.snapshots++
+	for _, row := range f.rows {
+		for _, id := range ids {
+			if row.ID == id {
+				return []social.EvidenceSnapshot{row}, nil
+			}
+		}
+	}
 	return nil, nil
-}
-func (f socialSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int32) ([]social.EvidenceExcerpt, error) {
-	f.c.excerpts++
-	return []social.EvidenceExcerpt{f.row}, nil
 }
 
 type imSourceFake struct{ c *evidenceCalls }
 
-func (f imSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([]im.EvidenceSnapshot, error) {
+func (f imSourceFake) EvidenceSnapshotsByIDs(context.Context, []uuid.UUID) ([]im.EvidenceSnapshot, error) {
 	f.c.snapshots++
-	return nil, nil
-}
-func (f imSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int32) ([]im.EvidenceExcerpt, error) {
-	f.c.excerpts++
 	return nil, nil
 }
 
 type reviewSourceFake struct{ c *evidenceCalls }
 
-func (f reviewSourceFake) EvidenceSnapshots(context.Context, string, []uuid.UUID) ([]review.EvidenceSnapshot, error) {
+func (f reviewSourceFake) EvidenceSnapshotsByIDs(context.Context, []uuid.UUID) ([]review.EvidenceSnapshot, error) {
 	f.c.snapshots++
 	return nil, nil
 }
-func (f reviewSourceFake) EvidenceExcerpts(context.Context, string, []uuid.UUID, int32) ([]review.EvidenceExcerpt, error) {
-	f.c.excerpts++
-	return nil, nil
-}
 
-type casesSourceFake struct{ c *evidenceCalls }
-
-func (f casesSourceFake) CaseSnapshotViews(context.Context, []uuid.UUID) ([]moderation.CaseSnapshotView, error) {
-	f.c.snapshots++
-	return nil, nil
-}
-func (f casesSourceFake) CaseSnapshotExcerpts(context.Context, []uuid.UUID, int32) ([]moderation.CaseSnapshotView, error) {
-	f.c.excerpts++
-	return nil, nil
-}
 func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
-	id := uuid.NewV7()
-	calls := []*evidenceCalls{{}, {}, {}, {}}
-	src := NewContentSource(socialSourceFake{c: calls[0], row: social.EvidenceExcerpt{SourceID: id, Kind: contentkind.Kind("POST"), ContentID: id, Excerpt: "short", ImageCount: 1, AuthoredAt: time.Now(), PostID: id}}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, casesSourceFake{calls[3]})
-	m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: id}}}}
+	id, snapshotID := uuid.NewV7(), uuid.NewV7()
+	calls := []*evidenceCalls{{}, {}, {}}
+	body := string(make([]rune, model.ExcerptRunes+2))
+	src := NewContentSource(socialSourceFake{c: calls[0], rows: []social.EvidenceSnapshot{{ID: snapshotID, Kind: contentkind.Kind("POST"), ContentID: id, Content: social.EvidenceContent{Body: body, AuthoredAt: time.Now(), Images: []social.EvidenceImage{{}}}}}}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]})
+	m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: id}, EvidenceRef: &model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerSocial, SnapshotID: snapshotID}}}}
 	got, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := got[EvidenceKey{MeasureID: id, Kind: model.ContentPost, ID: id}]
-	if e.Body != "short" || e.ImageCount != 1 {
+	if e.Body != model.Excerpt(body) || e.ImageCount != 1 {
 		t.Fatalf("mapped evidence=%+v", e)
 	}
-	if calls[0].excerpts != 1 || calls[1].excerpts != 0 || calls[2].excerpts != 0 || calls[3].excerpts != 0 {
-		t.Fatalf("list methods: %+v", calls)
+	if calls[0].snapshots != 1 || calls[1].snapshots != 0 || calls[2].snapshots != 0 {
+		t.Fatalf("list lookups: %+v", calls)
 	}
 	for _, c := range calls {
 		*c = evidenceCalls{}
 	}
-	if _, err = src.MeasureEvidence(context.Background(), []model.Measure{m}, true); err != nil {
+	detail, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, true)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if calls[0].snapshots != 1 || calls[1].snapshots != 0 || calls[2].snapshots != 0 || calls[3].snapshots != 0 {
-		t.Fatalf("detail methods: %+v", calls)
+	if got := detail[EvidenceKey{MeasureID: id, Kind: model.ContentPost, ID: id}].Body; got != body {
+		t.Fatalf("detail evidence body = %q, want full snapshot", got)
+	}
+	if calls[0].snapshots != 1 || calls[1].snapshots != 0 || calls[2].snapshots != 0 {
+		t.Fatalf("detail lookups: %+v", calls)
 	}
 }
 
 func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
 	id := uuid.NewV7()
-	calls := []*evidenceCalls{{}, {}, {}, {}}
-	src := NewContentSource(socialSourceFake{c: calls[0]}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, casesSourceFake{calls[3]})
+	calls := []*evidenceCalls{{}, {}, {}}
+	src := NewContentSource(socialSourceFake{c: calls[0]}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]})
 	for _, tc := range []struct {
 		name string
 		kind model.ContentKind
@@ -105,7 +95,8 @@ func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
 					for _, c := range calls {
 						*c = evidenceCalls{}
 					}
-					m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: tc.kind, ID: id}}}}
+					owner := []model.EvidenceOwnerKind{model.EvidenceOwnerSocial, model.EvidenceOwnerIM, model.EvidenceOwnerReview}[tc.want]
+					m := model.Measure{ID: id, Contents: []model.MeasureContent{{ContentRef: model.ContentRef{Kind: tc.kind, ID: id}, EvidenceRef: &model.EvidenceSnapshotRef{OwnerKind: owner, SnapshotID: id}}}}
 					if _, err := src.MeasureEvidence(context.Background(), []model.Measure{m}, full); err != nil {
 						t.Fatal(err)
 					}
@@ -114,12 +105,8 @@ func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
 						if i == tc.want {
 							want = 1
 						}
-						if full {
-							if c.snapshots != want || c.excerpts != 0 {
-								t.Fatalf("owner %d calls = %+v, want snapshots %d", i, c, want)
-							}
-						} else if c.excerpts != want || c.snapshots != 0 {
-							t.Fatalf("owner %d calls = %+v, want excerpts %d", i, c, want)
+						if c.snapshots != want {
+							t.Fatalf("owner %d calls = %+v, want snapshot lookup %d", i, c, want)
 						}
 					}
 				})

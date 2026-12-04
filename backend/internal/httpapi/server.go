@@ -474,7 +474,9 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(notificationv1alpha1connect.NewNotificationAppServiceHandler(notificationApp, opts...))
-	add(adminmoderationconnect.NewModerationAdminServiceHandler(httpmoderation.NewAdmin(deps.Moderation), opts...))
+	add(adminmoderationconnect.NewModerationAdminServiceHandler(httpmoderation.NewAdmin(deps.Moderation, httpmoderation.EvidenceOwners{
+		Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM,
+	}), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
 	socialAdmin, err := httpsocial.NewAdmin(deps.Social, deps.Moderation, deps.Images)
 	if err != nil {
@@ -548,7 +550,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review, deps.Moderation)
+	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
 	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -556,7 +558,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(acting))...))
-	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentSnapshots: deps.Social, Links: contentSource})
+	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentOwners: deps.Social, Links: contentSource})
 	if err != nil {
 		return nil, err
 	}

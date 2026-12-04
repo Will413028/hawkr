@@ -280,16 +280,8 @@ func hasProductMeasureContent(refs []seller.ContentRef) bool {
 	return false
 }
 
-func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
-	return m.evidence.OnMeasureRevoked(ctx, event)
-}
-
-func (m *Module) OnStoreRetired(ctx context.Context, event seller.StoreRetired) error {
-	return m.evidence.StoreRetired(ctx, event.StoreID, event.OccurredAt)
-}
-
-func (m *Module) GetEvidenceSnapshot(ctx context.Context, source string, sourceID, productID uuid.UUID) (EvidenceSnapshot, error) {
-	return m.evidence.Get(ctx, source, sourceID, productID)
+func (m *Module) GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (EvidenceSnapshot, error) {
+	return m.evidence.Get(ctx, snapshotID)
 }
 
 func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {

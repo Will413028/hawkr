@@ -83,7 +83,7 @@ Clerk 時期的問題（A7-D19，Will 2026-10-30）：session 期限要付費方
 ## 相關
 
 - 計畫與事實：`2026-10-30-self-hosted-auth` 與附件 `spikes.md`、`clerk-inventory.md`（已刪除，見文末修訂）
-- 決定來源：`docs/plans/2026-10-18-a7-social.md` A7-D17、A7-D18、A7-D19
+- 決定來源：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` A7-D17、A7-D18、A7-D19
 - 被取代：`2026-09-27-identity-clerk.md`；部分恢復：`2026-09-27-identity-opaque-sessions.md`
 - 通知的 email：`2026-10-05-notification-module.md` 決策 8
 

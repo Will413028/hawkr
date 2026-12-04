@@ -74,7 +74,7 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_HATE": {
       "message": "仇恨或歧視言論",
-      "description": "社群內容的仇恨或歧視言論：以身分、族群或特徵攻擊他人（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。"
+      "description": "仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類與店家治理是否可新增認定，分別見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_IMPERSONATION": {
       "message": "冒用或誤導交易主體",
@@ -98,11 +98,11 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_PLATFORM_ABUSE": {
       "message": "干擾或濫用平台",
-      "description": "干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。"
+      "description": "干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類與店家治理可認定與否見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_PRIVACY": {
       "message": "不當使用個人資料",
-      "description": "未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。"
+      "description": "未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類與店家治理可認定與否見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_PROHIBITED_GOODS": {
       "message": "違法或禁售商品",
@@ -110,7 +110,7 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT": {
       "message": "色情或性相關內容",
-      "description": "社群內容中的色情、裸露或性暴力內容（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。"
+      "description": "色情、裸露或性暴力內容。內容下架適用種類與店家治理是否可新增認定，分別見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_SPAM": {
       "message": "垃圾訊息",

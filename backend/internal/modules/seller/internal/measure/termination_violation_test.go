@@ -46,7 +46,7 @@ func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.
 		t.Errorf("錯誤句要帶 MaterialBreachCure 的天數：%v", err)
 	}
 	cited := []uuid.UUID{uuid.MustParse("0190a000-0000-7000-8000-000000000001")}
-	newFinding := &model.NewFinding{Category: policy.Assessable()[0], Severity: model.SeverityValues()[0]}
+	newFinding := &model.NewFinding{Category: policy.StoreAssessable()[0], Severity: model.SeverityValues()[0]}
 	inputs := []struct {
 		name      string
 		violation *model.ViolationBasis

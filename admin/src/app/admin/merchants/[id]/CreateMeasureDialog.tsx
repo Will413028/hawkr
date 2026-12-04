@@ -9,8 +9,8 @@ import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import { actionErrorText } from "@/lib/connect-action";
 import {
-	ASSESSABLE_CATEGORIES,
 	policyCategoryText,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "@/lib/policy-category";
 import CitedFindingsField, {
 	type CitedFindingsAccount,
@@ -251,7 +251,7 @@ export default function CreateMeasureDialog({
 				}}
 			>
 				<option value={PolicyCategory.UNSPECIFIED}>請選擇</option>
-				{ASSESSABLE_CATEGORIES.map((option) => (
+				{STORE_ASSESSABLE_CATEGORIES.map((option) => (
 					<option key={option} value={option}>
 						{policyCategoryText(option)}
 					</option>

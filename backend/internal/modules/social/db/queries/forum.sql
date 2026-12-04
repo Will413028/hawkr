@@ -13,7 +13,7 @@ SELECT * FROM social.forum_entries
 WHERE actor_kind = sqlc.arg(actor_kind) AND actor_id = sqlc.arg(actor_id) AND request_id = sqlc.arg(request_id);
 
 -- name: LockForumEntry :one
-SELECT * FROM social.forum_entries WHERE id = sqlc.arg(id) FOR UPDATE;
+SELECT * FROM social.forum_entries WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
 
 -- name: GetForumEntry :one
 SELECT * FROM social.forum_entries WHERE id = sqlc.arg(id);

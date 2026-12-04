@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/snapshot"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -80,21 +79,6 @@ type (
 	ReporterSide = model.ReporterSide
 	// Reversal 是案件上 HIDE 決定的撤銷紀錄。
 	Reversal = model.Reversal
-	// Snapshot 是案件凍結的內容快照（依對象種類的 tagged union：Social、Buyer、Review、Chat 恰好一個有值）。
-	Snapshot         = snapshot.Content
-	CaseSnapshotView = view.SnapshotView
-	// SocialSnapshot 是貼文、留言與討論區留言的快照。
-	SocialSnapshot = snapshot.Social
-	// BuyerSnapshot 是被檢舉買家的公開檔案快照。
-	BuyerSnapshot = snapshot.Buyer
-	// ReviewSnapshot 是評價的快照。
-	ReviewSnapshot = snapshot.Review
-	// ReviewReplySnapshot 是店家對評價的回覆的快照。
-	ReviewReplySnapshot = snapshot.ReviewReply
-	// ChatSnapshot 是聊天訊息與前後文的快照。
-	ChatSnapshot = snapshot.Chat
-	// ChatContextMessage 是聊天前後文的一則。
-	ChatContextMessage = snapshot.ContextMessage
 	// ReportItem 是檢舉人讀自己檢舉時的一筆。
 	ReportItem = model.ReportItem
 	// ReportCursor 是檢舉清單的排序鍵。
@@ -143,12 +127,6 @@ const (
 	SourceRefPrefix = handle.SourceRefPrefix
 )
 
-// Media 是 moderation 對 media 的依賴（*media.Module）：證據快照把圖片複製成自己 Confirm 的新資產，擁有者的刪除從不 MarkDeleted 它們，只有保留期清理在快照過期時 MarkDeleted（B1-D20）。
-type Media interface {
-	report.Media
-	retention.Media
-}
-
 // Deps 是模組需要的外部依賴，全部必填（Logger 可為空）。
 type Deps struct {
 	DB         *db.DB
@@ -159,7 +137,6 @@ type Deps struct {
 	Seller     *seller.Module
 	Buyer      *buyer.Module
 	Suspension *accountsuspension.Module
-	Media      Media
 	NewID      func() uuid.UUID
 	Now        func() time.Time
 	Logger     *slog.Logger
@@ -176,13 +153,13 @@ type Module struct {
 
 // New 建立模組。
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.Media == nil || d.NewID == nil || d.Now == nil {
+	if d.DB == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
 		panic("moderation: missing dependency")
 	}
-	ret := NewRetention(RetentionDeps{DB: d.DB, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Now: d.Now, Logger: d.Logger})
+	ret := NewRetention(RetentionDeps{DB: d.DB, Buyer: d.Buyer, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
-		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Media: d.Media, NewID: d.NewID, Now: d.Now}),
+		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
 		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Suspension: d.Suspension, Audit: adminaudit.New(d.DB, d.Now), Now: d.Now}),
 		retention: ret,
 		view:      view.Reader{DB: d.DB},
@@ -192,14 +169,9 @@ func New(d Deps) *Module {
 type RetentionDeps struct {
 	DB     *db.DB
 	Buyer  *buyer.Module
-	Seller *seller.Module
-	Media  RetentionMedia
 	Now    func() time.Time
 	Logger *slog.Logger
 }
-
-// RetentionMedia 是保留期清理對 media 的依賴（*media.Module）：快照過期時把它擁有的圖片複本 MarkDeleted。
-type RetentionMedia = retention.Media
 
 // Retention 是 moderation 在背景與事件裡做的事：快照與說明的保留期、檢舉人刪帳的資料清除。worker 與訂閱買家事件的組裝只需要它，
 // 不必組出完整的 Module。
@@ -207,14 +179,14 @@ type Retention struct{ svc *retention.Service }
 
 // NewRetention 建立 Retention。
 func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Buyer == nil || d.Seller == nil || d.Media == nil || d.Now == nil {
+	if d.DB == nil || d.Buyer == nil || d.Now == nil {
 		panic("moderation: missing retention dependency")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Buyer: d.Buyer, Now: d.Now, Logger: d.Logger})}
 }
 
-func (r *Retention) PurgeSnapshots(ctx context.Context) (int64, error) {
-	return r.svc.PurgeSnapshots(ctx)
+func (r *Retention) PurgeExpiredReports(ctx context.Context) error {
+	return r.svc.PurgeExpiredReports(ctx)
 }
 
 // OnBuyerDeletionRequested 是買家進入刪除中時同 transaction 的訂閱者：清掉這位檢舉人全部檢舉的說明與每日計數列，檢舉列與 reporter_buyer_id 留著（A7-D21）。
@@ -288,19 +260,6 @@ func (m *Module) Case(ctx context.Context, id uuid.UUID) (CaseDetail, error) {
 	return m.view.Case(ctx, id)
 }
 
-// CaseWithSnapshot 同一個唯讀快照裡讀案件（含檢舉）與最近一份凍結的內容快照（沒有回 nil）；後台 `GetCase` 用，兩者不會來自不同時間點。案件不存在回 NotFound。
-func (m *Module) CaseSnapshotViews(ctx context.Context, ids []uuid.UUID) ([]CaseSnapshotView, error) {
-	return m.view.SnapshotViews(ctx, ids)
-}
-
-func (m *Module) CaseSnapshotExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]CaseSnapshotView, error) {
-	return m.view.SnapshotExcerpts(ctx, ids, excerptRunes)
-}
-
-func (m *Module) CaseWithSnapshot(ctx context.Context, id uuid.UUID) (CaseDetail, *Snapshot, error) {
-	return m.view.CaseWithSnapshot(ctx, id)
-}
-
 // Cases 列案件（不含檢舉），開案時間新的在前（keyset）：state 篩進行中或已結案、target kind 篩對象種類，空值是不篩，不合法的值回 InvalidInput。
 func (m *Module) Cases(ctx context.Context, f CaseFilter, after *CaseCursor, size int32) (CasePage, error) {
 	return m.view.Cases(ctx, f, after, size)
@@ -314,9 +273,8 @@ func (m *Module) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map
 // Retention 回傳模組的保留期與檢舉人資料清除（serve 以它訂閱買家的刪除事件；給組裝與測試）。
 func (m *Module) Retention() *Retention { return m.retention }
 
-// PurgeSnapshots 同 Retention.PurgeSnapshots。
-func (m *Module) PurgeSnapshots(ctx context.Context) (int64, error) {
-	return m.retention.PurgeSnapshots(ctx)
+func (m *Module) PurgeExpiredReports(ctx context.Context) error {
+	return m.retention.PurgeExpiredReports(ctx)
 }
 
 // AddWorkers 登記本模組的 River worker。

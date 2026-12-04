@@ -453,28 +453,23 @@ type ContentOwner struct {
 	Readable bool
 }
 
+type EvidenceContent struct {
+	Exists     bool
+	Author     Actor
+	StoreID    int64
+	Readable   bool
+	Body       string
+	MediaRefs  []string
+	AuthoredAt time.Time
+	PostID     uuid.UUID
+	ThreadID   uuid.UUID
+}
+
 // ContentAuthor 是 ContentAuthorFor 的結果：Found 為真表示這位讀取者讀得到這則內容；Author 是作者 (kind, id)，StoreID 是所屬店家。
 type ContentAuthor struct {
 	Found   bool
 	Author  Actor
 	StoreID int64
-}
-
-// ContentSnapshot 是檢舉當下一則內容的唯讀快照，給 moderation 凍結並雜湊：作者 (kind, id)、所屬店家、此刻是不是公開可讀（同 ContentOwner）、本文與媒體參照。貼文的作者是它所屬的店家
-// （STORE），媒體參照是圖片資產 ID（沒有圖片為空）。內容不存在或已刪除時 Exists 為假，其餘欄位為零值。
-type ContentSnapshot struct {
-	Exists    bool
-	Author    Actor
-	StoreID   int64
-	Readable  bool
-	Body      string
-	MediaRefs []string
-	// AuthoredAt 是作者發文的時間（貼文是發布時間，沒有發布時間時是建立時間；留言與討論區留言是建立時間）。
-	AuthoredAt time.Time
-	// PostID 是貼文與貼文留言連結的貼文；討論區留言是零值。
-	PostID uuid.UUID
-	// ThreadID 是討論區留言所屬的討論串（與 StoreID 組成連結）；貼文與貼文留言是零值。
-	ThreadID uuid.UUID
 }
 
 // ForumThreadView 是單一討論串：頂層項目（可以是佔位項目）與回覆的第一頁。

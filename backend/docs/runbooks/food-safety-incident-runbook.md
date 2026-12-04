@@ -408,7 +408,7 @@ postmortem 必含以下 8 章節（內容空時填「無」/「N/A」也要保�
   - [seller-violation-management-runbook.md](./seller-violation-management-runbook.md) — 一般通報處理 runbook（非食安）
   - [seller-governance-shared.md](./seller-governance-shared.md) — penalty matrix、欄位字典、共用名詞
   - 設計書 32：商家治理與食安通報
-  - 決策簡報：`plans/2026-09-29-a3-buyer-seller/step10e-reports-brief.md`（R3 期限、R5 主管機關通道）
+  - 決策簡報：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-reports-brief.md`（R3 期限、R5 主管機關通道）
   - Postmortem 模板（待建）：[`backend/docs/postmortems/food-safety/_template.md`](../postmortems/food-safety/_template.md)
 
 > 本 runbook 為主要操作手冊，遇實務狀況與 runbook 衝突 → 以「保守原則」處理，事後修訂 runbook，不要當下硬套不適用流程。

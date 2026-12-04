@@ -107,7 +107,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	delegationDeps := delegation.Deps{DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
-	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, med, logger)
+	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
 	deletion := accountdeletion.New(accountdeletion.Deps{
 		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})

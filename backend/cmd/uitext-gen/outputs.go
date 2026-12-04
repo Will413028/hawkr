@@ -69,6 +69,15 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 	}
 	out[tsDir+"/src/accepted.gen.ts"] = EmitTSAccepted(accepted)
 	out[dartDir+"/lib/src/accepted.g.dart"] = EmitDartAccepted(accepted)
+	applicability, err := m.Schema.policyApplicability()
+	if err != nil {
+		return nil, err
+	}
+	if out[policyDir+"/applicability_gen.go"], err = emitGoPolicyApplicability(applicability); err != nil {
+		return nil, fmt.Errorf("applicability_gen.go：%w", err)
+	}
+	out[tsDir+"/src/policy-applicability.gen.ts"] = emitTSPolicyApplicability(applicability)
+	out[dartDir+"/lib/src/policy_applicability.g.dart"] = emitDartPolicyApplicability(applicability)
 	limits, err := m.Schema.LimitFields()
 	if err != nil {
 		return nil, err

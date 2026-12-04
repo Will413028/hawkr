@@ -47,30 +47,30 @@
   },
   {
    "id": "snapshot-buyer-avatar-is-evidence-asset",
-   "stack": "go",
-   "file": "backend/internal/modules/moderation/internal/snapshot/snapshot.go",
-   "old": "if c.Buyer.AvatarAssetID != \"\" {\n\t\t\trefs = []string{c.Buyer.AvatarAssetID}\n\t\t}",
-   "new": "_ = c.Buyer",
-   "test": "internal/modules/moderation/internal/snapshot ^TestBuyerAvatarIsAnEvidenceAssetThatIsSwappedForTheCopy$",
-   "why": "頭像不再列入證據保全的資產"
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "if current.AvatarAssetID != nil {",
+   "new": "if false {",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "買家 owner evidence 必須把當時的頭像納入快照。"
   },
   {
    "id": "snapshot-buyer-avatar-swapped-for-copy",
-   "stack": "go",
-   "file": "backend/internal/modules/moderation/internal/snapshot/snapshot.go",
-   "old": "b.AvatarAssetID = swap([]string{b.AvatarAssetID})[0]",
-   "new": "b.AvatarAssetID = b.AvatarAssetID",
-   "test": "internal/modules/moderation/internal/report ^TestOwnCopiesPreservesTheBuyerAvatarLikeAnyOtherEvidenceImage$",
-   "why": "快照仍引用買家的頭像資產而不是自己的複本"
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: *current.AvatarAssetID}",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "買家 owner evidence 必須引用獨立的 secure 頭像副本。"
   },
   {
    "id": "report-freeze-buyer-carries-avatar-asset",
    "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/report/report.go",
-   "old": "c.AvatarAssetID = displays[0].AvatarAssetID.String()",
-   "new": "_ = displays[0].AvatarAssetID",
-   "test": "internal/modules/moderation ^TestASnapshotKeepsItsOwnCopyOfTheReportedBuyersAvatar$",
-   "why": "凍結買家時不帶頭像資產 ID，頭像沒被複製"
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = nil",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "凍結 buyer report 時必須把 owner 複製的頭像資產寫入 snapshot。"
   },
   {
    "id": "s3-put-sends-cache-control",
@@ -112,19 +112,19 @@
    "id": "admin-buyer-snapshot-exposes-avatar-asset-id",
    "stack": "go",
    "file": "backend/internal/httpapi/moderation/admin.go",
-   "old": "AvatarAssetId: c.Buyer.AvatarAssetID}",
-   "new": "AvatarAssetId: \"\"}",
-   "test": "internal/httpapi/moderation ^TestGetCaseMapsEachSnapshotKindToTheOneof$",
-   "why": "後台的買家快照不再帶頭像的資產 ID，看不到頭像"
+   "old": "avatar = x.Content.Avatar.SecureAssetID.String()",
+   "new": "avatar = \"\"",
+   "test": "internal/httpapi/moderation ^TestGetCaseReadsTheReferencedOwnerSnapshot$",
+   "why": "管理員案件詳情必須讀取 owner snapshot 的 secure avatar asset ID。"
   },
   {
    "id": "snapshot-buyer-stores-avatar-as-asset-id-only",
-   "stack": "go",
-   "file": "backend/internal/modules/moderation/internal/snapshot/snapshot.go",
-   "old": "`json:\"avatar_asset_id,omitempty\"`",
-   "new": "`json:\"avatar\"`",
-   "test": "internal/modules/moderation/internal/snapshot ^TestBuyerSnapshotStoresOnlyTheAvatarAssetID$",
-   "why": "快照又把頭像存成 avatar 欄位，而不是只存資產 ID"
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = nil",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "buyer owner snapshot 必須保存頭像的來源與 secure 副本資產參照。"
   },
   {
    "id": "seller-file-peeks-before-header",
@@ -143,15 +143,6 @@
    "new": "if true {",
    "test": "internal/httpapi/seller ^TestOwnDocumentMidStreamReadFailureAbortsAndLogsError$",
    "why": "讀取端中途失敗退回只記 warn，和 client 斷線分不出來"
-  },
-  {
-   "id": "report-copy-rounds-gone-source-not-found",
-   "stack": "go",
-   "file": "backend/internal/modules/moderation/internal/report/report.go",
-   "old": "\tif sourceGone {\n\t\treturn apperr.NotFound(",
-   "new": "\tif false {\n\t\treturn apperr.NotFound(",
-   "test": "internal/modules/moderation/internal/report ^TestCopyRoundsExhaustedReportsAGoneSourceAsNotFoundAndOtherwiseAPlainError$",
-   "why": "來源圖片已刪除時複製輪數用盡，退回「內容仍在變動」而不是找不到內容"
   }
  ]
 }

@@ -42,6 +42,18 @@ type BuyerBuyer struct {
 	PiiClearedAt  *time.Time
 }
 
+type BuyerEvidenceSnapshot struct {
+	ID            uuid.UUID
+	CaptureID     uuid.UUID
+	ContentKind   string
+	ContentID     int64
+	BuyerID       int64
+	CapturedAt    time.Time
+	Content       []byte
+	ContentSha256 []byte
+	CreatedAt     time.Time
+}
+
 type BuyerFavorite struct {
 	BuyerID   int64
 	ProductID uuid.UUID

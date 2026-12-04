@@ -22,6 +22,7 @@ package purge
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -30,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
@@ -56,11 +58,12 @@ type Payment interface {
 // Service 執行個資清理。
 type Service struct {
 	d     Deps
+	pres  *preservation.Registry
 	hooks hooks
 }
 
 // New 建立服務。
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
 // Run 依序跑第一段（退場）、第二段（個資清理）與防詐保存的過期刪除，各自分批到沒有候選為止；回傳第二段清理了個資的店家數
 // （退場由 retired_at 看得到，不計入）。
@@ -146,6 +149,38 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 			return err
 		}
 		retiredCount = len(retired)
+		type measureHold struct {
+			measureID uuid.UUID
+			owner     preservation.Owner
+			until     time.Time
+		}
+		var measureHolds []measureHold
+		seenHolds := make(map[struct {
+			measureID uuid.UUID
+			owner     preservation.Owner
+		}]struct{})
+		retiredIDs := make([]int64, len(retired))
+		copy(retiredIDs, retired)
+		refs, err := q.LockActiveMeasureEvidenceRefsByStore(ctx, retiredIDs)
+		if err != nil {
+			return err
+		}
+		until := now.Add(retention.Period(retention.StoreClosure))
+		for _, ref := range refs {
+			owner, ok := preservationOwner(model.EvidenceOwnerKind(*ref.EvidenceOwnerKind))
+			if !ok {
+				return errors.New("seller/purge: unknown evidence owner")
+			}
+			key := struct {
+				measureID uuid.UUID
+				owner     preservation.Owner
+			}{ref.MeasureID, owner}
+			if _, ok := seenHolds[key]; ok {
+				continue
+			}
+			seenHolds[key] = struct{}{}
+			measureHolds = append(measureHolds, measureHold{measureID: ref.MeasureID, owner: owner, until: until})
+		}
 		for _, id := range retired {
 			row := byID[id]
 			if err := s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil); err != nil {
@@ -168,9 +203,29 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 				return err
 			}
 		}
+		for _, hold := range measureHolds {
+			if err := s.pres.SetUntil(ctx, hold.owner, preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}, hold.until); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	return retiredCount, candidateCount, last, err
+}
+
+func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool) {
+	switch owner {
+	case model.EvidenceOwnerSocial:
+		return preservation.OwnerSocial, true
+	case model.EvidenceOwnerIM:
+		return preservation.OwnerIM, true
+	case model.EvidenceOwnerReview:
+		return preservation.OwnerReview, true
+	case model.EvidenceOwnerCatalog:
+		return preservation.OwnerCatalog, true
+	default:
+		return "", false
+	}
 }
 
 func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int64, error) {

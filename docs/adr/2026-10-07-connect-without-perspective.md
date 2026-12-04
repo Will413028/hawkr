@@ -5,8 +5,8 @@
 | 狀態 | accepted（Will 2026-10-07） |
 | 日期 | 2026-10-07 |
 | 影響範圍 | identity（`PerspectiveOf` 移出公開 API）、`internal/httpapi`（session、`rpc.Principal`）、`internal/legacy/gatewayproxy`、`api/` 的 identity 契約、website、admin、`packages/hawkr_api`、兩支 App |
-| 取代 | `2026-09-30-account-created-provisions-buyer.md` W5 修訂的 `Account.perspective`；計畫 `2026-09-29-a3-buyer-seller.md` 第 67 行的 `X-Perspective` 改名 |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 10a（T5） |
+| 取代 | `2026-09-30-account-created-provisions-buyer.md` W5 修訂的 `Account.perspective`；計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 第 67 行的 `X-Perspective` 改名 |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 10a（T5） |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -31,7 +31,7 @@ W5 之後視角只有兩個用途：入口轉給舊 gateway 時合成 `X-Login-R
 
 ## 修訂：服務名稱表示身分只適用於資源不分身分的模組（2026-10-17，Will）
 
-原決策段保留歷史；決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10d-a7-social-brief.md` D1（Will 全照建議）。
+原決策段保留歷史；決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10d-a7-social-brief.md` D1（Will 全照建議）。
 
 脈絡：「服務名稱本身就表示以哪個身分呼叫」寫成時只有 buyer、seller 兩個模組碰到身分。social 的同一個動作（留言）依資源歸屬決定身分：店主在自己的貼文是店家，在別人的貼文是本人；照服務名稱表示身分，client 要自己判斷「這是我的貼文」才知道打哪個 service，等於 client 在決定身分。專案的命名規則其實是「模組＋對象」（`<模組>AppService` 給登入的帳號用，買家賣家都算）。
 
@@ -39,6 +39,6 @@ W5 之後視角只有兩個用途：入口轉給舊 gateway 時合成 `X-Login-R
 
 ## 修訂：代行以資源模組的 Delegated service 表達（2026-11-19，A7-D25 Will 2026-11-16）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D25。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D25。
 
 「Connect 沒有視角、client 不送 `X-Active-Role`」不變。代行（管理員以店家名義操作）的 Connect 方法由擁有資源的模組提供、加 `Delegated` 後綴（`hawkr.social.v1alpha1.SocialDelegatedService`，A10 的商品、訂單各自的 `<模組>DelegatedService`）；「以誰的身分」不由 service 名稱表示，差別在憑證層（代行 session）。上一節的命名規則「模組＋對象」不變，`Delegated` 是代行呼叫者的對象。

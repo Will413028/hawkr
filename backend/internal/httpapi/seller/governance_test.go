@@ -1066,14 +1066,11 @@ func TestMarkReportSupplementsSeenForwardsTheEtag(t *testing.T) {
 
 type ownsEverything struct{ storeID int64 }
 
-func (o ownsEverything) ContentSnapshot(_ context.Context, t social.Target) (social.ContentSnapshot, error) {
-	return social.ContentSnapshot{
+func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social.ContentOwner, error) {
+	return social.ContentOwner{
 		Exists: true, Author: social.Actor{Kind: social.ActorStore, ID: o.storeID}, StoreID: o.storeID, Readable: true,
-		Body: "本文 " + t.ID.String(), AuthoredAt: snapshotAuthoredAt, PostID: t.ID, ThreadID: t.ID, MediaRefs: []string{"a"},
 	}, nil
 }
-
-var snapshotAuthoredAt = time.Date(2026, 11, 1, 3, 4, 5, 0, time.UTC)
 
 // 內容下架的分支：種類與對象交給模組，依據一定是認定；模組的欄位錯誤對應到 content_takedown 的路徑；回應帶對象。
 func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
@@ -1277,11 +1274,11 @@ func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 }
 
 func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
-	full := GovernanceDeps{Module: &governanceModule{}, ContentSnapshots: ownsEverything{storeID: 12}, Links: fakeLinks{}}
+	full := GovernanceDeps{Module: &governanceModule{}, ContentOwners: ownsEverything{storeID: 12}, Links: fakeLinks{}}
 	for name, mutate := range map[string]func(*GovernanceDeps){
-		"Module":           func(d *GovernanceDeps) { d.Module = nil },
-		"ContentSnapshots": func(d *GovernanceDeps) { d.ContentSnapshots = nil },
-		"Links":            func(d *GovernanceDeps) { d.Links = nil },
+		"Module":        func(d *GovernanceDeps) { d.Module = nil },
+		"ContentOwners": func(d *GovernanceDeps) { d.ContentOwners = nil },
+		"Links":         func(d *GovernanceDeps) { d.Links = nil },
 	} {
 		d := full
 		mutate(&d)
@@ -1296,18 +1293,18 @@ func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
 
 // 後台建立內容下架一律帶快照；已刪除、不存在或不是這家店的內容被拒絕。
 // mutation：把 !Exists 檢查拿掉 → 不存在的內容被接受；不帶快照 → 快照斷言失敗。
-func TestTakedownContentsCapturesSnapshotAndRejectsMissingOrForeign(t *testing.T) {
+func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 	id := uuid.NewV7()
 	ref := []model.ContentRef{{Kind: model.ContentComment, ID: id}}
 	for name, tc := range map[string]struct {
-		snap social.ContentSnapshot
-		ok   bool
+		owner social.ContentOwner
+		ok    bool
 	}{
-		"有快照":    {social.ContentSnapshot{Exists: true, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}, Body: "x", AuthoredAt: snapshotAuthoredAt, PostID: id}, true},
-		"不存在":    {social.ContentSnapshot{Exists: false, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
-		"別家店的內容": {social.ContentSnapshot{Exists: true, StoreID: 99, Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
+		"有內容":    {social.ContentOwner{Exists: true, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, true},
+		"不存在":    {social.ContentOwner{Exists: false, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
+		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: 99, Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
 	} {
-		h := &Governance{snapshots: fixedSnapshot{tc.snap}}
+		h := &Governance{owners: fixedOwner{tc.owner}}
 		got, err := h.takedownContents(context.Background(), 12, ref)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s：err=%v", name, err)
@@ -1332,8 +1329,8 @@ func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
 		"空":  nil,
 		"過多": many,
 	} {
-		counting := &countingSnapshots{}
-		h := &Governance{snapshots: counting}
+		counting := &countingOwners{}
+		h := &Governance{owners: counting}
 		if _, err := h.takedownContents(context.Background(), 12, refs); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
 		}
@@ -1343,15 +1340,15 @@ func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
 	}
 }
 
-type countingSnapshots struct{ reads int }
+type countingOwners struct{ reads int }
 
-func (c *countingSnapshots) ContentSnapshot(context.Context, social.Target) (social.ContentSnapshot, error) {
+func (c *countingOwners) ContentOwner(context.Context, social.Target) (social.ContentOwner, error) {
 	c.reads++
-	return social.ContentSnapshot{}, nil
+	return social.ContentOwner{}, nil
 }
 
-type fixedSnapshot struct{ snap social.ContentSnapshot }
+type fixedOwner struct{ owner social.ContentOwner }
 
-func (f fixedSnapshot) ContentSnapshot(context.Context, social.Target) (social.ContentSnapshot, error) {
-	return f.snap, nil
+func (f fixedOwner) ContentOwner(context.Context, social.Target) (social.ContentOwner, error) {
+	return f.owner, nil
 }

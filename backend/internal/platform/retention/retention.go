@@ -8,12 +8,10 @@ import (
 type Reason string
 
 const (
-	Appeal               Reason = "APPEAL"
-	ChildSafetyReport    Reason = "CHILD_SAFETY_REPORT"
-	TerrorContentRemoval Reason = "TERROR_CONTENT_REMOVAL"
-	AuthorityOrder       Reason = "AUTHORITY_ORDER"
-	StoreClosure         Reason = "STORE_CLOSURE"
-	IdentityHash         Reason = "IDENTITY_HASH"
+	Appeal         Reason = "APPEAL"
+	AuthorityOrder Reason = "AUTHORITY_ORDER"
+	StoreClosure   Reason = "STORE_CLOSURE"
+	IdentityHash   Reason = "IDENTITY_HASH"
 )
 
 type StartPoint string
@@ -28,7 +26,6 @@ const (
 
 const (
 	AppealPeriod = 4416 * time.Hour
-	yearPeriod   = 8784 * time.Hour
 	sixMonths    = 4416 * time.Hour
 	fiveYears    = 43824 * time.Hour
 )
@@ -41,8 +38,6 @@ type Row struct {
 
 var table = []Row{
 	{Reason: Appeal, Period: AppealPeriod, Start: StartDecision},
-	{Reason: ChildSafetyReport, Period: yearPeriod, Start: StartReport},
-	{Reason: TerrorContentRemoval, Period: sixMonths, Start: StartRemoval},
 	{Reason: AuthorityOrder, Period: sixMonths, Start: StartReceipt},
 	{Reason: StoreClosure, Period: sixMonths, Start: StartClosure},
 	{Reason: IdentityHash, Period: fiveYears, Start: StartClosure},
@@ -93,17 +88,4 @@ func Until(applicable ...Applicable) (time.Time, bool) {
 		}
 	}
 	return latest, found
-}
-
-func Later(a, b *time.Time) *time.Time {
-	switch {
-	case a == nil:
-		return b
-	case b == nil:
-		return a
-	case b.After(*a):
-		return b
-	default:
-		return a
-	}
 }

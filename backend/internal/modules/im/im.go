@@ -6,6 +6,7 @@ package im
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"slices"
@@ -28,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -83,6 +85,16 @@ type Deps struct {
 // LiveConfig 是即時通道的設定。
 type LiveConfig = live.Config
 
+type ReportEvidenceFreezeInput struct {
+	CaseID         uuid.UUID
+	MessageID      uuid.UUID
+	AccountID      int64
+	CapturedAt     time.Time
+	Reporter       Party
+	Window         int
+	PrepareCapture func(context.Context) (uuid.UUID, error)
+}
+
 type (
 	Party               = model.Party
 	PartyKind           = model.PartyKind
@@ -107,6 +119,7 @@ type (
 	EvidenceExcerpt      = evidence.Excerpt
 	EvidenceContent      = evidence.Content
 	EvidenceImage        = evidence.Image
+	EvidenceContext      = evidence.Context
 	EvidenceRef          = evidence.Ref
 	EvidenceFreezeInput  = evidence.FreezeInput
 	MessageSent          = model.MessageSent
@@ -125,10 +138,8 @@ type (
 )
 
 const (
-	EvidenceSourceMeasure = evidence.SourceMeasure
-	EvidenceSourceReport  = evidence.SourceReport
-	PartyBuyer            = model.PartyBuyer
-	PartyStore            = model.PartyStore
+	PartyBuyer = model.PartyBuyer
+	PartyStore = model.PartyStore
 
 	TypeText  = model.TypeText
 	TypeImage = model.TypeImage
@@ -266,6 +277,27 @@ func (m *Module) MessageForReport(ctx context.Context, messageID uuid.UUID, repo
 	return m.read.MessageForReport(ctx, messageID, reporter, window)
 }
 
+func (m *Module) FreezeReportEvidence(ctx context.Context, in ReportEvidenceFreezeInput) (EvidenceSnapshot, error) {
+	if _, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window); err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	if err := m.evidence.LockReportTarget(ctx, in.MessageID); err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window)
+	if err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	snapshot, err := m.evidence.FreezeReported(ctx, EvidenceFreezeInput{
+		Holder: preservation.Holder{Kind: preservation.HolderReportCase}, AccountID: in.AccountID, CapturedAt: in.CapturedAt,
+		PrepareCapture: in.PrepareCapture, Refs: []EvidenceRef{{Kind: contentkind.ChatMessage, ID: in.MessageID}},
+	}, reported)
+	if err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	return snapshot, nil
+}
+
 // Subscribe 為 Party 開一條即時事件流：先登記（同時執行每個 Party 全域並行上限，超過回 ResourceExhausted）再讀 Cursors 的補洞，
 // 之後以拉取式的 Next 交出業務事件。身分由呼叫者（httpapi 從 session 解析）決定；Cursors 裡不屬於這個 Party 的對話靜默忽略。
 // 店家要有 CapChatRead（關店後沒有）；Cursors 超過 MaxCursors 回 InvalidInput。
@@ -308,9 +340,6 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 // OnStoreRetired 是店家退場時同 transaction 的訂閱者：排 im.erase_party job（店家退場的事實在 seller，以 LockNotRetired 與 pub_retired_stores() 為準）。
 // 只抹店家身分寄出的訊息；同一個帳號的買家身分由 OnBuyerDeleted 負責。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	if err := m.evidence.StoreRetired(ctx, e.StoreID, e.OccurredAt); err != nil {
-		return err
-	}
 	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID)
 }
 
@@ -338,34 +367,68 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 // 鎖住列並核對歸屬、發可見度改變的 NOTIFY，不存複本（讀取述詞 join seller.pub_content_takedowns()，A6-D21）；對象不是措施的店家寄的訊息時回 *TakedownContentError 讓措施回滾。
 // 鎖的順序 seller → im（moderation 的 Decide 先建立措施、後寫案件列）。
 func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	if err := m.write.TakedownCreated(ctx, e); err != nil {
-		return err
+	if e.Kind != seller.MeasureContentTakedown {
+		return nil
 	}
 	var refs []evidence.Ref
 	for _, c := range e.Contents {
 		if c.Kind != contentkind.ChatMessage {
 			continue
 		}
-		if _, referenced := e.CaseSnapshots[c]; !referenced {
+		if _, referenced := e.EvidenceSnapshots[c]; !referenced {
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+		return errors.New("im: MeasureCreated evidence references must be writable")
+	}
+	if err := m.write.TakedownCreated(ctx, e); err != nil {
+		return err
+	}
+	for ref, evidenceRef := range e.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == seller.EvidenceOwnerIM && ref.Kind == contentkind.ChatMessage {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+				return err
+			}
 		}
 	}
 	if len(refs) == 0 {
 		return nil
 	}
-	return m.evidence.Freeze(ctx, evidence.FreezeInput{Source: evidence.SourceMeasure, SourceID: e.MeasureID, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
+		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerIM, SnapshotID: row.ID}
+	}
+	return nil
 }
 
 func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	_, err := m.evidence.Freeze(ctx, in)
+	return err
+}
+
+func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
 	return m.evidence.Freeze(ctx, in)
 }
 
-func (m *Module) EvidenceSnapshots(ctx context.Context, source string, sourceIDs []uuid.UUID) ([]EvidenceSnapshot, error) {
-	return m.evidence.Snapshots(ctx, source, sourceIDs)
+func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, ids)
 }
 
-func (m *Module) EvidenceExcerpts(ctx context.Context, source string, sourceIDs []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
-	return m.evidence.Excerpts(ctx, source, sourceIDs, excerptRunes)
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return m.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, ids, excerptRunes)
 }
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
@@ -375,17 +438,5 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	if err := m.write.TakedownRevoked(ctx, e); err != nil {
 		return err
 	}
-	if !hasChatTakedownContent(e.Contents) {
-		return nil
-	}
-	return m.evidence.Revoked(ctx, e.MeasureID, e.OccurredAt)
-}
-
-func hasChatTakedownContent(refs []seller.ContentRef) bool {
-	for _, ref := range refs {
-		if ref.Kind == contentkind.ChatMessage {
-			return true
-		}
-	}
-	return false
+	return nil
 }

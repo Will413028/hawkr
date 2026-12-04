@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -14,10 +15,11 @@ import (
 
 // Deps 是刪除流程需要的資料庫、事件與 media。
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Media  model.Media
-	Now    func() time.Time
+	DB       *db.DB
+	Events   *events.Bus
+	Media    model.Media
+	Evidence *evidence.Service
+	Now      func() time.Time
 }
 
 // Service 執行買家關閉與個資清理。
@@ -159,6 +161,9 @@ func (service *Service) CleanupPII(ctx context.Context) error {
 			count = len(buyerIDs)
 			now := service.deps.Now().UTC()
 			for _, buyerID := range buyerIDs {
+				if err := service.deps.Evidence.PurgeForBuyer(ctx, buyerID); err != nil {
+					return err
+				}
 				if err := queries.ClearPII(ctx, store.ClearPIIParams{BuyerID: buyerID, PiiClearedAt: &now}); err != nil {
 					return err
 				}

@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type world struct {
@@ -73,8 +72,13 @@ func TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision(t *testing.T)
 	if n := f.count(t, "SELECT count(*) FROM moderation.cases WHERE closed_at IS NULL"); n != 1 {
 		t.Fatalf("進行中案件 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots"); n != 1 {
-		t.Fatalf("內容沒有改過，快照要只有一份，得到 %d", n)
+	if n := f.count(t, `SELECT count(*) FROM moderation.reports r JOIN social.evidence_snapshots e ON e.id = r.evidence_snapshot_id
+		WHERE r.case_id = (SELECT id FROM moderation.cases WHERE target_kind = 'COMMENT' AND content_id = $1 ORDER BY opened_at DESC LIMIT 1)
+		AND r.evidence_owner_kind = 'SOCIAL' AND e.content_kind = 'COMMENT' AND e.content_id = $1`, w.comment.ID); n != 30 {
+		t.Fatalf("每筆檢舉都要參照 owner 證據：%d", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE content_kind = 'COMMENT' AND content_id = $1", w.comment.ID); n != 1 {
+		t.Fatalf("相同版本的檢舉要共用一份 owner 快照：%d", n)
 	}
 	closed := mustV[CaseDetail](t)(f.decideHide(t, caseID, version))
 	if closed.Case.Decision == nil || *closed.Case.Decision != DecisionViolation || len(closed.Reports) != 30 {
@@ -231,78 +235,6 @@ func TestAtTheLimitAResendSucceedsButANewTargetIsRefused(t *testing.T) {
 	f.advance(25 * time.Hour)
 	if r := f.submit(t, reporter, extra, policy.Spam); !r.Created {
 		t.Fatalf("換日後額度重算：%+v", r)
-	}
-}
-
-// SD21：送出時凍結快照；兩筆檢舉之間內容被改，兩版都留下，各檢舉引用送出時的那份。
-func TestSnapshotIsFrozenPerContentVersion(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := f.world(t)
-	r1, _ := f.newBuyer(t)
-	r2, _ := f.newBuyer(t)
-	r3, _ := f.newBuyer(t)
-	a := f.submit(t, r1, commentTarget(w.comment), policy.Spam)
-	b := f.submit(t, r2, commentTarget(w.comment), policy.Spam)
-	if a.Report.SnapshotID == nil || b.Report.SnapshotID == nil || *a.Report.SnapshotID != *b.Report.SnapshotID {
-		t.Fatalf("內容沒變，兩筆引用同一份：%+v %+v", a.Report.SnapshotID, b.Report.SnapshotID)
-	}
-	mustV[social.Comment](t)(f.social.UpdateComment(context.Background(), social.Caller{BuyerID: w.author}, w.comment.ID, 1, "改過的留言"))
-	c := f.submit(t, r3, commentTarget(w.comment), policy.Spam)
-	if c.Report.SnapshotID == nil || *c.Report.SnapshotID == *a.Report.SnapshotID {
-		t.Fatal("內容改過，要多一份快照")
-	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE case_id = $1", a.Case.ID); n != 2 {
-		t.Fatalf("兩版都要留下，得到 %d 份", n)
-	}
-	var content string
-	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT content FROM moderation.case_snapshots WHERE id = $1", *a.Report.SnapshotID).Scan(&content); err != nil {
-		t.Fatal(err)
-	}
-	if want := "留言內容"; !contains(content, want) || contains(content, "改過") {
-		t.Fatalf("第一份快照要是送出當時的內容：%s", content)
-	}
-}
-
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
-}
-
-// 結案 184 天後快照被刪，案件與檢舉列仍在；進行中案件的快照不刪；未滿 184 天不刪。
-func TestSnapshotsArePurgedAfterTheRetentionAndCasesStay(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := f.world(t)
-	other := f.comment(t, w.post.ID, w.author, "另一則")
-	reporter, _ := f.newBuyer(t)
-	closedCase := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
-	openCase := f.submit(t, reporter, commentTarget(other), policy.Spam)
-	must(t, errOf(f.module.DecideCase(context.Background(), DecideInput{CaseID: closedCase.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
-	f.advance(retention.Period(retention.Appeal) - time.Hour)
-	if n := mustV[int64](t)(f.module.PurgeSnapshots(context.Background())); n != 0 {
-		t.Fatalf("未滿保留期不能刪，刪了 %d", n)
-	}
-	f.advance(2 * time.Hour)
-	if n := mustV[int64](t)(f.module.PurgeSnapshots(context.Background())); n != 1 {
-		t.Fatalf("刪了 %d 份，預期 1", n)
-	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE case_id = $1", closedCase.Case.ID); n != 0 {
-		t.Fatalf("結案案件的快照還在 %d 份", n)
-	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_snapshots WHERE case_id = $1", openCase.Case.ID); n != 1 {
-		t.Fatalf("進行中案件的快照不能刪，剩 %d 份", n)
-	}
-	d := mustV[CaseDetail](t)(f.module.Case(context.Background(), closedCase.Case.ID))
-	if len(d.Reports) != 1 || d.Reports[0].SnapshotID != nil || d.Reports[0].Outcome != OutcomeNoViolation {
-		t.Fatalf("案件與檢舉列要留著、snapshot_id 清空：%+v", d)
-	}
-	if n := mustV[int64](t)(f.module.PurgeSnapshots(context.Background())); n != 0 {
-		t.Fatalf("冪等，第二次刪了 %d", n)
 	}
 }
 

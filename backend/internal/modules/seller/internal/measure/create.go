@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -123,8 +124,15 @@ func validateCreate(in *model.CreateMeasureInput) error {
 	}
 	switch {
 	case in.Violation != nil:
-		if err := validateViolationBasis(violationField, in.Violation); err != nil {
+		categories := policy.StoreAssessable()
+		if in.Kind == model.MeasureContentTakedown {
+			categories = policy.Assessable()
+		}
+		if err := validateViolationBasis(violationField, in.Violation, categories); err != nil {
 			return err
+		}
+		if in.Kind == model.MeasureContentTakedown && in.Violation.Finding != nil && !findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents) {
+			return apperr.InvalidInputOn([]string{violationField + ".Finding.Category"}, "%s", text.MeasureFindingCategoryNotApplicable().Text)
 		}
 		if in.ReviewBy != nil {
 			return apperr.InvalidInputOn([]string{"ReviewBy"}, "依據認定的措施沒有複審期限")
@@ -177,12 +185,12 @@ func validateTermination(in *model.CreateMeasureInput) error {
 		return apperr.InvalidInputOn([]string{terminationField + ".SourceMeasureID"}, "只有關聯帳號的終止要指定來源措施，而且一定要")
 	}
 	if t.Violation != nil {
-		return validateViolationBasis(terminationField+".Violation", t.Violation)
+		return validateViolationBasis(terminationField+".Violation", t.Violation, policy.StoreAssessable())
 	}
 	return nil
 }
 
-func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
+func validateViolationBasis(prefix string, b *model.ViolationBasis, categories []policy.Category) error {
 	if b.Finding == nil && len(b.CitedFindingIDs) == 0 {
 		return apperr.InvalidInputOn([]string{prefix}, "依據至少要有一筆認定")
 	}
@@ -209,7 +217,7 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
 		seen[id] = true
 	}
 	if f := b.Finding; f != nil {
-		if err := model.OneOf(f.Category, policy.Assessable(), prefix+".Finding.Category", "違規類別不合法"); err != nil {
+		if err := model.OneOf(f.Category, categories, prefix+".Finding.Category", "違規類別不合法"); err != nil {
 			return err
 		}
 		if err := model.OneOf(f.Severity, model.SeverityValues(), prefix+".Finding.Severity", "嚴重度不合法"); err != nil {
@@ -217,6 +225,18 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
 		}
 	}
 	return nil
+}
+
+func findingAppliesToContents(category policy.Category, contents []model.TakedownContent) bool {
+	if len(contents) == 0 {
+		return false
+	}
+	for _, content := range contents {
+		if !category.AppliesTo(contentkind.Kind(content.Kind)) {
+			return false
+		}
+	}
+	return true
 }
 
 func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
@@ -442,20 +462,13 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 	}
 	var contents []model.ContentRef
-	var caseSnapshots map[model.ContentRef]uuid.UUID
+	evidenceSnapshots := make(map[model.ContentRef]model.EvidenceSnapshotRef)
 	if in.Takedown != nil {
-		sorted := sortedContents(in.Takedown.Contents)
-		for _, c := range sorted {
+		for _, c := range sortedContents(in.Takedown.Contents) {
 			contents = append(contents, c.ContentRef)
-			if c.CaseSnapshotID != nil {
-				if caseSnapshots == nil {
-					caseSnapshots = make(map[model.ContentRef]uuid.UUID)
-				}
-				caseSnapshots[c.ContentRef] = *c.CaseSnapshotID
+			if c.EvidenceRef != nil {
+				evidenceSnapshots[c.ContentRef] = *c.EvidenceRef
 			}
-		}
-		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
-			return model.CreateMeasureResult{}, err
 		}
 	}
 	if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
@@ -465,7 +478,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	}
 	created := model.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
-		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, CaseSnapshots: caseSnapshots,
+		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, EvidenceSnapshots: evidenceSnapshots,
 	}
 	if in.Risk != nil {
 		created.RiskGround = &in.Risk.Ground
@@ -479,6 +492,18 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	if err := events.Publish(ctx, s.d.Events, created); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
+	if in.Takedown != nil {
+		sorted := sortedContents(in.Takedown.Contents)
+		for i := range sorted {
+			if ref, ok := created.EvidenceSnapshots[sorted[i].ContentRef]; ok {
+				v := ref
+				sorted[i].EvidenceRef = &v
+			}
+		}
+		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+	}
 	measure, err := s.readRow(ctx, q, store.SellerMeasure(row), detailAdmin, now)
 	return model.CreateMeasureResult{Measure: measure}, err
 }
@@ -486,12 +511,13 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 func insertContentsParams(measureID uuid.UUID, contents []model.TakedownContent) store.InsertMeasureContentsParams {
 	n := len(contents)
 	p := store.InsertMeasureContentsParams{
-		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), CaseSnapshotIds: make([]uuid.UUID, n),
+		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), EvidenceOwnerKinds: make([]string, n), EvidenceSnapshotIds: make([]uuid.UUID, n),
 	}
 	for i, c := range contents {
 		p.Kinds[i], p.Ids[i] = string(c.Kind), c.ID
-		if c.CaseSnapshotID != nil {
-			p.CaseSnapshotIds[i] = *c.CaseSnapshotID
+		if c.EvidenceRef != nil {
+			p.EvidenceOwnerKinds[i] = string(c.EvidenceRef.OwnerKind)
+			p.EvidenceSnapshotIds[i] = c.EvidenceRef.SnapshotID
 		}
 	}
 	return p

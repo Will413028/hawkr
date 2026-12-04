@@ -4,6 +4,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -36,20 +37,23 @@ func TestPostsAreNeverBuyerSanctionTargets(t *testing.T) {
 
 func TestCategoryAllowedFollowsTheBranch(t *testing.T) {
 	for _, c := range policy.Values() {
-		if got, want := ActionTakedown.CategoryAllowed(c), c.Assessable(); got != want {
-			t.Errorf("下架 %s：%v，預期 %v", c, got, want)
+		for _, kind := range contentkind.Values() {
+			if got, want := ActionTakedown.TakedownCategoryAllowed(c, kind), c.AppliesTo(kind); got != want {
+				t.Errorf("下架 %s 對 %s：%v，預期 %v", c, kind, got, want)
+			}
 		}
 		for _, a := range []Action{ActionHide, ActionWarn, ActionBan} {
-			if got, want := a.CategoryAllowed(c), c.CommunityAssessable(); got != want {
+			if got, want := a.BuyerContentCategoryAllowed(c), c.CommunityAssessable(); got != want {
 				t.Errorf("%s %s：%v，預期 %v", a, c, got, want)
 			}
 		}
 	}
-	if ActionTakedown.CategoryAllowed(policy.Other) || ActionHide.CategoryAllowed(policy.Other) || ActionHide.CategoryAllowed("") {
+	if ActionTakedown.TakedownCategoryAllowed(policy.Other, contentkind.Post) || ActionHide.BuyerContentCategoryAllowed(policy.Other) || ActionHide.BuyerContentCategoryAllowed("") {
 		t.Error("OTHER 與空值不能當認定類別")
 	}
-	if !ActionHide.CategoryAllowed(policy.SexualContent) || !ActionTakedown.CategoryAllowed(policy.SexualContent) {
-		t.Error("SEXUAL_CONTENT 是社群類別，兩個分支都能認定")
+	if ActionTakedown.BuyerContentCategoryAllowed(policy.Spam) || ActionHide.TakedownCategoryAllowed(policy.Spam, contentkind.Post) ||
+		!ActionHide.BuyerContentCategoryAllowed(policy.SexualContent) || !ActionTakedown.TakedownCategoryAllowed(policy.SexualContent, contentkind.Product) || ActionTakedown.TakedownCategoryAllowed(policy.Counterfeit, contentkind.Post) {
+		t.Error("類別適用範圍必須跟處置分支及目標內容種類一致")
 	}
 }
 

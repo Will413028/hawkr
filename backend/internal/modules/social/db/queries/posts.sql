@@ -15,7 +15,7 @@ SELECT * FROM social.posts WHERE store_id = sqlc.arg(store_id) AND request_id = 
 SELECT status, count(*)::bigint AS posts FROM social.posts WHERE store_id = sqlc.arg(store_id) AND deleted_at IS NULL GROUP BY status;
 
 -- name: LockPost :one
-SELECT * FROM social.posts WHERE id = sqlc.arg(id) AND deleted_at IS NULL FOR UPDATE;
+SELECT * FROM social.posts WHERE id = sqlc.arg(id) AND deleted_at IS NULL FOR NO KEY UPDATE;
 
 -- name: UpdatePost :one
 UPDATE social.posts

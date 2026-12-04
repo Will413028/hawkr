@@ -91,6 +91,6 @@ ring buffer 只在單一 pod 內，pod 重啟後由 `bufferMiss` 觸發一次性
 
 ## 修訂：留言 SSE 通道刪除（2026-11-19，A7-D10 Will 2026-10-18）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D10 與缺陷 SD20。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表 A7-D10 與缺陷 SD20。
 
 社群留言不再走 SSE：social 搬進單體後，一般貼文的留言不即時推，打開或下拉時才拉（A7-D10、Q3）；gateway 的留言 SSE 與其 4 列只給 SSE 的事件在 A7-4e／A7-5 刪除（計畫「事件」「REST」列）。「脈絡」與「決策一」列的留言用途不再成立；扇出若要做，與 A6 的聊天一起設計。通知與賣家工作區訂單狀態等其他 SSE 用途，A7 沒有改動。

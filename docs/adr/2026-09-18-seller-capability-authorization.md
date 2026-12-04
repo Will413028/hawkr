@@ -110,7 +110,7 @@ Gateway 零顯式入口的 5 條 ai-service HTTP 端點（recommend×3、chat×2
 
 ## 修訂：能力加上前置條件維度，狀態與缺的條件由伺服器回報（2026-10-08，Will）
 
-原決策段保留歷史。D7 預留的第二個維度不是 tier，而是前置條件：能力要不要授予，除了生命週期與停權，還看 KYC 流程等狀態。決策簡報：`docs/plans/2026-09-29-a3-buyer-seller/gating-decision-brief.md`；計畫：`docs/plans/2026-09-29-a3-buyer-seller.md` 10c「賣家功能的前置條件由伺服器判斷」。
+原決策段保留歷史。D7 預留的第二個維度不是 tier，而是前置條件：能力要不要授予，除了生命週期與停權，還看 KYC 流程等狀態。決策簡報：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/gating-decision-brief.md`；計畫：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 10c「賣家功能的前置條件由伺服器判斷」。
 
 **脈絡。** 物流建店要 KYC 核准（PayUni 以已成立的子商店建店），但規則只存在於兩個 client 各自的推導，伺服器沒有擋；而且 client 拿到「沒有這個能力」卻不知道為什麼，只好另讀 `GetMyKYC` 或公開曝光的狀態。
 

@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -230,7 +231,7 @@ func TestWorkerRunsQueuedJobs(t *testing.T) {
 	}
 }
 
-var platformDirs = map[string]string{inbox.Schema: "internal/platform/inbox", adminaudit.Schema: "internal/platform/adminaudit", bizcalendar.Schema: "internal/platform/bizcalendar"}
+var platformDirs = map[string]string{inbox.Schema: "internal/platform/inbox", adminaudit.Schema: "internal/platform/adminaudit", bizcalendar.Schema: "internal/platform/bizcalendar", preservation.Schema: "internal/platform/preservation"}
 
 func sourceDir(name string) string {
 	if dir, ok := platformDirs[name]; ok {

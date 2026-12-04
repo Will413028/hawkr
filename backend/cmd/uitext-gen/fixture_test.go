@@ -92,8 +92,9 @@ func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.F
 		EnumType: []*descriptorpb.EnumDescriptorProto{enumProto("ErrorReason", "", "BOOM")},
 	}
 	policy, ext := acceptedDefinitionFiles()
+	contentKind, applicability := applicabilityDefinitionFiles()
 	fds := &descriptorpb.FileDescriptorSet{File: []*descriptorpb.FileDescriptorProto{
-		fx, protodesc.ToFileDescriptorProto(descriptorpb.File_google_protobuf_descriptor_proto), adminRoot, adminFx, common, policy, ext, limitsDefinitionFile(),
+		fx, protodesc.ToFileDescriptorProto(descriptorpb.File_google_protobuf_descriptor_proto), adminRoot, adminFx, common, policy, ext, contentKind, applicability, limitsDefinitionFile(),
 	}}
 	for _, o := range opts {
 		o(fds)

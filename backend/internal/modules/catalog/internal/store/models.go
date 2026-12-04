@@ -20,14 +20,15 @@ type CatalogCategory struct {
 
 type CatalogEvidenceSnapshot struct {
 	ID             uuid.UUID
-	Source         string
-	SourceID       uuid.UUID
+	CaptureID      uuid.UUID
+	ContentKind    string
+	ContentID      uuid.UUID
 	ProductID      uuid.UUID
 	StoreID        int64
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        []byte
-	RetainUntil    *time.Time
+	ContentSha256  []byte
 	CreatedAt      time.Time
 }
 

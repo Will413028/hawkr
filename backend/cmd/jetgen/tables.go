@@ -40,22 +40,25 @@ func runTables(args []string) error {
 		return fmt.Errorf("tables 需要 -module（目前只有 social）與 -out")
 	}
 	ctx := context.Background()
-	c, err := tcpostgres.Run(ctx, testdb.Image,
-		tcpostgres.WithDatabase("jet"),
-		tcpostgres.WithUsername("postgres"),
-		tcpostgres.WithPassword("postgres"),
-		testcontainers.WithWaitStrategy(wait.ForAll(
-			wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(90*time.Second),
-			wait.ForListeningPort("5432/tcp"),
-		)),
-	)
-	if err != nil {
-		return fmt.Errorf("起 Postgres container（Docker 要在跑，見 AGENTS.local.md 的 DOCKER_HOST）：%w", err)
-	}
-	defer func() { _ = c.Terminate(context.Background()) }()
-	url, err := c.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		return err
+	url := os.Getenv(testdb.ExternalURLEnv)
+	if url == "" {
+		c, err := tcpostgres.Run(ctx, testdb.Image,
+			tcpostgres.WithDatabase("jet"),
+			tcpostgres.WithUsername("postgres"),
+			tcpostgres.WithPassword("postgres"),
+			testcontainers.WithWaitStrategy(wait.ForAll(
+				wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(90*time.Second),
+				wait.ForListeningPort("5432/tcp"),
+			)),
+		)
+		if err != nil {
+			return fmt.Errorf("起 Postgres container（Docker 要在跑，見 AGENTS.local.md 的 DOCKER_HOST）：%w", err)
+		}
+		defer func() { _ = c.Terminate(context.Background()) }()
+		url, err = c.ConnectionString(ctx, "sslmode=disable")
+		if err != nil {
+			return err
+		}
 	}
 	d, err := db.Open(ctx, db.Config{URL: url, ConnectRetryBudget: 30 * time.Second})
 	if err != nil {

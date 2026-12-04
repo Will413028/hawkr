@@ -6,7 +6,7 @@
 | 日期 | 2026-10-02 |
 | 影響範圍 | `internal/modules/seller`（治理子套件、停權推導）、`internal/httpapi`（步驟 8 的 Connect）、admin、website、seller-app |
 | 取代 | `2026-09-18-seller-governance-schema-and-enforcement.md` 的決策二、三、七、八；決策四改成以處分列計算（見下） |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7b |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7b |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -109,7 +109,7 @@
 
 ## 修訂：管理員停權以帳號為鍵（2026-10-11，Will 決定）
 
-原決策段保留歷史。「每個店家最多一筆生效中的 ADMIN 處分」改為以帳號為鍵：`seller.suspensions` 加 `account_id`（寫入時由店家的 `account_id` 帶入，migration 回填既有列），`suspensions_admin_active` 改為對 `account_id` 的 partial UNIQUE（`source = 'ADMIN' AND lifted_at IS NULL`）。`Suspend` 在帳號鎖內以生效中的處分判斷，撞到約束時回 AlreadyExists。理由：處分以帳號為範圍（效果歸屬於帳號），新 stint 會繼承舊 stint 的管理員停權；以店家為鍵時，新店再停權會多出第二筆生效中的處分。實作與測試見計畫 10e 段（`backend/docs/plans/2026-09-29-a3-buyer-seller.md`，「第 2a 刀的 review 後」那一列）。
+原決策段保留歷史。「每個店家最多一筆生效中的 ADMIN 處分」改為以帳號為鍵：`seller.suspensions` 加 `account_id`（寫入時由店家的 `account_id` 帶入，migration 回填既有列），`suspensions_admin_active` 改為對 `account_id` 的 partial UNIQUE（`source = 'ADMIN' AND lifted_at IS NULL`）。`Suspend` 在帳號鎖內以生效中的處分判斷，撞到約束時回 AlreadyExists。理由：處分以帳號為範圍（效果歸屬於帳號），新 stint 會繼承舊 stint 的管理員停權；以店家為鍵時，新店再停權會多出第二筆生效中的處分。實作與測試見計畫 10e 段（`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md`，「第 2a 刀的 review 後」那一列）。
 
 ## 修訂：內部說明改成註記時間軸、修改紀錄改成版本表（2026-10-11，Will 決定）
 
@@ -153,7 +153,7 @@
 **遷移（W2）**：違規 1:1 回填成措施，ID 沿用；申訴搬成請求（接受時沒附理由的補「（裁定時未記錄理由）」）；任何 `source = 'ADMIN'` 的處分列（含已解除）沒有誠實可用的風險類型，migration 整個失敗並列出 ID，清掉之後重跑。
 
 **後果與重新評估**：
-- 第二種賣家請求已定案：補正請求（賣家修正風險後請求解除，RISK 措施、可重複、同時最多一筆待處理）是 2c-2 刀，在計畫 10e（`2026-09-29-a3-buyer-seller/step10e-2c-design.md` G14、2c-2 列）：`measure_requests.kind` 加 `REMEDIATION`（只增值的 migration）、`RequestRemediation`、`DecideRemediation`、`can_request_remediation`、`can_decide_remediation`。再新增請求種類時同樣加 `RequestKind` 值與對應的 `Can*`。
+- 第二種賣家請求已定案：補正請求（賣家修正風險後請求解除，RISK 措施、可重複、同時最多一筆待處理）是 2c-2 刀，在計畫 10e（`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-2c-design.md` G14、2c-2 列）：`measure_requests.kind` 加 `REMEDIATION`（只增值的 migration）、`RequestRemediation`、`DecideRemediation`、`can_request_remediation`、`can_decide_remediation`。再新增請求種類時同樣加 `RequestKind` 值與對應的 `Can*`。
 - 通報與調查的註記仍未做，觸發同 2026-10-11 修訂。
 
 ## 修訂：措施的目前值放在主表、版本表只存歷史（2026-10-14，Will 決定）
@@ -171,7 +171,7 @@
 
 ## 修訂：補正後請求解除（2026-10-15，Will 決定「全照建議」）
 
-原決策段與前幾次修訂保留歷史。2c-2 依 `2026-09-29-a3-buyer-seller/step10e-2c2-brief.md` 實作補正請求，與前文有四處不同：
+原決策段與前幾次修訂保留歷史。2c-2 依 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-2c2-brief.md` 實作補正請求，與前文有四處不同：
 
 - **模型**：RISK 是條件型的限制（風險消除就該解除），補正開放給 RISK（含條款第 17.5 條的外部要求，修訂 2c 設計書 G21），可重複，同時最多一筆待處理的請求（申訴與補正合計，`measure_requests_one_pending`）；VIOLATION 是懲罰型，期間本身就是處分，只有申訴。接受補正是措施結束（寫一版 `ends_at` 是現在、發 `MeasureEnded`），不是撤銷，認定不動；待處理的補正凍結加重（改理由、延長、結束），縮短、撤銷與接受補正不受限。
 - **冷卻**（條款第 17.4 條）：同一措施上被駁回的請求（申訴與補正合計，`CLOSED` 不計）累計超過兩次後，每再被駁回一次就起算冷卻 7、14、28 天，上限 28 天；由請求推導、不存，`Measure.next_remediation_time` 與 `rejection_cooldown` 由伺服器給。
@@ -182,7 +182,7 @@
 
 ## 修訂：終止合作（2026-10-15，Will 決定「全照這版做」）
 
-原決策段與前幾次修訂保留歷史。2c-3 依 `2026-09-29-a3-buyer-seller/step10e-2c3-brief.md`（定案版）把賣家合作條款第 21 條的終止做進措施模型，與前文有下列不同；與 `step10e-2c-design.md` 衝突處以 2c-3 簡報為準。
+原決策段與前幾次修訂保留歷史。2c-3 依 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-2c3-brief.md`（定案版）把賣家合作條款第 21 條的終止做進措施模型，與前文有下列不同；與 `step10e-2c-design.md` 衝突處以 2c-3 簡報為準。
 
 - **種類與依據**：`MeasureKind` 加 `TERMINATION`，`MeasureBasis` 加 `CONTRACT`（只配終止：預告終止、關聯帳號與沒有認定的第 21.3 條事由）。終止一定有事由 `termination_ground`（`NOTICE`、`MATERIAL_BREACH`、`CEASED_BUSINESS`、`DISSOLUTION`、`BANKRUPTCY`、`LICENSE_REVOKED`、`FOOD_SAFETY_INCIDENT`、`FRAUD`、`PLATFORM_SECURITY`、`OTHER_SERIOUS`、`LINKED_ACCOUNT`），永遠不是 `RISK`，所以沒有複審期限、補正與 `EndMeasure`（`RemediationUnavailableReasons` 的 `NOT_RISK`）。`NOTICE` 與 `LINKED_ACCOUNT` 一定是 `CONTRACT`，`MATERIAL_BREACH` 一定是 `VIOLATION`，其他事由有認定是 `VIOLATION`、沒有是 `CONTRACT`；這些組合與 `(source_measure_id IS NOT NULL) = (termination_ground = 'LINKED_ACCOUNT')` 都由 CHECK 保證。終止建立時沒有 `ends_at`，API 不接受終止的 `end_time`；只有系統在店家關閉時為預告終止寫入。
 - **開始時間**：所有措施加不可變的 `starts_at`（修訂原決策「`created_at` 是開始」）：停權與立即生效的終止等於 `created_at`，預告終止（第 21.2 條）是 `created_at` 加 720 小時（固定時數，不用 `interval '30 days'`：timestamptz 加日數依 session 時區計算）。「生效中」只有一個式子：`ENFORCED ∧ kind IN (SUSPENSION, TERMINATION) ∧ starts_at <= now ∧ (ends_at IS NULL ∨ ends_at > now)`，`EffectiveMeasures`、`EffectiveMeasuresAll`、`ScheduledMeasureIDs` 與 `model.StateOf` 四處用同一個定義，由資料集測試鎖住。契約沿用 `MeasurePeriod.start_time`，新增狀態 `SCHEDULED`（預定生效；`StateOf` 的順序是已撤銷、警告、`ENDED`、`SCHEDULED`、`ACTIVE`，預告期間內因店家關閉而結束的措施 `ends_at` 早於 `starts_at`，是 `ENDED`；不認得的種類 panic，不落進任何時間分支）。devseed 自己的措施 SQL 刪除，改問 `EffectiveMeasures`。
@@ -199,7 +199,7 @@
 
 ## 修訂：政策分類取代違規類別（2026-10-18，Will 決定「照建議」）
 
-原決策段與前幾次修訂保留歷史。10e 第 3c-a 刀的第一個 commit（`docs/plans/2026-09-29-a3-buyer-seller/step10e-3ca-design.md` §1.1、§2.1，分類清單依 `step10e-reports-brief.md` R10）把 seller 自己的七值違規類別換成平台共用的政策分類，與前文有下列不同：
+原決策段與前幾次修訂保留歷史。10e 第 3c-a 刀的第一個 commit（`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3ca-design.md` §1.1、§2.1，分類清單依 `step10e-reports-brief.md` R10）把 seller 自己的七值違規類別換成平台共用的政策分類，與前文有下列不同：
 
 - **一份政策分類**：`hawkr.common.v1alpha1.PolicyCategory`（13 個值，契約 `api/hawkr/common/v1alpha1/policy_category.proto`）與 Go 的 `internal/platform/policy`，取代 `seller.v1alpha1.ViolationCategory` 與 seller 的 `model.Category`。檢舉人選的類別、平台判定類別（之後的案件類別）與認定的類別共用它；放在 common 與 platform，是因為 A7 的 moderation 也共用（A7-1c 再加社群的三個值，同一段放契約與消費者），platform 只依賴 platform，沒有依賴環。每個值對應賣家合作條款第十一條、第十六條的依據，給賣家的理由要能指到條款（DSA 第 17(3)(e) 條）；名稱先進〈使用者面用語術語表〉的「治理」，再進共用文案目錄 `common.PolicyCategory.*`。
 - **各入口只接受自己的子集，伺服器驗證**：`ReporterSelectable`（檢舉人可選，12 個，沒有 `PLATFORM_ABUSE`）、`Assessable`（平台判定類別與認定，12 個，沒有 `OTHER`）。「其他」是檢舉人無法歸類時選的，認定的理由指不到條款，所以分案時要改判成有依據的類別或直接設定結果；`PLATFORM_ABUSE`（干擾或濫用平台）只有平台自己看得出來，檢舉人不能選。`reports_category_check`、`violations_category_check` 各綁自己的子集（`TestChecksMatchGo`）；`CreateReport` 的類別、`ListReports` 的類別篩選與 `CreateMeasure` 的新認定（`NewFinding.category`）在伺服器驗證各自的子集。client 的子集目前是 admin 的常數（`admin/src/lib/policy-category.ts`），因為目前只有 admin 用子集；第二個 client 要用子集（10f 的檢舉表單）時，改成 proto 的 custom option，由 `uitext-gen` 生成三端常數。
@@ -209,7 +209,7 @@
 
 ## 修訂：通報與案件分開（2026-10-18，Will 決定「照建議」）
 
-原決策段與前幾次修訂保留歷史。10e 第 3c-a 刀的第三個 commit（`docs/plans/2026-09-29-a3-buyer-seller/step10e-3ca-design.md` §2–§4，決策來源 `step10e-reports-brief.md` R2、R3、R7）把「一筆通報就是一個處理流程」改成通報與案件兩個資源，與前文有下列不同：
+原決策段與前幾次修訂保留歷史。10e 第 3c-a 刀的第三個 commit（`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3ca-design.md` §2–§4，決策來源 `step10e-reports-brief.md` R2、R3、R7）把「一筆通報就是一個處理流程」改成通報與案件兩個資源，與前文有下列不同：
 
 - **兩個資源**：通報（`reports`）是一位檢舉人的一次送出，有自己的結果；案件（`cases`）是平台對「這家店、這個平台判定類別」的處理單位，同時最多一個進行中（`cases_one_open`），決定即結案，結案是終態（同店同類別的新通報開新案件）。嚴重度、決定、內部註記、FDA 轉報（`case_referrals`）與導出的措施都掛在案件上：一次事件對主管機關只轉報一次、對賣家只處理一次。通報不再有狀態欄與嚴重度，確認收件由分案取代，「調查中」拿掉。統一入口（一張 `reports`、類別決定優先序）的決策不變，狀態機的部分由本段取代。
 - **結果與決定**：通報的結果是已採取措施、未違規、內容不足、重複、濫報，設定後不能改；「已採取措施」只能設在案件裡的通報，而且案件要已有作為（有導出的措施，不論狀態，或已有成員的結果是已採取措施）。分案把待分案的通報放進案件（這家店、這個類別沒有進行中的案件時開新的並決定嚴重度）或直接設定結果；移動等於改這筆的平台判定類別，已是認定來源的通報不能移，通報都移走的案件以 `NO_REPORTS` 自動關閉，不算一次決定；決定（採取措施或不採取措施）即結案，把還沒有結果的成員帶入「已採取措施」或「未違規」。「不採取措施」只在案件沒有未撤銷的導出措施、也沒有已採取措施的成員時可選，所以每個進行中的案件至少有一個可選的決定。

@@ -5,8 +5,8 @@
 | 狀態 | accepted（Will 2026-10-20） |
 | 日期 | 2026-10-20 |
 | 影響範圍 | `internal/modules/seller`（審閱政策函式、`pub_review_items`）、`internal/modules/reviewqueue`（新）、`internal/httpapi/reviewqueue`、`api/hawkr/admin/reviewqueue/v1alpha1`、`api/hawkr/common/v1alpha1/deadline.proto`、admin |
-| 取代 | `docs/plans/2026-09-29-a3-buyer-seller/step10e-3cd-brief.md` D′1 (c)「各模組推導＋httpapi 的全域 keyset 合併」、A7-D8 (c) 與 A7 計畫 A7-1e 的「接進 10e 3d 的合併層」 |
-| 依據 | `docs/plans/2026-09-29-a3-buyer-seller/step10e-3d-queue-brief.md` v3（業界比對、選項、約束帳與兩輪審查）；設計 `step10e-3d-design.md` v3.1 |
+| 取代 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3cd-brief.md` D′1 (c)「各模組推導＋httpapi 的全域 keyset 合併」、A7-D8 (c) 與 A7 計畫 A7-1e 的「接進 10e 3d 的合併層」 |
+| 依據 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3d-queue-brief.md` v3（業界比對、選項、約束帳與兩輪審查）；設計 `step10e-3d-design.md` v3.1 |
 | 路徑基準 | `backend/` |
 
 ## 脈絡

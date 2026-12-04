@@ -5,7 +5,7 @@
 | 狀態 | accepted（Will 2026-10-04） |
 | 日期 | 2026-10-04 |
 | 影響範圍 | `internal/modules/identity`（角色與事件表、transaction 內事件 `AdminRoleRevoked`）、`internal/httpapi`（admin 的宣告表與 interceptor、`/api/files` 的宣告）、`internal/legacy/gatewayproxy`（舊後台 REST 的轉發閘）、`internal/modules/delegation`（撤角色時撤代行、開始代行時檢查權限）、`cmd/hawkr`（`admin-role`） |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8f-2 |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8f-2 |
 | 路徑基準 | `backend/` |
 
 ## 脈絡

@@ -7,7 +7,7 @@ import {
 	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
-import { ASSESSABLE_CATEGORIES } from "@/lib/policy-category";
+import { STORE_ASSESSABLE_CATEGORIES } from "@/lib/policy-category";
 import {
 	DAY_MS,
 	fromLocalInput,
@@ -37,7 +37,6 @@ export type ViolationMeasureChoice =
 	| { case: "warning" }
 	| { case: "suspension"; endTime: string };
 
-/** 嚴重度下拉的選項順序（同 enum；不含 UNSPECIFIED）。認定的類別選項是 `ASSESSABLE_CATEGORIES`（政策分類中平台判定與認定可用的值）。 */
 export const VIOLATION_SEVERITY_OPTIONS: readonly ViolationSeverity[] = [
 	ViolationSeverity.LOW,
 	ViolationSeverity.MEDIUM,
@@ -124,7 +123,7 @@ export function validateViolationMeasure(
 	resend = false,
 ): string | undefined {
 	if (form.measure.case === undefined) return "請選擇種類。";
-	if (!ASSESSABLE_CATEGORIES.includes(form.category)) {
+	if (!STORE_ASSESSABLE_CATEGORIES.includes(form.category)) {
 		return "請選擇類別。";
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {
@@ -164,7 +163,7 @@ export function buildCreateViolationMeasure(
 	storeId: string,
 	form: ViolationMeasureForm,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
-	if (!ASSESSABLE_CATEGORIES.includes(form.category)) {
+	if (!STORE_ASSESSABLE_CATEGORIES.includes(form.category)) {
 		throw new Error("類別不是有效的值");
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {

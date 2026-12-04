@@ -5,8 +5,8 @@
 | 狀態 | accepted（Will 2026-10-17，全照建議） |
 | 日期 | 2026-10-17 |
 | 影響範圍 | 舊 social-service（`cms_comment`、`cms_seller_forum`、`cms_post_like`、`cms_comment_like`、兩份 `social.proto`）、gateway 的 social handler 與留言 SSE、公開留言與討論區的輸出、website、buyer-app、seller-app；A7 social 模組照本 ADR 設計 |
-| 取代 | 決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10d-3a-owner-surface-brief.md` 的 O2 (b)（貼文讚的 403）與 O2 文末「留言讚的撞號等 A7」；`step10d-decision-brief.md` D2 的寫入規則「不可曝光的店不能在別家貼文、別家討論區留言」與讀取端「店家身分的留言」過濾；`step10d-3a-decision-brief.md` 決定題的 `storeID != 0`（有店就以店家身分）與「留在別家的店名快照照舊顯示」（店家身分不再出現在別家內容）；遷移計畫 A7 的「讚的身分沒有角色欄，A7 重新設計」 |
-| 計畫 | `docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 10d 第 3a 刀；決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10d-3a-actor-brief.md` |
+| 取代 | 決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10d-3a-owner-surface-brief.md` 的 O2 (b)（貼文讚的 403）與 O2 文末「留言讚的撞號等 A7」；`step10d-decision-brief.md` D2 的寫入規則「不可曝光的店不能在別家貼文、別家討論區留言」與讀取端「店家身分的留言」過濾；`step10d-3a-decision-brief.md` 決定題的 `storeID != 0`（有店就以店家身分）與「留在別家的店名快照照舊顯示」（店家身分不再出現在別家內容）；遷移計畫 A7 的「讚的身分沒有角色欄，A7 重新設計」 |
+| 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 10d 第 3a 刀；決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10d-3a-actor-brief.md` |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -61,7 +61,7 @@
 
 ## 修訂：A7 的 service 與停權的店（2026-10-17，Will）
 
-原決策段保留歷史；決策簡報 `docs/plans/2026-09-29-a3-buyer-seller/step10d-a7-social-brief.md`（Will 全照建議）。
+原決策段保留歷史；決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10d-a7-social-brief.md`（Will 全照建議）。
 
 - **A7 終點改了 service 的歸屬**（取代決策段 I3 條目中「A7 終點：」那句：「店主在自己內容上的動作在 `SellerAppService`，其餘在 `BuyerAppService`，伺服器仍以所有權驗證」）：A7 的 API 是 `SocialPublicService`、`SocialAppService`、`SocialAdminService`，互動與店主對自己內容的管理（留言、回覆、刪除別人留在自己貼文與討論區的留言、貼文的發布與下架）都在 `SocialAppService`，公開讀取在 `SocialPublicService`。身分仍由伺服器依資源歸屬推導（I3 的推導規則不變）；以店家身分動作時，social 向 seller 檢查能力。理由：原寫法讓 client 先判斷「這是不是我的貼文」才知道打哪個 service，等於 client 決定身分；buyer-app 店主在自己貼文留言也要顯示店名。基準是 Google AIP、GitHub、YouTube 依資源分 service、能做什麼由伺服器對這個資源判斷。ADR `2026-10-07-connect-without-perspective` 與 API 設計規範同步修訂。
 - **停權的店**：停權的店以店家身分在自己的內容上不能留言、回覆、按讚、編輯；可以下架、刪除，並讀取自己的貼文與留言。不退回本人身分。（取代決策段「停權的店在自己的內容上以店家身分動作照舊被擋」：舊寫法只涵蓋留言與回覆，按讚、編輯、刪除沒有分類，而且停權賣家進不了貼文列表，下架與刪除的按鈕按不到。）新增類（`CapMarketing`）擋下，收縮類（`CapContentContract`）放行，被拒回 `SELLER_SUSPENDED`。
@@ -70,7 +70,7 @@
 
 ## 修訂：A7 完成後的終點（2026-11-19，A7-D25 Will 2026-11-16；S1 Will 2026-10-18）
 
-原決策段保留歷史；計畫 `backend/docs/plans/2026-10-18-a7-social.md`「決定」表。
+原決策段保留歷史；計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`「決定」表。
 
 - **legacy 的 SocialService 不寫、刪除**：A7 不實作舊 `SocialService`，`backend/api/proto/social`、`pkg/proto/social`、Java 的 `social.proto` 與 `services/social-service` 在 A7-5 刪除（S1、A7-5「刪除」段）。M1 的 `actor_kind SMALLINT` 過渡寫法隨 social-service 退場，終點是同一條決策的 `actor_kind TEXT CHECK IN ('BUYER','STORE')`。
 - **代行貼文的 service 是 `SocialDelegatedService`**（A7-D25 第 1 點）：由資源模組 social 擁有，不併進 `SocialAppService`；代行與店主的差別在憑證層，身分仍由伺服器依資源歸屬推導，I3 不變。上一節列的三個 service 之外，A7 的社群 API 因此有四個：`SocialPublicService`、`SocialAppService`、`SocialAdminService`、`SocialDelegatedService`。

@@ -197,20 +197,21 @@ CREATE INDEX restock_purge_queue_due_idx ON catalog.restock_purge_queue (due_at)
 
 CREATE TABLE catalog.evidence_snapshots (
     id              UUID        PRIMARY KEY,
-    source          TEXT        NOT NULL,
-    source_id       UUID        NOT NULL,
+    capture_id      UUID        NOT NULL,
+    content_kind    TEXT        NOT NULL,
+    content_id      UUID        NOT NULL,
     product_id      UUID        NOT NULL REFERENCES catalog.products (id),
     store_id        BIGINT      NOT NULL,
     captured_at     TIMESTAMPTZ NOT NULL,
     content_version BIGINT      NOT NULL,
     content         JSONB       NOT NULL,
-    retain_until    TIMESTAMPTZ,
+    content_sha256  BYTEA       NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
-    CONSTRAINT evidence_snapshots_source_check CHECK (source IN ('MEASURE', 'AUTHORITY_ORDER')),
+    CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind = 'PRODUCT'),
+    CONSTRAINT evidence_snapshots_content_id_check CHECK (content_id = product_id),
     CONSTRAINT evidence_snapshots_store_check CHECK (store_id > 0),
     CONSTRAINT evidence_snapshots_content_version_check CHECK (content_version >= 1),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
-    UNIQUE (source, source_id, product_id)
+    CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
+    UNIQUE (capture_id, content_kind, content_id, content_sha256)
 );
-
-CREATE INDEX evidence_snapshots_retain_idx ON catalog.evidence_snapshots (retain_until, id) WHERE retain_until IS NOT NULL;

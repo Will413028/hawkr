@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id)`、`last_seq`、兩個已讀游標）、`messages`（`seq`）、`hides`、`presence_streams`（UNLOGGED：每條串流一列，是在線狀態的來源與每個 Party 並行串流數的全域計數）。圖片訊息的資產 ID（`image_asset_id`）是 UUID，資產由 media 擁有。讀取模型：無。
+schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id)`、`last_seq`、兩個已讀游標）、`messages`（`seq`）、`hides`、`evidence_snapshots`（依 `capture_id` 去重，保全由 `internal/platform/preservation` 管理）、`presence_streams`（UNLOGGED：每條串流一列，作在線來源與 Party 並行數全域計數）。圖片訊息的資產 ID（`image_asset_id`）是 UUID，資產由 media 擁有。
 
 ## 發布的讀取介面
 
@@ -27,12 +27,11 @@ schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id
 - seq 由 `AllocateSeq` 一句 SQL 配發（建立對話、`last_seq + 1`、推進寄件人自己那一方的游標）；`UNIQUE (conversation_id, seq)` 是最終保證；seq 沒有空洞。未讀 = `last_seq - 自己的游標`；兩個游標以 CHECK 限在 `0..last_seq`；`MarkRead` 只前進不超過 `last_seq`；讀取方法不寫游標。
 - `Send` 的 `inTx` 第一組語句：`Buyers.LockNotClosed`、`Stores.LockNotRetired`（買家先於店家，`FOR KEY SHARE`；刪除中的買家放行），在 `guard`（含 `Orders` RPC，tx 外）之後、`AllocateSeq` 之前；NotFound 翻成既有訊息。`guard` 與 legacy 呼叫不得進 tx（`TestSendCallsOrdersOutsideTheWriteTransaction`）。讀取讀 `pub_closed_buyers()`、`pub_retired_stores()`。見 `CARRYOVER.md`。
 - 預覽不存，讀取時由最後一則推導（隱藏與抹除不給任何內容）；隱藏、抹除的訊息在所有讀取路徑都回墓碑；模組不寫中文句子。
-- 刪帳與退場：`OnBuyerDeleted`、`OnStoreRetired` 同 transaction 只排 `im.erase_party`（`EnqueueErase`，以身分為唯一鍵，ByState 含 Running）；只抹該身分寄出的訊息（不依帳號列舉）；不訂 `BuyerDeletionRequested`、不訂 identity 事件。job 依 id 升序每批 200，保留列、清空內容與圖片並把圖標記刪除，可重跑；`im.erase_sweep` 每 15 分鐘補排。
+- 刪帳與退場：`OnBuyerDeleted`、`OnStoreRetired` 同 transaction 只排 `im.erase_party`（`EnqueueErase`，以身分為唯一鍵，ByState 含 Running）；只抹該身分寄出的訊息（不依帳號列舉）；不訂 `BuyerDeletionRequested`、不訂 identity 事件。job 依 id 升序每批 200，保留列、清空內容與圖片並把圖標記刪除，可重跑；Evidence snapshots 有 active preservation hold 時略過，逾期 snapshot 由 cleanup 處理；`im.erase_sweep` 每 15 分鐘補排。
 - 隱藏與還原在同 transaction 發 `MessageHidden`、`MessageRestored`（D24，只帶參照與列舉，作者是寄件方 `(AuthorKind, AuthorID)`）；重複隱藏不發。`Hide` 拒絕店家寄的訊息（FailedPrecondition：店家內容走 seller 措施，作者通知走 `seller.MeasureCreated`），所以事件的作者實際上都是買家。守門：`TestMessageHideEventFailureRollsBackTheHide`、`TestHidePublishesMessageHiddenForTheSenderAndRestorePublishesMessageRestored`。
 - 儲存的代碼是 UPPER_SNAKE（`BUYER`、`STORE`、`TEXT`、`IMAGE`）；`message_type` 只有 `TEXT`、`IMAGE`，卡片隨對外契約加。
 - 圖片訊息在送出的 transaction 內（守門鎖與配發 seq 之後）`Confirm`，抹除訊息時同 transaction 把圖 `MarkDeleted`；送出回滾時圖片仍是暫存。守門：`TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted`、`TestRolledBackImageSendLeavesTheAssetStaged`、`TestImageSendRefusesATokenStagedByAnotherAccount`。
 - 即時通知（頻道 `im_events`）由 `write` 在寫入的同一個 transaction 內 `pg_notify`，不經 `events.Publish`；payload 只有業務鍵與 seq。訂閱者的內容一律經 `MessagesAfter` 讀取（授權在讀取），通知只是提示，漏掉的靠游標補洞。
-- 即時通道（LISTEN 連線、Hub 扇出、在線狀態、串流生命週期）的不變量見 `internal/live/AGENTS.md`。
 
 ## 不負責
 
@@ -40,4 +39,4 @@ schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id
 
 ## 決策紀錄
 
-從 im-service 沿用的每個機制、當時的決定與理由，以及與 im-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。
+沿用盤點見 `CARRYOVER.md`；改動前先讀相關列。

@@ -6,7 +6,7 @@
 | 日期 | 2026-10-23 |
 | 影響範圍 | `internal/modules/social`（stats 表、`db/objects.sql` 的 trigger 與生成的 `reevaluate_*`（原為 `social.comment_counted`，見文末修訂）、`internal/visibility` 與 `internal/reads` 的重算語句、`internal/stats`、清除 job）、`cmd/hawkr` 的 `social-recount`、`buyer.BuyerDeletionRequested`；舊 social-service 的 `counter.delta` 與 10 分鐘對帳隨它退場 |
 | 取代 | `2026-09-18-mq-social-counter-async-delta.md`（本檔取代它，它標 `superseded by` 本檔） |
-| 計畫 | `docs/plans/2026-10-18-a7-social.md` 步驟 A7-1a、決定 A7-D11；設計 `docs/plans/2026-10-18-a7-social/step-1a-design.md` §3.5；基準 `docs/plans/2026-10-18-a7-social/counts-brief.md`、`counts-baseline.md` |
+| 計畫 | `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` 步驟 A7-1a、決定 A7-D11；設計 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-design.md` §3.5；基準 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/counts-brief.md`、`counts-baseline.md` |
 | 路徑基準 | `backend/` |
 
 ## 脈絡
@@ -70,7 +70,7 @@ trigger 的必要條件：計入與否由多個寫入者改變，寫在應用程
 
 ## 換做法的觸發
 
-上線前的負載測試量到**單一 stats 列持續的鎖等待**（熱門貼文的讚、瀏覽、留言同時寫同一列）→ 改成分片計數列（讀取時加總）或緩衝批次寫入（GitLab 型：先累積在記憶體或 Redis，批次寫回）。觸發條件涵蓋瀏覽，不只讚：瀏覽每次都更新貼文的 stats 列，在熱點上比讚更頻繁。A7-1a 在 10⁵ 貼文的資料量上量過讀取延遲（`docs/plans/2026-10-18-a7-social/step-1a-perf/`），寫入端的鎖等待要等有並發負載才量得到，現在沒有資料。
+上線前的負載測試量到**單一 stats 列持續的鎖等待**（熱門貼文的讚、瀏覽、留言同時寫同一列）→ 改成分片計數列（讀取時加總）或緩衝批次寫入（GitLab 型：先累積在記憶體或 Redis，批次寫回）。觸發條件涵蓋瀏覽，不只讚：瀏覽每次都更新貼文的 stats 列，在熱點上比讚更頻繁。A7-1a 在 10⁵ 貼文的資料量上量過讀取延遲（`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1a-perf/`），寫入端的鎖等待要等有並發負載才量得到，現在沒有資料。
 
 ## 後果
 

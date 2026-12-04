@@ -30,6 +30,25 @@ CREATE TABLE buyer.buyers (
 );
 CREATE UNIQUE INDEX buyers_account ON buyer.buyers (account_id);
 
+CREATE TABLE buyer.evidence_snapshots (
+    id              UUID        PRIMARY KEY,
+    capture_id      UUID        NOT NULL,
+    content_kind    TEXT        NOT NULL,
+    content_id      BIGINT      NOT NULL,
+    buyer_id        BIGINT      NOT NULL,
+    captured_at     TIMESTAMPTZ NOT NULL,
+    content         JSONB       NOT NULL,
+    content_sha256  BYTEA       NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL,
+    CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind = 'BUYER'),
+    CONSTRAINT evidence_snapshots_buyer_check CHECK (buyer_id > 0 AND content_id = buyer_id),
+    CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
+    CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
+    CONSTRAINT evidence_snapshots_capture_id_content_kind_content_id_content_s UNIQUE (capture_id, content_kind, content_id, content_sha256)
+);
+
+CREATE INDEX evidence_snapshots_buyer ON buyer.evidence_snapshots (buyer_id, id);
+
 CREATE TABLE buyer.shipping_addresses (
     address_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     buyer_id       BIGINT NOT NULL REFERENCES buyer.buyers (buyer_id),

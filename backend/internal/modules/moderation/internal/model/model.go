@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -121,12 +122,12 @@ func (a Action) AllowedOn(k TargetKind) bool {
 	return false
 }
 
-// CategoryAllowed 說明這個處置種類接受的認定類別：店家分支（下架）用 seller 的 Assessable，買家分支用社群內容可用的類別。
-func (a Action) CategoryAllowed(c policy.Category) bool {
-	if a == ActionTakedown {
-		return c.Assessable()
-	}
-	return c.CommunityAssessable()
+func (a Action) BuyerContentCategoryAllowed(c policy.Category) bool {
+	return a != ActionTakedown && c.CommunityAssessable()
+}
+
+func (a Action) TakedownCategoryAllowed(c policy.Category, kind contentkind.Kind) bool {
+	return a == ActionTakedown && c.AppliesTo(kind)
 }
 
 // Outcome 是一筆檢舉的結果，由所屬案件的決定推導。
@@ -166,9 +167,11 @@ type Case struct {
 	ClosedAt       *time.Time
 	// ReportCount 是案件的全部檢舉數；MeasureID 是 TAKEDOWN 決定建立的 seller 措施；StoreID 是快照凍結的作者店家
 	// （買家對象、沒有快照或內容不是店家寫的是 nil）。
-	ReportCount int64
-	MeasureID   *uuid.UUID
-	StoreID     *int64
+	ReportCount        int64
+	MeasureID          *uuid.UUID
+	StoreID            *int64
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
 	// Reversal 是 HIDE 決定的撤銷（ReverseHide）；沒有撤銷是 nil。決定本身不改。
 	Reversal *Reversal
 }
@@ -185,13 +188,14 @@ type Report struct {
 	ID     uuid.UUID
 	CaseID uuid.UUID
 	// ReporterBuyerID 與 ReporterStoreID 恰好一個是正數（買家或店家檢舉人，A6-D21 W3）。
-	ReporterBuyerID int64
-	ReporterStoreID int64
-	Category        policy.Category
-	Description     string
-	SnapshotID      *uuid.UUID
-	CreatedAt       time.Time
-	Outcome         Outcome
+	ReporterBuyerID    int64
+	ReporterStoreID    int64
+	Category           policy.Category
+	Description        string
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+	CreatedAt          time.Time
+	Outcome            Outcome
 }
 
 // SubmitInput 是送出檢舉的輸入。

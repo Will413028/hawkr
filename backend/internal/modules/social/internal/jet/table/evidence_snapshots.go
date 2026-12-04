@@ -17,18 +17,17 @@ type evidenceSnapshotsTable struct {
 	postgres.Table
 
 	// Columns
-	ID          postgres.ColumnString
-	Source      postgres.ColumnString
-	SourceID    postgres.ColumnString
-	ContentKind postgres.ColumnString
-	ContentID   postgres.ColumnString
-	StoreID     postgres.ColumnInteger
-	AuthorKind  postgres.ColumnString
-	AuthorID    postgres.ColumnInteger
-	CapturedAt  postgres.ColumnTimestampz
-	Content     postgres.ColumnString
-	RetainUntil postgres.ColumnTimestampz
-	CreatedAt   postgres.ColumnTimestampz
+	ID            postgres.ColumnString
+	ContentKind   postgres.ColumnString
+	ContentID     postgres.ColumnString
+	StoreID       postgres.ColumnInteger
+	AuthorKind    postgres.ColumnString
+	AuthorID      postgres.ColumnInteger
+	CapturedAt    postgres.ColumnTimestampz
+	Content       postgres.ColumnString
+	CreatedAt     postgres.ColumnTimestampz
+	CaptureID     postgres.ColumnString
+	ContentSha256 postgres.ColumnBytea
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -70,39 +69,37 @@ func newEvidenceSnapshotsTable(schemaName, tableName, alias string) *EvidenceSna
 
 func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidenceSnapshotsTable {
 	var (
-		IDColumn          = postgres.StringColumn("id")
-		SourceColumn      = postgres.StringColumn("source")
-		SourceIDColumn    = postgres.StringColumn("source_id")
-		ContentKindColumn = postgres.StringColumn("content_kind")
-		ContentIDColumn   = postgres.StringColumn("content_id")
-		StoreIDColumn     = postgres.IntegerColumn("store_id")
-		AuthorKindColumn  = postgres.StringColumn("author_kind")
-		AuthorIDColumn    = postgres.IntegerColumn("author_id")
-		CapturedAtColumn  = postgres.TimestampzColumn("captured_at")
-		ContentColumn     = postgres.StringColumn("content")
-		RetainUntilColumn = postgres.TimestampzColumn("retain_until")
-		CreatedAtColumn   = postgres.TimestampzColumn("created_at")
-		allColumns        = postgres.ColumnList{IDColumn, SourceColumn, SourceIDColumn, ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, RetainUntilColumn, CreatedAtColumn}
-		mutableColumns    = postgres.ColumnList{SourceColumn, SourceIDColumn, ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, RetainUntilColumn, CreatedAtColumn}
-		defaultColumns    = postgres.ColumnList{}
+		IDColumn            = postgres.StringColumn("id")
+		ContentKindColumn   = postgres.StringColumn("content_kind")
+		ContentIDColumn     = postgres.StringColumn("content_id")
+		StoreIDColumn       = postgres.IntegerColumn("store_id")
+		AuthorKindColumn    = postgres.StringColumn("author_kind")
+		AuthorIDColumn      = postgres.IntegerColumn("author_id")
+		CapturedAtColumn    = postgres.TimestampzColumn("captured_at")
+		ContentColumn       = postgres.StringColumn("content")
+		CreatedAtColumn     = postgres.TimestampzColumn("created_at")
+		CaptureIDColumn     = postgres.StringColumn("capture_id")
+		ContentSha256Column = postgres.ByteaColumn("content_sha256")
+		allColumns          = postgres.ColumnList{IDColumn, ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, CreatedAtColumn, CaptureIDColumn, ContentSha256Column}
+		mutableColumns      = postgres.ColumnList{ContentKindColumn, ContentIDColumn, StoreIDColumn, AuthorKindColumn, AuthorIDColumn, CapturedAtColumn, ContentColumn, CreatedAtColumn, CaptureIDColumn, ContentSha256Column}
+		defaultColumns      = postgres.ColumnList{}
 	)
 
 	return evidenceSnapshotsTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:          IDColumn,
-		Source:      SourceColumn,
-		SourceID:    SourceIDColumn,
-		ContentKind: ContentKindColumn,
-		ContentID:   ContentIDColumn,
-		StoreID:     StoreIDColumn,
-		AuthorKind:  AuthorKindColumn,
-		AuthorID:    AuthorIDColumn,
-		CapturedAt:  CapturedAtColumn,
-		Content:     ContentColumn,
-		RetainUntil: RetainUntilColumn,
-		CreatedAt:   CreatedAtColumn,
+		ID:            IDColumn,
+		ContentKind:   ContentKindColumn,
+		ContentID:     ContentIDColumn,
+		StoreID:       StoreIDColumn,
+		AuthorKind:    AuthorKindColumn,
+		AuthorID:      AuthorIDColumn,
+		CapturedAt:    CapturedAtColumn,
+		Content:       ContentColumn,
+		CreatedAt:     CreatedAtColumn,
+		CaptureID:     CaptureIDColumn,
+		ContentSha256: ContentSha256Column,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

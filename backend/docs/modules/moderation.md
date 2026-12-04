@@ -1,24 +1,25 @@
 # moderation 模組行為規格
 
-本文是單體 `moderation` 模組行為的唯一來源。社群內容與買家的檢舉：送出、案件、內容快照、處置。決策見計畫 `backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D7、A7-D9、A7-D13、A7-D14、A7-D20 與 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
+本文是單體 `moderation` 模組行為的唯一來源。社群內容、評價、聊天訊息與買家的檢舉：送出、案件與處置；證據由目標擁有模組保存。決策見計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D7、A7-D9、A7-D13、A7-D14、A7-D20 與 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
 
 ## 1. 範圍與公開介面
 
-- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`ReverseHide`（撤銷已結案的 HIDE 決定，§3.1）、`Case`、`CaseWithSnapshot`（同一個唯讀快照讀案件與最近一份凍結的內容快照，後台 `GetCase` 用）、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件：狀態與對象種類篩選、`(opened_at, id)` 由大到小的 keyset，預設 20、上限 50）、`PurgeSnapshots`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer、media 與 job 佇列的 `Retention`（`NewRetention`：快照與說明的保留期、快照圖片的 media 引用、買家刪除事件的訂閱者；worker 與事件組裝只組它，不組完整模組）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（`ListCases`、`GetCase`、`DecideCase`、`ReverseHide`，權限 `moderation.cases.list`、`get`、`decide`、`reverse`）；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由文字）。後台待辦在 A7-1e。
-- 依賴 social、review、im、seller、buyer、`accountsuspension`、media（快照圖片的引用）；不依賴 identity、不依賴 notification（A7-1d 不發事件，A8 依案件決定通知時再加）。
-- 擁有的資料：`moderation.cases`、`reports`、`case_snapshots`、`reporter_daily_counts`（`case_snapshots.asset_ids` 是 UUID 陣列，指向 moderation 自己確認的圖片複本）；主鍵 UUIDv7，不建跨 schema FK。
+- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`ReverseHide`（撤銷已結案的 HIDE 決定，§3.1）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件：狀態與對象種類篩選、`(opened_at, id)` 由大到小的 keyset，預設 20、上限 50）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（`ListCases`、`GetCase`、`DecideCase`、`ReverseHide`，權限 `moderation.cases.list`、`get`、`decide`、`reverse`）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由文字）。後台待辦在 A7-1e.
+- 依賴 social、review、im、seller、buyer、`accountsuspension`；圖片複製、保全與清理由 owner 模組透過 media 完成。
+- 擁有的資料：`moderation.cases`、`reports`、`reporter_daily_counts`。`reports` 只保存證據擁有模組種類與 snapshot ID，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。
+- `ListCases`、`GetCase`、`DecideCase`、`ReverseHide` 的案件回應都只在 `AuthorKind = STORE` 時設定 `store_id = AuthorID`；它指作者店，不是內容位置店。social 的 STORE author 要符合 `AuthorID = StoreID`。`GetCase` 一次讀取案件 snapshot。
 - 對象：貼文、留言、討論區留言、評價、聊天訊息（`content_id`）與買家（`buyer_id`）。另有店家對評價的回覆（`REVIEW_REPLY`，`content_id` 是評價 ID）。檢舉人是買家或店家（`reporter_buyer_id`、`reporter_store_id` 恰好一欄）：店家只能檢舉聊天訊息；評價、評價回覆與其他對象只有買家檢舉。
 - 發布：`moderation.pub_review_items(at)`（後台待辦，見 §7）；`db/objects.sql` 放函式與複合型別，`db/pub.sql` 是消費端 sqlc 讀的形狀。
 
 ## 2. 送出檢舉（SubmitReport）
 
 - 輸入：檢舉人 `ReporterBuyerID`、對象、原因類別、選填說明（去頭尾空白，最多 500 字）。原因只能是 `policy.CommunityReporterSelectable()` 的八個值（SPAM、HARASSMENT、HATE、SEXUAL_CONTENT、MISLEADING_INFO、FOOD_SAFETY、FRAUD、OTHER）；seller 通報用的 `ReporterSelectable()` 不變。
-- 對象必須存在而且公開可讀（social `ContentSnapshot` 的 `Exists` 與 `Readable`，歸屬只查一次；買家對象是 buyer 的公開顯示資料存在且沒有刪除），否則 NotFound（被隱藏的內容也回 NotFound，不洩漏）。
+- 對象必須存在而且公開可讀（social、review、im 與 buyer 各自的公開讀取方法；歸屬只查一次），否則 NotFound（被隱藏的內容也回 NotFound，不洩漏）。
 - 不能檢舉自己：買家作者與買家對象比對帳號（同一帳號的歷史身分也算自己），店家作者比對店家所屬帳號；回 InvalidInput。
-- 順序：帶 `request_id` 時最先以 (檢舉人, `request_id`) 查（`reports_request_key`），查到就回第一次的檢舉，不看案件現在的狀態、不吃額度，內容（對象、類別、說明的雜湊）不同回 InvalidInput（A7-D28 第 3 點）→ 先查這位檢舉人在這個對象的進行中案件裡有沒有檢舉，有就回傳既有的（`Created` 為假，不吃額度，不管內容現在還看不看得到）→ 沒有才做不鎖列的讀取（對象、作者、快照）→ 扣每日額度 → 開案或取進行中案件 → 掛進既有案件時 `version` 加一並鎖住案件列（已結案就整個重來；自己開的案件版本是 1）→ 快照 get-or-create（新快照在同 transaction 登記圖片引用）→ 寫檢舉。同一位檢舉人並行重送在最後一步撞唯一鍵：整個 transaction 回滾（額度與版本退回）重來，第二次回傳既有的。
+- 順序：帶 `request_id` 時先查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）；進行中案件已有該檢舉人時也回既有檢舉、不吃額度。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` preservation hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括 snapshot、SECURE 副本與 preservation hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。同一位檢舉人並行重送撞到唯一鍵時整筆回滾後重試。
 - 每日上限：每位檢舉人（買家與店家各自計數，上限相同）每個台北日（`platform/twtime.Day`）最多新增 20 筆，單一 upsert 原子地換日重算、未達上限才加一；到上限且是新檢舉回 ResourceExhausted，重試時間是到下一個台北午夜。
 - 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容與買家兩個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
-- 快照：內容由擁有者模組提供（social 的本文、媒體參照與作者；buyer 的公開顯示名稱與頭像（頭像與其他證據圖片一樣複製成快照自己的資產）；review 經 `ReviewForReport` 的評價、評分與店家回覆；im 經 `MessageForReport` 的被檢舉訊息與 seq 前後各 `ChatContextWindow`（5）則，前後文已隱藏或已抹除的是墓碑、不帶內容；兩者可讀規則同顯示路徑、不存在與不可讀都是 NotFound，檢舉人要是對話的一方）。快照是依對象種類的 tagged union（`snapshot.Content`：Social、Buyer、Review、Chat 恰好一個有值），聊天快照的圖片資產是被檢舉訊息與前後文圖片的聯集；快照由 `snapshot.Encode` 正規化（換行統一、去頭尾空白、媒體參照排序去重）後序列化成確定的 JSON，雜湊取 SHA-256；每案每份內容一列，內容改過才多一份；檢舉引用送出時的那份。送出時每張來源圖片在 transaction 外經 media 的 `CopyPublic` 複製一份，建快照的 transaction 內 `Confirm` 複本，快照內容裡的圖片參照換成複本的資產 ID，`asset_ids` 記複本（B1-D20 證據保全）：作者換圖、刪貼文或店家退場只讓來源圖片 `MarkDeleted`，複本不受影響；moderation 從不 `MarkDeleted`，media 不認識快照。送出 transaction 回滾時複本留在未確認，由 media 回收。買家頭像只存 object key，沒有 asset ID，不在保全範圍。
+- 證據：social（POST、COMMENT、FORUM_ENTRY）、im（CHAT_MESSAGE）、review（REVIEW、REVIEW_REPLY）與 buyer（BUYER）在檢舉 transaction 內凍結版本，owner snapshot 以案件 ID 作 `capture_id` 並與首個 `REPORT_CASE` hold 原子提交；重報同案件、同版本重用快照。`reports` 只存 owner 種類與 snapshot ID。REVIEW 保存評分、本文、圖片與店家回覆；BUYER 保存顯示名稱與頭像；圖片由 owner 複製至 SECURE。im 凍結目標訊息與 seq 前後各 5 則，隱藏或抹除的前後文是墓碑，且檢舉人必須是對話一方。owner freeze 的 typed NotFound 由 moderation 映射為 `ReportContentNotFound` 或 `ReportBuyerNotFound`；不可用圖片也映射為 `ReportContentNotFound`。下架措施沿用案件指向的 snapshot，另加 `MEASURE` preservation hold。
 
 ## 3. 處理案件（DecideCase）
 
@@ -45,11 +46,13 @@
 
 ## 5. 快照保留期
 
-結案滿 184 天（與 seller 措施申覆期限同值，不短於它）由 `moderation.purge_snapshots`（每日，啟動時也跑一次）分批刪除快照並清掉該案檢舉的說明文字；`reports.snapshot_id` 因 `ON DELETE SET NULL` 清空；案件與檢舉列留著。進行中的案件的快照與說明不刪。
+`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為結案時間加保存理由表中適用的最晚 `APPEAL` 期限；措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。seller 的 StoreRetired 路徑不能縮短仍開啟案件的 hold。moderation 每日清除檢舉說明與冪等紀錄；案件與檢舉列保留。
+
+owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
 
 檢舉人刪帳（買家的 `BuyerDeletionRequested`、`BuyerDeleted`，同 transaction 的訂閱者，含同一帳號的歷史身分）：清掉他全部檢舉的說明與 `reporter_daily_counts` 的列；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。
 
-鎖順序：moderation 的列排在 social、seller、buyer、`accountsuspension` 之後（`platform/lockorder.Modules`）；送出時依序是 `reporter_daily_counts`、`cases`、`case_snapshots`；處理時先呼叫擁有處分的模組、最後才寫 `cases`；刪帳訂閱者在 accountdeletion 鎖完買家與店家之後才鎖 `reports`、`reporter_daily_counts`。
+鎖順序：送出先做不鎖的 quota 預檢，再取得 owner 列鎖與凍結快照，最後才鎖 moderation case 並重查、增加 quota；超額回滾整筆交易。跨模組列依 backend 全域底層到上層的順序取得，並列出 FK 隱含鎖的影響（backend/AGENTS.md 規則 4）。結案先關閉案件列，再發布結案與稽核事件，`SetUntil` 最後更新 preservation holder。刪帳訂閱者在 accountdeletion 鎖完買家與店家之後才鎖 `reports`、`reporter_daily_counts`。
 
 ## 6. 終態與觸發
 

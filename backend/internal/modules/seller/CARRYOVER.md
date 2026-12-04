@@ -62,7 +62,7 @@
 | 檢舉與食安通報兩張表（舊 ADR 決策二）、兩份狀態機 | 兩種通報的 SLA 與嚴重度不同 | 不成立：條件式 CHECK 的成本遠小於跨表分頁與重複的狀態機（ADR 2026-10-02） | 一個通報入口（DSA Art.16），類別決定優先序 | 一張 `reports`，`FOOD_SAFETY` 是類別；沒有狀態機（見「通報就是案件」列） |
 | TSID 的 bigint ID | 微服務發號 | 不成立：治理的表沒有 Java 的消費者 | row-identity ADR：實體 UUIDv7，值的集合用複合鍵 | `reports.id`、`cases.id`、`report_supplements.id`、`report_case_moves.id`、`violations.id` 是 UUIDv7（應用層產生、不設 DEFAULT）；佐證是 `(parent_id, position)`；詢問（取代配合要求）是 UUIDv7 的 `case_inquiries.id` |
 | 小寫 varchar 列舉、只在 Go 驗證、只有 `status` 有 CHECK | CodeMeta 退場前 | 不成立 | CodeMeta ADR D3：UPPER_SNAKE 加 CHECK | 類別、嚴重度、狀態、詢問的種類／回覆管道／撤回原因、處分種類、撤銷原因、申訴狀態都是 UPPER_SNAKE 加 CHECK，`TestChecksMatchGo` 綁 Go 的值集合；撤銷原因不再接受任意字串（盤點 §9-13） |
-| 違規類別七個值（食安、假認證、誤導資訊、仿冒、未授權販售、詐騙、其他），通報、認定共用一個 `model.Category` | 通報指稱的違規就是認定的違規；來源 seller-service 的類別表 | 不成立：七個值沒有一一對到賣家條款（缺違法禁售、侵權、繞過平台交易、個人資料、冒用、干擾平台），「其他」讓認定的理由指不到條款（DSA 17(3)(e)） | 一份政策分類，每個值附條款依據，各入口只接受自己的子集（step10e-reports-brief R10） | `internal/platform/policy` 的 `Category`（13 個值）取代 `model.Category`；`reports.category` 只接受檢舉人可選的 12 個（沒有 `PLATFORM_ABUSE`）、`violations.category` 只接受平台判定與認定可用的 12 個（沒有 `OTHER`），`TestChecksMatchGo` 各綁自己的子集，`SubmitReport`、`CreateMeasure` 的新認定與 `AdminReports` 的類別篩選照樣在伺服器驗證（`TestReportCategoryIsLimitedToWhatAReporterCanPick`、`TestFindingCategoryIsLimitedToWhatThePlatformCanAssess`）；`UNAUTHORIZED_SALE` 改名 `UNLICENSED_SALE`，類別是 `OTHER` 的認定沒有誠實的對應，migration 失敗並列出認定的 ID、什麼都不改（`TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings`）。**本機資料過不了這個 migration 時**：認定被措施與版本引用，不能單獨刪除，重建單體的 `hawkr` database——`DROP DATABASE hawkr` 後 `CREATE DATABASE hawkr`，再 `make migrate DATABASE_URL=…`、`make dev-seed`（連線位址照本機的設定）；這會清掉所有模組的本機資料，手動測試照 `backend-e2e-verify` skill 改用新的 `dev_<名稱>` 帳號；CI 的資料庫是新建的，不受影響 |
+| 違規類別七個值（食安、假認證、誤導資訊、仿冒、未授權販售、詐騙、其他），通報、認定共用一個 `model.Category` | 通報指稱的違規就是認定的違規；來源 seller-service 的類別表 | 不成立：七個值沒有一一對到賣家條款（缺違法禁售、侵權、繞過平台交易、個人資料、冒用、干擾平台），「其他」讓認定的理由指不到條款（DSA 17(3)(e)） | 一份政策分類，每個值附條款依據，各入口只接受自己的子集（step10e-reports-brief R10） | `internal/platform/policy` 的 `Category`（13 個值）取代 `model.Category`；`reports.category` 只接受檢舉人可選的 12 個（沒有 `PLATFORM_ABUSE`）、`violations.category` 的 CHECK 接受平台可判定的 16 個（沒有 `OTHER`，保持不變）；店家措施的新認定另限 `StoreAssessable` 的 12 個，內容下架新認定須適用於每個目標種類；`TestChecksMatchGo` 各綁自己的子集，`SubmitReport`、`CreateMeasure` 的新認定與 `AdminReports` 的類別篩選照樣在伺服器驗證（`TestReportCategoryIsLimitedToWhatAReporterCanPick`、`TestFindingCategoryIsLimitedToWhatThePlatformCanAssess`）；`UNAUTHORIZED_SALE` 改名 `UNLICENSED_SALE`，類別是 `OTHER` 的認定沒有誠實的對應，migration 失敗並列出認定的 ID、什麼都不改（`TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings`）。**本機資料過不了這個 migration 時**：認定被措施與版本引用，不能單獨刪除，重建單體的 `hawkr` database——`DROP DATABASE hawkr` 後 `CREATE DATABASE hawkr`，再 `make migrate DATABASE_URL=…`、`make dev-seed`（連線位址照本機的設定）；這會清掉所有模組的本機資料，手動測試照 `backend-e2e-verify` skill 改用新的 `dev_<名稱>` 帳號；CI 的資料庫是新建的，不受影響 |
 | 登入端檢舉以 `reporter_account_id` 為通報人 | gateway 只有 JWT 的帳號 | 不成立：業務表用業務鍵（backend AGENTS） | 業務鍵 | `reporter_buyer_id`，由呼叫方解析後傳入（seller 不依賴 buyer）；佐證的上傳者另傳帳號 |
 | 通報人自選嚴重度、驅動收件匣的排序 | 讓通報人表達急迫性 | 不成立：可被操弄（盤點 §9-16） | 平台分案時決定 | 嚴重度是案件的欄位（`cases.severity`，NOT NULL），開案時由 admin 決定，通報沒有嚴重度；之後只經 `ChangeCaseSeverity` 修改，必須附原因並寫成案件的註記（改前改後記在註記上） |
 | 食安通報必填電話、匿名端拒收佐證 | 立案與 FDA 需要回聯；匿名上傳是濫用面 | 回聯成立；只收電話不成立（email 同樣可回聯） | DSA Art.16：通報人留聯絡方式即可 | 匿名者留電話或 email（至少一個），電話以 `platform/phone` 正規化；匿名不收佐證，登入的檢舉人每次送出可附 5 張（補充也可以附，一筆通報合計最多 55 張） **2026-11-21 修訂（10f-2a）：匿名入口與匿名通報人的電話、email 一併刪除；食安通報走登入的 `CreateReport`（可附佐證，沒有聯絡方式欄位），分案期限 4 小時不變** |
@@ -192,7 +192,7 @@
 | `store_code` 9、4（舊 `store_id` 9、4 就是 PayUni 的 MerID `HAWK9`、`HAWK4`） | 06-shipping.sql 的 `mer_id` 是 `HAWK` 加 `store_code`，要與種子店家一致 | 今天的理由：06 的 `mer_id` 欄位（shipping 資料庫）要與 seller 的 MerID 規則一致；舊理由（MerID 由 `HAWK` 加 `account_id` 產生，種子 9、4 就是帳號）不再成立：MerID 是 `HAWK` 加 `store_code`，帳號與店號是兩個值 | 外部系統的識別碼由擁有者的欄位（`store_code`）推導，不由別的 ID 推導 | 步驟 9d：種子 `store_code` 固定 9、4，只為了 06 的 `mer_id`（`HAWK9`、`HAWK4`）；格式（年份兩碼加亂數）不套用在種子上，因為種子要可預期。證據：`devSeedStores` 的 fixture、`06-shipping.sql`。退場：shipping 搬進單體、`mer_id` 由 seller 的公開 API 讀取時刪除這個固定值的理由 |
 | 種子重寫之後 Java 的 `store_exposure` 與單體的公告不一致：`make reannounce-exposures` 全量重新公告（`exposure.Reannounce`，不比對、版本加一，含已關閉的店） | Java 依版本丟棄舊的公告，種子重建的列要讓 Java 重新收到 | 成立（B4 之前 Java 的讀取模型是公告的另一份副本） | 讀取模型由同一個 transaction 更新（B4）；之前以全量重新發送做對帳（事件溯源系統的 replay／rebuild 命令） | 步驟 9d：`infra/seed-test-data.sh` 在 01 → dev-seed → 04–06 之後呼叫全量重新公告（`make dev-seed` 是同一支腳本，沒有只寫店家的對外目標）；dev-seed 保留公告列（不刪不重設），`version` 只增不減，全量重新公告加一，在途的舊事件版本較低被 Java 丟棄；04 只清 Java `store_exposure` 的 1009、1004 兩列（單體 DB 重建而 Java 的還在時，版本從頭算會被 Java 丟棄）。證據：`TestReannounceExposuresAnnouncesEveryRowWithoutComparing`、`TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched`（mutation：刪除重建公告列，版本斷言失敗）。**刪除時機：B4 catalog 改成同一個 transaction 的讀取模型時**，連同 `reannounce-exposures` 子命令一併刪除 |
 | 關店是一次做完的不可逆動作：`stores` 設 CLOSED、釋放 logo 與封面、relay 把 `StoreClosed` 轉成 `seller.deleted`（下游刪資料）；關店紀錄「永久保留」在店家列 | 賣家離開時資料可以刪；不可逆的點在 relay 對應 | 不成立：平台終止要在申覆期間（生效後 184 天，DSA 20(1) 至少六個月、P2B 4(3) 撤回時恢復並交還資料）內可以撤銷並恢復同一個店，名為恢復卻已刪資料做不到；relay 在單體內，不是外部限制（2c-3 簡報 T1 帳本） | 停用與刪除分開、刪除走保留期（Google Cloud soft deletion、Shopify 終止後保留 2 年、eBay 以限制處理代替刪除） | **2c-3 完成**（Will 2026-10-15）：所有關店可逆，logo、封面與 media 引用留到個資清理才釋放，`StoreClosed` 不再對應 `seller.deleted`，清理的同一個 transaction 發 `StoreRetired`（relay 轉成 `seller.deleted`）；關店紀錄只有 `store_closures` 一張表（每次關店一列，目前這一次是 `reopened_at IS NULL`，恢復時補 `reopened_at`，永久保留），`stores` 不存任何關店欄位；`closing.Reopen` 在撤銷、接受申訴與連帶撤銷的同一個 transaction 恢復同一個店（`ReopenPlan` 在改動任何請求之前決定）。五個下游消費者（product、social、im、notification、pricebook）的 `seller_deleted` 動作因此晚到清理時 |
-| 關店後 30 天一律清（含 blind index），與關店原因無關 | 資料最小化 | 成立於一般關店的公開內容；不成立於平台終止（保留是為了處理爭議，關店後 30 天申覆期間還沒過），也不成立於註冊、身分與連線資料（詐欺犯罪危害防制條例第 37 條第 1 項的保存） | 保留期依目的與資料類別（Shopify 終止後 2 年、一般帳號關閉 30 天；GDPR 5(1)(c)(e)） | **現行（關店後兩段清理，Will 2026-10-19 改選 Q2 (b)，ADR 2026-10-19-seller-kyc-payuni-consolidated 的 2026-10-20 修訂）**：第一段（退場）`StoreRetireAfter` = 720 小時：`TERMINATION` 關閉的是 `greatest(關閉後 30 天, 帳號上未撤銷的終止中最晚的申覆期限)`（第一項保住條款 21.6「終止後三十日內請求資料」；已撤銷的終止不延長），其他關閉後 30 天；清公開內容（說明、獎項、網站、logo、封面），發 `StoreRetired`（relay 轉成 `seller.deleted`：im 遮蔽聊天個資、product、social、ai 等下游在這時刪除），之後不能恢復營業。第二段（個資清理）`StoreRetention` = 4416 小時（184 天）：同一個 `greatest` 式子以 184 天計，清註冊、身分與連線資料（店名、聯絡、地址、KYC、登記資料查詢、PayUni 自由文字、食品登錄字號、同意紀錄的 IP 與 User-Agent）。兩段的時間只在 `RetireDueStores`（`second_stage` 選段），保存只在 `StoreHolds`：申覆的 legal hold 擋兩段（也讓恢復營業視為保留期還沒過），來函的保存擋兩段（不影響恢復）。法律文字、identity 與買家的保存期是上線前的阻擋條件（計畫書 I-legal 項） |
+| 關店後 30 天一律清（含 blind index），與關店原因無關 | 資料最小化 | 成立於一般關店的公開內容；不成立於平台終止（保留是為了處理爭議，關店後 30 天申覆期間還沒過），也不成立於註冊、身分與連線資料（詐欺犯罪危害防制條例第 37 條第 1 項的保存） | 保留期依目的與資料類別（Shopify 終止後 2 年、一般帳號關閉 30 天；GDPR 5(1)(c)(e)） | **現行（關店後兩段清理，Will 2026-10-19 改選 Q2 (b)，ADR 2026-10-19-seller-kyc-payuni-consolidated 的 2026-10-20 修訂）**：第一段（退場）`StoreRetireAfter` = 720 小時：`TERMINATION` 關閉的是 `greatest(關閉後 30 天, 帳號上未撤銷的終止中最晚的申覆期限)`（第一項保住條款 21.6「終止後三十日內請求資料」；已撤銷的終止不延長），其他關閉後 30 天；清公開內容（說明、獎項、網站、logo、封面），發 `StoreRetired`（relay 轉成 `seller.deleted`：im 遮蔽聊天個資、product、social、ai 等下游在這時刪除），之後不能恢復營業。第二段（個資清理）`StoreRetention` = 4416 小時（184 天）：同一個 `greatest` 式子以 184 天計，清註冊、身分與連線資料（店名、聯絡、地址、KYC、登記資料查詢、PayUni 自由文字、食品登錄字號、同意紀錄的 IP 與 User-Agent）。兩段的時間只在 `RetireDueStores`（`second_stage` 選段），保存只在 `StoreHolds`：申覆的 legal hold 擋兩段（也讓恢復營業視為保留期還沒過），來函的保存擋兩段（不影響恢復）。D45 另由 seller 在 `StoreRetired` 設定自己的 active measure holds 至退場加 `STORE_CLOSURE`，不改開啟案件的 `REPORT_CASE` holds。法律文字、identity 與買家的保存期是上線前的阻擋條件（計畫書 I-legal 項） |
 | `stores.closed_by = ADMIN` 加 `closed_by_admin_id`、`close_reason`（管理員直接關店） | 營運要能下架一家店 | 不成立：平台關店是條款第 21 條的終止，理由與作者應在措施裡（DSA 17、P2B 4(5)），店家列重複存一份會有兩個來源 | 決定與其理由是同一個資源（措施），稽核留在被操作的資源 | **2c-3 完成**：刪 `CloseStore`、`CloseByAdmin`、權限 `seller.stores.close`、`ADMIN`、`closed_by_admin_id`、`close_reason`；`closed_by` 改 `ACCOUNT_OWNER`、`TERMINATION`、`ACCOUNT_DELETION`，終止記 `closed_by_measure_id`；既有的 `ADMIN` 列（只在本機）讓 migration 失敗並列出 `store_id`（先例：`suspensions.source = ADMIN`） |
 | 措施的開始時間是 `created_at`；「生效中」只看 `created_at <= now` | 停權建立即生效 | 不成立：預告終止（條款 21.2）建立後 30 日才生效，需要不可變的開始時間；`StateOf` 未知種類會落進 ACTIVE | SQL:2011 application-time period（每列有 valid_from／valid_to，判斷式一個） | **2c-3 完成**：所有措施加不可變的 `starts_at`（立即生效的等於 `created_at`，預告終止是 `created_at + 720 小時`），生效中／預定生效／已結束三個定義與 `StateOf` 同構（已結束先於預定生效，未知種類 panic）；devseed 自己的措施 SQL 刪除，改問 `EffectiveMeasures` |
 | 第 21.2 條在 termination job 寫 `ends_at` | 預告終止隨店家關閉結束，否則 `stint.Derive` 永遠擋住重新申請 | 不夠：賣家在預告期間或生效後自己關店、刪帳關店也要結束（審查 MED） | 規則寫在唯一的關店路徑 | **2c-3 完成**：寫在 `closing.close()`（所有關店者），作者是系統（`measure_revisions.admin_id` 可為 NULL，`system_cause = STORE_CLOSED`，比照 `measure_requests.close_cause`）；關店鎖順序改成 identity 帳號鎖 → 帳號全部的 stint（取代 `LockStore(current)`，與措施寫入的升序鎖不互鎖） |
@@ -212,7 +212,7 @@
 
 ## A′(i)：曝光規則搬進 seller 的 SQL（2026-10-19）
 
-依 ADR `2026-09-24-go-modular-monolith` 文末修訂（Will 2026-10-18）與簡報 `backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md` §4.1 (i)：曝光規則唯一的家是 `seller.pub_exposable_stores(at)`，Go 讀它。每個保留或改掉的機制：
+依 ADR `2026-09-24-go-modular-monolith` 文末修訂（Will 2026-10-18）與簡報 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md` §4.1 (i)：曝光規則唯一的家是 `seller.pub_exposable_stores(at)`，Go 讀它。每個保留或改掉的機制：
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -394,7 +394,7 @@
 
 ## 10e 第 5a 刀：賣家端 PayUni 狀態由伺服器推導（2026-10-21）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5a-design.md`（v1.2）與它的「實作時的修訂」。`GetMyPayUni`、`PayUniRemedy` 的刪除與 `KYCFlow` 帶 `payuni` 見上面「階段 2（7c）」與 `PayUniProblemOf` 兩列。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5a-design.md`（v1.2）與它的「實作時的修訂」。`GetMyPayUni`、`PayUniRemedy` 的刪除與 `KYCFlow` 帶 `payuni` 見上面「階段 2（7c）」與 `PayUniProblemOf` 兩列。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -404,7 +404,7 @@
 
 ## 10e 第 5b 刀：admin 對店家動作的可用性與原因（2026-10-21）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5b-design.md`（v1.3）與它的「實作時的修訂」。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-5b-design.md`（v1.3）與它的「實作時的修訂」。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -416,7 +416,7 @@
 
 ## 10e 目錄 enum 文字守門（第 2、3 刀，2026-10-22）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`（v1.3）與它的「實作時的修訂」。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md`（v1.3）與它的「實作時的修訂」。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|
@@ -464,7 +464,7 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 
 ## 10f-1：賣家端的詢問與檢舉清單（2026-11-22）
 
-設計與決定：`backend/docs/plans/2026-09-29-a3-buyer-seller/step10f-1-design.md`（F1–F7）與 `step10f-3-design.md`（H1b）。「從零設計的做法」只寫程式與設計文件已經說出來的；設計文件沒有講的理由不補編。
+設計與決定：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10f-1-design.md`（F1–F7）與 `step10f-3-design.md`（H1b）。「從零設計的做法」只寫程式與設計文件已經說出來的；設計文件沒有講的理由不補編。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 從零設計的做法 | 決定 |
 |---|---|---|---|---|

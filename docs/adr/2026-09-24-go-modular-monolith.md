@@ -3,7 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；D7 superseded by `2026-09-26-external-contract-protobuf-connect.md` |
-| 修訂 | 2026-09-29：A3 盤點更正 seller 往上呼叫的描述；vendor portal 改屬 agent（Will 決定，計畫 `2026-09-29-a3-buyer-seller.md`）；2026-11-23：D9 的 CI denylist gate 不建，改寫現行做法（Will）；2026-11-25：B2 完成，payment 來源描述與外部呼叫清單由 PayUni 改為 Stripe（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`） |
+| 修訂 | 2026-09-29：A3 盤點更正 seller 往上呼叫的描述；vendor portal 改屬 agent（Will 決定，計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md`）；2026-11-23：D9 的 CI denylist gate 不建，改寫現行做法（Will）；2026-11-25：B2 完成，payment 來源描述與外部呼叫清單由 PayUni 改為 Stripe（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`） |
 | 日期 | 2026-09-24 |
 | 影響範圍 | 整個 `backend/`（22 個 deployable ＋ gateway）、`api/proto`、`infra/mq`、`k8s`、前端的 API client |
 | 計畫 | `docs/plans/2026-09-24-go-modular-monolith.md` |
@@ -307,7 +307,7 @@
 
 ## 修訂：跨模組讀取改用擁有者發布的 pub_*、D4 收窄（2026-10-18，Will）
 
-原決策段保留歷史；本段取代 D3 的「跨模組讀取的判斷順序」第 3 點與否決清單的「允許 join 對方公開的 view」，並收窄 D4。依據與業界比較：`docs/plans/2026-10-18-a7-social/d3-read-model-brief.md`（v3）。
+原決策段保留歷史；本段取代 D3 的「跨模組讀取的判斷順序」第 3 點與否決清單的「允許 join 對方公開的 view」，並收窄 D4。依據與業界比較：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md`（v3）。
 
 **D3 不變的部分**：一個 database、每模組一個 schema、只有擁有者寫入、不建跨 schema FK、不 join 對方的內部表。
 

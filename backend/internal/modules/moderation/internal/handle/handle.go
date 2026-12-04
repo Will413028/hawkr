@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/snapshot"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
@@ -31,9 +30,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -45,12 +47,14 @@ const SourceRefPrefix = "moderation:case:"
 type Reviews interface {
 	Hide(ctx context.Context, in review.HideInput) (review.Hide, error)
 	Restore(ctx context.Context, in review.RestoreInput) (review.Hide, error)
+	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]review.EvidenceSnapshot, error)
 }
 
 // Chats 是處理案件用到的 im 方法（*im.Module）。
 type Chats interface {
 	Hide(ctx context.Context, in im.HideInput) (im.Hide, error)
 	Restore(ctx context.Context, in im.RestoreInput) (im.Hide, error)
+	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]im.EvidenceSnapshot, error)
 }
 
 // Deps 是處理案件的依賴，全部必填。
@@ -69,10 +73,13 @@ type Deps struct {
 }
 
 // Service 是案件處理的 use case。
-type Service struct{ d Deps }
+type Service struct {
+	d    Deps
+	pres *preservation.Registry
+}
 
 // New 建立服務。
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
 // Validate 檢查輸入的形狀並正規化理由（去頭尾空白）；不查資料庫。
 func Validate(in model.DecideInput) (model.DecideInput, error) {
@@ -96,7 +103,10 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 		if !slices.Contains(model.Actions(), in.Action) {
 			return in, apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionInvalid())
 		}
-		if !in.Action.CategoryAllowed(in.Category) {
+		if in.Action == model.ActionTakedown && !in.Category.Assessable() {
+			return in, apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
+		}
+		if in.Action != model.ActionTakedown && !in.Action.BuyerContentCategoryAllowed(in.Category) {
 			return in, apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
 		}
 		if in.Text == "" {
@@ -144,6 +154,15 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			if !in.Action.AllowedOn(c.Target.Kind) {
 				return apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionNotForTarget())
 			}
+			var categoryAllowed bool
+			if in.Action == model.ActionTakedown {
+				categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))
+			} else {
+				categoryAllowed = in.Action.BuyerContentCategoryAllowed(in.Category)
+			}
+			if !categoryAllowed {
+				return apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
+			}
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
 				return err
 			}
@@ -158,7 +177,13 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		if err := s.audit(ctx, c, in, res); err != nil {
 			return err
 		}
+		if err := s.retainCaseEvidence(ctx, c.ID, now); err != nil {
+			return err
+		}
 		out, err = view.Detail(ctx, q, in.CaseID)
+		if err == nil && res.storeID > 0 {
+			out.Case.StoreID = &res.storeID
+		}
 		return err
 	})
 	return out, err
@@ -212,9 +237,19 @@ func (s *Service) publishClosed(ctx context.Context, c model.Case, in model.Deci
 func ptr[T any](v T) *T { return &v }
 
 type applied struct {
-	storeID   int64
-	measureID *uuid.UUID
-	frozen    *snapshot.Content
+	storeID     int64
+	measureID   *uuid.UUID
+	evidenceRef *seller.EvidenceSnapshotRef
+	evidence    *caseEvidence
+}
+
+type caseEvidence struct {
+	ownerKind  string
+	snapshotID uuid.UUID
+	kind       model.TargetKind
+	contentID  uuid.UUID
+	storeID    int64
+	author     social.Actor
 }
 
 func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in model.DecideInput, res *applied) error {
@@ -260,16 +295,14 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 	case model.TargetBuyer:
 		return social.Actor{Kind: social.ActorBuyer, ID: t.BuyerID}, social.ContentOwner{}, nil
 	case model.TargetReview, model.TargetChatMessage, model.TargetReviewReply:
-		frozen, err := res.frozenContent(ctx, q, c.ID, text.DecideSnapshotMissing)
+		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing())
 		if err != nil {
 			return social.Actor{}, social.ContentOwner{}, err
 		}
-		if frozen.Kind != t.Kind {
-			return social.Actor{}, social.ContentOwner{}, fmt.Errorf("moderation：案件 %s 的快照種類 %s 與對象種類 %s 不符", c.ID, frozen.Kind, t.Kind)
+		if evidence.kind != t.Kind || evidence.contentID != t.ContentID {
+			return social.Actor{}, social.ContentOwner{}, fmt.Errorf("moderation：案件 %s 的證據種類或對象不符", c.ID)
 		}
-		kind, id, _ := frozen.Author()
-		author := social.Actor{Kind: social.ActorKind(kind), ID: id}
-		return author, social.ContentOwner{Author: author, StoreID: frozen.StoreID(), Exists: true}, nil
+		return evidence.author, social.ContentOwner{Author: evidence.author, StoreID: evidence.storeID, Exists: true}, nil
 	case model.TargetPost, model.TargetComment, model.TargetForumEntry:
 		owner, err := s.d.Social.ContentOwner(ctx, social.Target{Kind: social.TargetKind(t.Kind), ID: t.ContentID})
 		if err != nil {
@@ -278,15 +311,70 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 		if owner.Exists {
 			return owner.Author, owner, nil
 		}
-		frozen, err := res.frozenContent(ctx, q, c.ID, text.DecideSnapshotMissing)
+		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing())
 		if err != nil {
 			return social.Actor{}, social.ContentOwner{}, err
 		}
-		kind, id, _ := frozen.Author()
-		author := social.Actor{Kind: social.ActorKind(kind), ID: id}
-		return author, social.ContentOwner{Author: author, StoreID: frozen.StoreID()}, nil
+		if evidence.kind != t.Kind || evidence.contentID != t.ContentID {
+			return social.Actor{}, social.ContentOwner{}, fmt.Errorf("moderation：案件 %s 的證據種類或對象不符", c.ID)
+		}
+		return evidence.author, social.ContentOwner{Author: evidence.author, StoreID: evidence.storeID}, nil
 	}
 	return social.Actor{}, social.ContentOwner{}, fmt.Errorf("moderation：不認得的對象種類 %q", t.Kind)
+}
+
+func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Case, res *applied, missing uitext.Message) (*caseEvidence, error) {
+	if res.evidence != nil {
+		return res.evidence, nil
+	}
+	reports, err := q.ReportsOfCase(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(reports) == 0 {
+		return nil, apperr.FailedPrecondition("%s", missing)
+	}
+	report := reports[len(reports)-1]
+	e := &caseEvidence{ownerKind: report.EvidenceOwnerKind, snapshotID: report.EvidenceSnapshotID, kind: c.Target.Kind, contentID: c.Target.ContentID}
+	switch report.EvidenceOwnerKind {
+	case "SOCIAL":
+		rows, err := s.d.Social.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, apperr.FailedPrecondition("%s", missing)
+		}
+		row := rows[0]
+		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
+		e.author = social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}
+	case "IM":
+		rows, err := s.d.IM.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, apperr.FailedPrecondition("%s", missing)
+		}
+		row := rows[0]
+		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
+		e.author = social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}
+	case "REVIEW":
+		rows, err := s.d.Review.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, apperr.FailedPrecondition("%s", missing)
+		}
+		row := rows[0]
+		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
+		e.author = social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}
+	default:
+		return nil, fmt.Errorf("moderation：不認得的證據擁有模組 %q", report.EvidenceOwnerKind)
+	}
+	res.evidence = e
+	return e, nil
 }
 
 func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, ref string) error {
@@ -313,29 +401,6 @@ func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, 
 	return err
 }
 
-type snapshotReader interface {
-	LatestSnapshotContent(ctx context.Context, caseID uuid.UUID) (string, error)
-}
-
-func (a *applied) frozenContent(ctx context.Context, q snapshotReader, caseID uuid.UUID, missing func() uitext.Message) (snapshot.Content, error) {
-	if a.frozen != nil {
-		return *a.frozen, nil
-	}
-	body, err := q.LatestSnapshotContent(ctx, caseID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return snapshot.Content{}, apperr.FailedPrecondition("%s", missing())
-	}
-	if err != nil {
-		return snapshot.Content{}, fmt.Errorf("moderation：讀取案件 %s 的快照：%w", caseID, err)
-	}
-	frozen, err := snapshot.Decode(body)
-	if err != nil {
-		return snapshot.Content{}, fmt.Errorf("moderation：解讀案件 %s 的快照：%w", caseID, err)
-	}
-	a.frozen = &frozen
-	return frozen, nil
-}
-
 // CheckTakedownStore 檢查內容的作者與歸屬都是快照凍結的店家（內容還在時 owner 是 social 現在的答案，已刪除時是快照本身）。
 func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
 	if frozenStoreID <= 0 || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
@@ -345,14 +410,14 @@ func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
 }
 
 func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, res *applied) error {
-	frozen, err := res.frozenContent(ctx, q, c.ID, text.DecideTakedownSnapshotMissing)
+	evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideTakedownSnapshotMissing())
 	if err != nil {
 		return err
 	}
-	if frozen.Kind != c.Target.Kind || !frozen.Takedownable() {
+	if evidence.kind != c.Target.Kind || evidence.contentID != c.Target.ContentID {
 		return apperr.FailedPrecondition("%s", text.DecideTakedownSnapshotMissing())
 	}
-	storeID := frozen.StoreID()
+	storeID := evidence.storeID
 	if err := CheckTakedownStore(owner, storeID); err != nil {
 		return err
 	}
@@ -371,10 +436,8 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if err != nil {
 		return fmt.Errorf("moderation：計算案件的檢舉數：%w", err)
 	}
-	snapshotID, err := q.LatestSnapshotID(ctx, c.ID)
-	if err != nil {
-		return fmt.Errorf("moderation：讀取案件 %s 的快照 ID：%w", c.ID, err)
-	}
+	ownerKind := seller.EvidenceOwnerKind(evidence.ownerKind)
+	evidenceRef := &seller.EvidenceSnapshotRef{OwnerKind: ownerKind, SnapshotID: evidence.snapshotID}
 	created, err := s.d.Seller.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 		AdminID:           in.Actor.AdminID,
 		StoreID:           storeID,
@@ -384,12 +447,26 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{
 			Category: in.Category, Severity: seller.Severity(in.Severity), SourceModerationReportIDs: ids,
 		}},
-		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref, CaseSnapshotID: &snapshotID}}},
+		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},
 	})
 	if err != nil {
 		return err
 	}
-	res.storeID, res.measureID = storeID, &created.Measure.ID
+	res.storeID, res.measureID, res.evidenceRef = storeID, &created.Measure.ID, evidenceRef
+	return nil
+}
+
+func (s *Service) retainCaseEvidence(ctx context.Context, caseID uuid.UUID, at time.Time) error {
+	until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: at})
+	if !found {
+		return errors.New("moderation: case evidence retention has no applicable period")
+	}
+	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
+	for _, owner := range []preservation.Owner{preservation.OwnerSocial, preservation.OwnerIM, preservation.OwnerReview, preservation.OwnerBuyer, preservation.OwnerCatalog} {
+		if err := s.pres.SetUntil(ctx, owner, holder, until); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

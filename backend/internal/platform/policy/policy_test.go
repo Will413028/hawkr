@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
 var upperSnake = regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$`)
@@ -135,6 +137,49 @@ func TestCommunityAssessableIsExplicit(t *testing.T) {
 		if in, out := slices.Contains(want, v), slices.Contains(notForCommunity, v); in == out {
 			t.Errorf("%q 沒有明確歸類到社群內容的「可用」或「不可用」", v)
 		}
+	}
+}
+
+func TestStoreAssessableExcludesCommunity(t *testing.T) {
+	want := []Category{
+		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit, IPInfringement,
+		Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse,
+	}
+	if got := StoreAssessable(); !slices.Equal(got, want) {
+		t.Fatalf("StoreAssessable() = %v，預期 %v", got, want)
+	}
+	for _, c := range []Category{Other, Spam, Harassment, Hate, SexualContent} {
+		if c.StoreAssessable() || slices.Contains(StoreAssessable(), c) {
+			t.Errorf("%q 不適用於店家層措施", c)
+		}
+	}
+}
+
+func TestApplicabilityTableIsExplicit(t *testing.T) {
+	product := []Category{
+		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit, IPInfringement,
+		Fraud, OffPlatformTrade, Impersonation, Hate, SexualContent,
+	}
+	community := CommunityAssessable()
+	for _, kind := range contentkind.Values() {
+		want := community
+		if kind == contentkind.Product {
+			want = product
+		}
+		if got := AppliesTo(kind); !slices.Equal(got, want) {
+			t.Errorf("AppliesTo(%s) = %v，預期 %v", kind, got, want)
+		}
+		for _, category := range Values() {
+			if got, expected := category.AppliesTo(kind), slices.Contains(want, category); got != expected {
+				t.Errorf("%s.AppliesTo(%s) = %v，預期 %v", category, kind, got, expected)
+			}
+		}
+	}
+	if got := AppliesTo(contentkind.Kind("UNKNOWN")); len(got) != 0 {
+		t.Errorf("未知種類的 AppliesTo = %v，預期空清單", got)
+	}
+	if Other.AppliesTo(contentkind.Product) {
+		t.Error("OTHER 不適用於任何內容種類")
 	}
 }
 

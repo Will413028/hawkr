@@ -145,16 +145,19 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 		t.Fatal("討論區留言的旗標要同 transaction 變成不計入")
 	}
 	mid := created.Msg.GetMeasure().GetId()
-	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source = 'MEASURE' AND source_id = $1", mid); n != 3 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", mid); n != 3 {
 		t.Fatalf("三則內容都由 social 在措施當下存快照：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1 AND content_kind = 'POST' AND content->>'body' = '貼文' AND content->>'post_id' = $2", mid, c.post.String()); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+		WHERE mc.measure_id = $1 AND mc.content_kind = 'POST' AND e.content->>'body' = '貼文' AND e.content->>'post_id' = $2`, mid, c.post.String()); n != 1 {
 		t.Fatal("貼文的本文與連結")
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1 AND content_kind = 'COMMENT' AND content->>'body' = '留言' AND content->>'post_id' = $2", mid, c.post.String()); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+		WHERE mc.measure_id = $1 AND mc.content_kind = 'COMMENT' AND e.content->>'body' = '留言' AND e.content->>'post_id' = $2`, mid, c.post.String()); n != 1 {
 		t.Fatal("留言連到所屬貼文")
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE source_id = $1 AND content_kind = 'FORUM_ENTRY' AND content->>'body' = '討論' AND store_id = $2", mid, s.StoreID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+		WHERE mc.measure_id = $1 AND mc.content_kind = 'FORUM_ENTRY' AND e.content->>'body' = '討論' AND e.store_id = $2`, mid, s.StoreID); n != 1 {
 		t.Fatal("討論區留言屬於店家的討論串")
 	}
 	if got := created.Msg.GetMeasure().GetContentBodies(); len(got) != 3 {

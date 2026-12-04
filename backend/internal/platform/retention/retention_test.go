@@ -9,14 +9,14 @@ func TestUntilTakesTheLatestApplicableReason(t *testing.T) {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	got, ok := Until(
 		Applicable{Reason: Appeal, From: base.Add(48 * time.Hour)},
-		Applicable{Reason: ChildSafetyReport, From: base},
 		Applicable{Reason: AuthorityOrder, From: base.Add(24 * time.Hour)},
+		Applicable{Reason: StoreClosure, From: base},
 	)
-	want := base.Add(yearPeriod)
+	want := base.Add(48*time.Hour + sixMonths)
 	if !ok || !got.Equal(want) {
 		t.Fatalf("got %v %v want %v", got, ok, want)
 	}
-	got, _ = Until(Applicable{Reason: Appeal, From: base.Add(5000 * time.Hour)}, Applicable{Reason: ChildSafetyReport, From: base})
+	got, _ = Until(Applicable{Reason: Appeal, From: base.Add(5000 * time.Hour)}, Applicable{Reason: AuthorityOrder, From: base})
 	if want := base.Add(5000*time.Hour + AppealPeriod); !got.Equal(want) {
 		t.Fatalf("later start of a shorter reason must win: got %v want %v", got, want)
 	}

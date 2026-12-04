@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/address"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/block"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/deletion"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/favorite"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/follow"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/membership"
@@ -60,6 +61,7 @@ type Module struct {
 	restock    *restock.Service
 	membership *membership.Service
 	deletion   *deletion.Service
+	evidence   *evidence.Service
 }
 
 // New 建立服務，外部依賴由組裝點提供。
@@ -70,6 +72,7 @@ func New(deps Deps) *Module {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
+	ev := evidence.New(deps.DB, deps.Media, deps.Now, uuid.NewV7)
 	return &Module{
 		profile: profile.New(profile.Deps{
 			DB:             deps.DB,
@@ -81,11 +84,13 @@ func New(deps Deps) *Module {
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
 		membership: membership.New(membership.Deps{DB: deps.DB, Now: deps.Now}),
 		deletion: deletion.New(deletion.Deps{
-			DB:     deps.DB,
-			Events: deps.Events,
-			Media:  deps.Media,
-			Now:    deps.Now,
+			DB:       deps.DB,
+			Events:   deps.Events,
+			Media:    deps.Media,
+			Evidence: ev,
+			Now:      deps.Now,
 		}),
+		evidence: ev,
 		favorite: favorite.New(favorite.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		follow:   follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		block:    block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
@@ -115,6 +120,12 @@ type UpdateProfileInput = model.UpdateProfileInput
 
 // Display 顯示資料；CLOSED stint 回 Deleted 且名稱、頭像與頭像資產 ID 為 nil。
 type Display = model.Display
+
+type EvidenceSnapshot = evidence.Snapshot
+type EvidenceFreezeInput = evidence.FreezeInput
+type EvidenceImageUnavailableError = evidence.ImageUnavailableError
+type EvidenceContent = evidence.Content
+type EvidenceAvatar = evidence.Avatar
 
 // Address 買家擁有的收貨地址。
 type Address = model.Address
@@ -478,14 +489,31 @@ func (module *Module) CloseForDeletion(ctx context.Context, buyerID int64) error
 // CleanupPII 按 buyer_id 分批清除已關閉超過 30 天的個資。
 func (module *Module) CleanupPII(ctx context.Context) error { return module.deletion.CleanupPII(ctx) }
 
+func (module *Module) FreezeReportEvidence(ctx context.Context, in EvidenceFreezeInput) (EvidenceSnapshot, error) {
+	return module.evidence.FreezeReport(ctx, in)
+}
+
+func (module *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return module.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (module *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return module.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (module *Module) CleanupEvidence(ctx context.Context) (int64, error) {
+	return module.evidence.Cleanup(ctx)
+}
+
 // AddWorkers 登記 River workers。
 func (module *Module) AddWorkers(workers *river.Workers) {
 	module.deletion.AddWorkers(workers)
+	evidence.AddWorkers(workers, module.evidence)
 }
 
 // PeriodicJobs 回傳啟動即執行、每小時補跑的 PII 清理排程。
 func (module *Module) PeriodicJobs() []*river.PeriodicJob {
-	return module.deletion.PeriodicJobs()
+	return append(module.deletion.PeriodicJobs(), evidence.PeriodicJobs()...)
 }
 
 // StatusValues 回傳全部合法值，供 CHECK 與契約驗證。
