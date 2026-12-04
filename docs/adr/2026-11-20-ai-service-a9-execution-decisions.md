@@ -12,7 +12,7 @@
 
 ai-service（59 支 RPC、40 張表、約 37k 行）搬進三個模組，範圍與串流形狀已在範圍 ADR 決定。執行時要定的是：助理的輪次與限流、採購 31 張表從零設計後的形狀、run 帳本與中斷、詢價發布與報價、修圖的配額與大小、後台風格。約束：
 
-- external：Vercel 外部 rewrite 上限 120 秒（文件未排除總時長，未實量）；ADK `session.Service` 沒有條件寫入（spike 讀碼）；ADK gemini model 會丟掉 `BlockReason`（A9-4a spike，`platform/llm/image_test.go`）；Java ordering 對 `acceptanceId`（BIGINT）冪等。
+- external：Vercel 外部 rewrite 上限 120 秒（文件未排除總時長，未實量）；ADK `session.Service` 沒有條件寫入（spike 讀碼）；ADK gemini model 曾於 v2.7.1 丟掉 `BlockReason`（v2.8.0 已修正；`imageai` 仍維持窄介面直打 `genai` client）；Java ordering 對 `acceptanceId`（BIGINT）冪等。
 - inherited，仍成立：單體是單一進程（`backend/AGENTS.md`，部署未變）；外部 LLM 不在 transaction 內（單體規則 5）；只由契約值決定的文字放共用文案目錄（根 `AGENTS.md`）；後台寫入宣告權限並同 tx 稽核（`adminauth`）。
 - inherited，不再成立：舊服務的預約表配額、`*_commands` 冪等表、確認快照與價格預覽、公開池 WISH_POOL、生鮮品相欄位、LLM narrator——都是農產時期或舊契約的形狀。
 - 系統未上線，舊資料不搬、契約可直接改。

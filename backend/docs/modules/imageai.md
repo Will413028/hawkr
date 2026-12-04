@@ -33,7 +33,7 @@ schema `imageai`，三張業務表，沒有預約表（A9-D9）（`styles.thumbn
 ## 4. 圖片模型
 
 - 修圖的模型由 `internal/platform/llm` 的 `ImageAI` 角色建構，預設 `gemini-2.5-flash-image`，可用 `LLM_IMAGEAI_MODEL` 改成登記表內的圖片模型；金鑰共用 `GEMINI_API_KEY`。
-- 回傳的是窄介面 `llm.ImageGenerator`：一張原圖加提示詞進、圖片加 `FinishReason`、`BlockReason` 出。ADK 的 model 不用：prompt 被擋時它丟掉 `BlockReason`（spike 測試 `internal/platform/llm/image_test.go` 的 `TestADKImagePathKeepsInlineDataAndFinishReasonButDropsBlockReason`）。
+- 回傳的是窄介面 `llm.ImageGenerator`：一張原圖加提示詞進、圖片加 `FinishReason`、`BlockReason` 出，直接呼叫 `genai` client（ADK 只用於買家助理，見 `docs/adr/2026-11-19-ai-service-monolith-scope.md` D5 修訂）。
 - 每次呼叫有 60 秒 deadline，只設在 `internal/platform/llm`（模組不另設）。模組內不得出現 Gemini 的端點字串（`internal/arch` 的守門測試）。
 
 ## 5. 同時修圖上限
