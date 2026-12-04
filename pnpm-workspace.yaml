@@ -63,6 +63,12 @@ minimumReleaseAge: 20160
 minimumReleaseAgeExclude:
   - "@react-aria/color@3.2.0"
   - "tinybench@6.2.3"
+  - "cross-spawn@7.1.0"
+  - "terser@5.51.3"
+
+# Will approved these fixed versions on 2026-12-04; cross-spawn reaches two
+# weeks on 2026-12-12 and terser reached it on 2026-12-04.
+# REMOVE-WHEN: 2026-12-13
 
 # Every entry below is a security floor we impose on a TRANSITIVE dependency
 # we do not control. Each one is checked by the scripts/check-dependency-overrides.ts
@@ -79,6 +85,18 @@ minimumReleaseAgeExclude:
 #      used to wave the check through: overshoot somebody unlisted and it turns
 #      red; list somebody we no longer overshoot and it turns red too.
 overrides:
+  # GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh (critical/high): cross-spawn
+  # 7.1.0 is the Will-approved fix on 2026-12-04 before the two-week release age.
+  # REMOVE-WHEN: requesters-demand >=7.1.0
+  cross-spawn@^7.0.0: 7.1.0
+  # GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75:
+  # 11.0.8 is the Will-approved patched release for the 11.x line on 2026-12-04.
+  # REMOVE-WHEN: requesters-demand >=11.0.8
+  minimatch@^11.0.0: 11.0.8
+  # GHSA-6jpm-p5cq-9q44: terser 5.51.3 is the Will-approved patched 5.x release on 2026-12-04.
+  # EXCEEDS-UPSTREAM: @node-minify/terser — exact 5.16.9 pin is vulnerable to GHSA-6jpm-p5cq-9q44.
+  # REMOVE-WHEN: requesters-demand >=5.51.3
+  terser@^5.0.0: 5.51.3
   # GHSA-rgw5-rvv9-x895 (supersedes GHSA-mh99-v99m-4gvg / GHSA-3jxr-9vmj-r5cp):
   # DoS via unbounded intermediate arrays. Only the 5.x line is affected, and
   # minimatch 3.x/8.x still legitimately sit on 1.x/2.x — so this is scoped to
@@ -142,12 +160,12 @@ overrides:
   # package.json `pnpm.overrides`, now bounded and with an exit condition.
   # REMOVE-WHEN: requesters-demand >=4.0.6
   form-data@^4.0.0: ^4.0.6
-  # miniflare pins exactly 8.21.0 (the patched release). Pinned to 8.22.1:
-  # @vitest/browser declares `^8.22.0`, and 8.22.1 is the newest release at
-  # least two weeks old.
+  # GHSA-37g9-w4hg-h9qr: ws before 8.23.0 is vulnerable. @vitest/browser
+  # declares `^8.22.0`, so this floor stays inside its declared major range.
+  # 8.23.0 is Will-approved on 2026-12-04 before the two-week release age.
   # EXCEEDS-UPSTREAM: miniflare — the override pin is above its exact pin
-  # REMOVE-WHEN: requesters-demand >=8.21.0
-  ws@^8.0.0: 8.22.1
+  # REMOVE-WHEN: requesters-demand >=8.23.0
+  ws@^8.0.0: ^8.23.0
 
 # pnpm 11+ requires explicit approval for dependencies that run install
 # scripts. 只列目前依賴樹裡實際存在、且跑 install script 的套件；
