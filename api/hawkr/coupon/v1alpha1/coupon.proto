@@ -139,10 +139,10 @@ message Campaign {
   // 訂單金額的門檻；0 是沒有門檻。
   int64 threshold_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   TargetType target_type = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 適用的店家；限店活動必設，全平台活動不設。
+  // 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
   optional hawkr.common.v1alpha1.StoreCard store = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  reserved 8;
-  reserved "store_id";
+  // 限店活動的店家 ID；只有限店活動設定，是適用範圍的唯一依據。
+  string store_id = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 生效時間窗。
   google.protobuf.Timestamp start_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp end_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];

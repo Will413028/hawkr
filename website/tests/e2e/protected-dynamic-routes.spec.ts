@@ -617,6 +617,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 						campaign: {
 							id: COUPON_ID,
 							title: "路由測試優惠券",
+							storeId: SELLER_ID,
 							cash: { amount: "50" },
 							thresholdAmount: "500",
 							targetType: "TARGET_TYPE_ALL",

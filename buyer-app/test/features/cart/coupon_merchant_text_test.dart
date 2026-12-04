@@ -11,11 +11,15 @@ void main() {
     () {
       final namedStore = Voucher(
         campaign: Campaign(
+          storeId: 'store-1',
           store: StoreCard(id: 'store-1', name: '果物店'),
         ),
       );
       final unnamedStore = Voucher(
-        campaign: Campaign(store: StoreCard(id: 'store-2')),
+        campaign: Campaign(
+          storeId: 'store-2',
+          store: StoreCard(id: 'store-2'),
+        ),
       );
 
       expect(couponMerchantText(namedStore, UiLocale.zhTW), '適用商家：果物店');
@@ -35,6 +39,25 @@ void main() {
       couponMerchantText(Voucher(campaign: Campaign()), UiLocale.zhTW),
       isEmpty,
     );
+  });
+
+  test('merchant card alone does not make a campaign store-scoped', () {
+    expect(
+      couponMerchantText(
+        Voucher(
+          campaign: Campaign(store: StoreCard(id: 'store-3')),
+        ),
+        UiLocale.zhTW,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('missing store card does not invent merchant display data', () {
+    final coupon = Voucher(campaign: Campaign(storeId: 'store-4'));
+
+    expect(couponMerchantText(coupon, UiLocale.zhTW), isEmpty);
+    expect(couponMerchantStoreCode(coupon), isNull);
   });
 
   test('percent coupon text includes its rate when a maximum is set', () {

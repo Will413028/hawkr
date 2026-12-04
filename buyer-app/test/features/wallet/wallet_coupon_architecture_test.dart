@@ -145,7 +145,17 @@ void main() {
             vouchers: [
               Voucher(
                 id: 'voucher-store',
-                campaign: Campaign(store: StoreCard(id: 'store-42')),
+                campaign: Campaign(
+                  storeId: 'store-42',
+                  store: StoreCard(id: 'store-42'),
+                ),
+              ),
+              Voucher(
+                id: 'voucher-store-no-card',
+                campaign: Campaign(
+                  id: 'campaign-store-no-card',
+                  storeId: 'store-43',
+                ),
               ),
               Voucher(
                 id: 'voucher-platform',
@@ -180,15 +190,19 @@ void main() {
         commonStoreCardClosedStore(UiLocale.zhTW),
       );
       expect(cards[0].isStoreScoped, isTrue);
+      expect(cards[0].storeId, 'store-42');
+      expect(cards[1].isStoreScoped, isTrue);
+      expect(cards[1].storeId, 'store-43');
+      expect(cards[1].sellerName, isEmpty);
       expect(
         walletCouponIssuerLabel(
-          isStoreScoped: cards[1].isStoreScoped,
-          storeName: cards[1].sellerName,
+          isStoreScoped: cards[2].isStoreScoped,
+          storeName: cards[2].sellerName,
           locale: UiLocale.zhTW,
         ),
         'Hawkr 全站優惠',
       );
-      expect(cards[1].isStoreScoped, isFalse);
+      expect(cards[2].isStoreScoped, isFalse);
     },
   );
 

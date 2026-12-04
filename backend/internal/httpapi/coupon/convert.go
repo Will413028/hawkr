@@ -3,8 +3,10 @@ package coupon
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -74,30 +76,65 @@ type storeCardSource interface {
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
-func loadStoreCards(ctx context.Context, stores storeCardSource, images rpc.Images, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	out := make(map[int64]*commonpb.StoreCard, len(ids))
-	for start := 0; start < len(ids); start += seller.MaxBatchSize {
-		cards, err := stores.StoreCards(ctx, ids[start:min(start+seller.MaxBatchSize, len(ids))])
-		if err != nil {
-			return nil, err
-		}
-		for _, c := range cards {
-			card, err := httpseller.ToStoreCard(images, c)
-			if err != nil {
-				return nil, err
-			}
-			out[c.StoreID] = card
-		}
+func optionalStoreCard(images rpc.Images, storeID int64, card *seller.StoreCard, failed map[int64]string) *commonpb.StoreCard {
+	if card == nil {
+		failed[storeID] = "store card missing"
+		return nil
 	}
-	return out, nil
+	out, err := httpseller.ToStoreCard(images, *card)
+	if err != nil {
+		failed[storeID] = err.Error()
+		return nil
+	}
+	return out
 }
 
-func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	out, err := loadStoreCards(ctx, h.stores, h.images, ids)
-	if err != nil {
-		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
+func logStoreCardFailures(ctx context.Context, log *slog.Logger, ids []int64, failed map[int64]string) {
+	if len(failed) == 0 {
+		return
 	}
-	return out, nil
+	failedIDs := make([]int64, 0, len(failed))
+	reasons := make([]string, 0, len(failed))
+	for _, id := range ids {
+		if reason, ok := failed[id]; ok {
+			failedIDs = append(failedIDs, id)
+			reasons = append(reasons, reason)
+		}
+	}
+	log.WarnContext(ctx, "coupon store card display data unavailable", "store_ids", failedIDs, "error", strings.Join(reasons, "; "))
+}
+
+func loadStoreCards(ctx context.Context, log *slog.Logger, stores storeCardSource, images rpc.Images, ids []int64) map[int64]*commonpb.StoreCard {
+	out := make(map[int64]*commonpb.StoreCard, len(ids))
+	failed := make(map[int64]string)
+	for start := 0; start < len(ids); start += seller.MaxBatchSize {
+		batch := ids[start:min(start+seller.MaxBatchSize, len(ids))]
+		cards, err := stores.StoreCards(ctx, batch)
+		if err != nil {
+			for _, id := range batch {
+				failed[id] = err.Error()
+			}
+			continue
+		}
+		for _, c := range cards {
+			if card := optionalStoreCard(images, c.StoreID, &c, failed); card != nil {
+				out[c.StoreID] = card
+			}
+		}
+	}
+	for _, id := range ids {
+		if out[id] == nil {
+			if _, ok := failed[id]; !ok {
+				failed[id] = "store card missing"
+			}
+		}
+	}
+	logStoreCardFailures(ctx, log, ids, failed)
+	return out
+}
+
+func (h *App) storeCards(ctx context.Context, ids []int64) map[int64]*commonpb.StoreCard {
+	return loadStoreCards(ctx, h.log, h.stores, h.images, ids)
 }
 
 func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuyer, error) {
@@ -139,6 +176,7 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 		out.Discount = &pb.Campaign_Percent{Percent: &pb.PercentDiscount{Percent: c.DiscountPercent, MaxAmount: c.MaxDiscountAmount}}
 	}
 	if c.StoreID != nil {
+		out.StoreId = rpc.FormatID(*c.StoreID)
 		card := cards[*c.StoreID]
 		if card != nil {
 			out.Store = card
@@ -147,23 +185,18 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 	return out
 }
 
-func admissionStoreCard(images rpc.Images, state coupon.StoreState) (*commonpb.StoreCard, error) {
+func admissionStoreCard(ctx context.Context, log *slog.Logger, images rpc.Images, state coupon.StoreState) *commonpb.StoreCard {
 	if state.StoreID == 0 {
-		return nil, nil
+		return nil
 	}
-	if state.Card == nil {
-		return nil, fmt.Errorf("httpapi/coupon：店家 %d 的 admission state 缺少 StoreCard", state.StoreID)
-	}
-	return httpseller.ToStoreCard(images, *state.Card)
+	failed := make(map[int64]string, 1)
+	card := optionalStoreCard(images, state.StoreID, state.Card, failed)
+	logStoreCardFailures(ctx, log, []int64{state.StoreID}, failed)
+	return card
 }
 
-func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) (*commonpb.StoreCard, error) {
-	cards, err := h.storeCards(ctx, []int64{st.StoreID})
-	if err != nil {
-		h.log.WarnContext(ctx, "coupon seller campaign store card read failed", "store_id", st.StoreID, "error", err)
-		return nil, err
-	}
-	return cards[st.StoreID], nil
+func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) *commonpb.StoreCard {
+	return h.storeCards(ctx, []int64{st.StoreID})[st.StoreID]
 }
 
 func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {

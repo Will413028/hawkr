@@ -46,7 +46,7 @@ String couponExpireText(Voucher coupon) {
 
 String couponMerchantText(Voucher coupon, UiLocale locale) {
   final campaign = coupon.campaign;
-  if (!campaign.hasStore()) return '';
+  if (campaign.storeId.trim().isEmpty || !campaign.hasStore()) return '';
   final store = campaign.store;
   final name = store.name.trim();
   return '適用商家：${name.isEmpty ? commonStoreCardClosedStore(locale) : name}';
@@ -54,7 +54,7 @@ String couponMerchantText(Voucher coupon, UiLocale locale) {
 
 String? couponMerchantStoreCode(Voucher coupon) {
   final campaign = coupon.campaign;
-  if (!campaign.hasStore()) return null;
+  if (campaign.storeId.trim().isEmpty || !campaign.hasStore()) return null;
   final storeCode = campaign.store.storeCode.trim();
   return storeCode.isEmpty ? null : storeCode;
 }

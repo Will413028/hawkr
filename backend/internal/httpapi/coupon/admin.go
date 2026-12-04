@@ -3,6 +3,7 @@ package coupon
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
 	"uuid"
@@ -17,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -41,35 +41,19 @@ type Admin struct {
 	m        AdminModule
 	stores   storeCardSource
 	images   rpc.Images
+	log      *slog.Logger
 	reasonOf func(error) coupon.Reason
 }
 
 var _ couponv1alpha1connect.CouponAdminServiceHandler = (*Admin)(nil)
 
 // NewAdmin 建立後台的 handler。
-func NewAdmin(m AdminModule, stores storeCardSource, images rpc.Images) *Admin {
-	return &Admin{m: m, stores: stores, images: images, reasonOf: coupon.ReasonOf}
+func NewAdmin(m AdminModule, stores storeCardSource, images rpc.Images, log *slog.Logger) *Admin {
+	return &Admin{m: m, stores: stores, images: images, log: log, reasonOf: coupon.ReasonOf}
 }
 
-func (h *Admin) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	cards, err := loadStoreCards(ctx, h.stores, h.images, ids)
-	if err != nil {
-		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
-	}
-	for _, id := range ids {
-		if cards[id] == nil {
-			return nil, fmt.Errorf("httpapi/coupon/admin：限店活動 %d 沒有公開店家卡片", id)
-		}
-	}
-	return cards, nil
-}
-
-func (h *Admin) writeResponseStoreCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	cards, err := loadStoreCards(ctx, h.stores, h.images, ids)
-	if err != nil {
-		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
-	}
-	return cards, nil
+func (h *Admin) storeCards(ctx context.Context, ids []int64) map[int64]*commonpb.StoreCard {
+	return loadStoreCards(ctx, h.log, h.stores, h.images, ids)
 }
 
 var (
@@ -171,9 +155,6 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.m.AdminGetCampaign(ctx, id); err != nil {
-		return nil, h.failure(err, noFieldPaths)
-	}
 	if err := h.m.AdminPublishCampaign(ctx, actor, id); err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
@@ -181,10 +162,7 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.writeResponseStoreCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
 	return connect.NewResponse(&adminpb.PublishCampaignResponse{Campaign: toAdminCampaign(d.Campaign, d.Expired, cards)}), nil
 }
 
@@ -197,9 +175,6 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.m.AdminGetCampaign(ctx, id); err != nil {
-		return nil, h.failure(err, noFieldPaths)
-	}
 	res, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})
 	if err != nil {
 		return nil, h.failure(err, adminEndPaths)
@@ -208,10 +183,7 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.writeResponseStoreCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
 	return connect.NewResponse(&adminpb.EndCampaignResponse{
 		Campaign: toAdminCampaign(d.Campaign, d.Expired, cards), VoidedVouchers: int32(min(res.Voided, 1<<31-1)), //nolint:gosec // 夾在 int32 範圍內
 	}), nil
@@ -333,10 +305,7 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 	for i, c := range page.Campaigns {
 		campaigns[i] = c.Campaign
 	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs(campaigns))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, campaignStoreIDs(campaigns))
 	out := make([]*adminpb.AdminCampaign, len(page.Campaigns))
 	for i, c := range page.Campaigns {
 		out[i] = toAdminCampaign(c.Campaign, c.Expired, cards)
@@ -357,10 +326,7 @@ func (h *Admin) GetCampaign(ctx context.Context, req *connect.Request[adminpb.Ge
 	for i, b := range d.TargetBuyers {
 		buyers[i] = rpc.FormatID(b)
 	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
 	return connect.NewResponse(&adminpb.GetCampaignResponse{
 		Campaign: toAdminCampaign(d.Campaign, d.Expired, cards), DesignatedBuyerIds: buyers,
 		AvailableCount: d.Available, LockedCount: d.Locked, RedeemedCount: d.Redeemed, VoidedCount: d.Voided,
@@ -401,10 +367,7 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
 	out := make([]*adminpb.AdminVoucher, len(page.Vouchers))
 	for i, v := range page.Vouchers {
 		out[i] = toAdminVoucher(v, cards)

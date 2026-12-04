@@ -1,6 +1,5 @@
 // Package coupon 是 coupon 模組的 Connect handler：買家的券與可領的活動、店家發的活動（hawkr.coupon.v1alpha1.CouponAppService）。
 // 這裡只做欄位的轉換、身分的推導與顯示資料的組裝（店家卡片來自 seller、買家暱稱來自 buyer）；規則在 internal/modules/coupon。
-// 顯示資料讀取失敗整個請求失敗，不降級成空值（計畫 D3）。
 package coupon
 
 import (
@@ -252,10 +251,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
 	out := make([]*pb.Voucher, 0, len(page.Vouchers))
 	for _, v := range page.Vouchers {
 		out = append(out, toVoucher(v, cards, in.Checkout != nil))
@@ -289,10 +285,7 @@ func (h *App) ListClaimableCampaigns(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs(page.Campaigns))
-	if err != nil {
-		return nil, err
-	}
+	cards := h.storeCards(ctx, campaignStoreIDs(page.Campaigns))
 	out := make([]*pb.Campaign, 0, len(page.Campaigns))
 	for _, c := range page.Campaigns {
 		out = append(out, toCampaign(c, cards))
@@ -319,11 +312,10 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	}
 	cards := map[int64]*commonpb.StoreCard{}
 	if view.Campaign.StoreID != nil {
-		card, err := admissionStoreCard(h.images, coupon.StoreState{StoreID: *view.Campaign.StoreID, Card: res.StoreCard})
-		if err != nil {
-			return nil, err
+		card := admissionStoreCard(ctx, h.log, h.images, coupon.StoreState{StoreID: *view.Campaign.StoreID, Card: res.StoreCard})
+		if card != nil {
+			cards[*view.Campaign.StoreID] = card
 		}
-		cards[*view.Campaign.StoreID] = card
 	}
 	return connect.NewResponse(&pb.ClaimCouponResponse{Voucher: toVoucher(view, cards, false)}), nil
 }
@@ -375,10 +367,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	if err != nil {
 		return nil, h.failure(err, createPaths)
 	}
-	storeCard, err := admissionStoreCard(h.images, state)
-	if err != nil {
-		return nil, err
-	}
+	storeCard := admissionStoreCard(ctx, h.log, h.images, state)
 	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false, storeCard)}), nil
 }
 
@@ -402,10 +391,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.sellerResponseStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	in.StoreID = st.StoreID
 	scope := rpc.FilterScope(procedure, rpc.FormatID(st.StoreID), statusKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
@@ -434,10 +420,7 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.sellerResponseStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	d, err := h.module.GetSellerCampaign(ctx, st.StoreID, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -462,10 +445,6 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, err
 	}
-	storeCard, err := h.sellerResponseStoreCard(ctx, st)
-	if err != nil {
-		return nil, err
-	}
 	res, err := h.module.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: id, StoreID: st.StoreID})
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -474,5 +453,6 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	return connect.NewResponse(&pb.EndCampaignResponse{Campaign: toSellerCampaign(d.Campaign, d.Expired, storeCard), VoidedVouchers: int32(min(res.Voided, 1<<31-1))}), nil //nolint:gosec // 夾在 int32 範圍內
 }

@@ -17,6 +17,13 @@ typedef AppliedCouponRefreshListener =
       required List<Voucher> availableCoupons,
     });
 
+void removeAppliedCouponByCampaignId(
+  Map<String, Voucher> appliedCoupons,
+  String campaignId,
+) {
+  appliedCoupons.removeWhere((_, coupon) => coupon.campaign.id == campaignId);
+}
+
 class AppliedCouponRefresh {
   AppliedCouponRefresh({
     required this.loadCoupons,

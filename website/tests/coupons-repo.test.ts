@@ -76,6 +76,7 @@ test("fetchAvailableCoupons requests one Connect page with checkout context", as
 					campaign: {
 						id: "campaign-1",
 						title: "售後補償券",
+						storeId: "seller-1",
 						cash: { amount: "80" },
 						thresholdAmount: "300",
 						targetType: "TARGET_TYPE_COMPENSATION",
@@ -157,7 +158,7 @@ test("fetchAvailableCoupons skips Connect when cart context is missing", async (
 	assert.equal(fetchCalls.length, 0);
 });
 
-test("fetchMyCoupons filters expired AVAILABLE vouchers across Connect pages", async () => {
+test("fetchMyCoupons filters expired AVAILABLE vouchers on its single page", async () => {
 	responseBodies = [
 		{
 			vouchers: [
@@ -194,17 +195,14 @@ test("fetchMyCoupons filters expired AVAILABLE vouchers across Connect pages", a
 	const { fetchMyCoupons } = await import("../lib/coupons/repo");
 	const records = await fetchMyCoupons({ status: "expired", pageSize: 1 });
 
-	assert.equal(fetchCalls.length, 2);
+	assert.equal(fetchCalls.length, 1);
 	assert.deepEqual(messageOf(fetchCalls[0]).statuses, [
 		"VOUCHER_STATUS_AVAILABLE",
 	]);
-	assert.equal(messageOf(fetchCalls[1]).pageToken, "older");
-	assert.equal(records.length, 1);
-	assert.equal(records[0].instanceId, "voucher-expired");
-	assert.equal(records[0].status, "expired");
+	assert.equal(records.length, 0);
 });
 
-test("fetchMyCoupons fills the unused page after filtering expired AVAILABLE vouchers", async () => {
+test("fetchMyCoupons does not follow a page after filtering expired AVAILABLE vouchers", async () => {
 	responseBodies = [
 		{
 			vouchers: [
@@ -241,10 +239,8 @@ test("fetchMyCoupons fills the unused page after filtering expired AVAILABLE vou
 	const { fetchMyCoupons } = await import("../lib/coupons/repo");
 	const records = await fetchMyCoupons({ status: "unused", pageSize: 1 });
 
-	assert.equal(fetchCalls.length, 2);
-	assert.equal(messageOf(fetchCalls[1]).pageToken, "next");
-	assert.equal(records.length, 1);
-	assert.equal(records[0].instanceId, "voucher-live");
+	assert.equal(fetchCalls.length, 1);
+	assert.deepEqual(records, []);
 });
 
 test("fetchMyCoupons caps a filtered page at its requested size", async () => {
@@ -274,36 +270,12 @@ test("fetchMyCoupons caps a filtered page at its requested size", async () => {
 			],
 			nextPageToken: "next",
 		},
-		{
-			vouchers: [
-				{
-					id: "voucher-live-2",
-					campaign: {
-						id: "campaign-live-2",
-						title: "可用券二",
-						cash: { amount: "60" },
-					},
-					status: "VOUCHER_STATUS_AVAILABLE",
-					expired: false,
-				},
-				{
-					id: "voucher-live-3",
-					campaign: {
-						id: "campaign-live-3",
-						title: "可用券三",
-						cash: { amount: "70" },
-					},
-					status: "VOUCHER_STATUS_AVAILABLE",
-					expired: false,
-				},
-			],
-			nextPageToken: "more",
-		},
 	];
 
 	const { fetchMyCoupons } = await import("../lib/coupons/repo");
 	const records = await fetchMyCoupons({ status: "unused", pageSize: 2 });
 
+	assert.equal(fetchCalls.length, 1);
 	assert.equal(records.length, 2);
 	assert.deepEqual(
 		records.map((record) => record.instanceId),
@@ -346,6 +318,7 @@ test("fetchClaimableCampaigns requests one page with the optional store filter",
 				{
 					id: "campaign-claimable",
 					title: "新客券",
+					storeId: "seller-1",
 					percent: { percent: 10, maxAmount: "100" },
 					thresholdAmount: "500",
 					store: { id: "seller-1" },

@@ -41,6 +41,8 @@ export interface CartAvailableCoupon extends CouponItem {
 	estimatedDiscount: number;
 }
 
+const MAX_CHECKOUT_PAGES = 20;
+
 function timestampMilliseconds(
 	value?: Parameters<typeof timestampDate>[0],
 ): number | undefined {
@@ -81,8 +83,8 @@ function campaignToCoupon(campaign: Campaign): CouponItem {
 		expires_at: timestampMilliseconds(campaign.endTime),
 		sellerName: campaign.store?.name,
 		sellerAvatarUrl: imageUri(campaign.store?.logo, "avatar"),
-		hasStore: campaign.store !== undefined,
-		applicableStoreId: campaign.store?.id,
+		hasStore: campaign.storeId !== "",
+		applicableStoreId: campaign.storeId || undefined,
 		claimRequired: true,
 		claimed: false,
 	};
@@ -144,15 +146,14 @@ async function listVouchers({
 	pageSize,
 	statuses,
 	checkout,
-	collectStatus,
 }: {
 	pageSize: number;
 	statuses?: VoucherStatus[];
 	checkout?: { storeId: string; orderAmount: bigint };
-	collectStatus?: string;
 }): Promise<Voucher[]> {
 	const vouchers: Voucher[] = [];
 	let pageToken = "";
+	let pagesFetched = 0;
 	do {
 		const response = await couponAppClient().listMyVouchers({
 			pageSize,
@@ -161,12 +162,11 @@ async function listVouchers({
 			checkout,
 		});
 		vouchers.push(...response.vouchers);
-		const matchingCount = collectStatus
-			? vouchers.filter((voucher) => voucherStatus(voucher) === collectStatus)
-					.length
-			: 0;
-		pageToken = response.nextPageToken;
-		if (collectStatus && matchingCount >= pageSize) pageToken = "";
+		pagesFetched += 1;
+		pageToken =
+			checkout && pagesFetched < MAX_CHECKOUT_PAGES
+				? response.nextPageToken
+				: "";
 	} while (pageToken);
 	return vouchers;
 }
@@ -213,8 +213,6 @@ export async function fetchMyCoupons({
 	const vouchers = await listVouchers({
 		pageSize: pageLimit,
 		statuses: statusesFor(status),
-		collectStatus:
-			status === "expired" || status === "unused" ? status : undefined,
 	});
 	const coupons = vouchers.flatMap((voucher) => {
 		const coupon = voucherToCoupon(voucher);

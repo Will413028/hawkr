@@ -3,6 +3,7 @@ package coupon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -153,7 +154,7 @@ func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := NewAdmin(m, stores, images)
+	a := NewAdmin(m, stores, images, slog.New(slog.DiscardHandler))
 	opts := connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))
 	path, h := couponv1alpha1connect.NewCouponAdminServiceHandler(a, opts)
 	mux := http.NewServeMux()
@@ -313,34 +314,42 @@ func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	}
 }
 
-func TestAdminPublishAndEndRunBeforeStoreCardRead(t *testing.T) {
+func TestAdminPublishAndEndReturnSuccessAfterStoreCardReadFailure(t *testing.T) {
 	for _, method := range []string{"publish", "end"} {
 		t.Run(method, func(t *testing.T) {
 			r := newAdminRig(t, adminPrincipal())
 			r.module.detail = coupon.CampaignDetail{Campaign: campaign()}
+			storeID := int64(callerStoreID)
+			r.module.detail.Campaign.StoreID = &storeID
 			r.stores.err = errors.New("seller unavailable")
 			ctx := context.Background()
 			var err error
+			var storeCampaign *pb.Campaign
 			if method == "publish" {
-				_, err = r.client.PublishCampaign(ctx, connect.NewRequest(&adminpb.PublishCampaignRequest{CampaignId: campaignIDString()}))
+				res, callErr := r.client.PublishCampaign(ctx, connect.NewRequest(&adminpb.PublishCampaignRequest{CampaignId: campaignIDString()}))
+				err = callErr
+				if res != nil {
+					storeCampaign = res.Msg.GetCampaign().GetCampaign().GetCampaign()
+				}
 			} else {
-				_, err = r.client.EndCampaign(ctx, connect.NewRequest(&adminpb.EndCampaignRequest{CampaignId: campaignIDString(), Reason: "done"}))
+				res, callErr := r.client.EndCampaign(ctx, connect.NewRequest(&adminpb.EndCampaignRequest{CampaignId: campaignIDString(), Reason: "done"}))
+				err = callErr
+				if res != nil {
+					storeCampaign = res.Msg.GetCampaign().GetCampaign().GetCampaign()
+				}
 			}
-			if connect.CodeOf(err) != connect.CodeUnavailable {
-				t.Fatalf("卡片讀取失敗應按 Unavailable 回應：%v", err)
+			if err != nil {
+				t.Fatalf("店卡讀取失敗不得改變寫入回應：%v", err)
+			}
+			if storeCampaign == nil || storeCampaign.GetStoreId() != strconv.FormatInt(callerStoreID, 10) || storeCampaign.GetStore() != nil {
+				t.Fatalf("店卡讀取失敗時應保留 store_id 並省略卡片：%v", storeCampaign)
 			}
 			write := "Publish"
 			if method == "end" {
 				write = "End"
 			}
-			if len(r.module.calls) < 2 || r.module.calls[1] != write {
-				t.Fatalf("管理員寫入必須先於店卡讀取完成：module calls=%v", r.module.calls)
-			}
-			if len(*r.events) < 3 || (*r.events)[1] != write || (*r.events)[2] != "Get" {
-				t.Fatalf("管理員寫入與回讀順序錯誤：%v", *r.events)
-			}
-			if got := (*r.events)[len(*r.events)-1]; got != "StoreCards" {
-				t.Fatalf("店卡應在寫入與回讀後才讀：%v", *r.events)
+			if got := *r.events; len(got) != 3 || got[0] != write || got[1] != "Get" || got[2] != "StoreCards" {
+				t.Fatalf("應先寫入，再回讀活動與選擇性店卡：%v", got)
 			}
 		})
 	}
@@ -542,13 +551,24 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	}
 }
 
-func TestAdminListCampaignsReturnsInternalErrorWhenStoreCardIsMissing(t *testing.T) {
-	r := newAdminRig(t, adminPrincipal())
-	r.module.list = coupon.AdminCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: campaign()}}}
-	r.stores.cards = nil
-	_, err := r.client.ListCampaigns(context.Background(), connect.NewRequest(&adminpb.ListCampaignsRequest{}))
-	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("缺少限店活動卡片的錯誤碼=%v，預期 internal", connect.CodeOf(err))
+func TestAdminListCampaignsKeepsRowsWithoutStoreCard(t *testing.T) {
+	for _, readErr := range []error{nil, errors.New("seller unavailable")} {
+		t.Run(fmt.Sprint(readErr), func(t *testing.T) {
+			r := newAdminRig(t, adminPrincipal())
+			storeID := int64(callerStoreID)
+			c := campaign()
+			c.StoreID = &storeID
+			r.module.list = coupon.AdminCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: c}}}
+			r.stores.cards, r.stores.err = nil, readErr
+			res, err := r.client.ListCampaigns(context.Background(), connect.NewRequest(&adminpb.ListCampaignsRequest{}))
+			if err != nil || len(res.Msg.GetCampaigns()) != 1 {
+				t.Fatalf("admin 必須保留缺卡活動列：res=%v err=%v", res, err)
+			}
+			out := res.Msg.GetCampaigns()[0].GetCampaign().GetCampaign()
+			if out.GetStoreId() != strconv.FormatInt(callerStoreID, 10) || out.GetStore() != nil {
+				t.Fatalf("缺卡活動應保留 scope ID 並省略展示卡片：%v", out)
+			}
+		})
 	}
 }
 
@@ -751,13 +771,13 @@ func TestAdminMapsTheModulesExistenceErrorsToRequestPaths(t *testing.T) {
 
 }
 
-func TestAdminCampaignResponseFailsWhenStoreCardIsMissing(t *testing.T) {
+func TestAdminGetCampaignKeepsStoreScopeWhenStoreCardIsMissing(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	r.stores.cards = nil
-	r.module.list = coupon.AdminCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: campaign()}}}
-	_, err := r.client.ListCampaigns(context.Background(), connect.NewRequest(&adminpb.ListCampaignsRequest{}))
-	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("缺少店卡時回應錯誤碼=%v，預期 internal", connect.CodeOf(err))
+	r.module.detail = coupon.CampaignDetail{Campaign: campaign()}
+	res, err := r.client.GetCampaign(context.Background(), connect.NewRequest(&adminpb.GetCampaignRequest{CampaignId: campaignIDString()}))
+	if err != nil || res.Msg.GetCampaign().GetCampaign().GetCampaign().GetStoreId() != strconv.FormatInt(callerStoreID, 10) || res.Msg.GetCampaign().GetCampaign().GetCampaign().GetStore() != nil {
+		t.Fatalf("缺少店卡時 admin 明細仍須回傳 scope ID 與活動：res=%v err=%v", res, err)
 	}
 }
 

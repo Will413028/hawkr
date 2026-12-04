@@ -23,7 +23,7 @@ vi.mock("../connect/coupon", () => ({
 }));
 
 import { createSellerCoupon } from "../seller/repo";
-import { claimCoupon, fetchAvailableCoupons } from "./repo";
+import { claimCoupon, fetchAvailableCoupons, fetchMyCoupons } from "./repo";
 
 describe("claimCoupon", () => {
 	it("sends the selected campaign id", async () => {
@@ -77,6 +77,33 @@ describe("fetchAvailableCoupons", () => {
 		).toEqual({ usable: true, reason: null });
 	});
 
+	it("uses storeId as scope when the optional store card is missing", async () => {
+		mocks.listMyVouchers.mockReset().mockResolvedValue({
+			vouchers: [
+				create(VoucherSchema, {
+					id: "voucher-1",
+					campaign: create(CampaignSchema, {
+						id: "campaign-1",
+						storeId: "store-2",
+						discount: { case: "cash", value: { amount: BigInt(50) } },
+					}),
+					status: VoucherStatus.AVAILABLE,
+					estimatedDiscount: BigInt(50),
+				}),
+			],
+			nextPageToken: "",
+		});
+
+		const result = await fetchAvailableCoupons({
+			storeId: "store-2",
+			orderAmount: 500,
+		});
+
+		expect(result.records[0]?.hasStore).toBe(true);
+		expect(result.records[0]?.applicableStoreId).toBe("store-2");
+		expect(result.records[0]?.sellerName).toBeUndefined();
+	});
+
 	it("follows checkout voucher pages to keep later coupons available", async () => {
 		vi.clearAllMocks();
 		mocks.listMyVouchers
@@ -107,6 +134,32 @@ describe("fetchAvailableCoupons", () => {
 		expect(result.records.map((coupon) => coupon.instanceId)).toEqual([
 			"voucher-2",
 		]);
+	});
+
+	it("caps checkout voucher pagination at twenty pages", async () => {
+		let pagesServed = 0;
+		mocks.listMyVouchers.mockReset().mockImplementation(async () => {
+			pagesServed += 1;
+			return {
+				vouchers: [],
+				nextPageToken: pagesServed <= 21 ? `page-${pagesServed}` : "",
+			};
+		});
+
+		await fetchAvailableCoupons({ storeId: "store-1", orderAmount: 500 });
+
+		expect(mocks.listMyVouchers).toHaveBeenCalledTimes(20);
+	});
+
+	it("fetchMyCoupons stays on a single page", async () => {
+		mocks.listMyVouchers
+			.mockReset()
+			.mockResolvedValueOnce({ vouchers: [], nextPageToken: "page-2" })
+			.mockResolvedValueOnce({ vouchers: [], nextPageToken: "" });
+
+		await fetchMyCoupons({ status: "unused" });
+
+		expect(mocks.listMyVouchers).toHaveBeenCalledTimes(1);
 	});
 });
 

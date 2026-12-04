@@ -83,6 +83,7 @@ final class WalletCouponCardState {
     ];
 
     final store = campaign.hasStore() ? campaign.store : null;
+    final storeId = campaign.storeId.trim();
     final endAt = campaign.hasEndTime() ? campaign.endTime : null;
 
     return WalletCouponCardState(
@@ -94,8 +95,8 @@ final class WalletCouponCardState {
       expireIsTime: endAt != null,
       discountLabel: discountLabel,
       sellerName: store?.name.trim() ?? '',
-      isStoreScoped: store != null,
-      storeId: store?.id.trim() ?? '',
+      isStoreScoped: storeId.isNotEmpty,
+      storeId: storeId,
       sellerAvatarUrl: store != null && store.hasLogo()
           ? store.logo.uri(ImagePreset.avatar)
           : '',

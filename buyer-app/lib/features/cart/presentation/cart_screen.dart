@@ -98,9 +98,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             if (!mounted) return;
             setState(() {
               if (updatedCoupon == null) {
-                _appliedCoupons.removeWhere(
-                  (_, coupon) => coupon.campaign.id == campaignId,
-                );
+                removeAppliedCouponByCampaignId(_appliedCoupons, campaignId);
               } else {
                 for (final key in _appliedCoupons.keys.toList()) {
                   if (_appliedCoupons[key]?.campaign.id == campaignId) {
@@ -116,16 +114,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       onRefreshFailed: ({required campaignId}) {
         if (!mounted) return;
         setState(() {
-          for (final key in _appliedCoupons.keys.toList()) {
-            final coupon = _appliedCoupons[key];
-            if (coupon?.campaign.id == campaignId) {
-              _appliedCoupons[key] = Voucher()
-                ..mergeFromMessage(coupon!)
-                ..clearEstimatedDiscount();
-            }
-          }
+          removeAppliedCouponByCampaignId(_appliedCoupons, campaignId);
           _couponRefreshTarget = null;
         });
+        showCommonSnackBar(context, '購物車更新失敗，請稍後再試');
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {

@@ -146,49 +146,48 @@ void main() {
     expect(requests, [200]);
   });
 
-  testWidgets('failed refresh clears the old estimate and notifies its owner', (
-    tester,
-  ) async {
-    final original = Voucher(
-      id: 'voucher-1',
-      campaign: Campaign(id: 'campaign-1'),
-      estimatedDiscount: Int64(65),
-    );
-    var applied = original;
-    String? failedCampaignId;
-    final refresh = AppliedCouponRefresh(
-      loadCoupons: ({required storeId, required orderAmount}) async {
-        throw StateError('offline');
-      },
-      onRefreshChanged: (_) {},
-      onRefreshed:
-          ({
-            required campaignId,
-            required updatedCoupon,
-            required storeId,
-            required orderAmount,
-            required availableCoupons,
-          }) {},
-      onRefreshFailed: ({required campaignId}) {
-        failedCampaignId = campaignId;
-        applied = Voucher()
-          ..mergeFromMessage(applied)
-          ..clearEstimatedDiscount();
-      },
-    );
-    addTearDown(refresh.dispose);
+  testWidgets(
+    'failed refresh removes the applied coupon and notifies its owner',
+    (tester) async {
+      final original = Voucher(
+        id: 'voucher-1',
+        campaign: Campaign(id: 'campaign-1'),
+        estimatedDiscount: Int64(65),
+      );
+      final applied = {'cart-item-1': original};
+      String? failedCampaignId;
+      final refresh = AppliedCouponRefresh(
+        loadCoupons: ({required storeId, required orderAmount}) async {
+          throw StateError('offline');
+        },
+        onRefreshChanged: (_) {},
+        onRefreshed:
+            ({
+              required campaignId,
+              required updatedCoupon,
+              required storeId,
+              required orderAmount,
+              required availableCoupons,
+            }) {},
+        onRefreshFailed: ({required campaignId}) {
+          failedCampaignId = campaignId;
+          removeAppliedCouponByCampaignId(applied, campaignId);
+        },
+      );
+      addTearDown(refresh.dispose);
 
-    refresh.schedule(
-      storeId: 'store-1',
-      orderAmount: 900,
-      campaignId: 'campaign-1',
-    );
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump();
+      refresh.schedule(
+        storeId: 'store-1',
+        orderAmount: 900,
+        campaignId: 'campaign-1',
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
 
-    expect(failedCampaignId, 'campaign-1');
-    expect(applied.hasEstimatedDiscount(), isFalse);
-  });
+      expect(failedCampaignId, 'campaign-1');
+      expect(applied, isEmpty);
+    },
+  );
 
   testWidgets('coupon row shows the loading indicator while refreshing', (
     tester,
