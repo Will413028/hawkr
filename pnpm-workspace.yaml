@@ -26,26 +26,26 @@ auditConfig:
 # 兩個 app 共用的依賴版本（取 website 原有版本）。
 # typescript-compiler-api 是 npm:@typescript/typescript6 的別名（TypeScript 7 沒有穩定的 JS compiler API，website、admin 與 @hawkr/ui-text 的測試／檢查工具用）。
 catalog:
-  "@biomejs/biome": ^2.6.7
+  "@biomejs/biome": ^2.6.8
   "@bufbuild/protobuf": 2.17.0
   "@bufbuild/protoc-gen-es": 2.17.0
   "@connectrpc/connect": 2.3.0
   "@connectrpc/connect-query": 2.3.1
   "@connectrpc/connect-web": 2.3.0
-  "@stripe/react-stripe-js": 7.0.1
+  "@stripe/react-stripe-js": 7.1.0
   "@stripe/stripe-js": 10.3.0
   "@types/node": ^26.6.6
   "@types/react": 19.3.0
   "@types/react-dom": 19.3.0
   next: 16.4.5
-  next-intl: 4.15.1
+  next-intl: 4.15.3
   react: 19.3.1
   react-dom: 19.3.1
   tsx: ^4.23.15
   typescript: 7.0.2
   typescript-compiler-api: npm:@typescript/typescript6@6.0.2
   use-intl: 4.15.1
-  vitest: 5.1.0
+  vitest: 5.1.1
 
 # 依賴發佈滿兩週才安裝（根目錄 AGENTS.md 的供應鏈規則），單位是分鐘。
 minimumReleaseAge: 20160
@@ -139,13 +139,6 @@ overrides:
   # fast-uri entry: an unbounded `>=` is a subscription, not a pin).
   # REMOVE-WHEN: requesters-demand >=4.28.7
   browserslist: ^4.28.7
-  # GHSA-jp82-f5mq-hwhp 等（critical＋high）：seroval <=1.6.2。只經 admin 的
-  # @tanstack/react-query-devtools>@tanstack/query-devtools>@kobalte/core>…>solid-js
-  # 進 --prod；solid-js 1.9.15（latest）宣告 `~1.5.4`，沒有可升的上游，故以有界 override
-  # 留在 1.x 內。
-  # EXCEEDS-UPSTREAM: solid-js — 宣告 ~1.5.4，這裡提高到 ^1.6.3
-  # REMOVE-WHEN: requesters-demand >=1.6.3
-  seroval: ^1.6.3
   # GHSA-68fv-2mgg-jv7q：source-map-js <1.2.2 的 indexed source-map 可造成 event-loop DoS。
   # postcss 宣告 `^1.2.1`，修補版 1.2.2 仍在宣告範圍內，不需要 EXCEEDS-UPSTREAM。
   # REMOVE-WHEN: requesters-demand >=1.2.2

@@ -11,10 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/adk/v2/model"
-	"google.golang.org/adk/v2/model/gemini"
-	"google.golang.org/genai"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 )
@@ -42,40 +38,6 @@ func stub(t *testing.T, body string, got *[]byte) string {
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL
-}
-
-func adkResponse(t *testing.T, url string) (*model.LLMResponse, error) {
-	t.Helper()
-	m, err := gemini.NewModel(context.Background(), GeminiImage, &genai.ClientConfig{APIKey: "k", Backend: genai.BackendGeminiAPI, HTTPOptions: genai.HTTPOptions{BaseURL: url}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	req := &model.LLMRequest{
-		Contents: []*genai.Content{genai.NewContentFromText("p", genai.RoleUser)},
-		Config:   &genai.GenerateContentConfig{ResponseModalities: []string{"IMAGE"}},
-	}
-	var resp *model.LLMResponse
-	var gotErr error
-	for r, err := range m.GenerateContent(context.Background(), req, false) {
-		resp, gotErr = r, err
-	}
-	return resp, gotErr
-}
-
-func TestADKImagePathKeepsInlineDataAndFinishReasonButDropsBlockReason(t *testing.T) {
-	resp, err := adkResponse(t, stub(t, imageBody(), nil))
-	if err != nil || resp.Content == nil || len(resp.Content.Parts) != 1 || resp.Content.Parts[0].InlineData == nil ||
-		string(resp.Content.Parts[0].InlineData.Data) != string(png) {
-		t.Fatalf("InlineData 沒有原樣回來：%+v %v", resp, err)
-	}
-	resp, err = adkResponse(t, stub(t, finishSafetyBody, nil))
-	if err != nil || resp.FinishReason != genai.FinishReasonImageSafety {
-		t.Fatalf("FinishReason 沒有回來：%+v %v", resp, err)
-	}
-	_, err = adkResponse(t, stub(t, blockedBody, nil))
-	if err == nil || strings.Contains(err.Error(), "PROHIBITED_CONTENT") {
-		t.Fatalf("預期 ADK 丟掉 BlockReason 只回錯誤，得到 %v", err)
-	}
 }
 
 func imageModel(t *testing.T, url string) ImageModel {
