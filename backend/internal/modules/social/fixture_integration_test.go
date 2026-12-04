@@ -42,8 +42,9 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type autoMedia struct {
 	*media.Module
-	mu     sync.Mutex
-	tokens map[string]string
+	mu              sync.Mutex
+	tokens          map[string]string
+	afterSecureCopy func(uuid.UUID) error
 }
 
 func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
@@ -66,6 +67,23 @@ func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string,
 	}
 	m.mu.Unlock()
 	return m.Module.Confirm(ctx, u, real, want)
+}
+
+func (m *autoMedia) CopyToSecure(ctx context.Context, uploader media.Uploader, source uuid.UUID) (uuid.UUID, error) {
+	copyID, err := m.Module.CopyToSecure(ctx, uploader, source)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	m.mu.Lock()
+	after := m.afterSecureCopy
+	m.afterSecureCopy = nil
+	m.mu.Unlock()
+	if after != nil {
+		if err := after(copyID); err != nil {
+			return uuid.Nil(), err
+		}
+	}
+	return copyID, nil
 }
 
 func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {

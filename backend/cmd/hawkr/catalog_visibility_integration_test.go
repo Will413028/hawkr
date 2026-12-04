@@ -515,7 +515,7 @@ func TestSnapshotCleanupMarksCopiesDeletedAfterRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	secureID := snapshot.Content.Gallery[0].SecureAssetID
-	f.now = f.now.Add(2 * 24 * time.Hour)
+	f.now = f.now.Add(30 * 24 * time.Hour)
 	f.revoke(measure)
 	var until time.Time
 	if err := f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until); err != nil || !until.Equal(f.now.Add(184*24*time.Hour)) {

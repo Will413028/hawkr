@@ -4,6 +4,8 @@ package social_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -242,6 +244,71 @@ func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 	}
 	if err := freeze(ctx); err == nil {
 		t.Fatal("沒有呼叫方的 transaction 必須失敗")
+	}
+}
+
+func TestConcurrentSameVersionFreezeDeletesLosingSecureCopy(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, accountID := f.exposableStore(t)
+	post := f.publishedPost(t, storeID, "有圖片的貼文", "organic")
+	snapshotID := uuid.NewV7()
+	winnerSnapshotID := uuid.NewV7()
+	var sourceID uuid.UUID
+	var body string
+	var authoredAt time.Time
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT image_asset_id, body, created_at FROM social.posts WHERE id = $1`, post.ID).Scan(&sourceID, &body, &authoredAt); err != nil {
+		t.Fatal(err)
+	}
+	contentHashInput, err := json.Marshal(struct {
+		Body       string      `json:"body"`
+		AuthoredAt time.Time   `json:"authored_at"`
+		PostID     uuid.UUID   `json:"post_id"`
+		ThreadID   uuid.UUID   `json:"thread_id"`
+		StoreID    int64       `json:"store_id"`
+		AuthorKind string      `json:"author_kind"`
+		AuthorID   int64       `json:"author_id"`
+		ImageIDs   []uuid.UUID `json:"image_ids"`
+	}{Body: body, AuthoredAt: authoredAt.UTC(), PostID: post.ID, StoreID: storeID, AuthorKind: "STORE", AuthorID: storeID, ImageIDs: []uuid.UUID{sourceID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contentHash := sha256.Sum256(contentHashInput)
+	capturedAt := f.clock()
+	var losingCopyID uuid.UUID
+	f.posts.mu.Lock()
+	f.posts.afterSecureCopy = func(copyID uuid.UUID) error {
+		losingCopyID = copyID
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots
+			(id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
+			VALUES ($1, $2, 'POST', $3, $4, 'STORE', $4, $5, '{"body":"winner"}', $6, $5)`,
+			winnerSnapshotID, snapshotID, post.ID, storeID, capturedAt, contentHash[:])
+		return err
+	}
+	f.posts.mu.Unlock()
+	result, err := f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+		CaptureID: snapshotID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: snapshotID}, AccountID: accountID, CapturedAt: capturedAt,
+		Refs: []social.EvidenceRef{{Kind: "POST", ID: post.ID}},
+	})
+	if err == nil {
+		t.Fatal("evidence freeze outside the caller transaction must fail")
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var freezeErr error
+		result, freezeErr = f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			CaptureID: snapshotID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: snapshotID}, AccountID: accountID, CapturedAt: capturedAt,
+			Refs: []social.EvidenceRef{{Kind: "POST", ID: post.ID}},
+		})
+		return freezeErr
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(result) != 1 || result[0].ID != winnerSnapshotID {
+		t.Fatalf("freeze should reuse the concurrently inserted snapshot: result=%+v losingCopy=%s", result, losingCopyID)
+	}
+	if losingCopyID == uuid.Nil() || f.assetState(t, losingCopyID) != "DELETING" {
+		t.Fatalf("losing SECURE copy should be marked deleted: asset=%s state=%s", losingCopyID, f.assetState(t, losingCopyID))
 	}
 }
 

@@ -33,7 +33,7 @@
    "file": "backend/internal/modules/seller/internal/measure/revoke.go",
    "old": "From: now})",
    "new": "From: row.CreatedAt})",
-   "test": "cmd/hawkr ^TestSnapshotCleanupReleasesHoldAndDeletesCopiesAfterRetention$",
+   "test": "cmd/hawkr ^TestSnapshotCleanupMarksCopiesDeletedAfterRetention$",
    "why": "撤銷措施的 owner evidence 保存期限必須從撤銷時間起算。"
   },
   {
