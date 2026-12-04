@@ -13,7 +13,10 @@ import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_cate
 import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
 import { type DeadlineView, deadlineView } from "@/lib/deadline";
-import { ALL_CATEGORIES, ASSESSABLE_CATEGORIES } from "@/lib/policy-category";
+import {
+	ALL_CATEGORIES,
+	STORE_ASSESSABLE_CATEGORIES,
+} from "@/lib/policy-category";
 import { caseStatusText, reportStatusText } from "./report-text";
 
 export type ReportTabKey = "awaiting-triage" | "cases" | "all-reports";
@@ -48,7 +51,7 @@ export const REPORT_LIST_TABS: readonly ReportListTab[] = [
 		key: "cases",
 		label: "案件",
 		source: "cases",
-		categories: ASSESSABLE_CATEGORIES,
+		categories: STORE_ASSESSABLE_CATEGORIES,
 		emptyText: "尚無案件",
 		emptyFilteredText: "沒有符合條件的案件",
 	},

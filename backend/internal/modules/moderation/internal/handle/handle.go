@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -102,7 +103,10 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 		if !slices.Contains(model.Actions(), in.Action) {
 			return in, apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionInvalid())
 		}
-		if !in.Action.CategoryAllowed(in.Category) {
+		if in.Action == model.ActionTakedown && !in.Category.Assessable() {
+			return in, apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
+		}
+		if in.Action != model.ActionTakedown && !in.Action.BuyerContentCategoryAllowed(in.Category) {
 			return in, apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
 		}
 		if in.Text == "" {
@@ -149,6 +153,15 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		if in.Decision == model.DecisionViolation {
 			if !in.Action.AllowedOn(c.Target.Kind) {
 				return apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionNotForTarget())
+			}
+			var categoryAllowed bool
+			if in.Action == model.ActionTakedown {
+				categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))
+			} else {
+				categoryAllowed = in.Action.BuyerContentCategoryAllowed(in.Category)
+			}
+			if !categoryAllowed {
+				return apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
 			}
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
 				return err

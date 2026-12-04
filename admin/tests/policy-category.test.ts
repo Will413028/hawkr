@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
 import {
 	ALL_CATEGORIES,
-	ASSESSABLE_CATEGORIES,
 	COMMUNITY_ASSESSABLE_CATEGORIES,
-	CONTENT_TAKEDOWN_CATEGORIES,
+	categoriesForContentKinds,
 	policyCategoryText,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
 
 /**
@@ -20,7 +21,6 @@ const ALL_VALUES = Object.values(PolicyCategory).filter(
 		typeof v === "number" && v !== PolicyCategory.UNSPECIFIED,
 );
 
-/** 社群內容的類別：不在店家治理的兩個子集（backend 的 policy.Community()）。 */
 const COMMUNITY = [
 	PolicyCategory.SPAM,
 	PolicyCategory.HARASSMENT,
@@ -41,14 +41,16 @@ test("檢舉人可選的類別（生成的 accepted 常數）：全部除了 PLA
 	);
 });
 
-test("平台判定與認定可用的類別：全部除了 OTHER 與社群類別（12 個，含 PLATFORM_ABUSE）", () => {
+test("店家治理新認定可用的類別：全部除了 OTHER 與社群專屬類別（12 個，含 PLATFORM_ABUSE）", () => {
 	assert.deepEqual(
-		[...ASSESSABLE_CATEGORIES].sort((a, b) => a - b),
+		[...STORE_ASSESSABLE_CATEGORIES].sort((a, b) => a - b),
 		ALL_VALUES.filter(
 			(v) => v !== PolicyCategory.OTHER && !COMMUNITY.includes(v),
 		),
 	);
-	assert.ok(ASSESSABLE_CATEGORIES.includes(PolicyCategory.PLATFORM_ABUSE));
+	assert.ok(
+		STORE_ASSESSABLE_CATEGORIES.includes(PolicyCategory.PLATFORM_ABUSE),
+	);
 });
 
 test("全部的類別：店家治理的 13 個值，一個不多一個不少（所有通報清單的類別篩選；不含社群類別）", () => {
@@ -61,7 +63,8 @@ test("全部的類別：店家治理的 13 個值，一個不多一個不少（�
 test("三個清單都沒有重複，也不含 UNSPECIFIED；顯示順序同契約的數字", () => {
 	for (const subset of [
 		SELLER_CREATE_REPORT_REQUEST_CATEGORY,
-		ASSESSABLE_CATEGORIES,
+		STORE_ASSESSABLE_CATEGORIES,
+		COMMUNITY_ASSESSABLE_CATEGORIES,
 		ALL_CATEGORIES,
 	]) {
 		assert.equal(new Set(subset).size, subset.length);
@@ -98,15 +101,35 @@ test("每個值都有目錄的名稱（術語表的詞），UNSPECIFIED 與不�
 	assert.equal(policyCategoryText(99 as PolicyCategory), "未知");
 });
 
-test("內容下架的認定類別：全部除了 OTHER（含社群類別，同伺服器的 policy.Assessable）", () => {
+test("內容下架的認定類別取所有對象種類的共同適用項目", () => {
 	assert.deepEqual(
-		[...CONTENT_TAKEDOWN_CATEGORIES].sort((a, b) => a - b),
-		ALL_VALUES.filter((v) => v !== PolicyCategory.OTHER),
+		categoriesForContentKinds([ContentKind.PRODUCT, ContentKind.POST]),
+		[
+			PolicyCategory.MISLEADING_INFO,
+			PolicyCategory.IP_INFRINGEMENT,
+			PolicyCategory.FRAUD,
+			PolicyCategory.OFF_PLATFORM_TRADE,
+			PolicyCategory.IMPERSONATION,
+			PolicyCategory.HATE,
+			PolicyCategory.SEXUAL_CONTENT,
+		],
 	);
 });
 
-test("社群內容的隱藏、警告與停權可用的類別：明列的 11 個（同伺服器的 policy.CommunityAssessable）", () => {
-	assert.equal(COMMUNITY_ASSESSABLE_CATEGORIES.length, 11);
+test("社群內容的隱藏、警告與停權可用生成的 11 個類別", () => {
+	assert.deepEqual(COMMUNITY_ASSESSABLE_CATEGORIES, [
+		PolicyCategory.MISLEADING_INFO,
+		PolicyCategory.IP_INFRINGEMENT,
+		PolicyCategory.FRAUD,
+		PolicyCategory.OFF_PLATFORM_TRADE,
+		PolicyCategory.PRIVACY,
+		PolicyCategory.IMPERSONATION,
+		PolicyCategory.PLATFORM_ABUSE,
+		PolicyCategory.SPAM,
+		PolicyCategory.HARASSMENT,
+		PolicyCategory.HATE,
+		PolicyCategory.SEXUAL_CONTENT,
+	]);
 	for (const excluded of [
 		PolicyCategory.FOOD_SAFETY,
 		PolicyCategory.PROHIBITED_GOODS,

@@ -750,9 +750,7 @@ func TestDuplicateSubmissionReturnsTheCallersOwnReport(t *testing.T) {
 	}
 }
 
-// 認定的類別只接受平台判定與認定可用的子集：全部除了 OTHER（OTHER 只給檢舉人選，認定的理由要指到條款）。不接受的值是
-// invalid_argument，而且不建立措施與認定。
-func TestFindingCategoryIsLimitedToWhatThePlatformCanAssess(t *testing.T) {
+func TestStoreMeasureFindingCategoryIsLimitedToStoreAssessable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -764,7 +762,7 @@ func TestFindingCategoryIsLimitedToWhatThePlatformCanAssess(t *testing.T) {
 		})
 		return err
 	}
-	rejected := []policy.Category{policy.Other, "", "UNAUTHORIZED_SALE"}
+	rejected := []policy.Category{"", "UNAUTHORIZED_SALE"}
 	for _, c := range rejected {
 		if err := create(c); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("認定的類別 %q：%v，預期 invalid_argument", c, err)
@@ -773,18 +771,28 @@ func TestFindingCategoryIsLimitedToWhatThePlatformCanAssess(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM seller.violations") + f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 {
 		t.Fatalf("被拒絕的請求寫入了 %d 列", n)
 	}
+	storeAssessable := policy.StoreAssessable()
+	excluded := []policy.Category{policy.Other, policy.Spam, policy.Harassment, policy.Hate, policy.SexualContent}
 	accepted := 0
 	for _, c := range policy.Values() {
-		if slices.Contains(rejected, c) {
+		wantAccepted := !slices.Contains(excluded, c)
+		if gotAccepted := slices.Contains(storeAssessable, c); gotAccepted != wantAccepted {
+			t.Errorf("policy.StoreAssessable 對類別 %q = %v，預期 %v", c, gotAccepted, wantAccepted)
+		}
+		err := create(c)
+		if wantAccepted {
+			if err != nil {
+				t.Errorf("店家措施可用類別 %q：%v", c, err)
+			}
+			accepted++
 			continue
 		}
-		if err := create(c); err != nil {
-			t.Errorf("認定可以用類別 %q：%v", c, err)
+		if apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("店家措施不可用類別 %q：%v，預期 invalid_argument", c, err)
 		}
-		accepted++
 	}
-	if want := len(policy.Assessable()); accepted != want {
-		t.Fatalf("認定可用的類別 %d 個，預期 %d 個（policy.Assessable，含 SEXUAL_CONTENT）", accepted, want)
+	if want := len(policy.Values()) - len(excluded); accepted != want {
+		t.Fatalf("店家措施可用的類別 %d 個，預期 %d 個（policy.StoreAssessable）", accepted, want)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.violations"); n != int64(accepted) {
 		t.Fatalf("寫入了 %d 筆認定，預期 %d 筆", n, accepted)

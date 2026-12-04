@@ -333,6 +333,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		"認定沒有任何一筆":       {Kind: MeasureWarning, Violation: &ViolationBasis{}},
 		"不認得的類別":         {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: "X", Severity: SeverityLow}}},
 		"不認得的嚴重度":        {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: "X"}}},
+		"店家措施新增社群認定":     {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}}},
 		"引用別的帳號的認定":      {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID}}},
 		"引用不存在的認定":       {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{uuid.NewV7()}}},
 		"重複引用":           {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID, foreignMeasure.Findings[0].ID}}},
@@ -613,6 +614,30 @@ func (f *fixture) cascadeWorld(t *testing.T) (accountID int64, s Store, m1, m2 M
 		t.Fatalf("m2 的依據：新的認定第一、引用的第二：%+v", m2.Findings)
 	}
 	return accountID, s, m1, m2
+}
+
+func TestSuspensionCanCiteAnEnforcedCounterfeitFinding(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	originInput := f.warningFrom(s.StoreID)
+	originInput.Violation.Finding.Category = policy.Counterfeit
+	origin, err := f.module.CreateMeasure(ctx, originInput)
+	must(t, err)
+	status, _ := f.findingStatus(t, origin.Measure.Findings[0].ID)
+	if origin.Measure.Status != MeasureStatusEnforced || status != ViolationStatusEnforced {
+		t.Fatalf("COUNTERFEIT 認定要是已執行：%+v", origin.Measure)
+	}
+	ends := f.now.Add(30 * 24 * time.Hour)
+	suspension, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "累犯", Note: "內部紀錄", EndsAt: &ends,
+		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{origin.Measure.Findings[0].ID}},
+	})
+	must(t, err)
+	if len(suspension.Measure.Findings) != 1 || suspension.Measure.Findings[0].ID != origin.Measure.Findings[0].ID || suspension.Measure.Findings[0].Category != policy.Counterfeit {
+		t.Fatalf("停權要成功引用已執行的 COUNTERFEIT 認定：%+v", suspension.Measure.Findings)
+	}
 }
 
 func (f *fixture) findingStatus(t *testing.T, id uuid.UUID) (ViolationStatus, *RevokeReason) {

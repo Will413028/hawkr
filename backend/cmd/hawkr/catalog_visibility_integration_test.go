@@ -149,7 +149,7 @@ func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) seller.
 	f.t.Helper()
 	r, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
 		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
 			ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: productID},
 		}}},
@@ -415,7 +415,7 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	p := f.product(storeB, accountB, catalog.StatusActive, 5)
 	_, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
 		AdminID: 7, StoreID: storeA, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
 		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
 	})
 	var mismatch *catalog.TakedownContentError

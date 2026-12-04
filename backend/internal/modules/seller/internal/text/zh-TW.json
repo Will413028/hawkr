@@ -477,6 +477,10 @@
       "message": "狀態不合法。",
       "description": "清單篩選：狀態不是合法的值。"
     },
+    "measure.finding_category_not_applicable": {
+      "message": "這個認定類別不適用於所選內容。",
+      "description": "內容下架建立新認定時，類別沒有套用到每一個下架內容種類。"
+    },
     "measure.source_authority_order_duplicate": {
       "message": "引用的來函不能是空的，也不能重複。",
       "description": "建立措施：新認定引用的來函有空的 ID 或重複。"

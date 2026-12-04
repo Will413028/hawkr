@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package hawkr.common.v1alpha1;
+
+import "google/protobuf/descriptor.proto";
+
+extend google.protobuf.EnumValueOptions {
+  repeated string applicable_content_kinds = 50002;
+  bool store_assessable = 50003;
+}

@@ -30,7 +30,7 @@ import {
 } from "../src/app/admin/violation-reports/report-list";
 import {
 	ALL_CATEGORIES,
-	ASSESSABLE_CATEGORIES,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
 import { report, T0, ts } from "./fixtures/report-fixtures";
 
@@ -50,7 +50,7 @@ test("三個分頁：待分案｜案件｜所有通報，各自的來源與類�
 		],
 	);
 	assert.equal(AWAITING.categories, SELLER_CREATE_REPORT_REQUEST_CATEGORY);
-	assert.equal(CASES.categories, ASSESSABLE_CATEGORIES);
+	assert.equal(CASES.categories, STORE_ASSESSABLE_CATEGORIES);
 	assert.equal(ALL.categories, ALL_CATEGORIES);
 	assert.equal(AWAITING.categories.length, 12);
 	assert.equal(CASES.categories.length, 12);

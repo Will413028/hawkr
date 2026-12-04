@@ -44,6 +44,9 @@ func TestOutputPaths(t *testing.T) {
 		"packages/hawkr-ui-text-ts/src/keys.gen.ts",
 		"packages/hawkr-ui-text-ts/src/zh-tw.gen.ts",
 		"packages/hawkr-ui-text-ts/src/enum-manifest.gen.json",
+		"backend/internal/platform/policy/applicability_gen.go",
+		"packages/hawkr-ui-text-ts/src/policy-applicability.gen.ts",
+		"packages/hawkr_ui_text/lib/src/policy_applicability.g.dart",
 		"packages/hawkr-ui-text-ts/tests/golden-calls.gen.ts",
 		"packages/hawkr_ui_text/lib/src/ui_text.g.dart",
 		"packages/hawkr_ui_text/tool/enum_manifest.g.json",
@@ -62,7 +65,7 @@ func TestOutputPaths(t *testing.T) {
 
 func TestGeneratedGoIsValid(t *testing.T) {
 	_, out := outputs(t, nil)
-	for _, p := range []string{"backend/internal/platform/uitext/catalog_gen.go", "backend/internal/platform/uitext/golden_calls_gen_test.go"} {
+	for _, p := range []string{"backend/internal/platform/uitext/catalog_gen.go", "backend/internal/platform/uitext/golden_calls_gen_test.go", "backend/internal/platform/policy/applicability_gen.go"} {
 		if err := gofmtCheck(out[p]); err != nil {
 			t.Errorf("%s：%v", p, err)
 		}
@@ -91,6 +94,28 @@ func TestGeneratedGoIsValid(t *testing.T) {
 		if !strings.Contains(src, want) {
 			t.Errorf("catalog_gen.go 缺 %q", want)
 		}
+	}
+}
+
+func TestPolicyApplicabilityOutputsUseContractEnums(t *testing.T) {
+	_, out := outputs(t, nil)
+	goSrc := string(out["backend/internal/platform/policy/applicability_gen.go"])
+	tsSrc := string(out["packages/hawkr-ui-text-ts/src/policy-applicability.gen.ts"])
+	dartSrc := string(out["packages/hawkr_ui_text/lib/src/policy_applicability.g.dart"])
+	for name, src := range map[string]string{"go": goSrc, "ts": tsSrc, "dart": dartSrc} {
+		for _, want := range []string{"FOOD_SAFETY", "SPAM", "PRODUCT", "POST"} {
+			if !strings.Contains(src, want) {
+				t.Errorf("%s 適用表缺 %q", name, want)
+			}
+		}
+	}
+	if !strings.Contains(tsSrc, "export function assessableFor(kind: ContentKind)") ||
+		!strings.Contains(tsSrc, "storeAssessableCategories") ||
+		!strings.Contains(tsSrc, "communityAssessableCategories") {
+		t.Errorf("TS 適用輸出缺公開清單或查詢函式：\n%s", tsSrc)
+	}
+	if !strings.Contains(dartSrc, "List<") || !strings.Contains(dartSrc, "assessableFor(") {
+		t.Errorf("Dart 適用輸出缺查詢函式：\n%s", dartSrc)
 	}
 }
 
