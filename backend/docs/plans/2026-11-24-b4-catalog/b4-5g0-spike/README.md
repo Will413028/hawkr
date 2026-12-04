@@ -66,7 +66,7 @@ PDQ 核心與 C++ 參考輸出相符：8 張參考圖品質都是 100，hash 距
 
 ## 重現
 
-從 `backend/` 執行；`-source` 與 `-out` 都是必填，生成樣本只寫到 scratchpad。取得參考資料的方式如下：
+從 repo 根目錄執行；`-source` 與 `-out` 都是必填，生成樣本只寫到 scratchpad。取得參考資料的方式如下：
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/facebook/ThreatExchange.git /private/tmp/te-repo
@@ -78,7 +78,7 @@ git -C /private/tmp/te-repo checkout 7bbfbf0e26e50d5ca04dbeac0a686c20176e1513
 此 commit 的輸入目錄為 `/private/tmp/te-repo/pdq/data/reg-test-input`。重現命令：
 
 ```sh
-GOWORK=off go run docs/plans/2026-11-24-b4-catalog/b4-5g0-spike/main.go \
+GOWORK=off go -C backend run "$PWD/backend/docs/plans/2026-11-24-b4-catalog/b4-5g0-spike/main.go" \
   -source /private/tmp/te-repo/pdq/data/reg-test-input \
   -out /private/tmp/g0-samples
 ```
