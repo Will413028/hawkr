@@ -137,6 +137,23 @@ R1–R6 已決 2026-11-24 Will（照建議；R6 選「改成運費設定已填�
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
 | 盤點與前提重審 | 完成 | 三份盤點（快照 `496b048e2`）；v1 計畫審查 2 輪；前提重審批判 1 輪 | v2 計畫審查 1 輪，修正後未再審（只改驗收文字與補範圍） | `3d8ef0bc0`、`b1bb27a92` |
-| 0 基線 | 未開始 | | | |
+| 0 基線 | 完成 | dev `d38a0af90`。`check-migration-inventory.py`、`gateway-json-contract-check.py`、`mutation/*.json --validate` 通過。計數見「步驟 4 交接（2026-12-04 重做盤點）」 | Java／Go 完整測試與單體測試待各批補跑 | |
 | 1 文件前置 | 完成 | 基線：`check-doc-paths.py` 綠；完成後 `rg -n '設計書 ?69' backend/docs docs` 只剩本計畫與附件 | 無 | 分支 `b3-d-docs` |
 | 7 文件 | 程式完成待驗收 | 基線：`check-doc-paths.py`、`check-payuni-residue.py` 綠，物流商字眼 45 檔（不含 plans、ADR）；完成後兩支腳本綠，剩 16 檔，皆非物流商：`Kubernetes`、`Uber Fx` 子字串，PayUni 金流付款類型（7-ELEVEN ibon），CodeMeta 來源 md 與 `generate.sh`（物流值域歸步驟 4） | CodeMeta 4 份 md 與 `generate.sh` 的物流值等步驟 4 | 分支 `b3-d-docs` |
+
+### 步驟 4 交接（2026-12-04 重做盤點，基準 `origin/dev` `d38a0af90`）
+
+對照舊分支 `b3-a-backend-delete`（`2372d460f`）與目前 `origin/dev`（`d38a0af90`），消費端 rg 快照：步驟 4 `backend` 1772 命中、步驟 5 `backend/gateway` 1214 命中。三類分流：
+
+- **(i) dev 已完成**：`backend/services/notification-service`、`backend/api/proto/notification/notification.proto`、`backend/gateway/internal/handler/notification_preference.go`（notification 已單體化）；`backend/services/ai-service`（由 `internal/modules/assistant` 取代）；`backend/gateway/internal/router/{routes_payment.go,routes_webhook_simulator.go}`、`gateway/internal/realtime/seller_workspace_channel.go`、`reverse_proxy.go` 的 `payuni-webhook` 項（已在 B2／dev 刪除）；計畫步驟 1 與步驟 7。
+- **(ii) dev 已搬移或改名**：Java 共用模組移至 `backend/services/java/shared/{common-core,java-proto,payuni-java-client}`；檢查腳本移至 `backend/scripts/{check-migration-inventory.py,gateway-json-contract-check.py,gateway-json-contract-baseline.json}`；整合總覽移至 `backend/docs/third-party-integrations/{payuni-official-logistics-api-overview.md,uber-direct-api-overview.md}`；CodeMeta 文件改英文檔名；`openapi_coverage_test.go` 的 `maxRESTOperations` 目前為 `228`。
+- **(iii) 仍需處理**：Java `shipping-service`／`payuni-webhook-service` 刪除與 `order`／`aftersales`／`product` 呼叫端移除；`shared/common-core` 物流碼值／MQ 物流常數／webhook verifier／providercall；MQ topology 與 monitoring；compose／env／dev.sh／`06-shipping.sql` 與 2 份整合總覽；`invoice-service`、`sellerserver`、`arch/modules.go` 與 `lockorder.go`、`seller/CARRYOVER.md`；公開 notification proto 與 `internal/modules/notification`（`CategoryShipment`／`CategoryShipmentAnomaly`）＋ `uitext`／TS／Dart 生成物＋`mutation/a8-1a.json`；gateway 路由／handler／`openapi.yaml`／`maxRESTOperations`＋`mutation/b1-4-5.json`；`pkg/mq`、`shared/payuni-java-client`、CodeMeta 物流與 webhook 值域、搬遷盤點 disposition、step 4 mutation 清單與 PayUni residue 基線。
+
+order-service 的設計（沿用 2026-11-24 交接；一律 `SELLER_MANAGED`／欄寬／寫 NULL 仍待 Will 確認）：
+
+- 結帳：`CheckoutShippingFee`、`GetUberQuoteForCheckout`、`GetOrderForShipping` 三支 RPC 與其訊息刪除；`CheckoutValidate` 不回 `available_shipping_options`（`AvailableShippingOption` 刪除），保留溫層交集與整單錯誤（`ALL_SHIPPING_EXCEEDED` 刪）；preview／confirm 不收配送方式與超商欄位、運費固定 0、沒有免運判定，preview 回應的 `shipping_method`、`shipping_label`、`shipping_fee_payer`、免運兩欄刪除（欄號 reserved）。溫層欄位留給 B4／B6。
+- `OrderPolicyResolver.resolve()` 不再收配送方式，一律 `SELLER_MANAGED`（賣家自寄）；confirm 的政策漂移比對隨之刪除。RFQ 建單同一支。
+- 收件人姓名與地址長度改以 `orders` 欄寬（`recipient_name` 50、`shipping_address` 255）為上限，不再用 `PayUniShippingConstraints`；地址一律必填。
+- `CreateOrderParams` 刪 `shippingMethod`、`feePayer`、`cvsStoreId／Name`、`shippingArea`、`senderCity／District`、`dimensionSum`；新訂單這些欄位寫 NULL（欄位可空，`chk_orders_fulfillment_mode_consistent` 對 NULL 成立）。DB 欄位本身留給 B8。
+- 刪：`ShippingGrpcClient`、`ShippingUberQuoteAssessor`、`UberOrderEligibilityGuard`、`ShippingFeeCacheClient`、`ShippingFeeGrpcFetcher`、`ShipmentCreationBackstopScheduler`、`AutoCompleteScheduler`、`ShippingEventConsumer` 與其 queue、只服務它們的 `OrderShippingProgress`；`OrderGrpcService` 列表與詳情的物流欄（`shipping_status`、`label_*`、`partner_id`、`odno`、`validation_no`、`shipment_photo_keys`、`processing_deadline`）從 proto 刪除。
+- `internal/modules/assistant` 與其 `testdata/legacy/*.json` 隨 `order.proto` 移除被刪欄位。
