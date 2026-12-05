@@ -43,6 +43,9 @@ type Module interface {
 	AccountInquiries(context.Context, model.AccountInquiryListInput) (model.SellerInquiryPage, error)
 	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (model.SellerInquiry, error)
 	ReplyToInquiry(context.Context, model.ReplyToInquiryInput) (model.SellerInquiry, error)
+	ShippingFee(ctx context.Context, storeID int64) (*model.ShippingFeeSettings, error)
+	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
+	SaveShippingFee(context.Context, model.SaveShippingFeeInput) (model.ShippingFeeSettings, error)
 	blockModule
 }
 

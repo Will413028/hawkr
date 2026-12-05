@@ -27,7 +27,6 @@ import {
 	useSellerShipmentAnomalies,
 	useSellerShipmentAnomalyStats,
 } from "@/lib/hooks/useSellerShipmentAnomalies";
-import { useShippingOnboardings } from "@/lib/hooks/useShippingOnboardings";
 import { useUiText } from "@/lib/i18n/ui-text";
 import type { Order } from "@/lib/orders/types";
 import { STATUS_LABEL } from "@/lib/orders/types";
@@ -84,7 +83,6 @@ export default function DashboardPage() {
 		status: ProductStatus.ACTIVE,
 	});
 	const productCount = productsList?.total ?? null;
-	const { rows: shippingRows } = useShippingOnboardings();
 	const { stats: anomalyStats } = useSellerShipmentAnomalyStats();
 	const { records: anomalyRecords, loading: anomalyRecordsLoading } =
 		useSellerShipmentAnomalies({ pageSize: 3 });
@@ -201,7 +199,6 @@ export default function DashboardPage() {
 				self={self}
 				onboarding={onboarding}
 				onboardingLoading={onboardingLoading}
-				shippingRows={shippingRows}
 				productCount={productCount}
 			/>
 

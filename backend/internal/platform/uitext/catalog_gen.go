@@ -1756,6 +1756,8 @@ func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
 			return "Go to payout account setup", true
 		case "CONTACT_SUPPORT":
 			return "Contact support", true
+		case "EDIT_SHIPPING_FEE":
+			return "Set shipping fee", true
 		}
 	}
 	switch v {
@@ -1767,6 +1769,8 @@ func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
 		return "前往設定收款帳戶", true
 	case "CONTACT_SUPPORT":
 		return "聯絡客服", true
+	case "EDIT_SHIPPING_FEE":
+		return "設定運費", true
 	}
 	return "", false
 }
@@ -1782,6 +1786,8 @@ func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
 			return "Platform review of your business details and tax ID.", true
 		case "PAYMENT_ACCOUNT":
 			return "Set up your identity and bank details with the payment provider.", true
+		case "SHIPPING_FEE":
+			return "Set a flat shipping fee and an optional free shipping threshold.", true
 		}
 	}
 	switch v {
@@ -1791,6 +1797,8 @@ func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
 		return "商家資料與統編的平台審核。", true
 	case "PAYMENT_ACCOUNT":
 		return "向金流商設定身分與銀行資料。", true
+	case "SHIPPING_FEE":
+		return "設定固定運費與免運門檻。", true
 	}
 	return "", false
 }
@@ -1806,6 +1814,8 @@ func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
 			return "Once the platform review is approved, your store can go public and you can set up a payout account.", true
 		case "PAYMENT_ACCOUNT":
 			return "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.", true
+		case "SHIPPING_FEE":
+			return "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.", true
 		}
 	}
 	switch v {
@@ -1815,6 +1825,8 @@ func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
 		return "平台審核通過後，店面才能公開，並開放設定收款帳戶。", true
 	case "PAYMENT_ACCOUNT":
 		return "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。", true
+	case "SHIPPING_FEE":
+		return "設定固定運費與免運門檻，讓買家結帳前知道運費。", true
 	}
 	return "", false
 }
@@ -1830,6 +1842,8 @@ func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
 			return "Complete the platform review", true
 		case "PAYMENT_ACCOUNT":
 			return "Set up your payout account", true
+		case "SHIPPING_FEE":
+			return "Set up shipping fees", true
 		}
 	}
 	switch v {
@@ -1839,6 +1853,8 @@ func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
 		return "完成平台審核", true
 	case "PAYMENT_ACCOUNT":
 		return "設定收款帳戶", true
+	case "SHIPPING_FEE":
+		return "設定運費", true
 	}
 	return "", false
 }

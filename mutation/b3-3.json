@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "website-handling-days",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingClient.tsx",
+      "old": "handlingDays: Number(handlingDays),",
+      "new": "handlingDays: 3,",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts sends handling_days and shows the server field violation text",
+      "why": "把送出的處理天數固定成 3，表單測試應阻止遺失使用者選值。"
+    },
+    {
+      "id": "website-server-field-text",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingClient.tsx",
+      "old": "fieldMessage(\n\t\t\t\t\t\t\t\tfieldErrors,\n\t\t\t\t\t\t\t\t\"settings.flat_fee\",\n\t\t\t\t\t\t\t\t\"flat_fee\",\n\t\t\t\t\t\t\t)",
+      "new": "\"固定運費欄位有誤\"",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts sends handling_days and shows the server field violation text",
+      "why": "用固定句子取代伺服器欄位錯誤，表單測試應要求顯示伺服器文字。"
+    },
+    {
+      "id": "website-onboarding-target",
+      "stack": "website",
+      "file": "website/features/seller-center/dashboard/onboardingTasks.ts",
+      "old": "case OnboardingAction.EDIT_SHIPPING_FEE:\n\t\t\treturn { kind: \"link\", href: \"/seller-center/me/shipping\", label };",
+      "new": "case OnboardingAction.EDIT_SHIPPING_FEE:\n\t\t\treturn undefined;",
+      "test": "features/seller-center/dashboard/onboardingTasks.unit.test.ts maps EDIT_SHIPPING_FEE to the shipping fee settings screen",
+      "why": "移除 EDIT_SHIPPING_FEE 的目的地，mapping 測試應要求導向運費設定。"
+    },
+    {
+      "id": "website-shipping-fee-not-configured-reason",
+      "stack": "website",
+      "file": "website/lib/seller/shipping-fee.ts",
+      "old": "decision.action === \"reason\" &&\n\t\t\tdecision.reason === ErrorReason.SHIPPING_FEE_NOT_CONFIGURED",
+      "new": "connectError.code === Code.NotFound",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts shows the normal load error for not_found with another reason",
+      "why": "移除 SHIPPING_FEE_NOT_CONFIGURED 的 reason 比對，plain not_found 的載入錯誤測試應變紅。"
+    },
+    {
+      "id": "website-shipping-fee-conflict-latest",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingClient.tsx",
+      "old": "setLatestComparison(comparison);",
+      "new": "setLatestComparison(comparison);\n\t\t\t\t\tsetFlatFee(latest?.flatFee?.toString() ?? \"\");",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts keeps typed values and compares latest values after a version conflict",
+      "why": "把重讀的伺服器運費寫回使用者欄位，版本衝突測試應要求保留輸入值。"
+    }
+  ]
+}

@@ -689,6 +689,33 @@ func OnboardingProfileMissing(l uitext.Locale, a OnboardingProfileMissingArgs) u
 	return uitext.Message{Text: "還缺少：" + a.Items + "。", Locale: uitext.ZhTW}
 }
 
+// OnboardingShippingFeeActionRequired 是模組句子 onboarding.shipping_fee.action_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func OnboardingShippingFeeActionRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Set your shipping fee before publishing products.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "設定運費後才能上架商品。", Locale: uitext.ZhTW}
+}
+
+// OnboardingShippingFeeCompleted 是模組句子 onboarding.shipping_fee.completed；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func OnboardingShippingFeeCompleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your shipping fee is set.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定已完成。", Locale: uitext.ZhTW}
+}
+
+// OnboardingShippingFeeUnknown 是模組句子 onboarding.shipping_fee.unknown；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func OnboardingShippingFeeUnknown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee settings are temporarily unavailable.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "暫時無法讀取運費設定。", Locale: uitext.ZhTW}
+}
+
 // OnboardingTitlePaymentAccount 是模組句子 onboarding.title.payment_account；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func OnboardingTitlePaymentAccount(l uitext.Locale) uitext.Message {
 	switch l {
@@ -714,6 +741,15 @@ func OnboardingTitleProfile(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Store profile", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "商店資料", Locale: uitext.ZhTW}
+}
+
+// OnboardingTitleShippingFee 是模組句子 onboarding.title.shipping_fee；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func OnboardingTitleShippingFee(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定", Locale: uitext.ZhTW}
 }
 
 // OpeningUnavailableAccountDeleting 是模組句子 opening.unavailable.account_deleting；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
@@ -945,6 +981,96 @@ func SeverityRequired() uitext.Message {
 // SeverityUnchanged 是後台員工受眾的模組句子 severity.unchanged（只有 zh-TW）。
 func SeverityUnchanged() uitext.Message {
 	return uitext.Message{Text: "嚴重度和目前相同。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeAlreadyExists 是模組句子 shipping_fee.already_exists；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeAlreadyExists(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store already has shipping fee settings. Include the version you read to update them.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家已經有運費設定；要修改請帶上讀取時的版本。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeFlatFeeNegative 是模組句子 shipping_fee.flat_fee_negative；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeFlatFeeNegative(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The flat shipping fee cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "固定運費不能是負數。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeHandlingDaysRange 是模組句子 shipping_fee.handling_days_range；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeHandlingDaysRange(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Handling time must be between 1 and 7 days.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "處理天數必須是 1 到 7 天。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeNotConfigured 是模組句子 shipping_fee.not_configured；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store has not set up shipping fees yet.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這家店還沒有設定運費。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeSettingsNotFound 是模組句子 shipping_fee.settings_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeSettingsNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee settings could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到店家的運費設定。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeSubtotalNegative 是模組句子 shipping_fee.subtotal_negative；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeSubtotalNegative(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The item subtotal cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品小計不能是負數。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeThresholdNotPositive 是模組句子 shipping_fee.threshold_not_positive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The free shipping threshold must be greater than 0; leave it empty for no free shipping.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "免運門檻必須大於 0；不設免運門檻時請留空。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeThresholdRequiresPositiveFlatFee 是模組句子 shipping_fee.threshold_requires_positive_flat_fee；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeThresholdRequiresPositiveFlatFee(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A free shipping threshold requires a flat shipping fee greater than 0.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "設定免運門檻時，固定運費必須大於 0。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeVersionConflict 是模組句子 shipping_fee.version_conflict；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeVersionConflict(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The shipping fee settings have changed.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定已被修改。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeVersionInvalid 是模組句子 shipping_fee.version_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeVersionInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The settings version cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定版本不能是負數。", Locale: uitext.ZhTW}
 }
 
 // SourceReportNegated 是後台員工受眾的模組句子 source_report.negated（只有 zh-TW）。
