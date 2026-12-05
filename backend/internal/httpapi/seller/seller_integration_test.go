@@ -549,12 +549,38 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	}
 }
 
-func TestGetMyShippingFeeNotFoundWhenUnconfigured(t *testing.T) {
+func TestGetMyShippingFeeNotConfiguredReasonAndEnglishLocale(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.apply(t)
-	_, err := f.app.GetMyShippingFee(ctx, connect.NewRequest(&pb.GetMyShippingFeeRequest{}))
+	req := connect.NewRequest(&pb.GetMyShippingFeeRequest{})
+	req.Header().Set("Accept-Language", "en")
+	_, err := f.app.GetMyShippingFee(ctx, req)
+	wantCode(t, err, connect.CodeNotFound, "SHIPPING_FEE_NOT_CONFIGURED")
+	var localized *errdetails.LocalizedMessage
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("error=%v", err)
+	}
+	for _, detail := range ce.Details() {
+		value, detailErr := detail.Value()
+		if detailErr != nil {
+			t.Fatal(detailErr)
+		}
+		if message, ok := value.(*errdetails.LocalizedMessage); ok {
+			localized = message
+		}
+	}
+	if localized == nil || localized.GetLocale() != "en" || localized.GetMessage() != "Shipping fee settings could not be found." {
+		t.Fatalf("localized message=%v", localized)
+	}
+	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	closedReq := connect.NewRequest(&pb.GetMyShippingFeeRequest{})
+	closedReq.Header().Set("Accept-Language", "en")
+	_, err = f.app.GetMyShippingFee(ctx, closedReq)
 	wantCode(t, err, connect.CodeNotFound, "")
 }
 

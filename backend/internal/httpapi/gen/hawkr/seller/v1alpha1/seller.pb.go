@@ -8962,9 +8962,9 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"updateTimeB\v\n" +
 	"\t_flat_feeB\x1a\n" +
 	"\x18_free_shipping_threshold\"\x19\n" +
-	"\x17GetMyShippingFeeRequest\"b\n" +
-	"\x18GetMyShippingFeeResponse\x12F\n" +
-	"\bsettings\x18\x01 \x01(\v2*.hawkr.seller.v1alpha1.ShippingFeeSettingsR\bsettings\"g\n" +
+	"\x17GetMyShippingFeeRequest\"g\n" +
+	"\x18GetMyShippingFeeResponse\x12K\n" +
+	"\bsettings\x18\x01 \x01(\v2*.hawkr.seller.v1alpha1.ShippingFeeSettingsB\x03\xe0A\x02R\bsettings\"g\n" +
 	"\x18SaveMyShippingFeeRequest\x12K\n" +
 	"\bsettings\x18\x01 \x01(\v2*.hawkr.seller.v1alpha1.ShippingFeeSettingsB\x03\xe0A\x02R\bsettings\"c\n" +
 	"\x19SaveMyShippingFeeResponse\x12F\n" +

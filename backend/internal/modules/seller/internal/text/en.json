@@ -189,6 +189,9 @@
     "shipping_fee.settings_not_found": {
       "message": "Shipping fee settings could not be found."
     },
+    "shipping_fee.subtotal_negative": {
+      "message": "The item subtotal cannot be negative."
+    },
     "shipping_fee.threshold_not_positive": {
       "message": "The free shipping threshold must be greater than 0; leave it empty for no free shipping."
     },
@@ -197,6 +200,9 @@
     },
     "shipping_fee.version_conflict": {
       "message": "The shipping fee settings have changed."
+    },
+    "shipping_fee.version_invalid": {
+      "message": "The settings version cannot be negative."
     }
   }
 }

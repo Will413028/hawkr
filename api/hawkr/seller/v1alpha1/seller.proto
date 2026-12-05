@@ -636,7 +636,7 @@ message ShippingFeeSettings {
 message GetMyShippingFeeRequest {}
 
 message GetMyShippingFeeResponse {
-  ShippingFeeSettings settings = 1;
+  ShippingFeeSettings settings = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
 message SaveMyShippingFeeRequest {

@@ -14,8 +14,8 @@ type ShippingFeeSettings = model.ShippingFeeSettings
 type SaveShippingFeeInput = model.SaveShippingFeeInput
 type ShippingFeeQuote = model.ShippingFeeQuote
 
-func QuoteShippingFee(rule ShippingFeeRule, subtotal int64) (ShippingFeeQuote, error) {
-	return model.QuoteShippingFee(rule, subtotal)
+func QuoteShippingFee(locale uitext.Locale, rule ShippingFeeRule, subtotal int64) (ShippingFeeQuote, error) {
+	return model.QuoteShippingFee(locale, rule, subtotal)
 }
 
 func (m *Module) ShippingFee(ctx context.Context, storeID int64) (*ShippingFeeSettings, error) {
@@ -24,7 +24,7 @@ func (m *Module) ShippingFee(ctx context.Context, storeID int64) (*ShippingFeeSe
 		return nil, err
 	}
 	if settings == nil {
-		return nil, apperr.NotFound(sellertext.ShippingFeeSettingsNotFound(uitext.LocaleFrom(ctx)).Text)
+		return nil, apperr.NotFound("%s", sellertext.ShippingFeeSettingsNotFound(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
 	return settings, nil
 }

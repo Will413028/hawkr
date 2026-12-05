@@ -1,9 +1,11 @@
 package model
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func i64(v int64) *int64 { return &v }
@@ -22,11 +24,10 @@ func TestQuoteShippingFeeBoundaries(t *testing.T) {
 		{"小計 0", ShippingFeeRule{FlatFee: 60, FreeShippingThreshold: i64(500), HandlingDays: 3}, 0, 60, i64(500)},
 		{"沒有門檻是固定運費且沒有差額", ShippingFeeRule{FlatFee: 60, HandlingDays: 3}, 1_000_000, 60, nil},
 		{"沒有門檻不是門檻 0", ShippingFeeRule{FlatFee: 60, HandlingDays: 3}, 0, 60, nil},
-		{"固定運費 0 沒有門檻", ShippingFeeRule{FlatFee: 0, HandlingDays: 3}, 100, 0, nil},
-		{"固定運費 0 沒有門檻", ShippingFeeRule{FlatFee: 0, HandlingDays: 3}, 100, 0, nil},
+		{"最小門檻剛好達標", ShippingFeeRule{FlatFee: 60, FreeShippingThreshold: i64(1), HandlingDays: 3}, 1, 0, i64(0)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := QuoteShippingFee(c.rule, c.subtotal)
+			got, err := QuoteShippingFee(uitext.ZhTW, c.rule, c.subtotal)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -41,7 +42,12 @@ func TestQuoteShippingFeeBoundaries(t *testing.T) {
 }
 
 func TestQuoteShippingFeeRejectsANegativeSubtotal(t *testing.T) {
-	if _, err := QuoteShippingFee(ShippingFeeRule{FlatFee: 60, HandlingDays: 3}, -1); apperr.KindOf(err) != apperr.KindInvalidInput {
+	_, err := QuoteShippingFee(uitext.EN, ShippingFeeRule{FlatFee: 60, HandlingDays: 3}, -1)
+	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
+	}
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Locale() != uitext.EN || ae.Message != "The item subtotal cannot be negative." {
+		t.Fatalf("err=%+v locale=%v", ae, ae.Locale())
 	}
 }

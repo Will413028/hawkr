@@ -41,22 +41,29 @@ func toSettings(r store.SellerShippingFeeSetting) model.ShippingFeeSettings {
 func Validate(ctx context.Context, rule model.ShippingFeeRule) error {
 	l := uitext.LocaleFrom(ctx)
 	var violations []apperr.FieldViolation
+	var summary uitext.Message
+	addViolation := func(field string, message uitext.Message) {
+		violations = append(violations, apperr.FieldViolation{Field: field, Message: message.Text})
+		if summary.Text == "" {
+			summary = message
+		}
+	}
 	if rule.FlatFee < 0 {
-		violations = append(violations, apperr.FieldViolation{Field: "FlatFee", Message: sellertext.ShippingFeeFlatFeeNegative(l).Text})
+		addViolation("FlatFee", sellertext.ShippingFeeFlatFeeNegative(l))
 	}
 	if t := rule.FreeShippingThreshold; t != nil && *t <= 0 {
-		violations = append(violations, apperr.FieldViolation{Field: "FreeShippingThreshold", Message: sellertext.ShippingFeeThresholdNotPositive(l).Text})
+		addViolation("FreeShippingThreshold", sellertext.ShippingFeeThresholdNotPositive(l))
 	}
-	if rule.FreeShippingThreshold != nil && rule.FlatFee == 0 {
-		violations = append(violations, apperr.FieldViolation{Field: "FreeShippingThreshold", Message: sellertext.ShippingFeeThresholdRequiresPositiveFlatFee(l).Text})
+	if rule.FreeShippingThreshold != nil && *rule.FreeShippingThreshold > 0 && rule.FlatFee == 0 {
+		addViolation("FreeShippingThreshold", sellertext.ShippingFeeThresholdRequiresPositiveFlatFee(l))
 	}
 	if rule.HandlingDays < model.MinHandlingDays || rule.HandlingDays > model.MaxHandlingDays {
-		violations = append(violations, apperr.FieldViolation{Field: "HandlingDays", Message: sellertext.ShippingFeeHandlingDaysRange(l).Text})
+		addViolation("HandlingDays", sellertext.ShippingFeeHandlingDaysRange(l))
 	}
 	if len(violations) == 0 {
 		return nil
 	}
-	return apperr.InvalidInputFields(violations, "%s", violations[0].Message)
+	return apperr.InvalidInputFields(violations, "%s", summary)
 }
 
 func (s *Service) Get(ctx context.Context, storeID int64) (*model.ShippingFeeSettings, error) {
@@ -87,9 +94,9 @@ func (s *Service) Quote(ctx context.Context, storeID, subtotal int64) (model.Shi
 		return model.ShippingFeeQuote{}, err
 	}
 	if settings == nil {
-		return model.ShippingFeeQuote{}, apperr.FailedPrecondition("%s", sellertext.ShippingFeeNotConfigured(uitext.LocaleFrom(ctx)).Text)
+		return model.ShippingFeeQuote{}, apperr.FailedPrecondition("%s", sellertext.ShippingFeeNotConfigured(uitext.LocaleFrom(ctx)))
 	}
-	return model.QuoteShippingFee(settings.Rule, subtotal)
+	return model.QuoteShippingFee(uitext.LocaleFrom(ctx), settings.Rule, subtotal)
 }
 
 func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (model.ShippingFeeSettings, error) {
@@ -97,7 +104,7 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 		return model.ShippingFeeSettings{}, err
 	}
 	if in.ExpectedVersion < 0 {
-		return model.ShippingFeeSettings{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "expected version must not be negative")
+		return model.ShippingFeeSettings{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "%s", sellertext.ShippingFeeVersionInvalid(uitext.LocaleFrom(ctx)))
 	}
 	if err := Validate(ctx, in.Rule); err != nil {
 		return model.ShippingFeeSettings{}, err
@@ -172,11 +179,11 @@ func sameRule(a, b model.ShippingFeeRule) bool {
 }
 
 func errVersionConflict(ctx context.Context) error {
-	return apperr.VersionConflict(sellertext.ShippingFeeVersionConflict(uitext.LocaleFrom(ctx)).Text)
+	return apperr.VersionConflict("%s", sellertext.ShippingFeeVersionConflict(uitext.LocaleFrom(ctx)))
 }
 
 func errAlreadyExists(ctx context.Context) error {
-	return apperr.AlreadyExists(sellertext.ShippingFeeAlreadyExists(uitext.LocaleFrom(ctx)).Text).WithReason(apperr.ReasonVersionConflict)
+	return apperr.AlreadyExists("%s", sellertext.ShippingFeeAlreadyExists(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonVersionConflict)
 }
 
 func mapInsertError(ctx context.Context, err error) error {

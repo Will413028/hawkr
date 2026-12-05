@@ -267,6 +267,10 @@
       "message": "找不到店家的運費設定。",
       "description": "讀取呼叫者店家的運費設定時尚未設定。"
     },
+    "shipping_fee.subtotal_negative": {
+      "message": "商品小計不能是負數。",
+      "description": "運費報價：商品小計小於 0。"
+    },
     "shipping_fee.threshold_not_positive": {
       "message": "免運門檻必須大於 0；不設免運門檻時請留空。",
       "description": "運費設定：免運門檻有值但不大於 0（沒有門檻是不填，不是 0）。"
@@ -278,6 +282,10 @@
     "shipping_fee.version_conflict": {
       "message": "運費設定已被修改。",
       "description": "運費設定的版本與目前版本不符。"
+    },
+    "shipping_fee.version_invalid": {
+      "message": "運費設定版本不能是負數。",
+      "description": "運費設定：預期版本小於 0。"
     }
   },
   "staff": {
