@@ -1,5 +1,7 @@
 # coupon 模組的沿用盤點
 
+文中的 BD 編號是 B7 計畫附件的既有缺陷清單，取回：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon/defects.md`；D 編號見 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`。
+
 <!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
 
 ## 沿用盤點

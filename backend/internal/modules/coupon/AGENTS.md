@@ -4,7 +4,7 @@
 
 ## 職責
 
-優惠券：活動（折抵規則、總量、資格）與買家持有的券（領券、指定發放、系統補償、鎖定、核銷、釋放、作廢、提前結束活動）。給 httpapi（買家、賣家、admin）與 ordering（結帳與訂單狀態轉換，B8）用。B7 期間 Java order、aftersales 經 `internal/legacy/couponserver`（B7-4）呼叫。行為規格的唯一來源是 `backend/docs/plans/2026-11-23-b7-coupon.md` 的決定（D1–D8）與缺陷處置（BD1–BD34）。
+優惠券：活動（折抵規則、總量、資格）與買家持有的券（領券、指定發放、系統補償、鎖定、核銷、釋放、作廢、提前結束活動）。給 httpapi（買家、賣家、admin）與 ordering（結帳與訂單狀態轉換，B8）用。B7 期間 Java order、aftersales 經 `internal/legacy/couponserver`（B7-4）呼叫。行為規格的唯一來源是 ADR `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`；BD 編號取回見 `CARRYOVER.md` 檔頭。
 
 ## 擁有的資料
 
