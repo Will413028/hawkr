@@ -18,10 +18,6 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		_, err = d.SellerList(ctx, ch.Anonymous, "", Page{})
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
-		if d.AdminRPC() {
-			err = d.AdminPublish(ctx, ch.Anonymous, d.Unknown())
-			ch.WantKind(t, err, ch.ErrUnauthenticated)
-		}
 	}},
 	{Name: "my coupons list decodes used records", Run: func(ctx context.Context, t ch.T, d Driver) {
 		for _, status := range []string{"", "USED"} {
@@ -44,9 +40,6 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.WantKind(t, err, want)
 	}},
 	{Name: "non admins cannot use admin routes", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipWithoutAdminRPC(t, d) {
-			return
-		}
 		_, err := d.AdminCreate(ctx, ch.Buyer, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		ch.WantKind(t, err, ch.ErrPermission)
 		err = d.AdminSetQuota(ctx, ch.Seller, d.StoreOf(ch.Seller), 10)
@@ -362,11 +355,8 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "admin issue to designated buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipWithoutAdminRPC(t, d) {
-			return
-		}
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
-		res := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)))
+		res := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
 		if res.Issued != 1 || res.Distributed != 0 {
 			t.Errorf("issued/distributed = %d/%d，預期 1/0", res.Issued, res.Distributed)
 		}
@@ -378,46 +368,20 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("沒被指定的買家看得到模板")
 		}
 	}},
-	{Name: "admin issue with immediate distribution claims for the buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipWithoutAdminRPC(t, d) {
-			return
-		}
-		if skipOnMonolith(t, "D6：不保留代領（Distribute）；指定發放本身就建立買家的券") {
-			return
-		}
-		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
-		res := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)}, true)))
-		if res.Issued != 1 || res.Distributed != 1 {
-			t.Errorf("issued/distributed = %d/%d，預期 1/1", res.Issued, res.Distributed)
-		}
-		got := mustFindIn(t, myCoupons(ctx, t, d, ch.Buyer2), tpl.ID)
-		if !got.Claimed || got.IssuedCount != 1 {
-			t.Errorf("claimed/issuedCount = %v/%d，預期 true/1", got.Claimed, got.IssuedCount)
-		}
-	}},
 	{Name: "admin issue counts only newly designated buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipWithoutAdminRPC(t, d) {
-			return
-		}
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
-		first := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)))
-		again := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)))
+		first := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
+		again := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
 		if first.Issued != 1 || again.Issued != 0 {
 			t.Errorf("第一次 %d、重複 %d，預期 1、0", first.Issued, again.Issued)
 		}
 	}},
 	{Name: "admin issue needs an active template", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipWithoutAdminRPC(t, d) {
-			return
-		}
 		draft := ch.Must(t, ch.Ret(d.AdminCreate(ctx, ch.Admin, cashInput("coupon-"+ch.Nonce(), TargetDesignated))))
-		_, err := d.AdminIssue(ctx, ch.Admin, draft.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)
+		_, err := d.AdminIssue(ctx, ch.Admin, draft.ID, []string{d.BuyerAccount(ch.Buyer2)})
 		ch.WantKind(t, err, ErrNotActive)
 	}},
 	{Name: "admin void rejects unknown vouchers and a missing reason", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipWithoutAdminRPC(t, d) {
-			return
-		}
 		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), "test"), ch.ErrNotFound)
 		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), ""), ch.ErrInvalid)
 	}},
@@ -576,27 +540,6 @@ func mustFind(ctx context.Context, t ch.T, d Driver, id string) Template {
 func mustDetail(ctx context.Context, t ch.T, d Driver, c ch.Caller, id string) SellerDetail {
 	t.Helper()
 	return ch.Must(t, ch.Ret(d.SellerDetail(ctx, c, id)))
-}
-
-func skipOnMonolith(t ch.T, why string) bool {
-	s, ok := t.(interface{ Skipf(string, ...any) })
-	if !ok {
-		panic("skipOnMonolith：這個 T 不能跳過，情境不能在單體的一端靜默通過")
-	}
-	s.Skipf("單體不保留這個能力：%s", why)
-	return true
-}
-
-func skipWithoutAdminRPC(t ch.T, d Driver) bool {
-	if d.AdminRPC() {
-		return false
-	}
-	s, ok := t.(interface{ Skipf(string, ...any) })
-	if !ok {
-		panic("skipWithoutAdminRPC：這個 T 不能跳過，情境不能靜默通過")
-	}
-	s.Skipf("這個 driver 沒有 admin 對外 API：這個情境驗的是 admin RPC 本身")
-	return true
 }
 
 func claimIfWallet(ctx context.Context, t ch.T, d Driver, c ch.Caller, ids ...string) {

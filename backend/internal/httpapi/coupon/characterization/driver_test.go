@@ -172,8 +172,6 @@ type IssueResult struct {
 
 // Driver 是情境操作 coupon 的方式；錯誤對應到 characterize 的分類與上面的 coupon 錯誤。
 type Driver interface {
-	// AdminRPC 回報這個 driver 是不是經 admin 的對外 API 操作（REST 與 Connect 都是）；不是的話，專門驗 admin RPC 行為的情境略過。
-	AdminRPC() bool
 
 	// StoreOf 是呼叫者（賣家）的店家 ID；BuyerAccount 與 BuyerID 是呼叫者（買家）的帳號 ID 與買家 ID。REST 是種子帳號的固定值，
 	// Connect 是情境各自建立的帳號。
@@ -196,7 +194,7 @@ type Driver interface {
 	AdminCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error)
 	AdminPublish(ctx context.Context, c ch.Caller, templateID string) error
 	AdminDisable(ctx context.Context, c ch.Caller, templateID string) error
-	AdminIssue(ctx context.Context, c ch.Caller, templateID string, buyerAccounts []string, immediate bool) (IssueResult, error)
+	AdminIssue(ctx context.Context, c ch.Caller, templateID string, buyerAccounts []string) (IssueResult, error)
 	AdminVoid(ctx context.Context, c ch.Caller, voucherID, reason string) error
 	AdminSetQuota(ctx context.Context, c ch.Caller, storeID string, max int) error
 }

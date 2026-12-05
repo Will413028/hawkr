@@ -1,6 +1,7 @@
 import 'package:hawkr_seller/l10n/l10n.dart';
 import 'package:hawkr_api/errors.dart' show errorText;
 import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:hawkr_seller/shared/widgets/hk_button_label.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
@@ -12,7 +13,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/codemeta/code_meta.dart';
 import '../../../core/l10n/ui_locale.dart';
 import '../../../shared/utils/floating_toast.dart';
 import '../../../shared/widgets/app_dropdown.dart';
@@ -71,7 +71,7 @@ class AddCouponScreen extends HookConsumerWidget {
     final thresholdCtrl = useTextEditingController();
     final maxDiscountCtrl = useTextEditingController();
 
-    final discountType = useState(CouponType.percent);
+    final discountType = useState(pb.DiscountType.DISCOUNT_TYPE_PERCENT);
     final selectedDays = useState<int?>(30);
     final useCustomDate = useState(false);
     final selectedDate = useState(clock().add(const Duration(days: 30)));
@@ -386,8 +386,8 @@ class _AddCouponFormCard extends StatelessWidget {
   final TextEditingController maxDiscountCtrl;
   final String? maxDiscountErrorText;
   final String? discountErrorText;
-  final CouponType discountType;
-  final ValueChanged<CouponType> onDiscountTypeChanged;
+  final pb.DiscountType discountType;
+  final ValueChanged<pb.DiscountType> onDiscountTypeChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -430,24 +430,38 @@ class _AddCouponFormCard extends StatelessWidget {
           Row(
             children: [
               _RuleBtn(
-                label: '固定金額',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_CASH.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 icon: '\$',
-                isSelected: discountType == CouponType.cash,
-                onTap: () => onDiscountTypeChanged(CouponType.cash),
+                isSelected: discountType == pb.DiscountType.DISCOUNT_TYPE_CASH,
+                onTap: () =>
+                    onDiscountTypeChanged(pb.DiscountType.DISCOUNT_TYPE_CASH),
               ),
               SizedBox(width: 12.w),
               _RuleBtn(
-                label: '百分比折扣',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_PERCENT.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 icon: '%',
-                isSelected: discountType == CouponType.percent,
-                onTap: () => onDiscountTypeChanged(CouponType.percent),
+                isSelected:
+                    discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                onTap: () => onDiscountTypeChanged(
+                  pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                ),
               ),
             ],
           ),
           SizedBox(height: 20.h),
 
           Text(
-            discountType == CouponType.percent ? '折扣百分比' : '折扣金額',
+            discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
+                ? '折扣百分比'
+                : '折扣金額',
             style: TextStyle(
               fontSize: 18.sp,
               fontWeight: FontWeight.w700,
@@ -461,14 +475,16 @@ class _AddCouponFormCard extends StatelessWidget {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: TextStyle(color: textColor, fontSize: 14.sp),
             decoration: _inputDecor(
-              discountType == CouponType.percent
+              discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
                   ? context.l10n.couponPercentDiscountExample
                   : 'NT\$',
-              suffix: discountType == CouponType.percent ? '%' : null,
+              suffix: discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
+                  ? '%'
+                  : null,
               errorText: discountErrorText,
             ),
           ),
-          if (discountType == CouponType.percent) ...[
+          if (discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT) ...[
             SizedBox(height: 20.h),
             CouponMaxDiscountField(
               controller: maxDiscountCtrl,

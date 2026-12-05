@@ -40,7 +40,7 @@ account.deleted,hawkr.account,account-service,buyer-service,buyer.account.delete
 account.deleted,hawkr.account,account-service,im-service,im.account.deleted,cleanup account chat data,yes,STATE,call: im 不訂閱 account.deleted；帳號刪除經 buyer 關閉發 BuyerDeleted，im 訂閱它並排 im.erase_party
 account.deleted,hawkr.account,account-service,notification-service,notification.account.deleted,purge account inbox/devices,yes,STATE,in-tx-event: notification 訂閱 identity.AccountDeleted 排個資清除 job（A8-1c）；舊 wire 與 hawkr.account 已刪（A8-7a）
 account.deleted,hawkr.account,account-service,seller-service,seller.account.deleted,release seller logo/cover media refs,yes,STATE,call: accountdeletion 在刪帳申請流程呼叫 seller 模組（accountdeletion.Deps.Seller）；seller 模組已在單體內，取消這個訂閱；logo、封面不隨帳號刪除事件釋放，店家關閉保留，個資清理（退場）的同一個 transaction 內 MarkDeleted（seller CARRYOVER；TestCloseKeepsTheImagesUntilThePurgeReleasesThem）
-buyer.deleted,hawkr.buyer,buyer-service,coupon-service,coupon.buyer.deleted,cleanup buyer coupons,yes,STATE,
+buyer.deleted,hawkr.buyer,buyer-service,coupon-service,coupon.buyer.deleted,cleanup buyer coupons,yes,STATE,in-tx-event: coupon subscribes to buyer.BuyerDeleted and removes buyer-owned coupon data in the same transaction (B7-4b/D8)
 buyer.deleted,hawkr.buyer,buyer-service,crm-service,crm.buyer.deleted,cleanup CRM buyer data,yes,STATE,in-tx-event: crm 訂閱 buyer.BuyerDeleted，同 transaction 排 crm.erase_party job
 buyer.deleted,hawkr.buyer,buyer-service,im-service,im.buyer.deleted,cleanup buyer chat data,yes,STATE,in-tx-event: im 訂閱 buyer.BuyerDeleted 與 StoreRetired，同 transaction 排 im.erase_party job
 buyer.deleted,hawkr.buyer,buyer-service,notification-service,notification.buyer.deleted,purge buyer inbox/devices,yes,STATE,in-tx-event: notification 訂閱 buyer.BuyerDeleted 排個資清除 job（A8-1c）
@@ -77,7 +77,7 @@ invoice.reissued,hawkr.invoice,invoice-service,notification-service,notification
 invoice.resolved_externally,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
 invoice.seller_tax_profile.status_changed,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
 invoice.voided,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-coupon.expiring,hawkr.marketing,coupon-service,notification-service,notification.marketing,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
+coupon.expiring,hawkr.marketing,coupon-service,notification-service,notification.marketing,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: replaced by in-process coupon.VoucherExpiring published with the coupon transaction and consumed by notification (D7; B7-4c/A8-3)
 import.asset.download.internal,hawkr.media,media-service,media-service,media.import.asset.download.internal,internal asset download worker,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
 import.asset.downloaded,hawkr.media,media-service,product-import-service,product.import.media.callback,media download result callback,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
 merchant.verification.approved,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.KYCApproved，型別 kyc_approved（A8-3c）；舊事件沒有發送端（A8 缺陷 #23）
@@ -129,12 +129,12 @@ seller.deleted,hawkr.seller,seller-service,social-service,social.seller.deleted,
 seller.membership_changed,hawkr.seller,seller-service,ai-service,ai_service.seller.membership_changed,update ranking facts,yes,PROJECTION,removed: ai-service 的排名事實投影已刪（migration 20261028100000_drop_seller_ranking_facts）
 seller.onboarded,hawkr.seller,seller-service,gateway,gateway.sse.<pod> (dynamic),invalidate store resolver cache,yes,PROJECTION,
 seller.profile.changed,hawkr.seller,seller-service,cart-service,cart.seller.profile.changed,evict seller:meta cache,yes,PROJECTION,
-seller.suspended,hawkr.seller,seller-service,coupon-service,coupon.seller.suspended,disable seller coupon templates,yes,STATE,
+seller.suspended,hawkr.seller,seller-service,coupon-service,coupon.seller.suspended,disable seller coupon templates,yes,STATE,removed: coupon does not subscribe to StoreSuspended; qualification checks current seller suspension state through the seller port (D8)
 seller.suspended,hawkr.seller,seller-service,im-service,im.seller.suspended,force-disconnect seller WS,yes,SIDE_EFFECT,removed: im 不訂閱 seller.StoreSuspended；聊天串流只讀不需強制斷線，送出時 write/send.go 以 sender.Store.Suspended() 逐則擋下（modules/im/CARRYOVER.md H16）
 seller.suspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.StoreSuspended，型別 store_suspended（A8-3c）
 seller.suspended,hawkr.seller,seller-service,order-service,order.seller.suspended,cancel seller pending-payment orders,yes,STATE,
 seller.suspended,hawkr.seller,seller-service,product-service,product.seller.suspended,deactivate seller products (reversible),yes,STATE,removed: 同 seller.deleted（B4 D7）
-seller.unsuspended,hawkr.seller,seller-service,coupon-service,coupon.seller.unsuspended,restore seller coupon templates,yes,STATE,
+seller.unsuspended,hawkr.seller,seller-service,coupon-service,coupon.seller.unsuspended,restore seller coupon templates,yes,STATE,removed: coupon does not subscribe to StoreUnsuspended; eligibility resumes from current seller state through the seller port (D8)
 seller.unsuspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.StoreUnsuspended，型別 store_unsuspended（A8-3c）
 seller.unsuspended,hawkr.seller,seller-service,product-service,product.seller.unsuspended,restore seller products,yes,STATE,removed: 同 seller.deleted（B4 D7）
 seller.after_sale.updated,hawkr.seller_workspace,aftersales-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
@@ -190,7 +190,7 @@ payment.membership.buyer.failed,payment.events,payment-service,buyer-service,buy
 payment.membership.buyer.success,payment.events,payment-service,buyer-service,buyer.membership.payment.result,"apply membership charge result (buyer); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
 payment.membership.seller.failed,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
 payment.membership.seller.success,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
-coupon.issued,hawkr.marketing,coupon-service,notification-service,notification.marketing,coupon issued push (template enabled; CouponEventPublisher.publishCouponIssued has no caller),consumer-only,SIDE_EFFECT,
+coupon.issued,hawkr.marketing,coupon-service,notification-service,notification.marketing,coupon issued push (template enabled; CouponEventPublisher.publishCouponIssued has no caller),consumer-only,SIDE_EFFECT,removed: publisher has no caller and event is not retained; notification template removed (BD27/D6)
 order.cancelled,hawkr.order,order-service,recurring-service,,cancel recurring cycle + refund decision,doc-only,STATE,
 order.completed,hawkr.order,order-service,recurring-service,,recurring cycle linkage on completion,doc-only,STATE,
 order.fulfillment.failed,hawkr.order,order-service,aftersales-service,,system-cancel shipment on fulfillment failure,doc-only,STATE,

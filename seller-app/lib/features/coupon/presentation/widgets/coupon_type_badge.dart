@@ -1,10 +1,10 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../core/codemeta/code_meta.dart';
 import '../../../../core/codemeta/code_meta_display.dart';
 
 /// 优惠券类型徽章组件（通用）
@@ -81,11 +81,11 @@ class CouponTypeBadge extends StatelessWidget {
   /// 根据类型获取配置
   _TypeConfig _getTypeConfig(String type) {
     return switch (CodeMetaDisplay.couponTypeMeta(type)) {
-      CouponType.percent => _TypeConfig(
+      pb.DiscountType.DISCOUNT_TYPE_PERCENT => _TypeConfig(
         color: AppColors.textPrimary,
         icon: AppIcons.percent,
       ),
-      CouponType.cash || null => _TypeConfig(
+      _ => _TypeConfig(
         color: AppColors.brandPrimaryStrong,
         icon: AppIcons.attachMoney,
       ),

@@ -1,6 +1,5 @@
 import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_api/taipei_time.dart' show Timestamp;
-import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 
 final _zero = pb.CampaignInput().thresholdAmount;
 
@@ -32,7 +31,7 @@ class CouponFormModel {
   });
 
   final String title;
-  final CouponType discountType;
+  final pb.DiscountType discountType;
   final String discountValue;
   final String thresholdAmount;
   final String maxDiscountAmount;
@@ -42,7 +41,7 @@ class CouponFormModel {
   final bool hasEndDate;
   final List<String> designatedBuyerIds;
 
-  bool get isPercent => discountType == CouponType.percent;
+  bool get isPercent => discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT;
 
   CouponFormError? get discountError {
     final value = discountValue.trim();

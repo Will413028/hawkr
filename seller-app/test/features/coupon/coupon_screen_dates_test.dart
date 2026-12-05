@@ -85,8 +85,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), '編輯優惠');
     await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('百分比折扣'));
-    await tester.tap(find.text('百分比折扣'));
+    await tester.ensureVisible(find.text('百分比'));
+    await tester.tap(find.text('百分比'));
     await tester.pumpAndSettle();
     final discountField = find.byType(TextField).at(1);
     await tester.enterText(discountField, '100');

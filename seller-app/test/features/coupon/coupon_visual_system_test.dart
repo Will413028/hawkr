@@ -1,5 +1,5 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/features/coupon/presentation/widgets/date_picker_card.dart';
-import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/form_card.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/preview_card.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/section_card.dart';
@@ -78,7 +78,7 @@ void main() {
                     nameCtrl: nameCtrl,
                     discountCtrl: discountCtrl,
                     minPurchaseCtrl: thresholdCtrl,
-                    discountRule: CouponType.cash,
+                    discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
                     noExpiry: false,
                     hasExpiry: true,
                     validUntil: DateTime(2026, 12, 31),
@@ -88,7 +88,7 @@ void main() {
                     nameCtrl: nameCtrl,
                     discountCtrl: discountCtrl,
                     minPurchaseCtrl: thresholdCtrl,
-                    discountRule: CouponType.cash,
+                    discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
                     onDiscountRuleChanged: (_) {},
                     maxDiscountAmountCtrl: maxDiscountCtrl,
                   ),
@@ -190,7 +190,7 @@ void main() {
                   nameCtrl: nameCtrl,
                   discountCtrl: discountCtrl,
                   minPurchaseCtrl: thresholdCtrl,
-                  discountRule: CouponType.percent,
+                  discountRule: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
                   noExpiry: false,
                   hasExpiry: true,
                   validUntil: DateTime(2026, 12, 31),
@@ -200,7 +200,7 @@ void main() {
                   nameCtrl: nameCtrl,
                   discountCtrl: discountCtrl,
                   minPurchaseCtrl: thresholdCtrl,
-                  discountRule: CouponType.percent,
+                  discountRule: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
                   onDiscountRuleChanged: (_) {},
                   maxDiscountAmountCtrl: maxDiscountCtrl,
                 ),

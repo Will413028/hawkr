@@ -658,7 +658,7 @@ cmd_help() {
       gateway 以 Connect 代理給它（MONOLITH_HOST 預設 host.docker.internal）
 
     Java 服務（改完需 ./dev.sh rebuild）：
-      product, order, cart, coupon,
+      product, order, cart,
       shipping, aftersales, payuni-webhook
 
     基礎設施：

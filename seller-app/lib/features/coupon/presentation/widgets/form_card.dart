@@ -1,3 +1,5 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/core/theme/hk_tokens.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
@@ -5,7 +7,6 @@ import 'package:hawkr_seller/shared/widgets/hk_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/codemeta/code_meta.dart';
 import 'section_card.dart';
 import 'section_header.dart';
 
@@ -26,15 +27,15 @@ class CouponFormCard extends StatelessWidget {
   final TextEditingController nameCtrl;
   final TextEditingController discountCtrl;
   final TextEditingController minPurchaseCtrl;
-  final CouponType discountRule;
-  final ValueChanged<CouponType> onDiscountRuleChanged;
+  final pb.DiscountType discountRule;
+  final ValueChanged<pb.DiscountType> onDiscountRuleChanged;
   final TextEditingController? maxDiscountAmountCtrl;
   final String? maxDiscountErrorText;
   final String? discountErrorText;
 
   @override
   Widget build(BuildContext context) {
-    final isPercent = discountRule == CouponType.percent;
+    final isPercent = discountRule == pb.DiscountType.DISCOUNT_TYPE_PERCENT;
 
     return CouponSectionCard(
       child: Column(
@@ -61,18 +62,27 @@ class CouponFormCard extends StatelessWidget {
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 340;
               final cash = _DiscountRuleButton(
-                label: '固定金額',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_CASH.uiText(UiLocale.zhTW) ??
+                    commonUnknown(UiLocale.zhTW),
                 description: '直接折抵指定金額',
                 icon: HkIconName.wallet,
                 isSelected: !isPercent,
-                onTap: () => onDiscountRuleChanged(CouponType.cash),
+                onTap: () =>
+                    onDiscountRuleChanged(pb.DiscountType.DISCOUNT_TYPE_CASH),
               );
               final percent = _DiscountRuleButton(
-                label: '百分比折扣',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_PERCENT.uiText(
+                      UiLocale.zhTW,
+                    ) ??
+                    commonUnknown(UiLocale.zhTW),
                 description: '依訂單金額計算',
                 icon: HkIconName.tag,
                 isSelected: isPercent,
-                onTap: () => onDiscountRuleChanged(CouponType.percent),
+                onTap: () => onDiscountRuleChanged(
+                  pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                ),
               );
               if (compact) {
                 return Column(

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
-import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/features/coupon/data/coupon_form_model.dart';
 
 void main() {
@@ -28,7 +27,10 @@ void main() {
     );
     expect(_form(maxDiscountAmount: '1').isValid, isTrue);
     expect(
-      _form(discountType: CouponType.cash, maxDiscountAmount: '').isValid,
+      _form(
+        discountType: pb.DiscountType.DISCOUNT_TYPE_CASH,
+        maxDiscountAmount: '',
+      ).isValid,
       isTrue,
     );
   });
@@ -43,7 +45,7 @@ void main() {
 }
 
 CouponFormModel _form({
-  CouponType discountType = CouponType.percent,
+  pb.DiscountType discountType = pb.DiscountType.DISCOUNT_TYPE_PERCENT,
   String discountValue = '8',
   String maxDiscountAmount = '500',
 }) => CouponFormModel(

@@ -7,7 +7,6 @@ import 'package:hawkr_api/testing.dart';
 import 'package:hawkr_api/transport.dart' show Code, ConnectException;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/features/coupon/data/coupon_form_model.dart';
 import 'package:hawkr_seller/features/coupon/data/coupon_repository.dart';
 
@@ -120,7 +119,7 @@ void main() {
     );
     final input = CouponFormModel(
       title: '門檻活動',
-      discountType: CouponType.cash,
+      discountType: pb.DiscountType.DISCOUNT_TYPE_CASH,
       discountValue: '100',
       thresholdAmount: '1800',
       maxDiscountAmount: '',
@@ -160,7 +159,7 @@ void main() {
     );
     final input = CouponFormModel(
       title: '百分比活動',
-      discountType: CouponType.percent,
+      discountType: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
       discountValue: '15',
       thresholdAmount: '1000',
       maxDiscountAmount: '500',

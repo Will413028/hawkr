@@ -1,3 +1,4 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
@@ -7,7 +8,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/codemeta/code_meta.dart';
 import '../../../core/codemeta/code_meta_display.dart';
 import '../data/coupon_model.dart';
 import '../data/coupon_repository.dart';
@@ -195,15 +195,15 @@ class _InfoPanel extends StatelessWidget {
 
   static String _discountText(Coupon c) {
     switch (CodeMetaDisplay.couponTypeMeta(c.type)) {
-      case CouponType.cash:
+      case pb.DiscountType.DISCOUNT_TYPE_CASH:
         return '折抵 \$${c.discountAmount ?? '0'}';
-      case CouponType.percent:
+      case pb.DiscountType.DISCOUNT_TYPE_PERCENT:
         final pct = c.discountPercent ?? '0';
         final max = c.maxDiscountAmount;
         return (max != null && max.isNotEmpty && max != '0')
             ? '$pct% 折抵（最高折 \$$max）'
             : '$pct% 折抵';
-      case null:
+      default:
         return '—';
     }
   }

@@ -61,8 +61,6 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 	return drv
 }
 
-func (d *connectDriver) AdminRPC() bool { return true }
-
 func (d *connectDriver) StoreOf(c ch.Caller) string      { return d.ids[c].Store }
 func (d *connectDriver) BuyerAccount(c ch.Caller) string { return d.ids[c].Account }
 func (d *connectDriver) BuyerID(c ch.Caller) string      { return d.ids[c].Buyer }
@@ -430,7 +428,7 @@ func (d *connectDriver) AdminDisable(ctx context.Context, c ch.Caller, id string
 }
 
 // AdminIssue 是 GrantVouchers；immediate（舊的代領）不再保留（D6），Distributed 恆為 0。
-func (d *connectDriver) AdminIssue(ctx context.Context, c ch.Caller, id string, accounts []string, _ bool) (IssueResult, error) {
+func (d *connectDriver) AdminIssue(ctx context.Context, c ch.Caller, id string, accounts []string) (IssueResult, error) {
 	res, err := d.admins[c].GrantVouchers(ctx, connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: id, BuyerIds: d.buyerIDs(accounts)}))
 	if err != nil {
 		return IssueResult{}, adminKind(err)

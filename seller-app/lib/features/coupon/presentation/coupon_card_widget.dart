@@ -1,10 +1,10 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../core/codemeta/code_meta.dart';
 import '../../../core/codemeta/code_meta_display.dart';
 import '../data/coupon_model.dart';
 import 'widgets/coupon_type_badge.dart';
@@ -260,20 +260,21 @@ class _CouponCardWidgetState extends State<CouponCardWidget>
 
   static String _description(Coupon coupon) {
     return switch (CodeMetaDisplay.couponTypeMeta(coupon.type)) {
-      CouponType.cash =>
+      pb.DiscountType.DISCOUNT_TYPE_CASH =>
         '消費滿\$${coupon.thresholdAmount ?? '0'}可折抵\$${coupon.discountAmount ?? '0'}',
-      CouponType.percent => '${coupon.discountPercent ?? '0'}%折優惠',
-      null => CodeMetaDisplay.couponType(coupon.type),
+      pb.DiscountType.DISCOUNT_TYPE_PERCENT =>
+        '${coupon.discountPercent ?? '0'}%折優惠',
+      _ => CodeMetaDisplay.couponType(coupon.type),
     };
   }
 
   static _BadgeConfig _badgeConfig(Coupon coupon) {
     return switch (CodeMetaDisplay.couponTypeMeta(coupon.type)) {
-      CouponType.percent => _BadgeConfig(
+      pb.DiscountType.DISCOUNT_TYPE_PERCENT => _BadgeConfig(
         type: CodeMetaDisplay.couponBadgeVariant(coupon.type),
         label: '${coupon.discountPercent ?? '0'}%',
       ),
-      CouponType.cash || null => _BadgeConfig(
+      _ => _BadgeConfig(
         type: CodeMetaDisplay.couponBadgeVariant(coupon.type),
         label: '\$${coupon.discountAmount ?? '0'}',
       ),
