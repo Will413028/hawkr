@@ -55,87 +55,6 @@
       "why": "輪詢不逾時"
     },
     {
-      "id": "l2-md5-header",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "md5: base64.encode(crypto.md5.convert(bytes).bytes),",
-      "new": "md5: '',",
-      "test": "test/upload_test.dart uploadImage PUT 帶 MD5",
-      "why": "BeginUpload 不帶 MD5"
-    },
-    {
-      "id": "l2-put-headers",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "Map<String, String>.of(begin.uploadHeaders),",
-      "new": "<String, String>{},",
-      "test": "test/upload_test.dart uploadImage PUT 帶 MD5",
-      "why": "PUT 不帶回應指定標頭"
-    },
-    {
-      "id": "l2-rejected",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "throw UploadRejected(",
-      "new": "throw UploadFailure('x'); UploadRejected(",
-      "test": "test/upload_test.dart REJECTED 丟 UploadRejected",
-      "why": "REJECTED 不回報原因"
-    },
-    {
-      "id": "l2-poll-retry",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "      await sleep(pollInterval);\n      continue;",
-      "new": "      rethrow;",
-      "test": "test/upload_test.dart 輪詢遇到暫時錯誤",
-      "why": "輪詢暫時錯誤直接失敗"
-    },
-    {
-      "id": "l2-storage-status",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "if (put.status < 200 || put.status >= 300) {",
-      "new": "if (false) {",
-      "test": "test/upload_test.dart 儲存空間 PUT 非 2xx",
-      "why": "儲存空間失敗仍 Complete"
-    },
-    {
-      "id": "l2-409-resume",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "      index = next;\n      attempt = 0;\n      continue;\n    }\n    final transient",
-      "new": "      index++;\n      attempt = 0;\n      continue;\n    }\n    final transient",
-      "test": "test/upload_test.dart 409 依 Hawkr-Next-Index",
-      "why": "409 不依伺服器序號續傳"
-    },
-    {
-      "id": "l2-409-range",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "next > count ||",
-      "new": "next > count + 100 ||",
-      "test": "test/upload_test.dart 409 沒有合法序號",
-      "why": "409 序號超出範圍不拒"
-    },
-    {
-      "id": "l2-4xx-noretry",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "status == null || status == 408 || status == 429 || status >= 500;",
-      "new": "true;",
-      "test": "test/upload_test.dart 4xx 不重送",
-      "why": "4xx 也重送"
-    },
-    {
-      "id": "l2-last-chunk",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "final end = start + size < bytes.length ? start + size : bytes.length;",
-      "new": "final end = start + size;",
-      "test": "test/upload_test.dart 依序送每段",
-      "why": "最後一段不是餘數"
-    },
-    {
       "id": "admin-secure-chunk-path",
       "stack": "admin",
       "file": "admin/src/services/media-upload.ts",
@@ -170,60 +89,6 @@
       "new": "fallback",
       "test": "tests/media-upload.test.ts uploadFailureText：拒收顯示原因句，其餘用固定句",
       "why": "拒收原因句不顯示"
-    },
-    {
-      "id": "seller-private-bearer",
-      "stack": "flutter:seller-app",
-      "file": "seller-app/lib/features/media/data/media_repository.dart",
-      "old": "headers: () => {'Authorization': 'Bearer $token'},",
-      "new": "headers: () => {},",
-      "test": "test/features/media/media_repository_upload_test.dart private upload sends chunks with the Bearer session token",
-      "why": "機敏分段上傳不帶 Bearer"
-    },
-    {
-      "id": "seller-private-no-token",
-      "stack": "flutter:seller-app",
-      "file": "seller-app/lib/features/media/data/media_repository.dart",
-      "old": "if (token == null || token.isEmpty) {\n        throw UnauthorizedException(",
-      "new": "if (false) {\n        throw UnauthorizedException(",
-      "test": "test/features/media/media_repository_upload_test.dart private upload without a session token fails before any request",
-      "why": "沒有 session token 仍送出機敏上傳"
-    },
-    {
-      "id": "seller-reject-text",
-      "stack": "flutter:seller-app",
-      "file": "seller-app/lib/features/media/data/media_repository.dart",
-      "old": "reason.uiText(_locale()) ?? _defaults(Code.internal)",
-      "new": "_defaults(Code.internal)",
-      "test": "test/features/media/media_repository_upload_test.dart REJECTED shows the catalog text of the reason",
-      "why": "拒絕原因文字不再取自共用文案目錄"
-    },
-    {
-      "id": "seller-staged-token",
-      "stack": "flutter:seller-app",
-      "file": "seller-app/lib/features/media/data/media_repository.dart",
-      "old": "return MediaUploadResult(stagedToken: token, size: finalBytes.length);",
-      "new": "return MediaUploadResult(stagedToken: '', size: finalBytes.length);",
-      "test": "test/features/media/media_repository_upload_test.dart public image upload returns the READY staged token",
-      "why": "公開圖片上傳沒回 READY 的 staged token"
-    },
-    {
-      "id": "buyer-reject-text",
-      "stack": "flutter:buyer-app",
-      "file": "buyer-app/lib/features/media/data/media_repository.dart",
-      "old": "e.reason.uiText(_locale()) ?? _defaults(Code.internal)",
-      "new": "_defaults(Code.internal)",
-      "test": "test/features/media/media_repository_test.dart REJECTED surfaces the catalog text of the reason",
-      "why": "拒絕原因文字不再取自共用文案目錄"
-    },
-    {
-      "id": "buyer-staged-token",
-      "stack": "flutter:buyer-app",
-      "file": "buyer-app/lib/features/media/data/media_repository.dart",
-      "old": "return UploadResult(stagedToken: token);",
-      "new": "return const UploadResult(stagedToken: '');",
-      "test": "test/features/media/media_repository_test.dart uploadImage returns the READY staged token",
-      "why": "買家圖片上傳沒回 staged token"
     },
     {
       "id": "b1-4-l6-media-route-resurrected",
@@ -674,33 +539,6 @@
       "new": "if err := error(nil); err != nil {",
       "test": "internal/modules/media ^TestCopyToSecureProducesIndependentSecureCopy$",
       "why": "CopyToSecure 完成後必須讓 secure 副本成為 ACTIVE 資產。"
-    },
-    {
-      "id": "dart-upload-md5-empty",
-      "stack": "dart-package:hawkr_api",
-      "file": "packages/hawkr_api/lib/upload.dart",
-      "old": "md5: base64.encode(crypto.md5.convert(bytes).bytes),",
-      "new": "md5: base64.encode(crypto.md5.convert(<int>[]).bytes),",
-      "test": "test/upload_test.dart PUT 帶 MD5 與回應標頭，輪詢到 READY 回 token",
-      "why": "MD5 不再來自實際位元組"
-    },
-    {
-      "id": "seller-reject-text-dropped",
-      "stack": "flutter:seller-app",
-      "file": "seller-app/lib/features/media/data/media_repository.dart",
-      "old": "throw UploadRejectedException(message: _rejectText(e.reason));",
-      "new": "throw UploadRejectedException(message: '');",
-      "test": "test/features/media/media_repository_upload_test.dart REJECTED shows the catalog text of the reason",
-      "why": "拒絕原因文字不再顯示"
-    },
-    {
-      "id": "buyer-preview-no-data-uri",
-      "stack": "flutter:buyer-app",
-      "file": "buyer-app/lib/features/media/data/local_image_preview.dart",
-      "old": "'data:image/jpeg;base64,${base64Encode(compression.bytes)}'",
-      "new": "'data:image/jpeg;base64,'",
-      "test": "test/features/media/local_image_preview_test.dart local file becomes an inline data URI with the file bytes",
-      "why": "預覽不含檔案位元組"
     },
     {
       "id": "r5w-reject-text-dropped",

@@ -223,9 +223,8 @@ func TestAcceptedEmittersListUsableValuesOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, src := range map[string]string{
-		"go":   string(goSrc),
-		"ts":   string(EmitTSAccepted(fields)),
-		"dart": string(EmitDartAccepted(fields)),
+		"go": string(goSrc),
+		"ts": string(EmitTSAccepted(fields)),
 	} {
 		if strings.Contains(src, "UNSPECIFIED") {
 			t.Errorf("%s：清單不得含 UNSPECIFIED", name)
@@ -235,8 +234,7 @@ func TestAcceptedEmittersListUsableValuesOnly(t *testing.T) {
 		}
 	}
 	if !strings.Contains(string(goSrc), "acceptedFxCreateRequestCategory") ||
-		!strings.Contains(string(EmitTSAccepted(fields)), "FX_CREATE_REQUEST_CATEGORY") ||
-		!strings.Contains(string(EmitDartAccepted(fields)), "fxCreateRequestCategory") {
-		t.Error("三端的常數名稱要由欄位路徑決定")
+		!strings.Contains(string(EmitTSAccepted(fields)), "FX_CREATE_REQUEST_CATEGORY") {
+		t.Error("兩端的常數名稱要由欄位路徑決定")
 	}
 }

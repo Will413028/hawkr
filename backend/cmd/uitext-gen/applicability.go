@@ -262,39 +262,3 @@ func emitTSPolicyApplicability(a *policyApplicability) []byte {
 	b.WriteString("]);\n\nexport function assessableFor(kind: ContentKind): readonly PolicyCategory[] {\n\treturn categoriesByContentKind.get(kind) ?? [];\n}\n")
 	return []byte(b.String())
 }
-
-func emitDartPolicyApplicability(a *policyApplicability) []byte {
-	var b strings.Builder
-	b.WriteString("// dart format off\n// 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。\n\n// ignore_for_file: unused_import, prefer_single_quotes\n")
-	fmt.Fprintf(&b, "\nimport '%s' as %s;\n", dartLibrary(a.policyEnum), dartAlias(a.policyEnum))
-	fmt.Fprintf(&b, "import '%s' as %s;\n", dartLibrary(a.contentEnum), dartAlias(a.contentEnum))
-	g := &dartGen{}
-	policyType := g.typeName(a.policyEnum)
-	kindType := g.typeName(a.contentEnum)
-	b.WriteString("\nconst List<" + policyType + "> storeAssessableCategories = <" + policyType + ">[\n")
-	for _, category := range a.store {
-		fmt.Fprintf(&b, "  %s.%s,\n", policyType, category.Name())
-	}
-	b.WriteString("];\n\nconst List<" + policyType + "> communityAssessableCategories = <" + policyType + ">[\n")
-	for _, category := range a.community {
-		fmt.Fprintf(&b, "  %s.%s,\n", policyType, category.Name())
-	}
-	b.WriteString("];\n\nconst List<" + policyType + "> allStoreGovernanceCategories = <" + policyType + ">[\n")
-	for _, category := range a.governance {
-		fmt.Fprintf(&b, "  %s.%s,\n", policyType, category.Name())
-	}
-	b.WriteString("];\n\nconst Map<" + kindType + ", List<" + policyType + ">> _categoriesByContentKind = <" + kindType + ", List<" + policyType + ">>{\n")
-	for i := range a.contentEnum.Desc.Values().Len() {
-		kind := a.contentEnum.Desc.Values().Get(i)
-		if kind.Number() == 0 {
-			continue
-		}
-		fmt.Fprintf(&b, "  %s.%s: <%s>[\n", kindType, kind.Name(), policyType)
-		for _, category := range a.byKind[kind.Name()] {
-			fmt.Fprintf(&b, "    %s.%s,\n", policyType, category.Name())
-		}
-		b.WriteString("  ],\n")
-	}
-	b.WriteString("};\n\nList<" + policyType + "> assessableFor(" + kindType + " kind) =>\n    _categoriesByContentKind[kind] ?? const <" + policyType + ">[];\n")
-	return []byte(b.String())
-}

@@ -23,13 +23,8 @@ REPO = Path(__file__).resolve().parents[2]
 TIMEOUT_SECONDS = 15 * 60
 FRAMEWORK_TIMEOUT_SECONDS = TIMEOUT_SECONDS + 5 * 60
 REQUIRED = ("id", "stack", "file", "old", "new", "test", "why")
-FLUTTER_PREFIX = "flutter:"
 TS_PACKAGE_PREFIX = "ts-package:"
-DART_PACKAGE_PREFIX = "dart-package:"
-FIXED_STACKS = (
-    "go-integration", "go", "website", "admin", "flutter:buyer-app", "flutter:seller-app",
-    "ts-package:hawkr-api-ts", "dart-package:hawkr_api",
-)
+FIXED_STACKS = ("go-integration", "go", "website", "admin", "ts-package:hawkr-api-ts")
 GO_MODULE_PREFIXES = ("go-integration:", "go:")
 
 KILLED = "KILLED"
@@ -92,7 +87,7 @@ def valid_stack(stack: str) -> bool:
 
 
 def package_dir(stack: str, repo: Path) -> Path:
-    """`ts-package:<名>`、`dart-package:<名>` 是 packages/<名> 這個共用套件。"""
+    """`ts-package:<名>` 是 packages/<名> 這個共用套件。"""
     return repo / "packages" / stack.split(":", 1)[1]
 
 
@@ -102,7 +97,6 @@ def inside(repo: Path, path: Path) -> bool:
 
 WEBSITE_BUILD_ERROR = re.compile(r"Transform failed|SyntaxError|Failed to parse source")
 ADMIN_BUILD_ERROR = re.compile(r"TransformError|Transform failed|SyntaxError")
-FLUTTER_BUILD_ERROR = re.compile(r"Compilation failed|^\S+:\d+:\d+: Error: ", re.MULTILINE)
 
 
 def has_build_error(stack: str, output: str) -> bool:
@@ -112,8 +106,6 @@ def has_build_error(stack: str, output: str) -> bool:
         return WEBSITE_BUILD_ERROR.search(output) is not None
     if stack == "admin":
         return ADMIN_BUILD_ERROR.search(output) is not None
-    if stack.startswith(FLUTTER_PREFIX) or stack.startswith(DART_PACKAGE_PREFIX):
-        return FLUTTER_BUILD_ERROR.search(output) is not None
     return False
 
 
@@ -233,17 +225,7 @@ def build_command(stack: str, selector: str, repo: Path = REPO) -> Command:
         if rest:
             argv += [f"-t={rest}"]
         return Command(argv, package_dir(stack, repo), env, stack)
-    if stack.startswith(DART_PACKAGE_PREFIX):
-        argv = ["dart", "test", head, "--reporter", "json"]
-        if rest:
-            argv += ["--plain-name", rest]
-        return Command(argv, package_dir(stack, repo), env, stack)
-    app = stack[len(FLUTTER_PREFIX):]
-    argv = ["bash", "scripts/ci-flutter-test.sh", "--no-pub", head]
-    if rest:
-        argv += ["--plain-name", rest]
-    argv += ["--reporter", "json"]
-    return Command(argv, repo / app, env, stack)
+    raise ValueError(f"未知的 stack：{stack}")
 
 
 def build_check_command(stack: str, selector: str, file: str, repo: Path = REPO) -> Command | None:
@@ -259,16 +241,6 @@ def build_check_command(stack: str, selector: str, file: str, repo: Path = REPO)
         argv.append(f"./{head.strip('/')}/")
         env["GOWORK"] = "off"
         return Command(argv, repo / moddir, env, stack)
-    if stack.startswith(DART_PACKAGE_PREFIX):
-        pkg = package_dir(stack, repo)
-        if not inside(pkg, repo / file):
-            return None
-        return Command(["dart", "analyze", "--no-fatal-warnings", str(repo / file)], pkg, env, stack)
-    if stack.startswith(FLUTTER_PREFIX):
-        app = stack[len(FLUTTER_PREFIX):]
-        if not inside(repo / app, repo / file):
-            return None
-        return Command(["dart", "analyze", "--no-fatal-warnings", str(repo / file)], repo / app, env, stack)
     return None
 
 
@@ -281,9 +253,7 @@ def test_file(stack: str, selector: str, repo: Path = REPO) -> Path:
         return repo / "website" / head
     if stack == "admin":
         return repo / "admin" / head
-    if stack.startswith((TS_PACKAGE_PREFIX, DART_PACKAGE_PREFIX)):
-        return package_dir(stack, repo) / head
-    return repo / stack[len(FLUTTER_PREFIX):] / head
+    return package_dir(stack, repo) / head
 
 
 def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
@@ -410,31 +380,11 @@ def test_counts(stack: str, output: str) -> tuple[int, int] | None:
         if all(fields.values()):
             return int(fields["numPassedTests"].group(1)), int(fields["numFailedTests"].group(1))
         return None
-    if stack.startswith((FLUTTER_PREFIX, DART_PACKAGE_PREFIX)):
-        passed = failed = 0
-        found = False
-        for line in output.splitlines():
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if event.get("type") != "testDone":
-                continue
-            result = event.get("result")
-            if event.get("skipped", False) or result == "skipped":
-                continue
-            if result == "success":
-                passed += 1
-                found = True
-            elif result is not None:
-                failed += 1
-                found = True
-        return (passed, failed) if found else None
     return None
 
 
 def is_test_command(cmd: Command) -> bool:
-    return "-json" in cmd.argv or "--reporter=json" in cmd.argv or "--test" in cmd.argv or "--reporter" in cmd.argv
+    return "-json" in cmd.argv or "--reporter=json" in cmd.argv or "--test" in cmd.argv
 
 
 def vitest_report_path(cmd: Command) -> Path | None:
@@ -472,8 +422,6 @@ def run_test(cmd: Command) -> str:
         with contextlib.suppress(FileNotFoundError):
             report_path.unlink()
     counts = test_counts(cmd.stack, count_output) if is_test_command(cmd) else None
-    if proc.returncode == 79 and cmd.stack.startswith((FLUTTER_PREFIX, DART_PACKAGE_PREFIX)):
-        return NO_TESTS
     if is_test_command(cmd) and counts is not None and counts[0] + counts[1] == 0:
         return NO_TESTS
     if proc.returncode == 0:

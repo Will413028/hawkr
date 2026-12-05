@@ -11,7 +11,6 @@ const (
 	goDir      = "backend/internal/platform/uitext"
 	policyDir  = "backend/internal/platform/policy"
 	tsDir      = "packages/hawkr-ui-text-ts"
-	dartDir    = "packages/hawkr_ui_text"
 )
 
 // Outputs 回所有生成檔：路徑 → 內容。
@@ -40,7 +39,6 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 	}
 	out[goDir+"/testdata/golden.gen.json"] = gb
 	out[tsDir+"/tests/golden.gen.json"] = gb
-	out[dartDir+"/test/golden.g.json"] = gb
 
 	for _, loc := range m.Config.Locales {
 		b, err := m.EmitMessages(loc)
@@ -52,12 +50,7 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 	out[tsDir+"/src/keys.gen.ts"] = m.EmitTSKeys()
 	out[tsDir+"/src/zh-tw.gen.ts"] = m.EmitTSZhTW()
 	out[tsDir+"/tests/golden-calls.gen.ts"] = m.EmitTSGoldenCalls()
-	if out[tsDir+"/src/enum-manifest.gen.json"], err = m.Manifest(false); err != nil {
-		return nil, err
-	}
-	out[dartDir+"/lib/src/ui_text.g.dart"] = m.EmitDart()
-	out[dartDir+"/test/golden_calls.g.dart"] = m.EmitDartGoldenCalls()
-	if out[dartDir+"/tool/enum_manifest.g.json"], err = m.Manifest(true); err != nil {
+	if out[tsDir+"/src/enum-manifest.gen.json"], err = m.Manifest(); err != nil {
 		return nil, err
 	}
 	accepted, err := m.Schema.AcceptedFields()
@@ -68,7 +61,6 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 		return nil, fmt.Errorf("accepted_gen.go：%w", err)
 	}
 	out[tsDir+"/src/accepted.gen.ts"] = EmitTSAccepted(accepted)
-	out[dartDir+"/lib/src/accepted.g.dart"] = EmitDartAccepted(accepted)
 	applicability, err := m.Schema.policyApplicability()
 	if err != nil {
 		return nil, err
@@ -77,7 +69,6 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 		return nil, fmt.Errorf("applicability_gen.go：%w", err)
 	}
 	out[tsDir+"/src/policy-applicability.gen.ts"] = emitTSPolicyApplicability(applicability)
-	out[dartDir+"/lib/src/policy_applicability.g.dart"] = emitDartPolicyApplicability(applicability)
 	limits, err := m.Schema.LimitFields()
 	if err != nil {
 		return nil, err
@@ -90,7 +81,6 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 		out[path] = b
 	}
 	out[tsDir+"/src/limits.gen.ts"] = EmitTSLimits(limits)
-	out[dartDir+"/lib/src/limits.g.dart"] = EmitDartLimits(limits)
 	for _, mm := range m.Modules {
 		b, err := m.EmitModule(mm)
 		if err != nil {

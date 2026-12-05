@@ -1,7 +1,6 @@
 /**
  * 伺服器驗證文字長度的規則：先以 Go `strings.TrimSpace` 修剪，再以 rune（Unicode code point）計長
  * （例如 `backend/internal/platform/auditreason`）。client 用同一組規則計數與阻擋，送出的也是修剪後的文字。
- * Dart 端的孿生是 `packages/hawkr_api/lib/go_text.dart`，兩邊的公開名稱與行為一致，改一邊要同步另一邊。
  */
 
 /**

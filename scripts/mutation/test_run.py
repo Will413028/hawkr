@@ -146,15 +146,13 @@ class ManifestTest(Base):
     def test_valid(self):
         self.assertEqual(len(self.load({"mutants": [self.good]})), 1)
 
-    def test_flutter_stack_valid(self):
-        self.assertEqual(self.load({"mutants": [dict(self.good, stack="flutter:buyer-app")]})[0].stack, "flutter:buyer-app")
-
     def test_errors(self):
         bad = [
             {"mutants": []},
             [],
             {"mutants": [dict(self.good, stack="rust")]},
-            {"mutants": [dict(self.good, stack="flutter:")]},
+            {"mutants": [dict(self.good, stack="flutter:buyer-app")]},
+            {"mutants": [dict(self.good, stack="dart-package:hawkr_api")]},
             {"mutants": [{k: v for k, v in self.good.items() if k != "why"}]},
             {"mutants": [dict(self.good, extra="x")]},
             {"mutants": [dict(self.good, old="same", new="same")]},
@@ -185,10 +183,6 @@ class ManifestTest(Base):
         self.assertIn("go.mod", run.check_mutant(self.mutant(stack="go:svc/nomod", test="internal ^T$"), self.repo))
         self.assertIn("go.mod", run.check_mutant(self.mutant(stack="go:svc/missing", test="internal ^T$"), self.repo))
         self.assertIn("測試路徑不存在", run.check_mutant(self.mutant(stack="go:svc/inv", test="nope ^T$"), self.repo))
-
-    def test_flutter_stack_whitelist(self):
-        with self.assertRaises(run.ManifestError):
-            self.load({"mutants": [dict(self.good, stack="flutter:other")]})
 
     def test_validate_rejects_escaping_paths(self):
         with tempfile.TemporaryDirectory() as other:
@@ -251,10 +245,6 @@ class CommandTest(unittest.TestCase):
         w = run.build_command("website", "a/b.test.ts some name", run.REPO)
         self.assertEqual(w.argv[-2:], ["--reporter=json", "-t=some name"])
         self.assertEqual(run.build_command("website", "a.ts", run.REPO).argv[-2:], ["a.ts", "--reporter=json"])
-        f = run.build_command("flutter:buyer-app", "test/a_test.dart my case", repo)
-        self.assertEqual(f.cwd, repo / "buyer-app")
-        self.assertEqual(f.argv[-4:], ["--plain-name", "my case", "--reporter", "json"])
-        self.assertNotIn("--timeout", f.argv)
         self.assertIn("-vet=off", c.argv)
 
     def test_package_stack_commands(self):
@@ -269,16 +259,8 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(t.cwd, repo / "packages" / "hawkr-api-ts")
         self.assertEqual(t.argv[-3:], ["tests/u.test.ts", "--reporter=json", "-t=one two"])
         self.assertEqual(run.test_file("ts-package:hawkr-api-ts", "tests/u.test.ts", repo), repo / "packages/hawkr-api-ts/tests/u.test.ts")
-        d = run.build_command("dart-package:hawkr_api", "test/u_test.dart one", repo)
-        self.assertEqual(d.cwd, repo / "packages" / "hawkr_api")
-        self.assertEqual(d.argv, ["dart", "test", "test/u_test.dart", "--reporter", "json", "--plain-name", "one"])
-        self.assertEqual(run.test_file("dart-package:hawkr_api", "test/u_test.dart", repo), repo / "packages/hawkr_api/test/u_test.dart")
-        self.assertIsNone(run.build_check_command("dart-package:hawkr_api", "test/u.dart", "backend/x.dart", repo))
-        self.assertEqual(run.build_check_command("dart-package:hawkr_api", "test/u.dart", "packages/hawkr_api/lib/u.dart", repo).cwd, repo / "packages" / "hawkr_api")
         self.assertTrue(run.has_build_error("ts-package:hawkr-api-ts", "Transform failed with 1 error"))
-        self.assertTrue(run.has_build_error("dart-package:hawkr_api", "lib/a.dart:3:1: Error: Expected ';'."))
         self.assertTrue(run.valid_stack("ts-package:hawkr-api-ts"))
-        self.assertTrue(run.valid_stack("dart-package:hawkr_api"))
 
     def test_build_check_commands(self):
         repo = Path("/r")
@@ -286,10 +268,6 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(g.argv, ["go", "test", "-c", "-o", os.devnull, "-tags", "integration", "./internal/x/"])
         self.assertEqual((g.cwd, g.env["GOWORK"]), (repo / "backend", "off"))
         self.assertNotIn("integration", run.build_check_command("go", "p ^T$", "f", repo).argv)
-        self.assertIsNone(run.build_check_command("flutter:seller-app", "test/a.dart", "packages/hawkr_ui_text/lib/a.dart", repo))
-        d = run.build_check_command("flutter:seller-app", "test/a.dart", "seller-app/lib/a.dart", repo)
-        self.assertEqual(d.argv[:3], ["dart", "analyze", "--no-fatal-warnings"])
-        self.assertEqual(d.cwd, repo / "seller-app")
         self.assertIsNone(run.build_check_command("website", "a.ts", "website/a.ts", repo))
 
     def test_module_go_commands(self):
@@ -426,10 +404,6 @@ class CommandTest(unittest.TestCase):
         self.assertTrue(run.has_build_error("website", "SyntaxError: Unexpected token"))
         self.assertFalse(run.has_build_error("website", "Error: connect ECONNREFUSED"))
         self.assertFalse(run.has_build_error("website", " Tests  1 failed | 3 passed (4)"))
-        self.assertTrue(run.has_build_error("flutter:buyer-app", "Failed to load \"t.dart\":\nCompilation failed for testPath=x"))
-        self.assertTrue(run.has_build_error("flutter:buyer-app", "lib/a.dart:3:1: Error: Expected ';'."))
-        self.assertFalse(run.has_build_error("flutter:buyer-app", "00:01 +0 -1: Some tests failed."))
-        self.assertFalse(run.has_build_error("flutter:buyer-app", "Failed to load \"t.dart\": timeout"))
         self.assertFalse(run.has_build_error("go", "FAIL"))
 
 
@@ -450,12 +424,6 @@ class ProcessTest(Base):
     def test_cannot_start_is_error(self):
         self.assertEqual(run.run_test(run.Command(["/nonexistent-bin"], self.repo, {})), run.ERROR)
 
-    def test_flutter_and_dart_exit_79_means_no_tests(self):
-        for stack in ("flutter:buyer-app", "flutter:seller-app", "dart-package:hawkr_api"):
-            with self.subTest(stack=stack):
-                argv = [sys.executable, "-c", "raise SystemExit(79)", "--reporter", "json"]
-                self.assertEqual(run.run_test(run.Command(argv, self.repo, dict(os.environ), stack)), "NO_TESTS")
-
     def test_no_tests_after_mutation_is_error(self):
         outcomes = iter([run.PASS, "NO_TESTS"])
         self.assertEqual(run.run_mutant(self.mutant(), self.repo, self.builder, lambda cmd: next(outcomes)), run.ERROR)
@@ -467,9 +435,6 @@ class ProcessTest(Base):
             "website": ('{"numTotalTests":0,"numPassedTests":0,"numFailedTests":0}', ["vitest", "--reporter=json"]),
             "ts-package:hawkr-api-ts": ('{"numTotalTests":0,"numPassedTests":0,"numFailedTests":0}', ["vitest", "--reporter=json"]),
             "admin": ("# tests 0\n# pass 0\n# fail 0\n", ["node", "--test"]),
-            "flutter:buyer-app": ('{"type":"testDone","testID":1,"result":"success","skipped":true}\n{"type":"done"}\n', ["flutter", "--reporter", "json"]),
-            "flutter:seller-app": ('{"type":"testDone","testID":1,"result":"success","skipped":true}\n{"type":"done"}\n', ["flutter", "--reporter", "json"]),
-            "dart-package:hawkr_api": ('{"type":"testDone","testID":1,"result":"success","skipped":true}\n{"type":"done"}\n', ["dart", "test", "--reporter", "json"]),
         }
         for stack, (fixture, argv) in fixtures.items():
             with self.subTest(stack=stack):
@@ -484,9 +449,6 @@ class ProcessTest(Base):
             "website": ('{"numTotalTests":1,"numPassedTests":1,"numFailedTests":0}', ["vitest", "--reporter=json"]),
             "ts-package:hawkr-api-ts": ('{"numTotalTests":1,"numPassedTests":1,"numFailedTests":0}', ["vitest", "--reporter=json"]),
             "admin": ("# tests 1\n# pass 1\n# fail 0\n", ["node", "--test"]),
-            "flutter:buyer-app": ('{"type":"testDone","testID":1,"result":"success"}\n', ["flutter", "--reporter", "json"]),
-            "flutter:seller-app": ('{"type":"testDone","testID":1,"result":"success"}\n', ["flutter", "--reporter", "json"]),
-            "dart-package:hawkr_api": ('{"type":"testDone","testID":1,"result":"success"}\n', ["dart", "test", "--reporter", "json"]),
         }
         for stack, (fixture, argv) in fixtures.items():
             with self.subTest(stack=stack):

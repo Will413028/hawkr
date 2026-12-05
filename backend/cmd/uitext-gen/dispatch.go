@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// 三個執行期的 golden 測試需要「依 fn 與 value 呼叫生成的 API」的分派表。它們和輸出一起生成（不是公開 API），
+// 兩個執行期的 golden 測試需要「依 fn 與 value 呼叫生成的 API」的分派表。它們和輸出一起生成（不是公開 API），
 // 這樣每個生成的函式都被 golden 實際呼叫，不靠另一份手寫的呼叫表。
 
 // EmitGoGoldenCalls 生成 golden_calls_gen_test.go（package uitext）。
@@ -179,83 +179,5 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 		fmt.Fprintf(&b, "\t\treturn %s;\n\t}\n", call(base))
 	}
 	b.WriteString("\tdefault:\n\t\tthrow new Error(\"unknown golden fn \" + c.fn);\n\t}\n}\n")
-	return []byte(b.String())
-}
-
-// EmitDartGoldenCalls 生成 test/golden_calls.g.dart。Dart 只有預設受眾。
-func (m *Model) EmitDartGoldenCalls() []byte {
-	enums := m.usedEnums()
-	var b strings.Builder
-	b.WriteString("// dart format off\n// " + generatedHeader + "\n\n")
-	b.WriteString("// ignore_for_file: unnecessary_parenthesis, unused_import\n\n")
-	b.WriteString("import 'package:connectrpc/connect.dart' show Code;\n")
-	libs := map[string]*EnumInfo{}
-	var libOrder []string
-	for _, e := range enums {
-		lib := dartLibrary(e)
-		if _, ok := libs[lib]; !ok {
-			libs[lib] = e
-			libOrder = append(libOrder, lib)
-		}
-	}
-	sort.Strings(libOrder)
-	for _, lib := range libOrder {
-		fmt.Fprintf(&b, "import '%s' as %s;\n", lib, dartAlias(libs[lib]))
-	}
-	b.WriteString("import 'package:hawkr_ui_text/hawkr_ui_text.dart';\n\n")
-	fmt.Fprintf(&b, "const _enumNumber = <String, int>{\n  %s,\n};\n\n", m.enumNumberTable(enums, dartString))
-	b.WriteString("const _codes = <String, Code>{\n")
-	for _, c := range connectCodes {
-		fmt.Fprintf(&b, "  '%s': Code.%s,\n", c, lowerFirst(connectCodeName(c)))
-	}
-	b.WriteString("};\n\n")
-	b.WriteString(`int _n(String enumName, Object? name) => _enumNumber['$enumName.$name']!;
-
-/// 呼叫 fn 對應的生成函式；null 表示「沒有文字」。
-String? goldenText(String fn, String value, Map<String, Object?> params, UiLocale l) {
-  switch (fn) {
-`)
-	for _, f := range m.Funcs {
-		fmt.Fprintf(&b, "    case %s:\n", dartString(f.ID))
-		var named []string
-		for _, p := range f.Params {
-			switch p.Kind { //nolint:exhaustive // 其餘種類走預設分支
-			case ParamString:
-				named = append(named, fmt.Sprintf("%s: params['%s']! as String", p.Name, p.Name))
-			case ParamInteger:
-				named = append(named, fmt.Sprintf("%s: (params['%s']! as num).toInt()", p.Name, p.Name))
-			default:
-				named = append(named, fmt.Sprintf("%s: %s.%s.valueOf(_n('%s', params['%s']))!", p.Name, dartAlias(p.Enum), enumTypeName(p.Enum), p.Enum.Desc.FullName(), p.Name))
-			}
-		}
-		namedStr := strings.Join(named, ", ")
-		switch f.Kind {
-		case FuncNoun:
-			recv := fmt.Sprintf("%s.%s.valueOf(_n('%s', value))!", dartAlias(f.Enum), enumTypeName(f.Enum), f.Enum.Desc.FullName())
-			arg := "l"
-			if namedStr != "" {
-				arg += ", " + namedStr
-			}
-			fmt.Fprintf(&b, "      return %s.uiText(%s);\n", recv, arg)
-		case FuncVariant:
-			recv := fmt.Sprintf("%s.%s.valueOf(_n('%s', value))!", dartAlias(f.Enum), enumTypeName(f.Enum), f.Enum.Desc.FullName())
-			arg := "l"
-			if namedStr != "" {
-				arg += ", " + namedStr
-			}
-			fmt.Fprintf(&b, "      return %s.%s(%s);\n", recv, lowerCamel(f.Variant), arg)
-		case FuncSentence:
-			arg := "l"
-			if namedStr != "" {
-				arg += ", " + namedStr
-			}
-			fmt.Fprintf(&b, "      return %s(%s);\n", lowerFirst(pascal(f.ID)), arg)
-		case FuncUnknown:
-			b.WriteString("      return commonUnknown(l);\n")
-		case FuncError:
-			b.WriteString("      return commonErrorText(_codes[value]!, l);\n")
-		}
-	}
-	b.WriteString("  }\n  throw ArgumentError('unknown golden fn $fn');\n}\n")
 	return []byte(b.String())
 }

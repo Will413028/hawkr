@@ -1,4 +1,4 @@
-// Command uitext-gen 由 buf image 與共用文案目錄的來源檔生成 Go、TS、Dart 的執行期程式碼、next-intl 的 messages、
+// Command uitext-gen 由 buf image 與共用文案目錄的來源檔生成 Go、TS 的執行期程式碼、next-intl 的 messages、
 // 共用 golden 與守門用的 manifest；驗證不過就不輸出（設計 step10e-Lprime-design.md §2）。
 //
 // 用法（在 backend 目錄）：

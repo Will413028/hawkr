@@ -49,3 +49,13 @@ seller-app 盤點（2026-12-06，`rg` 與目錄結構，未逐頁讀流程）：
 - 把計畫中以 buyer-app、seller-app 為觸發的延後項改成「Swift 重寫時處理」或刪除。
 - 停掉 `buyer-ci.yml`、`seller-ci.yml` 與 `dart-packages.yml` 的 Flutter 範圍，打凍結 tag。
 - Swift 重寫以 phase-plan 規劃。
+
+## 修訂：Flutter 從 dev 刪除，生成器與檢查不再產出 Dart（2026-12-06，Will 決定）
+
+原決策段保留歷史。D3 原本把兩支 App 與 Dart 套件留在 dev 上凍結，生成器照常產出 Dart。留著的代價是後端重構仍要維護 Dart 生成物，OSV 掃描與 Dependabot 也會持續替凍結的 lockfile 開工單；這些都是為了不會再改的程式付出的成本。
+
+- `buyer-app/`、`seller-app/` 與 `packages/hawkr_api`、`hawkr_auth`、`hawkr_app_update`、`hawkr_twaddr`、`hawkr_ui_text` 從 dev 刪除；完整版本在 tag `flutter-freeze-2026-12-06`，設計 proto 時用 `git show flutter-freeze-2026-12-06:<路徑>` 讀（取代 D3「讀它當規格」的位置，D4 的做法不變）。
+- `uitext-gen`、twaddr、image preset、CodeMeta 的生成器不再輸出 Dart；`api/` 不再有 Dart 的 `buf.gen.yaml`；mutation runner 不再接受 `flutter:`、`dart-package:` stack，含這些 stack 的清單項目刪除。
+- website 的 design token 檢查只比對 Web CSS，`contrast.py` 只檢查 website 與 admin。
+- Dependabot 的 pub 項目、OSV 基準的 RubyGems 項目（只來自 App 的 `ios/Gemfile.lock`）刪除。
+- 沒選的方案：檔案留在 dev、只拿掉生成與檢查。OSV 與 Dependabot 仍要另外排除這些目錄，Dart 生成物也會逐漸過期，留著的檔案反而會誤導讀者。

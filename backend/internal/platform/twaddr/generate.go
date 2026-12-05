@@ -1,8 +1,8 @@
 //go:build ignore
 
-// generate 由 moi-towns.csv 與 postal-codes.csv 產生三份只含資料的表（縣市與鄉鎮市區，已依郵遞區號排序）：
-// towns_gen.go、packages/hawkr-twaddr-ts/src/twaddr.gen.ts、packages/hawkr_twaddr/lib/src/twaddr_data.g.dart。
-// 查詢與組字串的邏輯在各平台手寫的檔案裡（twaddr.go、packages/hawkr-twaddr-ts/src/lookup.ts、packages/hawkr_twaddr/lib/hawkr_twaddr.dart）。
+// generate 由 moi-towns.csv 與 postal-codes.csv 產生兩份只含資料的表（縣市與鄉鎮市區，已依郵遞區號排序）：
+// towns_gen.go、packages/hawkr-twaddr-ts/src/twaddr.gen.ts。
+// 查詢與組字串的邏輯在各平台手寫的檔案裡（twaddr.go、packages/hawkr-twaddr-ts/src/lookup.ts）。
 // 在本目錄執行 `go run generate.go`。
 package main
 
@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"unicode/utf8"
 )
 
 func findRepoRoot() string {
@@ -145,27 +144,4 @@ func main() {
 		panic(err)
 	}
 
-	// 3. Dart: packages/hawkr_twaddr/lib/src/twaddr_data.g.dart（只有資料；類別與查詢是手寫的）
-	// 輸出與 dart format 一致（參數過長時逐行展開、帶結尾逗號），packages 的 format 檢查才不會和生成物打架。
-	var dartBuf bytes.Buffer
-	fmt.Fprintf(&dartBuf, "// %s\n\nimport 'town.dart';\n\nconst List<County> counties = [\n", header)
-	for _, c := range counties {
-		fmt.Fprintf(&dartBuf, "  County(code: %q, name: %q),\n", c.code, c.name)
-	}
-	dartBuf.WriteString("];\n\nconst List<Town> towns = [\n")
-	for _, r := range records {
-		line := fmt.Sprintf("  Town(code: %q, name: %q, countyCode: %q, postalCode: %q),\n", r.code, r.name, r.countyCode, r.postalCode)
-		if utf8.RuneCountInString(line) > 81 { // 80 欄加換行
-			line = fmt.Sprintf("  Town(\n    code: %q,\n    name: %q,\n    countyCode: %q,\n    postalCode: %q,\n  ),\n", r.code, r.name, r.countyCode, r.postalCode)
-		}
-		dartBuf.WriteString(line)
-	}
-	dartBuf.WriteString("];\n")
-	dartPath := filepath.Join(root, "packages", "hawkr_twaddr", "lib", "src", "twaddr_data.g.dart")
-	if err := os.MkdirAll(filepath.Dir(dartPath), 0o755); err != nil {
-		panic(err)
-	}
-	if err := os.WriteFile(dartPath, dartBuf.Bytes(), 0o644); err != nil {
-		panic(err)
-	}
 }

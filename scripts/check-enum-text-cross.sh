@@ -57,7 +57,7 @@ fail=$(awk -F'\t' '
 if [ -n "$fail" ]; then
   echo "check-enum-text-cross：同一個 proto enum 的對照表在兩個以上 client 各寫一份：" >&2
   echo "$fail" >&2
-  echo "改進共用文案目錄（backend/internal/platform/uitext/catalog；新文案先給 Will 核可），各端改用 @hawkr/ui-text／hawkr_ui_text。" >&2
+  echo "改進共用文案目錄（backend/internal/platform/uitext/catalog；新文案先給 Will 核可），各端改用 @hawkr/ui-text。" >&2
   exit 1
 fi
 echo "check-enum-text-cross：沒有 enum 的對照表在兩個以上 client 各寫一份（目錄與伺服器擁有的 enum 由各 client 自己的規則負責；單端的表 $(wc -l <"$tmp/open.tsv" | tr -d ' ') 筆）"
