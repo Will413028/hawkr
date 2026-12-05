@@ -83,6 +83,8 @@
   - 消費端：`rg -n 'SHIPPING_SETUP|ShippingSetup|shippingGate' backend api website seller-app packages -g '!**/gen/**' -g '!node_modules'`
   - 驗收：上列 `rg` 為 0（`reserved` 行除外）；`TestCapabilityTokensMatchGateway` 綠；website、seller-app 檢查同步驟 3。
 - [ ] **3. 運費設定畫面**（被擋於：2a、R1 第 4 組）
+  - 線框：Will 2026-12-05 同意（website 沿用 `/seller-center/me/shipping` 路由，表單三欄：固定運費、免運門檻選填、處理天數預填 3；seller-app 設定頁同欄位；上手清單 `EDIT_SHIPPING_FEE` 導向此頁）。
+  - 合併：2a 與步驟 3 同一批合進 dev（2a 的上手任務沒有畫面就會讓賣家卡住，code-review F1）。
   - 範圍：website 賣家設定與 seller-app 設定加「運費設定」（固定運費、免運門檻、處理天數）；先交線框取得 Will 同意；在上手清單取代「物流設定」步驟。
   - 消費端：`client-inventory.md` §4。
   - 驗收：website `pnpm` lint、typecheck、unit；seller-app analyze、format、custom_lint、生成檢查與改到的測試檔（完整 `flutter test` 交 CI）；mutation：送出不帶處理天數、錯誤不顯示伺服器文字，各自要有測試失敗。
