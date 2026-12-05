@@ -231,6 +231,25 @@
 		"supplementSubmit": "送出補充說明",
 		"supplementReceived": "已收到補充說明"
 	},
+	"sellerShippingFee": {
+		"title": "運費設定",
+		"metadataTitle": "運費設定 — 賣家中心",
+		"loading": "載入運費設定中…",
+		"loadFailed": "無法載入運費設定",
+		"retry": "重新載入",
+		"flatFee": "固定運費（每筆訂單）NT$",
+		"threshold": "免運門檻（選填）NT$",
+		"thresholdHelp": "商品小計達到門檻免運；運費 0 時不能設",
+		"handlingDays": "處理天數",
+		"handlingDaysHelp": "付款後幾天內出貨",
+		"days": "{days} 天",
+		"save": "儲存",
+		"configured": "已設定運費",
+		"versionConflict": "運費設定已被其他裝置更新，請對照最新內容後再儲存。",
+		"latestWithThreshold": "目前最新：NT${flatFee}／滿 NT${threshold} 免運／{days} 天",
+		"latestWithoutThreshold": "目前最新：NT${flatFee}／{days} 天",
+		"latestUnconfigured": "目前最新：尚未設定運費"
+	},
 	"sellerCenter": {
 		"customers": {
 			"loading": "載入中…",

@@ -1,0 +1,103 @@
+{
+  "mutants": [
+    {
+      "id": "website-handling-days",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingClient.tsx",
+      "old": "handlingDays: Number(handlingDays),",
+      "new": "handlingDays: 3,",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts sends handling_days and shows the server field violation text",
+      "why": "把送出的處理天數固定成 3，表單測試應阻止遺失使用者選值。"
+    },
+    {
+      "id": "website-server-field-text",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingClient.tsx",
+      "old": "fieldMessage(\n\t\t\t\t\t\t\t\tfieldErrors,\n\t\t\t\t\t\t\t\t\"settings.flat_fee\",\n\t\t\t\t\t\t\t\t\"flat_fee\",\n\t\t\t\t\t\t\t)",
+      "new": "\"固定運費欄位有誤\"",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts sends handling_days and shows the server field violation text",
+      "why": "用固定句子取代伺服器欄位錯誤，表單測試應要求顯示伺服器文字。"
+    },
+    {
+      "id": "website-onboarding-target",
+      "stack": "website",
+      "file": "website/features/seller-center/dashboard/onboardingTasks.ts",
+      "old": "case OnboardingAction.EDIT_SHIPPING_FEE:\n\t\t\treturn { kind: \"link\", href: \"/seller-center/me/shipping\", label };",
+      "new": "case OnboardingAction.EDIT_SHIPPING_FEE:\n\t\t\treturn undefined;",
+      "test": "features/seller-center/dashboard/onboardingTasks.unit.test.ts maps EDIT_SHIPPING_FEE to the shipping fee settings screen",
+      "why": "移除 EDIT_SHIPPING_FEE 的目的地，mapping 測試應要求導向運費設定。"
+    },
+    {
+      "id": "seller-app-handling-days",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/settings/presentation/shipping_fee_settings_screen.dart",
+      "old": "handlingDays: request.handlingDays,",
+      "new": "handlingDays: 3,",
+      "test": "test/features/settings/shipping_fee_settings_screen_test.dart save sends handling_days and displays server field text",
+      "why": "把送出的處理天數固定成 3，表單測試應阻止遺失使用者選值。"
+    },
+    {
+      "id": "seller-app-server-field-text",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/settings/presentation/shipping_fee_settings_screen.dart",
+      "old": "shippingFeeFieldMessage(\n                          fieldErrors.value,\n                          'settings.flat_fee',\n                        )",
+      "new": "'固定運費欄位有誤'",
+      "test": "test/features/settings/shipping_fee_settings_screen_test.dart save sends handling_days and displays server field text",
+      "why": "用固定句子取代伺服器欄位錯誤，表單測試應要求顯示伺服器文字。"
+    },
+    {
+      "id": "seller-app-onboarding-target",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/seller/data/onboarding_tasks.dart",
+      "old": "OnboardingAction.ONBOARDING_ACTION_EDIT_SHIPPING_FEE =>\n    OnboardingStepTarget.shippingFee,",
+      "new": "OnboardingAction.ONBOARDING_ACTION_EDIT_SHIPPING_FEE =>\n    OnboardingStepTarget.none,",
+      "test": "test/features/seller/data/onboarding_tasks_test.dart EDIT_SHIPPING_FEE maps to the fee settings target",
+      "why": "把 EDIT_SHIPPING_FEE 導向 none，mapping 測試應要求運費設定目的地。"
+    },
+    {
+      "id": "website-shipping-fee-not-configured-reason",
+      "stack": "website",
+      "file": "website/lib/seller/shipping-fee.ts",
+      "old": "decision.action === \"reason\" &&\n\t\t\tdecision.reason === ErrorReason.SHIPPING_FEE_NOT_CONFIGURED",
+      "new": "connectError.code === Code.NotFound",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts shows the normal load error for not_found with another reason",
+      "why": "移除 SHIPPING_FEE_NOT_CONFIGURED 的 reason 比對，plain not_found 的載入錯誤測試應變紅。"
+    },
+    {
+      "id": "seller-app-shipping-fee-not-configured-reason",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/settings/data/shipping_fee_settings.dart",
+      "old": "decision.action == ErrorAction.reason &&\n            decision.reason == ErrorReason.SHIPPING_FEE_NOT_CONFIGURED",
+      "new": "error.code == Code.notFound",
+      "test": "test/features/settings/shipping_fee_settings_screen_test.dart not_found with another reason shows the normal load error",
+      "why": "移除 SHIPPING_FEE_NOT_CONFIGURED 的 reason 比對，plain not_found 的載入錯誤測試應變紅。"
+    },
+    {
+      "id": "website-shipping-fee-conflict-latest",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingClient.tsx",
+      "old": "setLatestComparison(comparison);",
+      "new": "setLatestComparison(comparison);\n\t\t\t\t\tsetFlatFee(latest?.flatFee?.toString() ?? \"\");",
+      "test": "features/seller-center/profile/shipping/ShippingClient.unit.test.ts keeps typed values and compares latest values after a version conflict",
+      "why": "把重讀的伺服器運費寫回使用者欄位，版本衝突測試應要求保留輸入值。"
+    },
+    {
+      "id": "seller-app-shipping-fee-conflict-latest",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/settings/presentation/shipping_fee_settings_screen.dart",
+      "old": "latestComparison.value = _latestComparisonText(\n                context.l10n,\n                latest,\n              );",
+      "new": "flatFee.value = latest?.flatFee.toString() ?? '';\n              flatFeeController.text = flatFee.value;\n              latestComparison.value = _latestComparisonText(\n                context.l10n,\n                latest,\n              );",
+      "test": "test/features/settings/shipping_fee_settings_screen_test.dart keeps typed values and compares latest values after a conflict",
+      "why": "把衝突重讀的最新運費覆蓋到輸入欄位，測試應要求保留賣家輸入值。"
+    },
+    {
+      "id": "seller-app-shipping-fee-onboarding-refresh",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/settings/presentation/shipping_fee_settings_screen.dart",
+      "old": "unawaited(ref.read(onboardingSummaryReaderProvider.notifier).refresh());",
+      "new": "unawaited(Future<bool>.value(false));",
+      "test": "test/features/settings/shipping_fee_settings_screen_test.dart save refreshes onboarding and keeps the form if reload fails",
+      "why": "省略成功儲存後的 onboarding 摘要刷新，摘要 reader 測試應變紅。"
+    }
+  ]
+}

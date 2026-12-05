@@ -130,6 +130,8 @@ export function paymentMethod(method: "CreatePayment" | "GetPayment"): RegExp {
 }
 export const GET_MY_KYC_URL = sellerMethod("GetMyKYC");
 export const GET_MY_PAYMENT_ACCOUNT_URL = sellerMethod("GetMyPaymentAccount");
+export const GET_MY_SHIPPING_FEE_URL = sellerMethod("GetMyShippingFee");
+export const SAVE_MY_SHIPPING_FEE_URL = sellerMethod("SaveMyShippingFee");
 export const GET_MY_ONBOARDING_URL = sellerMethod("GetMyOnboarding");
 export const REFRESH_MY_PAYMENT_ACCOUNT_URL = sellerMethod(
 	"RefreshMyPaymentAccount",
@@ -521,11 +523,12 @@ export type MockOnboardingAction =
 	| "EDIT_PROFILE"
 	| "SUBMIT_CERTIFICATION"
 	| "START_PAYMENT_ONBOARDING"
-	| "CONTACT_SUPPORT";
+	| "CONTACT_SUPPORT"
+	| "EDIT_SHIPPING_FEE";
 
 /** 伺服器回的一個必要任務（`OnboardingTask`）：標題與狀態句是伺服器的 `LocalizedMessage`。 */
 export interface MockOnboardingTask {
-	id: "PROFILE" | "PLATFORM_REVIEW" | "PAYMENT_ACCOUNT";
+	id: "PROFILE" | "PLATFORM_REVIEW" | "PAYMENT_ACCOUNT" | "SHIPPING_FEE";
 	state: MockOnboardingState;
 	action: MockOnboardingAction;
 	title: string;
@@ -543,6 +546,7 @@ const ONBOARDING_TITLE = {
 	PROFILE: "商店資料",
 	PLATFORM_REVIEW: "平台審核",
 	PAYMENT_ACCOUNT: "收款帳戶",
+	SHIPPING_FEE: "運費設定",
 } as const;
 
 function task(
@@ -574,6 +578,12 @@ export function onboardingOf(flow: {
 		"NONE",
 		"平台審核通過後才能設定收款帳戶。",
 	);
+	const shippingFee = task(
+		"SHIPPING_FEE",
+		"ACTION_REQUIRED",
+		"EDIT_SHIPPING_FEE",
+		"尚未設定運費。",
+	);
 	switch (flow.status) {
 		case "NOT_STARTED":
 			return [
@@ -585,6 +595,7 @@ export function onboardingOf(flow: {
 					"還沒有送出商家認證申請。",
 				),
 				locked,
+				shippingFee,
 			];
 		case "DRAFT":
 			return [
@@ -596,6 +607,7 @@ export function onboardingOf(flow: {
 					"商家認證申請還是草稿，尚未送出。",
 				),
 				locked,
+				shippingFee,
 			];
 		case "REJECTED":
 			return [
@@ -607,6 +619,7 @@ export function onboardingOf(flow: {
 					"商家認證申請需要修改，修改後請重新送出。",
 				),
 				locked,
+				shippingFee,
 			];
 		case "SUBMITTED":
 			return [
@@ -618,6 +631,7 @@ export function onboardingOf(flow: {
 					"商家認證申請審核中，你不需要做任何事。",
 				),
 				locked,
+				shippingFee,
 			];
 		case "APPROVED": {
 			const review = task(
@@ -632,6 +646,7 @@ export function onboardingOf(flow: {
 						profile,
 						review,
 						task("PAYMENT_ACCOUNT", "COMPLETED", "NONE", "收款帳戶已啟用。"),
+						shippingFee,
 					];
 				case "ACTION_REQUIRED":
 					return [
@@ -643,6 +658,7 @@ export function onboardingOf(flow: {
 							"START_PAYMENT_ONBOARDING",
 							"提供身分與銀行資料後即可開始收款。資料由金流商收集，平台不經手。",
 						),
+						shippingFee,
 					];
 				case "UNDER_REVIEW":
 					return [
@@ -654,6 +670,7 @@ export function onboardingOf(flow: {
 							"NONE",
 							"金流商審核中，你不需要做任何事。",
 						),
+						shippingFee,
 					];
 				case "DISABLED":
 					return [
@@ -665,6 +682,7 @@ export function onboardingOf(flow: {
 							"CONTACT_SUPPORT",
 							"金流商目前無法啟用你的收款帳戶，請聯絡客服。",
 						),
+						shippingFee,
 					];
 				default:
 					return [
@@ -676,6 +694,7 @@ export function onboardingOf(flow: {
 							"NONE",
 							"正在建立收款帳戶，通常幾分鐘內完成。",
 						),
+						shippingFee,
 					];
 			}
 		}
@@ -701,7 +720,7 @@ export async function mockMyOnboarding(
 				status: { locale: "zh-TW", message: t.status },
 			})),
 			complete: tasks
-				.filter((t) => t.id !== "PROFILE")
+				.filter((t) => t.id === "PLATFORM_REVIEW" || t.id === "PAYMENT_ACCOUNT")
 				.every((t) => t.state === "COMPLETED"),
 		});
 	});
@@ -767,6 +786,22 @@ export async function mockMyKyc(
 		});
 	});
 	await mockMyOnboarding(page, flow.onboarding ?? onboardingOf(flow));
+	await page.route(GET_MY_SHIPPING_FEE_URL, (route) => {
+		void fulfillConnectError(route, "not_found", "尚未設定運費", undefined, [
+			errorInfoDetail("SHIPPING_FEE_NOT_CONFIGURED"),
+		]);
+	});
+	await page.route(SAVE_MY_SHIPPING_FEE_URL, (route) => {
+		const settings = connectRequestMessage(route).settings;
+		void fulfillConnect(route, {
+			settings: {
+				...(typeof settings === "object" && settings !== null
+					? (settings as Record<string, unknown>)
+					: {}),
+				etag: "shipping-fee-v1",
+			},
+		});
+	});
 	await page.route(REFRESH_MY_PAYMENT_ACCOUNT_URL, (route) => {
 		void fulfillConnect(route, {});
 	});

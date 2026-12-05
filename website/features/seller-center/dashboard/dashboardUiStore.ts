@@ -6,7 +6,7 @@ export type SellerOnboardingTaskId =
 	| "profile"
 	| "platform_review"
 	| "payment_account"
-	| "shipping"
+	| "shipping_fee"
 	| "product"
 	| "description"
 	/** 伺服器新增、這個版本的網頁還沒有專屬呈現的必要任務（`required_<OnboardingTaskId 數值>`）。 */
