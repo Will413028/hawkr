@@ -71,10 +71,10 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 |---|---|
 | 7001 `COUPON_NOT_FOUND` | not_found，句子（`ReasonCampaignNotFound`、`ReasonVoucherNotFound`）；別家的與不存在的相同（防枚舉） |
 | 7002 `COUPON_EXPIRED`、7021 `COUPON_CLAIM_OUT_OF_WINDOW` | `ErrorReason.COUPON_OUTSIDE_WINDOW`（failed_precondition） |
-| 7020 `COUPON_CLAIM_REQUIRES_ACTIVE`、7013 `COUPON_PUBLISH_REQUIRES_DRAFT` | `COUPON_CAMPAIGN_NOT_ACTIVE`（領券時活動不是進行中）；發布的狀態錯誤屬 B7-3b（需要時再加 ErrorReason） |
+| 7020 `COUPON_CLAIM_REQUIRES_ACTIVE`、7013 `COUPON_PUBLISH_REQUIRES_DRAFT` | `COUPON_CAMPAIGN_NOT_ACTIVE`（領券時活動不是進行中）；admin 發布非 DRAFT 的活動回 failed_precondition＋模組句子（`ReasonInvalidStatus`），不進 `ErrorReason`：呼叫者只有 admin 畫面，畫面不依原因分支（B7-6 定案） |
 | 7005 `COUPON_QUOTA_EXCEEDED` | `ErrorReason.COUPON_QUOTA_EXCEEDED` |
 | 7006 `COUPON_ISSUE_LIMIT_REACHED` | `ErrorReason.COUPON_ISSUE_LIMIT_REACHED` |
-| 7009 `COUPON_INVALID_STATUS`、7014 `COUPON_DISABLE_REQUIRES_ACTIVE` | 賣家結束活動冪等，不再有這個錯誤（D5），賣家的活動也沒有 DRAFT，所以 B7-3a 的 RPC 都不回它，ErrorReason 不收；admin 的作廢與發放（B7-3b）需要時再加 |
+| 7009 `COUPON_INVALID_STATUS`、7014 `COUPON_DISABLE_REQUIRES_ACTIVE` | 賣家結束活動冪等，不再有這個錯誤（D5），賣家的活動也沒有 DRAFT，所以 B7-3a 的 RPC 都不回它，ErrorReason 不收；admin 作廢已核銷的券、對非進行中活動發放同樣回 failed_precondition＋`ReasonInvalidStatus`，不進 `ErrorReason`，理由同上（B7-6 定案） |
 | 7003、7004、7008、7023、4011、4013（鎖券與驗券） | 模組句子（`ReasonVoucherUnavailable`、`ReasonNotApplicableToStore`、`ReasonVoucherLockedByOtherOrder`…），不進 `ErrorReason`：呼叫者是結帳（B8）與 `legacy/couponserver`（B7-4），不是買家與店家的 Connect |
 | 7007 `COUPON_ALREADY_RECEIVED` | 不再是錯誤：領券冪等，回既有的券 |
 | 7010 `COUPON_SELF_ISSUE_NOT_ALLOWED` | invalid_argument 加 `BadRequest`（`campaign.designated_buyer_ids`） |
@@ -90,6 +90,18 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 - 「無發放上限」與「上限 0」：`optional int32 total_issue_limit`，不設是無上限、設了至少 1，0 回 invalid_argument（`TestCreateCampaignDistinguishesNoLimitFromZero`、`TestSellerCampaignWireKeepsNoLimitUnset`）。
 - 列表的過濾在 SQL：可領列表排除時間窗外與別人的 DESIGNATED，停權狀態在一個請求內每家店只問 `Stores` 一次（`qualify.PerRequest`）；`SellerCampaign.expired` 由模組的時鐘算。port 讀取失敗仍讓整個請求失敗。
 - 結帳可用的券是 `ListMyVouchers` 帶 `checkout`（店家、訂單金額）：只回現在鎖得住的券（與 `Lock` 同一組檢查），附 `estimated_discount`；沒有另開 RPC。
+
+## 公司時期未完成項
+
+B7-6 對照現行程式碼的結果（清單來源：維護者的公司時期未完成項快照，B7 段 5 項；舊公司 repo 的 issue 內文取不到，只靠標題）。
+
+| 項目 | 結論 | 依據 |
+|---|---|---|
+| #2319 `consumeCoupon` 吞掉所有例外 | 已修：Java `CheckoutCouponGrpcClient.consumeCoupon` 不再吞例外，核銷失敗交 worker 重試（D10，B7-4a）；B8 改成結帳同 transaction 核銷後整段退場 | 計畫 D10；PR #480 |
+| #2391 `ListBuyerCouponsForSeller` 兩欄都是空的 | 刪除：沒有消費端，D6 不保留（BD33） | `rpc-servers.csv` 該列 `removed` |
+| #2361 適用範圍、帳號使用上限與可解釋的限制 | 已重新設計：範圍以 `Campaign.store_id` 為唯一依據（D16）；每人每活動一張由 `vouchers_campaign_buyer_key` 保證；不能領或不能用的原因經 `ErrorReason`（`COUPON_OUTSIDE_WINDOW`、`COUPON_CAMPAIGN_NOT_ACTIVE`、`COUPON_QUOTA_EXCEEDED`、`COUPON_ISSUE_LIMIT_REACHED`…）與 `ListMyVouchers(checkout)` 只回鎖得住的券表達 | `db/migrations/20261123135154_coupon_baseline.sql`；本檔 CodeMeta 段 |
+| #3530 補上 `chk_tpl_issuer_identity` CHECK | 已修：`campaigns_issuer_check` 保證 admin／賣家發行者互斥，另有 `campaigns_seller_scope_check` | `db/migrations/20261123135154_coupon_baseline.sql:34-35` |
+| #3531 `coupon.expiring` publish 失敗會靜默遺失 | 已修：`VoucherExpiring` 與每張券的提醒紀錄在同一個 transaction 寫入，失敗整筆回滾、下一輪重掃（D7 修訂） | `voucher_expiry_reminders`；計畫 D7 |
 
 ## 與 coupon-service 的差異
 
