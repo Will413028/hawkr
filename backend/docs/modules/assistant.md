@@ -68,4 +68,4 @@
 
 **驗收**：`internal/turn` 的 characterization 測試鎖舊 ai-service 的行為（比對 fixture 的事件種類與順序、文字串接、經觀察點取得的 tool 名稱與參數、結束或錯誤、LLM 請求的路由、使用者文字、回給 LLM 的 tool 結果）；回給 LLM 的 tool 結果有 6 份 fixture 是 A9-D15 的刻意偏離（狀態標籤改代碼、下游錯誤文字改代碼、追蹤查詢狀態），每份在測試的 `fedBackDeviations` 與 `statusRemap` 寫理由，其餘必須逐字相同；`latest_session_*` 兩份由 `internal/history` 的測試比對。
 
-**訂單 port 的錯誤轉換（A9-2c 已完成）**：`buyeragent.Orders` 的實作在 composition root（`cmd/hawkr/assistant.go`）以訂單服務 client 組成，把 `orderservice.ErrOrderNotFound` 轉成 `assistant.ErrOrderNotFound`（以 `%w` 包住原錯誤），`cmd/hawkr/assistant_test.go` 守住——否則「查無訂單」會被當成 `upstream_unavailable` 給模型。
+**訂單 port 的錯誤轉換（A9-2c 已完成）**：`buyeragent.Orders` 的實作在 composition root（`internal/app/assistant.go`）以訂單服務 client 組成，把 `orderservice.ErrOrderNotFound` 轉成 `assistant.ErrOrderNotFound`（以 `%w` 包住原錯誤），`internal/app/assistant_test.go` 守住——否則「查無訂單」會被當成 `upstream_unavailable` 給模型。

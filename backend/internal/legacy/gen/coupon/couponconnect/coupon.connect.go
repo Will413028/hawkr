@@ -33,15 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// CouponServiceListMyCouponsProcedure is the fully-qualified name of the CouponService's
-	// ListMyCoupons RPC.
-	CouponServiceListMyCouponsProcedure = "/hawkr.coupon.CouponService/ListMyCoupons"
-	// CouponServiceListAvailableCouponsProcedure is the fully-qualified name of the CouponService's
-	// ListAvailableCoupons RPC.
-	CouponServiceListAvailableCouponsProcedure = "/hawkr.coupon.CouponService/ListAvailableCoupons"
-	// CouponServiceBuyerClaimCouponProcedure is the fully-qualified name of the CouponService's
-	// BuyerClaimCoupon RPC.
-	CouponServiceBuyerClaimCouponProcedure = "/hawkr.coupon.CouponService/BuyerClaimCoupon"
 	// CouponServiceValidateCouponProcedure is the fully-qualified name of the CouponService's
 	// ValidateCoupon RPC.
 	CouponServiceValidateCouponProcedure = "/hawkr.coupon.CouponService/ValidateCoupon"
@@ -54,45 +45,6 @@ const (
 	// CouponServiceReleaseCouponProcedure is the fully-qualified name of the CouponService's
 	// ReleaseCoupon RPC.
 	CouponServiceReleaseCouponProcedure = "/hawkr.coupon.CouponService/ReleaseCoupon"
-	// CouponServiceSellerCreateTemplateProcedure is the fully-qualified name of the CouponService's
-	// SellerCreateTemplate RPC.
-	CouponServiceSellerCreateTemplateProcedure = "/hawkr.coupon.CouponService/SellerCreateTemplate"
-	// CouponServiceSellerListTemplatesProcedure is the fully-qualified name of the CouponService's
-	// SellerListTemplates RPC.
-	CouponServiceSellerListTemplatesProcedure = "/hawkr.coupon.CouponService/SellerListTemplates"
-	// CouponServiceSellerGetTemplateDetailProcedure is the fully-qualified name of the CouponService's
-	// SellerGetTemplateDetail RPC.
-	CouponServiceSellerGetTemplateDetailProcedure = "/hawkr.coupon.CouponService/SellerGetTemplateDetail"
-	// CouponServiceSellerRevokeTemplateProcedure is the fully-qualified name of the CouponService's
-	// SellerRevokeTemplate RPC.
-	CouponServiceSellerRevokeTemplateProcedure = "/hawkr.coupon.CouponService/SellerRevokeTemplate"
-	// CouponServiceListBuyerCouponsForSellerProcedure is the fully-qualified name of the
-	// CouponService's ListBuyerCouponsForSeller RPC.
-	CouponServiceListBuyerCouponsForSellerProcedure = "/hawkr.coupon.CouponService/ListBuyerCouponsForSeller"
-	// CouponServiceAdminCreateTemplateProcedure is the fully-qualified name of the CouponService's
-	// AdminCreateTemplate RPC.
-	CouponServiceAdminCreateTemplateProcedure = "/hawkr.coupon.CouponService/AdminCreateTemplate"
-	// CouponServiceAdminPublishTemplateProcedure is the fully-qualified name of the CouponService's
-	// AdminPublishTemplate RPC.
-	CouponServiceAdminPublishTemplateProcedure = "/hawkr.coupon.CouponService/AdminPublishTemplate"
-	// CouponServiceAdminDisableTemplateProcedure is the fully-qualified name of the CouponService's
-	// AdminDisableTemplate RPC.
-	CouponServiceAdminDisableTemplateProcedure = "/hawkr.coupon.CouponService/AdminDisableTemplate"
-	// CouponServiceAdminIssueCouponsProcedure is the fully-qualified name of the CouponService's
-	// AdminIssueCoupons RPC.
-	CouponServiceAdminIssueCouponsProcedure = "/hawkr.coupon.CouponService/AdminIssueCoupons"
-	// CouponServiceAdminDistributeTemplateProcedure is the fully-qualified name of the CouponService's
-	// AdminDistributeTemplate RPC.
-	CouponServiceAdminDistributeTemplateProcedure = "/hawkr.coupon.CouponService/AdminDistributeTemplate"
-	// CouponServiceAdminGrantCompensationCouponProcedure is the fully-qualified name of the
-	// CouponService's AdminGrantCompensationCoupon RPC.
-	CouponServiceAdminGrantCompensationCouponProcedure = "/hawkr.coupon.CouponService/AdminGrantCompensationCoupon"
-	// CouponServiceAdminVoidInstanceProcedure is the fully-qualified name of the CouponService's
-	// AdminVoidInstance RPC.
-	CouponServiceAdminVoidInstanceProcedure = "/hawkr.coupon.CouponService/AdminVoidInstance"
-	// CouponServiceAdminUpdateSellerQuotaProcedure is the fully-qualified name of the CouponService's
-	// AdminUpdateSellerQuota RPC.
-	CouponServiceAdminUpdateSellerQuotaProcedure = "/hawkr.coupon.CouponService/AdminUpdateSellerQuota"
 	// CouponServiceGrantSellerCompensationCouponProcedure is the fully-qualified name of the
 	// CouponService's GrantSellerCompensationCoupon RPC.
 	CouponServiceGrantSellerCompensationCouponProcedure = "/hawkr.coupon.CouponService/GrantSellerCompensationCoupon"
@@ -100,31 +52,10 @@ const (
 
 // CouponServiceClient is a client for the hawkr.coupon.CouponService service.
 type CouponServiceClient interface {
-	// ========== Buyer ==========
-	ListMyCoupons(context.Context, *connect.Request[coupon.ListMyCouponsRequest]) (*connect.Response[coupon.ListMyCouponsResponse], error)
-	ListAvailableCoupons(context.Context, *connect.Request[coupon.ListAvailableCouponsRequest]) (*connect.Response[coupon.ListAvailableCouponsResponse], error)
-	BuyerClaimCoupon(context.Context, *connect.Request[coupon.BuyerClaimCouponRequest]) (*connect.Response[coupon.BuyerClaimCouponResponse], error)
-	// ========== Order Service 內部呼叫 ==========
 	ValidateCoupon(context.Context, *connect.Request[coupon.ValidateCouponRequest]) (*connect.Response[coupon.ValidateCouponResponse], error)
 	ReserveCoupon(context.Context, *connect.Request[coupon.ReserveCouponRequest]) (*connect.Response[coupon.ReserveCouponResponse], error)
 	ConsumeCoupon(context.Context, *connect.Request[coupon.ConsumeCouponRequest]) (*connect.Response[coupon.ConsumeCouponResponse], error)
 	ReleaseCoupon(context.Context, *connect.Request[coupon.ReleaseCouponRequest]) (*connect.Response[coupon.ReleaseCouponResponse], error)
-	// ========== Seller ==========
-	SellerCreateTemplate(context.Context, *connect.Request[coupon.SellerCreateTemplateRequest]) (*connect.Response[coupon.SellerCreateTemplateResponse], error)
-	SellerListTemplates(context.Context, *connect.Request[coupon.SellerListTemplatesRequest]) (*connect.Response[coupon.SellerListTemplatesResponse], error)
-	SellerGetTemplateDetail(context.Context, *connect.Request[coupon.SellerGetTemplateDetailRequest]) (*connect.Response[coupon.SellerGetTemplateDetailResponse], error)
-	SellerRevokeTemplate(context.Context, *connect.Request[coupon.SellerRevokeTemplateRequest]) (*connect.Response[coupon.SellerRevokeTemplateResponse], error)
-	ListBuyerCouponsForSeller(context.Context, *connect.Request[coupon.ListBuyerCouponsForSellerRequest]) (*connect.Response[coupon.ListBuyerCouponsForSellerResponse], error)
-	// ========== Admin ==========
-	AdminCreateTemplate(context.Context, *connect.Request[coupon.AdminCreateTemplateRequest]) (*connect.Response[coupon.AdminCreateTemplateResponse], error)
-	AdminPublishTemplate(context.Context, *connect.Request[coupon.AdminPublishTemplateRequest]) (*connect.Response[coupon.AdminPublishTemplateResponse], error)
-	AdminDisableTemplate(context.Context, *connect.Request[coupon.AdminDisableTemplateRequest]) (*connect.Response[coupon.AdminDisableTemplateResponse], error)
-	AdminIssueCoupons(context.Context, *connect.Request[coupon.AdminIssueCouponsRequest]) (*connect.Response[coupon.AdminIssueCouponsResponse], error)
-	AdminDistributeTemplate(context.Context, *connect.Request[coupon.AdminDistributeTemplateRequest]) (*connect.Response[coupon.AdminDistributeTemplateResponse], error)
-	AdminGrantCompensationCoupon(context.Context, *connect.Request[coupon.AdminGrantCompensationCouponRequest]) (*connect.Response[coupon.AdminGrantCompensationCouponResponse], error)
-	AdminVoidInstance(context.Context, *connect.Request[coupon.AdminVoidInstanceRequest]) (*connect.Response[coupon.AdminVoidInstanceResponse], error)
-	AdminUpdateSellerQuota(context.Context, *connect.Request[coupon.AdminUpdateSellerQuotaRequest]) (*connect.Response[coupon.AdminUpdateSellerQuotaResponse], error)
-	// ========== AfterSales Service 呼叫 ==========
 	GrantSellerCompensationCoupon(context.Context, *connect.Request[coupon.GrantSellerCompensationCouponRequest]) (*connect.Response[coupon.GrantSellerCompensationCouponResponse], error)
 }
 
@@ -139,24 +70,6 @@ func NewCouponServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	couponServiceMethods := coupon.File_coupon_coupon_proto.Services().ByName("CouponService").Methods()
 	return &couponServiceClient{
-		listMyCoupons: connect.NewClient[coupon.ListMyCouponsRequest, coupon.ListMyCouponsResponse](
-			httpClient,
-			baseURL+CouponServiceListMyCouponsProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("ListMyCoupons")),
-			connect.WithClientOptions(opts...),
-		),
-		listAvailableCoupons: connect.NewClient[coupon.ListAvailableCouponsRequest, coupon.ListAvailableCouponsResponse](
-			httpClient,
-			baseURL+CouponServiceListAvailableCouponsProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("ListAvailableCoupons")),
-			connect.WithClientOptions(opts...),
-		),
-		buyerClaimCoupon: connect.NewClient[coupon.BuyerClaimCouponRequest, coupon.BuyerClaimCouponResponse](
-			httpClient,
-			baseURL+CouponServiceBuyerClaimCouponProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("BuyerClaimCoupon")),
-			connect.WithClientOptions(opts...),
-		),
 		validateCoupon: connect.NewClient[coupon.ValidateCouponRequest, coupon.ValidateCouponResponse](
 			httpClient,
 			baseURL+CouponServiceValidateCouponProcedure,
@@ -181,84 +94,6 @@ func NewCouponServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(couponServiceMethods.ByName("ReleaseCoupon")),
 			connect.WithClientOptions(opts...),
 		),
-		sellerCreateTemplate: connect.NewClient[coupon.SellerCreateTemplateRequest, coupon.SellerCreateTemplateResponse](
-			httpClient,
-			baseURL+CouponServiceSellerCreateTemplateProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("SellerCreateTemplate")),
-			connect.WithClientOptions(opts...),
-		),
-		sellerListTemplates: connect.NewClient[coupon.SellerListTemplatesRequest, coupon.SellerListTemplatesResponse](
-			httpClient,
-			baseURL+CouponServiceSellerListTemplatesProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("SellerListTemplates")),
-			connect.WithClientOptions(opts...),
-		),
-		sellerGetTemplateDetail: connect.NewClient[coupon.SellerGetTemplateDetailRequest, coupon.SellerGetTemplateDetailResponse](
-			httpClient,
-			baseURL+CouponServiceSellerGetTemplateDetailProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("SellerGetTemplateDetail")),
-			connect.WithClientOptions(opts...),
-		),
-		sellerRevokeTemplate: connect.NewClient[coupon.SellerRevokeTemplateRequest, coupon.SellerRevokeTemplateResponse](
-			httpClient,
-			baseURL+CouponServiceSellerRevokeTemplateProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("SellerRevokeTemplate")),
-			connect.WithClientOptions(opts...),
-		),
-		listBuyerCouponsForSeller: connect.NewClient[coupon.ListBuyerCouponsForSellerRequest, coupon.ListBuyerCouponsForSellerResponse](
-			httpClient,
-			baseURL+CouponServiceListBuyerCouponsForSellerProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("ListBuyerCouponsForSeller")),
-			connect.WithClientOptions(opts...),
-		),
-		adminCreateTemplate: connect.NewClient[coupon.AdminCreateTemplateRequest, coupon.AdminCreateTemplateResponse](
-			httpClient,
-			baseURL+CouponServiceAdminCreateTemplateProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminCreateTemplate")),
-			connect.WithClientOptions(opts...),
-		),
-		adminPublishTemplate: connect.NewClient[coupon.AdminPublishTemplateRequest, coupon.AdminPublishTemplateResponse](
-			httpClient,
-			baseURL+CouponServiceAdminPublishTemplateProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminPublishTemplate")),
-			connect.WithClientOptions(opts...),
-		),
-		adminDisableTemplate: connect.NewClient[coupon.AdminDisableTemplateRequest, coupon.AdminDisableTemplateResponse](
-			httpClient,
-			baseURL+CouponServiceAdminDisableTemplateProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminDisableTemplate")),
-			connect.WithClientOptions(opts...),
-		),
-		adminIssueCoupons: connect.NewClient[coupon.AdminIssueCouponsRequest, coupon.AdminIssueCouponsResponse](
-			httpClient,
-			baseURL+CouponServiceAdminIssueCouponsProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminIssueCoupons")),
-			connect.WithClientOptions(opts...),
-		),
-		adminDistributeTemplate: connect.NewClient[coupon.AdminDistributeTemplateRequest, coupon.AdminDistributeTemplateResponse](
-			httpClient,
-			baseURL+CouponServiceAdminDistributeTemplateProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminDistributeTemplate")),
-			connect.WithClientOptions(opts...),
-		),
-		adminGrantCompensationCoupon: connect.NewClient[coupon.AdminGrantCompensationCouponRequest, coupon.AdminGrantCompensationCouponResponse](
-			httpClient,
-			baseURL+CouponServiceAdminGrantCompensationCouponProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminGrantCompensationCoupon")),
-			connect.WithClientOptions(opts...),
-		),
-		adminVoidInstance: connect.NewClient[coupon.AdminVoidInstanceRequest, coupon.AdminVoidInstanceResponse](
-			httpClient,
-			baseURL+CouponServiceAdminVoidInstanceProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminVoidInstance")),
-			connect.WithClientOptions(opts...),
-		),
-		adminUpdateSellerQuota: connect.NewClient[coupon.AdminUpdateSellerQuotaRequest, coupon.AdminUpdateSellerQuotaResponse](
-			httpClient,
-			baseURL+CouponServiceAdminUpdateSellerQuotaProcedure,
-			connect.WithSchema(couponServiceMethods.ByName("AdminUpdateSellerQuota")),
-			connect.WithClientOptions(opts...),
-		),
 		grantSellerCompensationCoupon: connect.NewClient[coupon.GrantSellerCompensationCouponRequest, coupon.GrantSellerCompensationCouponResponse](
 			httpClient,
 			baseURL+CouponServiceGrantSellerCompensationCouponProcedure,
@@ -270,42 +105,11 @@ func NewCouponServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // couponServiceClient implements CouponServiceClient.
 type couponServiceClient struct {
-	listMyCoupons                 *connect.Client[coupon.ListMyCouponsRequest, coupon.ListMyCouponsResponse]
-	listAvailableCoupons          *connect.Client[coupon.ListAvailableCouponsRequest, coupon.ListAvailableCouponsResponse]
-	buyerClaimCoupon              *connect.Client[coupon.BuyerClaimCouponRequest, coupon.BuyerClaimCouponResponse]
 	validateCoupon                *connect.Client[coupon.ValidateCouponRequest, coupon.ValidateCouponResponse]
 	reserveCoupon                 *connect.Client[coupon.ReserveCouponRequest, coupon.ReserveCouponResponse]
 	consumeCoupon                 *connect.Client[coupon.ConsumeCouponRequest, coupon.ConsumeCouponResponse]
 	releaseCoupon                 *connect.Client[coupon.ReleaseCouponRequest, coupon.ReleaseCouponResponse]
-	sellerCreateTemplate          *connect.Client[coupon.SellerCreateTemplateRequest, coupon.SellerCreateTemplateResponse]
-	sellerListTemplates           *connect.Client[coupon.SellerListTemplatesRequest, coupon.SellerListTemplatesResponse]
-	sellerGetTemplateDetail       *connect.Client[coupon.SellerGetTemplateDetailRequest, coupon.SellerGetTemplateDetailResponse]
-	sellerRevokeTemplate          *connect.Client[coupon.SellerRevokeTemplateRequest, coupon.SellerRevokeTemplateResponse]
-	listBuyerCouponsForSeller     *connect.Client[coupon.ListBuyerCouponsForSellerRequest, coupon.ListBuyerCouponsForSellerResponse]
-	adminCreateTemplate           *connect.Client[coupon.AdminCreateTemplateRequest, coupon.AdminCreateTemplateResponse]
-	adminPublishTemplate          *connect.Client[coupon.AdminPublishTemplateRequest, coupon.AdminPublishTemplateResponse]
-	adminDisableTemplate          *connect.Client[coupon.AdminDisableTemplateRequest, coupon.AdminDisableTemplateResponse]
-	adminIssueCoupons             *connect.Client[coupon.AdminIssueCouponsRequest, coupon.AdminIssueCouponsResponse]
-	adminDistributeTemplate       *connect.Client[coupon.AdminDistributeTemplateRequest, coupon.AdminDistributeTemplateResponse]
-	adminGrantCompensationCoupon  *connect.Client[coupon.AdminGrantCompensationCouponRequest, coupon.AdminGrantCompensationCouponResponse]
-	adminVoidInstance             *connect.Client[coupon.AdminVoidInstanceRequest, coupon.AdminVoidInstanceResponse]
-	adminUpdateSellerQuota        *connect.Client[coupon.AdminUpdateSellerQuotaRequest, coupon.AdminUpdateSellerQuotaResponse]
 	grantSellerCompensationCoupon *connect.Client[coupon.GrantSellerCompensationCouponRequest, coupon.GrantSellerCompensationCouponResponse]
-}
-
-// ListMyCoupons calls hawkr.coupon.CouponService.ListMyCoupons.
-func (c *couponServiceClient) ListMyCoupons(ctx context.Context, req *connect.Request[coupon.ListMyCouponsRequest]) (*connect.Response[coupon.ListMyCouponsResponse], error) {
-	return c.listMyCoupons.CallUnary(ctx, req)
-}
-
-// ListAvailableCoupons calls hawkr.coupon.CouponService.ListAvailableCoupons.
-func (c *couponServiceClient) ListAvailableCoupons(ctx context.Context, req *connect.Request[coupon.ListAvailableCouponsRequest]) (*connect.Response[coupon.ListAvailableCouponsResponse], error) {
-	return c.listAvailableCoupons.CallUnary(ctx, req)
-}
-
-// BuyerClaimCoupon calls hawkr.coupon.CouponService.BuyerClaimCoupon.
-func (c *couponServiceClient) BuyerClaimCoupon(ctx context.Context, req *connect.Request[coupon.BuyerClaimCouponRequest]) (*connect.Response[coupon.BuyerClaimCouponResponse], error) {
-	return c.buyerClaimCoupon.CallUnary(ctx, req)
 }
 
 // ValidateCoupon calls hawkr.coupon.CouponService.ValidateCoupon.
@@ -328,71 +132,6 @@ func (c *couponServiceClient) ReleaseCoupon(ctx context.Context, req *connect.Re
 	return c.releaseCoupon.CallUnary(ctx, req)
 }
 
-// SellerCreateTemplate calls hawkr.coupon.CouponService.SellerCreateTemplate.
-func (c *couponServiceClient) SellerCreateTemplate(ctx context.Context, req *connect.Request[coupon.SellerCreateTemplateRequest]) (*connect.Response[coupon.SellerCreateTemplateResponse], error) {
-	return c.sellerCreateTemplate.CallUnary(ctx, req)
-}
-
-// SellerListTemplates calls hawkr.coupon.CouponService.SellerListTemplates.
-func (c *couponServiceClient) SellerListTemplates(ctx context.Context, req *connect.Request[coupon.SellerListTemplatesRequest]) (*connect.Response[coupon.SellerListTemplatesResponse], error) {
-	return c.sellerListTemplates.CallUnary(ctx, req)
-}
-
-// SellerGetTemplateDetail calls hawkr.coupon.CouponService.SellerGetTemplateDetail.
-func (c *couponServiceClient) SellerGetTemplateDetail(ctx context.Context, req *connect.Request[coupon.SellerGetTemplateDetailRequest]) (*connect.Response[coupon.SellerGetTemplateDetailResponse], error) {
-	return c.sellerGetTemplateDetail.CallUnary(ctx, req)
-}
-
-// SellerRevokeTemplate calls hawkr.coupon.CouponService.SellerRevokeTemplate.
-func (c *couponServiceClient) SellerRevokeTemplate(ctx context.Context, req *connect.Request[coupon.SellerRevokeTemplateRequest]) (*connect.Response[coupon.SellerRevokeTemplateResponse], error) {
-	return c.sellerRevokeTemplate.CallUnary(ctx, req)
-}
-
-// ListBuyerCouponsForSeller calls hawkr.coupon.CouponService.ListBuyerCouponsForSeller.
-func (c *couponServiceClient) ListBuyerCouponsForSeller(ctx context.Context, req *connect.Request[coupon.ListBuyerCouponsForSellerRequest]) (*connect.Response[coupon.ListBuyerCouponsForSellerResponse], error) {
-	return c.listBuyerCouponsForSeller.CallUnary(ctx, req)
-}
-
-// AdminCreateTemplate calls hawkr.coupon.CouponService.AdminCreateTemplate.
-func (c *couponServiceClient) AdminCreateTemplate(ctx context.Context, req *connect.Request[coupon.AdminCreateTemplateRequest]) (*connect.Response[coupon.AdminCreateTemplateResponse], error) {
-	return c.adminCreateTemplate.CallUnary(ctx, req)
-}
-
-// AdminPublishTemplate calls hawkr.coupon.CouponService.AdminPublishTemplate.
-func (c *couponServiceClient) AdminPublishTemplate(ctx context.Context, req *connect.Request[coupon.AdminPublishTemplateRequest]) (*connect.Response[coupon.AdminPublishTemplateResponse], error) {
-	return c.adminPublishTemplate.CallUnary(ctx, req)
-}
-
-// AdminDisableTemplate calls hawkr.coupon.CouponService.AdminDisableTemplate.
-func (c *couponServiceClient) AdminDisableTemplate(ctx context.Context, req *connect.Request[coupon.AdminDisableTemplateRequest]) (*connect.Response[coupon.AdminDisableTemplateResponse], error) {
-	return c.adminDisableTemplate.CallUnary(ctx, req)
-}
-
-// AdminIssueCoupons calls hawkr.coupon.CouponService.AdminIssueCoupons.
-func (c *couponServiceClient) AdminIssueCoupons(ctx context.Context, req *connect.Request[coupon.AdminIssueCouponsRequest]) (*connect.Response[coupon.AdminIssueCouponsResponse], error) {
-	return c.adminIssueCoupons.CallUnary(ctx, req)
-}
-
-// AdminDistributeTemplate calls hawkr.coupon.CouponService.AdminDistributeTemplate.
-func (c *couponServiceClient) AdminDistributeTemplate(ctx context.Context, req *connect.Request[coupon.AdminDistributeTemplateRequest]) (*connect.Response[coupon.AdminDistributeTemplateResponse], error) {
-	return c.adminDistributeTemplate.CallUnary(ctx, req)
-}
-
-// AdminGrantCompensationCoupon calls hawkr.coupon.CouponService.AdminGrantCompensationCoupon.
-func (c *couponServiceClient) AdminGrantCompensationCoupon(ctx context.Context, req *connect.Request[coupon.AdminGrantCompensationCouponRequest]) (*connect.Response[coupon.AdminGrantCompensationCouponResponse], error) {
-	return c.adminGrantCompensationCoupon.CallUnary(ctx, req)
-}
-
-// AdminVoidInstance calls hawkr.coupon.CouponService.AdminVoidInstance.
-func (c *couponServiceClient) AdminVoidInstance(ctx context.Context, req *connect.Request[coupon.AdminVoidInstanceRequest]) (*connect.Response[coupon.AdminVoidInstanceResponse], error) {
-	return c.adminVoidInstance.CallUnary(ctx, req)
-}
-
-// AdminUpdateSellerQuota calls hawkr.coupon.CouponService.AdminUpdateSellerQuota.
-func (c *couponServiceClient) AdminUpdateSellerQuota(ctx context.Context, req *connect.Request[coupon.AdminUpdateSellerQuotaRequest]) (*connect.Response[coupon.AdminUpdateSellerQuotaResponse], error) {
-	return c.adminUpdateSellerQuota.CallUnary(ctx, req)
-}
-
 // GrantSellerCompensationCoupon calls hawkr.coupon.CouponService.GrantSellerCompensationCoupon.
 func (c *couponServiceClient) GrantSellerCompensationCoupon(ctx context.Context, req *connect.Request[coupon.GrantSellerCompensationCouponRequest]) (*connect.Response[coupon.GrantSellerCompensationCouponResponse], error) {
 	return c.grantSellerCompensationCoupon.CallUnary(ctx, req)
@@ -400,31 +139,10 @@ func (c *couponServiceClient) GrantSellerCompensationCoupon(ctx context.Context,
 
 // CouponServiceHandler is an implementation of the hawkr.coupon.CouponService service.
 type CouponServiceHandler interface {
-	// ========== Buyer ==========
-	ListMyCoupons(context.Context, *connect.Request[coupon.ListMyCouponsRequest]) (*connect.Response[coupon.ListMyCouponsResponse], error)
-	ListAvailableCoupons(context.Context, *connect.Request[coupon.ListAvailableCouponsRequest]) (*connect.Response[coupon.ListAvailableCouponsResponse], error)
-	BuyerClaimCoupon(context.Context, *connect.Request[coupon.BuyerClaimCouponRequest]) (*connect.Response[coupon.BuyerClaimCouponResponse], error)
-	// ========== Order Service 內部呼叫 ==========
 	ValidateCoupon(context.Context, *connect.Request[coupon.ValidateCouponRequest]) (*connect.Response[coupon.ValidateCouponResponse], error)
 	ReserveCoupon(context.Context, *connect.Request[coupon.ReserveCouponRequest]) (*connect.Response[coupon.ReserveCouponResponse], error)
 	ConsumeCoupon(context.Context, *connect.Request[coupon.ConsumeCouponRequest]) (*connect.Response[coupon.ConsumeCouponResponse], error)
 	ReleaseCoupon(context.Context, *connect.Request[coupon.ReleaseCouponRequest]) (*connect.Response[coupon.ReleaseCouponResponse], error)
-	// ========== Seller ==========
-	SellerCreateTemplate(context.Context, *connect.Request[coupon.SellerCreateTemplateRequest]) (*connect.Response[coupon.SellerCreateTemplateResponse], error)
-	SellerListTemplates(context.Context, *connect.Request[coupon.SellerListTemplatesRequest]) (*connect.Response[coupon.SellerListTemplatesResponse], error)
-	SellerGetTemplateDetail(context.Context, *connect.Request[coupon.SellerGetTemplateDetailRequest]) (*connect.Response[coupon.SellerGetTemplateDetailResponse], error)
-	SellerRevokeTemplate(context.Context, *connect.Request[coupon.SellerRevokeTemplateRequest]) (*connect.Response[coupon.SellerRevokeTemplateResponse], error)
-	ListBuyerCouponsForSeller(context.Context, *connect.Request[coupon.ListBuyerCouponsForSellerRequest]) (*connect.Response[coupon.ListBuyerCouponsForSellerResponse], error)
-	// ========== Admin ==========
-	AdminCreateTemplate(context.Context, *connect.Request[coupon.AdminCreateTemplateRequest]) (*connect.Response[coupon.AdminCreateTemplateResponse], error)
-	AdminPublishTemplate(context.Context, *connect.Request[coupon.AdminPublishTemplateRequest]) (*connect.Response[coupon.AdminPublishTemplateResponse], error)
-	AdminDisableTemplate(context.Context, *connect.Request[coupon.AdminDisableTemplateRequest]) (*connect.Response[coupon.AdminDisableTemplateResponse], error)
-	AdminIssueCoupons(context.Context, *connect.Request[coupon.AdminIssueCouponsRequest]) (*connect.Response[coupon.AdminIssueCouponsResponse], error)
-	AdminDistributeTemplate(context.Context, *connect.Request[coupon.AdminDistributeTemplateRequest]) (*connect.Response[coupon.AdminDistributeTemplateResponse], error)
-	AdminGrantCompensationCoupon(context.Context, *connect.Request[coupon.AdminGrantCompensationCouponRequest]) (*connect.Response[coupon.AdminGrantCompensationCouponResponse], error)
-	AdminVoidInstance(context.Context, *connect.Request[coupon.AdminVoidInstanceRequest]) (*connect.Response[coupon.AdminVoidInstanceResponse], error)
-	AdminUpdateSellerQuota(context.Context, *connect.Request[coupon.AdminUpdateSellerQuotaRequest]) (*connect.Response[coupon.AdminUpdateSellerQuotaResponse], error)
-	// ========== AfterSales Service 呼叫 ==========
 	GrantSellerCompensationCoupon(context.Context, *connect.Request[coupon.GrantSellerCompensationCouponRequest]) (*connect.Response[coupon.GrantSellerCompensationCouponResponse], error)
 }
 
@@ -435,24 +153,6 @@ type CouponServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewCouponServiceHandler(svc CouponServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	couponServiceMethods := coupon.File_coupon_coupon_proto.Services().ByName("CouponService").Methods()
-	couponServiceListMyCouponsHandler := connect.NewUnaryHandler(
-		CouponServiceListMyCouponsProcedure,
-		svc.ListMyCoupons,
-		connect.WithSchema(couponServiceMethods.ByName("ListMyCoupons")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceListAvailableCouponsHandler := connect.NewUnaryHandler(
-		CouponServiceListAvailableCouponsProcedure,
-		svc.ListAvailableCoupons,
-		connect.WithSchema(couponServiceMethods.ByName("ListAvailableCoupons")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceBuyerClaimCouponHandler := connect.NewUnaryHandler(
-		CouponServiceBuyerClaimCouponProcedure,
-		svc.BuyerClaimCoupon,
-		connect.WithSchema(couponServiceMethods.ByName("BuyerClaimCoupon")),
-		connect.WithHandlerOptions(opts...),
-	)
 	couponServiceValidateCouponHandler := connect.NewUnaryHandler(
 		CouponServiceValidateCouponProcedure,
 		svc.ValidateCoupon,
@@ -477,84 +177,6 @@ func NewCouponServiceHandler(svc CouponServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(couponServiceMethods.ByName("ReleaseCoupon")),
 		connect.WithHandlerOptions(opts...),
 	)
-	couponServiceSellerCreateTemplateHandler := connect.NewUnaryHandler(
-		CouponServiceSellerCreateTemplateProcedure,
-		svc.SellerCreateTemplate,
-		connect.WithSchema(couponServiceMethods.ByName("SellerCreateTemplate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceSellerListTemplatesHandler := connect.NewUnaryHandler(
-		CouponServiceSellerListTemplatesProcedure,
-		svc.SellerListTemplates,
-		connect.WithSchema(couponServiceMethods.ByName("SellerListTemplates")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceSellerGetTemplateDetailHandler := connect.NewUnaryHandler(
-		CouponServiceSellerGetTemplateDetailProcedure,
-		svc.SellerGetTemplateDetail,
-		connect.WithSchema(couponServiceMethods.ByName("SellerGetTemplateDetail")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceSellerRevokeTemplateHandler := connect.NewUnaryHandler(
-		CouponServiceSellerRevokeTemplateProcedure,
-		svc.SellerRevokeTemplate,
-		connect.WithSchema(couponServiceMethods.ByName("SellerRevokeTemplate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceListBuyerCouponsForSellerHandler := connect.NewUnaryHandler(
-		CouponServiceListBuyerCouponsForSellerProcedure,
-		svc.ListBuyerCouponsForSeller,
-		connect.WithSchema(couponServiceMethods.ByName("ListBuyerCouponsForSeller")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminCreateTemplateHandler := connect.NewUnaryHandler(
-		CouponServiceAdminCreateTemplateProcedure,
-		svc.AdminCreateTemplate,
-		connect.WithSchema(couponServiceMethods.ByName("AdminCreateTemplate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminPublishTemplateHandler := connect.NewUnaryHandler(
-		CouponServiceAdminPublishTemplateProcedure,
-		svc.AdminPublishTemplate,
-		connect.WithSchema(couponServiceMethods.ByName("AdminPublishTemplate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminDisableTemplateHandler := connect.NewUnaryHandler(
-		CouponServiceAdminDisableTemplateProcedure,
-		svc.AdminDisableTemplate,
-		connect.WithSchema(couponServiceMethods.ByName("AdminDisableTemplate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminIssueCouponsHandler := connect.NewUnaryHandler(
-		CouponServiceAdminIssueCouponsProcedure,
-		svc.AdminIssueCoupons,
-		connect.WithSchema(couponServiceMethods.ByName("AdminIssueCoupons")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminDistributeTemplateHandler := connect.NewUnaryHandler(
-		CouponServiceAdminDistributeTemplateProcedure,
-		svc.AdminDistributeTemplate,
-		connect.WithSchema(couponServiceMethods.ByName("AdminDistributeTemplate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminGrantCompensationCouponHandler := connect.NewUnaryHandler(
-		CouponServiceAdminGrantCompensationCouponProcedure,
-		svc.AdminGrantCompensationCoupon,
-		connect.WithSchema(couponServiceMethods.ByName("AdminGrantCompensationCoupon")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminVoidInstanceHandler := connect.NewUnaryHandler(
-		CouponServiceAdminVoidInstanceProcedure,
-		svc.AdminVoidInstance,
-		connect.WithSchema(couponServiceMethods.ByName("AdminVoidInstance")),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponServiceAdminUpdateSellerQuotaHandler := connect.NewUnaryHandler(
-		CouponServiceAdminUpdateSellerQuotaProcedure,
-		svc.AdminUpdateSellerQuota,
-		connect.WithSchema(couponServiceMethods.ByName("AdminUpdateSellerQuota")),
-		connect.WithHandlerOptions(opts...),
-	)
 	couponServiceGrantSellerCompensationCouponHandler := connect.NewUnaryHandler(
 		CouponServiceGrantSellerCompensationCouponProcedure,
 		svc.GrantSellerCompensationCoupon,
@@ -563,12 +185,6 @@ func NewCouponServiceHandler(svc CouponServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/hawkr.coupon.CouponService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case CouponServiceListMyCouponsProcedure:
-			couponServiceListMyCouponsHandler.ServeHTTP(w, r)
-		case CouponServiceListAvailableCouponsProcedure:
-			couponServiceListAvailableCouponsHandler.ServeHTTP(w, r)
-		case CouponServiceBuyerClaimCouponProcedure:
-			couponServiceBuyerClaimCouponHandler.ServeHTTP(w, r)
 		case CouponServiceValidateCouponProcedure:
 			couponServiceValidateCouponHandler.ServeHTTP(w, r)
 		case CouponServiceReserveCouponProcedure:
@@ -577,32 +193,6 @@ func NewCouponServiceHandler(svc CouponServiceHandler, opts ...connect.HandlerOp
 			couponServiceConsumeCouponHandler.ServeHTTP(w, r)
 		case CouponServiceReleaseCouponProcedure:
 			couponServiceReleaseCouponHandler.ServeHTTP(w, r)
-		case CouponServiceSellerCreateTemplateProcedure:
-			couponServiceSellerCreateTemplateHandler.ServeHTTP(w, r)
-		case CouponServiceSellerListTemplatesProcedure:
-			couponServiceSellerListTemplatesHandler.ServeHTTP(w, r)
-		case CouponServiceSellerGetTemplateDetailProcedure:
-			couponServiceSellerGetTemplateDetailHandler.ServeHTTP(w, r)
-		case CouponServiceSellerRevokeTemplateProcedure:
-			couponServiceSellerRevokeTemplateHandler.ServeHTTP(w, r)
-		case CouponServiceListBuyerCouponsForSellerProcedure:
-			couponServiceListBuyerCouponsForSellerHandler.ServeHTTP(w, r)
-		case CouponServiceAdminCreateTemplateProcedure:
-			couponServiceAdminCreateTemplateHandler.ServeHTTP(w, r)
-		case CouponServiceAdminPublishTemplateProcedure:
-			couponServiceAdminPublishTemplateHandler.ServeHTTP(w, r)
-		case CouponServiceAdminDisableTemplateProcedure:
-			couponServiceAdminDisableTemplateHandler.ServeHTTP(w, r)
-		case CouponServiceAdminIssueCouponsProcedure:
-			couponServiceAdminIssueCouponsHandler.ServeHTTP(w, r)
-		case CouponServiceAdminDistributeTemplateProcedure:
-			couponServiceAdminDistributeTemplateHandler.ServeHTTP(w, r)
-		case CouponServiceAdminGrantCompensationCouponProcedure:
-			couponServiceAdminGrantCompensationCouponHandler.ServeHTTP(w, r)
-		case CouponServiceAdminVoidInstanceProcedure:
-			couponServiceAdminVoidInstanceHandler.ServeHTTP(w, r)
-		case CouponServiceAdminUpdateSellerQuotaProcedure:
-			couponServiceAdminUpdateSellerQuotaHandler.ServeHTTP(w, r)
 		case CouponServiceGrantSellerCompensationCouponProcedure:
 			couponServiceGrantSellerCompensationCouponHandler.ServeHTTP(w, r)
 		default:
@@ -613,18 +203,6 @@ func NewCouponServiceHandler(svc CouponServiceHandler, opts ...connect.HandlerOp
 
 // UnimplementedCouponServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCouponServiceHandler struct{}
-
-func (UnimplementedCouponServiceHandler) ListMyCoupons(context.Context, *connect.Request[coupon.ListMyCouponsRequest]) (*connect.Response[coupon.ListMyCouponsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.ListMyCoupons is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) ListAvailableCoupons(context.Context, *connect.Request[coupon.ListAvailableCouponsRequest]) (*connect.Response[coupon.ListAvailableCouponsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.ListAvailableCoupons is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) BuyerClaimCoupon(context.Context, *connect.Request[coupon.BuyerClaimCouponRequest]) (*connect.Response[coupon.BuyerClaimCouponResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.BuyerClaimCoupon is not implemented"))
-}
 
 func (UnimplementedCouponServiceHandler) ValidateCoupon(context.Context, *connect.Request[coupon.ValidateCouponRequest]) (*connect.Response[coupon.ValidateCouponResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.ValidateCoupon is not implemented"))
@@ -640,58 +218,6 @@ func (UnimplementedCouponServiceHandler) ConsumeCoupon(context.Context, *connect
 
 func (UnimplementedCouponServiceHandler) ReleaseCoupon(context.Context, *connect.Request[coupon.ReleaseCouponRequest]) (*connect.Response[coupon.ReleaseCouponResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.ReleaseCoupon is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) SellerCreateTemplate(context.Context, *connect.Request[coupon.SellerCreateTemplateRequest]) (*connect.Response[coupon.SellerCreateTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.SellerCreateTemplate is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) SellerListTemplates(context.Context, *connect.Request[coupon.SellerListTemplatesRequest]) (*connect.Response[coupon.SellerListTemplatesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.SellerListTemplates is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) SellerGetTemplateDetail(context.Context, *connect.Request[coupon.SellerGetTemplateDetailRequest]) (*connect.Response[coupon.SellerGetTemplateDetailResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.SellerGetTemplateDetail is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) SellerRevokeTemplate(context.Context, *connect.Request[coupon.SellerRevokeTemplateRequest]) (*connect.Response[coupon.SellerRevokeTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.SellerRevokeTemplate is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) ListBuyerCouponsForSeller(context.Context, *connect.Request[coupon.ListBuyerCouponsForSellerRequest]) (*connect.Response[coupon.ListBuyerCouponsForSellerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.ListBuyerCouponsForSeller is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminCreateTemplate(context.Context, *connect.Request[coupon.AdminCreateTemplateRequest]) (*connect.Response[coupon.AdminCreateTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminCreateTemplate is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminPublishTemplate(context.Context, *connect.Request[coupon.AdminPublishTemplateRequest]) (*connect.Response[coupon.AdminPublishTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminPublishTemplate is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminDisableTemplate(context.Context, *connect.Request[coupon.AdminDisableTemplateRequest]) (*connect.Response[coupon.AdminDisableTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminDisableTemplate is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminIssueCoupons(context.Context, *connect.Request[coupon.AdminIssueCouponsRequest]) (*connect.Response[coupon.AdminIssueCouponsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminIssueCoupons is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminDistributeTemplate(context.Context, *connect.Request[coupon.AdminDistributeTemplateRequest]) (*connect.Response[coupon.AdminDistributeTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminDistributeTemplate is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminGrantCompensationCoupon(context.Context, *connect.Request[coupon.AdminGrantCompensationCouponRequest]) (*connect.Response[coupon.AdminGrantCompensationCouponResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminGrantCompensationCoupon is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminVoidInstance(context.Context, *connect.Request[coupon.AdminVoidInstanceRequest]) (*connect.Response[coupon.AdminVoidInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminVoidInstance is not implemented"))
-}
-
-func (UnimplementedCouponServiceHandler) AdminUpdateSellerQuota(context.Context, *connect.Request[coupon.AdminUpdateSellerQuotaRequest]) (*connect.Response[coupon.AdminUpdateSellerQuotaResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.CouponService.AdminUpdateSellerQuota is not implemented"))
 }
 
 func (UnimplementedCouponServiceHandler) GrantSellerCompensationCoupon(context.Context, *connect.Request[coupon.GrantSellerCompensationCouponRequest]) (*connect.Response[coupon.GrantSellerCompensationCouponResponse], error) {

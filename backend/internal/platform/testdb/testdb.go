@@ -292,11 +292,16 @@ func (s *Server) NewURL(t *testing.T, steps ...Step) string {
 // 連線池掛著 lockorder.Checker：單體程式開的 transaction 第一次鎖某個模組的列時，已經持有排在它後面的模組的鎖
 // （單體規則 4），或送出無法解析的 SQL，測試失敗並列出兩句 SQL 與呼叫處。測試檔自己開的 transaction 不檢查。
 func (s *Server) NewDB(t *testing.T, steps ...Step) *db.DB {
+	d, _ := s.NewDBWithChecker(t, steps...)
+	return d
+}
+
+func (s *Server) NewDBWithChecker(t *testing.T, steps ...Step) (*db.DB, *lockorder.Checker) {
 	t.Helper()
 	return s.newDB(t, t.Error, steps...)
 }
 
-func (s *Server) newDB(t *testing.T, report func(...any), steps ...Step) *db.DB {
+func (s *Server) newDB(t *testing.T, report func(...any), steps ...Step) (*db.DB, *lockorder.Checker) {
 	t.Helper()
 	chk := lockorder.NewChecker()
 	t.Cleanup(func() {
@@ -312,7 +317,7 @@ func (s *Server) newDB(t *testing.T, report func(...any), steps ...Step) *db.DB 
 		t.Fatalf("testdb：連到測試 database：%v", err)
 	}
 	t.Cleanup(d.Close)
-	return d
+	return d, chk
 }
 
 func (s *Server) urlFor(name string) (string, error) {

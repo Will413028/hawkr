@@ -57,19 +57,19 @@
   {
    "id": "queue-duplicate-allowed",
    "stack": "go",
-   "file": "backend/cmd/hawkr/worker_queues.go",
+   "file": "backend/internal/app/worker_queues.go",
    "old": "if _, dup := queues[name]; dup {",
    "new": "if _, dup := queues[name]; dup && false {",
-   "test": "cmd/hawkr ^TestWorkerQueuesRejectsADuplicateKey$",
+   "test": "internal/app ^TestWorkerQueuesRejectsADuplicateKey$",
    "why": "a duplicate queue key silently overwrites the earlier concurrency"
   },
   {
    "id": "queue-non-positive-allowed",
    "stack": "go",
-   "file": "backend/cmd/hawkr/worker_queues.go",
+   "file": "backend/internal/app/worker_queues.go",
    "old": "if n <= 0 {",
    "new": "if n < 0 {",
-   "test": "cmd/hawkr ^TestWorkerQueuesRejectsNonPositiveConcurrency$",
+   "test": "internal/app ^TestWorkerQueuesRejectsNonPositiveConcurrency$",
    "why": "a zero-concurrency queue is accepted"
   },
   {
@@ -120,10 +120,10 @@
   {
    "id": "worker-default-concurrency-unchecked",
    "stack": "go",
-   "file": "backend/cmd/hawkr/worker_queues.go",
+   "file": "backend/internal/app/worker_queues.go",
    "old": "add(river.QueueDefault, defaultWorkers)",
    "new": "add(river.QueueDefault, max(defaultWorkers, 1))",
-   "test": "cmd/hawkr ^TestWorkerQueuesRejectsNonPositiveConcurrency$",
+   "test": "internal/app ^TestWorkerQueuesRejectsNonPositiveConcurrency$",
    "why": "a zero default-queue concurrency is silently replaced instead of failing startup"
   },
   {

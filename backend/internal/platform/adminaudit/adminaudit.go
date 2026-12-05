@@ -1,5 +1,5 @@
 // Package adminaudit 是後台動作的平台紀錄（D62；ADR 2026-11-14-platform-admin-audit-log）：platform 擁有 schema adminaudit（db/schema.sql），
-// 每個後台寫入 RPC 的 use case 在領域變更的同一個 transaction 內呼叫 Record 寫一筆（誰、什麼動作、對誰、什麼時候），讀取端是 cmd/hawkr 的營運子命令（List）。
+// 每個後台寫入 RPC 的 use case 在領域變更的同一個 transaction 內呼叫 Record 寫一筆（誰、什麼動作、對誰、什麼時候），讀取端是 internal/app 的營運子命令（List）。
 //
 // 只增不改：本套件只有 Record 與 List，沒有改寫或刪除的路徑。Record 不在 transaction 內呼叫會失敗（ErrNoTransaction）：紀錄與領域變更同生同滅，
 // 領域變更 rollback 時紀錄跟著消失（TestRecordRollsBackWithTheCallersTransaction）。detail 只放小的結構化內容，不放 secret、個資或原始 payload。
@@ -28,7 +28,7 @@ var migrationFiles embed.FS
 // Schema 是 adminaudit 的 schema 名稱。
 const Schema = "adminaudit"
 
-// Migrations 回傳 adminaudit schema 的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳 adminaudit schema 的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {

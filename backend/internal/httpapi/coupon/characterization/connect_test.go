@@ -61,9 +61,6 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 	return drv
 }
 
-func (d *connectDriver) Legacy() bool   { return false }
-func (d *connectDriver) AdminRPC() bool { return true }
-
 func (d *connectDriver) StoreOf(c ch.Caller) string      { return d.ids[c].Store }
 func (d *connectDriver) BuyerAccount(c ch.Caller) string { return d.ids[c].Account }
 func (d *connectDriver) BuyerID(c ch.Caller) string      { return d.ids[c].Buyer }
@@ -166,7 +163,7 @@ func (d *connectDriver) campaignInput(in TemplateInput) *pb.CampaignInput {
 func (d *connectDriver) templateOf(ctx context.Context, c *pb.Campaign) Template {
 	t := Template{
 		ID: c.GetId(), Title: c.GetTitle(), Target: targetFromProto(c.GetTargetType()), Status: StatusActive, Threshold: c.GetThresholdAmount(),
-		StoreID: c.GetStoreId(),
+		StoreID: c.GetStore().GetId(),
 	}
 	if cash := c.GetCash(); cash != nil {
 		t.Type, t.DiscountAmount = TypeCash, cash.GetAmount()
@@ -209,7 +206,7 @@ func (d *connectDriver) counts(ctx context.Context, id string) (issued, limit in
 
 func (d *connectDriver) sellerTemplate(ctx context.Context, c *pb.SellerCampaign) Template {
 	t := d.templateOf(ctx, c.GetCampaign())
-	t.Status, t.Issuer, t.IssuerStoreID = statusFromProto(c.GetStatus()), IssuerSeller, c.GetCampaign().GetStoreId()
+	t.Status, t.Issuer, t.IssuerStoreID = statusFromProto(c.GetStatus()), IssuerSeller, c.GetCampaign().GetStore().GetId()
 	t.IssuedCount, t.TotalIssueLimit = int(c.GetIssuedCount()), -1
 	if c.TotalIssueLimit != nil {
 		t.TotalIssueLimit = int(c.GetTotalIssueLimit())
@@ -400,9 +397,6 @@ func (d *connectDriver) AdminCreate(ctx context.Context, c ch.Caller, in Templat
 	case TypePercent:
 		campaign.Discount = &adminpb.AdminCampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: int32(in.DiscountPercent), MaxAmount: in.MaxDiscount}} //nolint:gosec // 情境的百分比很小
 	}
-	if in.StoreID != "" {
-		campaign.StoreId = &in.StoreID
-	}
 	if in.TotalIssueLimit > 0 {
 		limit := int32(in.TotalIssueLimit) //nolint:gosec // 情境的上限很小
 		campaign.TotalIssueLimit = &limit
@@ -433,8 +427,7 @@ func (d *connectDriver) AdminDisable(ctx context.Context, c ch.Caller, id string
 	return adminKind(err)
 }
 
-// AdminIssue 是 GrantVouchers；immediate（舊的代領）不再保留（D6），Distributed 恆為 0。
-func (d *connectDriver) AdminIssue(ctx context.Context, c ch.Caller, id string, accounts []string, _ bool) (IssueResult, error) {
+func (d *connectDriver) AdminIssue(ctx context.Context, c ch.Caller, id string, accounts []string) (IssueResult, error) {
 	res, err := d.admins[c].GrantVouchers(ctx, connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: id, BuyerIds: d.buyerIDs(accounts)}))
 	if err != nil {
 		return IssueResult{}, adminKind(err)

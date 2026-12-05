@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/codemeta/shipping_presentation.dart';
@@ -644,7 +645,7 @@ class CartController extends _$CartController {
     }
   }
 
-  Future<List<Map<String, dynamic>>> loadAvailableCoupons({
+  Future<List<Voucher>> loadAvailableCoupons({
     required String storeId,
     required int orderAmount,
   }) => ref

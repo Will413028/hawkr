@@ -1,3 +1,5 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as coupon;
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'code_meta.dart';
 
 typedef _LabelResolver = String? Function(String normalized);
@@ -49,26 +51,15 @@ class CodeMetaDisplay {
     );
   }
 
-  static String couponType(String? raw, {String fallback = ''}) {
-    final type = couponTypeMeta(raw);
-    if (type != null) return type.label;
-    return _fallback(raw, fallback);
+  static String couponType(coupon.DiscountType type, UiLocale locale) {
+    return type.uiText(locale) ?? commonUnknown(locale);
   }
 
-  static CouponType? couponTypeMeta(String? raw) {
-    final normalized = _normalize(raw);
-    if (normalized == null) return null;
-
-    return CouponType.fromValue(normalized) ??
-        CouponType.fromCode(normalized.toUpperCase()) ??
-        _legacyCouponType(normalized);
-  }
-
-  static String couponBadgeVariant(String? raw) {
-    return switch (couponTypeMeta(raw)) {
-      CouponType.percent => 'DISCOUNT',
-      CouponType.cash => 'CASH',
-      null => 'CASH',
+  static String couponBadgeVariant(coupon.DiscountType type) {
+    return switch (type) {
+      coupon.DiscountType.DISCOUNT_TYPE_PERCENT => 'PERCENT',
+      coupon.DiscountType.DISCOUNT_TYPE_CASH => 'CASH',
+      _ => 'CASH',
     };
   }
 
@@ -132,23 +123,10 @@ class CodeMetaDisplay {
     return normalized;
   }
 
-  static CouponType? _legacyCouponType(String normalized) {
-    return switch (normalized.toUpperCase()) {
-      'CASH' => CouponType.cash,
-      'DISCOUNT' || 'PERCENT' => CouponType.percent,
-      _ => null,
-    };
-  }
-
   static String? _normalize(String? raw) {
     if (raw == null) return null;
     final value = raw.trim();
     if (value.isEmpty || value == 'null') return null;
     return value;
-  }
-
-  static String _fallback(String? raw, String fallback) {
-    final normalized = _normalize(raw);
-    return normalized ?? fallback;
   }
 }

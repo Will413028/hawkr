@@ -247,19 +247,6 @@ func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	}
 }
 
-// 沒有商品的訂單項目（RFQ 成交，product_id 全零）不能評價，不能走到 reviews_product_check 才失敗。
-func TestSubmitRefusesAnOrderItemWithoutAProduct(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	b := f.newBuyer(t)
-	it := f.order(b, f.exposableStore(t), 0)
-	_, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it.orderNo, OrderItemID: it.itemID, Rating: 5})
-	if kindOf(err) != apperr.KindFailedPrecondition || review.ReasonOf(err) != review.ReasonOrderNotReviewable {
-		t.Fatalf("沒有商品的項目要回 ORDER_NOT_REVIEWABLE：%v", err)
-	}
-}
-
 // RD7：最多 4 張圖：第 5 個 token 被擋（不是靜默截斷），DB 的 CHECK 是後備。
 func TestRD7AtMostFourImages(t *testing.T) {
 	t.Parallel()

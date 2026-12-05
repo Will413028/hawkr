@@ -1,6 +1,5 @@
 // Package coupon 是 coupon 模組的 Connect handler：買家的券與可領的活動、店家發的活動（hawkr.coupon.v1alpha1.CouponAppService）。
 // 這裡只做欄位的轉換、身分的推導與顯示資料的組裝（店家卡片來自 seller、買家暱稱來自 buyer）；規則在 internal/modules/coupon。
-// 顯示資料讀取失敗整個請求失敗，不降級成空值（計畫 D3）。
 package coupon
 
 import (
@@ -14,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -30,6 +30,7 @@ type Module interface {
 	GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (coupon.VoucherView, error)
 	Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
+	CreateCampaignWithStoreState(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
 	GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (coupon.CampaignDetail, error)
 	EndCampaign(ctx context.Context, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
@@ -121,6 +122,8 @@ var reasons = map[coupon.Reason]apperr.Reason{
 	coupon.ReasonStoreSuspended:    apperr.ReasonCouponStoreSuspended,
 	coupon.ReasonIssueLimitReached: apperr.ReasonCouponIssueLimitReached,
 	coupon.ReasonQuotaExceeded:     apperr.ReasonCouponQuotaExceeded,
+	coupon.ReasonStoreNotFound:     apperr.ReasonCouponStoreNotFound,
+	coupon.ReasonStoreNotPublic:    apperr.ReasonCouponStoreNotPublic,
 }
 
 func (h *App) failure(err error, paths rpc.FieldPaths) error {
@@ -248,13 +251,10 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]*pb.Voucher, len(page.Vouchers))
-	for i, v := range page.Vouchers {
-		out[i] = toVoucher(v, cards, in.Checkout != nil)
+	cards := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
+	out := make([]*pb.Voucher, 0, len(page.Vouchers))
+	for _, v := range page.Vouchers {
+		out = append(out, toVoucher(v, cards, in.Checkout != nil))
 	}
 	return connect.NewResponse(&pb.ListMyVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
@@ -285,13 +285,10 @@ func (h *App) ListClaimableCampaigns(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, campaignStoreIDs(page.Campaigns))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]*pb.Campaign, len(page.Campaigns))
-	for i, c := range page.Campaigns {
-		out[i] = toCampaign(c, cards)
+	cards := h.storeCards(ctx, campaignStoreIDs(page.Campaigns))
+	out := make([]*pb.Campaign, 0, len(page.Campaigns))
+	for _, c := range page.Campaigns {
+		out = append(out, toCampaign(c, cards))
 	}
 	return connect.NewResponse(&pb.ListClaimableCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
@@ -313,9 +310,12 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards, err := h.storeCards(ctx, voucherStoreIDs([]coupon.VoucherView{view}))
-	if err != nil {
-		return nil, err
+	cards := map[int64]*commonpb.StoreCard{}
+	if view.Campaign.StoreID != nil {
+		card := admissionStoreCard(ctx, h.log, h.images, coupon.StoreState{StoreID: *view.Campaign.StoreID, Card: res.StoreCard})
+		if card != nil {
+			cards[*view.Campaign.StoreID] = card
+		}
 	}
 	return connect.NewResponse(&pb.ClaimCouponResponse{Voucher: toVoucher(view, cards, false)}), nil
 }
@@ -363,11 +363,12 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
-	c, err := h.module.CreateCampaign(ctx, create)
+	c, state, err := h.module.CreateCampaignWithStoreState(ctx, create)
 	if err != nil {
 		return nil, h.failure(err, createPaths)
 	}
-	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false)}), nil
+	storeCard := admissionStoreCard(ctx, h.log, h.images, state)
+	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false, storeCard)}), nil
 }
 
 func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCampaignsRequest]) (*connect.Response[pb.ListCampaignsResponse], error) {
@@ -390,6 +391,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	if err != nil {
 		return nil, err
 	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	in.StoreID = st.StoreID
 	scope := rpc.FilterScope(procedure, rpc.FormatID(st.StoreID), statusKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
@@ -401,7 +403,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	}
 	out := make([]*pb.SellerCampaign, len(page.Campaigns))
 	for i, c := range page.Campaigns {
-		out[i] = toSellerCampaign(c.Campaign, c.Expired)
+		out[i] = toSellerCampaign(c.Campaign, c.Expired, storeCard)
 	}
 	return connect.NewResponse(&pb.ListCampaignsResponse{
 		Campaigns: out, NextPageToken: nextToken(scope, page.Next), MaxActiveCampaigns: page.MaxActive, ActiveCampaigns: page.CurrentActive,
@@ -418,6 +420,7 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 	if err != nil {
 		return nil, err
 	}
+	storeCard := h.sellerResponseStoreCard(ctx, st)
 	d, err := h.module.GetSellerCampaign(ctx, st.StoreID, id)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -427,7 +430,7 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 		return nil, err
 	}
 	return connect.NewResponse(&pb.GetCampaignResponse{
-		Campaign: toSellerCampaign(d.Campaign, d.Expired), DesignatedBuyers: buyers,
+		Campaign: toSellerCampaign(d.Campaign, d.Expired, storeCard), DesignatedBuyers: buyers,
 		AvailableCount: d.Available, LockedCount: d.Locked, RedeemedCount: d.Redeemed, VoidedCount: d.Voided,
 	}), nil
 }
@@ -450,5 +453,6 @@ func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampai
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	return connect.NewResponse(&pb.EndCampaignResponse{Campaign: toSellerCampaign(d.Campaign, d.Expired), VoidedVouchers: int32(min(res.Voided, 1<<31-1))}), nil //nolint:gosec // 夾在 int32 範圍內
+	storeCard := h.sellerResponseStoreCard(ctx, st)
+	return connect.NewResponse(&pb.EndCampaignResponse{Campaign: toSellerCampaign(d.Campaign, d.Expired, storeCard), VoidedVouchers: int32(min(res.Voided, 1<<31-1))}), nil //nolint:gosec // 夾在 int32 範圍內
 }

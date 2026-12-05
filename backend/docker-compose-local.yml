@@ -65,8 +65,6 @@ services:
       PRODUCT_SERVICE_PORT: 9912
       ORDER_SERVICE_HOST: order-service
       ORDER_SERVICE_PORT: 9914
-      COUPON_SERVICE_HOST: coupon-service
-      COUPON_SERVICE_GRPC_PORT: 9951
       AFTERSALES_SERVICE_HOST: aftersales-service
       AFTERSALES_SERVICE_GRPC_PORT: 9923
       SHIPPING_SERVICE_HOST: shipping-service
@@ -315,8 +313,8 @@ services:
       INVOICE_SERVICE_GRPC_PORT: 10041
       LEGACY_SELLER_GRPC_HOST: host.docker.internal
       LEGACY_SELLER_GRPC_PORT: 9941
-      COUPON_SERVICE_HOST: coupon-service
-      COUPON_SERVICE_GRPC_PORT: 9951
+      COUPON_SERVICE_HOST: host.docker.internal
+      COUPON_SERVICE_GRPC_PORT: 9941
       SHIPPING_SERVICE_HOST: shipping-service
       SHIPPING_SERVICE_GRPC_PORT: 9931
       AFTERSALES_SERVICE_HOST: aftersales-service
@@ -440,8 +438,8 @@ services:
       LEGACY_PAYMENT_GRPC_PORT: 9941
       SHIPPING_SERVICE_HOST: shipping-service
       SHIPPING_SERVICE_GRPC_PORT: 9931
-      COUPON_SERVICE_HOST: coupon-service
-      COUPON_SERVICE_GRPC_PORT: 9951
+      COUPON_SERVICE_HOST: host.docker.internal
+      COUPON_SERVICE_GRPC_PORT: 9941
       LEGACY_BUYER_GRPC_HOST: host.docker.internal
       LEGACY_BUYER_GRPC_PORT: 9941
       LEGACY_SELLER_GRPC_HOST: host.docker.internal
@@ -745,66 +743,6 @@ services:
       SKIP_ACCOUNT_TYPE_CHECK: ${SKIP_ACCOUNT_TYPE_CHECK:-true}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9926/actuator/health"]
-      interval: 60s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - hawkr-network
-
-  # ==========================================
-  # Coupon Service
-  # ==========================================
-
-  coupon-service:
-    build:
-      context: .
-      dockerfile: services/java/coupon-service/Dockerfile
-    image: hawkr/coupon-service:latest
-    container_name: coupon-service
-    restart: unless-stopped
-    ports:
-      - "9950:9950"
-      - "9951:9951"
-    environment:
-      # 內部身分 HMAC 簽章（#1366）；permissive 過渡期缺 secret 不簽/不驗，本地可於 .env 設 secret 測試簽章。
-      INTERNAL_AUTH_MODE: ${INTERNAL_AUTH_MODE:-permissive}
-      INTERNAL_SERVICE_HMAC_SECRET: ${INTERNAL_SERVICE_HMAC_SECRET:-}
-      INTERNAL_SERVICE_HMAC_SECRET_PREV: ${INTERNAL_SERVICE_HMAC_SECRET_PREV:-}
-      TZ: UTC
-      SERVER_PORT: 9950
-      GRPC_PORT: 9951
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: hawkr_coupon
-      DB_USER: dbadmin
-      DB_PASSWORD: Hawkr2024Admin
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: HawkrRedis2026
-      # RabbitMQ
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USERNAME: guest
-      RABBITMQ_PASSWORD: guest
-      FLYWAY_ENABLED: "true"
-      NACOS_ENABLED: "false"
-      JAVA_OPTS: ${JAVA_OPTS}
-      SKIP_ACCOUNT_TYPE_CHECK: ${SKIP_ACCOUNT_TYPE_CHECK:-true}
-      LEGACY_SELLER_GRPC_HOST: host.docker.internal
-      LEGACY_SELLER_GRPC_PORT: 9941
-      ACCOUNT_SERVICE_HOST: host.docker.internal
-      ACCOUNT_SERVICE_GRPC_PORT: 9941
-      ORDER_SERVICE_HOST: order-service
-      ORDER_SERVICE_GRPC_PORT: 9915
-      LEGACY_BUYER_GRPC_HOST: host.docker.internal
-      LEGACY_BUYER_GRPC_PORT: 9941
-      # 自動釋放 / 到期排程與管理員 fallback 圖（application.yml coupon.*）
-      AUTO_RELEASE_ENABLED: ${AUTO_RELEASE_ENABLED:-true}
-      AUTO_EXPIRE_ENABLED: ${AUTO_EXPIRE_ENABLED:-true}
-      COUPON_ADMIN_FALLBACK_IMAGE_KEY: ${COUPON_ADMIN_FALLBACK_IMAGE_KEY:-public/system/coupon-default.png}
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9950/actuator/health"]
       interval: 60s
       timeout: 10s
       retries: 3

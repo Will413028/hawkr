@@ -390,11 +390,9 @@ type AdminCampaignInput struct {
 	Discount isAdminCampaignInput_Discount `protobuf_oneof:"discount"`
 	// 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
 	ThresholdAmount int64 `protobuf:"varint,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
-	// 可以是 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument，COMPENSATION 只由系統建立。
-	TargetType v1alpha1.TargetType `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
-	// 適用的店家；不設是全平台。店家不存在或已關閉（CLOSED）回 invalid_argument，指出 campaign.store_id；停權的店家不擋。
-	StoreId   *string                `protobuf:"bytes,6,opt,name=store_id,json=storeId,proto3,oneof" json:"store_id,omitempty"`
-	StartTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	// 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
+	TargetType v1alpha1.TargetType    `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
+	StartTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// 必須晚於現在與 start_time。
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// 總發行量；不設是無上限，設了至少 1（0 回 invalid_argument，不當成無上限）。
@@ -479,13 +477,6 @@ func (x *AdminCampaignInput) GetTargetType() v1alpha1.TargetType {
 		return x.TargetType
 	}
 	return v1alpha1.TargetType(0)
-}
-
-func (x *AdminCampaignInput) GetStoreId() string {
-	if x != nil && x.StoreId != nil {
-		return *x.StoreId
-	}
-	return ""
 }
 
 func (x *AdminCampaignInput) GetStartTime() *timestamppb.Timestamp {
@@ -1099,6 +1090,98 @@ func (*SetSellerQuotaResponse) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{16}
 }
 
+// GetSellerQuotaRequest 指定要查詢配額的店家；店家不存在回 not_found。
+type GetSellerQuotaRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 店家 ID；店家不存在回 not_found。
+	StoreId       string `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSellerQuotaRequest) Reset() {
+	*x = GetSellerQuotaRequest{}
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSellerQuotaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSellerQuotaRequest) ProtoMessage() {}
+
+func (x *GetSellerQuotaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSellerQuotaRequest.ProtoReflect.Descriptor instead.
+func (*GetSellerQuotaRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetSellerQuotaRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+// GetSellerQuotaResponse 回傳店家同時進行的活動數上限；沒有自訂配額時回傳預設值。
+type GetSellerQuotaResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 店家同時進行的活動數上限；沒有自訂配額時是預設值。
+	MaxActiveCampaigns int32 `protobuf:"varint,1,opt,name=max_active_campaigns,json=maxActiveCampaigns,proto3" json:"max_active_campaigns,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetSellerQuotaResponse) Reset() {
+	*x = GetSellerQuotaResponse{}
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSellerQuotaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSellerQuotaResponse) ProtoMessage() {}
+
+func (x *GetSellerQuotaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSellerQuotaResponse.ProtoReflect.Descriptor instead.
+func (*GetSellerQuotaResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetSellerQuotaResponse) GetMaxActiveCampaigns() int32 {
+	if x != nil {
+		return x.MaxActiveCampaigns
+	}
+	return 0
+}
+
 type ListCampaignsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
@@ -1114,7 +1197,7 @@ type ListCampaignsRequest struct {
 
 func (x *ListCampaignsRequest) Reset() {
 	*x = ListCampaignsRequest{}
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[17]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1126,7 +1209,7 @@ func (x *ListCampaignsRequest) String() string {
 func (*ListCampaignsRequest) ProtoMessage() {}
 
 func (x *ListCampaignsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[17]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1139,7 +1222,7 @@ func (x *ListCampaignsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCampaignsRequest.ProtoReflect.Descriptor instead.
 func (*ListCampaignsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListCampaignsRequest) GetPageSize() int32 {
@@ -1181,7 +1264,7 @@ type ListCampaignsResponse struct {
 
 func (x *ListCampaignsResponse) Reset() {
 	*x = ListCampaignsResponse{}
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[18]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1193,7 +1276,7 @@ func (x *ListCampaignsResponse) String() string {
 func (*ListCampaignsResponse) ProtoMessage() {}
 
 func (x *ListCampaignsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[18]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1206,7 +1289,7 @@ func (x *ListCampaignsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCampaignsResponse.ProtoReflect.Descriptor instead.
 func (*ListCampaignsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{18}
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListCampaignsResponse) GetCampaigns() []*AdminCampaign {
@@ -1232,7 +1315,7 @@ type GetCampaignRequest struct {
 
 func (x *GetCampaignRequest) Reset() {
 	*x = GetCampaignRequest{}
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[19]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1327,7 @@ func (x *GetCampaignRequest) String() string {
 func (*GetCampaignRequest) ProtoMessage() {}
 
 func (x *GetCampaignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[19]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1340,7 @@ func (x *GetCampaignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCampaignRequest.ProtoReflect.Descriptor instead.
 func (*GetCampaignRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{19}
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetCampaignRequest) GetCampaignId() string {
@@ -1283,7 +1366,7 @@ type GetCampaignResponse struct {
 
 func (x *GetCampaignResponse) Reset() {
 	*x = GetCampaignResponse{}
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[20]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1378,7 @@ func (x *GetCampaignResponse) String() string {
 func (*GetCampaignResponse) ProtoMessage() {}
 
 func (x *GetCampaignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[20]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1391,7 @@ func (x *GetCampaignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCampaignResponse.ProtoReflect.Descriptor instead.
 func (*GetCampaignResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetCampaignResponse) GetCampaign() *AdminCampaign {
@@ -1367,7 +1450,7 @@ type ListBuyerVouchersRequest struct {
 
 func (x *ListBuyerVouchersRequest) Reset() {
 	*x = ListBuyerVouchersRequest{}
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[21]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1379,7 +1462,7 @@ func (x *ListBuyerVouchersRequest) String() string {
 func (*ListBuyerVouchersRequest) ProtoMessage() {}
 
 func (x *ListBuyerVouchersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[21]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1392,7 +1475,7 @@ func (x *ListBuyerVouchersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBuyerVouchersRequest.ProtoReflect.Descriptor instead.
 func (*ListBuyerVouchersRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListBuyerVouchersRequest) GetBuyerId() string {
@@ -1433,7 +1516,7 @@ type ListBuyerVouchersResponse struct {
 
 func (x *ListBuyerVouchersResponse) Reset() {
 	*x = ListBuyerVouchersResponse{}
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[22]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1445,7 +1528,7 @@ func (x *ListBuyerVouchersResponse) String() string {
 func (*ListBuyerVouchersResponse) ProtoMessage() {}
 
 func (x *ListBuyerVouchersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[22]
+	mi := &file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1458,7 +1541,7 @@ func (x *ListBuyerVouchersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBuyerVouchersResponse.ProtoReflect.Descriptor instead.
 func (*ListBuyerVouchersResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{22}
+	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListBuyerVouchersResponse) GetVouchers() []*AdminVoucher {
@@ -1509,25 +1592,23 @@ const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\fIssuerFilter\x12I\n" +
 	"\bplatform\x18\x01 \x01(\v2+.hawkr.admin.coupon.v1alpha1.PlatformIssuerH\x00R\bplatform\x12\x1b\n" +
 	"\bstore_id\x18\x02 \x01(\tH\x00R\astoreIdB\b\n" +
-	"\x06issuer\"\xd0\x04\n" +
+	"\x06issuer\"\xb3\x04\n" +
 	"\x12AdminCampaignInput\x12\x19\n" +
 	"\x05title\x18\x01 \x01(\tB\x03\xe0A\x02R\x05title\x129\n" +
 	"\x04cash\x18\x02 \x01(\v2#.hawkr.coupon.v1alpha1.CashDiscountH\x00R\x04cash\x12B\n" +
 	"\apercent\x18\x03 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountH\x00R\apercent\x12)\n" +
 	"\x10threshold_amount\x18\x04 \x01(\x03R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x05 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x02R\n" +
-	"targetType\x12\x1e\n" +
-	"\bstore_id\x18\x06 \x01(\tH\x01R\astoreId\x88\x01\x01\x12>\n" +
+	"targetType\x12>\n" +
 	"\n" +
 	"start_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\tstartTime\x12:\n" +
 	"\bend_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\aendTime\x12/\n" +
-	"\x11total_issue_limit\x18\t \x01(\x05H\x02R\x0ftotalIssueLimit\x88\x01\x01\x120\n" +
+	"\x11total_issue_limit\x18\t \x01(\x05H\x01R\x0ftotalIssueLimit\x88\x01\x01\x120\n" +
 	"\x14designated_buyer_ids\x18\n" +
 	" \x03(\tR\x12designatedBuyerIdsB\n" +
 	"\n" +
-	"\bdiscountB\v\n" +
-	"\t_store_idB\x14\n" +
-	"\x12_total_issue_limit\"i\n" +
+	"\bdiscountB\x14\n" +
+	"\x12_total_issue_limitJ\x04\b\x06\x10\aR\bstore_id\"i\n" +
 	"\x15CreateCampaignRequest\x12P\n" +
 	"\bcampaign\x18\x01 \x01(\v2/.hawkr.admin.coupon.v1alpha1.AdminCampaignInputB\x03\xe0A\x02R\bcampaign\"`\n" +
 	"\x16CreateCampaignResponse\x12F\n" +
@@ -1559,7 +1640,11 @@ const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x15SetSellerQuotaRequest\x12\x1e\n" +
 	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x125\n" +
 	"\x14max_active_campaigns\x18\x02 \x01(\x05B\x03\xe0A\x02R\x12maxActiveCampaigns\"\x18\n" +
-	"\x16SetSellerQuotaResponse\"\xf4\x01\n" +
+	"\x16SetSellerQuotaResponse\"7\n" +
+	"\x15GetSellerQuotaRequest\x12\x1e\n" +
+	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\"J\n" +
+	"\x16GetSellerQuotaResponse\x120\n" +
+	"\x14max_active_campaigns\x18\x01 \x01(\x05R\x12maxActiveCampaigns\"\xf4\x01\n" +
 	"\x14ListCampaignsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1589,14 +1674,15 @@ const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\bstatuses\x18\x04 \x03(\x0e2$.hawkr.coupon.v1alpha1.VoucherStatusR\bstatuses\"\x8a\x01\n" +
 	"\x19ListBuyerVouchersResponse\x12E\n" +
 	"\bvouchers\x18\x01 \x03(\v2).hawkr.admin.coupon.v1alpha1.AdminVoucherR\bvouchers\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\xf1\b\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\xf1\t\n" +
 	"\x12CouponAdminService\x12y\n" +
 	"\x0eCreateCampaign\x122.hawkr.admin.coupon.v1alpha1.CreateCampaignRequest\x1a3.hawkr.admin.coupon.v1alpha1.CreateCampaignResponse\x12|\n" +
 	"\x0fPublishCampaign\x123.hawkr.admin.coupon.v1alpha1.PublishCampaignRequest\x1a4.hawkr.admin.coupon.v1alpha1.PublishCampaignResponse\x12u\n" +
 	"\vEndCampaign\x12/.hawkr.admin.coupon.v1alpha1.EndCampaignRequest\x1a0.hawkr.admin.coupon.v1alpha1.EndCampaignResponse\"\x03\x90\x02\x02\x12{\n" +
 	"\rGrantVouchers\x121.hawkr.admin.coupon.v1alpha1.GrantVouchersRequest\x1a2.hawkr.admin.coupon.v1alpha1.GrantVouchersResponse\"\x03\x90\x02\x02\x12p\n" +
 	"\vVoidVoucher\x12/.hawkr.admin.coupon.v1alpha1.VoidVoucherRequest\x1a0.hawkr.admin.coupon.v1alpha1.VoidVoucherResponse\x12~\n" +
-	"\x0eSetSellerQuota\x122.hawkr.admin.coupon.v1alpha1.SetSellerQuotaRequest\x1a3.hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse\"\x03\x90\x02\x02\x12{\n" +
+	"\x0eSetSellerQuota\x122.hawkr.admin.coupon.v1alpha1.SetSellerQuotaRequest\x1a3.hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse\"\x03\x90\x02\x02\x12~\n" +
+	"\x0eGetSellerQuota\x122.hawkr.admin.coupon.v1alpha1.GetSellerQuotaRequest\x1a3.hawkr.admin.coupon.v1alpha1.GetSellerQuotaResponse\"\x03\x90\x02\x01\x12{\n" +
 	"\rListCampaigns\x121.hawkr.admin.coupon.v1alpha1.ListCampaignsRequest\x1a2.hawkr.admin.coupon.v1alpha1.ListCampaignsResponse\"\x03\x90\x02\x01\x12u\n" +
 	"\vGetCampaign\x12/.hawkr.admin.coupon.v1alpha1.GetCampaignRequest\x1a0.hawkr.admin.coupon.v1alpha1.GetCampaignResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
 	"\x11ListBuyerVouchers\x125.hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest\x1a6.hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse\"\x03\x90\x02\x01B\xa2\x02\n" +
@@ -1614,7 +1700,7 @@ func file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDescData
 }
 
-var file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_hawkr_admin_coupon_v1alpha1_coupon_proto_goTypes = []any{
 	(*AdminCampaign)(nil),             // 0: hawkr.admin.coupon.v1alpha1.AdminCampaign
 	(*AdminVoucher)(nil),              // 1: hawkr.admin.coupon.v1alpha1.AdminVoucher
@@ -1633,46 +1719,48 @@ var file_hawkr_admin_coupon_v1alpha1_coupon_proto_goTypes = []any{
 	(*VoidVoucherResponse)(nil),       // 14: hawkr.admin.coupon.v1alpha1.VoidVoucherResponse
 	(*SetSellerQuotaRequest)(nil),     // 15: hawkr.admin.coupon.v1alpha1.SetSellerQuotaRequest
 	(*SetSellerQuotaResponse)(nil),    // 16: hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse
-	(*ListCampaignsRequest)(nil),      // 17: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest
-	(*ListCampaignsResponse)(nil),     // 18: hawkr.admin.coupon.v1alpha1.ListCampaignsResponse
-	(*GetCampaignRequest)(nil),        // 19: hawkr.admin.coupon.v1alpha1.GetCampaignRequest
-	(*GetCampaignResponse)(nil),       // 20: hawkr.admin.coupon.v1alpha1.GetCampaignResponse
-	(*ListBuyerVouchersRequest)(nil),  // 21: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest
-	(*ListBuyerVouchersResponse)(nil), // 22: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse
-	(*v1alpha1.SellerCampaign)(nil),   // 23: hawkr.coupon.v1alpha1.SellerCampaign
-	(*v1alpha1.Campaign)(nil),         // 24: hawkr.coupon.v1alpha1.Campaign
-	(v1alpha1.VoucherStatus)(0),       // 25: hawkr.coupon.v1alpha1.VoucherStatus
-	(v1alpha1.VoucherOrigin)(0),       // 26: hawkr.coupon.v1alpha1.VoucherOrigin
-	(*timestamppb.Timestamp)(nil),     // 27: google.protobuf.Timestamp
-	(*v1alpha1.CashDiscount)(nil),     // 28: hawkr.coupon.v1alpha1.CashDiscount
-	(*v1alpha1.PercentDiscount)(nil),  // 29: hawkr.coupon.v1alpha1.PercentDiscount
-	(v1alpha1.TargetType)(0),          // 30: hawkr.coupon.v1alpha1.TargetType
-	(v1alpha1.CampaignStatus)(0),      // 31: hawkr.coupon.v1alpha1.CampaignStatus
+	(*GetSellerQuotaRequest)(nil),     // 17: hawkr.admin.coupon.v1alpha1.GetSellerQuotaRequest
+	(*GetSellerQuotaResponse)(nil),    // 18: hawkr.admin.coupon.v1alpha1.GetSellerQuotaResponse
+	(*ListCampaignsRequest)(nil),      // 19: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest
+	(*ListCampaignsResponse)(nil),     // 20: hawkr.admin.coupon.v1alpha1.ListCampaignsResponse
+	(*GetCampaignRequest)(nil),        // 21: hawkr.admin.coupon.v1alpha1.GetCampaignRequest
+	(*GetCampaignResponse)(nil),       // 22: hawkr.admin.coupon.v1alpha1.GetCampaignResponse
+	(*ListBuyerVouchersRequest)(nil),  // 23: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest
+	(*ListBuyerVouchersResponse)(nil), // 24: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse
+	(*v1alpha1.SellerCampaign)(nil),   // 25: hawkr.coupon.v1alpha1.SellerCampaign
+	(*v1alpha1.Campaign)(nil),         // 26: hawkr.coupon.v1alpha1.Campaign
+	(v1alpha1.VoucherStatus)(0),       // 27: hawkr.coupon.v1alpha1.VoucherStatus
+	(v1alpha1.VoucherOrigin)(0),       // 28: hawkr.coupon.v1alpha1.VoucherOrigin
+	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
+	(*v1alpha1.CashDiscount)(nil),     // 30: hawkr.coupon.v1alpha1.CashDiscount
+	(*v1alpha1.PercentDiscount)(nil),  // 31: hawkr.coupon.v1alpha1.PercentDiscount
+	(v1alpha1.TargetType)(0),          // 32: hawkr.coupon.v1alpha1.TargetType
+	(v1alpha1.CampaignStatus)(0),      // 33: hawkr.coupon.v1alpha1.CampaignStatus
 }
 var file_hawkr_admin_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
-	23, // 0: hawkr.admin.coupon.v1alpha1.AdminCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	24, // 1: hawkr.admin.coupon.v1alpha1.AdminVoucher.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
-	25, // 2: hawkr.admin.coupon.v1alpha1.AdminVoucher.status:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
-	26, // 3: hawkr.admin.coupon.v1alpha1.AdminVoucher.origin:type_name -> hawkr.coupon.v1alpha1.VoucherOrigin
-	27, // 4: hawkr.admin.coupon.v1alpha1.AdminVoucher.locked_time:type_name -> google.protobuf.Timestamp
-	27, // 5: hawkr.admin.coupon.v1alpha1.AdminVoucher.redeemed_time:type_name -> google.protobuf.Timestamp
-	27, // 6: hawkr.admin.coupon.v1alpha1.AdminVoucher.voided_time:type_name -> google.protobuf.Timestamp
-	27, // 7: hawkr.admin.coupon.v1alpha1.AdminVoucher.create_time:type_name -> google.protobuf.Timestamp
+	25, // 0: hawkr.admin.coupon.v1alpha1.AdminCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	26, // 1: hawkr.admin.coupon.v1alpha1.AdminVoucher.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
+	27, // 2: hawkr.admin.coupon.v1alpha1.AdminVoucher.status:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
+	28, // 3: hawkr.admin.coupon.v1alpha1.AdminVoucher.origin:type_name -> hawkr.coupon.v1alpha1.VoucherOrigin
+	29, // 4: hawkr.admin.coupon.v1alpha1.AdminVoucher.locked_time:type_name -> google.protobuf.Timestamp
+	29, // 5: hawkr.admin.coupon.v1alpha1.AdminVoucher.redeemed_time:type_name -> google.protobuf.Timestamp
+	29, // 6: hawkr.admin.coupon.v1alpha1.AdminVoucher.voided_time:type_name -> google.protobuf.Timestamp
+	29, // 7: hawkr.admin.coupon.v1alpha1.AdminVoucher.create_time:type_name -> google.protobuf.Timestamp
 	2,  // 8: hawkr.admin.coupon.v1alpha1.IssuerFilter.platform:type_name -> hawkr.admin.coupon.v1alpha1.PlatformIssuer
-	28, // 9: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
-	29, // 10: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
-	30, // 11: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
-	27, // 12: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.start_time:type_name -> google.protobuf.Timestamp
-	27, // 13: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.end_time:type_name -> google.protobuf.Timestamp
+	30, // 9: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
+	31, // 10: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
+	32, // 11: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
+	29, // 12: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.start_time:type_name -> google.protobuf.Timestamp
+	29, // 13: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.end_time:type_name -> google.protobuf.Timestamp
 	4,  // 14: hawkr.admin.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaignInput
 	0,  // 15: hawkr.admin.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
 	0,  // 16: hawkr.admin.coupon.v1alpha1.PublishCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
 	0,  // 17: hawkr.admin.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	31, // 18: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
+	33, // 18: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
 	3,  // 19: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.issuer:type_name -> hawkr.admin.coupon.v1alpha1.IssuerFilter
 	0,  // 20: hawkr.admin.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
 	0,  // 21: hawkr.admin.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	25, // 22: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
+	27, // 22: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
 	1,  // 23: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse.vouchers:type_name -> hawkr.admin.coupon.v1alpha1.AdminVoucher
 	5,  // 24: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:input_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignRequest
 	7,  // 25: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:input_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignRequest
@@ -1680,20 +1768,22 @@ var file_hawkr_admin_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
 	11, // 27: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:input_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersRequest
 	13, // 28: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:input_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherRequest
 	15, // 29: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:input_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaRequest
-	17, // 30: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:input_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsRequest
-	19, // 31: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:input_type -> hawkr.admin.coupon.v1alpha1.GetCampaignRequest
-	21, // 32: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:input_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest
-	6,  // 33: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:output_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignResponse
-	8,  // 34: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:output_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignResponse
-	10, // 35: hawkr.admin.coupon.v1alpha1.CouponAdminService.EndCampaign:output_type -> hawkr.admin.coupon.v1alpha1.EndCampaignResponse
-	12, // 36: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:output_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersResponse
-	14, // 37: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:output_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherResponse
-	16, // 38: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse
-	18, // 39: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:output_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsResponse
-	20, // 40: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:output_type -> hawkr.admin.coupon.v1alpha1.GetCampaignResponse
-	22, // 41: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:output_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse
-	33, // [33:42] is the sub-list for method output_type
-	24, // [24:33] is the sub-list for method input_type
+	17, // 30: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota:input_type -> hawkr.admin.coupon.v1alpha1.GetSellerQuotaRequest
+	19, // 31: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:input_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsRequest
+	21, // 32: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:input_type -> hawkr.admin.coupon.v1alpha1.GetCampaignRequest
+	23, // 33: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:input_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest
+	6,  // 34: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:output_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignResponse
+	8,  // 35: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:output_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignResponse
+	10, // 36: hawkr.admin.coupon.v1alpha1.CouponAdminService.EndCampaign:output_type -> hawkr.admin.coupon.v1alpha1.EndCampaignResponse
+	12, // 37: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:output_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersResponse
+	14, // 38: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:output_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherResponse
+	16, // 39: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse
+	18, // 40: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.GetSellerQuotaResponse
+	20, // 41: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:output_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsResponse
+	22, // 42: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:output_type -> hawkr.admin.coupon.v1alpha1.GetCampaignResponse
+	24, // 43: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:output_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse
+	34, // [34:44] is the sub-list for method output_type
+	24, // [24:34] is the sub-list for method input_type
 	24, // [24:24] is the sub-list for extension type_name
 	24, // [24:24] is the sub-list for extension extendee
 	0,  // [0:24] is the sub-list for field type_name
@@ -1717,14 +1807,14 @@ func file_hawkr_admin_coupon_v1alpha1_coupon_proto_init() {
 		(*AdminCampaignInput_Cash)(nil),
 		(*AdminCampaignInput_Percent)(nil),
 	}
-	file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[17].OneofWrappers = []any{}
+	file_hawkr_admin_coupon_v1alpha1_coupon_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc), len(file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

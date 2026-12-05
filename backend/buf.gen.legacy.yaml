@@ -31,4 +31,6 @@ inputs:
       - api/proto/seller/seller.proto
       - api/proto/invoice/invoice.proto
       - api/proto/payment/payment.proto
-      - api/proto/coupon/coupon.proto
+  - directory: internal/legacy/proto
+    paths:
+      - internal/legacy/proto/coupon/coupon.proto

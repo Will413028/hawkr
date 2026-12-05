@@ -10,7 +10,7 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 ## 發布的讀取介面
 
-形狀在 `db/pub.sql`，定義在 `db/objects.sql` 與手寫 migration；消費端只呼叫函式。改形狀等於改契約：同一次變更內更新 `pub.sql` 與所有消費端。守門：`TestPubContractsMatchMigrations`（cmd/hawkr）。語意見規格 §10。
+形狀在 `db/pub.sql`，定義在 `db/objects.sql` 與手寫 migration；消費端只呼叫函式。改形狀等於改契約：同一次變更內更新 `pub.sql` 與所有消費端。守門：`TestPubContractsMatchMigrations`（internal/app）。語意見規格 §10。
 
 - `buyer.pub_inactive_buyers() RETURNS SETOF buyer.pub_inactive_buyer (buyer_id bigint)`：此刻不是營運中的買家（刪除中與已關閉），沒有時間參數。給 social 每日對帳核對複本、review 的讀取過濾，不給求值呼叫。守門：`TestInactiveBuyersAndDeletionRequestedEvent`。
 - `buyer.pub_closed_buyers() RETURNS SETOF buyer.pub_closed_buyer (buyer_id bigint)`：此刻已關閉（CLOSED）的買家，不含刪除中，沒有時間參數。給 im、crm 的讀取過濾。守門：`TestClosedBuyersAndLockNotClosed`、`TestPubClosedBuyersIsInlined`。

@@ -25,6 +25,10 @@
       "message": "評分篩選必須是 0 到 5",
       "description": "列表的評分篩選不是 0（不篩）或 1 到 5。"
     },
+    "review.item_has_no_product": {
+      "message": "訂單項目沒有商品，無法評價",
+      "description": "訂單項目沒有商品 ID，不能建立評價。"
+    },
     "review.item_not_in_order": {
       "message": "這個商品不在該訂單裡",
       "description": "order_item_id 不屬於該訂單。"

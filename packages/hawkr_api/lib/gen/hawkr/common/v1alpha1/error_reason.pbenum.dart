@@ -275,6 +275,10 @@ class ErrorReason extends $pb.ProtobufEnum {
       ErrorReason._(51, _omitEnumNames ? '' : 'PRODUCT_NOT_PURCHASABLE');
   static const ErrorReason PRODUCT_HAS_ACTIVE_MEASURE =
       ErrorReason._(52, _omitEnumNames ? '' : 'PRODUCT_HAS_ACTIVE_MEASURE');
+  static const ErrorReason COUPON_STORE_NOT_FOUND =
+      ErrorReason._(53, _omitEnumNames ? '' : 'COUPON_STORE_NOT_FOUND');
+  static const ErrorReason COUPON_STORE_NOT_PUBLIC =
+      ErrorReason._(54, _omitEnumNames ? '' : 'COUPON_STORE_NOT_PUBLIC');
 
   static const $core.List<ErrorReason> values = <ErrorReason>[
     ERROR_REASON_UNSPECIFIED,
@@ -329,10 +333,12 @@ class ErrorReason extends $pb.ProtobufEnum {
     PRODUCT_NOT_PUBLISHED,
     PRODUCT_NOT_PURCHASABLE,
     PRODUCT_HAS_ACTIVE_MEASURE,
+    COUPON_STORE_NOT_FOUND,
+    COUPON_STORE_NOT_PUBLIC,
   ];
 
   static final $core.List<ErrorReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 52);
+      $pb.ProtobufEnum.$_initByValueList(values, 54);
   static ErrorReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

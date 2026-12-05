@@ -225,28 +225,6 @@
 
 ---
 
-## CouponRedemptionAction
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: coupon
-- **DB 儲存欄位**: coupon_redemption_logs.action（存 Value）
-- **說明**: 優惠券稽核日誌動作類型。獨立命名空間——其 REVOKE / ANNUL / EXPIRE 與 CouponInstanceStatus 的 REVOKED / ANNUL / EXPIRED 字面雖相同但語意不同（前者「進行的動作」，後者「實例的當前狀態」）。
-- **歷史背景**: 2026-04-07 從 coupon-service 內部 String 常數類（後改為 Java enum）升級為 CodeMeta，數字化 value。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| ISSUE | ISSUE | 8301 | 發放 | 賣家/Admin 發券動作 |
-| RECEIVE | RECEIVE | 8302 | 領取 | 買家領取動作 |
-| RESERVE | RESERVE | 8303 | 鎖定 | 結帳階段鎖定 |
-| CONSUME | CONSUME | 8304 | 核銷 | 結帳完成核銷 |
-| RELEASE | RELEASE | 8305 | 釋放 | 鎖定解除（取消結帳） |
-| REVOKE | REVOKE | 8306 | 收回 | 賣家/Admin 收回 |
-| ANNUL | ANNUL | 8307 | 作廢 | 退款等情況作廢 |
-| EXPIRE | EXPIRE | 8308 | 過期 | 自動過期 |
-
 ---
 
 ## AfterSaleAuditActor
@@ -386,22 +364,6 @@
 
 ---
 
-## CouponEventType
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: coupon, notification
-- **DB 儲存欄位**: 無（MQ routing key）
-- **說明**: 優惠券事件 MQ 類型（Value 同時作為 routing key），由 `CouponEventPublisher` 發布到 `hawkr.marketing` exchange。
-- **歷史背景**: 2026-05-20 新建。原 `CouponEventPublisher.java` 硬編碼 `"coupon.issued"` 字面值，違反集中管理規範（見[MQ 與事件管理規範](../dev-guidelines/mq-and-event-management-guidelines.md)與 [36 號設計書](../detailed-design/36-mq-and-event-catalog.md)）。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| COUPON_ISSUED | COUPON_ISSUED | coupon.issued | 優惠券發放 | 發放優惠券給買家，通知下游推播 |
-| COUPON_EXPIRING | COUPON_EXPIRING | coupon.expiring | 優惠券即將到期 | 買家未使用券即將到期前預警推播（每日掃描 fan-out）|
-
 ---
 
 ## AfterSalesEventType
@@ -472,7 +434,7 @@
 - **類別**: 內部技術碼
 - **介面**: CodeMeta
 - **前端可見**: No
-- **使用服務**: seller, product, cart, order, coupon, notification, im
+- **使用服務**: seller, product, order, notification, im
 - **DB 儲存欄位**: 無（僅 MQ payload metadata；product 端消費靠 ACTIVE-scoped 更新天然冪等，cart 端消費為 evict 快取天然冪等，皆不寫 dedup 表；`SELLER_SUSPENDED`/`SELLER_UNSUSPENDED` 各下游 consumer 冪等機制見對應服務設計書，46 §8.4）
 - **說明**: 賣家領域 MQ 事件類型。Code 與 Value 一致（UPPER_SNAKE_CASE），與 routing key 不同 — routing key 為點分式 `seller.deleted` / `seller.profile.changed` / `seller.suspended` / `seller.unsuspended`，寫於 `pkg/mq/exchanges.go`；event_type 僅作 metadata。對齊 [BuyerEventType](#BuyerEventType) / [OrderEventType](#OrderEventType) 設計。
 - **歷史背景**: 2026-06 新建，配合賣家自助刪除時批次下架名下商品（product-service 消費 `seller.deleted` → ACTIVE 商品改 INACTIVE）。2026-07 加入 `SELLER_PROFILE_CHANGED`（#1426 方案 A），賣家改店名 / logo / 封面後主動 evict cart-service 的 `seller:meta` 快取。同月加入 `SELLER_SUSPENDED` / `SELLER_UNSUSPENDED`（46 號設計書賣家停權連動 saga）。
@@ -483,7 +445,7 @@
 |------|------|-------|-------------|-------------|
 | SELLER_DELETED | SELLER_DELETED | SELLER_DELETED | 賣家帳號刪除 | Routing key `seller.deleted`；product-service consume 後批次下架該賣家 ACTIVE 商品為 INACTIVE |
 | SELLER_PROFILE_CHANGED | SELLER_PROFILE_CHANGED | SELLER_PROFILE_CHANGED | 賣家資料變更 | Routing key `seller.profile.changed`；賣家改店名 / logo / 封面後 emit，cart-service consume 後 evict `seller:meta:{sellerAccountId}`（#1426 方案 A） |
-| SELLER_SUSPENDED | SELLER_SUSPENDED | SELLER_SUSPENDED | 賣家帳號停權 | Routing key `seller.suspended`；product/order/coupon/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 停用優惠券模板 / 通知賣買雙方 / 斷 WS（46 §5） |
+| SELLER_SUSPENDED | SELLER_SUSPENDED | SELLER_SUSPENDED | 賣家帳號停權 | Routing key `seller.suspended`；product/order/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 通知賣買雙方 / 斷 WS（46 §5） |
 | SELLER_UNSUSPENDED | SELLER_UNSUSPENDED | SELLER_UNSUSPENDED | 賣家帳號解除停權 | Routing key `seller.unsuspended`；下游 consumer 依可逆快照精準還原停權前狀態（46 §5） |
 
 ---

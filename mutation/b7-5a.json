@@ -1,0 +1,202 @@
+{
+  "mutants": [
+    {
+      "id": "review-workers-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "\tregistry.addWorkers(deps.Review.AddWorkers)\n",
+      "new": "\t_ = deps.Review.AddWorkers\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "略過 production review worker 註冊後，River 不再接受 review.purge_author，worker assembly 測試應失敗。"
+    },
+    {
+      "id": "coupon-consumer-registration-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "\t\t{name: \"coupon\", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},",
+      "new": "",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 production worker registration 中的 coupon consumer 後，worker assembly 測試應發現 consumer 名稱缺少 coupon。"
+    },
+    {
+      "id": "serve-calendar-import-relay-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "subscribeServeEvents(deps.Events)",
+      "new": "subscribeAppEvents(deps.Events)",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "Serve graph 改用一般事件註冊而漏掉日曆匯入 relay 後，production serve assembly 的 CalendarImported subscriber 行為測試應失敗。"
+    },
+    {
+      "id": "coupon-legacy-server-not-mounted",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "legacyMux.Handle(path, couponHandler)\n",
+      "new": "_ = path\n\t_ = couponHandler\n",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "移除 coupon legacy Connect procedure 的 mux registration 後，httptest 行為測試應收到 404。"
+    },
+    {
+      "id": "coupon-buyer-deleted-subscription-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/coupon.go",
+      "old": "events.SubscribeNamed(bus, \"coupon.buyer_deleted\", m.OnBuyerDeleted)\n",
+      "new": "_ = m.OnBuyerDeleted\n",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "移除 coupon BuyerDeleted subscription 後，constructed bus 行為測試應發現 handler 缺少。"
+    },
+    {
+      "id": "coupon-subscription-missing-from-serve",
+      "stack": "go-integration",
+      "file": "backend/internal/app/module_events.go",
+      "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n",
+      "new": "_ = w.Coupon.OnBuyerDeleted\n",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "serve 與 worker 共用的 module event constructor 未訂閱 coupon 後，constructed bus 行為測試應發現 handler 缺少。"
+    },
+    {
+      "id": "coupon-subscription-missing-from-worker",
+      "stack": "go-integration",
+      "file": "backend/internal/app/module_events.go",
+      "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n",
+      "new": "_ = w.Coupon.OnBuyerDeleted\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "worker 使用的共用 module event constructor 未訂閱 coupon 後，constructed bus 行為測試應發現 handler 缺少。"
+    },
+    {
+      "id": "coupon-expiry-worker-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\tregistry.addWorkers(module.AddWorkers)\n",
+      "new": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\t_ = module.AddWorkers\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "coupon expiry reminder worker 未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
+    },
+    {
+      "id": "coupon-expiry-periodic-job-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\tregistry.addWorkers(module.AddWorkers)\n\tregistry.addPeriodic(module.PeriodicJobs())\n}",
+      "new": "func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {\n\tregistry.addWorkers(module.AddWorkers)\n\t_ = module.PeriodicJobs()\n}",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "coupon expiry reminder periodic job 未加入 registry 後，registry 行為測試應發現 periodic kind 缺少。"
+    },
+    {
+      "id": "coupon-order-completed-consumer-not-run",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "\t\t{name: \"coupon\", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},",
+      "new": "\t\t{name: \"coupon\", run: func(context.Context) {}},",
+      "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers$",
+      "why": "把 coupon consumer 的 Run 接線改成 no-op 後，fake consumer 行為測試應發現 coupon 沒有執行。"
+    },
+    {
+      "id": "seller-quota-read-crosses-store-boundary",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/read/read.go",
+      "old": "return s.quota(ctx, s.q(ctx), storeID)",
+      "new": "return s.quota(ctx, s.q(ctx), storeID+1)",
+      "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
+      "why": "將配額查詢改為相鄰店家的 ID 後整合測試應發現回傳錯誤店家的現值。"
+    },
+    {
+      "id": "seller-quota-read-permission-missing",
+      "stack": "go",
+      "file": "backend/internal/httpapi/adminauth/adminauth.go",
+      "old": "couponv1alpha1connect.CouponAdminServiceGetSellerQuotaProcedure:    requires(adminperm.CouponSellerQuotasGet, auditReadOnly),",
+      "new": "",
+      "test": "internal/httpapi/adminauth ^TestCouponAdminMethodsDeclareTheirOwnPermission$",
+      "why": "移除 GetSellerQuota 的權限與唯讀稽核宣告後 adminauth 測試應失敗。"
+    },
+    {
+      "id": "coupon-buyer-deleted-subscription-order",
+      "stack": "go-integration",
+      "file": "backend/internal/app/module_events.go",
+      "old": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "new": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
+      "why": "把 coupon BuyerDeleted subscriber 移到 moderation 之後，production event constructor 的 lockorder integration scenario 應回報 violation。"
+    },
+    {
+      "id": "seller-quota-read-does-not-check-store-existence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/read/read.go",
+      "old": "if err := model.RequireStoreExists(ctx, s.d.StoreExists, storeID); err != nil {\n\t\treturn 0, err\n\t}",
+      "new": "_ = model.RequireStoreExists(ctx, s.d.StoreExists, storeID)",
+      "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
+      "why": "略過店家存在檢查後，未知店家不再回 not_found，整合測試應失敗。"
+    },
+    {
+      "id": "seller-quota-set-does-not-check-store-existence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/admin/admin.go",
+      "old": "if err := model.RequireStoreExists(ctx, func(ctx context.Context, id int64) (bool, error) {\n\t\tstate, err := s.d.Directory.StoreState(ctx, id)\n\t\treturn state.Exists, err\n\t}, storeID); err != nil {\n\t\treturn err\n\t}",
+      "new": "if false {\n\t\treturn model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
+      "why": "略過配額寫入前的店家存在檢查後，未知店家設定配額的整合測試應失敗。"
+    },
+    {
+      "id": "lifecycle-lockorder-moderation-before-delegation",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/lockorder/lockorder.go",
+      "old": "\t\"accountsuspension\",\n\t\"moderation\",\n\t\"delegation\",",
+      "new": "\t\"accountsuspension\",\n\t\"delegation\",\n\t\"moderation\",",
+      "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
+      "why": "把全域順序恢復成 delegation 在 moderation 前後，accountdeletion 的 BuyerDeleted→StoreClosed 訂閱會先鎖 moderation 再等 delegation，測試應失敗。"
+    },
+    {
+      "id": "worker-review-module-wiring-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "Coupon: couponModule, CRM: crmModule, Review: reviewModule,",
+      "new": "Coupon: couponModule, CRM: crmModule,",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 production worker builder 傳給 assembly 的 Review 後，必填依賴檢查與 app builder 行為測試應失敗。"
+    },
+    {
+      "id": "worker-coupon-consumer-wiring-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer,",
+      "new": "BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: func() consumerRunner { _ = couponConsumer; return nil }(),",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 production worker builder 傳給 assembly 的 CouponConsumer 後，必填依賴檢查與 app builder 行為測試應失敗。"
+    },
+    {
+      "id": "worker-calendar-relay-wiring-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,",
+      "new": "Jobs: jc, RabbitURL: rabbitURL, Calendar: func() bizcalendarrelay.Loader { _ = calendar; return nil }(), Invoices: invoices, Logger: log,",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 production worker builder 傳給 assembly 的 Calendar 後，必填依賴檢查與 app builder 行為測試應失敗。"
+    },
+    {
+      "id": "worker-media-wiring-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,",
+      "new": "Revalidate: revalidate.NewWorker(rv, log), Seller: sellerModule,",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 production worker builder 傳給 assembly 的 Media 後，必填依賴檢查與 app builder 行為測試應失敗。"
+    },
+    {
+      "id": "serve-event-wiring-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "new": "Events: func() appEventWiring { _ = eventWiring; return appEventWiring{} }(), Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "移除 production serve builder 傳給 assembly 的 event bus 後，必填依賴檢查與 app builder 行為測試應失敗。"
+    },
+    {
+      "id": "serve-coupon-module-wiring-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "new": "Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "移除 production serve builder 傳給 assembly 的 Coupon module 後，必填依賴檢查與 coupon route 行為測試應失敗。"
+    }
+  ]
+}

@@ -1,5 +1,8 @@
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/core/theme/hk_tokens.dart';
+import 'package:hawkr_seller/core/l10n/ui_locale.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/widgets/hk_icon.dart';
 import 'package:flutter/material.dart';
@@ -18,18 +21,22 @@ class CouponFormCard extends StatelessWidget {
     required this.discountRule,
     required this.onDiscountRuleChanged,
     this.maxDiscountAmountCtrl,
+    this.maxDiscountErrorText,
+    this.discountErrorText,
   });
 
   final TextEditingController nameCtrl;
   final TextEditingController discountCtrl;
   final TextEditingController minPurchaseCtrl;
-  final String discountRule;
-  final ValueChanged<String> onDiscountRuleChanged;
+  final pb.DiscountType discountRule;
+  final ValueChanged<pb.DiscountType> onDiscountRuleChanged;
   final TextEditingController? maxDiscountAmountCtrl;
+  final String? maxDiscountErrorText;
+  final String? discountErrorText;
 
   @override
   Widget build(BuildContext context) {
-    final isPercent = discountRule == '折數折抵';
+    final isPercent = discountRule == pb.DiscountType.DISCOUNT_TYPE_PERCENT;
 
     return CouponSectionCard(
       child: Column(
@@ -56,18 +63,29 @@ class CouponFormCard extends StatelessWidget {
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 340;
               final cash = _DiscountRuleButton(
-                label: '固定金額',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_CASH.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 description: '直接折抵指定金額',
                 icon: HkIconName.wallet,
                 isSelected: !isPercent,
-                onTap: () => onDiscountRuleChanged('現金折抵'),
+                onTap: () =>
+                    onDiscountRuleChanged(pb.DiscountType.DISCOUNT_TYPE_CASH),
               );
               final percent = _DiscountRuleButton(
-                label: '百分比折扣',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_PERCENT.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 description: '依訂單金額計算',
                 icon: HkIconName.tag,
                 isSelected: isPercent,
-                onTap: () => onDiscountRuleChanged('折數折抵'),
+                onTap: () => onDiscountRuleChanged(
+                  pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                ),
               );
               if (compact) {
                 return Column(
@@ -94,10 +112,13 @@ class CouponFormCard extends StatelessWidget {
               final useColumns = constraints.maxWidth >= 520;
               final discountField = _CouponTextField(
                 controller: discountCtrl,
-                label: isPercent ? '折扣百分比' : '折扣金額',
-                hintText: isPercent ? '例如：10' : '例如：100',
+                label:
+                    discountRule.uiText(context.uiLocale) ??
+                    commonUnknown(context.uiLocale),
+                hintText: _couponDiscountExample(isPercent),
                 prefixText: isPercent ? null : 'NT\$ ',
                 suffixText: isPercent ? ' %' : null,
+                errorText: isPercent ? discountErrorText : null,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,
@@ -139,14 +160,9 @@ class CouponFormCard extends StatelessWidget {
                 ? Padding(
                     key: const ValueKey('max-discount'),
                     padding: const EdgeInsets.only(top: HkSpace.xl),
-                    child: _CouponTextField(
+                    child: CouponMaxDiscountField(
                       controller: maxDiscountAmountCtrl!,
-                      label: '最高折抵上限',
-                      hintText: '例如：300',
-                      prefixText: 'NT\$ ',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      helperText: '避免高額訂單折抵超出預算；留空表示不限制',
+                      errorText: maxDiscountErrorText,
                     ),
                   )
                 : const SizedBox.shrink(key: ValueKey('no-max-discount')),
@@ -156,6 +172,8 @@ class CouponFormCard extends StatelessWidget {
     );
   }
 }
+
+String _couponDiscountExample(bool isPercent) => isPercent ? '例如：10' : '例如：100';
 
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel({required this.label, this.supportingText});
@@ -192,6 +210,28 @@ class _FieldLabel extends StatelessWidget {
   }
 }
 
+class CouponMaxDiscountField extends StatelessWidget {
+  const CouponMaxDiscountField({
+    super.key,
+    required this.controller,
+    required this.errorText,
+  });
+
+  final TextEditingController controller;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) => _CouponTextField(
+    controller: controller,
+    label: '最高折抵上限',
+    hintText: '例如：300',
+    prefixText: 'NT\$ ',
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    errorText: errorText,
+  );
+}
+
 class _CouponTextField extends StatelessWidget {
   const _CouponTextField({
     required this.controller,
@@ -200,6 +240,7 @@ class _CouponTextField extends StatelessWidget {
     this.prefixText,
     this.suffixText,
     this.helperText,
+    this.errorText,
     this.keyboardType,
     this.inputFormatters,
     this.textInputAction,
@@ -212,6 +253,7 @@ class _CouponTextField extends StatelessWidget {
   final String? prefixText;
   final String? suffixText;
   final String? helperText;
+  final String? errorText;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
@@ -241,6 +283,7 @@ class _CouponTextField extends StatelessWidget {
             prefixText: prefixText,
             suffixText: suffixText,
             helperText: helperText,
+            errorText: errorText,
             helperMaxLines: 2,
             filled: true,
             fillColor: AppColors.surfacePage,

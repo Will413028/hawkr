@@ -1,202 +1,202 @@
 {
- "mutants": [
-  {
-   "id": "retention-constant-binary-folding-disabled",
-   "stack": "go",
-   "file": "backend/internal/arch/retention_test.go",
-   "old": "\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
-   "new": "\t\treturn nil, false\n\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
-   "test": "internal/arch ^TestRetentionViolationsCatchesEquivalentExpressions$",
-   "why": "停用 BinaryExpr 常數折疊，等價保存期限運算式應由回歸測試擋下。"
-  },
-  {
-   "id": "retention-until-takes-earliest",
-   "stack": "go",
-   "file": "backend/internal/platform/retention/retention.go",
-   "old": "\t\tif !found || end.After(latest) {",
-   "new": "\t\tif !found || end.Before(latest) {",
-   "test": "internal/platform/retention ^TestUntilTakesTheLatestApplicableReason$",
-   "why": "理由表的多個適用理由取最早日期"
-  },
-  {
-   "id": "social-unavailable-image-not-field-error",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/social/internal/evidence/evidence.go",
-   "old": "return Snapshot{}, false, &EvidenceImageUnavailableError{ContentID: ref.ID}",
-   "new": "return Snapshot{}, false, fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.NotFound(\"media asset not found\"))",
-   "test": "internal/modules/social ^TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable$",
-   "why": "凍結證據圖無法複製時回裸 NotFound，措施建立沒有欄位錯誤"
-  },
-  {
-   "id": "seller-owner-contents-ignores-full",
-   "stack": "go",
-   "file": "backend/internal/httpapi/seller/content_source.go",
-   "old": "\t\t\tbody := r.Content.Body\n\t\t\tif !full {\n\t\t\t\tbody = model.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
-   "new": "\t\t\tbody := r.Content.Body\n\t\t\tif true {\n\t\t\t\tbody = model.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
-   "test": "internal/httpapi/seller ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
-   "why": "OwnerContents 不依 full 選擇 excerpt 或完整快照路徑"
-  },
-  {
-   "id": "seller-owner-contents-calls-empty-review",
-   "stack": "go",
-   "file": "backend/internal/httpapi/seller/content_source.go",
-   "old": "\tif len(reviewRefs) > 0 {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
-   "new": "\tif true {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
-   "test": "internal/httpapi/seller ^TestOwnerContentsQueriesOnlyInvolvedOwners$",
-   "why": "review measure evidence 查詢即使沒有 REVIEW_REPLY 內容也會呼叫 owner。"
-  },
-  {
-   "id": "measure-uses-content-at-takedown-time",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-   "old": "Contents: []seller.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}",
-   "new": "Contents: []seller.TakedownContent{{ContentRef: ref}}",
-   "test": "internal/modules/moderation ^TestTakedownAfterAuthorEditReferencesReportedVersion$",
-   "why": "措施改用下架當下內容，而不是檢舉當下的 owner 快照"
-  },
-  {
-   "id": "chat-report-freezes-only-target-message",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/im/im.go",
-   "old": "reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window)",
-   "new": "reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, 0)",
-   "test": "internal/modules/moderation ^TestChatReportFreezesContextWindow$",
-   "why": "聊天檢舉快照只保留目標訊息，漏掉前後各五則"
-  },
-  {
-   "id": "review-report-freezes-post-edit-content",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/review/internal/evidence/evidence.go",
-   "old": "if r.Content != nil {\n\t\tcontent.Body = *r.Content\n\t}",
-   "new": "if r.Content != nil {\n\t\tcontent.Body = \"編輯後的評價\"\n\t}",
-   "test": "internal/modules/moderation ^TestReviewReportFreezesReviewAndReply$",
-   "why": "評價檢舉快照讀入作者編輯後的本文，而非檢舉時版本"
-  },
-  {
-   "id": "catalog-cleanup-ignores-preservation-holds",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "\t\t\t\tif _, ok := set[row.ID]; !ok {",
-   "new": "\t\t\t\tif _, ok := set[row.ID]; ok && false {",
-   "test": "cmd/hawkr ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
-   "why": "清理略過 active preservation hold，會刪除仍在保全的快照"
-  },
-  {
-   "id": "store-retirement-caps-report-case-holds",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/purge/purge.go",
-   "old": "preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}",
-   "new": "preservation.Holder{Kind: preservation.HolderReportCase, ID: hold.measureID}",
-   "test": "internal/modules/moderation ^TestStoreRetirementKeepsOpenCaseHold$",
-   "why": "StoreRetired 更新 REPORT_CASE hold，會縮短正在使用的案件快照保全"
-  },
-  {
-   "id": "preservation-place-skips-snapshot-existence-check",
-   "stack": "go-integration",
-   "file": "backend/internal/platform/preservation/preservation.go",
-   "old": "if !found {",
-   "new": "if !found && false {",
-   "test": "internal/platform/preservation ^TestPlaceOnMissingSnapshotFails$",
-   "why": "Place 不再驗證 owner snapshot 存在，缺失快照仍可寫入 holder"
-  },
-  {
-   "id": "snapshot-purge-omits-markdeleted",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "if err := s.media.MarkDeleted(ctx, assets); err != nil {",
-   "new": "if err := error(nil); len(assets) < 0 && err != nil {",
-   "test": "cmd/hawkr ^TestSecureCopyDeletedOnlyBySnapshotPurge$",
-   "why": "owner cleanup 刪除 evidence snapshot 時必須在同一 transaction 對其 SECURE 副本呼叫 MarkDeleted；省略後複本不會進入 DELETING。"
-  },
-  {
-   "id": "takedown-finding-must-apply-to-every-kind",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/create.go",
-   "old": "!findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents)",
-   "new": "false",
-   "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
-   "why": "移除逐一檢查會讓 PRODUCT 上的 HARASSMENT 認定通過。"
-  },
-  {
-   "id": "takedown-finding-checks-only-first-kind",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/create.go",
-   "old": "for _, content := range contents {",
-   "new": "for _, content := range contents[:1] {",
-   "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
-   "why": "只檢查第一個對象會讓 FOOD_SAFETY 用在混合的 PRODUCT 與 POST 下架上。"
-  },
-  {
-   "id": "store-measures-use-all-assessable-categories",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/create.go",
-   "old": "categories := policy.StoreAssessable()",
-   "new": "categories := policy.Assessable()",
-   "test": "internal/modules/seller ^TestCreateMeasureValidates$",
-   "why": "店家措施若使用全部可認定類別，新增 SPAM 認定會通過。"
-  },
-  {
-   "id": "moderation-takedown-skips-category-applicability",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-   "old": "categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))",
-   "new": "categoryAllowed = in.Category.Assessable() || contentkind.Kind(c.Target.Kind) == \"\"",
-   "test": "internal/modules/moderation ^TestTakedownCategoryMustApplyToTheTargetContentKind$",
-   "why": "下架決定略過目標內容種類檢查，POST 上的 FOOD_SAFETY 會被接受。"
-  },
-  {
-   "id": "seller-triage-accepts-community-only-category",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/governance.go",
-   "old": "case !category.StoreAssessable():",
-   "new": "case false:",
-   "test": "internal/modules/seller ^TestTriageRejectsCommunityOnlyCategory$",
-   "why": "分案接受 HARASSMENT，店家案件的認定類別必須限於 StoreAssessable。"
-  },
-  {
-   "id": "authority-order-targets-event-skipped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/authority.go",
-   "old": "if len(t.ProductIDs) > 0 {",
-   "new": "if false && len(t.ProductIDs) > 0 {",
-   "test": "cmd/hawkr ^TestUnknownProductInTargetsFailsRegistration$",
-   "why": "略過商品目標事件後，未知商品不再使來函登記 transaction 回滾。"
-  },
-  {
-   "id": "authority-order-hold-extension-event-omitted",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/authority.go",
-   "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
-   "new": "if err := error(nil); err != nil {",
-   "test": "cmd/hawkr ^TestHoldExtendsWithAuthorityHoldUntil$",
-   "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
-  },
-  {
-   "id": "authority-order-completion-extension-event-omitted",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/authority.go",
-   "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
-   "new": "if err := error(nil); err != nil {",
-   "test": "cmd/hawkr ^TestCompletingProviderOrderExtendsHold$",
-   "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"
-  },
-  {
-   "id": "authority-order-revoke-keeps-holder",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})",
-   "new": "return nil",
-   "test": "cmd/hawkr ^TestRevokedAuthorityOrderReleasesHold$",
-   "why": "撤銷來函後沒有釋放商品快照的 AUTHORITY_ORDER holder。"
-  },
-  {
-   "id": "product-takedown-kind",
-   "stack": "admin",
-   "file": "admin/src/app/admin/posts/post-actions.ts",
-   "old": "return ContentKind.PRODUCT;",
-   "new": "return ContentKind.POST;",
-   "test": "tests/product-takedown-dialog.test.ts 商品下架送出 CONTENT_TAKEDOWN",
-   "why": "商品下架 request 的內容種類被換成 POST；request-shape 測試必須失敗。"
-  }
- ]
+  "mutants": [
+    {
+      "id": "retention-constant-binary-folding-disabled",
+      "stack": "go",
+      "file": "backend/internal/arch/retention_test.go",
+      "old": "\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
+      "new": "\t\treturn nil, false\n\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
+      "test": "internal/arch ^TestRetentionViolationsCatchesEquivalentExpressions$",
+      "why": "停用 BinaryExpr 常數折疊，等價保存期限運算式應由回歸測試擋下。"
+    },
+    {
+      "id": "retention-until-takes-earliest",
+      "stack": "go",
+      "file": "backend/internal/platform/retention/retention.go",
+      "old": "\t\tif !found || end.After(latest) {",
+      "new": "\t\tif !found || end.Before(latest) {",
+      "test": "internal/platform/retention ^TestUntilTakesTheLatestApplicableReason$",
+      "why": "理由表的多個適用理由取最早日期"
+    },
+    {
+      "id": "social-unavailable-image-not-field-error",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "return Snapshot{}, false, &EvidenceImageUnavailableError{ContentID: ref.ID}",
+      "new": "return Snapshot{}, false, fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.NotFound(\"media asset not found\"))",
+      "test": "internal/modules/social ^TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable$",
+      "why": "凍結證據圖無法複製時回裸 NotFound，措施建立沒有欄位錯誤"
+    },
+    {
+      "id": "seller-owner-contents-ignores-full",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/content_source.go",
+      "old": "\t\t\tbody := r.Content.Body\n\t\t\tif !full {\n\t\t\t\tbody = model.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
+      "new": "\t\t\tbody := r.Content.Body\n\t\t\tif true {\n\t\t\t\tbody = model.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
+      "test": "internal/httpapi/seller ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
+      "why": "OwnerContents 不依 full 選擇 excerpt 或完整快照路徑"
+    },
+    {
+      "id": "seller-owner-contents-calls-empty-review",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/content_source.go",
+      "old": "\tif len(reviewRefs) > 0 {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
+      "new": "\tif true {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
+      "test": "internal/httpapi/seller ^TestOwnerContentsQueriesOnlyInvolvedOwners$",
+      "why": "review measure evidence 查詢即使沒有 REVIEW_REPLY 內容也會呼叫 owner。"
+    },
+    {
+      "id": "measure-uses-content-at-takedown-time",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/handle/handle.go",
+      "old": "Contents: []seller.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}",
+      "new": "Contents: []seller.TakedownContent{{ContentRef: ref}}",
+      "test": "internal/modules/moderation ^TestTakedownAfterAuthorEditReferencesReportedVersion$",
+      "why": "措施改用下架當下內容，而不是檢舉當下的 owner 快照"
+    },
+    {
+      "id": "chat-report-freezes-only-target-message",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/im.go",
+      "old": "reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window)",
+      "new": "reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, 0)",
+      "test": "internal/modules/moderation ^TestChatReportFreezesContextWindow$",
+      "why": "聊天檢舉快照只保留目標訊息，漏掉前後各五則"
+    },
+    {
+      "id": "review-report-freezes-post-edit-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+      "old": "if r.Content != nil {\n\t\tcontent.Body = *r.Content\n\t}",
+      "new": "if r.Content != nil {\n\t\tcontent.Body = \"編輯後的評價\"\n\t}",
+      "test": "internal/modules/moderation ^TestReviewReportFreezesReviewAndReply$",
+      "why": "評價檢舉快照讀入作者編輯後的本文，而非檢舉時版本"
+    },
+    {
+      "id": "catalog-cleanup-ignores-preservation-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "\t\t\t\tif _, ok := set[row.ID]; !ok {",
+      "new": "\t\t\t\tif _, ok := set[row.ID]; ok && false {",
+      "test": "internal/app ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
+      "why": "清理略過 active preservation hold，會刪除仍在保全的快照"
+    },
+    {
+      "id": "store-retirement-caps-report-case-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}",
+      "new": "preservation.Holder{Kind: preservation.HolderReportCase, ID: hold.measureID}",
+      "test": "internal/modules/moderation ^TestStoreRetirementKeepsOpenCaseHold$",
+      "why": "StoreRetired 更新 REPORT_CASE hold，會縮短正在使用的案件快照保全"
+    },
+    {
+      "id": "preservation-place-skips-snapshot-existence-check",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/preservation/preservation.go",
+      "old": "if !found {",
+      "new": "if !found && false {",
+      "test": "internal/platform/preservation ^TestPlaceOnMissingSnapshotFails$",
+      "why": "Place 不再驗證 owner snapshot 存在，缺失快照仍可寫入 holder"
+    },
+    {
+      "id": "snapshot-purge-omits-markdeleted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "if err := s.media.MarkDeleted(ctx, assets); err != nil {",
+      "new": "if err := error(nil); len(assets) < 0 && err != nil {",
+      "test": "internal/app ^TestSecureCopyDeletedOnlyBySnapshotPurge$",
+      "why": "owner cleanup 刪除 evidence snapshot 時必須在同一 transaction 對其 SECURE 副本呼叫 MarkDeleted；省略後複本不會進入 DELETING。"
+    },
+    {
+      "id": "takedown-finding-must-apply-to-every-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "!findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents)",
+      "new": "false",
+      "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
+      "why": "移除逐一檢查會讓 PRODUCT 上的 HARASSMENT 認定通過。"
+    },
+    {
+      "id": "takedown-finding-checks-only-first-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "for _, content := range contents {",
+      "new": "for _, content := range contents[:1] {",
+      "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
+      "why": "只檢查第一個對象會讓 FOOD_SAFETY 用在混合的 PRODUCT 與 POST 下架上。"
+    },
+    {
+      "id": "store-measures-use-all-assessable-categories",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "categories := policy.StoreAssessable()",
+      "new": "categories := policy.Assessable()",
+      "test": "internal/modules/seller ^TestCreateMeasureValidates$",
+      "why": "店家措施若使用全部可認定類別，新增 SPAM 認定會通過。"
+    },
+    {
+      "id": "moderation-takedown-skips-category-applicability",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/handle/handle.go",
+      "old": "categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))",
+      "new": "categoryAllowed = in.Category.Assessable() || contentkind.Kind(c.Target.Kind) == \"\"",
+      "test": "internal/modules/moderation ^TestTakedownCategoryMustApplyToTheTargetContentKind$",
+      "why": "下架決定略過目標內容種類檢查，POST 上的 FOOD_SAFETY 會被接受。"
+    },
+    {
+      "id": "seller-triage-accepts-community-only-category",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/governance.go",
+      "old": "case !category.StoreAssessable():",
+      "new": "case false:",
+      "test": "internal/modules/seller ^TestTriageRejectsCommunityOnlyCategory$",
+      "why": "分案接受 HARASSMENT，店家案件的認定類別必須限於 StoreAssessable。"
+    },
+    {
+      "id": "authority-order-targets-event-skipped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/authority.go",
+      "old": "if len(t.ProductIDs) > 0 {",
+      "new": "if false && len(t.ProductIDs) > 0 {",
+      "test": "internal/app ^TestUnknownProductInTargetsFailsRegistration$",
+      "why": "略過商品目標事件後，未知商品不再使來函登記 transaction 回滾。"
+    },
+    {
+      "id": "authority-order-hold-extension-event-omitted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/authority.go",
+      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestHoldExtendsWithAuthorityHoldUntil$",
+      "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
+    },
+    {
+      "id": "authority-order-completion-extension-event-omitted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/authority.go",
+      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestCompletingProviderOrderExtendsHold$",
+      "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"
+    },
+    {
+      "id": "authority-order-revoke-keeps-holder",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})",
+      "new": "return nil",
+      "test": "internal/app ^TestRevokedAuthorityOrderReleasesHold$",
+      "why": "撤銷來函後沒有釋放商品快照的 AUTHORITY_ORDER holder。"
+    },
+    {
+      "id": "product-takedown-kind",
+      "stack": "admin",
+      "file": "admin/src/app/admin/posts/post-actions.ts",
+      "old": "return ContentKind.PRODUCT;",
+      "new": "return ContentKind.POST;",
+      "test": "tests/product-takedown-dialog.test.ts 商品下架送出 CONTENT_TAKEDOWN",
+      "why": "商品下架 request 的內容種類被換成 POST；request-shape 測試必須失敗。"
+    }
+  ]
 }

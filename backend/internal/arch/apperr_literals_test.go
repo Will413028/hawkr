@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// social 與組裝它的 cmd/hawkr/social.go 不在 apperr.* 的參數裡寫字串字面值：使用者面的句子在 social/internal/text 的目錄（zh-TW、en），
+// social 與組裝它的 internal/app/social.go 不在 apperr.* 的參數裡寫字串字面值：使用者面的句子在 social/internal/text 的目錄（zh-TW、en），
 // 語系取自 context。sqlc、jet 與文案目錄的生成檔、測試檔不看。
 func TestSocialApperrCallsCarryNoSentenceLiterals(t *testing.T) {
 	root := moduleRoot(t)
@@ -25,7 +25,7 @@ func TestSocialApperrCallsCarryNoSentenceLiterals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(files, filepath.Join(root, "cmd", "hawkr", "social.go"))
+	files = append(files, filepath.Join(root, "internal", "app", "social.go"))
 	apperrCalls, scanned := 0, 0
 	for _, path := range files {
 		src, err := os.ReadFile(path)

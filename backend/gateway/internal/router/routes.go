@@ -36,7 +36,6 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	registerSearchRoutes(public, h)
 	registerSellerRoutes(public, app, h)
 	registerBuyerRoutes(app, h)
-	registerCouponRoutes(app, admin, h)
 	registerAfterSalesRoutes(app, r, h)
 	registerAdminNonManagedRoutes(app, admin, h)
 	registerShareRoutes(app, h)

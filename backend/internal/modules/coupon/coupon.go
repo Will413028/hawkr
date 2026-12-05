@@ -6,6 +6,7 @@ package coupon
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"time"
 	"uuid"
@@ -22,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -30,7 +32,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -41,9 +43,8 @@ func Migrations() fs.FS {
 
 // Deps 是模組需要的外部依賴，全部在組裝點提供。
 type Deps struct {
-	DB     *db.DB
-	Stores Stores
-	// Buyers 與 StoreDirectory 是後台寫入前的存在檢查（admin 建立限店活動與指定發放）。
+	DB             *db.DB
+	Stores         Stores
 	Buyers         Buyers
 	StoreDirectory StoreDirectory
 	// Events 是 VoucherExpiring 的發布點；只有到期提醒需要，沒給時 AddWorkers 與 PeriodicJobs 會 panic。
@@ -136,6 +137,8 @@ const (
 	DefaultSellerQuota    = model.DefaultSellerQuota
 
 	ReasonCampaignNotFound          = model.ReasonCampaignNotFound
+	ReasonStoreNotFound             = model.ReasonStoreNotFound
+	ReasonStoreNotPublic            = model.ReasonStoreNotPublic
 	ReasonVoucherNotFound           = model.ReasonVoucherNotFound
 	ReasonCampaignNotActive         = model.ReasonCampaignNotActive
 	ReasonOutsideWindow             = model.ReasonOutsideWindow
@@ -167,6 +170,7 @@ type Module struct {
 	expiryReady bool
 	member      *membership.Service
 	purge       *purge.Service
+	directory   StoreDirectory
 }
 
 // New 建立模組。
@@ -176,12 +180,22 @@ func New(d Deps) *Module {
 	}
 	q := qualify.New(qualify.Deps{DB: d.DB, Stores: d.Stores})
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
-	vouch := voucher.New(voucher.Deps{DB: d.DB, Qualify: q, Buyers: d.Buyers, NewID: d.NewID, Now: d.Now})
+	vouch := voucher.New(voucher.Deps{
+		DB: d.DB, Qualify: q, Buyers: d.Buyers,
+		RequireFirstExposure: func(ctx context.Context, storeID int64) (*seller.StoreCard, error) {
+			return checkPublicCard(ctx, d.StoreDirectory, storeID)
+		},
+		NewID: d.NewID, Now: d.Now,
+	})
 	return &Module{
-		admin:       admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
-		campaign:    camp,
-		voucher:     vouch,
-		read:        read.New(read.Deps{DB: d.DB, Qualify: q, Now: d.Now}),
+		admin:     admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
+		campaign:  camp,
+		voucher:   vouch,
+		directory: d.StoreDirectory,
+		read: read.New(read.Deps{DB: d.DB, Qualify: q, StoreExists: func(ctx context.Context, storeID int64) (bool, error) {
+			state, err := d.StoreDirectory.StoreState(ctx, storeID)
+			return state.Exists, err
+		}, Now: d.Now}),
 		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
 		expiryReady: d.Events != nil,
 		member:      membership.New(membership.Deps{DB: d.DB, Buyers: d.Buyers, Now: d.Now}),
@@ -191,7 +205,50 @@ func New(d Deps) *Module {
 
 // CreateCampaign 建立活動：賣家的直接 ACTIVE 並檢查配額，admin 的是 DRAFT。
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
-	return m.campaign.Create(ctx, in)
+	c, _, err := m.CreateCampaignWithStoreState(ctx, in)
+	return c, err
+}
+
+func (m *Module) CreateCampaignWithStoreState(ctx context.Context, in CreateCampaignInput) (Campaign, StoreState, error) {
+	var state StoreState
+	if in.Issuer.StoreID > 0 {
+		var err error
+		state, err = m.directory.StoreState(ctx, in.Issuer.StoreID)
+		if err != nil {
+			return Campaign{}, StoreState{}, err
+		}
+		if !state.Exists {
+			return Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)
+		}
+		if state.Closed {
+			return Campaign{}, StoreState{}, model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
+		}
+		if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {
+			return Campaign{}, StoreState{}, err
+		}
+		if state.Card == nil {
+			return Campaign{}, StoreState{}, errors.New("coupon：已公開店家缺少 StoreCard")
+		}
+	}
+	c, err := m.campaign.Create(ctx, in)
+	return c, state, err
+}
+
+func checkPublicCard(ctx context.Context, directory StoreDirectory, storeID int64) (*seller.StoreCard, error) {
+	state, err := directory.StoreState(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if !state.Exists {
+		return nil, model.NotFound(ctx, model.ReasonStoreNotFound)
+	}
+	if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {
+		return nil, err
+	}
+	if state.Card == nil {
+		return nil, errors.New("coupon：已公開店家缺少 StoreCard")
+	}
+	return state.Card, nil
 }
 
 // PublishCampaign 把 DRAFT 的活動發布成 ACTIVE。

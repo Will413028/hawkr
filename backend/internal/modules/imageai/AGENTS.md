@@ -8,7 +8,7 @@
 
 ## 擁有的資料
 
-schema `imageai`：`styles`（風格，UUIDv7）、`quotas`（個別額度）、`usage`（每店一列的計數器，帶所屬週的 `period_start`，新的一週由扣額度的 UPSERT 重設）；沒有預約表（A9-D9）；`styles.thumbnail_asset_id` 是 media 資產的 UUID（沒有縮圖的 seed 預設風格為 NULL），資產由 media 擁有。登記在 `cmd/hawkr/modules.go` 的 `modules()`。讀取模型：無。
+schema `imageai`：`styles`（風格，UUIDv7）、`quotas`（個別額度）、`usage`（每店一列的計數器，帶所屬週的 `period_start`，新的一週由扣額度的 UPSERT 重設）；沒有預約表（A9-D9）；`styles.thumbnail_asset_id` 是 media 資產的 UUID（沒有縮圖的 seed 預設風格為 NULL），資產由 media 擁有。登記在 `internal/app/modules.go` 的 `modules()`。讀取模型：無。
 
 ## 發布的讀取介面
 

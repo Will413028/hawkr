@@ -19,7 +19,6 @@ const _deadEndpointFragments = <String, String>{
   '/likes/count': '/public/posts/comments/{id}/likes/count',
   "'/public/posts/comments/\$commentId/likes'":
       '/public/posts/comments/{id}/likes',
-  '/receive\'': 'POST /app/coupons/{template_id}/receive',
   '/refunds/method': 'PUT /app/orders/{order_no}/refunds/method',
   '/refund_bank_info': 'POST /app/orders/{order_no}/refund_bank_info',
 };
@@ -38,6 +37,12 @@ class _Retired {
 }
 
 final _retiredEndpointPatterns = <RegExp, _Retired>{
+  RegExp(r'/app/coupons'): _Retired(
+    'coupon requests use CouponAppServiceClient',
+  ),
+  RegExp(r'/app/coupon_templates'): _Retired(
+    'coupon requests use CouponAppServiceClient',
+  ),
   RegExp(r'/public/sellers/\$[\w{}.]+/rating'): _Retired(
     'GET /public/sellers/{id}/rating',
   ),

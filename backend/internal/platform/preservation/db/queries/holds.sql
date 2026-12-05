@@ -19,4 +19,3 @@ WHERE owner_module = sqlc.arg(owner_module)
   AND snapshot_id = ANY(sqlc.arg(snapshot_ids)::uuid[])
   AND (until IS NULL OR until > sqlc.arg(now_at))
 ORDER BY snapshot_id;
-

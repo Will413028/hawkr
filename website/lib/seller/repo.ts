@@ -1,18 +1,13 @@
-/**
- * Seller-side repos.
- *
- * 店家資料走 Connect（`SellerAppService`）：GetMyStore、UpdateMyStore、CompleteMyStoreOnboarding、
- * ApplyStore、CloseMyStore；認證在 `kyc.ts`。儀表板在 `dashboard.ts`（`GetMyDashboard`），措施與申覆在 `measures.ts`。貼文走 Connect（`SocialAppService` 的 owner 方法，見 `createSellerPostRepo`），客戶與標籤走 Connect（`CrmAppService`，見 `crm.ts`）。其餘端點仍是 REST（全部 authed）：
- *   GET    /app/coupon_templates                    my coupon templates
- *   POST   /app/coupon_templates                    create
- *   GET    /app/coupon_templates/{id}               detail
- *   POST   /app/coupon_templates/{id}/revoke        revoke
- *
- * Product endpoints under `/app/products` are shared with seller scope —
- * see `lib/products/seller-repo.ts`.
- */
-
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+	type Campaign,
+	CampaignStatus,
+	type DesignatedBuyer,
+	TargetType,
+	type SellerCampaign as WireSellerCampaign,
+} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import {
 	type GetMyStoreOpeningResponse,
 	type GetMyStoreResponse,
@@ -22,15 +17,21 @@ import {
 	UpdateMyStoreRequestSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
-import { ApiClientError, type ApiEnvelope, authedFetch } from "../api/client";
+import { type ApiEnvelope, authedFetch } from "../api/client";
 import type { DelegatedMutationMeta } from "../api/delegated";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
 import {
 	PostPublishStatus,
 	type PostPublishStatusValue,
 } from "../codemeta/enums";
+import { couponAppClient } from "../connect/coupon";
 import { sellerAppClient } from "../connect/seller";
 import { socialAppClient } from "../connect/social";
+import {
+	formatTaipeiIsoDate,
+	taipeiDayEndUtc,
+	taipeiDayStartUtc,
+} from "../date/taipei";
 import { createOwnerPostApi, type OwnerPostClient } from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
 
@@ -210,236 +211,189 @@ export async function closeMyStore(): Promise<Store> {
 	return res.store;
 }
 
-/** Semantic coupon kind used by the web form (UI-friendly). Repo maps to
- * the backend's numeric `type` enum at send time. */
 export type SellerCouponKind = "amount" | "percent";
 
-/** Semantic target audience used by the web form. Repo maps to backend's
- * numeric `targetType` enum at send time. */
 export type SellerCouponTarget = "all" | "members" | "specific";
 
 export interface SellerCoupon {
 	id: string;
-	templateId?: string;
 	name: string;
-	title?: string;
-	type: SellerCouponKind | string;
+	type: SellerCouponKind;
 	value: number;
-	/** Cap for percent discount in NT$ — protects against 100%-off on huge
-	 * carts. Optional for amount type. */
 	maxDiscountAmount?: number;
-	discountAmount?: number;
-	discountPercent?: number;
 	min_spend?: number;
-	thresholdAmount?: number;
 	starts_at?: number;
 	expires_at?: number;
-	startAt?: number;
-	endAt?: number;
 	usage_limit?: number;
 	usage_count?: number;
-	totalIssueLimit?: number;
-	issuedCount?: number;
-	scope?: string;
 	status?: string;
-	created_at?: number;
-	createdAt?: number;
-	/** Target audience — defaults to "all" if not set. */
 	targetType?: SellerCouponTarget | string;
-	/** Required when targetType="specific" — buyer account IDs. */
 	buyerAccountIds?: string[];
-	/** Detail/list payload for specific-buyer coupons — id + nickname per
-	 * targeted account. Mapped into buyerAccountIds for the form. */
 	targetAccounts?: {
 		buyerId?: string;
 		nickname?: string;
 	}[];
 }
 
-/** Backend numeric `type` enum → semantic kind used by the web form. */
-function kindFromCode(code: unknown): SellerCouponKind | undefined {
-	const s = String(code ?? "").trim();
-	if (s === "1" || s === "amount" || s === "cash") return "amount";
-	if (s === "2" || s === "percent") return "percent";
-	return undefined;
-}
-
-/** Backend numeric `targetType` enum → semantic target. */
-function targetFromCode(code: unknown): SellerCouponTarget | undefined {
-	const s = String(code ?? "").trim();
-	if (s === "1" || s === "all") return "all";
-	if (s === "2" || s === "members") return "members";
-	if (s === "3" || s === "specific") return "specific";
-	return undefined;
-}
-
-/**
- * Coerce a coupon timestamp to Unix **seconds**. The wire mixes formats:
- * create echoes back RFC3339 strings (`2026-05-01T00:00:00Z`) while older
- * rows carry epoch numbers (seconds or millis). Returns undefined when none
- * of the candidates parse, so the form leaves the date picker empty rather
- * than rendering an Invalid Date.
- */
-function toEpochSeconds(...candidates: unknown[]): number | undefined {
-	for (const v of candidates) {
-		if (v == null || v === "") continue;
-		if (typeof v === "number") {
-			if (!Number.isFinite(v)) continue;
-			return v > 1e12 ? Math.floor(v / 1000) : v;
-		}
-		const s = String(v).trim();
-		if (/^\d+$/.test(s)) {
-			const n = Number(s);
-			return n > 1e12 ? Math.floor(n / 1000) : n;
-		}
-		const ms = Date.parse(s);
-		if (Number.isFinite(ms)) return Math.floor(ms / 1000);
+function targetTypeFor(
+	value: SellerCouponTarget | string | undefined,
+): TargetType {
+	switch (value) {
+		case "members":
+			return TargetType.MEMBER;
+		case "specific":
+			return TargetType.DESIGNATED;
+		default:
+			return TargetType.ALL;
 	}
-	return undefined;
 }
 
-function normalizeSellerCoupon(raw: Partial<SellerCoupon>): SellerCoupon {
-	const kind =
-		kindFromCode(raw.type) ?? (raw.discountPercent ? "percent" : "amount");
-	const valueSource =
-		kind === "percent" ? raw.discountPercent : raw.discountAmount;
-	const issueLimit = Number(raw.totalIssueLimit ?? 0);
+function campaignTarget(value: TargetType): SellerCouponTarget {
+	switch (value) {
+		case TargetType.MEMBER:
+			return "members";
+		case TargetType.DESIGNATED:
+			return "specific";
+		default:
+			return "all";
+	}
+}
+
+function campaignTimestamp(value?: Campaign["startTime"]): number | undefined {
+	return value ? Math.floor(timestampDate(value).getTime() / 1000) : undefined;
+}
+
+function campaignStatus(value: CampaignStatus): string {
+	switch (value) {
+		case CampaignStatus.ENDED:
+			return "ended";
+		case CampaignStatus.DRAFT:
+			return "draft";
+		default:
+			return "active";
+	}
+}
+
+function mapSellerCampaign(
+	value: WireSellerCampaign,
+	buyers: DesignatedBuyer[] = [],
+): SellerCoupon | undefined {
+	const campaign = value.campaign;
+	if (!campaign) return undefined;
+	const discount = campaign.discount;
+	const isPercent = discount.case === "percent";
+	const amount =
+		discount.case === "cash"
+			? Number(discount.value.amount)
+			: discount.case === "percent"
+				? discount.value.percent
+				: 0;
 	return {
-		...raw,
-		id: String(raw.id ?? raw.templateId ?? ""),
-		name: String(raw.name ?? raw.title ?? "未命名優惠券"),
-		type: kind,
-		value: Number(raw.value ?? valueSource ?? 0),
+		id: campaign.id,
+		name: campaign.title,
+		type: isPercent ? "percent" : "amount",
+		value: amount,
 		maxDiscountAmount:
-			raw.maxDiscountAmount != null ? Number(raw.maxDiscountAmount) : undefined,
-		min_spend: Number(raw.thresholdAmount ?? 0),
-		starts_at: toEpochSeconds(undefined, raw.startAt),
-		expires_at: toEpochSeconds(undefined, raw.endAt),
-		usage_limit:
-			Number.isFinite(issueLimit) && issueLimit > 0 ? issueLimit : undefined,
-		usage_count: Number(raw.issuedCount ?? 0),
-		targetType: targetFromCode(raw.targetType) ?? "all",
-		buyerAccountIds:
-			raw.buyerAccountIds ??
-			(Array.isArray(raw.targetAccounts) && raw.targetAccounts.length
-				? raw.targetAccounts.map((a) => String(a.buyerId ?? "")).filter(Boolean)
-				: undefined),
+			discount.case === "percent"
+				? Number(discount.value.maxAmount)
+				: undefined,
+		min_spend: Number(campaign.thresholdAmount),
+		starts_at: campaignTimestamp(campaign.startTime),
+		expires_at: campaignTimestamp(campaign.endTime),
+		usage_limit: value.totalIssueLimit,
+		usage_count: value.issuedCount,
+		status: campaignStatus(value.status),
+		targetType: campaignTarget(campaign.targetType),
+		buyerAccountIds: buyers.map((buyer) => buyer.buyerId),
+		targetAccounts: buyers.map((buyer) => ({
+			buyerId: buyer.buyerId,
+			nickname: buyer.name,
+		})),
 	};
 }
 
+function pageSizeOf(value: number | undefined, fallback: number): number {
+	return Math.max(1, Math.min(100, Math.trunc(value ?? fallback)));
+}
+
 export async function fetchSellerCoupons({
-	page = 1,
 	pageSize = 20,
 }: {
-	page?: number;
 	pageSize?: number;
 } = {}): Promise<SellerCoupon[]> {
-	const qs = new URLSearchParams({
-		page: String(page),
-		page_size: String(pageSize),
+	const response = await couponAppClient().listCampaigns({
+		pageSize: pageSizeOf(pageSize, 20),
 	});
-	const env = await authedFetch<SellerCoupon[] | { records?: SellerCoupon[] }>(
-		`/app/coupon_templates?${qs}`,
-	);
-	const records = Array.isArray(env.data)
-		? env.data
-		: (env.data?.records ?? []);
-	return records.map(normalizeSellerCoupon);
+	return response.campaigns.flatMap((campaign) => {
+		const mapped = mapSellerCampaign(campaign);
+		return mapped ? [mapped] : [];
+	});
 }
 
 export async function fetchSellerCoupon(
 	id: string,
 ): Promise<SellerCoupon | null> {
-	let env: ApiEnvelope<{ template?: SellerCoupon } & SellerCoupon>;
 	try {
-		env = await authedFetch<{ template?: SellerCoupon } & SellerCoupon>(
-			`/app/coupon_templates/${encodeURIComponent(id)}`,
-		);
-	} catch (e) {
-		if (e instanceof ApiClientError && e.code === 7001) return null;
-		throw e;
+		const response = await couponAppClient().getCampaign({ campaignId: id });
+		return response.campaign
+			? (mapSellerCampaign(response.campaign, response.designatedBuyers) ??
+					null)
+			: null;
+	} catch (error) {
+		if (ConnectError.from(error).code === Code.NotFound) return null;
+		throw error;
 	}
-	const data = env.data;
-	if (!data) return null;
-	return normalizeSellerCoupon(data.template ?? data);
 }
 
-/** Backend semantic → numeric `type` enum. */
-const TYPE_CODE: Record<SellerCouponKind, "1" | "2"> = {
-	amount: "1",
-	percent: "2",
-};
-/** Backend semantic → numeric `targetType` enum. */
-const TARGET_CODE: Record<SellerCouponTarget, "1" | "2" | "3"> = {
-	all: "1",
-	members: "2",
-	specific: "3",
-};
+export type CreateSellerCouponInput = Omit<
+	SellerCoupon,
+	"id" | "usage_count"
+> & { starts_at: number; expires_at: number };
 
-/** Stringify a finite number; drop undefined / NaN. OpenAPI says every
- * field on the wire is a string, including numerics. */
-function strOrUndef(n: unknown): string | undefined {
-	if (n === undefined || n === null || n === "") return undefined;
-	const num = typeof n === "number" ? n : Number(n);
-	return Number.isFinite(num) ? String(num) : undefined;
-}
-
-/**
- * Coupon `startAt`/`endAt` wire as API-standard UTC ISO 8601
- * (`YYYY-MM-DDTHH:mm:ssZ`). The form stores the picked calendar date as
- * UTC-midnight seconds (`new Date("YYYY-MM-DD")`), so recover the selected date
- * with UTC getters. Start anchors to 00:00:00; pass `endOfDay` for the 到期 date
- * so the coupon stays usable through the whole final day (23:59:59).
- */
-export function toCouponDateTime(seconds: number, endOfDay = false): string {
-	const d = new Date(seconds * 1000);
-	const pad = (n: number) => String(n).padStart(2, "0");
-	const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-	return `${date}T${endOfDay ? "23:59:59" : "00:00:00"}Z`;
+function campaignDate(seconds: number, endOfDay = false) {
+	const day = formatTaipeiIsoDate(seconds);
+	const boundary = endOfDay ? taipeiDayEndUtc(day) : taipeiDayStartUtc(day);
+	return timestampFromDate(new Date(boundary));
 }
 
 export async function createSellerCoupon(
-	body: Omit<SellerCoupon, "id" | "created_at" | "usage_count">,
-): Promise<{ id?: number }> {
-	const kind = (kindFromCode(body.type) ?? "amount") as SellerCouponKind;
-	const target = (targetFromCode(body.targetType) ??
-		"all") as SellerCouponTarget;
-	if (!body.starts_at || !body.expires_at) {
-		throw new Error("請設定優惠券的開始與到期時間。");
-	}
-	if (target === "specific" && (body.buyerAccountIds?.length ?? 0) === 0) {
-		throw new Error("指定買家優惠券需要至少選擇一位買家。");
-	}
-	const env = await authedFetch<{ id?: number; templateId?: number }>(
-		"/app/coupon_templates",
-		{
-			method: "POST",
-			json: {
-				title: body.name,
-				type: TYPE_CODE[kind],
-				targetType: TARGET_CODE[target],
-				startAt: toCouponDateTime(body.starts_at),
-				endAt: toCouponDateTime(body.expires_at, true),
-				thresholdAmount: strOrUndef(body.min_spend),
-				discountAmount: kind === "amount" ? strOrUndef(body.value) : undefined,
-				discountPercent:
-					kind === "percent" ? strOrUndef(body.value) : undefined,
-				maxDiscountAmount:
-					kind === "percent" ? strOrUndef(body.maxDiscountAmount) : undefined,
-				buyerAccountIds:
-					target === "specific" ? body.buyerAccountIds : undefined,
-			},
+	body: CreateSellerCouponInput,
+): Promise<{ id?: string }> {
+	const kind = body.type === "percent" ? "percent" : "amount";
+	const targetType = targetTypeFor(body.targetType);
+	const discount =
+		kind === "percent"
+			? {
+					case: "percent" as const,
+					value: {
+						percent: Number(body.value),
+						maxAmount: BigInt(Math.trunc(Number(body.maxDiscountAmount ?? 0))),
+					},
+				}
+			: {
+					case: "cash" as const,
+					value: { amount: BigInt(Math.trunc(Number(body.value))) },
+				};
+	const response = await couponAppClient().createCampaign({
+		campaign: {
+			title: body.name,
+			discount,
+			thresholdAmount: BigInt(Math.trunc(Number(body.min_spend ?? 0))),
+			targetType,
+			startTime: campaignDate(body.starts_at),
+			endTime: campaignDate(body.expires_at, true),
+			totalIssueLimit: body.usage_limit,
+			designatedBuyerIds:
+				targetType === TargetType.DESIGNATED
+					? (body.buyerAccountIds ?? [])
+					: [],
 		},
-	);
-	return {
-		id: env.data?.id ?? env.data?.templateId,
-	};
+	});
+	return { id: response.campaign?.campaign?.id };
 }
 
 export async function deleteSellerCoupon(id: string): Promise<void> {
-	await authedFetch(`/app/coupon_templates/${encodeURIComponent(id)}/revoke`, {
-		method: "POST",
-	});
+	await couponAppClient().endCampaign({ campaignId: id });
 }
 
 /**

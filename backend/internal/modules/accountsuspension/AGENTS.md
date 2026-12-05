@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-無。停權紀錄在 identity（`identity.account_suspensions`），沒有 schema 與 migration，登記在 `cmd/hawkr/modules.go` 的 `withoutData`。
+無。停權紀錄在 identity（`identity.account_suspensions`），沒有 schema 與 migration，登記在 `internal/app/modules.go` 的 `withoutData`。
 
 ## 發布的讀取介面
 

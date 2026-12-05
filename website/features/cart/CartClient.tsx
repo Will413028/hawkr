@@ -497,6 +497,8 @@ export default function CartClient() {
 	const cartCoupons = useCartCoupons({
 		storeId: activeSellerKey,
 		orderAmount: itemsSubtotal,
+		selectedCoupon: coupon,
+		onUnusable: clearCoupon,
 	});
 	const usableCouponCount = React.useMemo(
 		() =>

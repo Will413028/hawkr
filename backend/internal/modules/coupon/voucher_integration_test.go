@@ -76,7 +76,7 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 	f.claim(all, buyer1)
 	f.claim(all, buyer2)
 
-	member := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.StoreID = coupon.TargetMember, storeA })
+	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	_, err := f.m.Claim(context.Background(), member.ID, buyer1)
 	wantReason(t, err, coupon.ReasonNotEligible)
 	f.member(buyer1, storeB)
@@ -223,8 +223,8 @@ func TestLockRechecksEligibility(t *testing.T) {
 func TestLockChecksWindowScopeThresholdAndComputesDiscount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	cash := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.StoreID, in.ThresholdAmount, in.DiscountAmount = storeA, 300, 200
+	cash := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
+		in.ThresholdAmount, in.DiscountAmount = 300, 200
 	})
 	v := f.claim(cash, buyer1)
 
@@ -422,6 +422,41 @@ func TestCompensationResendCreatesOneVoucher(t *testing.T) {
 	other.BuyerID = buyer2
 	if _, err := f.m.IssueCompensation(context.Background(), other); err == nil {
 		t.Fatal("同一個來源給另一位買家要被擋下")
+	}
+}
+
+func TestIssueCompensationRequiresFirstExposure(t *testing.T) {
+	f := setup(t)
+	in := coupon.CompensationInput{
+		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-private-store", BuyerID: buyer1, StoreID: storeA,
+		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
+	}
+	f.dir.firstExposed[storeA] = true
+	_, err := f.m.IssueCompensation(context.Background(), in)
+	wantReason(t, err, coupon.ReasonStoreNotPublic)
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = $1", in.SourceID); n != 0 {
+		t.Fatalf("拒絕的補償券仍寫入資料庫：%d", n)
+	}
+	f.dir.firstExposed[storeA] = false
+	res, err := f.m.IssueCompensation(context.Background(), in)
+	if err != nil || !res.Created || res.Campaign.StoreID == nil || *res.Campaign.StoreID != storeA {
+		t.Fatalf("有公開名片的店家發補償券：result=%+v err=%v", res, err)
+	}
+}
+
+func TestClaimRequiresFirstExposure(t *testing.T) {
+	f := setup(t)
+	c := f.sellerCampaign(storeA)
+	f.dir.firstExposed[storeA] = true
+	_, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	wantReason(t, err, coupon.ReasonStoreNotPublic)
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != 0 {
+		t.Fatalf("拒絕的領券仍建立 voucher：%d", n)
+	}
+	f.dir.firstExposed[storeA] = false
+	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	if err != nil || !r.Created {
+		t.Fatalf("有公開名片時領券要成功：result=%+v err=%v", r, err)
 	}
 }
 

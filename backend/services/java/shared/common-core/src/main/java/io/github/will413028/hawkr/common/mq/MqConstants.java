@@ -21,9 +21,6 @@ public final class MqConstants {
     /** 帳號領域（account-service Go 服務 publish；39 §5.8.1 / 07 §5.19 / 36 §3.6c） */
     public static final String EXCHANGE_ACCOUNT = "hawkr.account";
 
-    /** Coupon Service 私有 DLX（07 §5.19，2026-06-04） */
-    public static final String EXCHANGE_COUPON_DLX = "hawkr.coupon.dlx";
-
     /** 商品領域（product-service Java 服務 publish 補貨事件；02 §5.13b / 36 §3.6h，2026-06 #942 新建） */
     public static final String EXCHANGE_PRODUCT = "hawkr.product";
 
@@ -90,9 +87,6 @@ public final class MqConstants {
     /** 賣家刪除事件（seller-service publish；product-service consume 下架該賣家商品） */
     public static final String ROUTING_KEY_SELLER_DELETED = "seller.deleted";
 
-    /** 買家刪除事件（buyer-service publish；coupon-service consume 作廢該買家 stint 全部未使用優惠券；
-     *  無條件於買家角色 DELETE transition 發布，即使帳號因仍有其他角色存活未刪；
-     *  取代 coupon-service 端原掛的 account.deleted 綁定，見 W2/W3 設計書 §3.2 D6） */
     public static final String ROUTING_KEY_BUYER_DELETED = "buyer.deleted";
 
     /** 賣家資料變更事件（seller-service publish；cart-service consume evict seller:meta；#1426 方案 A / 36 §3.6f） */
@@ -102,9 +96,7 @@ public final class MqConstants {
     /** 上述 queue 的 DLQ，走 cart 自有 DLX EXCHANGE_CART_DLX（#1426） */
     public static final String QUEUE_CART_SELLER_PROFILE_CHANGED_DLQ = "cart.seller.profile.changed.dlq";
 
-    /** 賣家停權事件（seller-service publish；order/coupon consume；44 §5.10a/03 §5.1a.2/07 §5.20，36 §3.6f） */
     public static final String ROUTING_KEY_SELLER_SUSPENDED = "seller.suspended";
-    /** 賣家解除停權事件（同上，僅 coupon consume） */
     public static final String ROUTING_KEY_SELLER_UNSUSPENDED = "seller.unsuspended";
 
     /** 店家可曝光狀態事件（單體 seller 發出，legacy relay 轉送；product-service consume，讀取時隱藏不可曝光的店的商品） */
@@ -117,17 +109,6 @@ public final class MqConstants {
     public static final String QUEUE_ORDER_SELLER_SUSPENDED = "order.seller.suspended";
     public static final String QUEUE_ORDER_SELLER_SUSPENDED_DLQ = "order.seller.suspended.dlq";
 
-    /** coupon-service 消費 seller.suspended/unsuspended（07 §5.20，模板停用／還原）。
-     *  DLQ 命名沿用 36 §3.6f 文字為準的前綴式（與既有 coupon.account.deleted.dlq 後綴式不同，非本次疏漏）。 */
-    public static final String QUEUE_COUPON_SELLER_SUSPENDED = "coupon.seller.suspended";
-    public static final String QUEUE_COUPON_SELLER_SUSPENDED_DLQ = "dlq.coupon.seller.suspended";
-    public static final String QUEUE_COUPON_SELLER_UNSUSPENDED = "coupon.seller.unsuspended";
-    public static final String QUEUE_COUPON_SELLER_UNSUSPENDED_DLQ = "dlq.coupon.seller.unsuspended";
-
-    /** Coupon Service 消費 buyer.deleted（07 §5.19 → W2/W3 設計書 §3.2 D6 遷移，2026-07-16；
-     *  取代原 coupon.account.deleted 綁定，見 BuyerDeletedConsumer） */
-    public static final String QUEUE_COUPON_BUYER_DELETED = "coupon.buyer.deleted";
-    public static final String QUEUE_COUPON_BUYER_DELETED_DLQ = "coupon.buyer.deleted.dlq";
     public static final String ROUTING_KEY_ORDER_SHIPMENT_CREATE_REQUESTED = "order.shipment.create_requested";
     public static final String ROUTING_KEY_ORDER_SHIPMENT_CREATION_FAILED = "order.shipment.creation_failed";
 
@@ -360,8 +341,6 @@ public final class MqConstants {
 
     public static final String EVENT_TYPE_CUSTOMER_STATUS_CHANGED = "CUSTOMER_STATUS_CHANGED";
     public static final String EVENT_TYPE_CUSTOMER_TAGGED = "CUSTOMER_TAGGED";
-    public static final String EVENT_TYPE_BATCH_COUPON_TASK_CREATED = "BATCH_COUPON_TASK_CREATED";
-    public static final String EVENT_TYPE_BATCH_COUPON_TASK_COMPLETED = "BATCH_COUPON_TASK_COMPLETED";
 
     public static final String EXCHANGE_AFTERSALES = "aftersales.events";
 
@@ -420,6 +399,4 @@ public final class MqConstants {
 
     public static final String ROUTING_KEY_CUSTOMER_STATUS_CHANGED = "seller.customer.status.changed";
     public static final String ROUTING_KEY_CUSTOMER_TAGGED = "seller.customer.tagged";
-    public static final String ROUTING_KEY_BATCH_COUPON_TASK_CREATED = "seller.marketing.batch.created";
-    public static final String ROUTING_KEY_BATCH_COUPON_TASK_COMPLETED = "seller.marketing.batch.completed";
 }

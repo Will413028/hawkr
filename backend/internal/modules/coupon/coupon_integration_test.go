@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -77,15 +78,23 @@ func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
 }
 
 type fakeDirectory struct {
-	mu      sync.Mutex
-	missing map[int64]bool
-	closed  map[int64]bool
+	mu           sync.Mutex
+	missing      map[int64]bool
+	closed       map[int64]bool
+	notPublic    map[int64]bool
+	firstExposed map[int64]bool
 }
 
 func (f *fakeDirectory) StoreState(_ context.Context, id int64) (coupon.StoreState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return coupon.StoreState{Exists: !f.missing[id], Closed: f.closed[id]}, nil
+	state := coupon.StoreState{
+		StoreID: id, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], HasPublicCard: !f.notPublic[id],
+	}
+	if state.HasPublicCard {
+		state.Card = &seller.StoreCard{StoreID: id}
+	}
+	return state, nil
 }
 
 type fixture struct {
@@ -112,7 +121,7 @@ func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
-		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}}}
+		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, notPublic: map[int64]bool{}, firstExposed: map[int64]bool{}}}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},

@@ -30,8 +30,6 @@ const (
 	EventTypeReviewCreated EventType = "REVIEW_CREATED"
 	EventTypeReviewHidden  EventType = "REVIEW_HIDDEN"
 
-	EventTypeCouponIssued EventType = "COUPON_ISSUED"
-
 	EventTypeAccountDeleted EventType = "ACCOUNT_DELETED"
 
 	EventTypeSellerDeleted        EventType = "SELLER_DELETED"

@@ -1,0 +1,134 @@
+package app
+
+import (
+	"errors"
+	"log/slog"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+)
+
+type moduleEventWiring struct {
+	Bus          *events.Bus
+	DB           *db.DB
+	Logger       *slog.Logger
+	Jobs         jobs.Enqueuer
+	Coupon       *coupon.Module
+	Review       *review.Module
+	IM           *im.Module
+	CRM          *crm.Module
+	Social       *social.Module
+	ImageAI      *imageai.Module
+	Delegation   *delegation.Module
+	Moderation   *moderation.Retention
+	Notification *notification.Module
+}
+
+type appEventWiring struct {
+	moduleEventWiring
+	Buyer   *buyer.Module
+	Seller  *seller.Module
+	Catalog *catalog.Module
+}
+
+func validateAppEventWiring(w appEventWiring) error {
+	if w.Bus == nil {
+		return errors.New("app: missing required event dependency Bus")
+	}
+	if w.DB == nil {
+		return errors.New("app: missing required event dependency DB")
+	}
+	if w.Logger == nil {
+		return errors.New("app: missing required event dependency Logger")
+	}
+	if w.Jobs == nil {
+		return errors.New("app: missing required event dependency Jobs")
+	}
+	if w.Coupon == nil {
+		return errors.New("app: missing required event dependency Coupon")
+	}
+	if w.Review == nil {
+		return errors.New("app: missing required event dependency Review")
+	}
+	if w.IM == nil {
+		return errors.New("app: missing required event dependency IM")
+	}
+	if w.CRM == nil {
+		return errors.New("app: missing required event dependency CRM")
+	}
+	if w.Social == nil {
+		return errors.New("app: missing required event dependency Social")
+	}
+	if w.ImageAI == nil {
+		return errors.New("app: missing required event dependency ImageAI")
+	}
+	if w.Delegation == nil {
+		return errors.New("app: missing required event dependency Delegation")
+	}
+	if w.Moderation == nil {
+		return errors.New("app: missing required event dependency Moderation")
+	}
+	if w.Notification == nil {
+		return errors.New("app: missing required event dependency Notification")
+	}
+	if w.Buyer == nil {
+		return errors.New("app: missing required event dependency Buyer")
+	}
+	if w.Seller == nil {
+		return errors.New("app: missing required event dependency Seller")
+	}
+	if w.Catalog == nil {
+		return errors.New("app: missing required event dependency Catalog")
+	}
+	return nil
+}
+
+func subscribeAppEvents(w appEventWiring) error {
+	if err := validateAppEventWiring(w); err != nil {
+		return err
+	}
+	subscribeSellerRelay(w.Bus, w.Jobs)
+	subscribePaymentRelay(w.Bus, w.Jobs)
+	subscribeBuyerLifecycle(w.Bus, w.Buyer)
+	subscribeCatalogFavorites(w.Bus, w.Catalog)
+	subscribeCatalogMeasures(w.Bus, w.Catalog)
+	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
+	subscribeSellerPayout(w.Bus, w.Seller)
+	subscribeSellerViews(w.Bus, w.Seller)
+	subscribeModuleEvents(w.moduleEventWiring)
+	return nil
+}
+
+func subscribeServeEvents(w appEventWiring) error {
+	if err := subscribeAppEvents(w); err != nil {
+		return err
+	}
+	subscribeBizCalendarRelay(w.Bus, w.Jobs)
+	return nil
+}
+
+func subscribeModuleEvents(w moduleEventWiring) {
+	subscribeCouponEvents(w.Bus, w.Coupon)
+	subscribeReview(w.Bus, w.Review, w.Jobs)
+	subscribeIM(w.Bus, w.IM)
+	subscribeCRM(w.Bus, w.CRM)
+	subscribeSocial(w.Bus, w.Social)
+	subscribeProcurement(w.Bus, w.DB, w.Logger)
+	subscribeImageAI(w.Bus, w.ImageAI)
+	subscribeDelegation(w.Bus, w.Delegation)
+	subscribeModeration(w.Bus, w.Moderation)
+	subscribeNotification(w.Bus, w.Notification)
+}

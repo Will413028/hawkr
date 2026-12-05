@@ -166,42 +166,7 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 
 ---
 
-## CouponTemplateStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: coupon, order
-- **DB 儲存欄位**: coupon_templates.status（存 Value）
-- **說明**: 優惠券模板生命週期狀態
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| DRAFT | DRAFT | 0 | 草稿 | 尚未發布 |
-| ACTIVE | ACTIVE | 1 | 進行中 | 可領取/使用 |
-| INACTIVE | INACTIVE | 2 | 已停用 | 暫停使用 |
-| EXPIRED | EXPIRED | 3 | 已過期 | 超過有效期限 |
-| REVOKED | REVOKED | 4 | 已收回 | 已被管理員收回 |
-
 ---
-
-## CouponInstanceStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: coupon, order, cart
-- **DB 儲存欄位**: coupon_instances.status（存 Value）
-- **說明**: 優惠券實例使用狀態
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| UNUSED | UNUSED | 0 | 未使用 | 尚未使用 |
-| RESERVED | RESERVED | 1 | 已鎖定 | 結帳鎖定中 |
-| USED | USED | 2 | 已使用 | 已核銷 |
-| EXPIRED | EXPIRED | 3 | 已過期 | 超過有效期限 |
-| REVOKED | REVOKED | 4 | 已收回 | 已被管理員收回 |
-| ANNUL | ANNUL | 5 | 已作廢 | 已作廢（退款等） |
 
 ---
 

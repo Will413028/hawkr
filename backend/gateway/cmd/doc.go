@@ -35,9 +35,6 @@
 // @tag.name 購物車 (Cart)
 // @tag.description 購物車管理
 //
-// @tag.name 優惠券 (Coupon)
-// @tag.description 優惠券領取與管理
-//
 // @tag.name 媒體 (Media)
 // @tag.description 檔案上傳與下載
 //

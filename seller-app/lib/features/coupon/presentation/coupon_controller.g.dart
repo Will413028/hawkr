@@ -43,7 +43,7 @@ final class CouponListControllerProvider
 }
 
 String _$couponListControllerHash() =>
-    r'4575f00a4f8226278404c42671e1350643de5897';
+    r'e7f66205357c862f7040b8a221c43715e975aa18';
 
 /// Controller for the merchant coupon list.
 ///

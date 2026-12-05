@@ -97,7 +97,7 @@ func (m *Module) subscriptions() []subscription {
 }
 
 // Subscribe 把來源事件登記成同步訂閱者：每個只在發布的 transaction 內登記意圖並排 job（intake 的 On*，規則見 internal/intake/AGENTS.md），
-// 刪除與退場事件排個資清除 job，停權與刪帳號另在同一個 transaction 刪掉帳號的裝置 token。serve 與 worker 的組裝都呼叫（cmd/hawkr 的 subscribeNotification）。
+// 刪除與退場事件排個資清除 job，停權與刪帳號另在同一個 transaction 刪掉帳號的裝置 token。serve 與 worker 的組裝都呼叫（internal/app 的 subscribeNotification）。
 func (m *Module) Subscribe(bus *events.Bus) {
 	for _, s := range m.subscriptions() {
 		s.register(bus)

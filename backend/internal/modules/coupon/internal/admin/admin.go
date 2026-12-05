@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -31,13 +32,15 @@ type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
 }
 
-// StoreState 是店家在建立限店活動時需要的狀態；停權不在這裡（停權只在領券與鎖券時看）。
 type StoreState struct {
-	Exists bool
-	Closed bool
+	StoreID       int64
+	Exists        bool
+	Closed        bool
+	FirstExposed  bool
+	HasPublicCard bool
+	Card          *seller.StoreCard
 }
 
-// StoreDirectory 是店家的來源：限店的平台活動的店家必須存在而且沒有關閉。店家不存在回 Exists=false；讀取失敗回錯誤。
 type StoreDirectory interface {
 	StoreState(ctx context.Context, storeID int64) (StoreState, error)
 }
@@ -100,28 +103,10 @@ func (s *Service) requireBuyers(ctx context.Context, field string, ids []int64, 
 	return nil
 }
 
-func (s *Service) requireOpenStore(ctx context.Context, storeID int64) error {
-	st, err := s.d.Directory.StoreState(ctx, storeID)
-	if err != nil {
-		return err
-	}
-	if !st.Exists {
-		return model.Invalid(ctx, "StoreID", model.InvalidStoreNotFound)
-	}
-	if st.Closed {
-		return model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
-	}
-	return nil
-}
-
-// CreateCampaign 以 actor 為發行者建立平台活動（DRAFT）；in.Issuer 被覆蓋。
-// 寫入前檢查：限店的店家存在且沒有關閉；DESIGNATED 的名單都是存在的買家（其他資格帶名單由 campaign.Create 以自己的錯誤拒絕，不查買家）。
 func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in campaign.CreateInput) (model.Campaign, error) {
 	in.Issuer = model.Issuer{AdminID: actor.AdminID}
-	if in.StoreID > 0 {
-		if err := s.requireOpenStore(ctx, in.StoreID); err != nil {
-			return model.Campaign{}, err
-		}
+	if in.StoreID != 0 {
+		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	if in.TargetType == model.TargetDesignated && len(in.TargetBuyers) > 0 && len(in.TargetBuyers) <= model.MaxTargetBuyers {
 		ids, index, err := uniqueBuyers(ctx, "TargetBuyers", in.TargetBuyers, model.MaxTargetBuyers)
@@ -140,7 +125,7 @@ func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in
 		}
 		out = c
 		return s.record(ctx, actor, auditCampaign, c.ID.String(), map[string]any{
-			"title": c.Title, "target_type": string(c.TargetType), "store_id": c.StoreID, "total_limit": c.TotalLimit,
+			"title": c.Title, "target_type": string(c.TargetType), "total_limit": c.TotalLimit,
 		})
 	})
 	return out, err
@@ -218,6 +203,15 @@ func (s *Service) VoidVoucher(ctx context.Context, actor adminaudit.Actor, in vo
 
 // SetSellerQuota 設定店家同時進行的活動數上限。
 func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error {
+	if storeID <= 0 {
+		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
+	}
+	if err := model.RequireStoreExists(ctx, func(ctx context.Context, id int64) (bool, error) {
+		state, err := s.d.Directory.StoreState(ctx, id)
+		return state.Exists, err
+	}, storeID); err != nil {
+		return err
+	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Campaign.SetQuota(ctx, storeID, maxCount); err != nil {
 			return err

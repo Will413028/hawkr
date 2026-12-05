@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
@@ -14,6 +15,7 @@ import {
 } from "@/features/seller-center/components/SellerMobileDisclosureList";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	deleteSellerCoupon,
@@ -63,6 +65,7 @@ function couponValueLabel(coupon: SellerCoupon): string {
 export default function SellerCouponsClient() {
 	const identity = useQueryIdentity();
 	const queryClient = useQueryClient();
+	const defaults = useDefaultErrorText();
 	const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
 	const couponsKey = queryKeys.seller.coupons(identity, { pageSize: 50 });
@@ -73,7 +76,7 @@ export default function SellerCouponsClient() {
 	const items = query.data ?? [];
 	const loading = query.isLoading;
 	const error =
-		deleteError ?? (query.error instanceof Error ? query.error.message : null);
+		deleteError ?? (query.error ? errorText(query.error, defaults) : null);
 
 	const deleteMutation = useMutation({
 		mutationFn: (id: string) => deleteSellerCoupon(id),
@@ -86,9 +89,9 @@ export default function SellerCouponsClient() {
 			);
 			return { before };
 		},
-		onError: (_e, _id, ctx) => {
+		onError: (e, _id, ctx) => {
 			if (ctx?.before) queryClient.setQueryData(couponsKey, ctx.before);
-			setDeleteError("刪除失敗");
+			setDeleteError(errorText(e, defaults));
 		},
 	});
 

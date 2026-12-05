@@ -98,7 +98,7 @@ src/main/java/io/github/will413028/hawkr/order/
 |------------------|-------------------|-----------|
 | product-service  | 庫存扣減/歸還     | 9913      |
 | payment-service  | 原路退款（TODO）  | 9931      |
-| coupon-service   | 優惠券退款        | 9941      |
+| monolith         | 優惠券退款        | 9941      |
 
 ## 本地開發
 

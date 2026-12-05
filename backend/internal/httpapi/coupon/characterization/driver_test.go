@@ -1,19 +1,3 @@
-// Package characterization 是 coupon 對外 API 的特性測試（ADR 2026-09-24-go-modular-monolith D8 的第一層
-// 安全網、ADR 2026-09-26-external-contract-protobuf-connect D4），共用的部分在 internal/httpapi/characterize。
-//
-// 情境只寫一次（scenarios_test.go），透過 Driver 操作：REST driver 經 gateway 打舊的 Java coupon-service，Connect driver（connect_test.go、
-// monolith_integration_test.go）打單體的 CouponAppService 與 CouponAdminService（Admin*，管理員用 dev admin token）。
-//
-// 情境鎖定的是 Java coupon-service 當時的行為，沒有驗證那行為是否正確；疑似缺陷處以 BD 編號標明
-// （backend/docs/plans/2026-11-23-b7-coupon/defects.md），另案處理。計畫決定要改的行為（D2、BD 標「修」）寫成修正後的
-// 斷言，在 REST driver 上以 skipOnLegacy 略過並附編號。coupon-service 刪除時，REST driver、legacy.sh 與
-// TestLegacy 一起刪除。
-//
-// 兩個 driver 的 wire 不同，情境只看業務上的結果：ID 當成不透明的字串、錯誤只比 characterize 的分類與下面的
-// coupon 錯誤。
-//
-// REST 打不到的能力（沒有 gateway 路由，不在這裡覆蓋）：買家驗券（ValidateCoupon）、鎖券、核銷、釋放與補償券發放
-// 是 order、aftersales 的內部 gRPC；admin 的補償券與代領是 D6 不保留的能力。
 package characterization
 
 import (
@@ -91,9 +75,7 @@ type TemplateInput struct {
 	StartAt         time.Time
 	EndAt           time.Time
 	// BuyerAccounts 是指定買家的帳號 ID。
-	BuyerAccounts []string
-	// StoreID 與 TotalIssueLimit、ClaimRequired 只有 admin 能設。
-	StoreID         string
+	BuyerAccounts   []string
 	TotalIssueLimit int
 	// ClaimRequired 為 nil 時不送，admin 的預設是需要領取。
 	ClaimRequired *bool
@@ -182,25 +164,14 @@ type SellerDetail struct {
 	Reserved int
 }
 
-// IssueResult 是 admin 指定發放的結果。
 type IssueResult struct {
-	Issued      int
-	Distributed int
+	Issued int
 }
 
-// Driver 是情境操作 coupon 的方式；錯誤對應到 characterize 的分類與上面的 coupon 錯誤。
 type Driver interface {
-	// Legacy 回報這是不是對舊的 coupon-service 跑（skipOnLegacy 用）。
-	Legacy() bool
-	// AdminRPC 回報這個 driver 是不是經 admin 的對外 API 操作（REST 與 Connect 都是）；不是的話，專門驗 admin RPC 行為的情境略過。
-	AdminRPC() bool
-
-	// StoreOf 是呼叫者（賣家）的店家 ID；BuyerAccount 與 BuyerID 是呼叫者（買家）的帳號 ID 與買家 ID。REST 是種子帳號的固定值，
-	// Connect 是情境各自建立的帳號。
 	StoreOf(c ch.Caller) string
 	BuyerAccount(c ch.Caller) string
 	BuyerID(c ch.Caller) string
-	// Unknown 是格式正確但不存在的模板或券 ID；Malformed 是格式錯誤的 ID。
 	Unknown() string
 	Malformed() string
 
@@ -216,7 +187,7 @@ type Driver interface {
 	AdminCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error)
 	AdminPublish(ctx context.Context, c ch.Caller, templateID string) error
 	AdminDisable(ctx context.Context, c ch.Caller, templateID string) error
-	AdminIssue(ctx context.Context, c ch.Caller, templateID string, buyerAccounts []string, immediate bool) (IssueResult, error)
+	AdminIssue(ctx context.Context, c ch.Caller, templateID string, buyerAccounts []string) (IssueResult, error)
 	AdminVoid(ctx context.Context, c ch.Caller, voucherID, reason string) error
 	AdminSetQuota(ctx context.Context, c ch.Caller, storeID string, max int) error
 }
