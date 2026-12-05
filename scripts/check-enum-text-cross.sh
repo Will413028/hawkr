@@ -5,8 +5,8 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-expected_clients=(website admin ts-packages seller-app buyer-app dart-packages)
-strict_clients=" ts-packages dart-packages "
+expected_clients=(website admin ts-packages)
+strict_clients=" ts-packages "
 
 run_tool() {
   local name=$1
@@ -31,19 +31,9 @@ ts_client() {
   run_tool "$name" pnpm --dir "$root/packages/hawkr-ui-text-ts" exec tsx tools/check-enum-text.ts --report "$tmp/$name.json" "$@"
 }
 
-dart_client() {
-  local name=$1
-  shift
-  (cd "$root/packages/hawkr_ui_text" && run_tool "$name" dart run tool/check_enum_text.dart --report "$tmp/$name.json" "$@")
-}
-
 ts_client website "$root/website"
 ts_client admin "$root/admin"
 ts_client ts-packages "$root/packages/hawkr-api-ts/src"
-(cd "$root/packages/hawkr_ui_text" && dart pub get >/dev/null) || { echo "check-enum-text-cross：dart pub get 失敗" >&2; exit 2; }
-dart_client seller-app "$root/seller-app/lib"
-dart_client buyer-app "$root/buyer-app/lib"
-dart_client dart-packages "$root/packages/hawkr_api/lib" "$root/packages/hawkr_auth/lib" "$root/packages/hawkr_app_update/lib"
 
 for client in "${expected_clients[@]}"; do
   if [ ! -s "$tmp/$client.json" ]; then

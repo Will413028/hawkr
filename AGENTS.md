@@ -12,18 +12,18 @@
 | `backend/` | Go 後端，正在從 `backend/services/` 的微服務遷移成 modular monolith | `.github/workflows/backend-*.yml` |
 | `website/` | Next.js 買家與賣家網頁（Vercel，function 區域 `hnd1`） | `.github/workflows/website-ci.yml` |
 | `admin/` | Next.js 營運後台 | `.github/workflows/admin-ci.yml` |
-| `buyer-app/` | Flutter 買家 App | `.github/workflows/buyer-ci.yml` |
-| `seller-app/` | Flutter 賣家 App | `.github/workflows/seller-ci.yml` |
+| `buyer-app/` | Flutter 買家 App，已凍結、不再修改（ADR `docs/adr/2026-12-06-ios-only-swift-single-app.md`） | 無 |
+| `seller-app/` | Flutter 賣家 App，已凍結、不再修改（同上 ADR） | 無 |
 | `api/` | 對外 API 的 Protobuf 契約（Connect） | `.github/workflows/api-contract.yml` |
 | `packages/hawkr-api-ts/` | `api/` 的 TS 生成物（`src/gen`）與 Connect 執行期（錯誤 `connect/errors`、重試 `connect/retry`、表單送出 `connect/submit`、媒體上傳 `connect/upload`：預簽 PUT、分段續傳）與手寫的 `proto/date`、`proto/field-mask`、`text/server-text`（伺服器文字規則），套件名 `@hawkr/api`，website、admin 共用 | `.github/workflows/api-contract.yml` |
 | `packages/hawkr_api/` | `api/` 的 Dart 生成物與手寫 `upload.dart`（同 `connect/upload`），兩支 App 共用 | `.github/workflows/api-contract.yml` |
-| `packages/hawkr_auth/` | Google、LINE 原生登入（`google_sign_in`、`flutter_line_sdk`；沒有 Apple 登入）換 identity 的 opaque session token，token 存 Keychain（`flutter_secure_storage`）；換發的 RPC 由 App 實作 `IdentityGateway`，套件不依賴 `hawkr_api`。兩支 App 共用 | `.github/workflows/dart-packages.yml` |
-| `packages/hawkr_app_update/` | App 版本門檻的檢查與 `app_version_utils`，兩支 App 共用；規格在 `docs/spec.md` | `.github/workflows/dart-packages.yml` |
-| `packages/hawkr_twaddr/` | 內政部 8 碼鄉鎮市區代碼表與查詢；資料檔 `lib/src/twaddr_data.g.dart` 由 `backend/internal/platform/twaddr` 的 CSV 生成，不得手改，查詢是手寫的。兩支 App 共用 | `.github/workflows/dart-packages.yml`、`.github/workflows/twaddr-generated-diff.yml` |
+| `packages/hawkr_auth/` | Google、LINE 原生登入（`google_sign_in`、`flutter_line_sdk`；沒有 Apple 登入）換 identity 的 opaque session token，token 存 Keychain（`flutter_secure_storage`）；換發的 RPC 由 App 實作 `IdentityGateway`，套件不依賴 `hawkr_api`。兩支 App 共用，已凍結 | 無 |
+| `packages/hawkr_app_update/` | App 版本門檻的檢查與 `app_version_utils`，兩支 App 共用，已凍結；規格在 `docs/spec.md` | 無 |
+| `packages/hawkr_twaddr/` | 內政部 8 碼鄉鎮市區代碼表與查詢；資料檔 `lib/src/twaddr_data.g.dart` 由 `backend/internal/platform/twaddr` 的 CSV 生成，不得手改，查詢是手寫的。兩支 App 共用，已凍結（生成物照常更新） | `.github/workflows/twaddr-generated-diff.yml` |
 | `packages/hawkr-icons-ts/` | Material Symbols（Apache-2.0）的 SVG 圖形與繪製元件 `MaterialSymbol`，套件名 `@hawkr/icons`；`src/material-symbols.gen.ts` 由 `tools/gen.ts` 依手寫的 `src/names.ts` 從 `@material-symbols/svg-400` 生成，不得手改，drift 由套件自己的測試守。website 與 admin 共用 | `.github/workflows/ts-packages.yml` |
 | `packages/hawkr-twaddr-ts/` | 內政部 8 碼鄉鎮市區代碼表與查詢的 TypeScript 版，套件名 `@hawkr/twaddr`；資料檔 `src/twaddr.gen.ts` 由 `backend/internal/platform/twaddr` 的 CSV 生成，不得手改，查詢 `src/lookup.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/twaddr-generated-diff.yml` |
 | `packages/hawkr-ui-text-ts/` | 共用文案目錄（契約值到使用者面文字）的 TypeScript 版，套件名 `@hawkr/ui-text`；`src/**/*.gen.*` 與 `tests/*.gen.*` 由 `backend/cmd/uitext-gen` 生成，不得手改，`src/format.ts` 與守門工具 `tools/check-enum-text.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/ui-text-generated-diff.yml` |
-| `packages/hawkr_ui_text/` | 共用文案目錄的 Dart 版（純 Dart）；`lib/src/*.g.dart`、`tool/*.g.json`、`test/*.g.*` 由 `backend/cmd/uitext-gen` 生成，不得手改，`UiLocale` 與守門工具 `tool/check_enum_text.dart` 是手寫的。兩支 App 共用 | `.github/workflows/dart-packages.yml`、`.github/workflows/ui-text-generated-diff.yml` |
+| `packages/hawkr_ui_text/` | 共用文案目錄的 Dart 版（純 Dart）；`lib/src/*.g.dart`、`tool/*.g.json`、`test/*.g.*` 由 `backend/cmd/uitext-gen` 生成，不得手改，`UiLocale` 與守門工具 `tool/check_enum_text.dart` 是手寫的。兩支 App 共用，已凍結（生成物照常更新） | `.github/workflows/ui-text-generated-diff.yml` |
 | `brand/` | 作品集改名後的品牌素材（`brand/hawkr/`：logo 的 SVG 與用法） | 無 |
 | `docs/` | ADR、共通規範、跨專案計畫；分界與路徑寫法見 `docs/README.md` | `.github/workflows/repo-hygiene.yml` |
 | `scripts/` | 跨專案的檢查 | `.github/workflows/repo-hygiene.yml` |
