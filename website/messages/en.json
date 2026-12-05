@@ -244,6 +244,7 @@
 		"handlingDaysHelp": "Ship within this many days after payment",
 		"days": "{days} days",
 		"save": "Save",
+		"saving": "Saving shipping fee settings…",
 		"configured": "Shipping fee configured",
 		"versionConflict": "Shipping fee settings were updated on another device. Compare the latest settings before saving again.",
 		"latestWithThreshold": "Latest: NT${flatFee} / free shipping at NT${threshold} / {days} days",

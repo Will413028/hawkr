@@ -244,6 +244,7 @@
 		"handlingDaysHelp": "付款後幾天內出貨",
 		"days": "{days} 天",
 		"save": "儲存",
+		"saving": "儲存運費設定中…",
 		"configured": "已設定運費",
 		"versionConflict": "運費設定已被其他裝置更新，請對照最新內容後再儲存。",
 		"latestWithThreshold": "目前最新：NT${flatFee}／滿 NT${threshold} 免運／{days} 天",

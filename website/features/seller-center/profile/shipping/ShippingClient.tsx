@@ -199,6 +199,7 @@ export default function ShippingClient() {
 								(!/^[1-9]\d*$/.test(threshold) || Number(flatFee) === 0))
 						}
 						isLoading={saving}
+						loadingLabel={t("saving")}
 					>
 						{t("save")}
 					</Button>
