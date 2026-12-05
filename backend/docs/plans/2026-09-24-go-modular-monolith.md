@@ -39,7 +39,7 @@
 - [ ] 測試：unit 測試，加上跑在自己 schema 上的 integration 測試（testcontainers）。Java 改寫的模組，另有 integration 測試對照表，全數對上或標記退場理由。
 - [ ] 特性測試：這個模組的對外 endpoint 情境寫一次、透過 driver 介面操作，REST driver 對舊 gateway、Connect driver 對單體都通過（ADR `2026-09-26-external-contract-protobuf-connect.md` D4）。骨架由 `make new-characterization` 產生，共用的部分在 `internal/httpapi/characterize`，經 gateway 的執行用 `scripts/characterize.sh <模組>`，在 CI 的 `backend-characterization.yml` 跑，以該 job 的結論為證據（本機不跑整套環境，A7 計畫 A7-2v）。
 - [ ] **對外 API**：以根目錄 `api/` 的 proto 重新設計（〈API 設計規範（Connect）〉，不照搬舊的路徑與 envelope），單體以 Connect handler 提供，在單體的 `connectServices` 加一列（A2 起入口在單體，gateway 不再代理 Connect）。
-- [ ] **client**：四個 client 中用到這個模組的，改用生成的 client，刪除該模組的手寫 REST 呼叫與型別；gateway 刪除該模組的 REST 路由，現有 API 清單（`api/openapi/openapi.yaml`）一起刪掉對應的端點。第二個讓 website 與 admin 都改用 Connect 的模組，把兩邊逐字重複的 Connect 錯誤分類器與重試做成 pnpm workspace 的共用套件（Will 2026-09-26；試點計畫的 client 沿用盤點）。
+- [ ] **client**：website 與 admin 中用到這個模組的，改用生成的 client，刪除該模組的手寫 REST 呼叫與型別；gateway 刪除該模組的 REST 路由，現有 API 清單（`api/openapi/openapi.yaml`）一起刪掉對應的端點。第二個讓 website 與 admin 都改用 Connect 的模組，把兩邊逐字重複的 Connect 錯誤分類器與重試做成 pnpm workspace 的共用套件（Will 2026-09-26；試點計畫的 client 沿用盤點）。兩支 Flutter App 已凍結、不改接線（ADR `2026-12-06-ios-only-swift-single-app.md` D3、D4）：App 專用路徑（Bearer、分段續傳）由 Connect integration 測試涵蓋；設計 proto 前逐一讀該模組的 Flutter 畫面與 model，列出 App 需要的欄位。
 - [ ] 刪除舊服務的目錄、compose service、CI workflow 的路徑。proto 只在仍有 Java 呼叫方時保留，並移到 `internal/legacy/`。
 - [ ] **通知型別**：舊服務發往 notification 的每個事件逐一裁決：在 `internal/modules/notification` 定義通知型別並以 in-process 事件訂閱，或不做並附理由；不經 `internal/legacy` 轉接（A8 計畫 D13，Will 2026-11-23；ADR `docs/adr/2026-10-05-notification-module.md` 2026-11-23 修訂）。
 - [ ] 不連到舊公司的任何端點（全域約束、ADR D9）：自動檢查 `check-legacy-endpoints` 已在轉 public 時移除（`7fb87b1d6`），完成時以 `rg` 確認模組與轉接層只用本機服務或測試替身。
