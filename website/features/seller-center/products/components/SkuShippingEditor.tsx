@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Dropdown } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
@@ -30,6 +31,7 @@ function methodLabel(m: string): string {
 }
 
 export default function SkuShippingEditor({ sku, index, onUpdate }: Props) {
+	const t = useTranslations("sellerCenter.products.skuShipping");
 	const selected = sku.shipping_methods ?? [];
 
 	const unitCode = coerceWeightUnitCode(sku.unit);
@@ -81,7 +83,7 @@ export default function SkuShippingEditor({ sku, index, onUpdate }: Props) {
 					</span>
 				) : (
 					<span className="text-xs text-hk-muted font-normal">
-						（黑貓，未設定）
+						{t("unconfiguredCarrier")}
 					</span>
 				)}
 			</summary>

@@ -120,7 +120,11 @@
 			}
 		}
 	},
-	"order": {},
+	"order": {
+		"checkout": {
+			"incompleteDeliveryDetails": "配送資料不完整，請回購物車重新選擇收件地址。"
+		}
+	},
 	"home": {
 		"merchants": {
 			"localMerchants": "在地商家",
@@ -128,6 +132,9 @@
 		}
 	},
 	"account": {
+		"addresses": {
+			"defaultAddressSubtitle": "這裡顯示你目前的預設宅配地址，結帳時會自動帶入。點「管理」可切換預設或新增。"
+		},
 		"signInMethods": {
 			"title": "登入方式",
 			"linked": "已連結",
@@ -252,6 +259,11 @@
 		"latestUnconfigured": "目前最新：尚未設定運費"
 	},
 	"sellerCenter": {
+		"products": {
+			"skuShipping": {
+				"unconfiguredCarrier": "（黑貓，未設定）"
+			}
+		},
 		"customers": {
 			"loading": "載入中…",
 			"loadMore": "載入更多",

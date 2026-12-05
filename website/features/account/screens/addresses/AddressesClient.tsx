@@ -2,6 +2,7 @@
 
 import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
@@ -37,6 +38,7 @@ function normalizePhone(value: string): string {
 }
 
 export default function AddressesClient() {
+	const t = useTranslations("account.addresses");
 	const {
 		addresses,
 		defaultAddress,
@@ -68,10 +70,7 @@ export default function AddressesClient() {
 
 	return (
 		<div className="addresses-page">
-			<SellerPageShell
-				title="收件地址"
-				subtitle="這裡顯示你目前的預設宅配地址，結帳時會自動帶入。點「管理」可切換預設或新增。"
-			>
+			<SellerPageShell title="收件地址" subtitle={t("defaultAddressSubtitle")}>
 				{error && (
 					<p className="text-danger-700 text-sm font-semibold" role="alert">
 						{error}

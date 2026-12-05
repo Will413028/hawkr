@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
@@ -163,6 +164,7 @@ function cartItemsToCheckoutItems(items: CartItem[]): CheckoutItemInput[] {
 }
 
 export default function CheckoutClient() {
+	const t = useTranslations("order.checkout");
 	const router = useObservedRouter("checkout");
 	useZoneIdentity();
 	const cart = useCart();
@@ -408,9 +410,7 @@ export default function CheckoutClient() {
 	}
 
 	if (!hasRequiredRecipient) {
-		return (
-			<CheckoutNotice message="配送資料不完整，請回購物車重新選擇收件地址。" />
-		);
+		return <CheckoutNotice message={t("incompleteDeliveryDetails")} />;
 	}
 
 	const previewTotal = validPreviewTotal(preview);
