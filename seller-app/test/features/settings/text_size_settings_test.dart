@@ -48,9 +48,7 @@ void main() {
                 },
               ),
               home: Scaffold(
-                body: SingleChildScrollView(
-                  child: ProfileOtherOptionsCard(onShippingTap: _noop),
-                ),
+                body: SingleChildScrollView(child: ProfileOtherOptionsCard()),
               ),
             ),
           ),
@@ -103,5 +101,3 @@ void main() {
     },
   );
 }
-
-void _noop() {}

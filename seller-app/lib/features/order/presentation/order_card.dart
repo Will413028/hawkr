@@ -1,23 +1,16 @@
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../core/analytics/analytics_providers.dart';
-import '../../../core/codemeta/code_meta_display.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../shared/utils/floating_toast.dart';
 import '../../../shared/widgets/fruit_spinner.dart';
 import '../../../shared/widgets/hk_icon.dart';
-import '../../shipment_anomaly/data/shipment_anomaly_providers.dart';
 import '../data/order_model.dart';
-import '../data/order_repository.dart';
 import '../data/seller_after_sale_lookup.dart';
 import 'order_card_widgets/order_card_widgets.dart';
-import 'pdf_preview_screen.dart';
 import 'order_status_presentation.dart';
 
 /// 訂單列表卡片（可展開）。
@@ -28,19 +21,15 @@ class OrderCard extends ConsumerStatefulWidget {
   const OrderCard({
     super.key,
     required this.order,
-    required this.isPending,
     required this.isLoading,
     required this.onSetLoading,
     required this.onReload,
-    required this.onReloadAndSwitchTab,
   });
 
   final OrderSummary order;
-  final bool isPending;
   final bool isLoading;
   final void Function(String orderId, bool loading) onSetLoading;
   final void Function() onReload;
-  final void Function(int tabIndex) onReloadAndSwitchTab;
 
   @override
   ConsumerState<OrderCard> createState() => _OrderCardState();
@@ -52,65 +41,12 @@ class _OrderCardState extends ConsumerState<OrderCard> {
   String get _orderId =>
       widget.order.orderSn.isNotEmpty ? widget.order.orderSn : widget.order.id;
 
-  bool get _isPendingShipment => widget.isPending;
-
   void _toggleExpanded() => setState(() => _isExpanded = !_isExpanded);
-
-  void _showCancelShipmentDialog() {
-    showDialog<void>(
-      context: context,
-      barrierColor: AppColors.textPrimary.withValues(alpha: 0.8),
-      builder: (ctx) => CancelShipmentDialog(
-        orderNo: _orderId,
-        onConfirm: (reason) async {
-          Navigator.pop(ctx);
-          widget.onSetLoading(_orderId, true);
-          try {
-            final result = await ref
-                .read(orderRepositoryProvider)
-                .cancelOrder(_orderId, reason: reason);
-            if (!mounted) return;
-            widget.onSetLoading(_orderId, false);
-            unawaited(
-              ref
-                  .read(analyticsEventsProvider)
-                  .cancelOrder(_orderId, cancelReason: reason),
-            );
-            await showDialog<void>(
-              context: context,
-              barrierDismissible: true,
-              builder: (_) => CancelOrderSuccessDialog(result: result),
-            );
-            if (mounted) widget.onReload();
-          } catch (e) {
-            if (!mounted) return;
-            widget.onSetLoading(_orderId, false);
-            FloatingToast.error(
-              context,
-              e.toString().replaceFirst('Exception: ', ''),
-            );
-          }
-        },
-      ),
-    );
-  }
-
-  Future<void> _downloadPdf() async {
-    final labelUrl = widget.order.labelUrl;
-    if (labelUrl.isEmpty) {
-      FloatingToast.error(context, '無法取得託運單 PDF');
-      return;
-    }
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PdfPreviewScreen(pdfUrl: labelUrl),
-        fullscreenDialog: true,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
+    final hasAfterSale =
+        ref.watch(sellerAfterSaleLookupProvider).value?[_orderId] != null;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -119,25 +55,30 @@ class _OrderCardState extends ConsumerState<OrderCard> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 25.h,
-                child: _buildDragHandle(),
-              ),
+              if (hasAfterSale)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 25.h,
+                  child: _buildDragHandle(),
+                ),
               Padding(
                 padding: EdgeInsets.only(bottom: 12.h),
                 child: Semantics(
                   key: ValueKey('order-card-expand-$_orderId'),
                   container: true,
                   explicitChildNodes: true,
-                  button: true,
-                  expanded: _isExpanded,
-                  label: _isExpanded ? '收合訂單 $_orderId' : '展開訂單 $_orderId',
-                  onTap: _toggleExpanded,
+                  button: hasAfterSale,
+                  expanded: hasAfterSale && _isExpanded,
+                  label: hasAfterSale
+                      ? _isExpanded
+                            ? '收合訂單 $_orderId'
+                            : '展開訂單 $_orderId'
+                      : widget.order.title,
+                  onTap: hasAfterSale ? _toggleExpanded : null,
                   child: GestureDetector(
-                    onTap: _toggleExpanded,
+                    onTap: hasAfterSale ? _toggleExpanded : null,
                     excludeFromSemantics: true,
                     behavior: HitTestBehavior.opaque,
                     child: Container(
@@ -185,10 +126,6 @@ class _OrderCardState extends ConsumerState<OrderCard> {
                           ),
                           Padding(
                             padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
-                            child: _buildDeliverySummary(),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
                             child: const Divider(
                               height: 1,
                               color: AppColors.borderSubtle,
@@ -199,22 +136,21 @@ class _OrderCardState extends ConsumerState<OrderCard> {
                             padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 8.h),
                             child: OrderBottomRow(
                               order: widget.order,
-                              isPending: _isPendingShipment,
                               onSetLoading: widget.onSetLoading,
                               onReload: widget.onReload,
-                              onReloadAndSwitchTab: widget.onReloadAndSwitchTab,
                             ),
                           ),
 
-                          ClipRect(
-                            child: AnimatedAlign(
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeInOut,
-                              alignment: Alignment.topCenter,
-                              heightFactor: _isExpanded ? 1.0 : 0.0,
-                              child: _buildExpandedContent(),
+                          if (hasAfterSale)
+                            ClipRect(
+                              child: AnimatedAlign(
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeInOut,
+                                alignment: Alignment.topCenter,
+                                heightFactor: _isExpanded ? 1.0 : 0.0,
+                                child: _buildExpandedContent(),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -223,11 +159,6 @@ class _OrderCardState extends ConsumerState<OrderCard> {
               ),
             ],
           ),
-        ),
-        Positioned(
-          top: 0,
-          left: 16.w,
-          child: _ShipmentAnomalyBadge(orderNo: _orderId),
         ),
         if (widget.isLoading)
           Positioned.fill(
@@ -375,61 +306,15 @@ class _OrderCardState extends ConsumerState<OrderCard> {
     );
   }
 
-  Widget _buildDeliverySummary() {
-    final delivery = DeliveryStatusPresentation.fromOrder(widget.order);
-    final method = CodeMetaDisplay.shippingMethod(
-      widget.order.shippingMethod,
-      fallback: '配送方式未指定',
-    );
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-      decoration: BoxDecoration(
-        color: delivery.softColor,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Row(
-        children: [
-          HkIcon(delivery.icon, size: 20.sp, color: delivery.color),
-          SizedBox(width: 8.w),
-          Expanded(
-            child: Text(
-              '$method · ${delivery.label}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.meta.copyWith(
-                color: delivery.color,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            '${delivery.progressStep + 1}/4',
-            style: AppTypography.caption.copyWith(color: delivery.color),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 展開區內容分派：
-  /// - 該訂單有 active 售後 case → 渲染 [AfterSaleExpandedSection]（售後進度）
-  /// - 否則 → 渲染 [OrderExpandedSection]（正向物流進度）
   Widget _buildExpandedContent() {
     final lookup = ref.watch(sellerAfterSaleLookupProvider);
     final afterSale = lookup.value?[_orderId];
     if (afterSale != null) {
       return AfterSaleExpandedSection(summary: afterSale);
     }
-    return OrderExpandedSection(
-      order: widget.order,
-      onCancelShipment: _showCancelShipmentDialog,
-      onDownloadPdf: _downloadPdf,
-    );
+    return const SizedBox.shrink();
   }
 
-  /// 拖拉欄位 — 總高 25h（上半 13h 藏於主卡片背後，下半 12h 露出於卡片下緣）
-  /// 圓角 radius 15 配合總高 25 才能完整呈現；下方阴影 blur:4 offset(0,4) 強化"抽屜"感
   Widget _buildDragHandle() {
     return GestureDetector(
       onTap: _toggleExpanded,
@@ -464,49 +349,6 @@ class _OrderCardState extends ConsumerState<OrderCard> {
               color: AppIconColors.disabled,
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 配送異常紅角徽章 — 該訂單對應 shipment 有未 ack 的 anomaly 時顯示。
-///
-/// 沿用既有「紅色 dot + drop shadow」徽章 pattern（與 dashboard chat unread 風格一致）。
-class _ShipmentAnomalyBadge extends ConsumerWidget {
-  const _ShipmentAnomalyBadge({required this.orderNo});
-
-  final String orderNo;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final map = ref.watch(shipmentAnomalyByOrderNoProvider).value;
-    final hasAnomaly = map != null && map.containsKey(orderNo);
-    if (!hasAnomaly) return const SizedBox.shrink();
-
-    return Container(
-      width: 32.w,
-      height: 34.w,
-      decoration: BoxDecoration(
-        color: AppColors.error,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(24.r),
-          bottomRight: Radius.circular(24.r),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: 1.5,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Align(
-        alignment: const Alignment(0, -0.1),
-        child: HkIcon(
-          HkIconName.warning,
-          size: 18.w,
-          color: AppIconColors.onBrand,
         ),
       ),
     );

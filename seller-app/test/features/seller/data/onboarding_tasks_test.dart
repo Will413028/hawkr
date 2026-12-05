@@ -205,79 +205,9 @@ void main() {
         my: myStore(publicListing: publicListingMissing()),
       );
       expect(_ids(tasks, OnboardingTaskGroup.recommended), [
-        shippingStepId,
         productStepId,
         descriptionStepId,
       ]);
-    });
-
-    test('物流設定在 SHIPPING_SETUP 缺 ONBOARDING_COMPLETE 時鎖定，與流程狀態無關', () {
-      for (final summary in [
-        null,
-        reviewPendingSummary(),
-        completedSummary(),
-      ]) {
-        final tasks = buildOnboardingSteps(
-          l: UiLocale.zhTW,
-          my: myStore(
-            publicListing: publicListingMissing([_kyc]),
-            shippingSetup: shippingSetupMissing([_kyc]),
-          ),
-          summary: summary,
-        );
-        final shipping = _task(tasks, shippingStepId);
-        expect(shipping.locked, isTrue, reason: '$summary');
-        expect(shipping.statusLabel, '需先通過認證');
-      }
-      expect(
-        _task(
-          buildOnboardingSteps(l: UiLocale.zhTW, my: null),
-          shippingStepId,
-        ).locked,
-        isTrue,
-      );
-    });
-
-    test('物流設定只看 SHIPPING_SETUP：PUBLIC_LISTING 缺 KYC 也照 SHIPPING_SETUP 開放', () {
-      final tasks = buildOnboardingSteps(
-        l: UiLocale.zhTW,
-        my: myStore(publicListing: publicListingMissing([_kyc])),
-      );
-      expect(_task(tasks, shippingStepId).locked, isFalse);
-    });
-
-    test('物流設定缺停權或等待刪除：鎖定並顯示對應的既有文字', () {
-      final suspended = _task(
-        buildOnboardingSteps(
-          l: UiLocale.zhTW,
-          my: myStore(shippingSetup: shippingSetupMissing([_notSuspended])),
-        ),
-        shippingStepId,
-      );
-      expect(suspended.locked, isTrue);
-      expect(suspended.statusLabel, '未營業');
-
-      final pending = _task(
-        buildOnboardingSteps(
-          l: UiLocale.zhTW,
-          my: myStore(
-            shippingSetup: shippingSetupMissing([
-              SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION,
-            ]),
-          ),
-        ),
-        shippingStepId,
-      );
-      expect(pending.locked, isTrue);
-      expect(pending.statusLabel, '未營業');
-    });
-
-    test('物流解鎖只看伺服器的 SHIPPING_SETUP，與認證列各讀各的', () {
-      final tasks = buildOnboardingSteps(
-        l: UiLocale.zhTW,
-        my: myStore(publicListing: publicListingMissing()),
-      );
-      expect(_task(tasks, shippingStepId).locked, isFalse);
     });
 
     test('列的語氣只分完成與未完成', () {
@@ -292,54 +222,6 @@ void main() {
           reason: task.id,
         );
       }
-    });
-
-    test('APPROVED 之後依物流開通狀態顯示', () {
-      OnboardingStep shippingOf(ShippingProgress progress) => _task(
-        buildOnboardingSteps(
-          l: UiLocale.zhTW,
-          my: myStore(publicListing: publicListingMissing()),
-          shipping: progress,
-        ),
-        shippingStepId,
-      );
-
-      final todo = shippingOf(const ShippingProgress());
-      expect(todo.locked, isFalse);
-      expect(todo.statusLabel, '待設定');
-      expect(todo.cta, '設定物流');
-
-      final processing = shippingOf(const ShippingProgress(processing: true));
-      expect(processing.statusLabel, '審核中');
-      expect(processing.cta, '查看審核進度');
-
-      final done = shippingOf(const ShippingProgress(done: true));
-      expect(done.completed, isTrue);
-      expect(done.statusLabel, '已開通');
-      expect(done.cta, '查看物流設定');
-    });
-
-    test('物流列的 payuniSubmitStatus：4303 完成、4302 處理中、其餘都不算', () {
-      expect(
-        ShippingProgress.fromRows([
-          {'payuniSubmitStatus': '4303'},
-        ]).done,
-        isTrue,
-      );
-      expect(
-        ShippingProgress.fromRows([
-          {'payuniSubmitStatus': '4302'},
-        ]).processing,
-        isTrue,
-      );
-      final other = ShippingProgress.fromRows([
-        {'payuniSubmitStatus': '4301'},
-        {'payuniSubmitStatus': '4304'},
-        {'payuniSubmitStatus': ''},
-        {},
-      ]);
-      expect(other.done, isFalse);
-      expect(other.processing, isFalse);
     });
 
     test('商品與商店介紹', () {

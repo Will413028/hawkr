@@ -22,7 +22,6 @@ Future<void> _pump(
         builder: (_, _) => Scaffold(
           body: SingleChildScrollView(
             child: ProfileOtherOptionsCard(
-              onShippingTap: () {},
               canManageBlocks: canManageBlocks,
               pendingInquiries: pendingInquiries,
             ),

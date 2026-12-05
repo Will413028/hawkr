@@ -6,12 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import * as codemeta from "../src/lib/codemeta";
-import {
-	ProductStatus,
-	SHIPMENT_ANOMALY_SEVERITY_LABEL,
-	SHIPMENT_ANOMALY_SEVERITY_ORDER,
-	toOptions,
-} from "../src/lib/codemeta";
+import { ProductStatus, toOptions } from "../src/lib/codemeta";
 import { getStatusMeta, UNKNOWN_STATUS_META } from "../src/lib/product-status";
 
 /**
@@ -108,20 +103,6 @@ test("偵測式本身有鑑別力（能抓到一個刻意造出來的第二份�
 	const legit =
 		'const S = {\n\t"0": { variant: "pending" },\n\t"10": "approved",\n};';
 	assert.deepEqual([...legit.matchAll(SECOND_COPY)], [], "誤報了呈現層對照表");
-});
-
-test("toOptions 的顯示順序保證成立（嚴重度下拉是「高／中／低」）", () => {
-	assert.deepEqual(
-		toOptions(
-			SHIPMENT_ANOMALY_SEVERITY_LABEL,
-			SHIPMENT_ANOMALY_SEVERITY_ORDER,
-		).map(([, label]) => label),
-		["高", "中", "低"],
-	);
-	const missing = SHIPMENT_ANOMALY_SEVERITY_ORDER.filter(
-		(k) => !(k in SHIPMENT_ANOMALY_SEVERITY_LABEL),
-	);
-	assert.deepEqual(missing, [], `order 有 key 不在碼表裡: ${missing.join()}`);
 });
 
 test("toOptions 不會漏掉 order 沒列到的值域（新增碼值不會從下拉靜默消失）", () => {

@@ -74,52 +74,6 @@ test("fetchOrders follows OpenAPI pagination params and total shape", async () =
 	assert.equal(result.total, 12);
 });
 
-test("fetchOrders normalizes seller shipment and buyer receipt photos", async () => {
-	globalThis.fetch = async (url: string | URL | Request) => {
-		fetchCalls.push({ url: String(url) });
-		return new Response(
-			JSON.stringify({
-				code: 0,
-				data: {
-					page: 1,
-					pageSize: 1,
-					records: [
-						{
-							orderNo: "O-photo",
-							status: "50",
-							createdAt: "2026-06-25T12:00:00Z",
-							totalActualAmount: "999",
-							shipmentPhotoKeys: ["public/shipment/seller.jpg", ""],
-							shipmentPhotoUrls: [
-								"https://test-media.example.com/i/original/public/shipment/seller.jpg",
-							],
-							receiptPhotoKeys: ["public/shipment/buyer.jpg"],
-							receiptPhotoUrls: [
-								"https://test-media.example.com/i/original/public/shipment/buyer.jpg",
-							],
-						},
-					],
-					total: 1,
-				},
-			}),
-			{
-				status: 200,
-				headers: { "content-type": "application/json" },
-			},
-		);
-	};
-
-	const result = await fetchOrders({ view: "seller" });
-	const order = result.records[0];
-
-	assert.deepEqual(order.shipping?.shipmentPhotoUrls, [
-		"public/shipment/seller.jpg",
-	]);
-	assert.deepEqual(order.shipping?.receiptPhotoUrls, [
-		"public/shipment/buyer.jpg",
-	]);
-});
-
 test("fetchOrders keeps receiver name separate from buyer/customer names", async () => {
 	globalThis.fetch = async (url: string | URL | Request) => {
 		fetchCalls.push({ url: String(url) });
@@ -139,6 +93,8 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 							shipping: {
 								recipientName: "林小明",
 								receiverPhone: "0900123123",
+								store_name: "台北測試門市",
+								storeCode: "TST001",
 							},
 						},
 						{
@@ -177,6 +133,8 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 
 	assert.equal(result.records[0].buyerName, "卡秋山林");
 	assert.equal(result.records[0].shipping?.receiverName, "林小明");
+	assert.equal(result.records[0].shipping?.storeName, "台北測試門市");
+	assert.equal(result.records[0].shipping?.storeCode, "TST001");
 	assert.equal(result.records[1].buyerName, undefined);
 	assert.equal(result.records[1].shipping?.receiverName, "只應顯示於詳情");
 	assert.equal(result.records[2].buyerName, "卡秋山林");

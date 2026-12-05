@@ -32,13 +32,6 @@ interface Props {
 	detail?: string;
 }
 
-/**
- * Banner shown in place of a workspace surface when the seller hasn't
- * completed business certification. Used by the wallet and shipping gates so
- * the pre-certification chrome stays identical. 狀態與說明來自共用文案目錄：
- * 平台審核核准後徽章是收款帳戶狀態、說明句是收款帳戶任務的句子，之前是申請狀態的名詞；
- * 入口頁只導向認證頁，不讀下一步（action）。
- */
 export function SellerCertGate({
 	application,
 	platformReviewCompleted = false,

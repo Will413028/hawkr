@@ -4,11 +4,6 @@ import 'package:hawkr_twaddr/hawkr_twaddr.dart' as twaddr;
 
 import '../../shared/utils/seller_avatar_helper.dart';
 
-/// 物流設定（`SHIPPING_SETUP`）的閘門，只由伺服器回報的啟用與缺的條件決定，優先序固定：等待刪除 > 停權 > 認證。
-/// 啟用就開放；缺 `ONBOARDING_COMPLETE` 是認證閘門；店家還沒讀到、伺服器沒回報這個能力、缺 `STORE_ACTIVE` 或缺項不認得，
-/// 都是 [unknown]（不退回認證閘門）。
-enum ShippingGate { open, suspended, pendingDeletion, certification, unknown }
-
 /// 賣家讀到的店家（`SellerAppService.GetMyStore`）：唯讀的判斷放在這裡，和 website 的 `lib/seller/store.ts` 同一套語意。
 ///
 /// proto 沒設的欄位不是 0 或空字串，判斷一律從「有沒有設」開始；`*_UNSPECIFIED` 的列舉值不當成有效值。
@@ -190,30 +185,6 @@ final class MyStore {
         (r) => r != SellerRequirement.SELLER_REQUIREMENT_UNSPECIFIED,
       ),
     );
-  }
-
-  ShippingGate get shippingGate {
-    final status = capabilityStatus(
-      SellerCapability.SELLER_CAPABILITY_SHIPPING_SETUP,
-    );
-    if (status == null) return ShippingGate.unknown;
-    if (status.active) return ShippingGate.open;
-    final missing = status.missing;
-    if (missing.contains(
-      SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION,
-    )) {
-      return ShippingGate.pendingDeletion;
-    }
-    if (missing.contains(SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED)) {
-      return ShippingGate.suspended;
-    }
-    if (missing.contains(
-          SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE,
-        ) &&
-        !missing.contains(SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE)) {
-      return ShippingGate.certification;
-    }
-    return ShippingGate.unknown;
   }
 
   /// 商家認證與收款開通已完成：`PUBLIC_LISTING` 缺的條件不含 `ONBOARDING_COMPLETE`。沒有回報 `PUBLIC_LISTING` 時不算已認證。

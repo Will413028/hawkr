@@ -1507,10 +1507,6 @@
       "部分退款": 1,
       "駁回申訴": 1
     },
-    "lib/features/order/data/logistics_track.dart": {
-      "狀態 {}": 1,
-      "狀態同步中": 1
-    },
     "lib/features/order/data/order_model.dart": {
       "{} 分鐘後自動完成": 1,
       "{} 分鐘後逾時取消": 1,
@@ -1993,24 +1989,6 @@
       "配送已結束": 1,
       "配送發生異常，請查看通知或聯繫客服。": 1,
       "配送遇到異常，請查看物流訊息或聯繫客服。": 1
-    },
-    "lib/features/order/presentation/widgets/order_logistics_section.dart": {
-      "取貨門市": 1,
-      "已複製{}": 1,
-      "收件人": 1,
-      "暫時查不到物流狀態": 1,
-      "查詢物流狀態中…": 1,
-      "查詢物流狀態失敗": 1,
-      "物流商回報：{}": 1,
-      "物流單建立時間": 1,
-      "物流單號": 1,
-      "物流追蹤": 1,
-      "狀態更新時間": 1,
-      "複製{} {}": 1,
-      "配送發生異常，請查看通知或聯繫客服。": 1,
-      "重新整理物流狀態": 1,
-      "重試": 2,
-      "門市代號": 1
     },
     "lib/features/order/presentation/widgets/order_receipt_photos_section.dart": {
       "買家收貨照片": 1,

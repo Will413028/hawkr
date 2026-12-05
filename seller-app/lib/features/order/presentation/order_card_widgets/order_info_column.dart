@@ -1,17 +1,12 @@
-import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../core/codemeta/code_meta_display.dart';
-import '../../../../core/codemeta/shipping_presentation.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../shared/widgets/hk_icon.dart';
 import '../../data/order_model.dart';
 import '../../../../shared/time/taipei_display.dart';
 
-/// 卡片右側資訊欄（買家名稱、時間、地址、配送方式）。
 /// 單號與按鈕群已搬至 [OrderBottomRow]。
 class OrderInfoColumn extends ConsumerWidget {
   const OrderInfoColumn({super.key, required this.order});
@@ -23,38 +18,14 @@ class OrderInfoColumn extends ConsumerWidget {
     return formatted == null ? raw : t.labeled(formatted);
   }
 
-  String _formatShortDate(String raw, TaipeiDisplay t) {
-    final formatted = tryFormatOrderInfoDate(raw);
-    if (formatted == null) return raw;
-    final match = RegExp(
-      r'^\d{4}/(\d{2}/\d{2} \d{2}:\d{2})$',
-    ).firstMatch(formatted);
-    return t.labeled(match?.group(1) ?? formatted);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final displayAddress = order.shippingAddress.isNotEmpty
-        ? order.shippingAddress
-        : order.address;
     final displayTime = _formatDate(order.dateTime, context.taipeiDisplay);
-    final shipping = shippingPresentationOf(order.shippingMethod);
-    final shippingLabel =
-        shipping == ShippingPresentation.cvsStorePickup &&
-            order.pickupStoreName.isNotEmpty
-        ? '7-11${order.pickupStoreName}'
-        : CodeMetaDisplay.shippingMethod(order.shippingMethod);
     final buyerName = order.recipientName.isNotEmpty
         ? order.recipientName
         : order.buyerName.isNotEmpty
         ? order.buyerName
         : '買家';
-    final deadlineText = _formatShortDate(
-      order.autoCancelAt,
-      context.taipeiDisplay,
-    );
-    final isShipmentDeadline = order.statusCode == 10 || order.statusCode == 20;
-
     final nameStyle = AppTypography.body.copyWith(height: 24 / 14);
     final timeStyle = AppTypography.meta.copyWith(
       color: AppColors.textSecondary,
@@ -104,97 +75,6 @@ class OrderInfoColumn extends ConsumerWidget {
               buyer,
               if (displayTime.isNotEmpty) time,
             ],
-
-            if (displayAddress.isNotEmpty)
-              Text(
-                displayAddress,
-                style: AppTypography.meta.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.67,
-                ),
-              ),
-
-            if (deadlineText.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.only(top: 4.h),
-                child: Row(
-                  children: [
-                    HkIcon(
-                      isShipmentDeadline
-                          ? HkIconName.clock
-                          : HkIconName.warning,
-                      size: 13.sp,
-                      color: isShipmentDeadline
-                          ? AppIconColors.warningText
-                          : AppIconColors.danger,
-                    ),
-                    SizedBox(width: 4.w),
-                    Flexible(
-                      child: Text(
-                        isShipmentDeadline
-                            ? '出貨期限 $deadlineText'
-                            : '取消期限 $deadlineText',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.meta.copyWith(
-                          color: isShipmentDeadline
-                              ? AppColors.warningText
-                              : AppColors.error,
-                          height: 20 / 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            if (order.shippingMethod.isNotEmpty)
-              Wrap(
-                spacing: 8.w,
-                runSpacing: 4.h,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (order.shippingMethod.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: constraints.maxWidth,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 12.w,
-                            height: 12.w,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(6.r),
-                              border: Border.all(
-                                color: AppColors.textPrimary,
-                                width: 0.5,
-                              ),
-                            ),
-                            child: HkIcon(
-                              shipping == ShippingPresentation.cvsStorePickup
-                                  ? HkIconName.store
-                                  : HkIconName.truck,
-                              size: 9.sp,
-                              color: AppIconColors.defaultColor,
-                            ),
-                          ),
-                          SizedBox(width: 4.w),
-                          Flexible(
-                            child: Text(
-                              shippingLabel,
-                              style: AppTypography.meta.copyWith(
-                                color: AppColors.textPrimary,
-                                height: 2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
           ],
         );
       },

@@ -41,7 +41,7 @@ function Subscriber({ enabled = true }: { enabled?: boolean }) {
 	return null;
 }
 
-const FAMILIES_PER_INVALIDATION = 6;
+const FAMILIES_PER_INVALIDATION = 4;
 const emit = (kind: SellerWorkspaceSignalEventDetail["kind"]) =>
 	window.dispatchEvent(
 		new CustomEvent(SELLER_WORKSPACE_SIGNAL_EVENT, { detail: { kind } }),

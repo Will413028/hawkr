@@ -24,9 +24,7 @@ void main() {
           GoRoute(
             path: '/settings',
             builder: (_, _) => Scaffold(
-              body: SingleChildScrollView(
-                child: ProfileOtherOptionsCard(onShippingTap: () {}),
-              ),
+              body: SingleChildScrollView(child: ProfileOtherOptionsCard()),
             ),
           ),
           GoRoute(

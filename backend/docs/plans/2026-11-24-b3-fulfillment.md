@@ -43,6 +43,7 @@
   - B9 aftersales：退貨物流（買家自寄回填）。觸發：B9 開工。
   - 物流 port 與真實 adapter。觸發：決定上線並簽物流合約。
   - 溫層欄位與 `shipping_ambient.go`（B4／B6）。
+  - B6 cart：client 結帳與購物車的配送方式分組、超商取貨與門市選擇、電子地圖、地址簿門市分頁、結帳請求的 `shippingMethod`／`deliveryTemp` 與 gateway `checkout.go` 的必填驗證、仍有呼叫端的 3003 分派與守門測試（R7）。觸發：B6 開工。
   - 主計畫 B1 延後項裡的託運單 `PutSecure` 接線：託運單隨物流商退場不存在，這個觸發作廢（步驟 1 改主計畫文字）；shipping 的 `MediaGrpcClient` 隨步驟 4 刪除。
 
 ## 步驟
@@ -99,7 +100,7 @@
   - 消費端：`rg -n -i 'shipping|shipment|store_map|payuni-webhook' backend/gateway --glob '*.go' -g '!shipping_ambient.go'`
   - 驗收：`backend-gateway-json-contract.yml` 等價檢查（`scripts/gateway-json-contract-check.py`、`openapi_coverage_test.go`）；上列 `rg` 只剩溫層相關。
 - [ ] **6. client 刪除**（被擋於：R1、R2，已決）
-  - 範圍：R1 第 1、5、6 組與第 4 組的刪除部分——超商取貨、門市地圖與地址簿門市分頁、配送方式分組、物流開通頁與設定畫面、標籤列印與黑貓／叫車／7-11 對話框、異常看板與 badge、admin `shipping` tab、通知偏好的配送異常開關、商品即時報價；訂單畫面的物流貨態區塊刪除（B8 再加出貨資訊）；3003 守門測試依 R2 刪或改寫。
+  - 範圍：R1 第 5、6 組與第 4 組的刪除部分（第 1 組結帳與購物車移到 B6，R7）——物流開通頁與設定畫面、標籤列印與黑貓／叫車／7-11 對話框、異常看板與 badge、admin `shipping` tab、通知偏好的配送異常開關、商品即時報價；訂單畫面的物流貨態區塊刪除（B8 再加出貨資訊）；3003 守門測試：被測分派失去所有呼叫端才連同測試刪，仍有呼叫端（結帳、訂單、售後）的留給 B6。
   - 消費端：`client-inventory.md` §1–§6。
   - 不能動：溫層欄位與它所在的邏輯（B4／B6）；同檔衝突依 R5。
   - 驗收：同步驟 3 的 client 檢查；`rg -n 'store_map|storePickup|store-pickups|shipment_anomaly|shipping_quotes|shipping_onboarding' website admin buyer-app seller-app -g '!node_modules' -g '!.next' -g '!**/gen/**'` 為 0；e2e 交 CI。
@@ -122,6 +123,7 @@ v1 題目的去向：D1–D6、D9、D15 被 P1–P6 取代；D7（承運商清�
 | R3 | 賣家新訂單推播（v1 D11） | 改綁 `order.paid`（過渡期由 Java order 發），不再依賴 `shipment.created` | 已決 2026-11-24 Will（照建議） | 4 |
 | R4 | 文件與 ADR superseded（v1 D13） | 設計書依步驟 7 改寫；4 份 Uber ADR、`free-shipping-subsidy-attribution`、`logistics-finance-domain-ownership`、`shipping-fee-cache-no-warmup-no-scheduler`、`checkout-free-shipping-and-degradation` 標 superseded | 已決 2026-11-24 Will（照建議） | 1、7 |
 | R6 | seller 既有 `SELLER_CAPABILITY_SHIPPING_SETUP`（`CapShippingSetup`，上手清單的「物流設定」能力） | 改成「運費設定已填」：賣家建好運費設定才算完成這個能力，名稱改為 `SHIPPING_FEE_SETUP`；運費設定的寫入以既有賣家身分檢查（只寫自己的 `store`）；或刪掉這個能力、不擋上手流程 | 已決 2026-11-24 Will（照建議） | 2、3 |
+| R7 | 結帳與購物車的配送方式、門市與溫層（步驟 6 執行時發現：`deliveryTemp` 只來自買家選的配送選項，gateway `checkout.go:330-353` 要求 `shippingMethod`／`deliveryTemp` 必填，步驟 4、5 未涵蓋） | R1 第 1 組整組移到 B6，與溫層、購物車契約一起重做 | 已決 2026-11-24 Will（照建議） | 6 |
 | R5 | 與 B4 的刪除次序（v1 D14） | B3 刪 gateway handler 時帶走對 `shipping_ambient.go` 的引用，檔案本身由 B4 刪；誰先合進 dev，後者 rebase | 已決 2026-11-24 Will（照建議） | 4、5 |
 
 既有缺陷（`interface-inventory.md` §12，24 條）：全部隨 Java 刪除消失；出貨相關的 D1、D2、D4、D7、D10 在 B8 設計出貨時當反例參考。拍板 R1–R5 時一併確認。
@@ -140,3 +142,4 @@ R1–R6 已決 2026-11-24 Will（照建議；R6 選「改成運費設定已填�
 | 0 基線 | 未開始 | | | |
 | 1 文件前置 | 完成 | 基線：`check-doc-paths.py` 綠；完成後 `rg -n '設計書 ?69' backend/docs docs` 只剩本計畫與附件 | 無 | 分支 `b3-d-docs` |
 | 7 文件 | 程式完成待驗收 | 基線：`check-doc-paths.py`、`check-payuni-residue.py` 綠，物流商字眼 45 檔（不含 plans、ADR）；完成後兩支腳本綠，剩 16 檔，皆非物流商：`Kubernetes`、`Uber Fx` 子字串，PayUni 金流付款類型（7-ELEVEN ibon），CodeMeta 來源 md 與 `generate.sh`（物流值域歸步驟 4） | CodeMeta 4 份 md 與 `generate.sh` 的物流值等步驟 4 | 分支 `b3-d-docs` |
+| 6 client 刪除 | 程式完成待驗收 | 基線＝改前 dev：website `store-key.unit.test.ts` reviews tab 一項既有失敗（乾淨 dev 同樣失敗）。完成後：website lint、`test:unit` 2026 過、Vitest unit 3075 過 1 失敗（同基線）；admin lint、test 1195 過；buyer-app format、analyze、custom_lint 綠，order／notification／architecture 測試 142 過；seller-app format、analyze、custom_lint、deadcode、han、gen-l10n 綠，相關測試 1500 過；`shipment_anomaly\|shipping_quotes\|shipping_onboarding` 四個 client 0 命中，門市相關命中只剩 R7 延後的結帳與地址簿 | e2e、完整 `flutter test` 交 CI；code review 未跑完前不算完成；須與步驟 4 同批合進 dev（通知類別） | 分支 `b3-c-client-delete-v2` |

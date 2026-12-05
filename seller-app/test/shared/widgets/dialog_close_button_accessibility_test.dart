@@ -1,5 +1,4 @@
 import 'package:hawkr_seller/features/customer/presentation/customer_detail_screen.dart';
-import 'package:hawkr_seller/features/order/presentation/call_tcat_dialog.dart';
 import 'package:hawkr_seller/features/photo_editor/presentation/image_editor_color_picker_dialog.dart';
 import 'package:hawkr_seller/shared/widgets/hk_tap_target.dart';
 import 'package:hawkr_seller/shared/widgets/dialog_close_button.dart';
@@ -56,31 +55,6 @@ void main() {
     expect(tapped, isTrue);
     semantics.dispose();
   });
-
-  testWidgets(
-    'negative-offset production dialog keeps the original top-right visual rect',
-    (tester) async {
-      await _pumpCompactLargeText(tester, const CallTcatDialog());
-
-      final close = find.byType(DialogCloseButton);
-      final stackRect = _closestAncestorRect<Stack>(tester, close);
-      final targetRect = tester.getRect(close);
-      final visualRect = tester.getRect(_closeVisual(close));
-
-      _expectAccessibleTarget(targetRect);
-      expect(
-        MediaQuery.textScalerOf(tester.element(close)).scale(10),
-        closeTo(14, 0.001),
-      );
-      expect(targetRect.top, closeTo(stackRect.top - 8.h, 0.01));
-      expect(targetRect.right, closeTo(stackRect.right + 8.w, 0.01));
-      expect(visualRect.top, closeTo(targetRect.top, 0.01));
-      expect(visualRect.right, closeTo(targetRect.right, 0.01));
-      expect(visualRect.width, closeTo(32.w, 0.01));
-      expect(visualRect.height, closeTo(32.w, 0.01));
-      expect(tester.takeException(), isNull);
-    },
-  );
 
   testWidgets(
     'customer tag title stack keeps its close visual anchored to the right',

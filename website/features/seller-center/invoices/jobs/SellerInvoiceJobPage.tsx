@@ -1,38 +1,5 @@
 "use client";
 
-/**
- * S08｜發票異常詳情（58A §S08）。端點 33 是本頁唯一的資料源。
- *
- * 權限：`CapInvoiceManage`／停權 **BLOCK**（**不在**白名單）⇒ 停權賣家的回報落點
- * 是 S07 的 ⑦（走端點 62R，`CapInvoiceTaxRemedy`），不是這裡。
- *
- * ── 為什麼是獨立路由而不是 Drawer ──────────────────────────────────────
- * repo 有反例（`shipments/anomalies` 已被 redirect 掉、改成列內 badge），所以這個
- * 決定要寫下來：① 它是 P2 賣家通知**信件**深連結的唯一落點，Drawer 沒有 URL；
- * ② 它同時拿得到 `jobId`（路由 param）與 `version`（端點 33）；③ 發票異常與物流
- * 異常的處置方向相反——物流異常收進訂單列是因為賣家在那裡就能處置（重新預約取件），
- * 而發票異常賣家沒有重試動作，這是一頁「解釋 ＋ 求助」，塞進 badge 會把出路藏起來。
- *
- * ── 本頁沒有「重新嘗試」，這是刻意的、不是暫緩 ──────────────────────────
- * 重試會實際打 provider，而賣家側無法判斷 `WAITING_CONFIRMATION` 下重送是否安全
- * ——結果不明時重送可能開出第二張發票，而發票開錯只能作廢或折讓且作廢有期限。
- * `/app/seller/invoices/jobs/{job_id}/retries` 這支端點**不存在**，也不要為它發明
- * `POST .../assistance-requests` 之類的新端點（會同時撞 `expectedSellerRoutes` 的
- * 雙向斷言與 58 §6 的端點總數）。「聯繫客服」走既有入口。
- *
- * ── ⑤「回報自行開立的發票號碼」已接上（2026-09-02，端點 62）────────────────
- * `ReportExternalIssuance` 在 `internal/grpc/seller_write.go`；先前那句「RPC 尚未
- * 實作、打了必 503」已經過期。⑤a（已回報的唯讀卡）與 ⑤（回報動作）現在並存：
- * 前者看 `RESOLVED_EXTERNALLY`，後者看 `canReportExternal`。
- *
- * 🔴 ⑤ 的唯一判準是後端的 `canReportExternal` 布林，**不得從 `status` 自己推導**
- * （§B-2.0 T23）：今天它只依賴 status，明天加上「解鎖已逾期失效」之類條件時，
- * 前端那份推導會靜默過期——按鈕還在、按下去 9349。
- *
- * ⚠️ 這一頁仍然**沒有「重新嘗試」**（見上一段），兩者不要混為一談：回報是「我已經
- * 自己開好了」，重試是「請平台再打一次 provider」。前者由賣家掌握結果，後者不是。
- */
-
 import * as React from "react";
 import { BackLink } from "@/components/shared/BackLink";
 import Link from "@/components/shared/Link";

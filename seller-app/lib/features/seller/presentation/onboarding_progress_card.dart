@@ -22,7 +22,7 @@ import '../data/onboarding_tasks.dart';
 import '../data/seller_status_refresh.dart';
 
 /// 開店進度卡（B8）：項目、分組與文字和 website 的 `OnboardingProgressCard` 同一套。「公開前必須」是伺服器開通摘要
-/// （`GetMyOnboarding`）的任務依序呈現；「建議完成」由 `GetMyStore` 的店家資料、物流開通與商品數組成。
+/// （`GetMyOnboarding`）的任務依序呈現；「建議完成」由 `GetMyStore` 的店家資料與商品數組成。
 ///
 /// 「公開前必須」全部完成時預設收合。按鈕的去處依伺服器的 `OnboardingAction`，沒有下一步沒有按鈕（收款帳戶的重讀是自動的，沒有手動按鈕）。[onOpenProfile] 是「商店資料」「商店介紹」的去處；沒給時回商店設定頁。
 class OnboardingProgressCard extends HookConsumerWidget {
@@ -43,7 +43,6 @@ class OnboardingProgressCard extends HookConsumerWidget {
       l: context.uiLocale,
       my: my,
       summary: summary,
-      shipping: inputs.shipping,
       productCount: inputs.productCount,
     );
     final required = tasks
@@ -81,8 +80,6 @@ class OnboardingProgressCard extends HookConsumerWidget {
           context.go(MainRoutes.wallet);
         case OnboardingStepTarget.support:
           unawaited(context.push<void>(SettingsRoutes.help));
-        case OnboardingStepTarget.shipping:
-          unawaited(context.push<void>(SettingsRoutes.shipping));
         case OnboardingStepTarget.product:
           unawaited(context.push<void>(ProductRoutes.picker));
       }

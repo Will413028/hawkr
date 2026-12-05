@@ -33,7 +33,6 @@ import '../../features/notification/presentation/notification_settings_screen.da
 import '../../features/notification/presentation/notifications_screen.dart';
 import '../../features/order/data/order_model.dart';
 import '../../features/order/presentation/after_sales_detail_screen.dart';
-import '../../features/order/presentation/logistics_tracking_screen.dart';
 import '../../features/order/presentation/order_detail_screen.dart';
 import '../../features/order/presentation/order_details_receipts_screen.dart';
 import '../../features/order/presentation/order_list_screen.dart';
@@ -56,7 +55,6 @@ import '../../features/product/presentation/product_setup_media_picker_screen.da
 import '../../features/product/presentation/product_setup_picker/product_setup_picker_screen.dart';
 import '../../features/product/presentation/product_setup_spec_screen.dart';
 import '../../features/report/presentation/block_list_screen.dart';
-import '../../features/shipment_anomaly/presentation/shipment_anomaly_dashboard_screen.dart';
 import '../../features/seller/presentation/profile_screen.dart';
 import '../../features/seller/presentation/seller_inquiries_screen.dart';
 import '../../features/seller/presentation/seller_inquiry_detail_screen.dart';
@@ -71,7 +69,6 @@ import '../../features/seller/data/measures.dart' show MeasureRequestAction;
 import '../../features/seller/presentation/store_unavailable_screen.dart';
 import '../../features/seller/presentation/suspension_notice_screen.dart';
 import '../../features/settings/presentation/help_center_screen.dart';
-import '../../features/settings/presentation/shipping_settings/shipping_settings_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/seller/presentation/account_restricted_screen.dart';
 import '../session/account_restriction.dart';
@@ -116,7 +113,6 @@ class OrderRoutes {
   static const receipts = '/order/receipts';
   static const receiptsDetail = '/order/receipts-detail';
   static const dispute = '/order/dispute';
-  static const logistics = '/order/logistics';
   static const view = '/orders/view';
   static const matchedDetail = '/orders/matched/detail';
 }
@@ -215,7 +211,6 @@ class SettingsRoutes {
   static const profile = '/profile';
   static const chat = '/chat';
   static const chatThread = '/chat/thread';
-  static const shipping = '/settings/shipping';
   static const notifications = '/notifications';
   static const notificationSettings = '/notifications/settings';
   static const help = '/settings/help';
@@ -230,11 +225,6 @@ class ToolRoutes {
   static const richTextEditor = '/rich-text-editor';
   static const afterSales = '/after-sales';
   static const afterSalesDetail = '/after-sales/detail';
-}
-
-/// 配送異常相關路徑
-class ShipmentAnomalyRoutes {
-  static const dashboard = '/shipment-anomalies';
 }
 
 /// Hawkr Agent 採購線（賣家側）相關路徑
@@ -529,11 +519,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: SettingsRoutes.shipping,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ShippingSettingsScreen(),
-      ),
-      GoRoute(
         path: CustomerRoutes.customers,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const CustomerManagementScreen(),
@@ -644,32 +629,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: OrderRoutes.dispute,
         parentNavigatorKey: rootNavigatorKey,
         redirect: (context, state) => ToolRoutes.afterSales,
-      ),
-      GoRoute(
-        path: OrderRoutes.logistics,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
-          final extra = _extractExtraMap(state);
-          final lgsType =
-              _extraMapValue<String>(extra, 'lgsType') ??
-              state.uri.queryParameters['lgsType'] ??
-              '';
-          return LogisticsTrackingScreen(
-            shipTradeNo:
-                _extraMapValue<String>(extra, 'shipTradeNo') ??
-                state.uri.queryParameters['shipTradeNo'],
-            lgsType: lgsType,
-            tradeType:
-                _extraMapValue<int>(extra, 'tradeType') ??
-                int.tryParse(state.uri.queryParameters['tradeType'] ?? ''),
-            returnOdno:
-                _extraMapValue<String>(extra, 'returnOdno') ??
-                state.uri.queryParameters['returnOdno'],
-            orderSn:
-                _extraMapValue<String>(extra, 'orderSn') ??
-                state.uri.queryParameters['orderSn'],
-          );
-        },
       ),
       GoRoute(
         path: OrderRoutes.view,
@@ -1054,12 +1013,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: SettingsRoutes.help,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const HelpCenterScreen(),
-      ),
-
-      GoRoute(
-        path: ShipmentAnomalyRoutes.dashboard,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ShipmentAnomalyDashboardScreen(),
       ),
 
       GoRoute(

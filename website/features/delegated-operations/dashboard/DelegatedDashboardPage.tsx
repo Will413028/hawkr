@@ -24,15 +24,12 @@ import {
 /**
  * 代行工作區・賣家總覽（§6.1.14 第 1 列／定案第 3 條）。
  *
- * ⚠️ **刻意不是 `features/seller-center/dashboard/DashboardPage.tsx`。** 那一支的
- * 三塊主要內容在代行下各自有獨立的否決理由：
+ * ⚠️ **刻意不是 `features/seller-center/dashboard/DashboardPage.tsx`。**
  * - `useSellerDashboard()`（本月營收／商品瀏覽／新追蹤者）**沒有代行端點**，接上它
  *   等於放寬一支統計 RPC —— 不碰 `delegatedRoutes` registry、不觸發 boot 斷言、
  *   不需要新 capability，**CI 全綠而攻擊面已經擴大**（§6.1.8 禁令）。
  * - 「快速操作」四顆是**匯出訂單／建立優惠券／新增商品／發布動態** —— 前兩顆分別
  *   落在履約與封閉九值之外，代行按下去只會拿到 403 或打到管理員自己的帳號。
- * - 開店進度卡讀 `useSellerSelf`／`useShippingOnboardings`，
- *   後一支是履約禁區。
  *
  * ⇒ 這一頁只做一件事：把**既有三支唯讀列表端點的 `total`** 排成 KPI（B15 明列的
  * 唯一合法作法，與訂單頁四張卡同一個機制），後端零新增。缺哪一個 read capability

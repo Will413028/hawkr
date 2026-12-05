@@ -320,12 +320,6 @@ const LOCAL_TIME_ALLOWLIST: Record<string, LocalTimeBudget> = {
 			"賣家分析的今天/昨天/7d/30d 區間邊界（dayStart/dayEnd/resolveRange）。" +
 			"改邊界會改變統計筆數。待裁決。",
 	},
-	"lib/seller/shipment.ts": {
-		count: 3,
-		reason:
-			"7-11 取號的 `shipDate`＝**本地的明天**，是送給後端／PayUni 的 wire 值不是畫面。" +
-			"台灣賣家無差異，人在國外的賣家會送出錯的出貨日。屬第三方整合，待裁決。",
-	},
 };
 
 interface Violation {

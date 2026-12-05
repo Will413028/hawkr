@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hawkr_seller/l10n/gen/app_localizations.dart';
 
 void main() {
-  testWidgets('賣家列表卡片與詳情共用狀態、商品與配送風格', (tester) async {
+  testWidgets('賣家列表卡片保留狀態與商品資訊，不顯示配送追蹤', (tester) async {
     final semantics = tester.ensureSemantics();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 760);
@@ -52,11 +52,9 @@ void main() {
                 padding: const EdgeInsets.all(12),
                 child: OrderCard(
                   order: _order,
-                  isPending: false,
                   isLoading: false,
                   onSetLoading: (_, _) {},
                   onReload: () {},
-                  onReloadAndSwitchTab: (_) {},
                 ),
               ),
             ),
@@ -72,58 +70,12 @@ void main() {
     expect(MediaQuery.textScalerOf(orderCardContext).scale(10), 14);
     expect(find.text('蟹味棒'), findsOneWidget);
     expect(find.text('共 1 件'), findsOneWidget);
-    expect(find.text('黑貓宅急便 · 配送中'), findsOneWidget);
+    expect(find.textContaining('黑貓宅急便'), findsNothing);
     expect(find.text('訂單 O125369895'), findsOneWidget);
     expect(find.text('細節'), findsOneWidget);
     expect(find.bySemanticsLabel('細節'), findsOneWidget);
     expect(find.byTooltip('複製訂單編號'), findsOneWidget);
 
-    expect(find.bySemanticsLabel('展開訂單 O125369895'), findsOneWidget);
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('展開訂單 O125369895')),
-      isSemantics(
-        label: '展開訂單 O125369895',
-        isButton: true,
-        hasExpandedState: true,
-        isExpanded: false,
-        hasTapAction: true,
-      ),
-    );
-
-    await tester.tap(find.byTooltip('複製訂單編號'));
-    await tester.pump();
-    expect(find.bySemanticsLabel('展開訂單 O125369895'), findsOneWidget);
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('展開訂單 O125369895')),
-      isSemantics(
-        label: '展開訂單 O125369895',
-        isButton: true,
-        hasExpandedState: true,
-        isExpanded: false,
-        hasTapAction: true,
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-
-    await tester.tap(find.text('配送中').first);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.bySemanticsLabel('收合訂單 O125369895'), findsOneWidget);
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('收合訂單 O125369895')),
-      isSemantics(
-        label: '收合訂單 O125369895',
-        isButton: true,
-        hasExpandedState: true,
-        isExpanded: true,
-        hasTapAction: true,
-      ),
-    );
-    expect(find.bySemanticsLabel('細節'), findsOneWidget);
-    expect(find.byTooltip('複製訂單編號'), findsOneWidget);
-
-    await tester.tap(find.text('配送中').first);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.bySemanticsLabel('展開訂單 O125369895'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

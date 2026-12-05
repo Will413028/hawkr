@@ -12,7 +12,6 @@ import 'package:hawkr_api/money.dart';
 
 import '../../../config/image_config.dart';
 import '../../../core/codemeta/code_meta_display.dart';
-import '../../../core/codemeta/shipping_presentation.dart';
 import '../../../core/theme/app_typography.dart';
 import '../data/after_sale_status_notifier.dart';
 import '../data/order_model.dart';
@@ -22,7 +21,6 @@ import '../../../shared/widgets/hk_glass_app_bar.dart';
 import '../../../shared/widgets/optimized_image.dart';
 import '../../../shared/widgets/hk_icon.dart';
 import '../../../shared/widgets/buyer_avatar_widget.dart';
-import '../../../shared/widgets/step_indicator.dart';
 import 'order_status_presentation.dart';
 import 'package:hawkr_api/errors.dart' show errorText;
 import '../../../core/l10n/ui_locale.dart';
@@ -166,13 +164,6 @@ class SharedOrderDetailScreen extends HookConsumerWidget {
                   order: detail,
                   orderId: orderId,
                   fallbackDateText: fallbackDateText,
-                ),
-                SizedBox(height: 18.h),
-                const _DetailSectionHeader(title: '配送進度'),
-                SizedBox(height: 10.h),
-                _DeliveryProgressCard(
-                  order: detail,
-                  statusCode: _resolvedStatusCode(detail, raw),
                 ),
                 SizedBox(height: 18.h),
                 const _DetailSectionHeader(title: '商品明細'),
@@ -603,97 +594,6 @@ class _TransactionOverviewCard extends StatelessWidget {
   }
 }
 
-class _DeliveryProgressCard extends StatelessWidget {
-  const _DeliveryProgressCard({required this.order, required this.statusCode});
-
-  final OrderSummary? order;
-  final int statusCode;
-
-  @override
-  Widget build(BuildContext context) {
-    final delivery = DeliveryStatusPresentation.fromOrder(
-      order,
-      statusCode: statusCode,
-    );
-    final cancelled = statusCode == 80;
-    final shippingMethod = CodeMetaDisplay.shippingMethod(
-      order?.shippingMethod ?? '',
-      fallback: '尚未指定',
-    );
-    final shipmentCode = [
-      order?.odno.trim() ?? '',
-      order?.validationNo.trim() ?? '',
-    ].where((value) => value.isNotEmpty).join(' ');
-    final rows = <Widget>[
-      _OrderDetailInfoLine(label: '配送方式', value: shippingMethod),
-      _OrderDetailInfoLine(
-        label: '物流貨態',
-        value: delivery.label,
-        valueColor: delivery.color,
-      ),
-      if (shipmentCode.isNotEmpty)
-        _OrderDetailInfoLine(
-          label: '超商寄件碼',
-          value: shipmentCode,
-          copyValue: shipmentCode,
-        ),
-    ];
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16.w),
-      decoration: _orderDetailCardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          StepIndicator(
-            steps: cancelled
-                ? StepIndicator.cancelledLogisticsSteps
-                : StepIndicator.logisticsSteps,
-            currentStep: cancelled ? 1 : delivery.progressStep,
-          ),
-          SizedBox(height: 16.h),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(12.w),
-            decoration: BoxDecoration(
-              color: delivery.softColor,
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                HkIcon(delivery.icon, size: 22.sp, color: delivery.color),
-                SizedBox(width: 10.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        delivery.label,
-                        style: AppTypography.bodyBold.copyWith(
-                          color: delivery.color,
-                        ),
-                      ),
-                      SizedBox(height: 4.h),
-                      Text(
-                        delivery.description,
-                        style: AppTypography.metaMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: 16.h),
-          ..._withOrderDetailDividers(rows),
-        ],
-      ),
-    );
-  }
-}
-
 class _OrderInfoCard extends StatelessWidget {
   const _OrderInfoCard({
     required this.order,
@@ -707,7 +607,6 @@ class _OrderInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shipping = shippingPresentationOf(order?.shippingMethod);
     final dateSource = order?.dateTime.isNotEmpty == true
         ? order!.dateTime
         : _stringValue(fallbackDateText);
@@ -720,18 +619,6 @@ class _OrderInfoCard extends StatelessWidget {
       _OrderDetailInfoLine(
         label: '建立時間',
         value: _displayOrderDateTime(dateSource, context.taipeiDisplay),
-      ),
-      _OrderDetailInfoLine(
-        label: switch (shipping) {
-          ShippingPresentation.cvsStorePickup => '取貨門市',
-          ShippingPresentation.homeDelivery => '配送地址',
-          ShippingPresentation.unsupported => '配送資訊',
-        },
-        value:
-            (shipping != ShippingPresentation.homeDelivery) &&
-                (order?.pickupStoreName.isNotEmpty ?? false)
-            ? order!.pickupStoreName
-            : _displayAddress(order),
       ),
       _OrderDetailInfoLine(label: '聯絡電話', value: _displayPhone(order)),
     ];
@@ -867,13 +754,6 @@ int _parseRating(dynamic value) {
     if (n != null) return n.round().clamp(0, 5);
   }
   return 0;
-}
-
-String _displayAddress(OrderSummary? detail) {
-  if (detail == null) return '—';
-  if (detail.address.isNotEmpty) return detail.address;
-  if (detail.shippingAddress.isNotEmpty) return detail.shippingAddress;
-  return '—';
 }
 
 String _displayPhone(OrderSummary? detail) {

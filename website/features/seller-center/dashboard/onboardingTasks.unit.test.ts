@@ -1,11 +1,9 @@
 import { create } from "@bufbuild/protobuf";
 import {
-	CapabilityStatusSchema,
 	GetMyStoreResponseSchema,
 	OnboardingAction,
 	OnboardingTaskId,
 	OnboardingTaskState,
-	SellerCapability,
 	SellerRequirement,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
@@ -15,7 +13,6 @@ import {
 	onboardingFixture,
 	requiredFixture,
 } from "@/lib/seller/onboarding-fixtures";
-import type { ShippingOnboarding } from "@/lib/seller/shipping";
 import { buildOnboardingTasks, type OnboardingTask } from "./onboardingTasks";
 
 const ut = uiTextFor("zh-TW");
@@ -23,22 +20,6 @@ const R = SellerRequirement;
 const S = OnboardingTaskState;
 const A = OnboardingAction;
 const ID = OnboardingTaskId;
-
-function shippingStatus(
-	publicMissing: SellerRequirement[],
-	extra: { shippingMissing?: SellerRequirement[] },
-) {
-	const missing =
-		extra.shippingMissing ??
-		(publicMissing.includes(R.ONBOARDING_COMPLETE)
-			? [R.ONBOARDING_COMPLETE]
-			: []);
-	return create(CapabilityStatusSchema, {
-		capability: SellerCapability.SHIPPING_SETUP,
-		active: missing.length === 0,
-		missing,
-	});
-}
 
 const NOT_DONE = { state: S.ACTION_REQUIRED, action: A.NONE } as const;
 
@@ -48,10 +29,7 @@ function build(
 	extra: {
 		onboarding?: Parameters<typeof buildOnboardingTasks>[0]["onboarding"];
 		description?: string;
-		shippingRows?: ShippingOnboarding[];
 		productCount?: number | null;
-		/** SHIPPING_SETUP 的缺項；沒給時照伺服器：PUBLIC_LISTING 缺 ONBOARDING_COMPLETE 才缺它。 */
-		shippingMissing?: SellerRequirement[];
 	} = {},
 ): OnboardingTask[] {
 	const my = create(GetMyStoreResponseSchema, {
@@ -59,10 +37,7 @@ function build(
 			id: "1",
 			description: extra.description ?? "",
 		},
-		capabilities:
-			missing === undefined
-				? []
-				: [publicListingStatus(missing), shippingStatus(missing, extra)],
+		capabilities: missing === undefined ? [] : [publicListingStatus(missing)],
 	});
 	return buildOnboardingTasks({
 		ut,
@@ -71,7 +46,6 @@ function build(
 			extra.onboarding === undefined
 				? requiredFixture(NOT_DONE, NOT_DONE, NOT_DONE)
 				: extra.onboarding,
-		shippingRows: extra.shippingRows ?? [],
 		productCount: extra.productCount ?? 0,
 	});
 }
@@ -276,7 +250,6 @@ describe("公開前必須 comes from the server's GetMyOnboarding", () => {
 		const tasks = build([], { onboarding: null });
 		expect(required(tasks)).toEqual([]);
 		expect(recommended(tasks).map((t) => t.id)).toEqual([
-			"shipping",
 			"product",
 			"description",
 		]);
@@ -316,7 +289,6 @@ describe("公開前必須 comes from the server's GetMyOnboarding", () => {
 				onboarding,
 				description: "產地直送",
 				productCount: 5,
-				shippingRows: [{ payuniSubmitStatus: "SUCCEEDED" }],
 			}),
 		);
 		expect(busy.map((t) => [t.id, t.completed])).toEqual(
@@ -326,46 +298,11 @@ describe("公開前必須 comes from the server's GetMyOnboarding", () => {
 });
 
 describe("建議完成", () => {
-	it("holds shipping, the first product and the store description", () => {
+	it("holds the first product and the store description", () => {
 		expect(recommended(build([])).map((t) => t.id)).toEqual([
-			"shipping",
 			"product",
 			"description",
 		]);
-	});
-
-	it("shipping opens only when the store is certified, whatever the statuses say", () => {
-		expect(task(build([]), "shipping").locked).toBe(false);
-		expect(task(build([R.ONBOARDING_COMPLETE], {}), "shipping").locked).toBe(
-			true,
-		);
-	});
-
-	it("shipping is gated by SHIPPING_SETUP, not by the PUBLIC_LISTING list", () => {
-		expect(
-			task(build([R.ONBOARDING_COMPLETE], { shippingMissing: [] }), "shipping")
-				.locked,
-		).toBe(false);
-		const suspended = task(
-			build([R.NOT_SUSPENDED], { shippingMissing: [R.NOT_SUSPENDED] }),
-			"shipping",
-		);
-		expect(suspended.locked).toBe(true);
-		expect(suspended.statusLabel).not.toBe("需先通過認證");
-		const kyc = task(build([R.ONBOARDING_COMPLETE]), "shipping");
-		expect(kyc.locked).toBe(true);
-		expect(kyc.statusLabel).toBe("需先通過認證");
-	});
-
-	it("suspended and KYC not approved: the logistics row reads 未營業, not 需先通過認證", () => {
-		const row = task(
-			build([R.ONBOARDING_COMPLETE, R.NOT_SUSPENDED], {
-				shippingMissing: [R.NOT_SUSPENDED, R.ONBOARDING_COMPLETE],
-			}),
-			"shipping",
-		);
-		expect(row.locked).toBe(true);
-		expect(row.statusLabel).toBe("未營業");
 	});
 
 	it("the first product is never locked behind certification", () => {

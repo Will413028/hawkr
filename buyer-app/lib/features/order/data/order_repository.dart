@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/networking/dio_provider.dart';
 import '../../../core/exceptions/app_exception.dart';
-import 'logistics_track.dart';
 import 'order_summary.dart' as legacy;
 import 'order_model.dart';
 
@@ -63,32 +62,6 @@ class OrderRepository {
         throw ServerException((body['message'] ?? '請求失敗').toString());
       }
       return Order.fromJson(body['data'] as Map<String, dynamic>);
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 401) throw const UnauthorizedException();
-      throw const NetworkException();
-    }
-  }
-
-  /// GET /app/orders/{order_no}/logistics — 買家物流追蹤。
-  ///
-  /// 🔴 後端會**即時**向 provider 同步當前狀態再回傳，所以這支比讀 order 上的
-  /// `shippingStatus` 快照新。Ownership 由 shipping-service 以 order_no 對應的
-  /// buyer 驗證，前端不需要（也不得）帶任何身分參數。
-  ///
-  /// ⚠️ 沒有物流單的訂單（尚未出貨、或建單還沒成功）後端回非零業務碼，
-  /// 這裡照常丟 [ServerException]——呼叫端要先判斷「這張單有沒有物流」再打。
-  Future<LogisticsTrack> getOrderLogistics(String orderNo) async {
-    try {
-      final resp = await _dio.get<Map<String, dynamic>>(
-        '/app/orders/$orderNo/logistics',
-      );
-      final body = resp.data!;
-      if (body['code'] != 0) {
-        throw ServerException((body['message'] ?? '查詢物流狀態失敗').toString());
-      }
-      final data = body['data'];
-      if (data is! Map) throw const ServerException('查詢物流狀態失敗');
-      return LogisticsTrack.fromWire(orderNo, Map<String, dynamic>.from(data));
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) throw const UnauthorizedException();
       throw const NetworkException();

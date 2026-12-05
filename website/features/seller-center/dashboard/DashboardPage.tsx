@@ -23,11 +23,6 @@ import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
 import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
 import { useMyOnboarding, useSellerSelf } from "@/lib/hooks/useSellerSelf";
-import {
-	useSellerShipmentAnomalies,
-	useSellerShipmentAnomalyStats,
-} from "@/lib/hooks/useSellerShipmentAnomalies";
-import { useShippingOnboardings } from "@/lib/hooks/useShippingOnboardings";
 import { useUiText } from "@/lib/i18n/ui-text";
 import type { Order } from "@/lib/orders/types";
 import { STATUS_LABEL } from "@/lib/orders/types";
@@ -42,8 +37,6 @@ import {
 	type SellerDashboard,
 } from "@/lib/seller/dashboard";
 import { paymentBannerCopy } from "@/lib/seller/payment-account";
-import { isTcatCalled } from "@/lib/seller/shipment";
-import type { ShipmentAnomalyItem } from "@/lib/shipping/anomalies";
 import { SellerTableSkeletonRows } from "../components/SellerSkeletons";
 import { StatCard } from "../components/StatCard";
 import OnboardingProgressCard from "./OnboardingProgressCard";
@@ -55,7 +48,6 @@ const PENDING_SHIP_STATUS_CSV = [
 
 const SELLER_ORDERS_PENDING_HREF = "/seller-center/orders?tab=pending";
 const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
-const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 const SELLER_ORDERS_AFTERSALE_HREF = "/seller-center/orders?tab=aftersale";
 
 export default function DashboardPage() {
@@ -84,10 +76,6 @@ export default function DashboardPage() {
 		status: ProductStatus.ACTIVE,
 	});
 	const productCount = productsList?.total ?? null;
-	const { rows: shippingRows } = useShippingOnboardings();
-	const { stats: anomalyStats } = useSellerShipmentAnomalyStats();
-	const { records: anomalyRecords, loading: anomalyRecordsLoading } =
-		useSellerShipmentAnomalies({ pageSize: 3 });
 
 	const greeting = self?.store?.storeName || identity.nickname || "賣家";
 	const todayLabel = formatToday();
@@ -121,29 +109,8 @@ export default function DashboardPage() {
 			afterSalesDescription: afterSalesTodoDescription,
 			pendingShipmentDescription: pendingShipmentTodoDescription,
 		});
-		if (anomalyStats.total > 0) {
-			list.unshift({
-				id: "anomaly",
-				title: `${anomalyStats.total} 筆配送異常待處理`,
-				description:
-					formatAnomalyTodoDescription(anomalyRecords[0]) ??
-					(anomalyRecordsLoading
-						? "正在讀取異常原因..."
-						: "點進訂單列表查看配送異常"),
-				action: "處理",
-				href: SELLER_ORDERS_IN_TRANSIT_HREF,
-				urgent: true,
-			});
-		}
 		return list;
-	}, [
-		dash,
-		afterSalesTodoDescription,
-		pendingShipmentTodoDescription,
-		anomalyStats.total,
-		anomalyRecords,
-		anomalyRecordsLoading,
-	]);
+	}, [dash, afterSalesTodoDescription, pendingShipmentTodoDescription]);
 
 	return (
 		<div className="seller-dashboard">
@@ -201,7 +168,6 @@ export default function DashboardPage() {
 				self={self}
 				onboarding={onboarding}
 				onboardingLoading={onboardingLoading}
-				shippingRows={shippingRows}
 				productCount={productCount}
 			/>
 
@@ -426,9 +392,11 @@ function PendingOrderTable({
 									</span>
 								</td>
 								<td>
-									<Link href={r.href} className="seller-table__action">
-										{r.actionLabel}
-									</Link>
+									{r.href && r.actionLabel ? (
+										<Link href={r.href} className="seller-table__action">
+											{r.actionLabel}
+										</Link>
+									) : null}
 								</td>
 							</tr>
 						))}
@@ -477,11 +445,13 @@ function PendingOrderTable({
 								<strong>{row.delivery}</strong>
 							</div>
 						</div>
-						<div className="seller-mobile-disclosure__actions">
-							<Link href={row.href} className="seller-table__action">
-								{row.actionLabel}
-							</Link>
-						</div>
+						{row.href && row.actionLabel ? (
+							<div className="seller-mobile-disclosure__actions">
+								<Link href={row.href} className="seller-table__action">
+									{row.actionLabel}
+								</Link>
+							</div>
+						) : null}
 					</>
 				)}
 			/>
@@ -501,8 +471,8 @@ interface DisplayRow {
 	delivery: string;
 	statusLabel: string;
 	statusClass: string;
-	href: string;
-	actionLabel: string;
+	href?: string;
+	actionLabel?: string;
 }
 
 function displayRowKey(row: DisplayRow): string {
@@ -551,8 +521,6 @@ function toDisplayRow(row: ActionRow): DisplayRow {
 			: "宅配",
 		statusLabel: STATUS_LABEL[o.status] || o.status,
 		statusClass: statusClass(o.status),
-		href: `${ordersHrefForOrder(o)}&focus=${encodeURIComponent(o.orderNo)}`,
-		actionLabel: "處理出貨",
 	};
 }
 
@@ -599,37 +567,6 @@ function statusClass(status: string): string {
 		default:
 			return "seller-status--pending";
 	}
-}
-
-function ordersHrefForOrder(order: Order): string {
-	if (isTcatCalled(order.shipping)) return SELLER_ORDERS_IN_TRANSIT_HREF;
-	switch (order.status) {
-		case "shipping":
-		case "waiting_pickup":
-		case "shipping_abnormal":
-		case "delivered":
-			return SELLER_ORDERS_IN_TRANSIT_HREF;
-		case "completed":
-		case "cancelled":
-		case "refunded":
-		case "partially_refunded":
-		case "after_sale":
-			return SELLER_ORDERS_COMPLETED_HREF;
-		default:
-			return SELLER_ORDERS_PENDING_HREF;
-	}
-}
-
-function formatAnomalyTodoDescription(
-	anomaly: ShipmentAnomalyItem | undefined,
-): string | undefined {
-	if (!anomaly) return undefined;
-
-	const orderLabel = anomaly.orderNo ? `訂單 ${anomaly.orderNo}` : "配送異常";
-	const providerMessage = anomaly.providerMessage?.trim();
-	if (providerMessage) return `${orderLabel}｜PayUni：${providerMessage}`;
-
-	return `${orderLabel}｜${anomaly.anomalyTypeLabel}`;
 }
 
 function normalizeDeadlineMs(ts: number | null | undefined): number | null {

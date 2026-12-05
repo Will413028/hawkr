@@ -17,7 +17,6 @@ import type {
 	SellerProductDetail,
 } from "@/lib/products/seller-repo";
 import { SectionHeader } from "./SectionHeader";
-import SkuShippingEditor from "./SkuShippingEditor";
 
 interface Props {
 	skus: SellerProductDetail["skus"];
@@ -241,8 +240,6 @@ function SkuCard({ sku, index, canRemove, onUpdate, onRemove }: SkuCardProps) {
 					onChange={(v) => onUpdate(index, { stock: Number(v) })}
 				/>
 			</div>
-
-			<SkuShippingEditor sku={sku} index={index} onUpdate={onUpdate} />
 		</div>
 	);
 }

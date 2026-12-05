@@ -11,3 +11,5 @@ ignore:
   # riverpod_lint：custom_lint 的 analyzer plugin，由 analysis_options.yaml
   #   plugins: custom_lint 啟用，不被 lib import（custom_lint 本身有 executable 不需列）
   - riverpod_lint
+exclude:
+  - 'build/**'

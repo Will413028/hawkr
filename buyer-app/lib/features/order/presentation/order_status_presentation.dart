@@ -157,16 +157,6 @@ class DeliveryStatusPresentation {
   final int progressStep;
   final bool isAbnormal;
 
-  /// 「這筆配送出了問題」的狀態碼集合（`ShippingStatus` 的 value）。
-  ///
-  /// 🔴 **它是唯一一份**：訂單卡與訂單詳情的物流卡都讀這裡
-  /// （`OrderLogisticsSection._TrackBody._isAbnormal`）。兩份一旦分岔，
-  /// 症狀是同一張訂單在列表上是紅的、在詳情頁是正常的——而沒有東西會報錯。
-  ///
-  /// ⚠️ `991`（建單結果未知）**刻意不在內**： 逐字寫著它「不是失敗」，
-  /// 由回查排程收斂成 `91`／`990`。把它標成異常會讓買家在一個會自動好轉的
-  /// 中間狀態上被嚇到，並且去開一張不需要的客服單。
-  /// ⚠️ `992`（取消處理中）同理：那是一個申請已受理的正常中間狀態。
   static const abnormalValues = <String>{
     '33',
     '41',

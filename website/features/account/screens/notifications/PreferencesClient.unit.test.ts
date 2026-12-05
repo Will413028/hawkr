@@ -81,6 +81,18 @@ function mount() {
 }
 
 describe("PreferencesClient", () => {
+	it("does not show retired shipment preference categories", () => {
+		mocks.entries = [
+			entry(NotificationCategory.SHIPMENT, NotificationChannel.PUSH),
+			entry(NotificationCategory.SHIPMENT_ANOMALY, NotificationChannel.PUSH),
+		];
+		const view = mount();
+		expect(view.container.querySelectorAll("li")).toHaveLength(0);
+		expect(
+			view.container.querySelectorAll("input[type=checkbox]"),
+		).toHaveLength(0);
+	});
+
 	it("一個分類一列，每個伺服器回傳的渠道各一個開關，名稱來自文案目錄", () => {
 		mocks.entries = [
 			entry(NotificationCategory.ORDER, NotificationChannel.INBOX),
@@ -116,26 +128,6 @@ describe("PreferencesClient", () => {
 		});
 	});
 
-	it("不可關閉的項目鎖住且不呼叫更新", async () => {
-		mocks.entries = [
-			entry(
-				NotificationCategory.SHIPMENT_ANOMALY,
-				NotificationChannel.PUSH,
-				false,
-			),
-		];
-		const view = mount();
-		const box = view.container.querySelector(
-			"input[type=checkbox]",
-		) as HTMLInputElement;
-		expect(box.disabled).toBe(true);
-		expect(box.checked).toBe(true);
-		await act(async () => {
-			fireEvent.click(box);
-		});
-		expect(mocks.update).not.toHaveBeenCalled();
-	});
-
 	it("更新失敗時開關回到原值", async () => {
 		mocks.entries = [
 			entry(NotificationCategory.ORDER, NotificationChannel.INBOX),
@@ -159,11 +151,7 @@ describe("PreferencesClient", () => {
 				false,
 			),
 			entry(NotificationCategory.ANNOUNCEMENT, NotificationChannel.PUSH, true),
-			entry(
-				NotificationCategory.SHIPMENT_ANOMALY,
-				NotificationChannel.PUSH,
-				false,
-			),
+			entry(NotificationCategory.COMMENT, NotificationChannel.PUSH, false),
 		];
 		const view = mount();
 		const rows = view.container.querySelectorAll("li");

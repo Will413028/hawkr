@@ -359,34 +359,6 @@ test("換帳號會清掉購物車 UI state 的備註 / 優惠券 / 收件地址�
 	);
 });
 
-test("換帳號會清掉賣家訂單操作鎖（sessionStorage 背後的 store 也走同一條清除路徑）", async () => {
-	const { syncLocalPrivateState } = await import(
-		"../lib/auth/local-private-state"
-	);
-	const { useSellerShipmentOperationStore } = await import(
-		"../features/seller-center/orders/shipmentOperationStore"
-	);
-	syncLocalPrivateState("1001");
-	useSellerShipmentOperationStore.getState().startTcatReservation("O317257731");
-	assert.ok(
-		useSellerShipmentOperationStore.getState().operations.O317257731,
-		"seed: 操作鎖應存在",
-	);
-
-	syncLocalPrivateState("2002");
-
-	assert.deepEqual(
-		useSellerShipmentOperationStore.getState().operations,
-		{},
-		"換帳號後不該讓下一位賣家看到上一位訂單編號被鎖住",
-	);
-	assert.equal(
-		ss.getItem("hawkr:seller-shipment-operations"),
-		null,
-		"sessionStorage 也應清乾淨",
-	);
-});
-
 /**
  * hawkr agent 搜尋 handoff 是 `clearOn: "leaving-a-signed-in-owner"` 的唯一
  * 實例，三條測試把它的三種轉換都釘住。少任何一條都會讓下一個人只看到半個需求：

@@ -491,19 +491,13 @@ void main() {
         redirect(suspendedStore(), '/product/info'),
         '/seller/suspension-notice',
       );
-      expect(
-        redirect(suspendedStore(), '/settings/shipping'),
-        '/seller/suspension-notice',
-      );
     });
 
-    test('停權但保留 ORDER_FULFILL → 訂單與出貨相關頁放行', () {
+    test('停權但保留 ORDER_FULFILL → 訂單與售後頁放行', () {
       for (final location in [
         '/main/orders',
         '/orders/view',
-        '/order/logistics',
         '/after-sales/detail',
-        '/shipment-anomalies',
       ]) {
         expect(redirect(suspendedStore(), location), isNull, reason: location);
       }
@@ -540,26 +534,15 @@ void main() {
         publicListing: publicListingMissing([
           SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED,
         ]),
-        shippingSetup: shippingSetupMissing([
-          SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED,
-        ]),
-      );
-      expect(
-        redirect(store, '/settings/shipping'),
-        '/seller/suspension-notice',
       );
       expect(redirect(store, '/product/info'), '/seller/suspension-notice');
       expect(redirect(store, '/main/orders'), isNull);
       expect(redirect(store, '/main/settings'), isNull);
     });
 
-    test('KYC 未核准：物流設定頁放行（主能力是 PRODUCT_MANAGE），不導去公告頁', () {
+    test('KYC 未核准：商品頁放行（主能力是 PRODUCT_MANAGE），不導去公告頁', () {
       const kyc = SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE;
-      final store = myStore(
-        publicListing: publicListingMissing([kyc]),
-        shippingSetup: shippingSetupMissing([kyc]),
-      );
-      expect(redirect(store, '/settings/shipping'), isNull);
+      final store = myStore(publicListing: publicListingMissing([kyc]));
       expect(redirect(store, '/product/info'), isNull);
     });
 

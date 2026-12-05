@@ -42,15 +42,11 @@ void main() {
   /// `POST /api/v1/app/logistics` 同樣是 404，但它和上面那批不同 ——
   /// `LogisticsTrackingScreen` 是產品規格書列出的畫面
   /// （`docs/design/SELLER_APP_PRODUCT_UX_MASTER_SPEC.md:322`），
-  /// 而且 `OrderRoutes.logistics` 目前全 repo 零導航呼叫點，畫面根本打不開。
   /// 「接到活的 `GET /app/orders/{order_no}/logistics` 並補上入口」還是
   /// 「連同路由一起砍掉」是產品取捨，不由這一輪清理決定。
   ///
   /// 這條是 ratchet 不是豁免：改動任一邊測試都會轉紅，逼人回來更新這裡。
-  const knownDeadPending = <String, String>{
-    '/api/v1/app/logistics':
-        'lib/features/order/data/payuni_logistics_service.dart',
-  };
+  const knownDeadPending = <String, String>{};
 
   Iterable<File> dartSources(String root) sync* {
     for (final entity in Directory(root).listSync(recursive: true)) {

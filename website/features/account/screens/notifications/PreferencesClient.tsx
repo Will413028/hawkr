@@ -1,10 +1,8 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import type {
-	NotificationCategory,
-	NotificationChannel,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import type { NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { NotificationCategory } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import {
 	commonUnknown,
 	notificationNotificationCategory,
@@ -57,6 +55,11 @@ interface CategoryGroup {
 function groupByCategory(entries: PreferenceEntry[]): CategoryGroup[] {
 	const groups: CategoryGroup[] = [];
 	for (const entry of entries) {
+		if (
+			entry.category === NotificationCategory.SHIPMENT ||
+			entry.category === NotificationCategory.SHIPMENT_ANOMALY
+		)
+			continue;
 		const group = groups.find((g) => g.category === entry.category);
 		if (group) group.entries.push(entry);
 		else groups.push({ category: entry.category, entries: [entry] });

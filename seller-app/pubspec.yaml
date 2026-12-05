@@ -36,7 +36,6 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  webview_flutter: ^4.13.0
   image_picker: ^1.2.0
   flutter_image_compress: ^2.3.0
   shared_preferences: ^2.5.3

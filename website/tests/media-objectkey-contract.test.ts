@@ -121,26 +121,6 @@ test("orders ignore the item/root/nested image names the wire has never carried"
 	assert.equal(order.buyerName, undefined);
 });
 
-test("shipment / receipt photos come from the *Keys arrays", () => {
-	const order = normalizeOrder({
-		orderNo: "O-photos",
-		status: "50",
-		shipmentPhotoKeys: ["public/shipment/a.png"],
-		shipmentPhotoUrls: [
-			"https://test-media.example.com/i/original/public/shipment/a.png",
-		],
-		receiptPhotoKeys: ["public/shipment/b.png"],
-		receiptPhotoUrls: [
-			"https://test-media.example.com/i/original/public/shipment/b.png",
-		],
-	});
-
-	assert.deepEqual(order.shipping?.shipmentPhotoUrls, [
-		"public/shipment/a.png",
-	]);
-	assert.deepEqual(order.shipping?.receiptPhotoUrls, ["public/shipment/b.png"]);
-});
-
 test("cart item image comes from imageKey; `image` stays a LOCAL-cache-only field", () => {
 	const [item] = flattenGroups([
 		{

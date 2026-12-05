@@ -392,18 +392,18 @@ test("shared compact stat sizing follows the desktop declarations", () => {
 	assert.match(compactRegion, /width:\s*32px/);
 });
 
-test("order and customer filters stay on one horizontal phone row", () => {
-	const orderFilters = regionBetween(
+test("after-sale and customer filters stay on one horizontal phone row", () => {
+	const afterSaleFilters = regionBetween(
 		css,
 		"@media (max-width: 960px) {\n\t.seller-orders__quick-filters {",
 		".seller-orders__table thead th.seller-orders__col-select,",
 	);
 	assert.match(
-		orderFilters,
+		afterSaleFilters,
 		/\.seller-orders__quick-filters\s*\{[^}]*overflow-x:\s*auto[^}]*flex-wrap:\s*nowrap/s,
 	);
 	assert.match(
-		orderFilters,
+		afterSaleFilters,
 		/\.seller-orders__quick-filters > \*\s*\{[^}]*flex:\s*0 0 auto/s,
 	);
 

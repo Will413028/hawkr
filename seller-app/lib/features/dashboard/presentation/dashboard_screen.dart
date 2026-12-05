@@ -36,14 +36,11 @@ import '../../../shared/widgets/seller_gradient_canvas.dart';
 import '../../order/data/order_status_notifier.dart';
 import '../../order/data/order_tab_mapper.dart';
 import '../../seller/data/seller_status_refresh.dart';
-import '../../seller/presentation/seller_certification_gate.dart';
 import '../../settings/presentation/text_size_settings_sheet.dart';
-import '../../shipment_anomaly/data/shipment_anomaly_providers.dart';
 import '../data/dashboard_chat_unread_provider.dart';
 import '../data/dashboard_display.dart';
 import '../data/dashboard_notification_unread_provider.dart';
 import '../data/dashboard_provider.dart';
-import 'shipment_anomaly_alert_banner.dart';
 import 'termination_notice_banner.dart';
 
 /// 固定導覽 chrome 在大字級時只增加必要高度，不縮小系統文字。
@@ -124,7 +121,6 @@ class DashboardScreen extends HookConsumerWidget {
     Future<void> refresh() async {
       ref.invalidate(dashboardChatUnreadProvider);
       ref.invalidate(dashboardNotificationUnreadProvider);
-      ref.invalidate(shipmentAnomalyStatsProvider);
       final accountId = signedInAccountId(ref.read(sessionProvider));
       final scheduledProvider = accountId == null
           ? null
@@ -139,7 +135,6 @@ class DashboardScreen extends HookConsumerWidget {
           ref.read(sellerStatusRefreshProvider.notifier).refresh(),
           ref.read(dashboardChatUnreadProvider.future),
           ref.read(dashboardNotificationUnreadProvider.future),
-          ref.read(shipmentAnomalyStatsProvider.future),
           if (scheduledProvider != null) ref.read(scheduledProvider.future),
         ]);
       } catch (error) {
@@ -220,8 +215,6 @@ class DashboardScreen extends HookConsumerWidget {
                           dashboard: dashboard,
                           status: status,
                           onAddProduct: openProductCreation,
-                          onOpenShipping: () =>
-                              openShippingSettings(context, ref),
                           onOpenOrderTab: (index) {
                             ref
                                 .read(ordersInitialTabProvider.notifier)
@@ -435,17 +428,13 @@ class DashboardOverviewContent extends StatelessWidget {
     required this.dashboard,
     required this.onOpenOrderTab,
     required this.onAddProduct,
-    required this.onOpenShipping,
     this.status,
-    this.showAnomalyBanner = true,
   });
 
   final Dashboard? dashboard;
   final Widget? status;
   final ValueChanged<int> onOpenOrderTab;
   final VoidCallback onAddProduct;
-  final VoidCallback onOpenShipping;
-  final bool showAnomalyBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -467,11 +456,8 @@ class DashboardOverviewContent extends StatelessWidget {
           onOpenPending: () => onOpenOrderTab(0),
           onOpenAfterSales: () => context.go('/main/orders?filter=after_sale'),
         ),
-        if (showAnomalyBanner) ...[
-          const SizedBox(height: HkSpace.lg),
-          const TerminationNoticeBanner(),
-          const ShipmentAnomalyAlertBanner(),
-        ],
+        const SizedBox(height: HkSpace.lg),
+        const TerminationNoticeBanner(),
         const SizedBox(height: HkSpace.section),
         HkPageSection(
           title: '營運快覽',
@@ -574,11 +560,6 @@ class DashboardOverviewContent extends StatelessWidget {
                 label: '優惠券',
                 icon: HkIconName.coupon,
                 onTap: () => context.push('/coupon/editor'),
-              ),
-              _QuickActionData(
-                label: '配送設定',
-                icon: HkIconName.truck,
-                onTap: onOpenShipping,
               ),
             ],
           ),

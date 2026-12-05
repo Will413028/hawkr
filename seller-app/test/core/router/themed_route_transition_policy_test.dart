@@ -10,7 +10,6 @@ void main() {
       'OrderRoutes.details',
       'OrderRoutes.receipts',
       'OrderRoutes.receiptsDetail',
-      'OrderRoutes.logistics',
       'ProductRoutes.picker',
       'ProductRoutes.info',
       'ProductRoutes.images',
@@ -49,7 +48,6 @@ void main() {
   test('legacy route factories use MaterialPageRoute', () {
     const routeFiles = <String>[
       'lib/features/chat/presentation/chat_list_screen.dart',
-      'lib/features/order/presentation/logistics_tracking_screen.dart',
       'lib/features/order/presentation/order_receipts_screen.dart',
       'lib/features/order/presentation/order_details_receipts_screen.dart',
     ];

@@ -32,10 +32,3 @@ export function toOptions(
 	const rest = Object.keys(map).filter((k) => !listed.includes(k));
 	return [...listed, ...rest].map((k) => [k, map[k]] as [string, string]);
 }
-
-/** 配送異常嚴重度的呈現順序：重的在前。值域本身見 ./generated 的 ShipmentAnomalySeverity。 */
-export const SHIPMENT_ANOMALY_SEVERITY_ORDER = [
-	"HIGH",
-	"MEDIUM",
-	"LOW",
-] as const;

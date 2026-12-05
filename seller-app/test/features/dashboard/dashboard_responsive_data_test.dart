@@ -40,8 +40,6 @@ void main() {
                         dashboard: fullDashboard(),
                         onOpenOrderTab: _noopTab,
                         onAddProduct: _noop,
-                        onOpenShipping: _noop,
-                        showAnomalyBanner: false,
                       ),
                     ),
                   ),
@@ -68,7 +66,7 @@ void main() {
           );
           painter.dispose();
 
-          for (final label in ['商品管理', '新增商品', '配送設定']) {
+          for (final label in ['商品管理', '新增商品']) {
             final paragraph = tester.renderObject<RenderParagraph>(
               find.text(label),
             );

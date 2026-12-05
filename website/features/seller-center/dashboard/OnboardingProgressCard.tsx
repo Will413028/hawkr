@@ -6,7 +6,6 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
-import type { ShippingOnboarding } from "@/lib/seller/shipping";
 import type { MyStore } from "@/lib/seller/store";
 import { useSellerDashboardUiStore } from "./dashboardUiStore";
 import {
@@ -62,14 +61,12 @@ export default function OnboardingProgressCard({
 	self,
 	onboarding,
 	onboardingLoading,
-	shippingRows,
 	productCount,
 }: {
 	self: MyStore | null;
 	/** 伺服器的開通摘要（必要任務）；還沒讀到或讀取失敗是 null。 */
 	onboarding: GetMyOnboardingResponse | null;
 	onboardingLoading: boolean;
-	shippingRows: ShippingOnboarding[];
 	productCount: number | null;
 }) {
 	const ut = useUiText();
@@ -81,10 +78,9 @@ export default function OnboardingProgressCard({
 				ut,
 				my: self,
 				onboarding,
-				shippingRows,
 				productCount,
 			}),
-		[ut, self, onboarding, shippingRows, productCount],
+		[ut, self, onboarding, productCount],
 	);
 	const requiredTasks = tasks.filter((task) => task.group === "required");
 	const completedRequired = requiredTasks.filter(
@@ -241,9 +237,11 @@ export default function OnboardingProgressCard({
 							<h2 className="seller-onboarding-progress__title">
 								{activeTask.panelTitle}
 							</h2>
-							<p className="seller-onboarding-progress__description">
-								{activeTask.panelDescription}
-							</p>
+							{activeTask.panelDescription ? (
+								<p className="seller-onboarding-progress__description">
+									{activeTask.panelDescription}
+								</p>
+							) : null}
 							{activeTask.next ? (
 								<Button
 									href={activeTask.next.href}

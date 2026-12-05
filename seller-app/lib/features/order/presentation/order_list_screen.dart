@@ -254,16 +254,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen>
     }
 
     final statusCode = order.statusCode ?? int.tryParse(order.subtitle) ?? -1;
-    if (!pendingOrderStatuses.contains(statusCode)) return false;
-
-    if (order.shippingMethod == ShippingMethod.taqbin.value) {
-      if (order.shipmentStatus == ShippingStatus.tcatCalled.value) {
-        return order.labelUrl.isNotEmpty;
-      }
-      return true;
-    }
-
-    return true;
+    return pendingOrderStatuses.contains(statusCode);
   }
 
   Future<void> _refresh() async {
@@ -476,20 +467,14 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen>
           itemBuilder: (_, i) {
             final order = orders[i];
             final orderId = order.orderSn.isNotEmpty ? order.orderSn : order.id;
-            final isPending = pendingOrderStatuses.contains(order.statusCode);
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: OrderCard(
                 key: ValueKey(orderId),
                 order: order,
-                isPending: isPending,
                 isLoading: _loadingOrderIds.contains(orderId),
                 onSetLoading: _setOrderLoading,
                 onReload: () => _loadOrders(initial: true, showLoading: false),
-                onReloadAndSwitchTab: (tab) {
-                  if (mounted) setState(() => _tabIndex = tab);
-                  _loadOrders(initial: true, showLoading: false);
-                },
               ),
             );
           },

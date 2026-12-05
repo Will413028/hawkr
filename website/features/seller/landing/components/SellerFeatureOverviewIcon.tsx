@@ -8,7 +8,6 @@ export const SELLER_FEATURE_ICONS: Readonly<
 	products: "bag",
 	inventory: "stock",
 	orders: "document",
-	fulfillment: "location",
 	customers: "users",
 	content: "discount",
 	messages: "message",

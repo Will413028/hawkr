@@ -24,7 +24,6 @@ void main() {
     (symbol: 'OrderRoutes.receipts', path: OrderRoutes.receipts),
     (symbol: 'OrderRoutes.receiptsDetail', path: OrderRoutes.receiptsDetail),
     (symbol: 'OrderRoutes.dispute', path: OrderRoutes.dispute),
-    (symbol: 'OrderRoutes.logistics', path: OrderRoutes.logistics),
     (symbol: 'OrderRoutes.view', path: OrderRoutes.view),
     (symbol: 'OrderRoutes.matchedDetail', path: OrderRoutes.matchedDetail),
     (symbol: 'ProductRoutes.picker', path: ProductRoutes.picker),
@@ -67,7 +66,6 @@ void main() {
     (symbol: 'SettingsRoutes.profile', path: SettingsRoutes.profile),
     (symbol: 'SettingsRoutes.chat', path: SettingsRoutes.chat),
     (symbol: 'SettingsRoutes.chatThread', path: SettingsRoutes.chatThread),
-    (symbol: 'SettingsRoutes.shipping', path: SettingsRoutes.shipping),
     (
       symbol: 'SettingsRoutes.notifications',
       path: SettingsRoutes.notifications,
@@ -83,10 +81,6 @@ void main() {
     (symbol: 'ToolRoutes.afterSales', path: ToolRoutes.afterSales),
     (symbol: 'ToolRoutes.afterSalesDetail', path: ToolRoutes.afterSalesDetail),
     (
-      symbol: 'ShipmentAnomalyRoutes.dashboard',
-      path: ShipmentAnomalyRoutes.dashboard,
-    ),
-    (
       symbol: 'ProcurementRoutes.sellerPublications',
       path: ProcurementRoutes.sellerPublications,
     ),
@@ -96,9 +90,9 @@ void main() {
     ),
   ];
 
-  test('all 62 seller routes remain unique and declared', () {
-    expect(routes, hasLength(62));
-    expect(routes.map((route) => route.path).toSet(), hasLength(62));
+  test('all 59 seller routes remain unique and declared', () {
+    expect(routes, hasLength(59));
+    expect(routes.map((route) => route.path).toSet(), hasLength(59));
     expect(routes.every((route) => route.path.startsWith('/')), isTrue);
   });
 

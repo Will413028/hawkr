@@ -14,9 +14,7 @@ import 'package:hawkr_seller/features/dashboard/presentation/dashboard_screen.da
 import 'package:hawkr_seller/features/order/data/order_status_notifier.dart';
 import 'package:hawkr_seller/features/seller/data/current_store.dart';
 import 'package:hawkr_seller/features/seller/data/seller_status_refresh.dart';
-import 'package:hawkr_seller/features/shipment_anomaly/data/shipment_anomaly_providers.dart';
 import 'package:hawkr_seller/shared/widgets/fruit_refresh_indicator.dart';
-import 'package:hawkr_seller/features/shipment_anomaly/data/shipment_anomaly_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,9 +101,6 @@ Future<void> _pump(
             (ref) async => chatUnreadFails ? throw StateError('chat down') : 0,
           ),
           dashboardNotificationUnreadProvider.overrideWith((ref) async => 0),
-          shipmentAnomalyStatsProvider.overrideWith(
-            (ref) async => const ShipmentAnomalyStats(),
-          ),
         ],
         child: ScreenUtilInit(
           designSize: const Size(390, 844),

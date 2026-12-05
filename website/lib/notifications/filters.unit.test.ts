@@ -25,7 +25,6 @@ describe("buildNotificationFilters", () => {
 		expect(out).toEqual([
 			{ value: 0, label: "全部" },
 			{ value: NotificationCategory.ORDER, label: "訂單" },
-			{ value: NotificationCategory.SHIPMENT_ANOMALY, label: "配送異常" },
 		]);
 	});
 

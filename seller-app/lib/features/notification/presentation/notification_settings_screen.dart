@@ -32,14 +32,6 @@ class NotificationSettingsScreen extends HookConsumerWidget {
       icon: AppIcons.shoppingBagOutlined,
       color: AppColors.warning,
     ),
-    NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT: _CategoryStyle(
-      icon: AppIcons.shoppingBagOutlined,
-      color: AppColors.warning,
-    ),
-    NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT_ANOMALY: _CategoryStyle(
-      icon: AppIcons.assignmentReturnOutlined,
-      color: AppColors.error,
-    ),
     NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES: _CategoryStyle(
       icon: AppIcons.assignmentReturnOutlined,
       color: AppColors.error,

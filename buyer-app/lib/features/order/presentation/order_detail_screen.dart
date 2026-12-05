@@ -45,7 +45,6 @@ import 'confirm_receipt_dialog.dart';
 import 'pay_order.dart';
 import 'order_list_controller.dart';
 import 'order_status_presentation.dart';
-import 'widgets/order_logistics_section.dart';
 import 'widgets/order_receipt_photos_section.dart';
 import '../../cart/data/cart_repository.dart';
 import '../../cart/data/cart_error_message.dart';
@@ -349,7 +348,6 @@ class _OrderDetailBody extends ConsumerWidget {
                   _ItemsCard(order: order),
                   const SizedBox(height: HkSpace.lg),
                   _OrderInfoCard(order: order),
-                  OrderLogisticsSection(order: order),
                   const SizedBox(height: HkSpace.lg),
                   _PaymentDetailsCard(order: order),
                   _RefundTaskSummaryCard(

@@ -49,7 +49,6 @@ final Map<String, SellerCapability?> routeCapabilities = {
   OrderRoutes.receipts: _orderFulfill,
   OrderRoutes.receiptsDetail: _orderFulfill,
   OrderRoutes.dispute: _orderFulfill,
-  OrderRoutes.logistics: _orderFulfill,
   OrderRoutes.view: _orderFulfill,
   OrderRoutes.matchedDetail: _orderFulfill,
 
@@ -81,7 +80,6 @@ final Map<String, SellerCapability?> routeCapabilities = {
   SettingsRoutes.profile: _accountClose,
   SettingsRoutes.chat: _chatRead,
   SettingsRoutes.chatThread: _chatRead,
-  SettingsRoutes.shipping: _productManage,
   SettingsRoutes.notifications: _notification,
   SettingsRoutes.notificationSettings: _notification,
   SettingsRoutes.help: null,
@@ -92,7 +90,6 @@ final Map<String, SellerCapability?> routeCapabilities = {
   ToolRoutes.afterSales: _orderFulfill,
   ToolRoutes.afterSalesDetail: _orderFulfill,
 
-  ShipmentAnomalyRoutes.dashboard: _orderFulfill,
   ProcurementRoutes.sellerPublications: _marketing,
   ProcurementRoutes.sellerQuote: _marketing,
 };

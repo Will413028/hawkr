@@ -35,9 +35,9 @@ afterEach(cleanup);
 
 describe("SellerCertGate", () => {
 	it("沒有申請：未送出，動作去商家認證頁，內容帶 subject", () => {
-		render(React.createElement(SellerCertGate, { subject: "設定物流與退貨" }));
+		render(React.createElement(SellerCertGate, { subject: "錢包與認證" }));
 		expect(screen.getByText("尚未通過商家認證")).toBeTruthy();
-		expect(screen.getByText(/設定物流與退貨/)).toBeTruthy();
+		expect(screen.getByText(/錢包與認證/)).toBeTruthy();
 		expect(screen.getByText("目前狀態：未送出")).toBeTruthy();
 		expect(
 			screen.getByText("前往商家認證").closest("a")?.getAttribute("href"),

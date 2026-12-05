@@ -11,23 +11,11 @@ class AnalyticsEvents {
     await _svc.setUserProperty(kAnalyticsLoginMethodProperty, method);
   }
 
-  Future<void> shipOrder(String orderNo, {required String shippingMethod}) =>
-      _svc.logEvent('ship_order', {
-        'order_no': orderNo,
-        'shipping_method': shippingMethod,
-      });
-
-  Future<void> requestLogistics(String orderNo) =>
-      _svc.logEvent('request_logistics', {'order_no': orderNo});
-
   Future<void> cancelOrder(String orderNo, {String? cancelReason}) =>
       _svc.logEvent('cancel_order', {
         'order_no': orderNo,
         'cancel_reason': cancelReason,
       });
-
-  Future<void> printCvsLabel(String orderNo) =>
-      _svc.logEvent('print_cvs_label', {'order_no': orderNo});
 
   Future<void> createProduct(String productId, {String? categoryId}) =>
       _svc.logEvent('create_product', {

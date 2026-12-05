@@ -39,11 +39,6 @@ void main() {
   testWidgets('order detail shows no delivery temperature row', (tester) async {
     await tester.pumpWidget(const _TestApp(order: _detailedOrder));
     await tester.pump();
-    await tester.dragUntilVisible(
-      find.text('配送方式'),
-      find.byType(ListView).first,
-      const Offset(0, -200),
-    );
     expect(find.text('配送溫層'), findsNothing);
   });
 
@@ -54,7 +49,6 @@ void main() {
     expect(find.text('陳小日'), findsOneWidget);
     expect(find.text('聯絡買家'), findsOneWidget);
     expect(find.text('訂單編號'), findsOneWidget);
-    expect(find.text('配送地址'), findsOneWidget);
 
     await tester.dragUntilVisible(
       find.text('蟹味棒'),

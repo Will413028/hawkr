@@ -15,12 +15,7 @@ import type { AppIconName } from "@/components/shared/AppIcon";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 import { CERT_PAGE_HREF } from "@/lib/seller/cert-gate";
 import { CONTACT_HREF } from "@/lib/seller/payment-account";
-import {
-	isApproved,
-	isProcessing,
-	type ShippingOnboarding,
-} from "@/lib/seller/shipping";
-import { type MyStore, shippingGateOf } from "@/lib/seller/store";
+import type { MyStore } from "@/lib/seller/store";
 import type { SellerOnboardingTaskId } from "./dashboardUiStore";
 
 export type OnboardingTaskGroup = "required" | "recommended";
@@ -34,7 +29,7 @@ export interface OnboardingTask {
 	title: string;
 	description: string;
 	panelTitle: string;
-	panelDescription: string;
+	panelDescription?: string;
 	/** Omitted when the task leaves nothing to do — the panel then shows
 	 * status only, with no action button. */
 	next?: OnboardingNext;
@@ -118,59 +113,21 @@ function requiredTaskOf(
 
 function buildRecommendedTasks({
 	my,
-	shippingRows,
 	productCount,
 }: {
 	my: MyStore | null;
-	shippingRows: ShippingOnboarding[];
 	productCount: number | null;
 }): OnboardingTask[] {
-	const shippingGate = shippingGateOf(my);
-	const shippingOpen = shippingGate === "open";
-	const shippingProcessing = shippingRows.some(isProcessing);
-	const shippingDone = shippingRows.some(isApproved);
 	const productsDone = (productCount ?? 0) > 0;
 	const hasDescription = (my?.store?.description ?? "").trim() !== "";
 
 	return [
-		{
-			id: "shipping",
-			group: "recommended",
-			title: "物流設定",
-			description: "設定配送與退貨資訊。",
-			panelTitle: "設定物流與退貨",
-			panelDescription:
-				"開通可用的配送方式，包含黑貓宅配、7-11 店到店、寄件地址與退貨資訊。",
-			next: {
-				kind: "link",
-				href: "/seller-center/me/shipping",
-				label: shippingDone
-					? "查看物流設定"
-					: shippingProcessing
-						? "查看審核進度"
-						: "設定物流",
-			},
-			icon: "truck",
-			completed: shippingDone,
-			locked: !shippingOpen,
-			statusLabel: !shippingOpen
-				? shippingGate === "certification"
-					? "需先通過認證"
-					: "未營業"
-				: shippingDone
-					? "已開通"
-					: shippingProcessing
-						? "審核中"
-						: "待設定",
-		},
 		{
 			id: "product",
 			group: "recommended",
 			title: "上架商品",
 			description: "建立第一個可購買商品。",
 			panelTitle: "上架第一個商品",
-			panelDescription:
-				"完成商品圖片、規格、售價、庫存與配送方式後，買家就能開始下單。",
 			next: {
 				kind: "link",
 				href: "/seller-center/products/new",
@@ -202,21 +159,16 @@ export function buildOnboardingTasks({
 	ut,
 	my,
 	onboarding,
-	shippingRows,
 	productCount,
 }: {
 	ut: UiText;
 	my: MyStore | null;
 	onboarding: GetMyOnboardingResponse | null;
-	shippingRows: ShippingOnboarding[];
 	productCount: number | null;
 }): OnboardingTask[] {
 	const required = (onboarding?.tasks ?? []).flatMap((task) => {
 		const built = requiredTaskOf(ut, task);
 		return built ? [built] : [];
 	});
-	return [
-		...required,
-		...buildRecommendedTasks({ my, shippingRows, productCount }),
-	];
+	return [...required, ...buildRecommendedTasks({ my, productCount })];
 }

@@ -1,4 +1,3 @@
-import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/features/order/data/order_model.dart';
 import 'package:hawkr_seller/features/order/data/order_tab_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +6,6 @@ OrderSummary _buildOrder({
   required String id,
   int? statusCode,
   String subtitle = '',
-  String shipmentStatus = '',
-  String shippingMethod = '',
 }) {
   return OrderSummary(
     id: id,
@@ -19,8 +16,6 @@ OrderSummary _buildOrder({
     dateTime: '',
     productName: 'demo',
     price: '99',
-    shipmentStatus: shipmentStatus,
-    shippingMethod: shippingMethod,
   );
 }
 
@@ -51,17 +46,6 @@ void main() {
     test('maps delivered status to 配送中 tab', () {
       final deliveredOrder = _buildOrder(id: 'delivered', statusCode: 40);
       expect(tabForOrder(deliveredOrder), 1);
-    });
-
-    test('uses tcat called shipment status as 配送中 override', () {
-      final order = _buildOrder(
-        id: 'tcat',
-        statusCode: 20,
-        shipmentStatus: ShippingStatus.tcatCalled.value,
-        shippingMethod: ShippingMethod.taqbin.value,
-      );
-
-      expect(tabForOrder(order), 1);
     });
 
     test('returns -1 for unpaid orders', () {

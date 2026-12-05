@@ -43,7 +43,6 @@ void main() {
     expect(routeCapabilities[MainRoutes.orders], orderFulfill);
     expect(routeCapabilities[ToolRoutes.afterSales], orderFulfill);
     expect(routeCapabilities[ProductRoutes.info], productManage);
-    expect(routeCapabilities[SettingsRoutes.shipping], productManage);
     expect(routeCapabilities[MainRoutes.dashboard], marketing);
     expect(routeCapabilities[CouponRoutes.add], marketing);
     expect(

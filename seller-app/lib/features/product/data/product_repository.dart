@@ -124,56 +124,6 @@ class ProductRepository with ApiRequestHelper {
     return apiGet('/api/v1/app/products/$productId/skus');
   }
 
-  /// 取得賣家可用的配送方式（含 onboarding 狀態）
-  /// GET /app/shipping_methods
-  /// 每筆含 shippingMethod / goodsType / available / enabled / onboardingStatus
-  /// 上架/編輯商品畫面用來過濾「賣家尚未開通」的配送方式
-  Future<List<Map<String, dynamic>>> getSellerShippingMethods() async {
-    final resp = await apiGet('/api/v1/app/shipping_methods');
-    if (resp['code'] == 0) {
-      final data = resp['data'];
-      if (data is List) {
-        return data.whereType<Map<String, dynamic>>().toList();
-      }
-    }
-    return const [];
-  }
-
-  /// 查詢配送報價
-  /// POST /app/shipping_quotes
-  /// 根據包裝尺寸與重量回傳可用配送方式與運費
-  Future<Map<String, dynamic>> getShippingQuotes({
-    required String length,
-    required String width,
-    required String height,
-    required String weight,
-    required String weightUnit,
-  }) {
-    return apiPost(
-      '/api/v1/app/shipping_quotes',
-      body: {
-        'length': length,
-        'width': width,
-        'height': height,
-        'weight': weight,
-        'weightUnit': weightUnit,
-      },
-    );
-  }
-
-  /// 取得超商門市地圖參數（PayUni Form POST）
-  /// POST /app/store_map_sessions
-  Future<Map<String, dynamic>?> getStoreMapSession() async {
-    final resp = await apiPost(
-      '/api/v1/app/store_map_sessions',
-      body: {'appType': 'seller'},
-    );
-    if (resp['code'] == 0 && resp['data'] is Map<String, dynamic>) {
-      return resp['data'] as Map<String, dynamic>;
-    }
-    return null;
-  }
-
   Future<Map<String, dynamic>> getProductDetail(dynamic productId) {
     return apiGet('/api/v1/app/products/$productId');
   }

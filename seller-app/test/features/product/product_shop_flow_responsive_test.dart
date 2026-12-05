@@ -93,9 +93,6 @@ class _FixtureRepository extends ProductRepository {
       ],
     },
   ];
-
-  @override
-  Future<List<Map<String, dynamic>>> getSellerShippingMethods() async => [];
 }
 
 Future<void> _pump(

@@ -120,7 +120,7 @@ const ORDER_FIXTURE = {
 		receiverPhone: "0912345678",
 		address: "臺北市中正區測試路1號",
 		method: "3001",
-		trackingNo: "TRACK-ROUTE-SMOKE",
+		storeName: "路由測試門市",
 	},
 };
 
@@ -488,6 +488,8 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await assertText(page, new RegExp(`#${ORDER_NO}`));
 			await assertHeading(page, "商品（1）");
 			await assertText(page, "路由測試青菜");
+			await assertText(page, "取貨門市");
+			await assertText(page, "路由測試門市");
 		},
 	},
 	{
@@ -518,40 +520,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await expect(
 				page.getByRole("radiogroup", { name: "評分" }),
 			).toBeVisible();
-		},
-	},
-	{
-		id: "buyer-order-tracking",
-		pattern: "/account/orders/[orderNo]/tracking",
-		role: "buyer",
-		url: `/account/orders/${ORDER_NO}/tracking`,
-		pathname: `/account/orders/${ORDER_NO}/tracking`,
-		mocks: [
-			{ path: `/app/orders/${ORDER_NO}`, data: ORDER_FIXTURE },
-			{
-				path: `/app/orders/${ORDER_NO}/logistics`,
-				data: {
-					orderNo: ORDER_NO,
-					shipTradeNo: "TRACK-ROUTE-SMOKE",
-					shippingMethod: "3001",
-					status: "IN_TRANSIT",
-					statusLabel: "配送中",
-					statusTime: "2026-01-02T03:04:05Z",
-					recipientName: "路由測試收件人",
-				},
-			},
-		],
-		requiredRequests: [
-			{ method: "GET", path: `/app/orders/${ORDER_NO}` },
-			{
-				method: "GET",
-				path: `/app/orders/${ORDER_NO}/logistics`,
-			},
-		],
-		async assertVisible(page) {
-			await assertHeading(page, "物流追蹤");
-			await assertText(page, /託運單號 TRACK-ROUTE-SMOKE/);
-			await assertText(page, "配送中");
 		},
 	},
 	{
@@ -801,10 +769,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				path: "/app/seller/after_sales",
 				data: { records: [], total: 0 },
 			},
-			{
-				path: "/app/shipments/anomalies",
-				data: { records: [], total: 0, page: 1, pageSize: 100 },
-			},
 		],
 		requiredRequests: [
 			{
@@ -813,7 +777,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				query: { view: "seller" },
 			},
 			{ method: "GET", path: "/app/seller/after_sales" },
-			{ method: "GET", path: "/app/shipments/anomalies" },
 		],
 		async assertVisible(page) {
 			await assertHeading(page, `訂單 #${ORDER_NO}`);

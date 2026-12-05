@@ -13,15 +13,14 @@ import {
  * 該票報「共 27 筆／已完成 27，但 chips 與清單皆 0」。頁面上這兩組數字來自
  * **兩支不同的後端端點**：
  *   - 四張統計卡 + 頁首「共 N 筆訂單」 → `GetMyDashboard`（`order_status_counts`）
- *   - 清單本身 + 「待處理」chip        → `/app/orders?view=seller`（前端再分桶）
- * 而「全部」chip 取的是 `displayTabCounts[activeTab]`，也就是 dashboard 的數字。
+ *   - 清單本身                    → `/app/orders?view=seller`（前端再分桶）
  *
  * 於是「已完成 27、清單 0」有兩種完全不同的解釋，讀碼分不出來：
  *   (a) 使用者停在預設的「待出貨」tab，該賣家確實 0 筆待出貨 —— 正確渲染；
  *   (b) 兩個來源真的不一致 —— bug。
  *
  * 這支測試把 (a) 釘死：同一份「pending 0 / in_transit 0 / completed 27」資料
- * 下，預設 tab 必須是「全部 0＋空清單」，切到已完成必須看得到 27 筆。任何一邊
+ * 下，預設 tab 必須是空清單，切到已完成必須看得到 27 筆。任何一邊
  * 壞掉都會轉紅，於是往後再收到同款回報時能直接分辨是哪一種。
  */
 
@@ -67,7 +66,6 @@ const COMPLETED_ORDERS = Array.from({ length: COMPLETED_COUNT }, (_, i) => {
 			receiverPhone: "0912345678",
 			address: "臺北市中正區測試路1號",
 			method: "3001",
-			trackingNo: `TRACK-${orderNo}`,
 		},
 	};
 });
@@ -136,14 +134,6 @@ function statCard(page: Page, label: string) {
 		.first();
 }
 
-/** quick-filter chip：「全部」/「待處理」。 */
-function quickFilterChip(page: Page, label: string) {
-	return page
-		.locator(".seller-orders__quick-filters button")
-		.filter({ hasText: label })
-		.first();
-}
-
 /** 桌面 table 與手機 card list 會同時存在 DOM，但 responsive CSS 一次只呈現一份。
  *  所有清單斷言都必須鎖在目前可見的 presentation，否則文字 locator 會同時命中
  *  隱藏的另一份 DOM，且 mobile project 也只會驗到隱藏的桌面 table。 */
@@ -190,14 +180,10 @@ test.describe("賣家訂單管理：統計數字與清單的對帳", { tag: ["@u
 		);
 		await expect(statCard(page, "待出貨")).toContainText("0");
 
-		await expect(quickFilterChip(page, "全部")).toContainText("0");
 		await expect(emptyOrdersState(page)).toBeVisible();
 		await captureEvidence(page, "377-item3-default-tab");
 
 		await statCard(page, "已結束").click();
-		await expect(quickFilterChip(page, "全部")).toContainText(
-			String(COMPLETED_COUNT),
-		);
 		await expect(orderRows(page)).toHaveCount(ORDER_PAGE_SIZE);
 		await expect(
 			visibleOrdersSurface(page).getByText("HK-DONE-01", { exact: true }),
@@ -213,70 +199,5 @@ test.describe("賣家訂單管理：統計數字與清單的對帳", { tag: ["@u
 				exact: true,
 			}),
 		).toBeVisible();
-	});
-
-	test("quick-filter 不會跨 tab 殘留，已結束 tab 不會被上一個 tab 的待處理鎖成空的", async ({
-		page,
-		baseURL,
-	}) => {
-		test.skip(!baseURL, "baseURL is required");
-		await prepareSellerOrdersPage(page, baseURL as string);
-
-		await page.goto("/seller-center/orders?tab=pending&filter=pending_action");
-		await expect(emptyOrdersState(page)).toBeVisible();
-		await page.evaluate(() => {
-			document.documentElement.dataset.sellerOrdersSawTarget = "false";
-			document.documentElement.dataset.sellerOrdersSawTransientEmpty = "false";
-			document.documentElement.dataset.sellerOrdersSawTabRebound = "false";
-
-			const observer = new MutationObserver(() => {
-				const selectedTab = document.querySelector<HTMLElement>(
-					'.seller-orders__status-tabs [role="tab"][aria-selected="true"]',
-				);
-				const targetSelected = selectedTab?.textContent?.includes("已結束");
-				const targetWasSeen =
-					document.documentElement.dataset.sellerOrdersSawTarget === "true";
-
-				if (targetSelected) {
-					document.documentElement.dataset.sellerOrdersSawTarget = "true";
-					if (document.querySelector(".seller-orders__mobile-empty")) {
-						document.documentElement.dataset.sellerOrdersSawTransientEmpty =
-							"true";
-					}
-				} else if (targetWasSeen) {
-					document.documentElement.dataset.sellerOrdersSawTabRebound = "true";
-				}
-			});
-			observer.observe(document.body, {
-				attributes: true,
-				childList: true,
-				characterData: true,
-				subtree: true,
-			});
-		});
-
-		await statCard(page, "已結束").click();
-		await expect(quickFilterChip(page, "全部")).toContainText(
-			String(COMPLETED_COUNT),
-		);
-		await expect(orderRows(page)).toHaveCount(ORDER_PAGE_SIZE);
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() =>
-						document.documentElement.dataset.sellerOrdersSawTarget ?? "false",
-				),
-			)
-			.toBe("true");
-		expect(
-			await page.evaluate(
-				() => document.documentElement.dataset.sellerOrdersSawTransientEmpty,
-			),
-		).toBe("false");
-		expect(
-			await page.evaluate(
-				() => document.documentElement.dataset.sellerOrdersSawTabRebound,
-			),
-		).toBe("false");
 	});
 });

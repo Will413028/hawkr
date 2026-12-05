@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * 賣家中心外框的即時同步訂閱者。
- *
- * 後端透過 PayUni / 物流 webhook、售後流程、系統排程改變 order / after-sale 狀態時，工作區的快取
- * （統計卡、訂單列、售後列、儀表板、物流異常）不需手動重整即失效重抓，drawer 不關、URL 不變。
- *
- * 這個 hook 不開串流（每個分頁只有 unread provider 的一條 `WatchNotifications`，D19），聽 provider 轉發的
- * `SELLER_WORKSPACE_SIGNAL_EVENT`：
- *
- *   - 賣家工作區訊號 → 250ms debounce 合併（避免連續多筆通知造成統計卡抖動 / API storm）→
- *     `invalidateQueries` 整個 seller orders / dashboard / after-sales / 物流異常 family。
- *     **不直接 patch local list**，由 TanStack 以 keepPreviousData 平滑刷新。
- *   - 重連後的第一個 frame（訊號可能在斷線期間遺漏）→ 立即做一次完整 invalidation。
- *   - 串流的連線狀態由回傳值暴露（`SellerWorkspaceRealtimeStatusContext` 給訂單頁的狀態列），不做 polling。
- */
-
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import {
@@ -60,12 +44,6 @@ export function useSellerWorkspaceRealtime(
 		});
 		queryClient.invalidateQueries({
 			queryKey: family(queryKeys.seller.afterSales(identity)),
-		});
-		queryClient.invalidateQueries({
-			queryKey: family(queryKeys.seller.shipmentAnomalies(identity)),
-		});
-		queryClient.invalidateQueries({
-			queryKey: queryKeys.seller.shipmentAnomalyStats(identity),
 		});
 	}, [queryClient, identity]);
 

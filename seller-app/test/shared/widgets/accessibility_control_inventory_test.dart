@@ -98,21 +98,15 @@ void main() {
     expect(closeControl, isNot(contains('GestureDetector(')));
   });
 
-  test('order and settings guideline fixes stay in production code', () {
+  test('order guideline fixes stay in production code', () {
     final orderCard = File(
       'lib/features/order/presentation/order_card.dart',
     ).readAsStringSync();
     final orderPill = File(
       'lib/features/order/presentation/order_card_widgets/pill_button.dart',
     ).readAsStringSync();
-    final input = File(
-      'lib/features/settings/presentation/shipping_settings/widgets/'
-      'common_widgets.dart',
-    ).readAsStringSync();
-
     expect(orderCard, contains('excludeFromSemantics: true'));
     expect(orderPill, contains('HkTapTarget('));
     expect(orderPill, contains('semanticLabel: label'));
-    expect(input, contains('minHeight: HkControl.minTap'));
   });
 }

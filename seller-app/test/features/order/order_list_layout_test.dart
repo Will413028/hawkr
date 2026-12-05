@@ -102,7 +102,7 @@ void main() {
         expect(find.text('售後處理 (0)'), findsNothing);
         expect(
           adapter.statuses,
-          containsAll(['10,20', '30,32,35,40,20', '50,60,70,80']),
+          containsAll(['10,20', '30,32,35,40', '50,60,70,80']),
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -130,12 +130,11 @@ class _OrdersAdapter implements HttpClientAdapter {
       statuses.add(status);
       records = switch (status) {
         '10,20' => [_order('QA-PENDING-1', 20), _order('QA-PENDING-2', 10)],
-        '30,32,35,40,20' => [_order('QA-TRANSIT', 30)],
+        '30,32,35,40' => [_order('QA-TRANSIT', 30)],
         '50,60,70,80' => [_order('QA-ENDED', 50)],
         _ => throw StateError('Unknown fixture status $status'),
       };
-    } else if (options.path == '/api/v1/app/seller/after_sales' ||
-        options.path == '/api/v1/app/shipments/anomalies') {
+    } else if (options.path == '/api/v1/app/seller/after_sales') {
       records = [];
     } else {
       throw StateError('Unknown fixture GET ${options.path}');

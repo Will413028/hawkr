@@ -1,4 +1,3 @@
-import '../../../core/codemeta/code_meta.dart';
 import 'order_model.dart';
 
 const pendingOrderStatuses = {10, 20};
@@ -25,16 +24,11 @@ const sellerOrderTabLabels = ['待出貨', '配送中', '已結束'];
 ///
 /// Tab 名稱見 [sellerOrderTabLabels]（tab 2 = 「已結束」）。
 ///
-/// Tab 1 (配送中) 特別包含 status=20 是為了配合 `tabForOrder` 的 tcat 覆寫：
-/// 呼叫黑貓取件後 shipmentStatus='210' 但後端主狀態還沒同步到 30 的短暫期間，
-/// 這些訂單 client-side 會被分到配送中，所以後端也要把它們撈回來。
-/// 一般 status=20 的訂單會被 client-side tabForOrder 過濾掉不會重複顯示。
-///
 /// 回傳 null 代表不篩選（全抓）。
 String? statusFilterForTab(int tabIndex) {
   final statuses = switch (tabIndex) {
     0 => pendingOrderStatuses,
-    1 => {...inTransitOrderStatuses, 20},
+    1 => inTransitOrderStatuses,
     2 => completedOrderStatuses,
     _ => null,
   };
@@ -52,11 +46,6 @@ int tabForOrder(OrderSummary order) {
 
   if (completedOrderStatuses.contains(code)) return 2;
   if (inTransitOrderStatuses.contains(code)) return 1;
-
-  if (order.shipmentStatus == ShippingStatus.tcatCalled.value &&
-      order.shippingMethod == ShippingMethod.taqbin.value) {
-    return 1;
-  }
 
   if (pendingOrderStatuses.contains(code)) return 0;
   return -1;

@@ -14,7 +14,6 @@ import type { DelegatedCapability } from "./state/session";
  *
  * ⚠️ 三條的理由不同，不要合併理解：
  * - `wallet`：財務＋認證，禁區機器名 `finance`／`certification`
- * - `me/shipping`：履約／出貨，禁區機器名 `fulfillment`／`shipment`
  * - `preview`：**不是禁區**，但它與商店設定是同一個模組（§6.1.14 #8），完整版
  *   把預覽收進設定頁 ⇒ 不該有獨立入口
  * - `invoices`：58 號電子發票。這一條**不是取捨**——`gateway/internal/router/
@@ -32,7 +31,6 @@ import type { DelegatedCapability } from "./state/session";
  */
 export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([
 	"/seller-center/wallet",
-	"/seller-center/me/shipping",
 	"/seller-center/preview",
 	"/seller-center/invoices",
 	"/seller-center/notifications",

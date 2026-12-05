@@ -343,7 +343,6 @@ Dark mode 使用規則：
 現有專案已有多套 modal：
 
 - `components/feed/PostDetailModal.tsx` + `.post-modal`
-- `components/seller/ShipmentDialogs.tsx` + `.shipment-dialog`
 - `app/contact/page.tsx` 的 `.dialog-overlay` / `.dialog-card`
 - legacy `.dialog` in `styles/components/decorations-overlays.css`
 
@@ -405,7 +404,6 @@ Dark mode 使用規則：
 
 中期：
 
-- `ShipmentDialogs` 改用共用 `<DialogShell>`。
 - `PostDetailModal` 因為是 media viewer，可以保留特殊 layout，但 overlay、close button、mobile fullscreen 規格一致。
 
 長期：

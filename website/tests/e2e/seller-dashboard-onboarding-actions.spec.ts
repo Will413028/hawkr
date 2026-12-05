@@ -113,14 +113,6 @@ async function prepareSellerPage(
 		onboarding: fixture.onboarding,
 	});
 
-	await page.route("**/api/v1/app/shipping_onboardings", (route) => {
-		void route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: [] }),
-		});
-	});
-
 	await page.route(socialMethod("SocialAppService", "ListMyPosts"), (route) => {
 		void fulfillConnect(route, { posts: [], nextPageToken: "" });
 	});
@@ -288,24 +280,6 @@ const APPROVED_TASK_ACTIONS: TaskActionCase[] = [
 		},
 	},
 	{
-		name: "shipping action",
-		taskTitle: "物流設定",
-		panelTitle: "設定物流與退貨",
-		cta: "設定物流",
-		location: "/seller-center/me/shipping",
-		verify: async (page) => {
-			await expect(
-				page.getByRole("heading", { name: "物流與退貨", exact: true }),
-			).toBeVisible();
-			await expect(
-				page.getByRole("heading", { name: "黑貓宅急便", exact: true }),
-			).toBeVisible();
-			await expect(
-				page.getByRole("heading", { name: "7-11 店到店", exact: true }),
-			).toBeVisible();
-		},
-	},
-	{
 		name: "new-product action",
 		taskTitle: "上架商品",
 		panelTitle: "上架第一個商品",
@@ -393,8 +367,8 @@ test.describe("seller dashboard onboarding task actions", {
 		await expect(
 			groups.nth(0).getByRole("button", { name: /^收款帳戶，/ }),
 		).toBeVisible();
-		await expect(groups.nth(1).locator("li")).toHaveCount(3);
-		for (const title of ["物流設定", "上架商品", "商店介紹"]) {
+		await expect(groups.nth(1).locator("li")).toHaveCount(2);
+		for (const title of ["上架商品", "商店介紹"]) {
 			await expect(
 				groups.nth(1).getByRole("button", { name: new RegExp(`^${title}，`) }),
 			).toBeVisible();
@@ -514,27 +488,11 @@ test.describe("seller dashboard onboarding task actions", {
 		await expect(
 			aside.locator(".seller-onboarding-progress__steps"),
 		).toHaveCount(1);
-		for (const title of ["物流設定", "上架商品", "商店介紹"]) {
+		for (const title of ["上架商品", "商店介紹"]) {
 			await expect(
 				aside.getByRole("button", { name: new RegExp(`^${title}，`) }),
 			).toBeVisible();
 		}
-	});
-
-	test("shipping stays locked until the onboarding is complete", async ({
-		page,
-		baseURL,
-	}) => {
-		test.skip(!baseURL, "Playwright baseURL is required");
-
-		await prepareSellerPage(page, baseURL as string, {
-			store: NOT_STARTED_STORE,
-			flow: "SUBMITTED",
-		});
-		const card = await openDashboardTasks(page);
-		const shipping = card.getByRole("button", { name: /^物流設定，/ });
-		await expect(shipping).toHaveClass(/is-locked/);
-		await expect(shipping).toHaveAccessibleName(/需先通過認證/);
 	});
 
 	test("a seller without certification can still open the new-product form", async ({

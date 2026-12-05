@@ -29,16 +29,6 @@ void main() {
     ev = AnalyticsEvents(AnalyticsService(fa, enabled: true));
   });
 
-  test('shipOrder sends order_no + shipping_method', () async {
-    await ev.shipOrder('ORD-1', shippingMethod: '3002');
-    verify(
-      () => fa.logEvent(
-        name: 'ship_order',
-        parameters: {'order_no': 'ORD-1', 'shipping_method': '3002'},
-      ),
-    ).called(1);
-  });
-
   test('cancelOrder with reason sends order_no + cancel_reason', () async {
     await ev.cancelOrder('ORD-1', cancelReason: '9201');
     verify(

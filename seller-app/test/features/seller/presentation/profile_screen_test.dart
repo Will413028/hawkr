@@ -4,7 +4,6 @@ import 'package:hawkr_api/gen/hawkr/payment/v1alpha1/payment.pbenum.dart';
 import 'package:hawkr_api/gen/hawkr/seller/v1alpha1/seller.pb.dart';
 import 'package:hawkr_api/testing.dart';
 import 'package:hawkr_api/transport.dart';
-import 'package:hawkr_seller/core/refresh/refresh_clock.dart';
 import 'package:hawkr_seller/core/session/session_provider.dart';
 import 'package:hawkr_seller/features/notification/data/notification_repository.dart';
 import 'package:hawkr_seller/features/seller/data/current_store.dart';
@@ -21,7 +20,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../support/connect_errors.dart';
 import '../../../support/kyc_fixtures.dart';
@@ -63,9 +61,6 @@ void main() {
     WidgetTester tester, {
     bool certified = false,
     GetMyStoreResponse? response,
-    GoRouter? router,
-    ValueGetter<int>? onInputsBuilt,
-    ValueGetter<DateTime>? clock,
     GetMyOnboardingResponse? summary,
   }) async {
     updates = [];
@@ -73,7 +68,6 @@ void main() {
     server = FakeMyStoreServer(response: response);
     final container = ProviderContainer(
       overrides: [
-        if (clock != null) refreshClockProvider.overrideWithValue(clock),
         sessionProvider.overrideWith(_LoggedIn.new),
         myStoreRepositoryProvider.overrideWithValue(server.repository),
         accountKycProvider('acc-1').overrideWith(
@@ -118,10 +112,9 @@ void main() {
                       ),
                     ])),
         ),
-        onboardingInputsProvider.overrideWith((ref) async {
-          onInputsBuilt?.call();
-          return const OnboardingInputs();
-        }),
+        onboardingInputsProvider.overrideWith(
+          (ref) async => const OnboardingInputs(),
+        ),
         notificationRepositoryProvider.overrideWithValue(_Notifications()),
         storeClosingProvider.overrideWith(
           (ref) => StoreClosing(
@@ -183,9 +176,7 @@ void main() {
         container: container,
         child: ScreenUtilInit(
           designSize: const Size(393, 852),
-          builder: (_, _) => router == null
-              ? const MaterialApp(home: ProfileScreen())
-              : MaterialApp.router(routerConfig: router),
+          builder: (_, _) => const MaterialApp(home: ProfileScreen()),
         ),
       ),
     );
@@ -203,9 +194,6 @@ void main() {
           SellerRequirement.SELLER_REQUIREMENT_LOGO,
           SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE,
         ]),
-        shippingSetup: shippingSetupMissing([
-          SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE,
-        ]),
       ),
     );
 
@@ -214,54 +202,6 @@ void main() {
     expect(find.text('未送出'), findsOneWidget);
     expect(find.text('店舖資料完整度'), findsNothing);
     expect(find.text('實名與收款認證'), findsNothing);
-    expect(find.text('通過商家認證後才可設定配送'), findsOneWidget);
-  });
-
-  testWidgets('物流設定入口：去了回來由進度卡的可見性重讀一次，離開時不重讀', (tester) async {
-    var inputsBuilds = 0;
-    var now = DateTime(2026, 10, 9, 12);
-    final router = GoRouter(
-      routes: [
-        GoRoute(path: '/', builder: (_, _) => const ProfileScreen()),
-        GoRoute(
-          path: '/settings/shipping',
-          builder: (_, _) => const Scaffold(body: Text('物流設定頁')),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await pump(
-      tester,
-      certified: true,
-      response: myStoreResponse(publicListing: publicListingMissing()),
-      router: router,
-      onInputsBuilt: () => inputsBuilds++,
-      clock: () => now,
-    );
-
-    await tester.tap(find.text('管理宅配、超商與寄退件地址'));
-    await tester.pumpAndSettle();
-    expect(find.text('物流設定頁'), findsOneWidget);
-    final inputsAtDeparture = inputsBuilds;
-    final storeAtDeparture = server.calls;
-
-    now = now.add(const Duration(seconds: 31));
-    router.pop();
-    await tester.pumpAndSettle();
-    expect(inputsBuilds, inputsAtDeparture + 1, reason: '回來重讀進度輸入一次');
-    expect(server.calls, storeAtDeparture + 1, reason: '回來重讀店家一次');
-  });
-
-  testWidgets('SHIPPING_SETUP 啟用才開放營運設定的物流入口', (tester) async {
-    await pump(
-      tester,
-      certified: true,
-      response: myStoreResponse(publicListing: publicListingMissing()),
-    );
-
-    expect(find.text('管理宅配、超商與寄退件地址'), findsOneWidget);
-    expect(find.text('通過商家認證後才可設定配送'), findsNothing);
-    expect(find.text('任務完成'), findsOneWidget);
   });
 
   testWidgets('店名、商店介紹與得獎紀錄都可編輯，沒有鎖定說明', (tester) async {

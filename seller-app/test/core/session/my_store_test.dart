@@ -205,55 +205,6 @@ void main() {
       );
     });
 
-    test('shippingGate 只讀 SHIPPING_SETUP 的啟用與缺項，不看 PUBLIC_LISTING 或 KYC', () {
-      const kyc = SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE;
-      const suspended = SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED;
-      const pending = SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION;
-      expect(myStore().shippingGate, ShippingGate.open);
-      expect(
-        myStore(publicListing: publicListingMissing([kyc])).shippingGate,
-        ShippingGate.open,
-      );
-      expect(
-        myStore(shippingSetup: shippingSetupMissing([kyc])).shippingGate,
-        ShippingGate.certification,
-      );
-      expect(
-        myStore(
-          shippingSetup: shippingSetupMissing([suspended, kyc]),
-        ).shippingGate,
-        ShippingGate.suspended,
-      );
-      expect(
-        myStore(
-          shippingSetup: shippingSetupMissing([suspended, pending]),
-        ).shippingGate,
-        ShippingGate.pendingDeletion,
-      );
-      expect(const MyStore.absent().shippingGate, ShippingGate.unknown);
-      expect(
-        myStore(
-          shippingSetup: shippingSetupMissing([
-            SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE,
-            kyc,
-          ]),
-        ).shippingGate,
-        ShippingGate.unknown,
-      );
-      expect(
-        myStore(
-          shippingSetup: shippingSetupMissing([
-            SellerRequirement.SELLER_REQUIREMENT_LOGO,
-          ]),
-        ).shippingGate,
-        ShippingGate.unknown,
-      );
-      expect(
-        MyStore(GetMyStoreResponse(store: Store(id: 'store-1'))).shippingGate,
-        ShippingGate.unknown,
-      );
-    });
-
     test('missingFor：沒回報的能力是 null，回報了就照實給缺項', () {
       expect(
         const MyStore.absent().missingFor(
