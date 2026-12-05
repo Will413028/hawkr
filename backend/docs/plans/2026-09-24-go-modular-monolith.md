@@ -400,7 +400,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 - [ ] **B6 cart**
   - 運費預覽用 seller 模組的報價純函式（in-process 呼叫，`cart → seller` 是 `modules.go` 既有的邊；B3 交付，Will 2026-11-24）：輸入賣家的運費設定與商品小計，回傳運費；cart 不存運費或配送方式，結帳時由 B8 ordering 呼叫同一個函式並把結果快照進訂單。
   - 延後項（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29）：購物車與結帳契約裡的配送溫層（`cart.proto` 的 `delivery_temp`、`溫層`，order 的 `deliveryTemp`）。買家端 client 現在原樣回傳伺服器配送選項的 `deliveryTemp`（ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂的 D8：Java 以它查運費、材積上限、免運與運費負擔，寫死常溫會讓冷藏、冷凍商品算錯）：website `lib/checkout/draft.ts`、`lib/checkout/repo.ts`、`features/cart/cartUiStore.ts`、`features/checkout/screens/CheckoutClient.tsx`，buyer-app `features/cart/data/cart_repository.dart`、`checkout_payment_sheet.dart`。觸發：B6 cart 改寫（與 B8 ordering 的結帳）不帶溫層欄位時，三處 client 的欄位與測試一起刪。
-- [x] **B7 coupon**：計畫與進度見 `2026-11-23-b7-coupon.md`。
+- [x] **B7 coupon**（完成，2026-12-05，B7-0 到 B7-6，PR #551 與 dev `d91172b2e`）：決定見 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`（D1–D18）；沿用盤點 `backend/internal/modules/coupon/CARRYOVER.md`。計畫已刪除，取回：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon.md`（附件：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon/<附件>`）。
 - [ ] **B8 ordering**
   - 出貨記錄、含出貨的訂單狀態機歸 ordering，不建 `fulfillment` 模組（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂 D1，B3 `premise-review.md` P1；Will 2026-11-24）。細節（表結構、狀態名、事件）在 B8 計畫決定，本條只列範圍：
     - 出貨記錄 0..N 筆（承運商、追蹤號碼、出貨時間），作品集先開放整單一筆；訂單的出貨狀態由出貨記錄推導。
@@ -417,7 +417,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - 訂單的付款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；`order.proto` 的 `shipping_status` 不再是 PayUni 狀態碼字串。
   - 訂單號重新設計，不照搬 `OrderNoGenerator`：`"O" + TSID % 10^9` 加上 `UNIQUE(order_no)`，約 3.7 萬筆訂單就有一半機率撞號（生日界）。訂單號是給人看的編號，另開 `UNIQUE` 欄，不由 ID 截斷或取模（PostgreSQL 設計規範 §二）。
   - agent 的「接受報價 → 建單」改在同一個 transaction 內完成，並標記 RFQ ADR 為 superseded。
-  - B7 延後項（B7-6 收尾搬回，見 `2026-11-23-b7-coupon.md`「範圍」與 D1、D3、D17）：刪除 `internal/legacy/couponserver` 的 order 部分（Validate／Reserve／Consume／Release，呼叫方都在 Java order-service），結帳在同一個 transaction 內呼叫 coupon 的 `Lock`／`Redeem`／`Release` 並改傳 voucher id；Java 的 `coupon_consumption_tasks` 隨 order-service 刪除；MEMBER 投影改成同 transaction 事件並 backfill，刪除 `internal/legacy/couponconsumer`；投影同時接收退款事件，全額退款的訂單不算數，買家在該店沒有其他有效完成訂單就移出會員（D17）。
+  - B7 延後項（B7-6 收尾搬回，見 B7 ADR 的 D1、D3、D17）：刪除 `internal/legacy/couponserver` 的 order 部分（Validate／Reserve／Consume／Release，呼叫方都在 Java order-service），結帳在同一個 transaction 內呼叫 coupon 的 `Lock`／`Redeem`／`Release` 並改傳 voucher id；Java 的 `coupon_consumption_tasks` 隨 order-service 刪除；MEMBER 投影改成同 transaction 事件並 backfill，刪除 `internal/legacy/couponconsumer`；投影同時接收退款事件，全額退款的訂單不算數，買家在該店沒有其他有效完成訂單就移出會員（D17）。
 - [ ] **B9 aftersales**
   - 作品集範圍（Will 2026-11-23）：只做主線——買家取消（未出貨）→ 退款；買家申請退貨 → 賣家同意或拒絕 → 買家自寄並回填追蹤號碼 → 賣家確認收貨 → 退款；逾期由伺服器狀態機推進（賣家不回應、買家逾期未寄）。不做：平台介入裁決（`AfterSaleResolutionService`）與只為它存在的流程；部分退款只保留「指定金額，不超過可退上限」一種，不照搬各種變形。
   - 不改寫、直接刪（Will 2026-11-23）：平台建退貨物流單的 `ShipmentLabelConsumer`、`AfterSaleLabelRetryService`、`ShipmentCreationFailedConsumer`、`ReturnShipmentStatusConsumer`、`StorePickupTimeoutScheduler`，與 PayUni 特有的 `UnknownRefundFallbackConsumer`，以及只發營運告警的 `ReturnStuckAlertScheduler`（作品集沒有人值班接告警）；退貨改成買家自寄、回填追蹤號碼。退貨物流是買家自寄：買家填承運商與追蹤號碼，賣家確認收貨，不經物流商（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂；B3 不做，B9 開工時做）。
