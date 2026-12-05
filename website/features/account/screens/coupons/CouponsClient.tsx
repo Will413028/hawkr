@@ -1,5 +1,7 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
+import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import Avatar from "@/components/shared/Avatar";
@@ -16,6 +18,7 @@ import {
 } from "@/lib/coupons/repo";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
@@ -59,6 +62,9 @@ function couponVisual(c: CouponItem): CouponKindVisual {
 export default function CouponsClient() {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
+	const ut = useUiText();
+	const closedStoreName = ut(commonStoreCardClosedStore());
 	const [tab, setTab] = React.useState("unused");
 
 	const query = useQuery({
@@ -73,7 +79,7 @@ export default function CouponsClient() {
 		list.flatMap((c) => (c.applicableStoreId ? [c.applicableStoreId] : [])),
 	);
 	const loading = accountQueryPending(status, query.isLoading);
-	const error = query.error instanceof Error ? query.error.message : null;
+	const error = query.error ? errorText(query.error, defaults) : null;
 
 	return (
 		<div className="coupons-page">
@@ -127,10 +133,12 @@ export default function CouponsClient() {
 								? `滿 NT$${Number(c.min_spend).toLocaleString()} 可用`
 								: "";
 
-							const sellerName = c.sellerName ?? c.seller_name;
-							const storeView = c.applicableStoreId
-								? storeViews.get(c.applicableStoreId)
-								: undefined;
+							const storeName = c.sellerName;
+							const sellerName = storeName ?? closedStoreName;
+							const storeView =
+								c.hasStore && c.applicableStoreId
+									? storeViews.get(c.applicableStoreId)
+									: undefined;
 							const sellerHref = storeView?.href || null;
 
 							const badgeColor = isUsed
@@ -163,7 +171,7 @@ export default function CouponsClient() {
 									</div>
 
 									<div className="[grid-area:info] flex flex-col gap-0.5 min-w-0">
-										{sellerName ? (
+										{c.hasStore ? (
 											sellerHref ? (
 												<Link
 													href={sellerHref}

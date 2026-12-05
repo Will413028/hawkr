@@ -2,7 +2,7 @@
 //
 // 寫入端以 Trim 正規化；DB 以 Check(欄位) 展開的 CHECK 當後備，兩者是同一個集合。一參數的 btrim 只去 U+0020，tab、NBSP、U+3000
 // 都會通過，所以模組的 schema 與 query 不用 btrim/ltrim/rtrim/trim。規則 2 不允許跨 schema 的 domain 或函式，每個模組的 schema.sql
-// 各自寫一份 Check 的展開結果；cmd/hawkr 的 TestTrimmedTextChecksUseTheCanonicalPattern 對 migration 套用後的每個 CHECK 與索引
+// 各自寫一份 Check 的展開結果；internal/app 的 TestTrimmedTextChecksUseTheCanonicalPattern 對 migration 套用後的每個 CHECK 與索引
 // 檢查只用這個寫法，並以 SQL 直接寫入每個欄位的空白值確認被拒絕；internal/arch 的 TestModuleSQLDoesNotTrim 擋 schema 與 query 的
 // trim 函式。
 package trimtext

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:hawkr_buyer/core/codemeta/code_meta.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:dio/dio.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/exceptions/app_exception.dart';
@@ -10,12 +12,16 @@ import '../../../shared/utils/hk_log.dart';
 import 'cart_data.dart';
 import 'cart_error_message.dart';
 import 'cart_model.dart';
+import '../../wallet/data/coupon_repository.dart';
 
 part 'cart_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 CartRepository cartRepository(Ref ref) {
-  final repository = CartRepository(ref.watch(dioProvider));
+  final repository = CartRepository(
+    ref.watch(dioProvider),
+    coupons: ref.watch(couponRepositoryProvider),
+  );
   ref.onDispose(repository.dispose);
   return repository;
 }
@@ -26,9 +32,10 @@ CartRepository cartRepository(Ref ref) {
 /// Screens and badge providers therefore never need their own JSON mapping or
 /// independent cart copies.
 class CartRepository {
-  CartRepository(this._dio);
+  CartRepository(this._dio, {CouponRepository? coupons}) : _coupons = coupons;
 
   final Dio _dio;
+  final CouponRepository? _coupons;
   final StreamController<CartData> _snapshots =
       StreamController<CartData>.broadcast(sync: true);
 
@@ -293,46 +300,19 @@ class CartRepository {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getAvailableCoupons({
+  Future<List<Voucher>> getAvailableCoupons({
     required String storeId,
     required int orderAmount,
   }) async {
     if (storeId.isEmpty) return const [];
-    try {
-      final params = <String, dynamic>{
-        'page': '1',
-        'page_size': '20',
-        'order_amount': orderAmount.toString(),
-        'store_id': storeId,
-      };
-      final response = await _dio.get<dynamic>(
-        '/app/coupons/available',
-        queryParameters: params,
-      );
-      final body = response.data;
-      if (body is! Map) throw const ServerException('讀取優惠券失敗');
-      _requireSuccess(body, '讀取優惠券失敗');
-      final data = body['data'];
-      final records = data is Map
-          ? data['records'] ?? data['rows'] ?? data['list']
-          : data;
-      if (records is! List) return const [];
-
-      return List<Map<String, dynamic>>.unmodifiable(
-        records.map((record) {
-          final map = _asStringMap(record) ?? const <String, dynamic>{};
-          final template = _asStringMap(map['template']);
-          if (template == null) return Map<String, dynamic>.of(map);
-          return <String, dynamic>{
-            ...template,
-            if (map['estimatedDiscount'] != null)
-              'estimatedDiscount': map['estimatedDiscount'].toString(),
-          };
-        }),
-      );
-    } on DioException catch (error) {
-      throw _transportException(error);
+    final coupons = _coupons;
+    if (coupons == null) {
+      throw StateError('Coupon repository is not configured.');
     }
+    return coupons.listMyVouchers(
+      statuses: const [VoucherStatus.VOUCHER_STATUS_AVAILABLE],
+      checkout: Checkout(storeId: storeId, orderAmount: Int64(orderAmount)),
+    );
   }
 
   static Map<String, dynamic>? _asStringMap(Object? value) {

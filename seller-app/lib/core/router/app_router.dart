@@ -327,7 +327,7 @@ final _routeCouponProvider = FutureProvider.autoDispose.family<Coupon, String>((
   final detail = await ref
       .read(couponRepositoryProvider)
       .getCouponDetail(templateId);
-  return detail.template;
+  return detail.campaign;
 });
 
 class _CustomerDetailRoute extends ConsumerWidget {

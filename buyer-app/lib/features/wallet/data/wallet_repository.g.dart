@@ -53,4 +53,4 @@ final class WalletRepositoryProvider
   }
 }
 
-String _$walletRepositoryHash() => r'e83d06e2d3c2ea540f3fe8eb58f7f989cedb8e0f';
+String _$walletRepositoryHash() => r'1fae23607d747f1b068356d9427204975418efc7';

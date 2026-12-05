@@ -4,6 +4,7 @@ import 'package:hawkr_buyer/core/theme/hk_tokens.dart';
 import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_button_label.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_icon.dart';
+import 'package:hawkr_buyer/shared/widgets/hk_brand_loader.dart';
 import 'package:flutter/material.dart';
 
 /// 購物車底部的付款詳情摘要卡片。
@@ -18,6 +19,7 @@ class PaymentDetailsSection extends StatelessWidget {
     super.key,
     required this.productTotal,
     required this.couponDiscount,
+    this.couponDiscountLoading = false,
     required this.grandTotal,
     required this.canSelectCoupon,
     this.onSelectCoupon,
@@ -25,6 +27,7 @@ class PaymentDetailsSection extends StatelessWidget {
 
   final double productTotal;
   final double couponDiscount;
+  final bool couponDiscountLoading;
   final double grandTotal;
   final bool canSelectCoupon;
   final VoidCallback? onSelectCoupon;
@@ -202,7 +205,7 @@ class PaymentDetailsSection extends StatelessWidget {
             HkSpace.md +
             _singleLineWidth(context, '折扣券', labelStyle) +
             HkSpace.sm +
-            (couponDiscount > 0
+            (couponDiscountLoading || couponDiscount > 0
                 ? _singleLineWidth(context, discount, discountStyle) +
                       HkSpace.sm
                 : 0) +
@@ -218,7 +221,14 @@ class PaymentDetailsSection extends StatelessWidget {
           spacing: HkSpace.sm,
           runSpacing: HkSpace.xs,
           children: [
-            if (couponDiscount > 0)
+            if (couponDiscountLoading)
+              const SizedBox(
+                key: ValueKey('coupon-discount-loading'),
+                width: HkControl.icon,
+                height: HkControl.icon,
+                child: HkBrandLoader(size: HkControl.icon),
+              )
+            else if (couponDiscount > 0)
               Text(
                 discount,
                 maxLines: 1,

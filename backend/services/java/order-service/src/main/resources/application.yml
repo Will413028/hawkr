@@ -85,7 +85,7 @@ hawkr:
           plaintext: true
         coupon:
           host: ${COUPON_SERVICE_HOST:127.0.0.1}
-          port: ${COUPON_SERVICE_GRPC_PORT:9951}
+          port: ${COUPON_SERVICE_GRPC_PORT:9941}
           plaintext: true
         seller:
           host: ${LEGACY_SELLER_GRPC_HOST:127.0.0.1}

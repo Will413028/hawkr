@@ -6,7 +6,7 @@
 //
 // 訊息的 review_id 一律是 0：新評價的 ID 是 UUIDv7，舊 wire 是 int64（設計書 step-1-design.md §9 第 2 項）。
 //
-// cmd/hawkr 在 serve 與 worker 訂閱事件、worker 登記 job（單體是 review.created 唯一的 producer）。
+// internal/app 在 serve 與 worker 訂閱事件、worker 登記 job（單體是 review.created 唯一的 producer）。
 // 隨 notification、ordering 搬進單體而刪除。
 package reviewrelay
 

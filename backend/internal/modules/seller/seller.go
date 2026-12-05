@@ -40,7 +40,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -198,6 +198,8 @@ type CardStatus = model.CardStatus
 
 // StoreCard 是曾經公開過的店家的卡片資料：店名、logo、封面與營運狀態。
 type StoreCard = model.StoreCard
+
+type StoreFacts = model.StoreFacts
 
 const (
 	// CardOpen 營業中：此刻可以公開曝光。
@@ -495,6 +497,10 @@ func (m *Module) ListPublicStores(ctx context.Context, in ListPublicStoresInput)
 // （店名、logo、封面、營運狀態），依輸入順序；不存在與從沒公開過的略過。停權與關閉的店照樣回傳，個資清除之後店名是 nil。任何讀取失敗都回錯誤。
 func (m *Module) StoreCards(ctx context.Context, storeIDs []int64) ([]StoreCard, error) {
 	return m.profile.StoreCards(ctx, storeIDs)
+}
+
+func (m *Module) StoreFacts(ctx context.Context, storeID int64) (StoreFacts, error) {
+	return m.profile.StoreFacts(ctx, storeID)
 }
 
 // StoreExposure 是店家（含已關閉的 stint）與它此刻是否可以公開曝光。

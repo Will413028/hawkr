@@ -52,11 +52,12 @@ func (s *Service) requireBuyer(ctx context.Context, buyerID int64) error {
 
 // Deps 是券寫入路徑的依賴。
 type Deps struct {
-	DB      *db.DB
-	Qualify *qualify.Service
-	Buyers  Buyers
-	NewID   func() uuid.UUID
-	Now     func() time.Time
+	DB         *db.DB
+	Qualify    *qualify.Service
+	StoreFacts qualify.StoreFacts
+	Buyers     Buyers
+	NewID      func() uuid.UUID
+	Now        func() time.Time
 }
 
 // Service 是券寫入路徑的 use case。
@@ -66,6 +67,17 @@ type Service struct{ d Deps }
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+func (s *Service) campaignForStoreFactGate(ctx context.Context, campaignID uuid.UUID) (model.Campaign, error) {
+	crow, err := s.q(ctx).GetCampaign(ctx, campaignID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Campaign{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
+	}
+	if err != nil {
+		return model.Campaign{}, err
+	}
+	return rows.Campaign(crow), nil
+}
 
 func uid(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
@@ -98,8 +110,18 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	if buyerID <= 0 {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
-	var res ClaimResult
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	cardCampaign, err := s.campaignForStoreFactGate(ctx, campaignID)
+	if err != nil {
+		return ClaimResult{}, err
+	}
+	qualifier := s.d.Qualify.PerRequest()
+	if cardCampaign.StoreID != nil {
+		if err := qualify.RequireCampaignStore(ctx, qualifier, *cardCampaign.StoreID, false); err != nil {
+			return ClaimResult{}, err
+		}
+	}
+	res := ClaimResult{}
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, campaignID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -114,7 +136,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 			if model.VoucherStatus(held.Status) == model.VoucherVoided {
 				return model.Precondition(ctx, model.ReasonVoucherUnavailable)
 			}
-			res = ClaimResult{Voucher: rows.Voucher(held)}
+			res.Voucher = rows.Voucher(held)
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -124,7 +146,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		if err := s.requireBuyer(ctx, buyerID); err != nil {
 			return err
 		}
-		if err := s.d.Qualify.Check(ctx, c, buyerID, now); err != nil {
+		if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
 			return err
 		}
 		v, err := s.create(ctx, q, c.ID, buyerID, model.OriginClaim, nil, nil, now)
@@ -134,7 +156,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		if err := s.logOp(ctx, q, store.InsertLogParams{CampaignID: c.ID, VoucherID: uid(v.ID), BuyerID: &buyerID, Action: "CLAIM"}); err != nil {
 			return err
 		}
-		res = ClaimResult{Voucher: v, Created: true}
+		res.Voucher, res.Created = v, true
 		return nil
 	})
 	return res, err
@@ -194,7 +216,17 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	if len(buyers) == 0 || len(buyers) > model.MaxIssueBatch {
 		return IssueResult{}, model.Invalid(ctx, "BuyerIDs", model.InvalidBuyerCountInvalid)
 	}
-	var res IssueResult
+	cardCampaign, err := s.campaignForStoreFactGate(ctx, in.CampaignID)
+	if err != nil {
+		return IssueResult{}, err
+	}
+	if cardCampaign.IssuerStoreID != nil || cardCampaign.TargetType == model.TargetCompensation {
+		return IssueResult{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
+	}
+	if cardCampaign.TargetType != model.TargetDesignated {
+		return IssueResult{}, model.Precondition(ctx, model.ReasonNotDesignated)
+	}
+	res := IssueResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, in.CampaignID)
@@ -205,12 +237,6 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 			return err
 		}
 		c := rows.Campaign(crow)
-		if c.IssuerStoreID != nil || c.TargetType == model.TargetCompensation {
-			return model.NotFound(ctx, model.ReasonCampaignNotFound)
-		}
-		if c.TargetType != model.TargetDesignated {
-			return model.Precondition(ctx, model.ReasonNotDesignated)
-		}
 		now := s.d.Now()
 		if c.Status != model.StatusActive {
 			return model.Precondition(ctx, model.ReasonCampaignNotActive)
@@ -239,7 +265,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 				fresh = append(fresh, b)
 			}
 		}
-		res = IssueResult{Issued: len(fresh), AlreadyHeld: len(held)}
+		res.Issued, res.AlreadyHeld = len(fresh), len(held)
 		if _, err := q.InsertTargetAccounts(ctx, store.InsertTargetAccountsParams{CampaignID: c.ID, BuyerIds: buyers, Now: now}); err != nil {
 			return err
 		}
@@ -323,6 +349,9 @@ func (s *Service) IssueCompensation(ctx context.Context, in CompensationInput) (
 	}
 	if !in.EndAt.After(now) {
 		return CompensationResult{}, model.Invalid(ctx, "EndAt", model.InvalidEndInPast)
+	}
+	if err := qualify.RequireCampaignStore(ctx, s.d.StoreFacts, in.StoreID, false); err != nil {
+		return CompensationResult{}, err
 	}
 
 	var res CompensationResult

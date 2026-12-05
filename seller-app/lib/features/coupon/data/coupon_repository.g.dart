@@ -53,4 +53,4 @@ final class CouponRepositoryProvider
   }
 }
 
-String _$couponRepositoryHash() => r'962c3b65c58d7bb979168d9ca19b33635ea4ee24';
+String _$couponRepositoryHash() => r'945eda0de1826544f77dd17965817bae6fe63936';

@@ -81,6 +81,34 @@
     },
     "unknown": "未知"
   },
+  "coupon": {
+    "CampaignStatus": {
+      "CAMPAIGN_STATUS_ACTIVE": "Active",
+      "CAMPAIGN_STATUS_DRAFT": "Draft",
+      "CAMPAIGN_STATUS_ENDED": "Ended"
+    },
+    "DiscountType": {
+      "DISCOUNT_TYPE_CASH": "Fixed amount",
+      "DISCOUNT_TYPE_PERCENT": "Percentage"
+    },
+    "TargetType": {
+      "TARGET_TYPE_ALL": "All buyers",
+      "TARGET_TYPE_COMPENSATION": "Compensation",
+      "TARGET_TYPE_DESIGNATED": "Designated list",
+      "TARGET_TYPE_MEMBER": "Members"
+    },
+    "VoucherOrigin": {
+      "VOUCHER_ORIGIN_CLAIM": "Claimed",
+      "VOUCHER_ORIGIN_COMPENSATION": "Compensation",
+      "VOUCHER_ORIGIN_GRANT": "Granted"
+    },
+    "VoucherStatus": {
+      "VOUCHER_STATUS_AVAILABLE": "Available",
+      "VOUCHER_STATUS_LOCKED": "Locked",
+      "VOUCHER_STATUS_REDEEMED": "Used",
+      "VOUCHER_STATUS_VOIDED": "Voided"
+    }
+  },
   "crm": {
     "CustomerSort": {
       "CUSTOMER_SORT_FIRST_ORDER_TIME": "First order date",

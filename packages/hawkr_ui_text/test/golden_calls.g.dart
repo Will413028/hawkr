@@ -8,6 +8,7 @@ import 'package:hawkr_api/gen/hawkr/assistant/v1alpha1/assistant.pbenum.dart' as
 import 'package:hawkr_api/gen/hawkr/buyer/v1alpha1/buyer.pbenum.dart' as hawkr_buyer_v1alpha1_buyer;
 import 'package:hawkr_api/gen/hawkr/common/v1alpha1/policy_category.pbenum.dart' as hawkr_common_v1alpha1_policy_category;
 import 'package:hawkr_api/gen/hawkr/common/v1alpha1/store_card.pbenum.dart' as hawkr_common_v1alpha1_store_card;
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart' as hawkr_coupon_v1alpha1_coupon;
 import 'package:hawkr_api/gen/hawkr/crm/v1alpha1/crm.pbenum.dart' as hawkr_crm_v1alpha1_crm;
 import 'package:hawkr_api/gen/hawkr/media/v1alpha1/media.pbenum.dart' as hawkr_media_v1alpha1_media;
 import 'package:hawkr_api/gen/hawkr/moderation/v1alpha1/moderation.pbenum.dart' as hawkr_moderation_v1alpha1_moderation;
@@ -50,6 +51,27 @@ const _enumNumber = <String, int>{
 	'hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_OPEN': 1,
 	'hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_PAUSED': 2,
 	'hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_UNSPECIFIED': 0,
+	'hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_ACTIVE': 2,
+	'hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_DRAFT': 1,
+	'hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_ENDED': 3,
+	'hawkr.coupon.v1alpha1.CampaignStatus.CAMPAIGN_STATUS_UNSPECIFIED': 0,
+	'hawkr.coupon.v1alpha1.DiscountType.DISCOUNT_TYPE_CASH': 1,
+	'hawkr.coupon.v1alpha1.DiscountType.DISCOUNT_TYPE_PERCENT': 2,
+	'hawkr.coupon.v1alpha1.DiscountType.DISCOUNT_TYPE_UNSPECIFIED': 0,
+	'hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_ALL': 1,
+	'hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_COMPENSATION': 4,
+	'hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_DESIGNATED': 3,
+	'hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_MEMBER': 2,
+	'hawkr.coupon.v1alpha1.TargetType.TARGET_TYPE_UNSPECIFIED': 0,
+	'hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_CLAIM': 1,
+	'hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION': 3,
+	'hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_GRANT': 2,
+	'hawkr.coupon.v1alpha1.VoucherOrigin.VOUCHER_ORIGIN_UNSPECIFIED': 0,
+	'hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_AVAILABLE': 1,
+	'hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_LOCKED': 2,
+	'hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_REDEEMED': 3,
+	'hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_UNSPECIFIED': 0,
+	'hawkr.coupon.v1alpha1.VoucherStatus.VOUCHER_STATUS_VOIDED': 4,
 	'hawkr.crm.v1alpha1.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME': 1,
 	'hawkr.crm.v1alpha1.CustomerSort.CUSTOMER_SORT_ORDER_COUNT': 3,
 	'hawkr.crm.v1alpha1.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT': 2,
@@ -369,6 +391,16 @@ String? goldenText(String fn, String value, Map<String, Object?> params, UiLocal
       return commonErrorText(_codes[value]!, l);
     case 'common.unknown':
       return commonUnknown(l);
+    case 'coupon.CampaignStatus':
+      return hawkr_coupon_v1alpha1_coupon.CampaignStatus.valueOf(_n('hawkr.coupon.v1alpha1.CampaignStatus', value))!.uiText(l);
+    case 'coupon.DiscountType':
+      return hawkr_coupon_v1alpha1_coupon.DiscountType.valueOf(_n('hawkr.coupon.v1alpha1.DiscountType', value))!.uiText(l);
+    case 'coupon.TargetType':
+      return hawkr_coupon_v1alpha1_coupon.TargetType.valueOf(_n('hawkr.coupon.v1alpha1.TargetType', value))!.uiText(l);
+    case 'coupon.VoucherOrigin':
+      return hawkr_coupon_v1alpha1_coupon.VoucherOrigin.valueOf(_n('hawkr.coupon.v1alpha1.VoucherOrigin', value))!.uiText(l);
+    case 'coupon.VoucherStatus':
+      return hawkr_coupon_v1alpha1_coupon.VoucherStatus.valueOf(_n('hawkr.coupon.v1alpha1.VoucherStatus', value))!.uiText(l);
     case 'crm.CustomerSort':
       return hawkr_crm_v1alpha1_crm.CustomerSort.valueOf(_n('hawkr.crm.v1alpha1.CustomerSort', value))!.uiText(l);
     case 'crm.CustomerType':

@@ -245,9 +245,19 @@ func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	if got := f.card(t, lagging.StoreID); got.Status != CardOpen {
 		t.Fatalf("job 還沒追上的可曝光店 card=%+v, want OPEN", got)
 	}
+	facts, err := f.module.StoreFacts(context.Background(), lagging.StoreID)
+	must(t, err)
+	if !facts.FirstExposed || facts.Suspended {
+		t.Fatalf("stamp lag facts=%+v，應有公開卡且未停權", facts)
+	}
 	f.suspend(t, lagging.StoreID)
 	if got := f.cardIDs(t, lagging.StoreID); len(got) != 0 {
 		t.Fatalf("沒被記下的店被停權之後不該有卡片：%v", got)
+	}
+	facts, err = f.module.StoreFacts(context.Background(), lagging.StoreID)
+	must(t, err)
+	if facts.FirstExposed || !facts.Suspended {
+		t.Fatalf("stamp lag 結束後 facts=%+v，應沒有公開卡且已停權", facts)
 	}
 	f.suspend(t, stamped.StoreID)
 	if got := f.card(t, stamped.StoreID); got.Status != CardPaused {
@@ -710,6 +720,16 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	}
 	cards, err := f.module.StoreCards(ctx, ids)
 	must(t, err)
+	missingID := int64(9_999_999_999)
+	factsByID := make(map[int64]StoreFacts, len(ids)+1)
+	for _, id := range append(slices.Clone(ids), missingID) {
+		facts, err := f.module.StoreFacts(ctx, id)
+		must(t, err)
+		factsByID[id] = facts
+	}
+	if factsByID[missingID] != (StoreFacts{StoreID: missingID}) {
+		t.Fatalf("missing store facts=%+v", factsByID[missingID])
+	}
 	byID := make(map[int64]StoreCard, len(cards))
 	for _, c := range cards {
 		byID[c.StoreID] = c
@@ -717,8 +737,12 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	var withCard, withoutCard int
 	for _, e := range exposures {
 		card, hasCard := byID[e.Store.StoreID]
+		facts := factsByID[e.Store.StoreID]
 		if e.HasPublicCard != hasCard || e.Exposable != (hasCard && card.Status == CardOpen) {
 			t.Errorf("store %d：HasPublicCard=%v Exposable=%v，card=%+v（有卡片 %v）", e.Store.StoreID, e.HasPublicCard, e.Exposable, card, hasCard)
+		}
+		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.PendingDeletion != !e.Store.Conditions.NotPendingDeletion || facts.FirstExposed != hasCard {
+			t.Errorf("store %d：facts=%+v，exposure=%+v card=%v", e.Store.StoreID, facts, e, hasCard)
 		}
 		if hasCard {
 			withCard++
@@ -728,5 +752,39 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	}
 	if withCard == 0 || withoutCard == 0 {
 		t.Fatalf("測試要同時涵蓋有卡片（%d）與沒有卡片（%d）的店", withCard, withoutCard)
+	}
+	facts, err := f.module.StoreFacts(ctx, visible[0])
+	must(t, err)
+	if !facts.Exists || !facts.FirstExposed || facts.Suspended {
+		t.Fatalf("single store facts=%+v", facts)
+	}
+}
+
+func TestStoreFactsReportsPendingDeletion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	accountID, st := f.open(t)
+	f.beginDeletion(t, accountID, st.StoreID)
+	facts, err := f.module.StoreFacts(ctx, st.StoreID)
+	must(t, err)
+	if !facts.Exists || !facts.PendingDeletion || facts.Suspended {
+		t.Fatalf("pending-deletion store facts = %+v", facts)
+	}
+}
+
+func TestStoreFactsUsesPublicCardDuringExposureStampLag(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	_, st := f.exposable(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", st.StoreID)
+	must(t, err)
+	facts, err := f.module.StoreFacts(ctx, st.StoreID)
+	must(t, err)
+	cards, err := f.module.StoreCards(ctx, []int64{st.StoreID})
+	must(t, err)
+	if !facts.Exists || !facts.FirstExposed || len(cards) != 1 || cards[0].StoreID != st.StoreID {
+		t.Fatalf("unstamped exposable store facts=%+v cards=%+v", facts, cards)
 	}
 }

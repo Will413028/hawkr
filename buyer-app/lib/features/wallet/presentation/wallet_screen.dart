@@ -7,7 +7,9 @@ import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_buyer/shared/icons/app_icons.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_icon.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_button_label.dart';
+import 'package:hawkr_buyer/core/l10n/ui_locale.dart';
 import 'package:flutter/material.dart';
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -1109,6 +1111,11 @@ class _MyCouponTabState extends ConsumerState<_MyCouponTab> {
             discountLabel: coupon.discountLabel,
             visualStatus: _visualStatus(),
             sellerName: coupon.sellerName,
+            issuerLabel: walletCouponIssuerLabel(
+              isStoreScoped: coupon.isStoreScoped,
+              storeName: coupon.sellerName,
+              locale: ref.watch(uiLocaleProvider),
+            ),
             storeId: coupon.storeId,
             sellerAvatarUrl: coupon.sellerAvatarUrl,
             onShowRule: () => showCommonDialog(
@@ -1237,6 +1244,7 @@ class _CouponTile extends StatelessWidget {
     required this.visualStatus,
     this.discountLabel = '',
     this.sellerName = '',
+    required this.issuerLabel,
     this.storeId = '',
     this.sellerAvatarUrl = '',
     this.onShowRule,
@@ -1252,6 +1260,7 @@ class _CouponTile extends StatelessWidget {
 
   /// 發放者商家名稱（CouponInstanceResponse.sellerName）。空字串=全平台券。
   final String sellerName;
+  final String issuerLabel;
 
   /// 發放者商家 store_id（CouponInstanceResponse.applicableStoreId）
   /// 頭像補撈的依據（舊的公開商家端點已移除，現在沒有補撈）
@@ -1263,15 +1272,9 @@ class _CouponTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final issuer = sellerName.trim();
     final normalizedTitle = title.trim().isEmpty
         ? headerLabel.trim()
         : title.trim();
-    final issuerLabel = issuer.isEmpty
-        ? 'Hawkr 全站優惠'
-        : issuer == normalizedTitle
-        ? '商家專屬優惠'
-        : '由 $issuer 提供';
 
     return WalletCouponTicket(
       title: normalizedTitle,
@@ -1290,6 +1293,16 @@ class _CouponTile extends StatelessWidget {
       onPressed: onShowRule,
     );
   }
+}
+
+String walletCouponIssuerLabel({
+  required bool isStoreScoped,
+  required String storeName,
+  required UiLocale locale,
+}) {
+  if (!isStoreScoped) return 'Hawkr 全站優惠';
+  final name = storeName.trim();
+  return name.isEmpty ? commonStoreCardClosedStore(locale) : name;
 }
 
 /// 發放者頭像 — 顯示優先順序：

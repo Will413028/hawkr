@@ -375,22 +375,6 @@ test("order rows carry the seller store_code and link only the canonical segment
 	assert.equal(canonicalOnly(degraded.storeCode), "");
 });
 
-test("coupon rows carry the seller store_code the wire now sends", async () => {
-	const { normalizeCoupon } = await import("../lib/coupons/repo");
-	const row = normalizeCoupon({
-		id: "c1",
-		applicableStoreId: STORE_ID,
-		sellerName: "Store",
-		storeCode: STORE_CODE,
-	});
-	assert.equal(row.applicableStoreId, STORE_ID);
-	assert.equal(row.storeCode, STORE_CODE);
-
-	const platform = normalizeCoupon({ id: "c2" });
-	assert.equal(platform.storeCode, undefined);
-	assert.equal(canonicalOnly(platform.storeCode), "");
-});
-
 test("conversation rows carry the seller store_code the wire sends", async () => {
 	const { conversationFromProto } = await import("../lib/chat/map");
 	const { create } = await import("@bufbuild/protobuf");

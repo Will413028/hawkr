@@ -3,6 +3,9 @@
     "invalid.admin_id_invalid": {
       "message": "The operating admin is not valid"
     },
+    "invalid.admin_member_target": {
+      "message": "Platform campaigns cannot target members"
+    },
     "invalid.amount_invalid": {
       "message": "The amount or minimum order amount is out of range"
     },
@@ -44,9 +47,6 @@
     },
     "invalid.issuer_invalid": {
       "message": "The issuer must be either the platform or one store"
-    },
-    "invalid.member_needs_store": {
-      "message": "A member campaign needs a store"
     },
     "invalid.order_amount_invalid": {
       "message": "The order amount is not valid"
@@ -152,6 +152,12 @@
     },
     "reason.quota_exceeded": {
       "message": "You have reached the limit of concurrent campaigns"
+    },
+    "reason.store_not_found": {
+      "message": "Store not found"
+    },
+    "reason.store_not_public": {
+      "message": "This store is not public yet, so a coupon cannot be created"
     },
     "reason.store_suspended": {
       "message": "Coupons from this store are unavailable right now"

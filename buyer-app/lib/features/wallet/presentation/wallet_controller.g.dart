@@ -51,7 +51,7 @@ final class CouponControllerProvider
   }
 }
 
-String _$couponControllerHash() => r'77e687ad94afb6f1101ebce2f9e0f993ce9efb32';
+String _$couponControllerHash() => r'725c698b26d51cb529c51fa4789e1b3bb4585b2c';
 
 final class CouponControllerFamily extends $Family
     with

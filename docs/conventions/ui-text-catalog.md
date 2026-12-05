@@ -111,8 +111,8 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 
   ```make
   uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS、Dart，並把來源檔寫成正規形式
-  	../api/check-buf-version.sh
-  	buf build ../api -o - | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write
+	../api/check-buf-version.sh
+	buf build ../api -o - | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write
   ```
 
   `-write` 把兩份來源檔寫成正規形式（key 排序、`description` 依 §1.3 同步）；CI 跑同一條，再 `git diff --exit-code`。
@@ -167,4 +167,3 @@ type RemediationUnavailableCooldownArgs struct{ Time string } // 已格式化的
 ```
 
 ---
-

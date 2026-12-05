@@ -40,6 +40,7 @@ const (
 	ReasonAlreadyExists      Reason = "REVIEW_ALREADY_EXISTS"
 	ReasonOrderNotFound      Reason = "ORDER_NOT_FOUND"
 	ReasonOrderNotReviewable Reason = "ORDER_NOT_REVIEWABLE"
+	ReasonItemHasNoProduct   Reason = "REVIEW_ITEM_HAS_NO_PRODUCT"
 	ReasonWindowExpired      Reason = "REVIEW_WINDOW_EXPIRED"
 	ReasonNotReplyable       Reason = "REVIEW_NOT_REPLYABLE"
 	ReasonModerationRejected Reason = "MODERATION_REJECTED"

@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:hawkr_buyer/core/codemeta/code_meta.dart'
     show ShippingTemperature;
 import 'package:hawkr_buyer/features/cart/data/cart_model.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/checkout_payment_sheet.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:hawkr_buyer/features/address/data/address_model.dart';
@@ -125,6 +127,65 @@ void main() {
       }
     },
   );
+
+  testWidgets('selected voucher sends its campaign id as couponTemplateId', (
+    tester,
+  ) async {
+    final adapter = _CheckoutPreviewAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'https://checkout.test'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+
+    await pumpProductionLayoutTestApp(
+      tester,
+      size: const Size(320, 1000),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => CheckoutPaymentSheet(
+            params: CheckoutParams(
+              selectedItems: [
+                CartItem(id: 1, skuId: 101, count: 1, price: 123456789),
+              ],
+              deliveryTemp: '3201',
+              selectedAddress: const Address(
+                id: 1,
+                townCode: '63000050',
+                etag: 'v1',
+                receiverName: '測試收件人',
+                receiverPhone: '0912345678',
+              ),
+              skuProductIds: {101: '9001'},
+              deliveryNotesText: '',
+              appliedCouponId: '',
+              couponDiscount: 0,
+              canSelectCoupon: true,
+            ),
+            callbacks: CheckoutCallbacks(
+              onShowCouponSheet: () async => Voucher(
+                id: 'voucher-7',
+                campaign: Campaign(id: 'campaign-42'),
+              ),
+              onReloadCart: () {},
+              onClearCoupons: () {},
+              onNavigateToOrders: () {},
+              onNavigateHome: () {},
+              onInvalidateCartCount: () {},
+            ),
+            dio: dio,
+            parentContext: context,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.text('選擇優惠券'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(adapter.previewBodies.last['couponTemplateId'], 'campaign-42');
+  });
 
   testWidgets('checkout amounts reflow and the payment method list is gone', (
     tester,

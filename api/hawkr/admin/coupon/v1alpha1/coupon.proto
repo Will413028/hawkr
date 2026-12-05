@@ -16,8 +16,8 @@ import "hawkr/coupon/v1alpha1/coupon.proto";
 
 // CouponAdminService 只有管理員能呼叫。
 service CouponAdminService {
-  // CreateCampaign 建立平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
-  // 不帶 store_id 是全平台的活動。目前不能建立 MEMBER 資格的活動（消費紀錄的資料還沒有接上），回 invalid_argument；COMPENSATION 只由系統建立。
+  // CreateCampaign 建立不綁店家的平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
+  // target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。COMPENSATION 只由系統建立。
   rpc CreateCampaign(CreateCampaignRequest) returns (CreateCampaignResponse);
 
   // PublishCampaign 把平台發的 DRAFT 活動發布成 ACTIVE。活動不存在、是店家發的活動、是系統建立的補償活動都回 not_found；不是 DRAFT 或結束時間已過回 failed_precondition。
@@ -38,9 +38,14 @@ service CouponAdminService {
   // VoidVoucher 作廢單張券：AVAILABLE，或因釋放漏送而卡住的 LOCKED。已核銷與已作廢的券回 failed_precondition；券不存在回 not_found。
   rpc VoidVoucher(VoidVoucherRequest) returns (VoidVoucherResponse);
 
-  // SetSellerQuota 設定店家同時進行的活動數上限（沒有設定的店家用預設值）。
+  // SetSellerQuota 設定店家同時進行的活動數上限（沒有設定的店家用預設值）；店家不存在回 not_found 與 COUPON_STORE_NOT_FOUND。
   rpc SetSellerQuota(SetSellerQuotaRequest) returns (SetSellerQuotaResponse) {
     option idempotency_level = IDEMPOTENT;
+  }
+
+  // GetSellerQuota 回傳店家的同時進行活動數上限；未設定配額時回傳預設值，店家不存在回 not_found。
+  rpc GetSellerQuota(GetSellerQuotaRequest) returns (GetSellerQuotaResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // ListCampaigns 列出平台與店家的活動，新到舊，不含系統建立的補償活動。可依狀態與發行者篩選；page_token 只能用在同一組篩選。
@@ -112,10 +117,10 @@ message AdminCampaignInput {
   }
   // 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
   int64 threshold_amount = 4;
-  // 可以是 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument，COMPENSATION 只由系統建立。
+  // 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
   hawkr.coupon.v1alpha1.TargetType target_type = 5 [(google.api.field_behavior) = REQUIRED];
-  // 適用的店家；不設是全平台。店家不存在或已關閉（CLOSED）回 invalid_argument，指出 campaign.store_id；停權的店家不擋。
-  optional string store_id = 6;
+  reserved 6;
+  reserved "store_id";
   google.protobuf.Timestamp start_time = 7 [(google.api.field_behavior) = REQUIRED];
   // 必須晚於現在與 start_time。
   google.protobuf.Timestamp end_time = 8 [(google.api.field_behavior) = REQUIRED];
@@ -181,6 +186,18 @@ message SetSellerQuotaRequest {
 }
 
 message SetSellerQuotaResponse {}
+
+// GetSellerQuotaRequest 指定要查詢配額的店家；店家不存在回 not_found。
+message GetSellerQuotaRequest {
+  // 店家 ID；店家不存在回 not_found。
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// GetSellerQuotaResponse 回傳店家同時進行的活動數上限；沒有自訂配額時回傳預設值。
+message GetSellerQuotaResponse {
+  // 店家同時進行的活動數上限；沒有自訂配額時是預設值。
+  int32 max_active_campaigns = 1;
+}
 
 message ListCampaignsRequest {
   // 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。

@@ -129,6 +129,15 @@ type StoreExposure struct {
 	HasPublicCard bool
 }
 
+type StoreFacts struct {
+	StoreID         int64
+	Exists          bool
+	Closed          bool
+	FirstExposed    bool
+	Suspended       bool
+	PendingDeletion bool
+}
+
 // HasPublicCard 回報店家有沒有公開的店家卡片（StoreCard 的可見性規則，唯一的定義點）：first_exposed_at 有值（曾經公開過），
 // 或此刻可以公開曝光（涵蓋公告與對帳還沒追上的空窗）。
 func HasPublicCard(firstExposedAt *time.Time, exposable bool) bool {

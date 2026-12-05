@@ -93,10 +93,10 @@
   {
    "id": "provider-fakes-selectable-outside-dev",
    "stack": "go",
-   "file": "backend/cmd/hawkr/notification.go",
+   "file": "backend/internal/app/notification.go",
    "old": "e.Fail(\"FCM_PROJECT_ID 與 FCM_SERVICE_ACCOUNT_JSON 沒有設定：替身只能在 dev 環境選到：%v\", err)\n\t\t\tbreak\n",
    "new": "_ = err\n",
-   "test": "cmd/hawkr ^TestNotificationProviderFakesOnlyInDevEnvironment$",
+   "test": "internal/app ^TestNotificationProviderFakesOnlyInDevEnvironment$",
    "why": "The FCM fake is selected even when requireDevEnvironment fails, so a non-dev environment starts with a push provider that only logs."
   }
  ]

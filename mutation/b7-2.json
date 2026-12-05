@@ -58,8 +58,8 @@
    "id": "drop-suspension-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-   "old": "\t\tif suspended {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
-   "new": "\t\t_ = suspended\n",
+   "old": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
+   "new": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\t_ = fact.Suspended\n\t\t\t_ = fact.PendingDeletion\n\t\t}\n",
    "test": "internal/modules/coupon ^TestSuspendedStoreBlocksClaimAndLockButNotRedeem$",
    "why": "資格判定拿掉停權檢查（D8 修訂）：停權店家的活動仍可領、可鎖，停權測試要紅。"
   },

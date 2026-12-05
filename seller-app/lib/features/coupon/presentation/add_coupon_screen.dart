@@ -1,10 +1,11 @@
 import 'package:hawkr_seller/l10n/l10n.dart';
 import 'package:hawkr_api/errors.dart' show errorText;
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:hawkr_seller/shared/widgets/hk_button_label.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
-import 'package:hawkr_seller/shared/utils/hk_log.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -12,14 +13,17 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/codemeta/code_meta.dart';
 import '../../../core/l10n/ui_locale.dart';
 import '../../../shared/utils/floating_toast.dart';
 import '../../../shared/widgets/app_dropdown.dart';
 import '../../customer/data/customer_model.dart';
 import '../../customer/data/customer_repository.dart';
+import '../data/coupon_form_model.dart';
+import 'coupon_form_validation.dart';
 import 'coupon_controller.dart';
+import 'widgets/form_card.dart' show CouponMaxDiscountField;
 import 'widgets/customer_picker_sheet.dart';
+import 'widgets/preview_card.dart';
 import 'widgets/section_card.dart';
 import 'widgets/selected_users_list.dart';
 import 'tag_audience_toggle.dart';
@@ -47,24 +51,30 @@ class PreselectedUser {
 ///
 /// ## 與 CouponEditorScreen 的差異
 /// - 接受 [PreselectedUser] 預填用戶（從 CRM 帶入）
-/// - 無圖片上傳、無最高折抵上限、無無期限選項
 /// - 流程更簡短，適合從顧客管理快速發放
 ///
 /// [preselectedUser] 為從 CRM 畫面帶入的指定用戶，可為 null。
 class AddCouponScreen extends HookConsumerWidget {
-  const AddCouponScreen({super.key, this.preselectedUser});
+  const AddCouponScreen({
+    super.key,
+    this.preselectedUser,
+    this.clock = DateTime.now,
+  });
+
   final PreselectedUser? preselectedUser;
+  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nameCtrl = useTextEditingController();
     final discountCtrl = useTextEditingController();
     final thresholdCtrl = useTextEditingController();
+    final maxDiscountCtrl = useTextEditingController();
 
-    final discountType = useState(CouponType.percent.code);
+    final discountType = useState(pb.DiscountType.DISCOUNT_TYPE_PERCENT);
     final selectedDays = useState<int?>(30);
     final useCustomDate = useState(false);
-    final selectedDate = useState(DateTime.now().add(const Duration(days: 30)));
+    final selectedDate = useState(clock().add(const Duration(days: 30)));
     final selectedTargetGroup = useState('指定會員');
     final saving = useState(false);
 
@@ -98,89 +108,57 @@ class AddCouponScreen extends HookConsumerWidget {
       return <Map<String, String>>[];
     }());
 
-    final formVersion = useState(0);
-    useEffect(() {
-      void onChange() => formVersion.value++;
-      nameCtrl.addListener(onChange);
-      discountCtrl.addListener(onChange);
-      thresholdCtrl.addListener(onChange);
-      return () {
-        nameCtrl.removeListener(onChange);
-        discountCtrl.removeListener(onChange);
-        thresholdCtrl.removeListener(onChange);
-      };
-    }, [nameCtrl, discountCtrl, thresholdCtrl]);
-    formVersion.value;
-
-    String fmtDate(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-    bool isFormComplete() {
-      if (nameCtrl.text.trim().isEmpty) return false;
-      if (discountCtrl.text.trim().isEmpty) return false;
-      if (selectedDays.value == null && !useCustomDate.value) return false;
-      if (selectedTargetGroup.value == '指定會員' && selectedUsers.value.isEmpty) {
-        return false;
+    CouponFormModel formModel() {
+      final pb.TargetType targetType;
+      if (selectedTargetGroup.value == '消費過會員') {
+        targetType = pb.TargetType.TARGET_TYPE_MEMBER;
+      } else if (selectedTargetGroup.value == '指定會員' ||
+          selectedTargetGroup.value == 'TAG 標籤') {
+        targetType = pb.TargetType.TARGET_TYPE_DESIGNATED;
+      } else {
+        targetType = pb.TargetType.TARGET_TYPE_ALL;
       }
-      if (selectedTargetGroup.value == 'TAG 標籤' &&
-          (selectedTagIds.value.isEmpty || tagCustomers.value.isEmpty)) {
-        return false;
-      }
-      return true;
-    }
-
-    Future<void> onSubmit() async {
-      if (saving.value || !isFormComplete()) return;
-      saving.value = true;
-      try {
-        final type = discountType.value;
-        final String targetType;
-        if (selectedTargetGroup.value == '消費過會員') {
-          targetType = '2';
-        } else if (selectedTargetGroup.value == '指定會員' ||
-            selectedTargetGroup.value == 'TAG 標籤') {
-          targetType = '3';
-        } else {
-          targetType = '1';
-        }
-        final Map<String, dynamic> body = {
-          'title': nameCtrl.text.trim(),
-          'type': type,
-          'targetType': targetType,
-          'startAt': fmtDate(DateTime.now()),
-        };
-
-        body['endAt'] = fmtDate(selectedDate.value);
-
-        final disc = discountCtrl.text.trim();
-        if (disc.isNotEmpty) {
-          if (type == CouponType.percent.code) {
-            body['discountPercent'] = disc;
-          } else {
-            body['discountAmount'] = disc;
-          }
-        }
-
-        final min = thresholdCtrl.text.trim();
-        if (min.isNotEmpty) body['thresholdAmount'] = min;
-
-        if (targetType == '3') {
-          if (selectedTargetGroup.value == 'TAG 標籤') {
-            body['buyerIds'] = tagCustomers.value
-                .map((c) => c.id)
+      final selectedBuyers = selectedTargetGroup.value == 'TAG 標籤'
+          ? tagCustomers.value
+                .map((customer) => customer.id)
                 .where((id) => id.isNotEmpty && id != '0')
-                .toList();
-          } else {
-            body['buyerIds'] = selectedUsers.value
-                .map((u) => u['id'] ?? '')
+                .toList()
+          : selectedUsers.value
+                .map((user) => user['id'] ?? '')
                 .where((id) => id.isNotEmpty)
                 .toList();
-          }
-        }
+      final List<String> designatedBuyerIds;
+      if (targetType == pb.TargetType.TARGET_TYPE_DESIGNATED) {
+        designatedBuyerIds = selectedBuyers;
+      } else {
+        designatedBuyerIds = const <String>[];
+      }
+      return CouponFormModel(
+        title: nameCtrl.text,
+        discountType: discountType.value,
+        discountValue: discountCtrl.text,
+        thresholdAmount: thresholdCtrl.text,
+        maxDiscountAmount: maxDiscountCtrl.text,
+        targetType: targetType,
+        startTime: clock(),
+        endDate: selectedDate.value,
+        hasEndDate: selectedDays.value != null || useCustomDate.value,
+        designatedBuyerIds: designatedBuyerIds,
+      );
+    }
 
+    useListenable(nameCtrl);
+    useListenable(discountCtrl);
+    useListenable(thresholdCtrl);
+    useListenable(maxDiscountCtrl);
+
+    Future<void> onSubmit() async {
+      final form = formModel();
+      if (saving.value || !form.isValid) return;
+      saving.value = true;
+      try {
         final notifier = ref.read(couponListControllerProvider.notifier);
-        HKLog.logE('[Coupon] create coupon body: $body');
-        await notifier.create(body);
+        await notifier.create(form.toCampaignInput());
         if (!context.mounted) return;
 
         if (selectedUsers.value.isEmpty) {
@@ -194,7 +172,10 @@ class AddCouponScreen extends HookConsumerWidget {
         context.pop('created');
       } catch (e) {
         if (!context.mounted) return;
-        FloatingToast.error(context, '發送失敗，請稍後再試');
+        FloatingToast.error(
+          context,
+          errorText(e, defaults: ref.read(defaultErrorTextProvider)),
+        );
       } finally {
         saving.value = false;
       }
@@ -216,6 +197,7 @@ class AddCouponScreen extends HookConsumerWidget {
     const themeColor = AppColors.primary;
     const bgColor = AppColors.bgPrimary;
     final bottomPad = MediaQuery.of(context).padding.bottom;
+    final form = formModel();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -231,14 +213,15 @@ class AddCouponScreen extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _PreviewCard(
+                    CouponPreviewCard(
                       nameCtrl: nameCtrl,
                       discountCtrl: discountCtrl,
-                      thresholdCtrl: thresholdCtrl,
-                      discountType: discountType.value,
-                      selectedDays: selectedDays.value,
-                      useCustomDate: useCustomDate.value,
-                      selectedDate: selectedDate.value,
+                      minPurchaseCtrl: thresholdCtrl,
+                      discountRule: discountType.value,
+                      noExpiry: false,
+                      hasExpiry:
+                          selectedDays.value != null || useCustomDate.value,
+                      validUntil: selectedDate.value,
                     ),
                     SizedBox(height: 16.h),
 
@@ -246,21 +229,29 @@ class AddCouponScreen extends HookConsumerWidget {
                       nameCtrl: nameCtrl,
                       discountCtrl: discountCtrl,
                       thresholdCtrl: thresholdCtrl,
+                      maxDiscountCtrl: maxDiscountCtrl,
+                      maxDiscountErrorText: couponFormErrorText(
+                        context,
+                        form.maxDiscountError,
+                      ),
+                      discountErrorText: couponFormErrorText(
+                        context,
+                        form.discountError,
+                      ),
                       discountType: discountType.value,
                       onDiscountTypeChanged: (v) => discountType.value = v,
                     ),
                     SizedBox(height: 16.h),
 
                     _ValidityCard(
+                      clock: clock,
                       selectedDays: selectedDays.value,
                       useCustomDate: useCustomDate.value,
                       selectedDate: selectedDate.value,
                       onDaysSelected: (days) {
                         selectedDays.value = days;
                         useCustomDate.value = false;
-                        selectedDate.value = DateTime.now().add(
-                          Duration(days: days),
-                        );
+                        selectedDate.value = clock().add(Duration(days: days));
                       },
                       onCustomDateChanged: (v) {
                         useCustomDate.value = v;
@@ -342,9 +333,7 @@ class AddCouponScreen extends HookConsumerWidget {
                 width: double.infinity,
                 height: 48.h,
                 child: ElevatedButton(
-                  onPressed: (saving.value || !isFormComplete())
-                      ? null
-                      : onSubmit,
+                  onPressed: (saving.value || !form.isValid) ? null : onSubmit,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: themeColor,
                     disabledBackgroundColor: AppColors.gray300,
@@ -379,99 +368,14 @@ class AddCouponScreen extends HookConsumerWidget {
   }
 }
 
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({
-    required this.nameCtrl,
-    required this.discountCtrl,
-    required this.thresholdCtrl,
-    required this.discountType,
-    required this.selectedDays,
-    required this.useCustomDate,
-    required this.selectedDate,
-  });
-
-  final TextEditingController nameCtrl;
-  final TextEditingController discountCtrl;
-  final TextEditingController thresholdCtrl;
-  final String discountType;
-  final int? selectedDays;
-  final bool useCustomDate;
-  final DateTime selectedDate;
-
-  @override
-  Widget build(BuildContext context) {
-    const textColor = AppColors.textPrimary;
-    final name = nameCtrl.text.isEmpty ? '優惠卷名稱' : nameCtrl.text;
-    final isPercentage = discountType == CouponType.percent.code;
-    final discountValue = discountCtrl.text.isEmpty ? '0' : discountCtrl.text;
-    final threshold = thresholdCtrl.text.isEmpty ? '0' : thresholdCtrl.text;
-
-    String validityText;
-    if (selectedDays != null) {
-      validityText = '$selectedDays天';
-    } else if (useCustomDate) {
-      validityText =
-          '${selectedDate.year}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.day.toString().padLeft(2, '0')}';
-    } else {
-      validityText = '--';
-    }
-
-    return CouponSectionCard(
-      padding: EdgeInsets.all(20.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            name,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 20.sp,
-              color: textColor,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: 12.h),
-          Text(
-            isPercentage ? '折數：$discountValue折' : '現金折抵：NT\$$discountValue',
-            style: TextStyle(color: textColor, fontSize: 16.sp),
-          ),
-          if (threshold != '0') ...[
-            SizedBox(height: 8.h),
-            Text(
-              '・門檻：NT\$$threshold',
-              style: TextStyle(color: textColor, fontSize: 16.sp),
-            ),
-          ],
-          SizedBox(height: 8.h),
-          Row(
-            children: [
-              Icon(
-                AppIcons.accessTimeOutlined,
-                size: 18.sp,
-                color: AppIconColors.muted,
-              ),
-              SizedBox(width: 6.w),
-              Text(
-                '有效期限：$validityText',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 16.sp,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _AddCouponFormCard extends StatelessWidget {
   const _AddCouponFormCard({
     required this.nameCtrl,
     required this.discountCtrl,
     required this.thresholdCtrl,
+    required this.maxDiscountCtrl,
+    required this.maxDiscountErrorText,
+    required this.discountErrorText,
     required this.discountType,
     required this.onDiscountTypeChanged,
   });
@@ -479,8 +383,11 @@ class _AddCouponFormCard extends StatelessWidget {
   final TextEditingController nameCtrl;
   final TextEditingController discountCtrl;
   final TextEditingController thresholdCtrl;
-  final String discountType;
-  final ValueChanged<String> onDiscountTypeChanged;
+  final TextEditingController maxDiscountCtrl;
+  final String? maxDiscountErrorText;
+  final String? discountErrorText;
+  final pb.DiscountType discountType;
+  final ValueChanged<pb.DiscountType> onDiscountTypeChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -523,24 +430,37 @@ class _AddCouponFormCard extends StatelessWidget {
           Row(
             children: [
               _RuleBtn(
-                label: '固定金額',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_CASH.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 icon: '\$',
-                isSelected: discountType == CouponType.cash.code,
-                onTap: () => onDiscountTypeChanged(CouponType.cash.code),
+                isSelected: discountType == pb.DiscountType.DISCOUNT_TYPE_CASH,
+                onTap: () =>
+                    onDiscountTypeChanged(pb.DiscountType.DISCOUNT_TYPE_CASH),
               ),
               SizedBox(width: 12.w),
               _RuleBtn(
-                label: '百分比折扣',
+                label:
+                    pb.DiscountType.DISCOUNT_TYPE_PERCENT.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 icon: '%',
-                isSelected: discountType == CouponType.percent.code,
-                onTap: () => onDiscountTypeChanged(CouponType.percent.code),
+                isSelected:
+                    discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                onTap: () => onDiscountTypeChanged(
+                  pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                ),
               ),
             ],
           ),
           SizedBox(height: 20.h),
 
           Text(
-            discountType == CouponType.percent.code ? '折扣百分比' : '折扣金額',
+            discountType.uiText(context.uiLocale) ??
+                commonUnknown(context.uiLocale),
             style: TextStyle(
               fontSize: 18.sp,
               fontWeight: FontWeight.w700,
@@ -548,22 +468,29 @@ class _AddCouponFormCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: 8.h),
-          SizedBox(
-            height: inputHeight,
-            child: TextField(
-              controller: discountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+          TextField(
+            controller: discountCtrl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: TextStyle(color: textColor, fontSize: 14.sp),
+            decoration: _inputDecor(
+              _couponDiscountHint(
+                context,
+                discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT,
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9\.]')),
-              ],
-              style: TextStyle(color: textColor, fontSize: 14.sp),
-              decoration: _inputDecor(
-                discountType == CouponType.percent.code ? '折' : 'NT\$',
-              ),
+              suffix: discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
+                  ? '%'
+                  : null,
+              errorText: discountErrorText,
             ),
           ),
+          if (discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT) ...[
+            SizedBox(height: 20.h),
+            CouponMaxDiscountField(
+              controller: maxDiscountCtrl,
+              errorText: maxDiscountErrorText,
+            ),
+          ],
           SizedBox(height: 20.h),
 
           Text(
@@ -590,9 +517,15 @@ class _AddCouponFormCard extends StatelessWidget {
     );
   }
 
-  static InputDecoration _inputDecor(String hint) {
+  static InputDecoration _inputDecor(
+    String hint, {
+    String? suffix,
+    String? errorText,
+  }) {
     return InputDecoration(
       hintText: hint,
+      suffixText: suffix,
+      errorText: errorText,
       hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 14.sp),
       filled: true,
       fillColor: AppColors.bgCard,
@@ -612,6 +545,9 @@ class _AddCouponFormCard extends StatelessWidget {
     );
   }
 }
+
+String _couponDiscountHint(BuildContext context, bool isPercent) =>
+    isPercent ? context.l10n.couponPercentDiscountExample : 'NT\$';
 
 class _RuleBtn extends StatelessWidget {
   const _RuleBtn({
@@ -671,6 +607,7 @@ class _RuleBtn extends StatelessWidget {
 
 class _ValidityCard extends StatelessWidget {
   const _ValidityCard({
+    required this.clock,
     required this.selectedDays,
     required this.useCustomDate,
     required this.selectedDate,
@@ -679,6 +616,7 @@ class _ValidityCard extends StatelessWidget {
     required this.onDateSelected,
   });
 
+  final DateTime Function() clock;
   final int? selectedDays;
   final bool useCustomDate;
   final DateTime selectedDate;
@@ -778,8 +716,8 @@ class _ValidityCard extends StatelessWidget {
             SizedBox(height: 8.h),
             CalendarDatePicker(
               initialDate: selectedDate,
-              firstDate: DateTime.now(),
-              lastDate: DateTime.now().add(const Duration(days: 730)),
+              firstDate: clock(),
+              lastDate: clock().add(const Duration(days: 730)),
               onDateChanged: onDateSelected,
             ),
           ],

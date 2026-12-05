@@ -66,6 +66,16 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.Text, ok
 	case "common.unknown":
 		return t.CommonUnknown(), true
+	case "coupon.CampaignStatus":
+		return t.CouponCampaignStatus(goldenEnum(c.Value, "CAMPAIGN_STATUS_"))
+	case "coupon.DiscountType":
+		return t.CouponDiscountType(goldenEnum(c.Value, "DISCOUNT_TYPE_"))
+	case "coupon.TargetType":
+		return t.CouponTargetType(goldenEnum(c.Value, "TARGET_TYPE_"))
+	case "coupon.VoucherOrigin":
+		return t.CouponVoucherOrigin(goldenEnum(c.Value, "VOUCHER_ORIGIN_"))
+	case "coupon.VoucherStatus":
+		return t.CouponVoucherStatus(goldenEnum(c.Value, "VOUCHER_STATUS_"))
 	case "crm.CustomerSort":
 		return t.CrmCustomerSort(goldenEnum(c.Value, "CUSTOMER_SORT_"))
 	case "crm.CustomerType":

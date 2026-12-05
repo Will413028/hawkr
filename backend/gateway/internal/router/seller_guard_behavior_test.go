@@ -128,8 +128,6 @@ func TestSellerSuspensionOnlyGuard(t *testing.T) {
 			c.Next()
 		})
 		r.PUT("/me", requireSeller(authz.CapStorefrontWrite), ok)
-		r.POST("/coupon_templates", requireSeller(authz.CapMarketing), ok)
-		r.POST("/coupon_templates/:id/revoke", ok)
 		return r
 	}
 	do := func(r *gin.Engine, method, target string) *httptest.ResponseRecorder {
@@ -147,12 +145,6 @@ func TestSellerSuspensionOnlyGuard(t *testing.T) {
 	sus := build(suspendedLogin, middleware.AccountTypeSeller)
 	if w := do(sus, http.MethodPut, "/me"); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "9240") {
 		t.Fatalf("suspended PUT /me: want 409+9240, got %d %s", w.Code, w.Body)
-	}
-	if w := do(sus, http.MethodPost, "/coupon_templates"); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "9240") {
-		t.Fatalf("suspended 建券: want 409+9240, got %d %s", w.Code, w.Body)
-	}
-	if w := do(sus, http.MethodPost, "/coupon_templates/42/revoke"); w.Code != http.StatusOK {
-		t.Fatalf("suspended Revoke: 收縮型必放行, want 200, got %d", w.Code)
 	}
 	buyer := build(pureBuyer, middleware.AccountTypeBuyer)
 	if w := do(buyer, http.MethodPut, "/me"); w.Code != http.StatusForbidden {

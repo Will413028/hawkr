@@ -155,6 +155,9 @@ func TestCheckFlagsViolations(t *testing.T) {
 		{"platform 依賴模組", Package{ModulePath + "/internal/platform/db", []string{m + "low"}}, nil, "platform 只能依賴 platform"},
 		{"legacy 依賴 httpapi", Package{ModulePath + "/internal/legacy/lowgrpc", []string{ModulePath + "/internal/httpapi"}}, nil, "legacy 只能依賴"},
 		{"httpapi 依賴模組實作", Package{ModulePath + "/internal/httpapi", []string{m + "low/store"}}, nil, "httpapi 只能依賴"},
+		{"模組依賴 app 組裝層", Package{m + "low", []string{ModulePath + "/internal/app"}}, nil, "模組只能依賴 platform"},
+		{"app 依賴 cmd", Package{ModulePath + "/internal/app", []string{ModulePath + "/cmd/hawkr"}}, nil, "internal/app 只能依賴"},
+		{"cmd/hawkr 依賴模組", Package{ModulePath + "/cmd/hawkr", []string{m + "low"}}, nil, "cmd/hawkr 只能依賴 internal/app"},
 		{"套件不在已知的層", Package{ModulePath + "/internal/util", nil}, nil, "套件不在任何已知的層"},
 		{"模組目錄不在依賴表", Package{ModulePath + "/cmd/hawkr", nil}, []string{"ghost"}, "模組目錄不在依賴表"},
 	}
@@ -172,7 +175,8 @@ func TestCheckFlagsViolations(t *testing.T) {
 		{m + "high/store", []string{ModulePath + "/internal/platform/db"}},
 		{ModulePath + "/internal/legacy/lowgrpc", []string{m + "low", ModulePath + "/internal/platform/db"}},
 		{ModulePath + "/internal/httpapi", []string{m + "high", ModulePath + "/internal/legacy/lowgrpc"}},
-		{ModulePath + "/cmd/hawkr", []string{m + "low/store", ModulePath + "/internal/legacy/lowgrpc"}},
+		{ModulePath + "/internal/app", []string{m + "low", ModulePath + "/internal/legacy/lowgrpc", ModulePath + "/internal/httpapi", ModulePath + "/internal/platform/db"}},
+		{ModulePath + "/cmd/hawkr", []string{ModulePath + "/internal/app"}},
 	}
 	if got := Check(allowed, deps, []string{"low", "high"}); len(got) != 0 {
 		t.Fatalf("合法的依賴被判為違規：%v", got)

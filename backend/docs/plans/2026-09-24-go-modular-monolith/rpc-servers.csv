@@ -199,27 +199,27 @@ ContentService,GetRecipeForAdmin,content-service,http: ContentAdminService.GetRe
 ContentService,CreateRecipeForAdmin,content-service,http: ContentAdminService.CreateRecipe
 ContentService,UpdateRecipeForAdmin,content-service,http: ContentAdminService.UpdateRecipe（加上 etag）
 ContentService,DeleteRecipeForAdmin,content-service,http: ContentAdminService.DeleteRecipe
-CouponService,ListMyCoupons,coupon-service,
-CouponService,ListAvailableCoupons,coupon-service,
-CouponService,BuyerClaimCoupon,coupon-service,
-CouponService,ValidateCoupon,coupon-service,
-CouponService,ReserveCoupon,coupon-service,
-CouponService,ConsumeCoupon,coupon-service,
-CouponService,ReleaseCoupon,coupon-service,
-CouponService,SellerCreateTemplate,coupon-service,
-CouponService,SellerListTemplates,coupon-service,
-CouponService,SellerGetTemplateDetail,coupon-service,
-CouponService,SellerRevokeTemplate,coupon-service,
-CouponService,ListBuyerCouponsForSeller,coupon-service,
-CouponService,AdminCreateTemplate,coupon-service,
-CouponService,AdminPublishTemplate,coupon-service,
-CouponService,AdminDisableTemplate,coupon-service,
-CouponService,AdminIssueCoupons,coupon-service,
-CouponService,AdminDistributeTemplate,coupon-service,
-CouponService,AdminGrantCompensationCoupon,coupon-service,
-CouponService,AdminVoidInstance,coupon-service,
-CouponService,AdminUpdateSellerQuota,coupon-service,
-CouponService,GrantSellerCompensationCoupon,coupon-service,
+CouponService,ListMyCoupons,coupon-service,api: CouponAppService.ListMyVouchers over coupon_vouchers (steps B7-2/B7-3; BD11/12/13)
+CouponService,ListAvailableCoupons,coupon-service,api: CouponAppService.ListClaimableCampaigns with qualification checks (steps B7-2/B7-3)
+CouponService,BuyerClaimCoupon,coupon-service,api: CouponAppService.ClaimCoupon (steps B7-2/B7-3)
+CouponService,ValidateCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
+CouponService,ReserveCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
+CouponService,ConsumeCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
+CouponService,ReleaseCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient and CouponConsumptionWorker until B8 (D1)
+CouponService,SellerCreateTemplate,coupon-service,api: CouponAppService.CreateCampaign with atomic quota check and discount validation (steps B7-2/B7-3; BD15/32)
+CouponService,SellerListTemplates,coupon-service,api: CouponAppService.ListCampaigns (step B7-3)
+CouponService,SellerGetTemplateDetail,coupon-service,api: CouponAppService.GetCampaign (step B7-3)
+CouponService,SellerRevokeTemplate,coupon-service,api: CouponAppService.EndCampaign (D5; step B7-3)
+CouponService,ListBuyerCouponsForSeller,coupon-service,removed: seller-view branch removed per BD33; no replacement capability (step B7-3)
+CouponService,AdminCreateTemplate,coupon-service,api: CouponAdminService.CreateCampaign, audited with declared permission (step B7-3b)
+CouponService,AdminPublishTemplate,coupon-service,api: CouponAdminService.PublishCampaign, audited with declared permission (step B7-3b)
+CouponService,AdminDisableTemplate,coupon-service,api: CouponAdminService.EndCampaign per D5 and D6 (step B7-3b)
+CouponService,AdminIssueCoupons,coupon-service,api: CouponAdminService.GrantVouchers for designated buyers (D6; step B7-3b)
+CouponService,AdminDistributeTemplate,coupon-service,removed: merged into designated grant; immediate distribution is not retained (D6; step B7-3b)
+CouponService,AdminGrantCompensationCoupon,coupon-service,removed: not in D6 admin keep list; compensation remains on Java aftersales GrantSellerCompensationCoupon (D4/D6)
+CouponService,AdminVoidInstance,coupon-service,api: CouponAdminService.VoidVoucher (D6; step B7-3b)
+CouponService,AdminUpdateSellerQuota,coupon-service,api: CouponAdminService.SetSellerQuota (D6; step B7-3b)
+CouponService,GrantSellerCompensationCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java aftersales CouponGrpcClient until B9 (D1/D4)
 CrmService,GetCustomerList,crm-service,api: CrmAppService.ListCustomers
 CrmService,GetCustomerStats,crm-service,api: CrmAppService.GetCustomer
 CrmService,UpdateCustomerStatus,crm-service,api: CrmAppService.UpdateCustomer

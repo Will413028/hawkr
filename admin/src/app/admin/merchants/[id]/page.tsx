@@ -6,8 +6,10 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	createConnectQueryKey,
 	useMutation as useConnectMutation,
+	useQuery as useConnectQuery,
 	useTransport,
 } from "@connectrpc/connect-query";
+import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
@@ -24,9 +26,10 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { setSellerQuotaRequest } from "@/app/admin/coupons/coupon-management";
 import ProductTakedownDialog from "@/app/admin/products/ProductTakedownDialog";
-import { Button, DeadlineLine, StatusBadge } from "@/components/UI";
+import { Button, DeadlineLine, StatusBadge, useToast } from "@/components/UI";
 import MerchantDelegationAuthorizationPanel from "@/features/delegated-operations/components/MerchantDelegationAuthorizationPanel";
 import MerchantOperationEntry from "@/features/delegated-operations/components/MerchantOperationEntry";
 import {
@@ -37,7 +40,7 @@ import {
 	SHIPPING_METHOD_LABEL,
 } from "@/lib/codemeta";
 import { type ActionResult, runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { isKycApproved } from "@/lib/kyc-status";
 import { formatProductPriceRange } from "@/lib/product-price";
@@ -56,6 +59,7 @@ import {
 import CreateMeasureDialog from "./CreateMeasureDialog";
 import CreateRiskMeasureDialog from "./CreateRiskMeasureDialog";
 import CreateTerminationDialog from "./CreateTerminationDialog";
+import { DetailCardShell } from "./DetailCardShell";
 import EndMeasureDialog from "./EndMeasureDialog";
 import {
 	type GovernanceNotice,
@@ -114,6 +118,7 @@ import {
 } from "./use-store-detail";
 import "@/styles/pages/DelegatedOperations.css";
 import "@/styles/pages/MerchantCertificationDetail.css";
+import "@/styles/pages/Coupons.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 interface ProductItem {
@@ -191,6 +196,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 
 	const queryClient = useQueryClient();
 	const transport = useTransport();
+	const { showToast } = useToast();
 	const [draft, setDraft] = useState<ReviewDraft>(EMPTY_REVIEW_DRAFT);
 	const [showRejectModal, setShowRejectModal] = useState(false);
 	const [previewImage, setPreviewImage] = useState<PreviewImage | null>(null);
@@ -208,10 +214,21 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 	const [activeTab, setActiveTab] = useState<
 		"basic" | "products" | "orders" | "finance" | "delegation"
 	>("basic");
+	const [quotaInput, setQuotaInput] = useState("");
+	const [quotaError, setQuotaError] = useState("");
 
 	const storeQuery = useStoreDetail(storeIdStr);
+	const sellerQuota = useConnectQuery(
+		CouponAdminService.method.getSellerQuota,
+		{ storeId },
+	);
+	const setQuota = useConnectMutation(CouponAdminService.method.setSellerQuota);
 	const detail = storeQuery.data;
 	const store = detail?.store;
+	useEffect(() => {
+		if (sellerQuota.data)
+			setQuotaInput(String(sellerQuota.data.maxActiveCampaigns));
+	}, [sellerQuota.data]);
 	useScrollToHash(!storeQuery.isLoading && !!store);
 	const accountEmail = useAccountEmail(store?.accountId);
 
@@ -232,6 +249,24 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 			? timestampDate(pendingCheck.deadlineTime)
 			: undefined,
 	);
+	const submitQuota = async (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		const maxActiveCampaigns = Number(quotaInput);
+		if (!Number.isInteger(maxActiveCampaigns) || maxActiveCampaigns < 1) {
+			setQuotaError("活動上限至少為 1");
+			return;
+		}
+		setQuotaError("");
+		try {
+			await setQuota.mutateAsync(
+				setSellerQuotaRequest(storeId, maxActiveCampaigns),
+			);
+			await sellerQuota.refetch();
+			showToast("優惠券配額已更新", "success");
+		} catch (error) {
+			setQuotaError(errorMessage(error));
+		}
+	};
 	const { data: products = [], isLoading: productsLoading } = useQuery({
 		queryKey: ["merchants", "detail", storeIdStr, "products"],
 		queryFn: async () => {
@@ -974,6 +1009,56 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 					payment={paymentAccount}
 					onNotice={setNotice}
 				/>
+			)}
+
+			{(!isApproved || activeTab === "basic") && (
+				<DetailCardShell
+					titleId="seller-coupon-quota-title"
+					icon="sell"
+					title="優惠券配額"
+					className="seller-coupon-quota-card"
+				>
+					{sellerQuota.isLoading ? (
+						<p>載入中...</p>
+					) : sellerQuota.isError ? (
+						<div role="alert">
+							<p>{errorMessage(sellerQuota.error)}</p>
+							<Button
+								variant="outline"
+								onClick={() => void sellerQuota.refetch()}
+							>
+								重試
+							</Button>
+						</div>
+					) : (
+						<form className="coupon-quota-form" onSubmit={submitQuota}>
+							<p>
+								目前同時進行中的活動上限：
+								<strong>{sellerQuota.data?.maxActiveCampaigns}</strong>
+							</p>
+							<label htmlFor="seller-coupon-quota">同時進行中的活動上限</label>
+							<input
+								id="seller-coupon-quota"
+								className="form-input"
+								type="number"
+								min="1"
+								step="1"
+								value={quotaInput}
+								onChange={(event) => setQuotaInput(event.target.value)}
+								disabled={setQuota.isPending}
+							/>
+							<Button
+								type="submit"
+								variant="primary"
+								loading={setQuota.isPending}
+								disabled={setQuota.isPending}
+							>
+								{setQuota.isPending ? "儲存中…" : "儲存配額"}
+							</Button>
+							{quotaError ? <p role="alert">{quotaError}</p> : null}
+						</form>
+					)}
+				</DetailCardShell>
 			)}
 
 			{(!isApproved || activeTab === "basic") && (

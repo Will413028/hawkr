@@ -441,7 +441,6 @@ func TestReplyToStaysInTheThread(t *testing.T) {
 	}
 }
 
-// F6：隱藏、還原、警告的理由與來源先去頭尾空白；只有空白的還原原因被拒絕。DB 的 CHECK 是後備（cmd/hawkr 的 trimmedColumns）。
 func TestModerationReasonsAreTrimmed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

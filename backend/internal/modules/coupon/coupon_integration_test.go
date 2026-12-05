@@ -44,11 +44,11 @@ type fakeStores struct {
 	calls     atomic.Int64
 }
 
-func (f *fakeStores) StoreSuspended(_ context.Context, id int64) (bool, error) {
+func (f *fakeStores) suspendedFor(_ context.Context, id int64) bool {
 	f.calls.Add(1)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.suspended[id], nil
+	return f.suspended[id]
 }
 
 func (f *fakeStores) set(id int64, v bool) {
@@ -77,15 +77,36 @@ func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
 }
 
 type fakeDirectory struct {
-	mu      sync.Mutex
-	missing map[int64]bool
-	closed  map[int64]bool
+	mu              sync.Mutex
+	missing         map[int64]bool
+	closed          map[int64]bool
+	firstExposed    map[int64]bool
+	pendingDeletion map[int64]bool
 }
 
-func (f *fakeDirectory) StoreState(_ context.Context, id int64) (coupon.StoreState, error) {
+func (f *fakeDirectory) facts(id int64) coupon.StoreFact {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return coupon.StoreState{Exists: !f.missing[id], Closed: f.closed[id]}, nil
+	return coupon.StoreFact{
+		StoreID: id, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], PendingDeletion: f.pendingDeletion[id],
+	}
+}
+
+func (f *fakeDirectory) setPendingDeletion(id int64, pending bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pendingDeletion[id] = pending
+}
+
+type fakeCouponStoreFacts struct {
+	stores *fakeStores
+	dir    *fakeDirectory
+}
+
+func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id int64) (coupon.StoreFact, error) {
+	fact := f.dir.facts(id)
+	fact.Suspended = f.stores.suspendedFor(ctx, id)
+	return fact, nil
 }
 
 type fixture struct {
@@ -112,13 +133,13 @@ func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
-		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}}}
+		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}}}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
-	f.m = coupon.New(coupon.Deps{DB: f.db, Stores: f.stores, Buyers: f.buyers, StoreDirectory: f.dir, NewID: uuid.NewV7, Now: f.now})
+	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
 	return f
 }
 

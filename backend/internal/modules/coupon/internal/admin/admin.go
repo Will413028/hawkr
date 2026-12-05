@@ -31,25 +31,13 @@ type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
 }
 
-// StoreState 是店家在建立限店活動時需要的狀態；停權不在這裡（停權只在領券與鎖券時看）。
-type StoreState struct {
-	Exists bool
-	Closed bool
-}
-
-// StoreDirectory 是店家的來源：限店的平台活動的店家必須存在而且沒有關閉。店家不存在回 Exists=false；讀取失敗回錯誤。
-type StoreDirectory interface {
-	StoreState(ctx context.Context, storeID int64) (StoreState, error)
-}
-
 // Deps 是 Service 的依賴。
 type Deps struct {
-	DB        *db.DB
-	Audit     Audit
-	Campaign  *campaign.Service
-	Voucher   *voucher.Service
-	Buyers    Buyers
-	Directory StoreDirectory
+	DB       *db.DB
+	Audit    Audit
+	Campaign *campaign.Service
+	Voucher  *voucher.Service
+	Buyers   Buyers
 }
 
 // Service 是後台的寫入。
@@ -100,28 +88,10 @@ func (s *Service) requireBuyers(ctx context.Context, field string, ids []int64, 
 	return nil
 }
 
-func (s *Service) requireOpenStore(ctx context.Context, storeID int64) error {
-	st, err := s.d.Directory.StoreState(ctx, storeID)
-	if err != nil {
-		return err
-	}
-	if !st.Exists {
-		return model.Invalid(ctx, "StoreID", model.InvalidStoreNotFound)
-	}
-	if st.Closed {
-		return model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
-	}
-	return nil
-}
-
-// CreateCampaign 以 actor 為發行者建立平台活動（DRAFT）；in.Issuer 被覆蓋。
-// 寫入前檢查：限店的店家存在且沒有關閉；DESIGNATED 的名單都是存在的買家（其他資格帶名單由 campaign.Create 以自己的錯誤拒絕，不查買家）。
 func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in campaign.CreateInput) (model.Campaign, error) {
 	in.Issuer = model.Issuer{AdminID: actor.AdminID}
-	if in.StoreID > 0 {
-		if err := s.requireOpenStore(ctx, in.StoreID); err != nil {
-			return model.Campaign{}, err
-		}
+	if in.StoreID != 0 {
+		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	if in.TargetType == model.TargetDesignated && len(in.TargetBuyers) > 0 && len(in.TargetBuyers) <= model.MaxTargetBuyers {
 		ids, index, err := uniqueBuyers(ctx, "TargetBuyers", in.TargetBuyers, model.MaxTargetBuyers)
@@ -140,7 +110,7 @@ func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in
 		}
 		out = c
 		return s.record(ctx, actor, auditCampaign, c.ID.String(), map[string]any{
-			"title": c.Title, "target_type": string(c.TargetType), "store_id": c.StoreID, "total_limit": c.TotalLimit,
+			"title": c.Title, "target_type": string(c.TargetType), "total_limit": c.TotalLimit,
 		})
 	})
 	return out, err

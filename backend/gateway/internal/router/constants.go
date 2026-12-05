@@ -174,35 +174,6 @@ const (
 )
 
 const (
-	// 共用 Resource
-	CouponsPath         = "/coupons"
-	CouponTemplatesPath = "/coupon_templates"
-	CouponQuotasPath    = "/coupon_quotas"
-
-	// App — Buyer
-	CouponsAvailable = "/available"
-	CouponsReceive   = "/:template_id/receive"
-	CouponsClaim     = "/:template_id/claim"
-
-	// App — Seller
-	CouponTemplateID     = "/:template_id"
-	CouponTemplateRevoke = "/:template_id/revoke"
-
-	// Admin — Template
-	AdminCouponTemplatePublish    = "/:template_id/publish"
-	AdminCouponTemplateDisable    = "/:template_id/disable"
-	AdminCouponTemplateIssue      = "/:template_id/issue"
-	AdminCouponTemplateDistribute = "/:template_id/distribute"
-
-	// Admin — Instance
-	AdminCouponCompensations = "/compensations"
-	AdminCouponVoid          = "/:instance_id/void"
-
-	// Admin — Quota
-	AdminCouponQuotaSeller = "/:store_id"
-)
-
-const (
 	AfterSalesPath                       = "/after_sales"
 	AfterSalesCaseNo                     = "/:case_no"
 	AfterSalesSupplement                 = "/:case_no/supplement"
@@ -326,7 +297,6 @@ const (
 	ServiceShipping   = "shipping"
 	ServiceAftersales = "aftersales"
 	ServiceCart       = "cart"
-	ServiceCoupon     = "coupon"
 	// ServiceInvoice 指向 invoice-service 的檔案串流面（INVOICE_SERVICE_FILE_PORT
 	// 10042），供三條 PDF 二進位子路由反代；與 gRPC 面（10041）無關。
 	ServiceInvoice = "invoice"

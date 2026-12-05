@@ -247,8 +247,9 @@ const addresses: Address[] = [
 
 const coupons: CartAvailableCoupon[] = [
 	{
-		id: 1,
+		id: "preview-coupon-1",
 		templateId: "preview-coupon-available",
+		hasStore: true,
 		name: "預覽優惠券・訂單折抵",
 		kind: "cash",
 		discountAmount: 100,
@@ -257,8 +258,9 @@ const coupons: CartAvailableCoupon[] = [
 		expires_at: Date.UTC(2026, 11, 31),
 	},
 	{
-		id: 2,
+		id: "preview-coupon-2",
 		templateId: "preview-coupon-unavailable",
+		hasStore: true,
 		name: "預覽優惠券・滿額門檻尚未達到",
 		kind: "cash",
 		discountAmount: 200,

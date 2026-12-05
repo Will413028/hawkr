@@ -93,7 +93,6 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 	}{
 		"seller.deleted":         {mqEvents, "SellerDeletedEvent", reflect.TypeOf(sellerDeleted{})},
 		"seller.suspended":       {mqEvents, "SellerSuspendedEvent", reflect.TypeOf(sellerSuspended{})},
-		"seller.unsuspended":     {mqEvents, "SellerUnsuspendedEvent", reflect.TypeOf(sellerUnsuspended{})},
 		"seller.profile.changed": {mqEvents, "SellerProfileChangedEvent", reflect.TypeOf(sellerProfileChanged{})},
 	} {
 		want, got := oldFields(t, c.path, c.old), newFields(c.mine)

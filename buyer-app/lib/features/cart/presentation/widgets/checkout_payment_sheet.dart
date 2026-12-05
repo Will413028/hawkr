@@ -1,4 +1,5 @@
 import '../cart_typography.dart';
+
 import 'package:hawkr_buyer/core/theme/app_colors.dart';
 import 'package:hawkr_buyer/core/theme/hk_tokens.dart';
 import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
@@ -8,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hawkr_api/errors.dart' show errorText;
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../../core/exceptions/seller_suspension_codes.dart';
@@ -59,7 +61,7 @@ class CheckoutCallbacks {
     this.onPaymentSucceeded,
   });
 
-  final Future<Map<String, dynamic>?> Function() onShowCouponSheet;
+  final Future<Voucher?> Function() onShowCouponSheet;
   final VoidCallback onReloadCart;
   final VoidCallback onClearCoupons;
 
@@ -210,12 +212,7 @@ class _CheckoutPaymentSheetState extends State<CheckoutPaymentSheet> {
     await _loadPreview();
   }
 
-  String _couponTemplateIdFrom(Map<String, dynamic> coupon) {
-    return coupon['couponId']?.toString() ??
-        coupon['coupon_id']?.toString() ??
-        coupon['templateId']?.toString() ??
-        '';
-  }
+  String _couponTemplateIdFrom(Voucher coupon) => coupon.campaign.id;
 
   Future<void> _doConfirm() async {
     if (_isConfirming) return;

@@ -103,6 +103,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get couponPickFromCustomersHint => '從客戶名單挑選這次發放的會員';
 
   @override
+  String get couponMaxDiscountRequired => '請填寫最高折抵上限';
+
+  @override
+  String get couponMaxDiscountWholeNumber => '最高折抵上限只能是數字';
+
+  @override
+  String get couponMaxDiscountPositive => '最高折抵上限至少為 1 元';
+
+  @override
+  String get couponPercentDiscountExample => '例如：10';
+
+  @override
+  String get couponPercentMustBeOneToNinetyNine => '折扣百分比需介於 1% 至 99%';
+
+  @override
   String get reportMessageTitle => '檢舉訊息';
 
   @override

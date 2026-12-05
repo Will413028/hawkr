@@ -20,7 +20,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -30,7 +30,7 @@ func Migrations() fs.FS {
 }
 
 // Deps 是模組需要的外部依賴，全部必填；clock 由組裝點注入。Orders 在上游搬進單體之前由
-// cmd/hawkr 以 internal/legacy 的 client 實作，Products 是 catalog 模組、Reviews 是 review 模組、Stores 是 seller 模組。
+// internal/app 以 internal/legacy 的 client 實作，Products 是 catalog 模組、Reviews 是 review 模組、Stores 是 seller 模組。
 type Deps struct {
 	DB       *db.DB
 	Orders   Orders

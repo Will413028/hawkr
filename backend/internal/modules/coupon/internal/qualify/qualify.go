@@ -12,16 +12,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Stores 是「店家目前是否停權」的 port：賣家發行的活動在發行店家停權期間不能領、不能鎖（D8 修訂）。
-// 讀取失敗就回錯誤，不降級（BD28）。
-type Stores interface {
-	StoreSuspended(ctx context.Context, storeID int64) (bool, error)
+type StoreFact struct {
+	StoreID         int64
+	Exists          bool
+	Closed          bool
+	FirstExposed    bool
+	Suspended       bool
+	PendingDeletion bool
+}
+
+type StoreFacts interface {
+	StoreFacts(ctx context.Context, storeID int64) (StoreFact, error)
 }
 
 // Deps 是判定的依賴。
 type Deps struct {
-	DB     *db.DB
-	Stores Stores
+	DB         *db.DB
+	StoreFacts StoreFacts
 }
 
 // Service 是資格判定。
@@ -31,27 +38,55 @@ type Service struct{ d Deps }
 func New(d Deps) *Service { return &Service{d: d} }
 
 type storeCache struct {
-	inner     Stores
-	suspended map[int64]bool
+	inner StoreFacts
+	facts map[int64]StoreFact
 }
 
-func (c *storeCache) StoreSuspended(ctx context.Context, storeID int64) (bool, error) {
-	if v, ok := c.suspended[storeID]; ok {
+func (c *storeCache) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
+	if v, ok := c.facts[storeID]; ok {
 		return v, nil
 	}
-	v, err := c.inner.StoreSuspended(ctx, storeID)
+	v, err := c.inner.StoreFacts(ctx, storeID)
 	if err != nil {
-		return false, err
+		return StoreFact{}, err
 	}
-	c.suspended[storeID] = v
+	c.facts[storeID] = v
 	return v, nil
 }
 
-// PerRequest 回傳只在一個請求內使用的判定：同一家店的停權狀態只問 Stores 一次（失敗不記，原樣回錯誤）。列表用它，避免每一列各打一次 port。
+func (s *Service) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
+	return s.d.StoreFacts.StoreFacts(ctx, storeID)
+}
+
 func (s *Service) PerRequest() *Service {
 	d := s.d
-	d.Stores = &storeCache{inner: s.d.Stores, suspended: map[int64]bool{}}
+	d.StoreFacts = &storeCache{inner: s.d.StoreFacts, facts: map[int64]StoreFact{}}
 	return &Service{d: d}
+}
+
+func RequireStoreExists(ctx context.Context, stores StoreFacts, storeID int64) (StoreFact, error) {
+	fact, err := stores.StoreFacts(ctx, storeID)
+	if err != nil {
+		return StoreFact{}, err
+	}
+	if !fact.Exists {
+		return StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)
+	}
+	return fact, nil
+}
+
+func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64, rejectClosed bool) error {
+	fact, err := RequireStoreExists(ctx, stores, storeID)
+	if err != nil {
+		return err
+	}
+	if rejectClosed && fact.Closed {
+		return model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
+	}
+	if !fact.FirstExposed {
+		return model.Precondition(ctx, model.ReasonStoreNotPublic)
+	}
+	return nil
 }
 
 // Check 回報 buyerID 在 now 能不能領或使用 c：活動必須是 ACTIVE、now 在 [StartAt, EndAt]，而且符合 TargetType。
@@ -64,11 +99,11 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, no
 		return model.Precondition(ctx, model.ReasonOutsideWindow)
 	}
 	if c.IssuerStoreID != nil {
-		suspended, err := s.d.Stores.StoreSuspended(ctx, *c.IssuerStoreID)
+		fact, err := RequireStoreExists(ctx, s, *c.IssuerStoreID)
 		if err != nil {
 			return fmt.Errorf("coupon：讀店家 %d 的停權狀態：%w", *c.IssuerStoreID, err)
 		}
-		if suspended {
+		if fact.Suspended || fact.PendingDeletion {
 			return model.Precondition(ctx, model.ReasonStoreSuspended)
 		}
 	}

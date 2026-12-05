@@ -664,6 +664,9 @@ func TestOverlappingReconcilersTransitionTheAcceptanceExactlyOnce(t *testing.T) 
 	gate := &gateOrders{entered: make(chan struct{}), release: make(chan struct{})}
 	rec := f.m.ordersRec
 	rec.Orders = gate
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(gate.release) }) }
+	t.Cleanup(release)
 	first := make(chan int, 1)
 	go func() {
 		n, err := rec.Reconcile(context.Background(), fakeStates{})
@@ -676,7 +679,7 @@ func TestOverlappingReconcilersTransitionTheAcceptanceExactlyOnce(t *testing.T) 
 	if n, err := rec.Reconcile(context.Background(), fakeStates{}); err != nil || n != 0 {
 		t.Fatalf("重疊的對帳要略過：n=%d err=%v", n, err)
 	}
-	close(gate.release)
+	release()
 	if n := <-first; n != 0 {
 		t.Fatalf("第一個對帳記下訂單，不算失敗：%d", n)
 	}

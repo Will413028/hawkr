@@ -81,6 +81,34 @@
     },
     "unknown": "未知"
   },
+  "coupon": {
+    "CampaignStatus": {
+      "CAMPAIGN_STATUS_ACTIVE": "進行中",
+      "CAMPAIGN_STATUS_DRAFT": "草稿",
+      "CAMPAIGN_STATUS_ENDED": "已結束"
+    },
+    "DiscountType": {
+      "DISCOUNT_TYPE_CASH": "現金",
+      "DISCOUNT_TYPE_PERCENT": "百分比"
+    },
+    "TargetType": {
+      "TARGET_TYPE_ALL": "全部",
+      "TARGET_TYPE_COMPENSATION": "系統補償",
+      "TARGET_TYPE_DESIGNATED": "指定名單",
+      "TARGET_TYPE_MEMBER": "會員"
+    },
+    "VoucherOrigin": {
+      "VOUCHER_ORIGIN_CLAIM": "買家領取",
+      "VOUCHER_ORIGIN_COMPENSATION": "系統補償",
+      "VOUCHER_ORIGIN_GRANT": "指定發放"
+    },
+    "VoucherStatus": {
+      "VOUCHER_STATUS_AVAILABLE": "可用",
+      "VOUCHER_STATUS_LOCKED": "鎖定",
+      "VOUCHER_STATUS_REDEEMED": "已用",
+      "VOUCHER_STATUS_VOIDED": "作廢"
+    }
+  },
   "crm": {
     "CustomerSort": {
       "CUSTOMER_SORT_FIRST_ORDER_TIME": "首購時間",

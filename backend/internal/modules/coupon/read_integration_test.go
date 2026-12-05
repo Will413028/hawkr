@@ -86,7 +86,7 @@ func TestListVouchersCheckoutUsesTheLockChecks(t *testing.T) {
 	f := setup(t)
 	ok := f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 200 }), buyer1)
 	f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 5000 }), buyer1)
-	f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.StoreID = storeB }), buyer1)
+	f.claim(f.sellerCampaign(storeB), buyer1)
 	co := &coupon.Checkout{StoreID: storeA, OrderAmount: 1000}
 	p, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1, Checkout: co})
 	if err != nil || len(p.Vouchers) != 1 || p.Vouchers[0].Voucher.ID != ok.ID || p.Vouchers[0].EstimatedDiscount != 100 {
@@ -158,7 +158,7 @@ func TestListClaimableScopesToTheStoreAndFailsWhenAPortFails(t *testing.T) {
 	if len(ids) != 2 || !slices.Contains(ids, platform.ID) || !slices.Contains(ids, mine.ID) {
 		t.Fatalf("store_id=A 應是全平台與 A 店的活動：%v", ids)
 	}
-	member := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.StoreID = coupon.TargetMember, storeA })
+	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	has := func() bool {
 		p, err := f.m.ListClaimable(context.Background(), coupon.ClaimableInput{BuyerID: buyer1})
 		if err != nil {
@@ -183,7 +183,7 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 	})
 	b1 := f.sellerCampaign(storeB)
 	if _, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAdminCompensation, SourceID: "c1", BuyerID: buyer1, StoreID: storeA, Title: "補償", Amount: 100, MinOrderAmount: 500,
+		SourceType: coupon.SourceAftersalesCase, SourceID: "c1", BuyerID: buyer1, StoreID: storeA, Title: "補償", Amount: 100, MinOrderAmount: 500,
 		EndAt: base.Add(windowLen), Issuer: coupon.Issuer{AdminID: adminID},
 	}); err != nil {
 		t.Fatalf("補償券：%v", err)
@@ -231,6 +231,7 @@ func TestListClaimableSkipsDesignatedCampaignsOfOtherBuyersBeforeAskingStores(t 
 	mine := f.sellerCampaign(storeB, func(in *coupon.CreateCampaignInput) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
 	})
+	f.stores.calls.Store(0)
 	p, err := f.m.ListClaimable(context.Background(), coupon.ClaimableInput{BuyerID: buyer1})
 	if err != nil || len(p.Campaigns) != 1 || p.Campaigns[0].ID != mine.ID {
 		t.Fatalf("可領的活動：err=%v %+v", err, p.Campaigns)
@@ -260,6 +261,19 @@ func TestListVouchersCheckoutAsksStoresOncePerStore(t *testing.T) {
 	}
 	if got := f.stores.calls.Load(); got != 1 {
 		t.Fatalf("可領列表的 3 個同店活動問了 Stores %d 次，應是 1 次", got)
+	}
+}
+
+func TestClaimReadsStoreFactsOnce(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.StoreID = storeA })
+	f.stores.calls.Store(0)
+	if _, err := f.m.Claim(context.Background(), c.ID, buyer1); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.stores.calls.Load(); got != 1 {
+		t.Fatalf("Claim read store facts %d times, want once", got)
 	}
 }
 

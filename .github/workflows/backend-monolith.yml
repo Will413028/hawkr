@@ -211,6 +211,9 @@ jobs:
         with:
           version: ${{ steps.buf.outputs.version }}
           setup_only: true
+      - name: Legacy proto lint
+        if: always()
+        run: buf lint internal/legacy/proto
       - name: Connect 生成物 drift
         if: always()
         run: |

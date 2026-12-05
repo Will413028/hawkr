@@ -4,6 +4,8 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 )
 
@@ -34,7 +36,17 @@ func (m *Module) AdminVoidVoucher(ctx context.Context, actor adminaudit.Actor, i
 
 // AdminSetSellerQuota 設定店家同時進行的活動數上限。
 func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error {
+	if storeID <= 0 {
+		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
+	}
+	if _, err := qualify.RequireStoreExists(ctx, m.storeFacts, storeID); err != nil {
+		return err
+	}
 	return m.admin.SetSellerQuota(ctx, actor, storeID, maxCount)
+}
+
+func (m *Module) AdminGetSellerQuota(ctx context.Context, storeID int64) (int32, error) {
+	return m.read.GetSellerQuota(ctx, storeID)
 }
 
 // AdminListCampaigns 列出平台與店家的活動（後台），不含補償活動。

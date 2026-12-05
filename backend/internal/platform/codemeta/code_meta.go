@@ -362,96 +362,6 @@ func MediaUploadSessionStatusFromValue(value string) (MediaUploadSessionStatus, 
 	return MediaUploadSessionStatus{}, false
 }
 
-// ===== CouponTemplateStatus =====
-// 優惠券模板生命週期狀態
-
-type CouponTemplateStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	CouponTemplateStatusDraft    = CouponTemplateStatus{Code: "DRAFT", Value: "0", Label: "草稿", Description: "尚未發布"}
-	CouponTemplateStatusActive   = CouponTemplateStatus{Code: "ACTIVE", Value: "1", Label: "進行中", Description: "可領取/使用"}
-	CouponTemplateStatusInactive = CouponTemplateStatus{Code: "INACTIVE", Value: "2", Label: "已停用", Description: "暫停使用"}
-	CouponTemplateStatusExpired  = CouponTemplateStatus{Code: "EXPIRED", Value: "3", Label: "已過期", Description: "超過有效期限"}
-	CouponTemplateStatusRevoked  = CouponTemplateStatus{Code: "REVOKED", Value: "4", Label: "已收回", Description: "已被管理員收回"}
-)
-
-var AllCouponTemplateStatuss = []CouponTemplateStatus{
-	CouponTemplateStatusDraft,
-	CouponTemplateStatusActive,
-	CouponTemplateStatusInactive,
-	CouponTemplateStatusExpired,
-	CouponTemplateStatusRevoked,
-}
-
-func CouponTemplateStatusFromCode(code string) (CouponTemplateStatus, bool) {
-	for _, v := range AllCouponTemplateStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return CouponTemplateStatus{}, false
-}
-
-func CouponTemplateStatusFromValue(value string) (CouponTemplateStatus, bool) {
-	for _, v := range AllCouponTemplateStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return CouponTemplateStatus{}, false
-}
-
-// ===== CouponInstanceStatus =====
-// 優惠券實例使用狀態
-
-type CouponInstanceStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	CouponInstanceStatusUnused   = CouponInstanceStatus{Code: "UNUSED", Value: "0", Label: "未使用", Description: "尚未使用"}
-	CouponInstanceStatusReserved = CouponInstanceStatus{Code: "RESERVED", Value: "1", Label: "已鎖定", Description: "結帳鎖定中"}
-	CouponInstanceStatusUsed     = CouponInstanceStatus{Code: "USED", Value: "2", Label: "已使用", Description: "已核銷"}
-	CouponInstanceStatusExpired  = CouponInstanceStatus{Code: "EXPIRED", Value: "3", Label: "已過期", Description: "超過有效期限"}
-	CouponInstanceStatusRevoked  = CouponInstanceStatus{Code: "REVOKED", Value: "4", Label: "已收回", Description: "已被管理員收回"}
-	CouponInstanceStatusAnnul    = CouponInstanceStatus{Code: "ANNUL", Value: "5", Label: "已作廢", Description: "已作廢（退款等）"}
-)
-
-var AllCouponInstanceStatuss = []CouponInstanceStatus{
-	CouponInstanceStatusUnused,
-	CouponInstanceStatusReserved,
-	CouponInstanceStatusUsed,
-	CouponInstanceStatusExpired,
-	CouponInstanceStatusRevoked,
-	CouponInstanceStatusAnnul,
-}
-
-func CouponInstanceStatusFromCode(code string) (CouponInstanceStatus, bool) {
-	for _, v := range AllCouponInstanceStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return CouponInstanceStatus{}, false
-}
-
-func CouponInstanceStatusFromValue(value string) (CouponInstanceStatus, bool) {
-	for _, v := range AllCouponInstanceStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return CouponInstanceStatus{}, false
-}
-
 // ===== RefundRequestStatus =====
 // 退款申請審核流程狀態
 
@@ -2684,44 +2594,6 @@ func WeightUnitFromValue(value string) (WeightUnit, bool) {
 	return WeightUnit{}, false
 }
 
-// ===== CouponType =====
-// 優惠券折扣方式
-
-type CouponType struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	CouponTypeCash    = CouponType{Code: "CASH", Value: "1", Label: "現金折扣", Description: "固定金額折抵"}
-	CouponTypePercent = CouponType{Code: "PERCENT", Value: "2", Label: "百分比折扣", Description: "按百分比折抵"}
-)
-
-var AllCouponTypes = []CouponType{
-	CouponTypeCash,
-	CouponTypePercent,
-}
-
-func CouponTypeFromCode(code string) (CouponType, bool) {
-	for _, v := range AllCouponTypes {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return CouponType{}, false
-}
-
-func CouponTypeFromValue(value string) (CouponType, bool) {
-	for _, v := range AllCouponTypes {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return CouponType{}, false
-}
-
 // ===== IssuerType =====
 // 優惠券發行者類型
 
@@ -2758,48 +2630,6 @@ func IssuerTypeFromValue(value string) (IssuerType, bool) {
 		}
 	}
 	return IssuerType{}, false
-}
-
-// ===== CouponTargetType =====
-// 優惠券發放目標類型
-
-type CouponTargetType struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	CouponTargetTypeAll          = CouponTargetType{Code: "ALL", Value: "1", Label: "全體買家", Description: "發券時已註冊的所有買家"}
-	CouponTargetTypeMember       = CouponTargetType{Code: "MEMBER", Value: "2", Label: "賣家會員", Description: "與賣家有完成交易紀錄的買家"}
-	CouponTargetTypeDesignated   = CouponTargetType{Code: "DESIGNATED", Value: "3", Label: "指定買家", Description: "賣家手動指定的買家名單"}
-	CouponTargetTypeCompensation = CouponTargetType{Code: "COMPENSATION", Value: "4", Label: "補償券", Description: "售後/退款補償發放"}
-)
-
-var AllCouponTargetTypes = []CouponTargetType{
-	CouponTargetTypeAll,
-	CouponTargetTypeMember,
-	CouponTargetTypeDesignated,
-	CouponTargetTypeCompensation,
-}
-
-func CouponTargetTypeFromCode(code string) (CouponTargetType, bool) {
-	for _, v := range AllCouponTargetTypes {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return CouponTargetType{}, false
-}
-
-func CouponTargetTypeFromValue(value string) (CouponTargetType, bool) {
-	for _, v := range AllCouponTargetTypes {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return CouponTargetType{}, false
 }
 
 // ===== RefundReason =====

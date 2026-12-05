@@ -430,10 +430,10 @@ type Campaign struct {
 	// 訂單金額的門檻；0 是沒有門檻。
 	ThresholdAmount int64      `protobuf:"varint,5,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
 	TargetType      TargetType `protobuf:"varint,6,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
-	// 適用的店家；不設是全平台。這家店不顯示（沒公開過）時也不設，client 不區分兩者，以 store_id 判斷適用範圍。
+	// 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
 	Store *v1alpha1.StoreCard `protobuf:"bytes,7,opt,name=store,proto3,oneof" json:"store,omitempty"`
-	// 適用的店家 ID；不設是全平台。
-	StoreId *string `protobuf:"bytes,8,opt,name=store_id,json=storeId,proto3,oneof" json:"store_id,omitempty"`
+	// 限店活動的店家 ID；只有限店活動設定，是適用範圍的唯一依據。
+	StoreId string `protobuf:"bytes,8,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	// 生效時間窗。
 	StartTime     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
@@ -532,8 +532,8 @@ func (x *Campaign) GetStore() *v1alpha1.StoreCard {
 }
 
 func (x *Campaign) GetStoreId() string {
-	if x != nil && x.StoreId != nil {
-		return *x.StoreId
+	if x != nil {
+		return x.StoreId
 	}
 	return ""
 }
@@ -1040,7 +1040,7 @@ func (x *ClaimCouponResponse) GetVoucher() *Voucher {
 	return nil
 }
 
-// SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。
+// SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。SellerCampaign 只由以呼叫者此刻的店為範圍的方法回傳；舊資料沒有公開店家卡片時 campaign.store 不設，但活動仍屬於呼叫者此刻的店。
 type SellerCampaign struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Campaign *Campaign              `protobuf:"bytes,1,opt,name=campaign,proto3" json:"campaign,omitempty"`
@@ -1149,7 +1149,7 @@ type CampaignInput struct {
 	Discount isCampaignInput_Discount `protobuf_oneof:"discount"`
 	// 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
 	ThresholdAmount int64 `protobuf:"varint,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
-	// 店家只能建 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument（消費紀錄的資料還沒有接上）。
+	// 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
 	TargetType TargetType             `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
 	StartTime  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// 必須晚於現在與 start_time。
@@ -1791,7 +1791,7 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x0fPercentDiscount\x12\x1d\n" +
 	"\apercent\x18\x01 \x01(\x05B\x03\xe0A\x02R\apercent\x12\"\n" +
 	"\n" +
-	"max_amount\x18\x02 \x01(\x03B\x03\xe0A\x02R\tmaxAmount\"\xc2\x04\n" +
+	"max_amount\x18\x02 \x01(\x03B\x03\xe0A\x02R\tmaxAmount\"\xb0\x04\n" +
 	"\bCampaign\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x19\n" +
 	"\x05title\x18\x02 \x01(\tB\x03\xe0A\x03R\x05title\x12>\n" +
@@ -1800,16 +1800,15 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x10threshold_amount\x18\x05 \x01(\x03B\x03\xe0A\x03R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x06 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x03R\n" +
 	"targetType\x12@\n" +
-	"\x05store\x18\a \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03H\x01R\x05store\x88\x01\x01\x12#\n" +
-	"\bstore_id\x18\b \x01(\tB\x03\xe0A\x03H\x02R\astoreId\x88\x01\x01\x12>\n" +
+	"\x05store\x18\a \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03H\x01R\x05store\x88\x01\x01\x12\x1e\n" +
+	"\bstore_id\x18\b \x01(\tB\x03\xe0A\x03R\astoreId\x12>\n" +
 	"\n" +
 	"start_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tstartTime\x12:\n" +
 	"\bend_time\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\aendTimeB\n" +
 	"\n" +
 	"\bdiscountB\b\n" +
-	"\x06_storeB\v\n" +
-	"\t_store_id\"\x97\x03\n" +
+	"\x06_store\"\x97\x03\n" +
 	"\aVoucher\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12@\n" +
 	"\bcampaign\x18\x02 \x01(\v2\x1f.hawkr.coupon.v1alpha1.CampaignB\x03\xe0A\x03R\bcampaign\x12A\n" +
