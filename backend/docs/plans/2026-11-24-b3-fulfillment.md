@@ -68,7 +68,7 @@
 - [x] **1. 文件前置**（被擋於：R4）
   - 範圍：主計畫 B1、B3、B6、B8、B9 條目依 ADR 2026-11-24 修訂改寫（B8 加出貨、B6 報價來源、B9 退貨物流、B1 的託運單觸發作廢）；對設計書 69 的引用改指 ADR 修訂；假日段修正。
   - 驗收：`rg -n '設計書 ?69' backend/docs docs` 只剩歷史紀錄；`python3 scripts/check-doc-paths.py` 綠。
-- [ ] **2a. seller 運費設定與報價**（被擋於：R2、R6）
+- [x] **2a. seller 運費設定與報價**（被擋於：R2、R6）
   - 範圍：seller 模組加運費設定表（atlas migration；`store_id` 為主鍵、固定運費 TWD `>= 0`、免運門檻可空且有值時 `> 0`、處理天數 1–7 預設 3，CHECK 約束）；純函式報價（輸入設定與商品小計，回運費與距免運差額；小計 `>=` 門檻免運，沒有門檻時不回差額）；根套件提供載入並報價的方法，沒有設定的店家回 failed_precondition；根套件提供「店家是否已設定運費」供 catalog 上架檢查（2b）；Connect：`SellerAppService` 加 `GetMyShippingFee`（讀，`CAP_ACCOUNT_SELF_READ`，區分未設定）與 `SaveMyShippingFee`（寫，`CAP_STOREFRONT_WRITE`，R6）；`GetMyOnboarding` 加伺服器推導的「運費設定」任務（已設定即完成；不併入開通閘門 `Complete`，R6）；報價不開對外 RPC（P4）；生成 Go／TS／Dart；文字走模組 `internal/text`；`backend/docs/modules/seller.md` 補運費設定。
   - 消費端：`rg -n 'SellerAppService|OnboardingTaskId' website admin buyer-app seller-app packages -g '!**/gen/**' -g '!node_modules'`；B6、B8 計畫（尚未開工）。
   - 不能動：seller 既有 RPC 與表；`CapShippingSetup` 與 proto enum 值 14（2c 才刪）；`MissingExposure` 與公開上架規則（R6）。
@@ -82,9 +82,10 @@
   - 範圍：seller 刪 `CapShippingSetup` 與其條件；proto 刪 `SELLER_CAPABILITY_SHIPPING_SETUP` 並 `reserved 14` 與名稱；gateway 的 token 若步驟 5 尚未刪則一併刪；website、seller-app 的消費端（`shippingGateOf`、`my_store.dart` 的閘門、`seller_certification_gate.dart`、`onboarding_tasks.dart`、fixture 與測試）改讀 2a 的上手任務；ADR `docs/adr/2026-09-18-seller-capability-authorization.md` 加修訂段；`capability_test.go` 中「只有 SHIPPING_SETUP 與 PUBLIC_LISTING 需要 ONBOARDING_COMPLETE」的不變量改寫。
   - 消費端：`rg -n 'SHIPPING_SETUP|ShippingSetup|shippingGate' backend api website seller-app packages -g '!**/gen/**' -g '!node_modules'`
   - 驗收：上列 `rg` 為 0（`reserved` 行除外）；`TestCapabilityTokensMatchGateway` 綠；website、seller-app 檢查同步驟 3。
-- [ ] **3. 運費設定畫面**（被擋於：2a、R1 第 4 組）
+- [x] **3. 運費設定畫面**（被擋於：2a、R1 第 4 組）
   - 線框：Will 2026-12-05 同意（website 沿用 `/seller-center/me/shipping` 路由，表單三欄：固定運費、免運門檻選填、處理天數預填 3；seller-app 設定頁同欄位；上手清單 `EDIT_SHIPPING_FEE` 導向此頁）。
   - 合併：2a 與步驟 3 同一批合進 dev（2a 的上手任務沒有畫面就會讓賣家卡住，code-review F1）。
+  - seller-app：dev 已依 2026-12-05 的 iOS-only Swift 決策刪除 Flutter App 與 Dart 套件，步驟 3 的 seller-app 畫面與 Dart 生成物隨 rebase 捨棄，只交付 website；本計畫其餘 seller-app、buyer-app 的範圍同樣失效。
   - 範圍：website 賣家設定與 seller-app 設定加「運費設定」（固定運費、免運門檻、處理天數）；先交線框取得 Will 同意；在上手清單取代「物流設定」步驟。
   - 消費端：`client-inventory.md` §4。
   - 驗收：website `pnpm` lint、typecheck、unit；seller-app analyze、format、custom_lint、生成檢查與改到的測試檔（完整 `flutter test` 交 CI）；mutation：送出不帶處理天數、錯誤不顯示伺服器文字，各自要有測試失敗。
@@ -153,3 +154,5 @@ R1–R6 已決 2026-11-24 Will（照建議；R6 選「改成運費設定已填�
 | 0 基線 | 未開始 | | | |
 | 1 文件前置 | 完成 | 基線：`check-doc-paths.py` 綠；完成後 `rg -n '設計書 ?69' backend/docs docs` 只剩本計畫與附件 | 無 | 分支 `b3-d-docs` |
 | 7 文件 | 程式完成待驗收 | 基線：`check-doc-paths.py`、`check-payuni-residue.py` 綠，物流商字眼 45 檔（不含 plans、ADR）；完成後兩支腳本綠，剩 16 檔，皆非物流商：`Kubernetes`、`Uber Fx` 子字串，PayUni 金流付款類型（7-ELEVEN ibon），CodeMeta 來源 md 與 `generate.sh`（物流值域歸步驟 4） | CodeMeta 4 份 md 與 `generate.sh` 的物流值等步驟 4 | 分支 `b3-d-docs` |
+| 2a seller 運費 | 完成 | gofmt、lint-monolith、vet、buf lint；seller integration（本機 Postgres）；mutation `b3-2a` 10/10；code-review 3 輪；PR #570 CI 全綠 | 無 | PR #570 |
+| 3 運費畫面 | 完成 | website lint、tsc、unit（vitest 730、node:test 2037）；mutation `b3-3` 5/5（website）；code-review 3 輪；PR #570 CI 全綠 | Playwright e2e 只在 push dev 後跑（`website-e2e.yml` 對 PR→dev 跳過），合併後看；seller-app 已刪除 | PR #570 |
