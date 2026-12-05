@@ -73,8 +73,7 @@ var bizHTTPStatus = map[int32]int{
 
 	bizcode.FeatureAddressLookupDisabled: http.StatusFailedDependency,
 
-	bizcode.FeaturePayuniMerchantDisabled:   http.StatusFailedDependency,
-	bizcode.FeatureShippingProviderDisabled: http.StatusFailedDependency,
+	bizcode.FeaturePayuniMerchantDisabled: http.StatusFailedDependency,
 }
 
 // StatusForBizCode 回傳業務碼對應的 HTTP status，未登錄者塌縮成 409。

@@ -17,7 +17,6 @@ func registerOrderRoutes(app *gin.RouterGroup, admin *gin.RouterGroup, h *handle
 		orders.GET(OrderNo, sellerViewGuard(authz.CapOrderFulfill), h.GetOrder)
 		orders.POST(OrderCancellations, h.CancelOrder)
 		orders.POST(OrderConfirmReceipt, h.ConfirmReceipt)
-		orders.GET(OrderLogistics, h.GetOrderLogistics)
 	}
 
 	admin.GET(OrdersPath, h.SearchOrders)

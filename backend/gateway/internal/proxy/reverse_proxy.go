@@ -109,12 +109,6 @@ var services = map[string]ServiceConfig{
 		Port:   getEnvOrDefault("AFTERSALES_SERVICE_PORT", "9922"),
 		Prefix: "",
 	},
-	"shipping": {
-		Name:   "shipping-service",
-		Host:   getEnvOrDefault("SHIPPING_SERVICE_HOST", "127.0.0.1"),
-		Port:   getEnvOrDefault("SHIPPING_SERVICE_PORT", "9930"),
-		Prefix: "",
-	},
 	"invoice": {
 		Name:   "invoice-service",
 		Host:   getEnvOrDefault("INVOICE_SERVICE_HOST", "127.0.0.1"),

@@ -77,9 +77,7 @@ func (p RateLimitPolicy) limitFor(t tier, k SubjectKind) int {
 const publicNamespace = "/api/v1/public"
 
 var exemptExact = map[string]struct{}{
-	"/api/v1/health":      {},
-	"/store_map/return":   {},
-	"/store_map/redirect": {},
+	"/api/v1/health": {},
 	"/.well-known/apple-developer-merchantid-domain-association.txt": {},
 }
 
