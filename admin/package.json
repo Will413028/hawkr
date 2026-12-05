@@ -52,6 +52,6 @@
 		"tsx": "^4.23.15",
 		"typescript": "catalog:",
 		"typescript-compiler-api": "catalog:",
-		"wrangler": "^4.165.0"
+		"wrangler": "^4.166.0"
 	}
 }
