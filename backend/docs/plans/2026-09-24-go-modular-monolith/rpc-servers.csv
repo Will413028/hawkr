@@ -205,7 +205,7 @@ CouponService,BuyerClaimCoupon,coupon-service,api: CouponAppService.ClaimCoupon 
 CouponService,ValidateCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
 CouponService,ReserveCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
 CouponService,ConsumeCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
-CouponService,ReleaseCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order and aftersales callers until B8/B9 (D1)
+CouponService,ReleaseCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient and CouponConsumptionWorker until B8 (D1)
 CouponService,SellerCreateTemplate,coupon-service,api: CouponAppService.CreateCampaign with atomic quota check and discount validation (steps B7-2/B7-3; BD15/32)
 CouponService,SellerListTemplates,coupon-service,api: CouponAppService.ListCampaigns (step B7-3)
 CouponService,SellerGetTemplateDetail,coupon-service,api: CouponAppService.GetCampaign (step B7-3)

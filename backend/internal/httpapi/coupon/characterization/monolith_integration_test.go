@@ -90,21 +90,15 @@ func exposableStore(t *testing.T, d *db.DB, accountID int64) {
 
 type sellerStores struct{ sellers *seller.Module }
 
-func (s sellerStores) StoreSuspended(ctx context.Context, storeID int64) (bool, error) {
-	st, err := s.sellers.Store(ctx, storeID)
+func (s sellerStores) StoreFacts(ctx context.Context, storeID int64) (coupon.StoreFact, error) {
+	facts, err := s.sellers.StoreFacts(ctx, storeID)
 	if err != nil {
-		return false, err
+		return coupon.StoreFact{}, err
 	}
-	return st.Suspended(), nil
-}
-
-// StoreState 與 internal/app 的 couponStores 同一個做法：店家不存在回 Exists=false。
-func (s sellerStores) StoreState(ctx context.Context, storeID int64) (coupon.StoreState, error) {
-	state, err := s.sellers.StoreState(ctx, storeID)
-	if err != nil {
-		return coupon.StoreState{}, err
-	}
-	return coupon.StoreState{StoreID: state.StoreID, Exists: state.Exists, Closed: state.Closed, FirstExposed: state.FirstExposed, HasPublicCard: state.HasPublicCard, Card: state.Card}, nil
+	return coupon.StoreFact{
+		StoreID: facts.StoreID, Exists: facts.Exists, Closed: facts.Closed,
+		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,
+	}, nil
 }
 
 type buyerExists struct{ buyers *buyer.Module }
@@ -164,7 +158,7 @@ func startMonolith(t *testing.T) *monolith {
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Now: time.Now, Logger: log})
 	crmModule := crm.New(crm.Deps{DB: d, Jobs: queue, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	couponModule := coupon.New(coupon.Deps{DB: d, Stores: sellerStores{sellers}, Buyers: buyerExists{buyers}, StoreDirectory: sellerStores{sellers}, NewID: uuid.NewV7, Now: time.Now})
+	couponModule := coupon.New(coupon.Deps{DB: d, StoreFacts: sellerStores{sellers}, Buyers: buyerExists{buyers}, NewID: uuid.NewV7, Now: time.Now})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

@@ -199,7 +199,7 @@ type CardStatus = model.CardStatus
 // StoreCard 是曾經公開過的店家的卡片資料：店名、logo、封面與營運狀態。
 type StoreCard = model.StoreCard
 
-type StoreState = model.StoreState
+type StoreFacts = model.StoreFacts
 
 const (
 	// CardOpen 營業中：此刻可以公開曝光。
@@ -499,8 +499,8 @@ func (m *Module) StoreCards(ctx context.Context, storeIDs []int64) ([]StoreCard,
 	return m.profile.StoreCards(ctx, storeIDs)
 }
 
-func (m *Module) StoreState(ctx context.Context, storeID int64) (StoreState, error) {
-	return m.profile.StoreState(ctx, storeID)
+func (m *Module) StoreFacts(ctx context.Context, storeID int64) (StoreFacts, error) {
+	return m.profile.StoreFacts(ctx, storeID)
 }
 
 // StoreExposure 是店家（含已關閉的 stint）與它此刻是否可以公開曝光。

@@ -444,6 +444,19 @@ func TestIssueCompensationRequiresFirstExposure(t *testing.T) {
 	}
 }
 
+func TestIssueCompensationPreservesClosedStoreBehavior(t *testing.T) {
+	f := setup(t)
+	f.dir.closed[storeA] = true
+	in := coupon.CompensationInput{
+		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-CLOSED-STORE", BuyerID: buyer1, StoreID: storeA,
+		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
+	}
+	res, err := f.m.IssueCompensation(context.Background(), in)
+	if err != nil || !res.Created {
+		t.Fatalf("補償路徑目前不檢查店家關閉狀態：result=%+v err=%v", res, err)
+	}
+}
+
 func TestClaimRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	c := f.sellerCampaign(storeA)
@@ -488,7 +501,7 @@ func TestCompensationRules(t *testing.T) {
 		t.Fatalf("被擋下的補償不能留下活動：%d", got)
 	}
 	admin := ok
-	admin.SourceType, admin.SourceID, admin.MinOrderAmount, admin.Issuer = coupon.SourceAdminCompensation, "ADM-1", 0, coupon.Issuer{AdminID: adminID}
+	admin.SourceType, admin.SourceID, admin.MinOrderAmount, admin.Issuer = coupon.SourceAftersalesCase, "AS-ADMIN-1", 0, coupon.Issuer{AdminID: adminID}
 	if _, err := f.m.IssueCompensation(context.Background(), admin); err != nil {
 		t.Fatalf("admin 的補償可以沒有門檻：%v", err)
 	}
@@ -615,6 +628,26 @@ func TestSuspendedStoreBlocksClaimAndLockButNotRedeem(t *testing.T) {
 	f.stores.set(storeA, false)
 	f.claim(seller, buyer1)
 	f.mustLock(held, "O1")
+}
+
+func TestPendingDeletionStoreBlocksClaimAndLockUntilDeletionIsCancelled(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	campaign := f.campaign(func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{StoreID: storeA} })
+	held := f.claim(campaign, buyer2)
+	f.dir.setPendingDeletion(storeA, true)
+	if _, err := f.m.Claim(context.Background(), campaign.ID, buyer1); coupon.ReasonOf(err) != coupon.ReasonStoreSuspended {
+		t.Fatalf("waiting-deletion store claim = %v, want store-suspended reason", err)
+	}
+	if _, err := f.lock(held, "O-PENDING-DELETION"); coupon.ReasonOf(err) != coupon.ReasonStoreSuspended {
+		t.Fatalf("waiting-deletion store lock = %v, want store-suspended reason", err)
+	}
+	if got := f.voucherStatus(held.ID); got != "AVAILABLE" {
+		t.Fatalf("blocked voucher status = %s, want AVAILABLE", got)
+	}
+	f.dir.setPendingDeletion(storeA, false)
+	f.claim(campaign, buyer1)
+	f.mustLock(held, "O-PENDING-DELETION")
 }
 
 // 同一筆訂單在兩個 transaction 各鎖一張不同的券：後到的在 UPDATE 卡在唯一鍵上，先到的 commit 後它撞上 vouchers_order_no_key，

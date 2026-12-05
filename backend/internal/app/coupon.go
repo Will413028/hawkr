@@ -16,25 +16,18 @@ import (
 type couponStores struct{ sellers storeReader }
 
 type storeReader interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
-	StoreState(ctx context.Context, storeID int64) (seller.StoreState, error)
+	StoreFacts(ctx context.Context, storeID int64) (seller.StoreFacts, error)
 }
 
-func (s couponStores) StoreSuspended(ctx context.Context, storeID int64) (bool, error) {
-	st, err := s.sellers.Store(ctx, storeID)
+func (s couponStores) StoreFacts(ctx context.Context, storeID int64) (coupon.StoreFact, error) {
+	facts, err := s.sellers.StoreFacts(ctx, storeID)
 	if err != nil {
-		return false, err
+		return coupon.StoreFact{}, err
 	}
-	return st.Suspended(), nil
-}
-
-// StoreState 是 coupon 的 StoreDirectory port 的 adapter：店家不存在（NotFound）回 Exists=false，其他讀取失敗原樣回錯誤；停權不看。
-func (s couponStores) StoreState(ctx context.Context, storeID int64) (coupon.StoreState, error) {
-	state, err := s.sellers.StoreState(ctx, storeID)
-	if err != nil {
-		return coupon.StoreState{}, err
-	}
-	return coupon.StoreState{StoreID: state.StoreID, Exists: state.Exists, Closed: state.Closed, FirstExposed: state.FirstExposed, HasPublicCard: state.HasPublicCard, Card: state.Card}, nil
+	return coupon.StoreFact{
+		StoreID: facts.StoreID, Exists: facts.Exists, Closed: facts.Closed,
+		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,
+	}, nil
 }
 
 type couponBuyers struct{ buyers buyerReader }
@@ -59,7 +52,7 @@ func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error
 
 func newCoupon(d *db.DB, sellers *seller.Module, buyers *buyer.Module, bus *events.Bus) *coupon.Module {
 	stores := couponStores{sellers}
-	return coupon.New(coupon.Deps{DB: d, Stores: stores, Buyers: couponBuyers{buyers}, StoreDirectory: stores, Events: bus, NewID: uuid.NewV7, Now: time.Now})
+	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: time.Now})
 }
 
 func subscribeCouponEvents(bus *events.Bus, m *coupon.Module) {

@@ -15,7 +15,6 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -43,30 +42,16 @@ const (
 	buyer2  = int64(1002)
 )
 
-type openStores struct{}
-
-func (openStores) StoreSuspended(context.Context, int64) (bool, error) { return false, nil }
-
 type allBuyers struct{}
 
 func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { return ids, nil }
 
-type openDirectory struct {
+type openFacts struct {
 	firstExposed bool
 }
 
-func firstExposedStoreState(storeID int64) coupon.StoreState {
-	return coupon.StoreState{
-		StoreID: storeID, Exists: true, FirstExposed: true, HasPublicCard: true,
-		Card: &seller.StoreCard{StoreID: storeID, Status: seller.CardOpen},
-	}
-}
-
-func (d openDirectory) StoreState(_ context.Context, storeID int64) (coupon.StoreState, error) {
-	if d.firstExposed {
-		return firstExposedStoreState(storeID), nil
-	}
-	return coupon.StoreState{StoreID: storeID, Exists: true}, nil
+func (d openFacts) StoreFacts(_ context.Context, storeID int64) (coupon.StoreFact, error) {
+	return coupon.StoreFact{StoreID: storeID, Exists: true, FirstExposed: d.firstExposed}, nil
 }
 
 type fixture struct {
@@ -79,7 +64,7 @@ type fixture struct {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "coupon", Dir: coupon.Migrations()}))
-	m := coupon.New(coupon.Deps{DB: d, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{firstExposed: true}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	m := coupon.New(coupon.Deps{DB: d, StoreFacts: openFacts{firstExposed: true}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 	return &fixture{t: t, db: d, m: m, srv: New(m, slog.New(slog.NewTextHandler(io.Discard, nil)))}
 }
 
@@ -445,7 +430,7 @@ func TestCompensationDedupesBySourceID(t *testing.T) {
 
 func TestGrantCompensationMapsNeverPublicStoreToLegacyInvalidParam(t *testing.T) {
 	f := setup(t)
-	f.m = coupon.New(coupon.Deps{DB: f.db, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 	f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r := f.grant("CASE-PRIVATE", "1001")
 	if r.GetCode() != codeInvalidParam || r.GetMessage() == "" {

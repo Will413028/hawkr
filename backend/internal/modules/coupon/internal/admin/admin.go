@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -32,27 +31,13 @@ type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
 }
 
-type StoreState struct {
-	StoreID       int64
-	Exists        bool
-	Closed        bool
-	FirstExposed  bool
-	HasPublicCard bool
-	Card          *seller.StoreCard
-}
-
-type StoreDirectory interface {
-	StoreState(ctx context.Context, storeID int64) (StoreState, error)
-}
-
 // Deps 是 Service 的依賴。
 type Deps struct {
-	DB        *db.DB
-	Audit     Audit
-	Campaign  *campaign.Service
-	Voucher   *voucher.Service
-	Buyers    Buyers
-	Directory StoreDirectory
+	DB       *db.DB
+	Audit    Audit
+	Campaign *campaign.Service
+	Voucher  *voucher.Service
+	Buyers   Buyers
 }
 
 // Service 是後台的寫入。
@@ -203,15 +188,6 @@ func (s *Service) VoidVoucher(ctx context.Context, actor adminaudit.Actor, in vo
 
 // SetSellerQuota 設定店家同時進行的活動數上限。
 func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error {
-	if storeID <= 0 {
-		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
-	}
-	if err := model.RequireStoreExists(ctx, func(ctx context.Context, id int64) (bool, error) {
-		state, err := s.d.Directory.StoreState(ctx, id)
-		return state.Exists, err
-	}, storeID); err != nil {
-		return err
-	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Campaign.SetQuota(ctx, storeID, maxCount); err != nil {
 			return err

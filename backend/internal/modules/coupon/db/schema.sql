@@ -49,7 +49,7 @@ CREATE TABLE coupon.coupon_campaigns (
     CONSTRAINT campaigns_ended_check CHECK ((status = 'ENDED') = (ended_at IS NOT NULL)),
     CONSTRAINT campaigns_source_check CHECK (
         (source_type IS NULL AND source_id IS NULL AND target_type <> 'COMPENSATION') OR
-        (source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE', 'ADMIN_COMPENSATION') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128 AND target_type = 'COMPENSATION')
+        (source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128 AND target_type = 'COMPENSATION')
     ),
     CONSTRAINT campaigns_source_key UNIQUE (source_type, source_id)
 );
@@ -76,7 +76,7 @@ CREATE TABLE coupon.coupon_vouchers (
     CONSTRAINT vouchers_origin_check CHECK (origin IN ('CLAIM', 'GRANT', 'COMPENSATION')),
     CONSTRAINT vouchers_source_check CHECK (
         (origin <> 'COMPENSATION' AND source_type IS NULL AND source_id IS NULL) OR
-        (origin = 'COMPENSATION' AND source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE', 'ADMIN_COMPENSATION') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128)
+        (origin = 'COMPENSATION' AND source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128)
     ),
     CONSTRAINT vouchers_status_check CHECK (status IN ('AVAILABLE', 'LOCKED', 'REDEEMED', 'VOIDED')),
     CONSTRAINT vouchers_order_no_check CHECK (char_length(order_no) >= 1 AND char_length(order_no) <= 128),

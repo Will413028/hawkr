@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -53,12 +52,12 @@ func (s *Service) requireBuyer(ctx context.Context, buyerID int64) error {
 
 // Deps 是券寫入路徑的依賴。
 type Deps struct {
-	DB                   *db.DB
-	Qualify              *qualify.Service
-	Buyers               Buyers
-	RequireFirstExposure func(context.Context, int64) (*seller.StoreCard, error)
-	NewID                func() uuid.UUID
-	Now                  func() time.Time
+	DB         *db.DB
+	Qualify    *qualify.Service
+	StoreFacts qualify.StoreFacts
+	Buyers     Buyers
+	NewID      func() uuid.UUID
+	Now        func() time.Time
 }
 
 // Service 是券寫入路徑的 use case。
@@ -69,7 +68,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) campaignForPublicCardCheck(ctx context.Context, campaignID uuid.UUID) (model.Campaign, error) {
+func (s *Service) campaignForStoreFactGate(ctx context.Context, campaignID uuid.UUID) (model.Campaign, error) {
 	crow, err := s.q(ctx).GetCampaign(ctx, campaignID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Campaign{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
@@ -78,16 +77,6 @@ func (s *Service) campaignForPublicCardCheck(ctx context.Context, campaignID uui
 		return model.Campaign{}, err
 	}
 	return rows.Campaign(crow), nil
-}
-
-func (s *Service) requireCampaignPublicCard(ctx context.Context, c model.Campaign) (*seller.StoreCard, error) {
-	if c.StoreID == nil {
-		return nil, nil
-	}
-	if s.d.RequireFirstExposure == nil {
-		return nil, errors.New("coupon/voucher：缺少公開店家名片檢查")
-	}
-	return s.d.RequireFirstExposure(ctx, *c.StoreID)
 }
 
 func uid(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
@@ -111,9 +100,8 @@ func validOrderNo(ctx context.Context, orderNo string) error {
 
 // ClaimResult 是領券的結果；Created 為 false 表示買家已經有這個活動的券（重送，回既有的）。
 type ClaimResult struct {
-	Voucher   model.Voucher
-	Created   bool
-	StoreCard *seller.StoreCard
+	Voucher model.Voucher
+	Created bool
 }
 
 // Claim 讓買家領取活動的券：鎖住活動列、檢查資格（與 Lock 同一個判定）、以條件式 UPDATE 遞增發行數，再建立券。
@@ -122,15 +110,17 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	if buyerID <= 0 {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
-	cardCampaign, err := s.campaignForPublicCardCheck(ctx, campaignID)
+	cardCampaign, err := s.campaignForStoreFactGate(ctx, campaignID)
 	if err != nil {
 		return ClaimResult{}, err
 	}
-	card, err := s.requireCampaignPublicCard(ctx, cardCampaign)
-	if err != nil {
-		return ClaimResult{}, err
+	qualifier := s.d.Qualify.PerRequest()
+	if cardCampaign.StoreID != nil {
+		if err := qualify.RequireCampaignStore(ctx, qualifier, *cardCampaign.StoreID, false); err != nil {
+			return ClaimResult{}, err
+		}
 	}
-	res := ClaimResult{StoreCard: card}
+	res := ClaimResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, campaignID)
@@ -156,7 +146,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		if err := s.requireBuyer(ctx, buyerID); err != nil {
 			return err
 		}
-		if err := s.d.Qualify.Check(ctx, c, buyerID, now); err != nil {
+		if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
 			return err
 		}
 		v, err := s.create(ctx, q, c.ID, buyerID, model.OriginClaim, nil, nil, now)
@@ -208,7 +198,6 @@ type IssueResult struct {
 	// Issued 是這次新建的券數；AlreadyHeld 是原本就持有這個活動的券的買家數。
 	Issued      int
 	AlreadyHeld int
-	StoreCard   *seller.StoreCard
 }
 
 // Issue 對 DESIGNATED 活動指定發放：把買家加進資格名單（之後 Lock 重驗資格時才過得了）並各建一張券。
@@ -227,7 +216,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	if len(buyers) == 0 || len(buyers) > model.MaxIssueBatch {
 		return IssueResult{}, model.Invalid(ctx, "BuyerIDs", model.InvalidBuyerCountInvalid)
 	}
-	cardCampaign, err := s.campaignForPublicCardCheck(ctx, in.CampaignID)
+	cardCampaign, err := s.campaignForStoreFactGate(ctx, in.CampaignID)
 	if err != nil {
 		return IssueResult{}, err
 	}
@@ -237,11 +226,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	if cardCampaign.TargetType != model.TargetDesignated {
 		return IssueResult{}, model.Precondition(ctx, model.ReasonNotDesignated)
 	}
-	card, err := s.requireCampaignPublicCard(ctx, cardCampaign)
-	if err != nil {
-		return IssueResult{}, err
-	}
-	res := IssueResult{StoreCard: card}
+	res := IssueResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, in.CampaignID)
@@ -365,10 +350,7 @@ func (s *Service) IssueCompensation(ctx context.Context, in CompensationInput) (
 	if !in.EndAt.After(now) {
 		return CompensationResult{}, model.Invalid(ctx, "EndAt", model.InvalidEndInPast)
 	}
-	if s.d.RequireFirstExposure == nil {
-		return CompensationResult{}, errors.New("coupon/voucher：缺少公開店家名片檢查")
-	}
-	if _, err := s.d.RequireFirstExposure(ctx, in.StoreID); err != nil {
+	if err := qualify.RequireCampaignStore(ctx, s.d.StoreFacts, in.StoreID, false); err != nil {
 		return CompensationResult{}, err
 	}
 
