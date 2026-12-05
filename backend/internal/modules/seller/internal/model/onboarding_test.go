@@ -30,6 +30,28 @@ func taskOf(t *testing.T, o Onboarding, id OnboardingTaskID) OnboardingTask {
 	return OnboardingTask{}
 }
 
+func TestOnboardingIncludesShippingFeeTaskOutsideCompleteGate(t *testing.T) {
+	t.Parallel()
+	in := OnboardingInput{Store: storeWith(conds(true, true, true))}
+	o := OnboardingTasksOf(uitext.ZhTW, in)
+	task := taskOf(t, o, OnboardingShippingFee)
+	if task.State != OnboardingActionRequired || task.Action != OnboardingActionEditShippingFee || !o.Complete {
+		t.Fatalf("task=%+v complete=%v", task, o.Complete)
+	}
+	in.ShippingFee = OnboardingShippingFeeRead{Configured: true}
+	o = OnboardingTasksOf(uitext.ZhTW, in)
+	task = taskOf(t, o, OnboardingShippingFee)
+	if task.State != OnboardingCompleted || task.Action != OnboardingActionNone || !o.Complete {
+		t.Fatalf("task=%+v complete=%v", task, o.Complete)
+	}
+	in.ShippingFee = OnboardingShippingFeeRead{Err: errRead}
+	o = OnboardingTasksOf(uitext.ZhTW, in)
+	task = taskOf(t, o, OnboardingShippingFee)
+	if task.State != OnboardingUnknown || task.Action != OnboardingActionNone || !o.Complete {
+		t.Fatalf("讀取失敗：task=%+v complete=%v", task, o.Complete)
+	}
+}
+
 // 每個任務的每個狀態與下一步：完成看店家讀出的條件，讀取結果只決定狀態句與下一步；讀取失敗只讓需要它的任務是 UNKNOWN。
 // mutation 1：PLATFORM_REVIEW 的完成改看 KYC 讀取結果（Found 且 APPROVED）而不是 Conditions.KYCApproved → KYC 已核准但讀取失敗的列變成 UNKNOWN，失敗。
 // mutation 2：PAYMENT_ACCOUNT 的完成改看帳戶狀態 ENABLED 而不是 TransfersActive 副本 → 「帳戶 ENABLED 但副本 false」的列變成 COMPLETED，失敗。
@@ -95,7 +117,7 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			o := OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: storeWith(tc.c), KYC: tc.kyc, Payment: tc.pay})
-			wantIDs := []OnboardingTaskID{OnboardingProfile, OnboardingPlatformReview, OnboardingPaymentAccount}
+			wantIDs := []OnboardingTaskID{OnboardingProfile, OnboardingPlatformReview, OnboardingPaymentAccount, OnboardingShippingFee}
 			var gotIDs []OnboardingTaskID
 			for _, task := range o.Tasks {
 				gotIDs = append(gotIDs, task.ID)

@@ -63,6 +63,12 @@ const (
 	// SellerAppServiceCompleteMyStoreOnboardingProcedure is the fully-qualified name of the
 	// SellerAppService's CompleteMyStoreOnboarding RPC.
 	SellerAppServiceCompleteMyStoreOnboardingProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CompleteMyStoreOnboarding"
+	// SellerAppServiceGetMyShippingFeeProcedure is the fully-qualified name of the SellerAppService's
+	// GetMyShippingFee RPC.
+	SellerAppServiceGetMyShippingFeeProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyShippingFee"
+	// SellerAppServiceSaveMyShippingFeeProcedure is the fully-qualified name of the SellerAppService's
+	// SaveMyShippingFee RPC.
+	SellerAppServiceSaveMyShippingFeeProcedure = "/hawkr.seller.v1alpha1.SellerAppService/SaveMyShippingFee"
 	// SellerAppServiceListMyFollowersProcedure is the fully-qualified name of the SellerAppService's
 	// ListMyFollowers RPC.
 	SellerAppServiceListMyFollowersProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyFollowers"
@@ -159,8 +165,8 @@ type SellerAppServiceClient interface {
 	GetMyStoreOpening(context.Context, *connect.Request[v1alpha1.GetMyStoreOpeningRequest]) (*connect.Response[v1alpha1.GetMyStoreOpeningResponse], error)
 	// GetMyStore 回傳呼叫者的店家，連同停權與每個能力的狀態（含缺的條件）。停權與等待刪除的店家照樣回傳。
 	GetMyStore(context.Context, *connect.Request[v1alpha1.GetMyStoreRequest]) (*connect.Response[v1alpha1.GetMyStoreResponse], error)
-	// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶）與開通閘門 complete。任務的狀態、下一步與文字
-	// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核與收款帳戶各自讀取自己的來源：單一來源讀不到
+	// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶、運費設定）與開通閘門 complete。運費設定不影響閘門。任務的狀態、下一步與文字
+	// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核、收款帳戶與運費設定各自讀取自己的來源：單一來源讀不到
 	// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
 	GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error)
@@ -177,6 +183,16 @@ type SellerAppServiceClient interface {
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
+	// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
+	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
+	// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
+	// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
+	// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
+	// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
+	// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
+	SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -323,6 +339,19 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			baseURL+SellerAppServiceCompleteMyStoreOnboardingProcedure,
 			connect.WithSchema(sellerAppServiceMethods.ByName("CompleteMyStoreOnboarding")),
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getMyShippingFee: connect.NewClient[v1alpha1.GetMyShippingFeeRequest, v1alpha1.GetMyShippingFeeResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyShippingFeeProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingFee")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		saveMyShippingFee: connect.NewClient[v1alpha1.SaveMyShippingFeeRequest, v1alpha1.SaveMyShippingFeeResponse](
+			httpClient,
+			baseURL+SellerAppServiceSaveMyShippingFeeProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingFee")),
 			connect.WithClientOptions(opts...),
 		),
 		listMyFollowers: connect.NewClient[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse](
@@ -482,6 +511,8 @@ type sellerAppServiceClient struct {
 	refreshMyPaymentAccount        *connect.Client[v1alpha1.RefreshMyPaymentAccountRequest, v1alpha1.RefreshMyPaymentAccountResponse]
 	updateMyStore                  *connect.Client[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse]
 	completeMyStoreOnboarding      *connect.Client[v1alpha1.CompleteMyStoreOnboardingRequest, v1alpha1.CompleteMyStoreOnboardingResponse]
+	getMyShippingFee               *connect.Client[v1alpha1.GetMyShippingFeeRequest, v1alpha1.GetMyShippingFeeResponse]
+	saveMyShippingFee              *connect.Client[v1alpha1.SaveMyShippingFeeRequest, v1alpha1.SaveMyShippingFeeResponse]
 	listMyFollowers                *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
 	getMyDashboard                 *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
 	closeMyStore                   *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
@@ -539,6 +570,16 @@ func (c *sellerAppServiceClient) UpdateMyStore(ctx context.Context, req *connect
 // CompleteMyStoreOnboarding calls hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding.
 func (c *sellerAppServiceClient) CompleteMyStoreOnboarding(ctx context.Context, req *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error) {
 	return c.completeMyStoreOnboarding.CallUnary(ctx, req)
+}
+
+// GetMyShippingFee calls hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee.
+func (c *sellerAppServiceClient) GetMyShippingFee(ctx context.Context, req *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error) {
+	return c.getMyShippingFee.CallUnary(ctx, req)
+}
+
+// SaveMyShippingFee calls hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingFee.
+func (c *sellerAppServiceClient) SaveMyShippingFee(ctx context.Context, req *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error) {
+	return c.saveMyShippingFee.CallUnary(ctx, req)
 }
 
 // ListMyFollowers calls hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers.
@@ -667,8 +708,8 @@ type SellerAppServiceHandler interface {
 	GetMyStoreOpening(context.Context, *connect.Request[v1alpha1.GetMyStoreOpeningRequest]) (*connect.Response[v1alpha1.GetMyStoreOpeningResponse], error)
 	// GetMyStore 回傳呼叫者的店家，連同停權與每個能力的狀態（含缺的條件）。停權與等待刪除的店家照樣回傳。
 	GetMyStore(context.Context, *connect.Request[v1alpha1.GetMyStoreRequest]) (*connect.Response[v1alpha1.GetMyStoreResponse], error)
-	// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶）與開通閘門 complete。任務的狀態、下一步與文字
-	// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核與收款帳戶各自讀取自己的來源：單一來源讀不到
+	// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶、運費設定）與開通閘門 complete。運費設定不影響閘門。任務的狀態、下一步與文字
+	// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核、收款帳戶與運費設定各自讀取自己的來源：單一來源讀不到
 	// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
 	GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error)
@@ -685,6 +726,16 @@ type SellerAppServiceHandler interface {
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
+	// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
+	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
+	// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
+	// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
+	// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
+	// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
+	// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
+	SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -827,6 +878,19 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		svc.CompleteMyStoreOnboarding,
 		connect.WithSchema(sellerAppServiceMethods.ByName("CompleteMyStoreOnboarding")),
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyShippingFeeHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyShippingFeeProcedure,
+		svc.GetMyShippingFee,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingFee")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceSaveMyShippingFeeHandler := connect.NewUnaryHandler(
+		SellerAppServiceSaveMyShippingFeeProcedure,
+		svc.SaveMyShippingFee,
+		connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingFee")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sellerAppServiceListMyFollowersHandler := connect.NewUnaryHandler(
@@ -990,6 +1054,10 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceUpdateMyStoreHandler.ServeHTTP(w, r)
 		case SellerAppServiceCompleteMyStoreOnboardingProcedure:
 			sellerAppServiceCompleteMyStoreOnboardingHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyShippingFeeProcedure:
+			sellerAppServiceGetMyShippingFeeHandler.ServeHTTP(w, r)
+		case SellerAppServiceSaveMyShippingFeeProcedure:
+			sellerAppServiceSaveMyShippingFeeHandler.ServeHTTP(w, r)
 		case SellerAppServiceListMyFollowersProcedure:
 			sellerAppServiceListMyFollowersHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyDashboardProcedure:
@@ -1069,6 +1137,14 @@ func (UnimplementedSellerAppServiceHandler) UpdateMyStore(context.Context, *conn
 
 func (UnimplementedSellerAppServiceHandler) CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingFee is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error) {

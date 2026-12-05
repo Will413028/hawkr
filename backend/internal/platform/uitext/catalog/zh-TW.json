@@ -1154,6 +1154,10 @@
       "message": "去設定",
       "description": "開通任務的按鈕文字，只由下一步（OnboardingAction）決定；沒有下一步（NONE）沒有按鈕。（值 ONBOARDING_ACTION_EDIT_PROFILE）"
     },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE": {
+      "message": "設定運費",
+      "description": "開通任務的按鈕文字，只由下一步（OnboardingAction）決定；沒有下一步（NONE）沒有按鈕。（值 ONBOARDING_ACTION_EDIT_SHIPPING_FEE）"
+    },
     "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": {
       "message": "前往設定收款帳戶",
       "description": "開通任務的按鈕文字，只由下一步（OnboardingAction）決定；沒有下一步（NONE）沒有按鈕。（值 ONBOARDING_ACTION_START_PAYMENT_ONBOARDING）"
@@ -1174,6 +1178,10 @@
       "message": "店名、logo 與所在地。",
       "description": "開通任務的說明句，只由任務種類（OnboardingTaskId）決定；兩個 client 共用。（值 ONBOARDING_TASK_ID_PROFILE）"
     },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "設定固定運費與免運門檻。",
+      "description": "開通任務的說明句，只由任務種類（OnboardingTaskId）決定；兩個 client 共用。（值 ONBOARDING_TASK_ID_SHIPPING_FEE）"
+    },
     "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
       "message": "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。",
       "description": "網頁開通任務面板的說明，只由任務種類決定。（值 ONBOARDING_TASK_ID_PAYMENT_ACCOUNT）"
@@ -1186,6 +1194,10 @@
       "message": "買家要看得到你的店，需要有店名、logo 與所在地。",
       "description": "網頁開通任務面板的說明，只由任務種類決定。（值 ONBOARDING_TASK_ID_PROFILE）"
     },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "設定固定運費與免運門檻，讓買家結帳前知道運費。",
+      "description": "網頁開通任務面板的說明，只由任務種類決定。（值 ONBOARDING_TASK_ID_SHIPPING_FEE）"
+    },
     "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
       "message": "設定收款帳戶",
       "description": "網頁開通任務面板的標題，只由任務種類決定。（值 ONBOARDING_TASK_ID_PAYMENT_ACCOUNT）"
@@ -1197,6 +1209,10 @@
     "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE": {
       "message": "完成商店資料",
       "description": "網頁開通任務面板的標題，只由任務種類決定。（值 ONBOARDING_TASK_ID_PROFILE）"
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "設定運費",
+      "description": "網頁開通任務面板的標題，只由任務種類決定。（值 ONBOARDING_TASK_ID_SHIPPING_FEE）"
     },
     "seller.PaymentAccount.payouts_inactive_note": {
       "message": "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。",

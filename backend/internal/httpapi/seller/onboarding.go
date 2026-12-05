@@ -17,8 +17,8 @@ import (
 
 type kycReader func(ctx context.Context) (application model.KYCApplication, found bool, err error)
 
-func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, kyc kycReader, payments PaymentReader) model.Onboarding {
-	in := model.OnboardingInput{Store: store}
+func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, kyc kycReader, payments PaymentReader, shippingFee model.OnboardingShippingFeeRead) model.Onboarding {
+	in := model.OnboardingInput{Store: store, ShippingFee: shippingFee}
 	app, found, err := kyc(ctx)
 	switch {
 	case err != nil:
@@ -29,6 +29,13 @@ func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, ky
 	}
 	in.Payment = readPaymentAccount(ctx, log, store.StoreID, payments)
 	return model.OnboardingTasksOf(uitext.LocaleFrom(ctx), in)
+}
+
+func readShippingFee(ctx context.Context, log *slog.Logger, storeID int64, configured bool, err error) model.OnboardingShippingFeeRead {
+	if err != nil {
+		log.WarnContext(ctx, "httpapi/seller：開通任務讀不到運費設定，運費設定標為未知", "store_id", storeID, "error", err)
+	}
+	return model.OnboardingShippingFeeRead{Configured: configured, Err: err}
 }
 
 func readPaymentAccount(ctx context.Context, log *slog.Logger, storeID int64, payments PaymentReader) model.OnboardingPaymentRead {
@@ -75,7 +82,9 @@ func (h *App) GetMyOnboarding(ctx context.Context, _ *connect.Request[pb.GetMyOn
 		}
 		return app, err == nil, err
 	}
-	onboarding := readOnboarding(ctx, h.log, current, kyc, h.payments)
+	shippingFeeConfigured, err := h.m.ShippingFeeConfigured(ctx, current.StoreID)
+	shippingFee := readShippingFee(ctx, h.log, current.StoreID, shippingFeeConfigured, err)
+	onboarding := readOnboarding(ctx, h.log, current, kyc, h.payments, shippingFee)
 	return connect.NewResponse(&pb.GetMyOnboardingResponse{Tasks: toOnboardingTasks(onboarding), Complete: onboarding.Complete}), nil
 }
 
@@ -90,6 +99,8 @@ func (h *Admin) GetStoreOnboarding(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	kyc := func(ctx context.Context) (model.KYCApplication, bool, error) { return h.m.StoreKYC(ctx, id) }
-	onboarding := readOnboarding(ctx, h.log, store, kyc, h.payments)
+	shippingFeeConfigured, err := h.m.ShippingFeeConfigured(ctx, id)
+	shippingFee := readShippingFee(ctx, h.log, id, shippingFeeConfigured, err)
+	onboarding := readOnboarding(ctx, h.log, store, kyc, h.payments, shippingFee)
 	return connect.NewResponse(&adminpb.GetStoreOnboardingResponse{Tasks: toOnboardingTasks(onboarding), Complete: onboarding.Complete}), nil
 }

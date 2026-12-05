@@ -145,6 +145,18 @@
       },
       "description": "開通任務商店資料的狀態句：缺少的項目（ACTION_REQUIRED）；items 是目錄名詞（SellerRequirement 的店名、logo、所在地）以語系的分隔詞連接。"
     },
+    "onboarding.shipping_fee.action_required": {
+      "message": "設定運費後才能上架商品。",
+      "description": "開通任務運費設定的狀態句：店家尚未設定運費規則（ACTION_REQUIRED）。"
+    },
+    "onboarding.shipping_fee.completed": {
+      "message": "運費設定已完成。",
+      "description": "開通任務運費設定的狀態句：店家已設定運費規則（COMPLETED）。"
+    },
+    "onboarding.shipping_fee.unknown": {
+      "message": "暫時無法讀取運費設定。",
+      "description": "開通任務運費設定的狀態句：運費設定來源讀取失敗（UNKNOWN）。"
+    },
     "onboarding.title.payment_account": {
       "message": "收款帳戶",
       "description": "開通任務標題：收款帳戶（PAYMENT_ACCOUNT）。"
@@ -156,6 +168,10 @@
     "onboarding.title.profile": {
       "message": "商店資料",
       "description": "開通任務標題：商店資料（OnboardingTaskId.PROFILE）。"
+    },
+    "onboarding.title.shipping_fee": {
+      "message": "運費設定",
+      "description": "開通任務標題：運費設定（OnboardingTaskId.SHIPPING_FEE）。"
     },
     "opening.unavailable.account_deleting": {
       "message": "帳號正在刪除，不能申請開店",
@@ -230,6 +246,22 @@
         }
       },
       "description": "登入的檢舉人重複送出，而原本那一筆的補充已達上限（MaxSupplements）。max 是上限。"
+    },
+    "shipping_fee.flat_fee_negative": {
+      "message": "固定運費不能是負數。",
+      "description": "運費設定：固定運費小於 0。"
+    },
+    "shipping_fee.handling_days_range": {
+      "message": "處理天數必須是 1 到 7 天。",
+      "description": "運費設定：處理天數不在 1 到 7。"
+    },
+    "shipping_fee.not_configured": {
+      "message": "這家店還沒有設定運費。",
+      "description": "報價：店家沒有運費設定列（還沒設定），不給預設值。"
+    },
+    "shipping_fee.threshold_not_positive": {
+      "message": "免運門檻必須大於 0；不設免運門檻時請留空。",
+      "description": "運費設定：免運門檻有值但不大於 0（沒有門檻是不填，不是 0）。"
     }
   },
   "staff": {
