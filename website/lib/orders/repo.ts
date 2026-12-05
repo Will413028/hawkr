@@ -302,12 +302,6 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 			"shipping_method",
 			"deliveryType",
 			"delivery_type",
-			"pickupStoreName",
-			"pickup_store_name",
-			"storeName",
-			"store_name",
-			"storeId",
-			"store_id",
 			"receiptPhotoKeys",
 		]) !== undefined;
 	const payment = pickFirstRecord(raw, [
@@ -730,19 +724,6 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 							"ship_method",
 							"deliveryType",
 							"delivery_type",
-						]),
-					storeName:
-						pickFirst<string>(shipping, [
-							"storeName",
-							"store_name",
-							"pickupStoreName",
-							"pickup_store_name",
-						]) ??
-						pickFirst<string>(raw, [
-							"storeName",
-							"store_name",
-							"pickupStoreName",
-							"pickup_store_name",
 						]),
 					deliveredAt: normalizeTimestamp(
 						pickFirst(shipping, [

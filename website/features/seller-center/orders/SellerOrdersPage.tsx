@@ -59,6 +59,12 @@ import { AfterSalePanel } from "./AfterSalePanel";
 import CancelOrderDialog from "./CancelOrderDialog";
 import { formatDeadline } from "./orderDisplay";
 import {
+	closedOrderDrawerState,
+	effectiveDetailOrderNo,
+	focusOrderNoFromSearch,
+	type OrderDrawerState,
+} from "./orderDrawerState";
+import {
 	SELLER_ORDER_TAB_LABEL,
 	type SellerOrderTabKey,
 	sellerOrderTabFor,
@@ -197,16 +203,41 @@ export default function SellerOrdersPage() {
 		caseNo: urlQueryCaseNo,
 	}));
 	const { tab: activeTab, caseNo: queryCaseNo } = orderView;
+	const [drawerState, setDrawerState] = React.useState<OrderDrawerState>(() =>
+		closedOrderDrawerState(null),
+	);
+	const setDetailOrderNo = React.useCallback((orderNo: string | null) => {
+		setDrawerState((current) => ({ ...current, detailOrderNo: orderNo }));
+	}, []);
+	const setDismissedFocusOrderNo = React.useCallback(
+		(orderNo: string | null) => {
+			setDrawerState((current) => ({
+				...current,
+				dismissedFocusOrderNo: orderNo,
+			}));
+		},
+		[],
+	);
+	const tabRef = React.useRef(activeTab);
+	tabRef.current = activeTab;
 	React.useEffect(() => {
 		const syncFromLocation = () => {
 			const next = orderViewStateFromSearchParams(
 				new URLSearchParams(window.location.search),
 			);
-			setOrderView((current) =>
-				current.tab === next.tab && current.caseNo === next.caseNo
-					? current
-					: next,
-			);
+			setOrderView((current) => {
+				if (current.tab === next.tab && current.caseNo === next.caseNo) {
+					return current;
+				}
+				return next;
+			});
+			if (next.tab !== tabRef.current) {
+				setDrawerState(
+					closedOrderDrawerState(
+						focusOrderNoFromSearch(window.location.search),
+					),
+				);
+			}
 		};
 		window.addEventListener("popstate", syncFromLocation);
 		window.addEventListener(LOCATION_CHANGE_EVENT, syncFromLocation);
@@ -333,24 +364,20 @@ export default function SellerOrdersPage() {
 		return pending;
 	}, [refresh, refreshAfterSales, refreshSellerDashboard]);
 
-	const [detailOrderNo, setDetailOrderNo] = React.useState<string | null>(null);
-	const [dismissedFocusOrderNo, setDismissedFocusOrderNo] = React.useState<
-		string | null
-	>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: queryFocusOrderNo is the reset signal for the local URL-focus dismissal guard.
 	React.useEffect(() => {
 		setDismissedFocusOrderNo(null);
 	}, [queryFocusOrderNo]);
-	const effectiveDetailOrderNo =
-		queryFocusOrderNo && dismissedFocusOrderNo !== queryFocusOrderNo
-			? queryFocusOrderNo
-			: detailOrderNo;
+	const openDetailOrderNo = effectiveDetailOrderNo(
+		drawerState,
+		queryFocusOrderNo,
+	);
 	const setActiveTab = React.useCallback(
 		(tab: TabKey) => {
 			if (tab === activeTab) return;
 
 			setVisibleLimit(ORDER_PAGE_SIZE);
-			setDetailOrderNo(null);
+			setDrawerState(closedOrderDrawerState(queryFocusOrderNo));
 			setOrderView((current) => ({
 				...current,
 				tab,
@@ -361,7 +388,7 @@ export default function SellerOrdersPage() {
 				...(tab === "aftersale" ? {} : { caseNo: null }),
 			});
 		},
-		[activeTab, setOrderViewParams],
+		[activeTab, queryFocusOrderNo, setOrderViewParams],
 	);
 	React.useEffect(() => {
 		if (!isLegacyTabQuery(queryTab) && !queryStatus && !queryView) return;
@@ -378,10 +405,6 @@ export default function SellerOrdersPage() {
 		setQueryStatusParam,
 		setQueryViewParam,
 	]);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: deps drive the trigger — close the drawer whenever the tab flips so it never lingers over a now-hidden row.
-	React.useEffect(() => {
-		setDetailOrderNo(null);
-	}, [activeTab, setDetailOrderNo]);
 	const exportCsv = () => {
 		const rows =
 			activeTab === "aftersale"
@@ -592,8 +615,8 @@ export default function SellerOrdersPage() {
 			)}
 
 			<SellerOrderDetailDrawer
-				open={effectiveDetailOrderNo !== null}
-				orderNo={effectiveDetailOrderNo}
+				open={openDetailOrderNo !== null}
+				orderNo={openDetailOrderNo}
 				onMutated={handleRefresh}
 				onClose={() => {
 					setDetailOrderNo(null);

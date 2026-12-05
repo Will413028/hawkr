@@ -19,6 +19,7 @@ interface CheckoutValidationState {
 	 * 未知/非 ApiClientError 的失敗維持 undefined，呼叫端不可誤判為某個特定碼。 */
 	errorCode?: number;
 	validationErrors: CheckoutValidationError[];
+	valid: boolean | null;
 }
 
 const EMPTY_STATE: CheckoutValidationState = {
@@ -27,6 +28,7 @@ const EMPTY_STATE: CheckoutValidationState = {
 	error: null,
 	errorCode: undefined,
 	validationErrors: [],
+	valid: null,
 };
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -88,6 +90,7 @@ export function useCheckoutValidation(
 				loading: false,
 				error: null,
 				validationErrors: result.errors,
+				valid: result.valid,
 			};
 		},
 		enabled: ready,

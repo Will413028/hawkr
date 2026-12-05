@@ -12,10 +12,7 @@ import {
 	WEIGHT_UNIT_LABEL,
 	type WeightUnitValue,
 } from "@/lib/codemeta/enums";
-import {
-	type ProductSku,
-	type SkuShippingMethod,
-} from "@/lib/products/seller-repo";
+import type { ProductSku, SkuShippingMethod } from "@/lib/products/seller-repo";
 
 interface Props {
 	sku: ProductSku;
@@ -23,11 +20,7 @@ interface Props {
 	onUpdate: (index: number, patch: Partial<ProductSku>) => void;
 }
 
-/** Carriers offered in the product form (mirrors the seller app: 黑貓 + 7-11). */
-const CARRIERS: string[] = [
-	ShippingMethod.TAQBIN,
-	ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP,
-];
+const CARRIERS: string[] = [ShippingMethod.TAQBIN];
 const WEIGHT_UNIT_ITEMS: ReadonlyArray<{ value: string; label: string }> = (
 	Object.keys(WEIGHT_UNIT_LABEL) as WeightUnitValue[]
 ).map((code) => ({ value: code, label: WEIGHT_UNIT_LABEL[code] }));
@@ -88,7 +81,7 @@ export default function SkuShippingEditor({ sku, index, onUpdate }: Props) {
 					</span>
 				) : (
 					<span className="text-xs text-hk-muted font-normal">
-						（黑貓 / 7-11，未設定）
+						（黑貓，未設定）
 					</span>
 				)}
 			</summary>

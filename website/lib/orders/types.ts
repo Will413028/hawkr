@@ -38,7 +38,6 @@ export interface OrderShipping {
 	city?: string;
 	district?: string;
 	method?: string;
-	storeName?: string;
 	deliveredAt?: number | null;
 	/** 物流商出貨狀態（92 = 已建單 / tcatCalled = 已呼叫黑貓 等） */
 	shipmentStatus?: string;

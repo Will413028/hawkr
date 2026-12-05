@@ -103,7 +103,7 @@
   - 範圍：R1 第 1、5、6 組與第 4 組的刪除部分（R8）——超商取貨、門市地圖與地址簿門市分頁、購物車與結帳的配送方式分組（溫層改取 validate 回應的 `deliveryTempIntersection`；賣家端 SKU 配送方式設定保留，R9）、物流開通頁與設定畫面、標籤列印與黑貓／叫車／7-11 對話框、異常看板與 badge、admin `shipping` tab、通知偏好的配送異常開關、商品即時報價；訂單畫面的物流貨態區塊刪除（B8 再加出貨資訊）；3003 守門測試：被測分派失去所有呼叫端才連同測試刪；仍有呼叫端（例如售後退貨物流，B9）的保留。
   - 消費端：`client-inventory.md` §1–§6。
   - 不能動：溫層欄位與它所在的邏輯（B4／B6）；同檔衝突依 R5。
-  - 驗收：同步驟 3 的 client 檢查；`rg -n 'store_map|storePickup|store-pickups|shipment_anomaly|shipping_quotes|shipping_onboarding' website admin buyer-app seller-app -g '!node_modules' -g '!.next' -g '!**/gen/**'` 為 0；e2e 交 CI。
+  - 驗收：同步驟 3 的 client 檢查；`rg -n 'store_map|storePickup|store-pickups|shipment_anomaly|shipping_quotes|shipping_onboarding' website admin buyer-app seller-app -g '!node_modules' -g '!.next' -g '!**/gen/**' -g '!**/after-sales/**' -g '!**/after_sale*' -g '!**/AfterSale*' -g '!**/tool/coverage_baseline.json'` 為 0（售後退貨物流屬 B9 保留；coverage 基準待 CI 重算）；e2e 交 CI。
 - [ ] **7. 文件**（被擋於：R4，已決；與步驟 1 同一個 session）
   - 範圍：設計書 65、06、20–23 改寫（自寄、出貨歸訂單、運費設定歸 seller）；03、09、29、36、58 刪物流商與 Uber 段落；`backend/docs/runbooks/uber-quote-retention*` 刪；R4 列出的 ADR 標 superseded。
   - 範圍補充：`backend/docs/dev-guidelines/` 裡描述物流商的段落刪除；`backend/docs/third-party-integrations/` 的 7-ELEVEN、黑貓、PayUni 物流總覽整份刪除（整合不存在；PayUni 物流與 Uber 兩份移到步驟 4 刪）；R4 名單外仍提到物流商的 ADR 只在文末加一行「物流商已依 ADR 2026-11-15 退場」，不改正文。

@@ -317,12 +317,6 @@ export default function OrderDetailClient({
 										</dd>
 									</div>
 								)}
-								{order.shipping?.storeName && (
-									<div>
-										<dt>取件門市</dt>
-										<dd>{order.shipping.storeName}</dd>
-									</div>
-								)}
 							</dl>
 							{(order.shipping?.receiverPhone ||
 								order.buyerId ||

@@ -29,6 +29,7 @@ import { type CartItem, parsePriceValue } from "@/lib/cart";
 import { getSavedItems, removeSavedItem, saveItem } from "@/lib/cart/saved";
 import { resolveDeliveryTemp } from "@/lib/checkout/delivery-temp";
 import { writeCheckoutDraft } from "@/lib/checkout/draft";
+import { checkoutValidationBlock } from "@/lib/checkout/validation-block";
 import { formatUnitLabel } from "@/lib/codemeta/enums";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useAddresses } from "@/lib/hooks/useAddresses";
@@ -41,6 +42,7 @@ import { CartPageHeader } from "./components/CartPageHeader";
 
 const STALE_VALIDATE_MS = 60_000;
 const ADDRESS_PROMPT = "請選擇收件地址";
+const VALIDATION_FAILED = "物流驗證失敗";
 const CHECKOUT_NOT_SYNCED = "結帳資料尚未同步完成，請再試一次";
 
 function ntFormat(n: number) {
@@ -224,6 +226,14 @@ export default function CartClient() {
 		validationRefreshNonce,
 	);
 	const deliveryTemp = resolveDeliveryTemp(validation.deliveryTempIntersection);
+	const validationBlock = validation.loading
+		? null
+		: checkoutValidationBlock({
+				valid: validation.valid,
+				deliveryTemp,
+				validationErrors: validation.validationErrors,
+				fallback: VALIDATION_FAILED,
+			});
 	React.useEffect(() => {
 		if (!validation.loading && validation.deliveryTempIntersection !== null) {
 			setLastValidateAt(Date.now());
@@ -529,6 +539,7 @@ export default function CartClient() {
 		addressReady &&
 		!validation.loading &&
 		!validation.error &&
+		validation.valid === true &&
 		!selectedPurchasableItems.some((it) => !it.skuId || it.productId == null);
 
 	const writeFrozenCheckoutDraft = React.useCallback(() => {
@@ -599,6 +610,8 @@ export default function CartClient() {
 				});
 			} else if (validation.error) {
 				emitCartToast({ message: validation.error, tone: "error" });
+			} else if (validationBlock) {
+				emitCartToast({ message: validationBlock, tone: "error" });
 			} else if (
 				selectedPurchasableItems.some((it) => !it.skuId || it.productId == null)
 			) {
@@ -609,11 +622,6 @@ export default function CartClient() {
 					tone: "error",
 				});
 				setAddressPickerOpen(true);
-			} else if (deliveryTemp == null) {
-				emitCartToast({
-					message: CHECKOUT_NOT_SYNCED,
-					tone: "error",
-				});
 			}
 			return;
 		}
@@ -1039,8 +1047,8 @@ export default function CartClient() {
 											? "商品資料同步中"
 											: validation.loading
 												? "物流計算中"
-												: validation.error
-													? "物流驗證失敗"
+												: validation.error || validationBlock
+													? VALIDATION_FAILED
 													: !addressReady
 														? ADDRESS_PROMPT
 														: `結帳本店商品（${selectedCount} 件）`

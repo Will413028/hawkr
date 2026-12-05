@@ -1074,9 +1074,6 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
                                             builder: (_) {
                                               final methodKeys = [
                                                 ShippingMethod.taqbin.value,
-                                                ShippingMethod
-                                                    .sevenElevenStorePickup
-                                                    .value,
                                               ];
                                               return Column(
                                                 crossAxisAlignment:

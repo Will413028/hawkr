@@ -378,16 +378,6 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 										</dd>
 									</>
 								) : null}
-								{order.shipping.storeName ? (
-									<>
-										<dt className="m-0 text-[0.8125rem] text-hk-muted max-[540px]:mt-2 max-[540px]:first-of-type:mt-0">
-											取貨門市
-										</dt>
-										<dd className="m-0 break-words text-sm text-hk-body">
-											{order.shipping.storeName}
-										</dd>
-									</>
-								) : null}
 							</dl>
 						</section>
 					) : null}

@@ -71,14 +71,12 @@ final class OnboardingStep {
   /// 按鈕去哪裡；[cta] 是 null 時是 [OnboardingStepTarget.none]。
   final OnboardingStepTarget target;
 
-  /// 還不能做（必要任務的 `LOCKED`）。
   final bool locked;
 
   HkStatusTone get tone =>
       completed ? HkStatusTone.success : HkStatusTone.neutral;
 }
 
-/// 進度卡除了店家與認證之外需要的商品數。
 final class OnboardingInputs {
   const OnboardingInputs({this.productCount});
 
@@ -119,8 +117,6 @@ OnboardingStep? _requiredStep(UiLocale l, OnboardingTask task) {
   );
 }
 
-/// 開店進度的列。「公開前必須」只是伺服器開通摘要（`GetMyOnboarding`）的任務依序呈現，client 不自己判斷狀態；沒有摘要
-/// （還沒讀到或讀取失敗）時沒有必要任務。「建議完成」由 client 組。[l] 是 UI 語系。
 List<OnboardingStep> buildOnboardingSteps({
   required UiLocale l,
   required MyStore? my,
@@ -160,7 +156,6 @@ List<OnboardingStep> buildOnboardingSteps({
   return tasks;
 }
 
-/// 進度卡需要的商品數。
 @riverpod
 Future<OnboardingInputs> onboardingInputs(Ref ref) async {
   final storeId = ref.watch(sellerStoreIdProvider);

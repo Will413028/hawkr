@@ -602,7 +602,6 @@ class AddressAddButton extends StatelessWidget {
   }
 }
 
-/// 首頁物流設定 sheet，管理宅配地址。
 class AddressPickerPanel extends StatefulWidget {
   const AddressPickerPanel({
     super.key,

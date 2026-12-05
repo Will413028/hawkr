@@ -8,7 +8,6 @@ import '../../../../shared/widgets/hk_icon.dart';
 import '../../../address/data/address_model.dart';
 import '../../../address/presentation/address_controller.dart';
 
-/// 首頁物流設定列，摘要宅配地址。
 class HomeAddressSection extends ConsumerStatefulWidget {
   const HomeAddressSection({super.key, required this.onTap});
 

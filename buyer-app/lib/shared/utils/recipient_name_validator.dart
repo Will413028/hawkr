@@ -11,7 +11,6 @@
 /// ```dart
 /// RecipientNameValidator.displayLength('王小明');   // 6（3 個全形）
 /// RecipientNameValidator.displayLength('Tom');      // 3（3 個半形）
-/// RecipientNameValidator.validateAddress('王'); // '收件人姓名過短...'
 /// ```
 class RecipientNameValidator {
   RecipientNameValidator._();

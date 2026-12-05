@@ -7,13 +7,9 @@ void main() {
   test('critical seller flows retain an identifiable test matrix', () {
     const requiredFiles = {
       'auth/session restore': 'test/features/auth/login_flow_test.dart',
-      'shipping mutation failure':
-          'test/features/settings/data/cvs_shipping_mutation_test.dart',
       'FCM registration':
           'test/features/notification/data/push/device_registration_test.dart',
       'route restoration': 'test/core/router/route_payload_test.dart',
-      'order/logistics contract':
-          'test/features/order/data/payuni_logistics_service_test.dart',
       'production router smoke':
           'test/integration/hermetic_app_router_smoke_test.dart',
     };

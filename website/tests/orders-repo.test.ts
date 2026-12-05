@@ -132,7 +132,10 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 
 	assert.equal(result.records[0].buyerName, "卡秋山林");
 	assert.equal(result.records[0].shipping?.receiverName, "林小明");
-	assert.equal(result.records[0].shipping?.storeName, "台北測試門市");
+	assert.equal(
+		Object.hasOwn(result.records[0].shipping ?? {}, "storeName"),
+		false,
+	);
 	assert.equal(result.records[1].buyerName, undefined);
 	assert.equal(result.records[1].shipping?.receiverName, "只應顯示於詳情");
 	assert.equal(result.records[2].buyerName, "卡秋山林");
@@ -207,4 +210,42 @@ test("fetchOrderStatusCounts hits the rollup endpoint and folds counts by raw st
 	assert.equal(result.countsByStatus["20"], 2);
 	assert.equal(result.countsByStatus["50"], 5);
 	assert.equal(result.countsByStatus["80"], undefined);
+});
+
+test("fetchOrders does not infer shipping from the seller store identity", async () => {
+	globalThis.fetch = async () =>
+		new Response(
+			JSON.stringify({
+				code: 0,
+				data: {
+					page: 1,
+					pageSize: 2,
+					records: [
+						{
+							orderNo: "O-store-only",
+							status: "10",
+							createdAt: "2026-06-25T12:00:00Z",
+							totalActualAmount: "999",
+							storeId: "123",
+							storeName: "賣家店名",
+						},
+						{
+							orderNo: "O-receiver",
+							status: "10",
+							createdAt: "2026-06-25T12:00:00Z",
+							totalActualAmount: "999",
+							storeId: "123",
+							receiverName: "林小明",
+						},
+					],
+					total: 2,
+				},
+			}),
+			{ status: 200, headers: { "content-type": "application/json" } },
+		);
+
+	const result = await fetchOrders({ view: "seller" });
+
+	assert.equal(result.records[0].shipping, undefined);
+	assert.equal(result.records[1].shipping?.receiverName, "林小明");
 });

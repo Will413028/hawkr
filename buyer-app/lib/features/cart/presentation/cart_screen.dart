@@ -170,7 +170,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   double get _grandTotal => math.max(0, _productTotal - _couponDiscount);
 
-  /// Coupon button is enabled only when exactly one seller is checked and a delivery temperature is resolved.
   bool get _canSelectCoupon {
     final checkedSellerIds = _groups
         .where((g) => g.items.any((i) => _checkedSkuIds.contains(i.skuId)))
