@@ -29,17 +29,8 @@ export interface SellerPagedResult<T> {
 	pageSize: number;
 }
 
-/**
- * 端點 30 的分頁結果：標準四欄 ＋ 一個布林。
- *
- * `shipmentStatusDegraded === true` ＝ 這一頁的 `shipmentStatus` 沒有取到
- * （shipping-service 不可用／逾時），**不是**「這些訂單都還沒出貨」。
- * 降級是整批的性質（後端一次 RPC 涵蓋整頁），所以它在分頁層而不是逐列。
- */
-export interface SellerInvoiceDocumentsResult
-	extends SellerPagedResult<SellerInvoiceDocumentItem> {
-	shipmentStatusDegraded: boolean;
-}
+export type SellerInvoiceDocumentsResult =
+	SellerPagedResult<SellerInvoiceDocumentItem>;
 
 /**
  * 稅務審核未完成期間的接單上限（58 §7.3.1）。
@@ -203,11 +194,6 @@ export interface SellerInvoiceDocumentItem {
 	buyerKind: string;
 	/** `InvoiceFulfillmentMode`。 */
 	invoiceMode: string;
-	/**
-	 * 出貨狀態。🔴 與 `summary.status`（發票狀態）是**兩個彼此獨立的維度**，
-	 * 畫面必須是兩顆 Chip，不得合成「綜合狀態」（S06 表格第 6／7 欄）。
-	 */
-	shipmentStatus: string;
 	updatedAt: string;
 	/**
 	 * 最近一筆 operation 的 id；**空字串代表這份文件沒有任何 operation**

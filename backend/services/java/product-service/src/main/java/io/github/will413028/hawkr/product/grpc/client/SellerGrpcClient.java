@@ -41,7 +41,7 @@ public class SellerGrpcClient {
      * 而降級回空 Map 的那幾支更危險——永不返回連降級都到不了。
      *
      * <p><b>10 秒怎麼來的</b>：這幾支都是 seller-service 的<b>本地 DB 讀取</b>，p99 毫秒級；
-     * 取值與 {@code shipping-service} / {@code order-service} 同名常數一致。
+     * 取值與 {@code order-service} 同名常數一致。
      * 比 {@link #HOLDER_MATCH_DEADLINE_SEC}（3 秒）寬，是因為那一支刻意要快失敗轉人工審核。
      *
      * <p>⚠️ {@code withDeadlineAfter} 換算<b>絕對</b>時間 ⇒ 必須<b>每次呼叫時</b>套用；

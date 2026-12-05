@@ -32,19 +32,6 @@ void main() {
                   enabled: true,
                   canDisable: false,
                 ),
-                PreferenceEntry(
-                  category: NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT,
-                  channel: NotificationChannel.NOTIFICATION_CHANNEL_PUSH,
-                  enabled: true,
-                  canDisable: true,
-                ),
-                PreferenceEntry(
-                  category: NotificationCategory
-                      .NOTIFICATION_CATEGORY_SHIPMENT_ANOMALY,
-                  channel: NotificationChannel.NOTIFICATION_CHANNEL_PUSH,
-                  enabled: true,
-                  canDisable: true,
-                ),
               ],
             ),
           )
@@ -95,20 +82,6 @@ void main() {
       );
       expect(chatPush, findsOneWidget);
       expect(orderInbox, findsOneWidget);
-      for (final hidden in [
-        NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT,
-        NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT_ANOMALY,
-      ]) {
-        expect(
-          find.byKey(
-            ValueKey(
-              'pref-${hidden.value}-'
-              '${NotificationChannel.NOTIFICATION_CHANNEL_PUSH.value}',
-            ),
-          ),
-          findsNothing,
-        );
-      }
 
       bool locked(Finder f) => tester
           .widget<IgnorePointer>(

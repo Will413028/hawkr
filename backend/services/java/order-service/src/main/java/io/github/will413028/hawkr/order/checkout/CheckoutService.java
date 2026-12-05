@@ -5,18 +5,11 @@ import java.util.UUID;
 import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
 import io.github.will413028.hawkr.order.exception.OrderBusinessException;
 import io.github.will413028.hawkr.common.obs.log.ObsLogger;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
-import io.github.will413028.hawkr.common.utils.code.ShippingRoute;
 import io.github.will413028.hawkr.common.utils.code.ShippingTemperature;
-import io.github.will413028.hawkr.common.utils.code.WeightUnit;
 import io.github.will413028.hawkr.common.utils.code.CartItemUnavailableReason;
 import io.github.will413028.hawkr.common.utils.code.helper.ProductPurchasabilityRules;
 import io.github.will413028.hawkr.common.utils.proto.ProtoConversionUtils;
-import io.github.will413028.hawkr.common.utils.shipping.SellerShippingFilter;
-import io.github.will413028.hawkr.common.utils.shipping.ShippingAreaResolver;
-import io.github.will413028.hawkr.common.utils.shipping.WeightConverter;
 import io.github.will413028.hawkr.common.utils.validation.InputValidator;
-import io.github.will413028.hawkr.common.utils.validation.PayUniShippingConstraints;
 import io.github.will413028.hawkr.coupon.grpc.CouponValidateResult;
 import io.grpc.StatusRuntimeException;
 import io.github.will413028.hawkr.order.checkout.CheckoutValidator.*;
@@ -37,15 +30,13 @@ import io.github.will413028.hawkr.invoice.grpc.ValidateOrderInvoiceInputInternal
 import io.github.will413028.hawkr.invoice.grpc.ValidateOrderInvoiceInputInternalResponse;
 import io.github.will413028.hawkr.order.grpc.client.InvoiceGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.ProductGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
-import io.github.will413028.hawkr.buyer.grpc.AddressInfo;
-import io.github.will413028.hawkr.shipping.grpc.GetSellerShippingConfigResponse;
-import io.github.will413028.hawkr.shipping.grpc.SellerShippingConfigItem;
 import io.github.will413028.hawkr.order.exception.CheckoutExpiredException;
 import io.github.will413028.hawkr.order.exception.CheckoutPriceChangedException;
 import io.github.will413028.hawkr.order.exception.UnavailableItemsException;
 import io.github.will413028.hawkr.order.mq.PaymentEventHandler;
 import io.github.will413028.hawkr.order.service.OrderService;
+import io.github.will413028.hawkr.order.util.ColumnWidth;
+import io.github.will413028.hawkr.order.constant.OrderConstants;
 import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutResponse;
 import io.github.will413028.hawkr.product.grpc.GetProductResponse;
 import io.github.will413028.hawkr.product.grpc.ProductForCheckoutInfo;
@@ -62,11 +53,6 @@ import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 結帳模組主服務
- *
- * 提供 4 支結帳 API：validate / shippingFee / preview / confirm
- */
 @Service
 public class CheckoutService {
 
@@ -79,7 +65,6 @@ public class CheckoutService {
     private final ProductGrpcClient productGrpcClient;
     private final SellerGrpcClient sellerGrpcClient;
     private final BuyerGrpcClient buyerGrpcClient;
-    private final ShippingGrpcClient shippingGrpcClient;
     private final CheckoutCouponGrpcClient couponGrpcClient;
     private final CouponReleaseService couponReleaseService;
     private final PaymentEventHandler paymentEventHandler;
@@ -92,7 +77,6 @@ public class CheckoutService {
     public CheckoutService(ProductGrpcClient productGrpcClient,
                            SellerGrpcClient sellerGrpcClient,
                            BuyerGrpcClient buyerGrpcClient,
-                           ShippingGrpcClient shippingGrpcClient,
                            CheckoutCouponGrpcClient couponGrpcClient,
                            InvoiceGrpcClient invoiceGrpcClient,
                            CheckoutValidator checkoutValidator,
@@ -104,7 +88,6 @@ public class CheckoutService {
         this.productGrpcClient = productGrpcClient;
         this.sellerGrpcClient = sellerGrpcClient;
         this.buyerGrpcClient = buyerGrpcClient;
-        this.shippingGrpcClient = shippingGrpcClient;
         this.couponGrpcClient = couponGrpcClient;
         this.invoiceGrpcClient = invoiceGrpcClient;
         this.checkoutValidator = checkoutValidator;
@@ -167,10 +150,6 @@ public class CheckoutService {
     }
 
 
-    /**
-     * 即時驗證（購物車勾選時呼叫，輕量級，預設 DOMESTIC 運費）
-     * 不呼叫 Seller Service（無需精確路線）
-     */
     public CheckoutValidateData validate(long buyerId, List<CheckoutItem> items) {
         log.info("CheckoutService.validate.start", "即時驗證");
 
@@ -199,10 +178,9 @@ public class CheckoutService {
 
         enforceNoSelfPurchase(buyerId, resolved);
 
-        ValidationResult result = checkoutValidator.validate(resolved, ShippingRoute.DOMESTIC);
+        ValidationResult result = checkoutValidator.validate(resolved);
 
         long storeId = resolved.get(0).storeId();
-        Set<String> sellerAvailableMethods = resolveSellerAvailableMethods(storeId);
 
         requireSellerAcceptingOrders(sellerGrpcClient.getSellerMeta(storeId));
 
@@ -211,21 +189,6 @@ public class CheckoutService {
                 .setValid(valid)
                 .addAllDeliveryTempIntersection(result.deliveryTempIntersection())
                 .addAllUnavailableItems(toProtoUnavailable(unavailable));
-
-        for (AvailableOption opt : result.availableOptions()) {
-            if (!SellerShippingFilter.isAvailable(opt.method().value(), opt.temp().value(), sellerAvailableMethods)) {
-                continue;
-            }
-            builder.addAvailableShippingOptions(AvailableShippingOption.newBuilder()
-                    .setShippingMethod(opt.method().value())
-                    .setDeliveryTemp(opt.temp().value())
-                    .setLabel(opt.label())
-                    .setFee(String.valueOf(opt.fee()))
-                    .setFeePayer(opt.feePayer())
-                    .setFreeShippingThreshold(String.valueOf(opt.freeThreshold()))
-                    .setTentativeFreeShippingEligible(opt.freeShippingEligible())
-                    .build());
-        }
 
         for (ValidationError err : result.errors()) {
             builder.addErrors(CheckoutValidationError.newBuilder()
@@ -256,377 +219,35 @@ public class CheckoutService {
 
 
     /**
-     * 取一筆 Uber 即時報價（Stage 8B W2-2）。
-     *
-     * <h2>🔴 業務失敗一律回 {@code available=false} ＋ 理由碼，不拋例外</h2>
-     * 呼叫端是結帳頁的配送選項區。「Uber 算不出價」不是結帳失敗——買家還有黑貓與超商可選，
-     * 拋例外會讓整個選項計算一起垮掉、<b>三個配送方式同時消失</b>。
-     * 這條規則與 {@code ShippingGrpcServiceImpl.getUberQuoteForCheckout} 的同一條是配套的：
-     * 下游已經把業務失敗轉成 {@code available=false}，這一層若把它轉回例外等於白做。
-     *
-     * <p>⚠️ <b>2026-09-12 起 shipping 端的基礎設施失敗也不再往上拋</b>（原本寫的是「仍往上拋」）。
-     * 理由：資格判定收斂到 {@link UberOrderEligibilityGuard} 之後，「問不到 shipping」必須
-     * <b>fail-closed 成拒絕</b>——讓例外穿過閘門，等於讓一次逾時決定一張 Uber 訂單能不能建。
-     * 本端點因此回 {@code available=false} ＋
-     * {@link UberOrderEligibilityGuard.ProviderReason#ASSESSOR_UNAVAILABLE}。
-     * 🔴 那個理由碼<b>與任何業務理由都不同字串</b>，且 {@code CheckoutService.uberQuote.unavailable}
-     * 這一行 log 會帶著它——「shipping 掛了」與「賣家沒開通」在可觀測性上仍然分得開，
-     * 變的只是 HTTP 狀態（500 → 200＋具名理由）。
-     * ⚠️ {@code resolveItems} 的下游例外（product-service 掛了）<b>仍然往上拋</b>，未受此變更影響。
-     *
-     * <h2>賣家與溫層都從 SKU 推導，不由呼叫端指定</h2>
-     * Uber 是<b>單店取件</b>：一趟車只去一個 {@code external_store_id}，所以跨店購物車
-     * 叫不了同一趟車（{@code MULTI_SELLER_CART}）。溫層則決定分箱政策，混溫層無法用同一個
-     * 保溫規格送（{@code MIXED_TEMPERATURE}）。
-     * 兩項判定都委給 {@link CheckoutValidator#validate}——它是「賣家一致性、溫層交集」的既有
-     * 唯一實作，在這裡重寫一份會讓兩邊的規則各自演化。
-     *
-     * @param buyerId   買家業務鍵（buyers PK）
-     * @param addressId 買家收件地址 id（{@code shipping_addresses.id}）
-     * @param items     當前已勾選的商品
-     */
-    public OrderUberQuoteData uberQuote(long buyerId, String addressId, List<CheckoutItem> items) {
-        log.info("CheckoutService.uberQuote.start", "Uber 即時報價",
-                "itemCount", String.valueOf(items == null ? 0 : items.size()));
-
-        if (items == null || items.isEmpty()) {
-            return uberUnavailable("EMPTY_ITEMS");
-        }
-
-        ResolveResult resolveResult;
-        try {
-            resolveResult = resolveItems(items);
-        } catch (StatusRuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            log.warn("CheckoutService.uberQuote.resolveItems.failed", "商品解析失敗: " + e.getMessage());
-            return uberUnavailable("INVALID_ITEM");
-        }
-        List<ResolvedItem> resolved = resolveResult.resolved();
-        if (resolved.isEmpty() || !resolveResult.unavailable().isEmpty()) {
-            return uberUnavailable("ITEMS_UNAVAILABLE");
-        }
-
-        ValidationResult validation = checkoutValidator.validate(resolved, ShippingRoute.DOMESTIC);
-        for (ValidationError err : validation.errors()) {
-            if ("DIFFERENT_SELLER".equals(err.errorCode())) {
-                return uberUnavailable("MULTI_SELLER_CART");
-            }
-            if ("TEMP_ZONE_INCOMPATIBLE".equals(err.errorCode())) {
-                return uberUnavailable("MIXED_TEMPERATURE");
-            }
-        }
-
-        String deliveryTemp = coldestTemperature(resolved);
-        if (!validation.deliveryTempIntersection().contains(deliveryTemp)) {
-            return uberUnavailable("MIXED_TEMPERATURE");
-        }
-
-        long addressIdValue;
-        try {
-            addressIdValue = Long.parseLong(addressId);
-        } catch (NumberFormatException e) {
-            return uberUnavailable("ADDRESS_NOT_FOUND");
-        }
-        AddressInfo address = buyerGrpcClient.getAddress(buyerId, addressIdValue);
-        if (address == null) {
-            return uberUnavailable("ADDRESS_NOT_FOUND");
-        }
-
-        long storeId = resolved.get(0).storeId();
-
-        UberOrderEligibilityGuard.Decision decision = checkoutValidator.assessUberQuote(
-                UberOrderEligibilityGuard.Probe.forQuote(
-                        buyerId, storeId, deliveryTemp,
-                        address.getReceiverName(), address.getReceiverPhone(),
-                        address.getCity(), address.getDistrict(), address.getDetailAddress(),
-                        toProbeItems(resolved)));
-
-        if (!decision.allowed()) {
-            log.info("CheckoutService.uberQuote.unavailable",
-                    "Uber 不可用：" + decision.denyReason(),
-                    "reason", decision.providerReason());
-            String reason = decision.providerReason().isEmpty()
-                    ? UberOrderEligibilityGuard.ProviderReason.ASSESSOR_UNAVAILABLE
-                    : decision.providerReason();
-            return uberUnavailable(reason);
-        }
-
-        UberOrderEligibilityGuard.Assessment assessment = decision.assessment();
-        log.info("CheckoutService.uberQuote.done",
-                "Uber 即時報價完成 fee=" + assessment.feeAmount(),
-                "quoteId", assessment.quoteId());
-        return OrderUberQuoteData.newBuilder()
-                .setAvailable(true)
-                .setQuoteId(assessment.quoteId())
-                .setFeeAmount(assessment.feeAmount())
-                .setCurrency(assessment.currency())
-                .setExpiresAt(assessment.expiresAt())
-                .build();
-    }
-
-    /**
-     * 不可用的 {@link OrderUberQuoteData}。
-     *
-     * <p>🔴 {@code quoteId} / {@code feeAmount} 一律留空：用「fee=0」表示不可用，會與
-     * 「0 元運費」（平台補貼）逐位元無法區分（order.proto 與 shipping.proto 兩側都逐字寫了這一條）。
-     */
-    private static OrderUberQuoteData uberUnavailable(String reason) {
-        return OrderUberQuoteData.newBuilder()
-                .setAvailable(false)
-                .setUnavailableReason(reason == null ? "" : reason)
-                .build();
-    }
-
-    /** 整車溫層 ＝ 各品項儲存溫層中最冷的那一個（FROZEN &gt; CHILLED &gt; AMBIENT）。 */
-    private static String coldestTemperature(List<ResolvedItem> resolved) {
-        boolean hasFrozen = false;
-        boolean hasChilled = false;
-        for (ResolvedItem item : resolved) {
-            String temp = item.inferredTemperature();
-            if (ShippingTemperature.FROZEN.value().equals(temp)) {
-                hasFrozen = true;
-            } else if (ShippingTemperature.CHILLED.value().equals(temp)) {
-                hasChilled = true;
-            }
-        }
-        if (hasFrozen) return ShippingTemperature.FROZEN.value();
-        if (hasChilled) return ShippingTemperature.CHILLED.value();
-        return ShippingTemperature.AMBIENT.value();
-    }
-
-    /**
-     * {@link ResolvedItem} → {@link UberOrderEligibilityGuard.Item}。
-     *
-     * <p>重量取 {@link ResolvedItem#weightGram()}——它在 {@code resolveItems} 已經由
-     * common-core 的 {@code WeightConverter} 換算過（§9：運費相關的單位換算不得各自實作），
-     * 這裡再換一次就是第二份實作。
-     *
-     * <p>⚠️ 轉成的是<b>閘門的中性型別</b>而不是 proto：proto → wire 的那一步在
-     * {@code ShippingUberQuoteAssessor}，只有一份。這裡若直接組 proto，會讓
-     * 「怎麼填 UberQuoteItem」在兩個檔案各有一份，而它們遲早會不一樣。
-     */
-    private static List<UberOrderEligibilityGuard.Item> toProbeItems(List<ResolvedItem> resolved) {
-        List<UberOrderEligibilityGuard.Item> out = new ArrayList<>(resolved.size());
-        for (ResolvedItem item : resolved) {
-            out.add(new UberOrderEligibilityGuard.Item(
-                    item.skuId(),
-                    item.skuName(),
-                    item.quantity(),
-                    item.lengthCm(),
-                    item.widthCm(),
-                    item.heightCm(),
-                    item.weightGram(),
-                    item.unitPrice()));
-        }
-        return out;
-    }
-
-    /**
-     * 結帳鏈（preview／confirm）的 Uber 報價 probe。
-     *
-     * <p>非 3003 一律回 {@code null}——本閘門不介入其他配送方式。
-     * 3003 但組不出 probe（沒帶 {@code address_id}、id 不是數字、地址查不到）也回 {@code null}，
-     * 由 {@link #uberContext} 轉成 {@code methodOnly} ⇒ 依 deny-by-default 拒絕。
-     *
-     * <p>🔴 <b>地址走 buyer-service 取三欄，不從 {@code shipping_address} 反解。</b>
-     * {@code CheckoutConfirmRequest.shipping_address} 是一整串字串，把它塞進
-     * {@code detail_address} 會讓 shipping 去猜縣市與鄉鎮市區——而每一筆猜不出來的，
-     * 就是一個看不到選項的買家（{@code shipping.proto} 的 {@code UberQuoteDropoff} 逐字禁止）。
-     * 這裡用的是與 {@code POST /app/checkout/uber_quote} <b>同一個來源</b>，
-     * 所以「報價頁說可以」與「結帳說可以」不會是兩個答案。
-     */
-    private UberOrderEligibilityGuard.Probe uberProbeOrNull(
-            ShippingMethod method, long buyerId, long storeId, String deliveryTemp,
-            String addressId, String uberQuoteId, List<ResolvedItem> resolved) {
-        if (method != ShippingMethod.UBER_INSTANT) {
-            return null;
-        }
-        if (addressId == null || addressId.isBlank()) {
-            log.warn("CheckoutService.uberProbe.noAddressId",
-                    "買家指名 3003 但未帶 address_id，無從組出 dropoff", "buyerId", String.valueOf(buyerId));
-            return null;
-        }
-        long addressIdValue;
-        try {
-            addressIdValue = Long.parseLong(addressId);
-        } catch (NumberFormatException e) {
-            log.warn("CheckoutService.uberProbe.addressIdNotNumeric",
-                    "address_id 不是數字字串：" + addressId, "buyerId", String.valueOf(buyerId));
-            return null;
-        }
-        AddressInfo address = buyerGrpcClient.getAddress(buyerId, addressIdValue);
-        if (address == null) {
-            log.warn("CheckoutService.uberProbe.addressNotFound",
-                    "查無此收件地址 addressId=" + addressId, "buyerId", String.valueOf(buyerId));
-            return null;
-        }
-        return UberOrderEligibilityGuard.Probe.forCheckout(
-                buyerId, storeId, deliveryTemp,
-                address.getReceiverName(), address.getReceiverPhone(),
-                address.getCity(), address.getDistrict(), address.getDetailAddress(),
-                toProbeItems(resolved),
-                uberQuoteId == null ? "" : uberQuoteId);
-    }
-
-    /** probe 為 {@code null} ⇒ {@code methodOnly}（沒有證據就拒絕），否則帶著它問。 */
-    private static UberOrderEligibilityGuard.Context uberContext(
-            ShippingMethod method, UberOrderEligibilityGuard.Probe probe) {
-        return probe == null
-                ? UberOrderEligibilityGuard.Context.methodOnly(method.value())
-                : UberOrderEligibilityGuard.Context.of(method.value(), probe);
-    }
-
-    /**
-     * 建單成功後把報價鎖定成 {@code CHECKOUT_ACCEPTED}；鎖不到就取消這張單。
-     *
-     * <p>🔴 <b>為什麼失敗要取消而不是放行</b>：{@code UberDirectAdapter} 建單時只認
-     * {@code acceptedQuote(orderNo)}，鎖不到就會走 {@code markCreateFailed("UBER_QUOTE_NOT_ACCEPTED")}
-     * ——買家付了錢而 shipment 建不出來。與其留一張注定失敗的單，不如當場失敗讓買家重報價。
-     *
-     * <p>🔴 <b>{@code price_changed} 也走這條</b>（shipping 對它回 valid=false）：
-     * 自動接受新價＝對買家補收（違約，INV-U1「永不補收」）；自動沿用舊價＝我方吃差額且無上限。
-     * 兩個都不能默默做。
-     *
-     * <p>⚠️ 這裡有一個誠實標明的窗口：取消訂單若也失敗，會留下一張 PENDING 的單
-     * 與一筆沒鎖到的報價。它不會靜默——兩行 error log 都有 orderNo，
-     * 且訂單逾期取消排程會把它收掉。
-     */
-    private void acceptUberQuoteOrCancel(UberOrderEligibilityGuard.Probe base,
-                                         String quoteId, String orderNo, long buyerId) {
-        UberOrderEligibilityGuard.Decision decision = checkoutValidator.acceptUberQuote(
-                UberOrderEligibilityGuard.Probe.accepting(base, quoteId, orderNo));
-        if (decision.allowed()) {
-            log.info("CheckoutService.confirm.uberAccepted",
-                    "Uber 報價已鎖定 quoteId=" + decision.assessment().quoteId(), "orderNo", orderNo);
-            return;
-        }
-        log.error("CheckoutService.confirm.uberAccept.failed",
-                "Uber 報價鎖定失敗，取消訂單：" + decision.denyReason(), "orderNo", orderNo);
-        try {
-            orderService.cancelOrder(buyerId, orderNo);
-            orderService.releaseStockAfterCancel(orderNo);
-        } catch (Exception compensateErr) {
-            log.error("CheckoutService.confirm.uberAccept.compensateFailed",
-                    "取消訂單失敗（orderNo=" + orderNo + "）", compensateErr);
-        }
-        throw new OrderBusinessException(GrpcResponseCode.FULFILLMENT_PROVIDER_NOT_ENABLED);
-    }
-
-
-    /**
-     * 運費精算（選配送方式 + 填地址/選門市後呼叫）
-     * 硬依賴 Shipping Service（取賣家寄件郵遞區號推導路線）
-     */
-    public CheckoutShippingFeeData shippingFee(List<CheckoutItem> items,
-                                                String shippingMethodCode, String deliveryTempCode,
-                                                String receiverZipCode, String cvsStoreId) {
-        log.info("CheckoutService.shippingFee.start", "運費精算");
-        ResolveResult shippingResolve = resolveItems(items);
-        if (shippingResolve.resolved().isEmpty()) {
-            throw new UnavailableItemsException(shippingResolve.unavailable());
-        }
-        List<ResolvedItem> resolved = shippingResolve.resolved();
-
-        if (shippingMethodCode == null || shippingMethodCode.isEmpty()) {
-            throw new IllegalArgumentException("配送方式不可為空");
-        }
-        if (deliveryTempCode == null || deliveryTempCode.isEmpty()) {
-            throw new IllegalArgumentException("配送溫層不可為空");
-        }
-        ShippingMethod method = ShippingMethod.fromValue(shippingMethodCode);
-        ShippingTemperature temp = ShippingTemperature.fromValue(deliveryTempCode);
-
-        long storeId = resolved.get(0).storeId();
-        requireSellerOnboarded(storeId, shippingMethodCode);
-
-        String senderPostalCode = getSenderPostalCode(storeId, shippingMethodCode, deliveryTempCode);
-        ShippingRoute route = resolveRoute(method, senderPostalCode, receiverZipCode);
-
-        AvailableOption option = checkoutValidator.lookupSingleOption(
-                resolved, method, temp, route,
-                UberOrderEligibilityGuard.Context.methodOnly(method.value()));
-        if (option == null) {
-            throw new OrderBusinessException(GrpcResponseCode.SHIPPING_METHOD_UNAVAILABLE);
-        }
-
-        long orderSubtotal = calcSubtotal(resolved);
-        long estimatedTotal = orderSubtotal + option.fee();
-
-        log.info("CheckoutService.shippingFee.done", "運費精算完成",
-                "fee", String.valueOf(option.fee()));
-        return CheckoutShippingFeeData.newBuilder()
-                .setShippingMethod(shippingMethodCode)
-                .setDeliveryTemp(deliveryTempCode)
-                .setShippingRoute(route.value())
-                .setShippingFee(String.valueOf(option.fee()))
-                .setFeePayer(option.feePayer())
-                .setTentativeFreeShippingEligible(option.freeShippingEligible())
-                .setFreeShippingThreshold(String.valueOf(option.freeThreshold()))
-                .setOrderSubtotal(String.valueOf(orderSubtotal))
-                .setEstimatedTotal(String.valueOf(estimatedTotal))
-                .build();
-    }
-
-
-    /**
      * 結帳預覽（完整驗證 + 精算總額 + 優惠券驗證，不建單）
      * 生成 checkout_id 供 Confirm 使用
      */
     public CheckoutPreviewData preview(List<CheckoutItem> items,
-                                        String shippingMethodCode, String deliveryTempCode,
-                                        String receiverZipCode, String cvsStoreId,
+                                        String deliveryTempCode,
                                         String couponTemplateId, long buyerId,
-                                        boolean consolidated,
-                                        String addressId, String uberQuoteId) {
-        log.info("CheckoutService.preview.start", "結帳預覽",
-                "consolidated", String.valueOf(consolidated));
+                                        boolean consolidated) {
         ResolveResult resolveResult = resolveItems(items);
         List<ResolvedItem> resolved = resolveResult.resolved();
         List<UnavailableItemInfo> unavailable = resolveResult.unavailable();
-
-        if (resolved.isEmpty()) {
+        if (resolved.isEmpty() || !unavailable.isEmpty()) {
             throw new UnavailableItemsException(unavailable);
         }
         enforceNoSelfPurchase(buyerId, resolved);
 
-        if (!unavailable.isEmpty()) {
-            throw new UnavailableItemsException(unavailable);
-        }
-
         long storeId = resolved.get(0).storeId();
-        requireSellerOnboarded(storeId, shippingMethodCode);
-
-        String senderPostalCode = getSenderPostalCode(storeId, shippingMethodCode, deliveryTempCode);
-
         SellerMeta sellerMeta = sellerGrpcClient.getSellerMeta(storeId);
-
         requireSellerAcceptingOrders(sellerMeta);
-
-        if (shippingMethodCode == null || shippingMethodCode.isEmpty()) {
-            throw new IllegalArgumentException("配送方式不可為空");
-        }
         if (deliveryTempCode == null || deliveryTempCode.isEmpty()) {
             throw new IllegalArgumentException("配送溫層不可為空");
         }
-        ShippingMethod method = ShippingMethod.fromValue(shippingMethodCode);
         ShippingTemperature temp = ShippingTemperature.fromValue(deliveryTempCode);
-        ShippingRoute route = resolveRoute(method, senderPostalCode, receiverZipCode);
-
-        ValidationResult validationResult = checkoutValidator.validate(resolved, route);
-        if (!validationResult.valid()) {
-            String msg = validationResult.errors().stream()
+        ValidationResult validationResult = checkoutValidator.validate(resolved);
+        if (!validationResult.valid() || !validationResult.deliveryTempIntersection().contains(temp.value())) {
+            String message = validationResult.errors().stream()
                     .map(ValidationError::errorMessage)
                     .collect(Collectors.joining("; "));
-            throw new OrderBusinessException(GrpcResponseCode.CHECKOUT_VALIDATION_FAILED, msg);
-        }
-
-        AvailableOption option = checkoutValidator.lookupSingleOption(
-                resolved, method, temp, route,
-                uberContext(method, uberProbeOrNull(
-                        method, buyerId, storeId, temp.value(), addressId, uberQuoteId, resolved)));
-        if (option == null) {
-            throw new OrderBusinessException(GrpcResponseCode.SHIPPING_METHOD_UNAVAILABLE);
+            if (message.isEmpty()) message = "商品的配送溫層不相容，無法合併配送";
+            throw new OrderBusinessException(GrpcResponseCode.CHECKOUT_VALIDATION_FAILED, message);
         }
 
         long orderSubtotal = calcSubtotal(resolved);
@@ -638,21 +259,15 @@ public class CheckoutService {
         }
 
         String checkoutId = UUID.randomUUID().toString();
-
         Map<UUID, Long> shareDiscountBySku = allocateShareDiscount(resolved, discountAmount);
-
-        var finalFsr = checkoutValidator.checkFreeShipping(
-                resolved, shippingMethodCode, deliveryTempCode, shareDiscountBySku);
-        long finalShippingFee = finalFsr.eligible() ? 0L : option.rawFee();
-
+        long shippingFee = OrderConstants.CHECKOUT_SHIPPING_FEE;
         List<CheckoutItemPreview> itemPreviews = resolved.stream()
                 .map(r -> {
                     long subtotal = r.unitPrice() * r.quantity();
                     long itemDiscount = shareDiscountBySku.getOrDefault(r.skuId(), 0L);
-                    String salePriceStr = r.unitPrice() < r.listPrice()
-                            ? String.valueOf(r.unitPrice()) : "";
+                    String salePrice = r.unitPrice() < r.listPrice() ? String.valueOf(r.unitPrice()) : "";
                     return CheckoutItemPreview.newBuilder()
-                            .setSkuId(String.valueOf(r.skuId()))
+                            .setSkuId(r.skuId().toString())
                             .setProductId(r.productId().toString())
                             .setSkuName(r.skuName())
                             .setQuantity(String.valueOf(r.quantity()))
@@ -661,7 +276,7 @@ public class CheckoutService {
                             .setStockQty(String.valueOf(r.stockQty()))
                             .setTemperature(r.inferredTemperature())
                             .setListPrice(String.valueOf(r.listPrice()))
-                            .setSalePrice(salePriceStr)
+                            .setSalePrice(salePrice)
                             .setShareDiscount(String.valueOf(itemDiscount))
                             .setActualPayAmount(String.valueOf(subtotal - itemDiscount))
                             .build();
@@ -673,43 +288,30 @@ public class CheckoutService {
                 .setStoreId(String.valueOf(storeId))
                 .setSellerName(sellerMeta.getSellerName())
                 .setStoreCode(sellerMeta.getStoreCode())
-                .setShippingMethod(shippingMethodCode)
-                .setDeliveryTemp(deliveryTempCode)
-                .setShippingLabel(option.label())
-                .setShippingFee(String.valueOf(finalShippingFee))
-                .setShippingFeePayer(option.feePayer())
-                .setFreeShippingEligible(finalFsr.eligible())
-                .setTentativeFreeShippingEligible(option.freeShippingEligible())
+                .setDeliveryTemp(temp.value())
+                .setShippingFee(String.valueOf(shippingFee))
                 .addAllItems(itemPreviews)
                 .setSubtotalOriginalAmount(String.valueOf(orderSubtotal))
                 .setDiscountAmount(String.valueOf(discountAmount))
                 .build();
 
-        long totalActualAmount = Math.max(0, orderSubtotal + finalShippingFee - discountAmount);
-
-        OrderPolicySnapshot policySnapshot = orderPolicyResolver.resolve(method.value());
+        long totalActualAmount = Math.max(0, orderSubtotal + shippingFee - discountAmount);
+        OrderPolicySnapshot policySnapshot = orderPolicyResolver.resolve();
         requireSupportedCollectionModel(policySnapshot);
-
-        String snapshotJson = buildPriceSnapshot(orderSubtotal, finalShippingFee, discountAmount,
-                totalActualAmount, finalFsr.eligible(), option.freeShippingEligible(),
-                policySnapshot);
+        String snapshotJson = buildPriceSnapshot(orderSubtotal, shippingFee, discountAmount,
+                totalActualAmount, policySnapshot);
         redisTemplate.opsForValue().set(CHECKOUT_KEY_PREFIX + checkoutId, snapshotJson, CHECKOUT_TTL);
 
-        log.info("CheckoutService.preview.done", "結帳預覽完成",
-                "checkoutId", checkoutId);
         CheckoutPreviewData.Builder out = CheckoutPreviewData.newBuilder()
                 .setCheckoutId(checkoutId)
                 .addOrderGroups(group)
                 .setTotalOriginalAmount(String.valueOf(orderSubtotal))
-                .setTotalShippingFee(String.valueOf(finalShippingFee))
+                .setTotalShippingFee(String.valueOf(shippingFee))
                 .setTotalDiscount(String.valueOf(discountAmount))
                 .setTotalActualAmount(String.valueOf(totalActualAmount));
-
         CheckoutInvoicePreview invoicePreview = resolveInvoicePreview(
-                storeId, buyerId, checkoutId, orderSubtotal, finalShippingFee, discountAmount);
-        if (invoicePreview != null) {
-            out.setInvoice(invoicePreview);
-        }
+                storeId, buyerId, checkoutId, orderSubtotal, shippingFee, discountAmount);
+        if (invoicePreview != null) out.setInvoice(invoicePreview);
         return out.build();
     }
 
@@ -769,62 +371,27 @@ public class CheckoutService {
 
         long storeId = resolved.get(0).storeId();
 
-        String shippingMethodCode = request.getShippingMethod();
         String deliveryTempCode = request.getDeliveryTemp();
-        InputValidator.requireNotEmpty(shippingMethodCode, "配送方式");
         InputValidator.requireNotEmpty(deliveryTempCode, "配送溫層");
-        ShippingMethod methodForAddrCheck = ShippingMethod.fromValue(shippingMethodCode);
-        if (methodForAddrCheck == ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP) {
-            InputValidator.requireDisplayLengthBetween(request.getRecipientName(),
-                    PayUniShippingConstraints.CVS_RECIPIENT_NAME_MIN,
-                    PayUniShippingConstraints.CVS_RECIPIENT_NAME_MAX, "收件人姓名");
-        } else {
-            InputValidator.requireDisplayLengthBetween(request.getRecipientName(),
-                    1, PayUniShippingConstraints.HOME_RECIPIENT_NAME_MAX, "收件人姓名");
-        }
+        InputValidator.requireNotEmpty(request.getRecipientName(), "收件人姓名");
+        ColumnWidth.requireWithin(request.getRecipientName(), ColumnWidth.RECIPIENT_NAME, "收件人姓名");
         InputValidator.requireMobile(request.getRecipientPhone(), "收件人電話");
-        if (methodForAddrCheck != ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP) {
-            InputValidator.requireAddress(request.getShippingAddress(), "收件地址");
-            InputValidator.requireDisplayLengthBetween(request.getShippingAddress(),
-                    1, PayUniShippingConstraints.RECIPIENT_ADDRESS_MAX, "收件地址");
-        }
+        InputValidator.requireAddress(request.getShippingAddress(), "收件地址");
+        ColumnWidth.requireWithin(request.getShippingAddress(), ColumnWidth.SHIPPING_ADDRESS, "收件地址");
 
-        requireSellerOnboarded(storeId, shippingMethodCode);
-
-        String senderPostalCode = getSenderPostalCode(storeId, shippingMethodCode, deliveryTempCode);
         SellerMeta sellerMeta = sellerGrpcClient.getSellerMeta(storeId);
 
         requireSellerAcceptingOrders(sellerMeta);
 
-        ShippingMethod method = ShippingMethod.fromValue(shippingMethodCode);
         ShippingTemperature temp = ShippingTemperature.fromValue(deliveryTempCode);
-        ShippingRoute route = resolveRoute(method, senderPostalCode, request.getReceiverZipCode());
 
-        OrderPolicySnapshot expectedPolicy = orderPolicyResolver.resolve(method.value());
-        if (!expectedPolicy.equals(policySnapshot)) {
-            log.warn("CheckoutService.confirm.policyDrift",
-                    "快照政策與本次配送方式不一致，結帳中止（snapshotFulfillmentMode="
-                            + policySnapshot.fulfillmentMode()
-                            + ", requestShippingMethod=" + method.value() + "）",
-                    "checkoutId", request.getCheckoutId());
-            throw new OrderBusinessException(GrpcResponseCode.FULFILLMENT_COMMERCE_MODEL_UNKNOWN);
-        }
-
-        ValidationResult validationResult = checkoutValidator.validate(resolved, route);
-        if (!validationResult.valid()) {
+        ValidationResult validationResult = checkoutValidator.validate(resolved);
+        if (!validationResult.valid() || !validationResult.deliveryTempIntersection().contains(temp.value())) {
             String msg = validationResult.errors().stream()
                     .map(ValidationError::errorMessage)
                     .collect(Collectors.joining("; "));
+            if (msg.isEmpty()) msg = "商品的配送溫層不相容，無法合併配送";
             throw new OrderBusinessException(GrpcResponseCode.CHECKOUT_VALIDATION_FAILED, msg);
-        }
-
-        UberOrderEligibilityGuard.Probe uberProbe = uberProbeOrNull(
-                method, buyerId, storeId, temp.value(),
-                request.getAddressId(), request.getUberQuoteId(), resolved);
-        AvailableOption option = checkoutValidator.lookupSingleOption(
-                resolved, method, temp, route, uberContext(method, uberProbe));
-        if (option == null) {
-            throw new OrderBusinessException(GrpcResponseCode.SHIPPING_METHOD_UNAVAILABLE);
         }
 
         long orderSubtotal = calcSubtotal(resolved);
@@ -837,11 +404,9 @@ public class CheckoutService {
         }
 
         Map<UUID, Long> shareDiscountBySku = allocateShareDiscount(resolved, discountAmount);
-        var finalFsr = checkoutValidator.checkFreeShipping(
-                resolved, shippingMethodCode, deliveryTempCode, shareDiscountBySku);
-        long finalShippingFee = finalFsr.eligible() ? 0L : option.rawFee();
+        long shippingFee = OrderConstants.CHECKOUT_SHIPPING_FEE;
 
-        long totalActualAmount = Math.max(0, orderSubtotal + finalShippingFee - discountAmount);
+        long totalActualAmount = Math.max(0, orderSubtotal + shippingFee - discountAmount);
 
         if (totalActualAmount > OrderAmountLimit.ORDER_MAX_AMOUNT) {
             log.warn("CheckoutService.confirm.amountExceedsLimit",
@@ -854,24 +419,7 @@ public class CheckoutService {
                     OrderAmountLimit.ORDER_MAX_AMOUNT);
         }
 
-        comparePriceSnapshot(snapshotJson, orderSubtotal, finalShippingFee, discountAmount,
-                totalActualAmount, finalFsr.eligible());
-
-        String shippingArea = ShippingAreaResolver.resolve(request.getReceiverZipCode()).value();
-
-        String senderCity = "";
-        String senderDistrict = "";
-        GetSellerShippingConfigResponse configResp =
-                shippingGrpcClient.getSellerShippingConfig(storeId);
-        if (configResp.getCode() == 0) {
-            for (SellerShippingConfigItem cfg : configResp.getConfigsList()) {
-                if (cfg.getShippingMethod().equals(shippingMethodCode) && cfg.getAvailable()) {
-                    senderCity = cfg.getSenderCity();
-                    senderDistrict = cfg.getSenderDistrict();
-                    break;
-                }
-            }
-        }
+        comparePriceSnapshot(snapshotJson, orderSubtotal, discountAmount, totalActualAmount);
 
         List<OrderService.CreateOrderItemParam> orderItems = resolved.stream()
                 .map(r -> OrderService.CreateOrderItemParam.catalog(
@@ -885,7 +433,7 @@ public class CheckoutService {
         String orderMerId = "";
 
         validateInvoiceInputOrThrow(request, buyerId, storeId,
-                orderSubtotal, finalShippingFee, discountAmount, totalActualAmount);
+                orderSubtotal, shippingFee, discountAmount, totalActualAmount);
 
         InvoiceIntakeResolver.Snapshot invoiceSnapshot =
                 InvoiceIntakeResolver.resolve(request.getInvoice(), request.hasInvoice());
@@ -894,12 +442,10 @@ public class CheckoutService {
                 buyerId, storeId, orderItems,
                 orderSubtotal, totalActualAmount,
                 request.getCheckoutId(),
-                temp.value(), method.value(), finalShippingFee, option.feePayer(),
+                temp.value(), shippingFee,
                 request.getRecipientName(), request.getRecipientPhone(),
                 request.getShippingAddress(), request.getShippingNote(),
-                request.getOrderRemark(), request.getCvsStoreId(), request.getCvsStoreName(),
-                shippingArea, senderCity, senderDistrict,
-                validationResult.dimensionSum(),
+                request.getOrderRemark(),
                 orderMerId,
                 discountAmount,
                 invoiceSnapshot,
@@ -907,10 +453,6 @@ public class CheckoutService {
         );
 
         String orderNo = orderService.createOrderFromCheckout(params);
-
-        if (uberProbe != null) {
-            acceptUberQuoteOrCancel(uberProbe, option.uberQuoteId(), orderNo, buyerId);
-        }
 
         if (couponTemplateId != null && !couponTemplateId.isEmpty()) {
             try {
@@ -1005,21 +547,8 @@ public class CheckoutService {
                 continue;
             }
 
-            long weightGram = 0;
-            String weightStr = info.getWeight();
-            String unitStr = info.getUnit();
-            if (weightStr != null && !weightStr.isEmpty() && !"0".equals(weightStr)
-                    && unitStr != null && !unitStr.isEmpty()) {
-                WeightUnit unit = WeightUnit.fromValue(unitStr.toUpperCase());
-                weightGram = WeightConverter.convertToGrams(weightStr, unit);
-            }
-
             List<SkuShippingOption> options = info.getShippingMethodsList().stream()
-                    .map(sm -> new SkuShippingOption(
-                            sm.getType(),
-                            sm.getTemperature(),
-                            sm.getFreeThreshold().isEmpty() ? 0L : Long.parseLong(sm.getFreeThreshold()),
-                            sm.getFeePayer()))
+                    .map(sm -> new SkuShippingOption(sm.getTemperature()))
                     .toList();
 
             long listPrice = InputValidator.requirePositiveAmount(info.getListPrice(), "商品原價");
@@ -1034,10 +563,6 @@ public class CheckoutService {
                     unitPrice,
                     listPrice,
                     stockQty,
-                    parseIntSafe(info.getLengthCm()),
-                    parseIntSafe(info.getWidthCm()),
-                    parseIntSafe(info.getHeightCm()),
-                    weightGram,
                     Long.parseLong(info.getStoreId()),
                     ProtoConversionUtils.parseUuidRequired(info.getProductId(), "product_id"),
                     info.getProductName() != null ? info.getProductName() : "",
@@ -1047,98 +572,6 @@ public class CheckoutService {
             ));
         }
         return new ResolveResult(resolved, unavailable);
-    }
-
-    /**
-     * 推導運費路線（店到店統一 DOMESTIC）
-     */
-    private ShippingRoute resolveRoute(ShippingMethod method, String sellerZipCode, String receiverZipCode) {
-        if (method == ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP) {
-            return ShippingRoute.DOMESTIC;
-        }
-        return ShippingAreaResolver.resolveRoute(sellerZipCode, receiverZipCode);
-    }
-
-    /**
-     * 從 Shipping Service 取得賣家對應配送方式的寄件郵遞區號（純取地址，不含 enabled 檢查）。
-     *
-     * <p>03 §4.3：本方法**只負責取 postal code**，enabled-check 已拆出 {@link #requireSellerOnboarded}。
-     * caller（shippingFee / preview / confirm）必須先 call {@code requireSellerOnboarded} 再 call 本方法。
-     *
-     * <p>超商固定回傳空字串（resolveRoute 會走 DOMESTIC，超商不需要寄件郵遞區號）。
-     */
-    private String getSenderPostalCode(long storeId, String shippingMethodCode, String deliveryTempCode) {
-        if (ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value().equals(shippingMethodCode)) {
-            return "";
-        }
-
-        GetSellerShippingConfigResponse configResp =
-                shippingGrpcClient.getSellerShippingConfig(storeId);
-
-        for (SellerShippingConfigItem config : configResp.getConfigsList()) {
-            if (config.getShippingMethod().equals(shippingMethodCode)) {
-                String postalCode = config.getSenderPostalCode();
-                if (postalCode == null || postalCode.isEmpty()) {
-                    throw new OrderBusinessException(GrpcResponseCode.SELLER_SHIPPING_INCOMPLETE);
-                }
-                return postalCode;
-            }
-        }
-
-        throw new OrderBusinessException(GrpcResponseCode.SELLER_NOT_ONBOARDED);
-    }
-
-    /**
-     * 取得賣家當下已啟用的配送方式 key set。
-     * 對應 03 §4.3 fail-close：RPC 失敗 / code!=0 → 拋 SERVICE_UNAVAILABLE（不 fail-open）。
-     *
-     * <p>key 格式：{@code "{shippingMethod}:{goodsType}"}（goodsType 為空時用空字串）。
-     */
-    private Set<String> resolveSellerAvailableMethods(long storeId) {
-        GetSellerShippingConfigResponse configResp;
-        try {
-            configResp = shippingGrpcClient.getSellerShippingConfig(storeId);
-        } catch (Exception e) {
-            log.warn("CheckoutService.resolveSellerAvailableMethods.failed",
-                    "shipping-service getSellerShippingConfig 失敗，fail-close: " + e.getMessage(),
-                    "storeId", String.valueOf(storeId));
-            throw new OrderBusinessException(GrpcResponseCode.SERVICE_UNAVAILABLE);
-        }
-        if (configResp.getCode() != 0) {
-            log.warn("CheckoutService.resolveSellerAvailableMethods.nonZeroCode",
-                    "shipping-service getSellerShippingConfig 回應非零碼，fail-close: code="
-                            + configResp.getCode() + " msg=" + configResp.getMessage(),
-                    "storeId", String.valueOf(storeId));
-            throw new OrderBusinessException(GrpcResponseCode.SERVICE_UNAVAILABLE);
-        }
-        Set<String> available = new HashSet<>();
-        for (SellerShippingConfigItem cfg : configResp.getConfigsList()) {
-            if (cfg.getAvailable()) {
-                available.add(SellerShippingFilter.toMethodKey(cfg.getShippingMethod(), cfg.getGoodsType()));
-            }
-        }
-        return available;
-    }
-
-    /**
-     * 03 §4.3 共用入口：驗證賣家對指定 {@code shippingMethodCode} 已開通且 enabled=true。
-     *
-     * <p>**無視 shippingMethodCode 是否為超商** — 修復 7-11 短路 return 跳過 enabled-check 的 bug
-     * （見 issue #1114 C3 額外發現：7-11 disabled 但 preview 仍 200 success）。
-     *
-     * <p>caller：shippingFee / preview / confirm 進入 {@link #getSenderPostalCode} 前必須先 call。
-     *
-     * @throws OrderBusinessException {@code SELLER_NOT_ONBOARDED} 若該方式未啟用 / 無對應 config entry
-     */
-    private void requireSellerOnboarded(long storeId, String shippingMethodCode) {
-        Set<String> available = resolveSellerAvailableMethods(storeId);
-        boolean ok = available.stream()
-                .anyMatch(k -> k.startsWith(shippingMethodCode + ":"));
-        if (!ok) {
-            log.warn("CheckoutService.requireSellerOnboarded.notOnboarded",
-                    "賣家未開通指定配送方式 storeId=" + storeId + " shippingMethodCode=" + shippingMethodCode);
-            throw new OrderBusinessException(GrpcResponseCode.SELLER_NOT_ONBOARDED);
-        }
     }
 
     /**
@@ -1248,7 +681,6 @@ public class CheckoutService {
      * 組裝金額快照 JSON（Preview 存入 Redis）。20 設計書 §4.11 + §4.13.4。
      */
     String buildPriceSnapshot(long subtotal, long shippingFee, long discount, long totalAmount,
-                                       boolean freeShippingEligible, boolean tentativeFreeShippingEligible,
                                        OrderPolicySnapshot policy) {
         try {
             Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -1256,8 +688,6 @@ public class CheckoutService {
             snapshot.put("shippingFee", shippingFee);
             snapshot.put("discount", discount);
             snapshot.put("totalAmount", totalAmount);
-            snapshot.put("freeShippingEligible", freeShippingEligible);
-            snapshot.put("tentativeFreeShippingEligible", tentativeFreeShippingEligible);
             Map<String, Object> policyMap = new LinkedHashMap<>();
             policyMap.put("commerceModel", policy.commerceModel());
             policyMap.put("collectionModel", policy.collectionModel());
@@ -1466,9 +896,8 @@ public class CheckoutService {
      *
      * 快照為 "1" 時（舊格式或序列化失敗）跳過比對，保持向下相容。
      */
-    private void comparePriceSnapshot(String snapshotJson, long newSubtotal, long newShippingFee,
-                                       long newDiscount, long newTotalAmount,
-                                       boolean newFreeShippingEligible) {
+    private void comparePriceSnapshot(String snapshotJson, long newSubtotal,
+                                       long newDiscount, long newTotalAmount) {
         if ("1".equals(snapshotJson)) {
             return;
         }
@@ -1482,10 +911,8 @@ public class CheckoutService {
         }
 
         long oldSubtotal = snapshot.path("subtotal").asLong(0);
-        long oldShippingFee = snapshot.path("shippingFee").asLong(0);
         long oldDiscount = snapshot.path("discount").asLong(0);
         long oldTotalAmount = snapshot.path("totalAmount").asLong(0);
-        boolean oldFreeShippingEligible = snapshot.path("freeShippingEligible").asBoolean(false);
 
         List<String> reasons = new ArrayList<>();
         List<String> reasonLabels = new ArrayList<>();
@@ -1493,10 +920,6 @@ public class CheckoutService {
         if (oldSubtotal != newSubtotal) {
             reasons.add("PRODUCT_PRICE");
             reasonLabels.add("商品價格");
-        }
-        if (oldShippingFee != newShippingFee) {
-            reasons.add("SHIPPING_FEE");
-            reasonLabels.add("運費");
         }
         if (oldDiscount != newDiscount) {
             if (newDiscount == 0 && oldDiscount > 0) {
@@ -1506,10 +929,6 @@ public class CheckoutService {
                 reasons.add("COUPON_DISCOUNT");
                 reasonLabels.add("優惠券折扣");
             }
-        }
-        if (oldFreeShippingEligible != newFreeShippingEligible) {
-            reasons.add("FREE_SHIPPING_FLIPPED");
-            reasonLabels.add("免運資格");
         }
 
         if (reasons.isEmpty()) {
@@ -1524,7 +943,6 @@ public class CheckoutService {
             if (reasons.size() == 1) {
                 message = switch (reasons.get(0)) {
                     case "PRODUCT_PRICE" -> "商品價格已變動，請重新確認訂單";
-                    case "SHIPPING_FEE" -> "運費已調整，請重新確認訂單";
                     case "COUPON_INVALID" -> "優惠券已失效，請重新確認訂單";
                     case "COUPON_DISCOUNT" -> "優惠券折扣金額已變更，請重新確認訂單";
                     default -> "訂單金額計算異常，請重新確認訂單";
@@ -1540,7 +958,7 @@ public class CheckoutService {
 
             throw new CheckoutPriceChangedException(
                     message, oldTotalAmount, newTotalAmount,
-                    newSubtotal, newShippingFee, newDiscount, reasons);
+                    newSubtotal, OrderConstants.CHECKOUT_SHIPPING_FEE, newDiscount, reasons);
         }
     }
 }

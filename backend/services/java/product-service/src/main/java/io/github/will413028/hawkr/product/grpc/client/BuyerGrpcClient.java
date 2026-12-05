@@ -37,7 +37,7 @@ public class BuyerGrpcClient {
      *
      * <p><b>10 秒怎麼來的</b>：這兩支都是 buyer-service 的<b>本地 DB 讀取</b>（無第三方、無再跨服務），
      * p99 毫秒級；10 秒是兩個數量級以上的餘裕，只用來把「永遠不回」轉成「10 秒後失敗」。
-     * 取值與 {@code shipping-service} / {@code order-service} 同名常數一致。
+     * 取值與 {@code order-service} 同名常數一致。
      *
      * <p>deadline 加在<b>呼叫點</b>而非 {@code GrpcStubFactory}：後者是共用元件，動它會一次
      * 改掉全 repo 所有 Java gRPC 呼叫的逾時語意。

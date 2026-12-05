@@ -102,12 +102,6 @@ class NotificationSettingsScreen extends HookConsumerWidget {
   ) {
     final byCategory = <NotificationCategory, List<pb.PreferenceEntry>>{};
     for (final entry in prefs) {
-      if (entry.category ==
-              NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT ||
-          entry.category ==
-              NotificationCategory.NOTIFICATION_CATEGORY_SHIPMENT_ANOMALY) {
-        continue;
-      }
       byCategory.putIfAbsent(entry.category, () => []).add(entry);
     }
     return SingleChildScrollView(

@@ -36,7 +36,7 @@ public class MediaGrpcClient {
      * <p><b>20 秒不是 10 秒</b>：這四支是<b>寫入</b>路徑——轉正要搬 object storage、
      * link/unlink/release 要寫 DB，工作量與「下游本地 DB 讀取」不是同一個量級。
      * 取 20 秒是為了與<b>同一個下游</b>的既有值一致，不是自造數字：
-     * {@code order-service} / {@code aftersales-service} / {@code shipping-service} 的
+     * {@code order-service} / {@code aftersales-service} 的
      * MediaGrpcClient 都是 {@code MEDIA_DEADLINE_SEC = 20L}，理由逐字寫著「同一個下游、同一種工作量」。
      *
      * <p>⚠️ 本 client 外層還有 {@code executeWithRetry}（{@code MAX_RETRIES}=3、間隔 500ms）

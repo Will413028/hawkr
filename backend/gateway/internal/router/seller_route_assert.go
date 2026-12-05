@@ -11,11 +11,6 @@ var appPrefix = APIV1Path + AppPath
 
 var strictSellerPrefixes = []string{
 	appPrefix + "/products",
-	appPrefix + "/shipments",
-	appPrefix + "/shipping_onboardings",
-	appPrefix + "/shipping_methods",
-	appPrefix + "/shipping_business_days",
-	appPrefix + "/shipping_quotes",
 	appPrefix + "/categories",
 	appPrefix + "/hashtags",
 	appPrefix + "/seller/after_sales",

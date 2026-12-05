@@ -50,7 +50,6 @@ type checkoutScript struct {
 	preview      *orderpb.CheckoutPreviewResponse
 	confirm      *orderpb.CheckoutConfirmResponse
 	validate     *orderpb.CheckoutValidateResponse
-	shippingFee  *orderpb.CheckoutShippingFeeResponse
 	byCheckoutID map[string]*orderpb.CheckoutConfirmResponse
 }
 
@@ -74,10 +73,6 @@ func (g *checkoutGoldenServer) CheckoutConfirm(_ context.Context, req *orderpb.C
 
 func (g *checkoutGoldenServer) CheckoutValidate(context.Context, *orderpb.CheckoutValidateRequest) (*orderpb.CheckoutValidateResponse, error) {
 	return g.s.validate, nil
-}
-
-func (g *checkoutGoldenServer) CheckoutShippingFee(context.Context, *orderpb.CheckoutShippingFeeRequest) (*orderpb.CheckoutShippingFeeResponse, error) {
-	return g.s.shippingFee, nil
 }
 
 type stackMode int
@@ -126,7 +121,6 @@ func newCheckoutGoldenRouter(t *testing.T, s *checkoutScript, mode stackMode) ht
 	app.Use(fakeJWTAuth())
 	{
 		app.POST("/validate", h.CheckoutValidate)
-		app.POST("/shipping_fee", h.CheckoutShippingFee)
 		app.POST("/preview", h.CheckoutPreview)
 		app.POST("/confirm", h.CheckoutConfirm)
 	}
@@ -193,15 +187,15 @@ func goldenConfirmOK() *orderpb.CheckoutConfirmResponse {
 
 func goldenPreviewReq() map[string]any {
 	return map[string]any{
-		"shippingMethod": "3002", "deliveryTemp": "3201", "receiverZipCode": "100",
-		"items": []map[string]any{{"skuId": "510", "quantity": "5", "productId": "875563677398107445"}},
+		"deliveryTemp": "3201",
+		"items":        []map[string]any{{"skuId": "510", "quantity": "5", "productId": "875563677398107445"}},
 	}
 }
 
 func goldenConfirmReq(checkoutID string) map[string]any {
 	return map[string]any{
-		"checkoutId": checkoutID, "shippingMethod": "3002", "deliveryTemp": "3201",
-		"receiverZipCode": "100", "recipientName": "測試買家", "recipientPhone": "0912345678",
+		"checkoutId": checkoutID, "deliveryTemp": "3201",
+		"recipientName": "測試買家", "recipientPhone": "0912345678",
 		"shippingAddress": "台北市中正區測試路1號",
 		"items":           []map[string]any{{"skuId": "510", "quantity": "5", "productId": "875563677398107445"}},
 	}
@@ -217,10 +211,9 @@ type goldenCase struct {
 func checkoutGoldenCases() []goldenCase {
 	base := func() *checkoutScript {
 		return &checkoutScript{
-			preview:     goldenPreviewOK(),
-			confirm:     goldenConfirmOK(),
-			validate:    &orderpb.CheckoutValidateResponse{Code: 0, Message: "success", Data: &orderpb.CheckoutValidateData{Valid: true}},
-			shippingFee: &orderpb.CheckoutShippingFeeResponse{Code: 0, Message: "success", Data: &orderpb.CheckoutShippingFeeData{}},
+			preview:  goldenPreviewOK(),
+			confirm:  goldenConfirmOK(),
+			validate: &orderpb.CheckoutValidateResponse{Code: 0, Message: "success", Data: &orderpb.CheckoutValidateData{Valid: true}},
 		}
 	}
 	return []goldenCase{
@@ -312,16 +305,6 @@ func checkoutGoldenCases() []goldenCase {
 				s := base()
 				s.validate = &orderpb.CheckoutValidateResponse{Code: 0, Message: "success",
 					Data: &orderpb.CheckoutValidateData{Valid: false, UnavailableItems: goldenUnavailable()}}
-				return s
-			},
-		},
-		{
-			name: "shipping_fee/4091", path: "/app/checkout/shipping_fee",
-			body: map[string]any{"shippingMethod": "3002", "deliveryTemp": "3201", "receiverZipCode": "100",
-				"items": []map[string]any{{"skuId": "510", "quantity": "5", "productId": "8"}}},
-			script: func() *checkoutScript {
-				s := base()
-				s.shippingFee = &orderpb.CheckoutShippingFeeResponse{Code: 4091, Message: "運費已變動"}
 				return s
 			},
 		},

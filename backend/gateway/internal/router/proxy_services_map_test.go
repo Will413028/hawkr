@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// 每一個真的被傳進 CreateProxy／proxyToPath 的 service name，都必須是
+// 每一個真的被傳進 CreateProxy 的 service name，都必須是
 // proxy/reverse_proxy.go 的 `services` map 的 key。
 //
 // **為什麼需要這一支**：2026-08-29 的獨立驗收實測——把 `proxy/reverse_proxy.go` 的
@@ -40,7 +40,7 @@ func TestProxiedServiceNamesExistInServicesMap(t *testing.T) {
 	}
 	for _, name := range called {
 		if !inMap[name] {
-			t.Errorf("service name %q 被傳進 CreateProxy／proxyToPath，但 proxy/reverse_proxy.go 的 "+
+			t.Errorf("service name %q 被傳進 CreateProxy，但 proxy/reverse_proxy.go 的 "+
 				"services map 沒有它——CreateProxy 查不到 name 會回一個永遠 response.NotFound 的 "+
 				"handler，該服務的反代路由全部靜默 404（不編譯錯、也沒有別的測試會轉紅）", name)
 		}

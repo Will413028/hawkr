@@ -748,82 +748,6 @@ enum CartItemStatus {
   }
 }
 
-/// 超商出貨單列印 / 宅配託運單取號的外部呼叫四態狀態機。賣家觸發後寫入 `REQUESTED`，PayUni 同步 API 失敗轉 `FAILED`，PayUni Print Webhook（`ApiType=Print`，超商）或同步 PDF 下載成功（宅配）轉 `SUCCEEDED`。共用同一狀態機處理超商與宅配兩條列印路徑。前端依此判斷「重列印」「重試」按鈕可用性，後端排程依 `REQUESTED 過久 / FAILED` 觸發補拉與重試。詳見 06-Shipping 設計書 §2.4。
-enum LabelPrintStatus {
-  /// 未列印 — 物流單建立後預設值；尚未觸發任何列印呼叫
-  none(code: 'NONE', value: '4101', label: '未列印'),
-  /// 列印中 — 已呼叫 PayUni 列印 API，等待 Print Webhook 回填代碼（超商）或 PDF 下載（宅配）
-  requested(code: 'REQUESTED', value: '4102', label: '列印中'),
-  /// 已列印 — PayUni Print Webhook 回填三段碼（超商）或 PDF 下載成功並上傳 OSS（宅配）
-  succeeded(code: 'SUCCEEDED', value: '4103', label: '已列印'),
-  /// 列印失敗 — PayUni 同步 API 拋例外，或 reconciliation 確認 PayUni 端無此 ShipTradeNo
-  failed(code: 'FAILED', value: '4104', label: '列印失敗');
-
-  const LabelPrintStatus({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static LabelPrintStatus? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static LabelPrintStatus? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 黑貓宅配叫車（PayUni `call_tcat` API）的外部呼叫四態狀態機。賣家點「呼叫黑貓」寫入 `REQUESTED`，PayUni 同步 API 成功 → `SUCCEEDED`、retry 後仍失敗 → `FAILED`（同時 `provider_message` 落地 PayUni 原始錯誤）。前端依此控制「再次預約」按鈕；reconciliation 不重打（PayUni 黑貓叫車為一次性同步 API，無 webhook，失敗只能由賣家重試）。詳見 06-Shipping 設計書 §2.4 / §5.4。
-enum TcatCallStatus {
-  /// 未叫件 — 宅配物流單建立後預設值；尚未呼叫黑貓
-  none(code: 'NONE', value: '4201', label: '未叫件'),
-  /// 叫件中 — 已呼叫 PayUni call_tcat，等待同步回應（短暫過渡狀態）
-  requested(code: 'REQUESTED', value: '4202', label: '叫件中'),
-  /// 已叫件 — PayUni 回傳成功，黑貓司機已接單，`tcat_call_time` 同步寫入
-  succeeded(code: 'SUCCEEDED', value: '4203', label: '已叫件'),
-  /// 叫件失敗 — PayUni 同步 API retry 後仍失敗（地址錯誤、假日、配額等），需賣家修正後重試
-  failed(code: 'FAILED', value: '4204', label: '叫件失敗');
-
-  const TcatCallStatus({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static TcatCallStatus? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static TcatCallStatus? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
 /// 賣家建店送 PayUni 設定 API（`/api/logistics/setting` / `/api/home_delivery/setting`）的外部呼叫四態狀態機。取代原 `payuni_submitted BOOLEAN`，並接管「宅配地址不可更新」「30 秒 cooldown 防 PayUni race」等業務規則的判定。前端依此判斷宅配地址欄位 readonly；後端建單時依此選用 DB 既有地址而非 request 地址。詳見 06-Shipping 設計書 §2.4 / §5.9 / §5.10。
 enum PayUniSubmitStatus {
   /// 未送 PayUni — 設定記錄初始值；尚未首次送 PayUni（無此記錄時等同此值）
@@ -862,7 +786,7 @@ enum PayUniSubmitStatus {
   }
 }
 
-/// 貼文的發布狀態。cms_post 原本只有 hidden_at 這個平台強制下架旗標、沒有發布狀態概念；代行營運要能建立草稿而不讓貼文當場進入買家 feed，故新增本欄。「已排程待發布」不是本 enum 的值，由 cms_post.schedule_state = pending 表達：publish_status 答「貼文現在對買家可不可見」、schedule_state 答「有沒有一個待執行的排程任務」，同一個事實不放兩個載體。碼段依據：4000~4399 已被 ProductStatus / LabelPrintStatus / TcatCallStatus / PayUniSubmitStatus 佔用，4400 起為最小的連續空段。詳見 [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)。
+/// 貼文的發布狀態。cms_post 原本只有 hidden_at 這個平台強制下架旗標、沒有發布狀態概念；代行營運要能建立草稿而不讓貼文當場進入買家 feed，故新增本欄。「已排程待發布」不是本 enum 的值，由 cms_post.schedule_state = pending 表達：publish_status 答「貼文現在對買家可不可見」、schedule_state 答「有沒有一個待執行的排程任務」，同一個事實不放兩個載體。碼段依據：避開 PayUniSubmitStatus 使用的 4300 段，採用 4400 段。詳見 [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)。
 enum PostPublishStatus {
   /// 未發布 — 尚未發布，僅賣家與代行者可見
   draft(code: 'DRAFT', value: '4401', label: '未發布'),
@@ -2304,44 +2228,6 @@ enum ShippingArea {
   }
 }
 
-/// 運費計算路線（依寄送/收件區域組合）
-enum ShippingRoute {
-  /// 本島互寄 — 本島 → 本島（標準費率）
-  domestic(code: 'DOMESTIC', value: '3501', label: '本島互寄'),
-  /// 寄離島 — 本島 → 離島（加價）
-  toOffshore(code: 'TO_OFFSHORE', value: '3502', label: '寄離島'),
-  /// 離島寄出 — 離島 → 本島（加價）
-  fromOffshore(code: 'FROM_OFFSHORE', value: '3503', label: '離島寄出'),
-  /// 離島互寄 — 離島 → 離島（加價）
-  offshoreToOffshore(code: 'OFFSHORE_TO_OFFSHORE', value: '3504', label: '離島互寄');
-
-  const ShippingRoute({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static ShippingRoute? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static ShippingRoute? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
 /// 商品重量單位
 enum WeightUnit {
   /// 公斤 — 千克
@@ -2837,128 +2723,6 @@ enum ProductSort {
 
   /// 依 value 查找，找不到回傳 null
   static ProductSort? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 配送異常類型。由 shipping-service 之既有 scheduler 與 webhook consumer 偵測 shipments / seller_shipment_settings 既有狀態欄位（status / tcat_call_status / label_print_status / payuni_submit_status）異常時發布 `shipment.anomaly.detected` event 用。**異常本身的狀態仍以 shipments 既有欄位為唯一真實來源**，本 enum 僅標示「賣家收到通知時看到的異常分類」。詳見 [06 §5.21](../detailed-design/06-shipping-service-detailed-design.md#521-配送異常賣家通知)。
-enum ShipmentAnomalyType {
-  /// 黑貓叫件未完成 — 賣家呼叫黑貓後 24h 內 tcat_call_status 仍為 REQUESTED（4202）
-  tcatCallFailed(code: 'TCAT_CALL_FAILED', value: 'TCAT_CALL_FAILED', label: '黑貓叫件未完成'),
-  /// 超商標籤未列印 — 賣家列印超商標籤後 48h 仍未交件（label_print_status 卡 4102）
-  cvsLabelUnprinted(code: 'CVS_LABEL_UNPRINTED', value: 'CVS_LABEL_UNPRINTED', label: '超商標籤未列印'),
-  /// 物流商回報異常 — shipments.status=33（異常）。41 CANCELLED 為賣家自取消（不算物流商異常），44 走 PACKAGE_LOST
-  providerStatusAbnormal(code: 'PROVIDER_STATUS_ABNORMAL', value: 'PROVIDER_STATUS_ABNORMAL', label: '物流商回報異常'),
-  /// 包裹遺失（卡待取貨） — shipments.status 卡 32 待取貨超過 7 天
-  packageLost(code: 'PACKAGE_LOST', value: 'PACKAGE_LOST', label: '包裹遺失（卡待取貨）'),
-  /// 配送逾期 — 超過 expected_delivery_date 且物流商超過 3 天無狀態更新（軌跡近期仍活躍視為仍在正常移動，不打異常）
-  deliveryOverdue(code: 'DELIVERY_OVERDUE', value: 'DELIVERY_OVERDUE', label: '配送逾期'),
-  /// PayUni 回 SUCCESS 但無三段碼 — PayUni 列印 Webhook SUCCESS 但 partnerId / odno / validationNo 為空（B-143 重現）
-  payuniLgsNoCode(code: 'PAYUNI_LGS_NO_CODE', value: 'PAYUNI_LGS_NO_CODE', label: 'PayUni 回 SUCCESS 但無三段碼'),
-  /// 退貨流程卡住 — aftersale_case 退貨流程超過 14 天無狀態進展
-  returnStuck(code: 'RETURN_STUCK', value: 'RETURN_STUCK', label: '退貨流程卡住'),
-  /// Uber 外送員未指派 — 建單成功後停在 UNPROCESSED(91) 超過 30 分鐘仍未指派外送員（66 §5.1.11）
-  uberCourierUnassigned(code: 'UBER_COURIER_UNASSIGNED', value: 'UBER_COURIER_UNASSIGNED', label: 'Uber 外送員未指派'),
-  /// Uber 取件停滯 — 停在 COURIER_ASSIGNED(933) 超過 45 分鐘仍未取件（66 §5.1.11）
-  uberPickupStuck(code: 'UBER_PICKUP_STUCK', value: 'UBER_PICKUP_STUCK', label: 'Uber 取件停滯'),
-  /// Uber 建單結果未知且未收斂 — CREATE_UNKNOWN(991) 超過回查窗仍未知（66 §5.1.11）
-  uberCreateUnknownUnresolved(code: 'UBER_CREATE_UNKNOWN_UNRESOLVED', value: 'UBER_CREATE_UNKNOWN_UNRESOLVED', label: 'Uber 建單結果未知且未收斂'),
-  /// Uber 送達憑證缺漏 — delivered 後 7 天內未取得任何 POD（66 §5.1.11／INV-U5）
-  uberPodMissing(code: 'UBER_POD_MISSING', value: 'UBER_POD_MISSING', label: 'Uber 送達憑證缺漏');
-
-  const ShipmentAnomalyType({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static ShipmentAnomalyType? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static ShipmentAnomalyType? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 配送異常嚴重度。由 `ShipmentAnomalyRules.severityOf(ShipmentAnomalyType)` 從 anomaly type 推導；HIGH 觸發即時 FCM、MEDIUM 早晚摘要、LOW 僅寫 inbox 不推 push（推送節奏由 notification-service 端策略決定）。
-enum ShipmentAnomalySeverity {
-  /// 低 — 流程慢但非急迫（如 RETURN_STUCK）
-  low(code: 'LOW', value: 'LOW', label: '低'),
-  /// 中 — 賣家需注意，早晚摘要推送
-  medium(code: 'MEDIUM', value: 'MEDIUM', label: '中'),
-  /// 高 — 賣家需立即處理，即時推送
-  high(code: 'HIGH', value: 'HIGH', label: '高');
-
-  const ShipmentAnomalySeverity({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static ShipmentAnomalySeverity? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static ShipmentAnomalySeverity? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 賣家對單一配送異常的處置動作。**僅紀錄使用者操作**，不參與資料一致性 — 異常本身狀態仍以 shipments 表欄位為唯一真實來源（見[後端服務責任邊界規範](../dev-guidelines/backend-service-responsibility-boundaries.md) §六）。Dashboard 查詢時 LEFT JOIN ack 表，已 ack 的隱藏。shipment 狀態恢復後 dashboard 自動不顯示（無需動 ack 表）。
-enum ShipmentAnomalyAckAction {
-  /// 已處理 — 賣家確認已採取處理動作（聯絡客戶 / 重列印 / 重叫件等）
-  acknowledged(code: 'ACKNOWLEDGED', value: 'ACKNOWLEDGED', label: '已處理'),
-  /// 已忽略 — 賣家確認不需 dashboard 提示，但異常仍存在（如已透過其他管道處理）
-  ignored(code: 'IGNORED', value: 'IGNORED', label: '已忽略');
-
-  const ShipmentAnomalyAckAction({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static ShipmentAnomalyAckAction? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static ShipmentAnomalyAckAction? fromValue(String value) {
     for (final v in values) {
       if (v.value == value) return v;
     }
@@ -4064,74 +3828,6 @@ enum InvoiceModel {
   }
 }
 
-/// **配送／履約軸**的領域動作值域，19 值。🔴 **fail-closed**：表上沒列的 action 一律不可用，前端只准 fallback 到 `view_only`，**不得自行猜測或退化成其他動作**。🔴 **與 provider capability 是兩層**：capability 回答「這個 provider 的 API 有沒有這個能力」，本 enum 的動作回答「這顆按鈕現在能不能按」；銜接兩層的是每個 action 自己宣告的 `requiresProviderCall`（且逐 provider 可覆寫）——`requiresProviderCall=false` 的動作（如 handover，以及 3002／3005 的 cancel）**不因 capability 為 empty 而消失**。URL 一律走 `allowedActions[].href`，前端不得自行組路徑。
-enum FulfillmentAction {
-  /// 派車／叫件 — 配送推進群。3001 黑貓叫件、3003 Uber 建單即派車
-  dispatch(code: 'DISPATCH', value: 'dispatch', label: '派車／叫件'),
-  /// 回報交運 — 配送推進群。賣家確認出貨，`requiresProviderCall=false`
-  handover(code: 'HANDOVER', value: 'handover', label: '回報交運'),
-  /// 取消配送單 — 配送推進群。🔴 四個 provider 中只有 3003 的 `requiresProviderCall=true`；其餘寫 992 或本地終態。
-  cancel(code: 'CANCEL', value: 'cancel', label: '取消配送單'),
-  /// 重新建單 — 配送推進群。只有 990 建單失敗的配送單可重建
-  resubmit(code: 'RESUBMIT', value: 'resubmit', label: '重新建單'),
-  /// 修改配送資料 — 配送推進群。⚠️ 在 provider 的 update 契約到位前**恆 disabled**
-  update(code: 'UPDATE', value: 'update', label: '修改配送資料'),
-  /// 列印標籤 — 標籤群
-  printLabel(code: 'PRINT_LABEL', value: 'print_label', label: '列印標籤'),
-  /// 重印標籤 — 標籤群。🔴 不得整批重印
-  reprintLabel(code: 'REPRINT_LABEL', value: 'reprint_label', label: '重印標籤'),
-  /// 查詢物流狀態 — 追蹤與證明群
-  track(code: 'TRACK', value: 'track', label: '查詢物流狀態'),
-  /// 檢視送達證明 — 追蹤與證明群。⚠️ 全值域統一 snake_case，不使用 camelCase
-  viewPod(code: 'VIEW_POD', value: 'view_pod', label: '檢視送達證明'),
-  /// 重新查詢 — 追蹤與證明群。主動向 provider 回查
-  requery(code: 'REQUERY', value: 'requery', label: '重新查詢'),
-  /// 安排退貨物流 — 逆向與門市群
-  arrangeReturn(code: 'ARRANGE_RETURN', value: 'arrange_return', label: '安排退貨物流'),
-  /// 接受退貨 — 逆向與門市群。🔴 冷凍逆向（3203）一律移除本動作
-  acceptReturn(code: 'ACCEPT_RETURN', value: 'accept_return', label: '接受退貨'),
-  /// 賣家領回 — 逆向與門市群
-  sellerPickup(code: 'SELLER_PICKUP', value: 'seller_pickup', label: '賣家領回'),
-  /// 重選門市 — 逆向與門市群。門市關轉（81）時使用
-  reselectStore(code: 'RESELECT_STORE', value: 'reselect_store', label: '重選門市'),
-  /// 建立異常案件 — ADM 群
-  openCase(code: 'OPEN_CASE', value: 'open_case', label: '建立異常案件'),
-  /// 受理理賠 — ADM 群。🔴 是**理賠**（993 CLAIM_PENDING），**不是案件認領**——ADM 文案必須寫「受理理賠」，寫「認領」會與不存在的認領動作混淆
-  claim(code: 'CLAIM', value: 'claim', label: '受理理賠'),
-  /// 處置提案 — ADM 群
-  adminResolve(code: 'ADMIN_RESOLVE', value: 'admin_resolve', label: '處置提案'),
-  /// 關閉案件 — ADM 群
-  adminCloseCase(code: 'ADMIN_CLOSE_CASE', value: 'admin_close_case', label: '關閉案件'),
-  /// 僅檢視 — 兜底群。🔴 **唯一允許的 fallback 值**
-  viewOnly(code: 'VIEW_ONLY', value: 'view_only', label: '僅檢視');
-
-  const FulfillmentAction({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static FulfillmentAction? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static FulfillmentAction? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
 /// 物流額外成本的**責任成因**（承 `ADR-004`）。🔴 **依成因判定，不依費用名稱**——同一個「取消費」在賣家改地址與外送員失聯兩種情況下歸屬完全不同。
 enum ResponsibilityCause {
   /// 賣家原因 — 由賣家負擔（備貨逾時、地址填錯、商品不符等）
@@ -4163,46 +3859,6 @@ enum ResponsibilityCause {
 
   /// 依 value 查找，找不到回傳 null
   static ResponsibilityCause? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 即時配送未完成的結果原因，5 值。🔴 **值域由 65 定案**——原本 envelope 只寫欄位型別 `String` 而沒有值域，導致 payload 契約測試無值可對。⚠️ 本 enum 是 envelope 欄位的值域，**與 webhook inbox 的 `WebhookProvider` 分類無關**，兩者不得混用。
-enum UberDeliveryOutcome {
-  /// 物流商無法送達 — provider 回報無法完成配送
-  providerUndeliverable(code: 'PROVIDER_UNDELIVERABLE', value: 'PROVIDER_UNDELIVERABLE', label: '物流商無法送達'),
-  /// 物流商取消 — provider 側取消
-  providerCanceled(code: 'PROVIDER_CANCELED', value: 'PROVIDER_CANCELED', label: '物流商取消'),
-  /// 賣家取消 — 賣家主動取消
-  sellerCanceled(code: 'SELLER_CANCELED', value: 'SELLER_CANCELED', label: '賣家取消'),
-  /// 平台取消 — ADM 判定取消
-  adminCanceled(code: 'ADMIN_CANCELED', value: 'ADMIN_CANCELED', label: '平台取消'),
-  /// 建單失敗 — 建單重試耗盡後確定失敗
-  createFailed(code: 'CREATE_FAILED', value: 'CREATE_FAILED', label: '建單失敗');
-
-  const UberDeliveryOutcome({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static UberDeliveryOutcome? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static UberDeliveryOutcome? fromValue(String value) {
     for (final v in values) {
       if (v.value == value) return v;
     }

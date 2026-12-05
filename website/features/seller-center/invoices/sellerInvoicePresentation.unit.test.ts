@@ -29,6 +29,8 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 const DETAIL = "features/seller-center/invoices/SellerInvoiceDetailPage.tsx";
 const CARD = "features/seller-center/invoices/SellerOrderInvoiceCard.tsx";
+const DOCUMENTS =
+	"features/seller-center/invoices/documents/SellerInvoiceDocumentsPage.tsx";
 
 describe("賣家面複用共用判準（backend#3084 / fileUnavailableReason）", () => {
 	it("載具列必須用 carrierRowKindOf 判別，不得只看 carrierSummary", () => {
@@ -46,5 +48,13 @@ describe("賣家面複用共用判準（backend#3084 / fileUnavailableReason）"
 			);
 			expect(src).not.toMatch(/\{\s*reason\s*\}/);
 		}
+	});
+});
+
+describe("賣家發票列表的契約欄位", () => {
+	it("不讀取已從 invoice 契約移除的出貨狀態", () => {
+		const src = read(DOCUMENTS);
+		const legacyField = ["shipment", "Status"].join("");
+		expect(src).not.toContain(legacyField);
 	});
 });

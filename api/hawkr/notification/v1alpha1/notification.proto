@@ -92,10 +92,8 @@ enum NotificationCategory {
   NOTIFICATION_CATEGORY_UNSPECIFIED = 0;
   // 訂單（交易必要）。
   NOTIFICATION_CATEGORY_ORDER = 1;
-  // 出貨（交易必要）。
-  NOTIFICATION_CATEGORY_SHIPMENT = 2;
-  // 配送異常（交易必要，只有店家；推播也不可關）。
-  NOTIFICATION_CATEGORY_SHIPMENT_ANOMALY = 3;
+  reserved 2, 3;
+  reserved "NOTIFICATION_CATEGORY_SHIPMENT", "NOTIFICATION_CATEGORY_SHIPMENT_ANOMALY";
   // 退款與售後（交易必要）。
   NOTIFICATION_CATEGORY_AFTERSALES = 4;
   // 撥款（交易必要，只有店家）。

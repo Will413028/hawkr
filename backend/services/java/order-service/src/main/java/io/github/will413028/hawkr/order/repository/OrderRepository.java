@@ -21,15 +21,6 @@ import org.apache.ibatis.annotations.Update;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 訂單主表 Mapper
- *
- * <p><b>取多列的查詢一律以唯一鍵收尾排序</b>：{@code created_at} 等時間欄不唯一（同秒下單、
- * 同一交易內建立的多列時間戳完全相同），只靠它排序在 PostgreSQL 上仍然沒有全序，而
- * {@code LIMIT/OFFSET} 分頁是逐頁重新執行的——相鄰兩頁對同一批同鍵值的列各自挑一種順序，
- * 就會有訂單在兩頁重複出現、也會有訂單一頁都不出現。收尾鍵取主鍵 {@code id}（TSID，時間有序，
- * 與 {@code created_at} 同向）；{@code GROUP BY} 的查詢取不到 {@code id}，改以分組鍵收尾。
- */
 public interface OrderRepository extends BaseMapper<OrderEntity> {
 
     @Select("SELECT * FROM orders WHERE order_no = #{orderNo}")
@@ -41,115 +32,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
     /** 取賣家 store_id（[B-207] #1181：seller workspace realtime emit 用，scalar projection 非 Entity） */
     @Select("SELECT store_id FROM orders WHERE order_no = #{orderNo}")
     Long findStoreIdByOrderNo(@Param("orderNo") String orderNo);
-
-    /**
-     * 取買家 buyer_id（order.delivered 的 notify_buyer_account_id 解析用，scalar projection 非 Entity）。
-     * 一律查自己 order 記錄取得，不採信上游 shipping-service shipment.delivered payload 同名欄位
-     * （跨服務身份欄位不可信；鏡像上方 findStoreIdByOrderNo）。
-     */
-    @Select("SELECT buyer_id FROM orders WHERE order_no = #{orderNo}")
-    Long findBuyerIdByOrderNo(@Param("orderNo") String orderNo);
-
-    /**
-     * Backstop（03 §8.11）：付款後逾寬限期仍無物流單的待出貨訂單。
-     * status='10' = OrderStatus.PAID；shipment_no 空 ⟺ 尚未建立物流單。
-     */
-    @Select("""
-            SELECT * FROM orders
-            WHERE status = '10'
-              AND (shipment_no IS NULL OR shipment_no = '')
-              AND pay_time < #{graceCutoff}
-              AND (shipment_create_next_retry_at IS NULL OR shipment_create_next_retry_at <= #{now})
-            ORDER BY pay_time ASC, id ASC
-            LIMIT #{limit}
-            """)
-    List<OrderEntity> findPaidOrdersWithoutShipmentPastGrace(
-            @Param("now") LocalDateTime now,
-            @Param("graceCutoff") LocalDateTime graceCutoff,
-            @Param("limit") int limit);
-
-    /**
-     * Backstop（03 §8.11）：<b>搶佔</b>一筆待重試建單的訂單，同時累加重試次數並推進下次重試時間。
-     *
-     * <p><b>issue #2294 H4 缺陷 A</b>：原述詞是 {@code WHERE order_no=?} 純 PK 更新 ⇒
-     * 兩個 pod <b>各得 affected=1</b>、各自 publish 一次 {@code shipment.create.requested}，
-     * 且 {@code attempts} 一次 tick 跳 +2（重試預算被腰斬）。
-     *
-     * <p>改為 <b>lease on {@code shipment_create_next_retry_at}</b>：述詞就是候選 SQL
-     * （{@link #findPaidOrdersWithoutShipmentPastGrace}）的第 4 條，SET 的也是同一欄
-     * ⇒ claim 成功即暫時離開候選集合，{@code backoffMinutes} 到期自動回來
-     * （《多副本排程搶佔規範》§二 六步 → lease）。
-     *
-     * <p>另加 {@code status = PAID} 守住業務前提（訂單已離開 PAID 就不該再重試建單）。
-     *
-     * <p><b>為什麼不用 {@code AND shipment_create_attempts = #{expectedAttempts}}</b>：
-     * 兩者都擋得住第二個 pod，但 lease 與其餘命中同形、且能表達「租約到期自動回來」；
-     * 計數器 CAS 的讀值來自 SELECT 快照，多一次 ABA 推理。
-     *
-     * @return 1 = 搶到（呼叫端才可以 publish）；0 = 已被另一個 pod 認領或訂單已離開 PAID
-     */
-    default int bumpShipmentCreateAttempt(String orderNo, LocalDateTime nextRetryAt, LocalDateTime now) {
-        return bumpShipmentCreateAttemptByStatus(orderNo, nextRetryAt, now, OrderStatus.PAID.value());
-    }
-
-    @Update("""
-            UPDATE orders
-            SET shipment_create_attempts = shipment_create_attempts + 1,
-                shipment_create_next_retry_at = #{nextRetryAt},
-                updated_at = NOW()
-            WHERE order_no = #{orderNo}
-              AND status = #{paid}
-              AND (shipment_create_next_retry_at IS NULL
-                   OR shipment_create_next_retry_at <= #{now})
-            """)
-    int bumpShipmentCreateAttemptByStatus(
-            @Param("orderNo") String orderNo,
-            @Param("nextRetryAt") LocalDateTime nextRetryAt,
-            @Param("now") LocalDateTime now,
-            @Param("paid") String paid);
-
-    /**
-     * Backstop（03 §8.11）：<b>搶佔</b>一筆「重試上限已耗盡、要送取消+退款」的訂單。
-     *
-     * <p><b>issue #2294 H4 缺陷 B（單 pod 也壞，issue 原文未列）</b>：give-up 分支原本
-     * <b>完全不寫任何狀態</b> ⇒ 候選 SQL 的四個條件全部維持成立 ⇒ 該列
-     * <b>每 5 分鐘、每個 pod 各發一次「取消 + 退款」請求</b>，直到訂單狀態離開 PAID 為止。
-     *
-     * <p><b>為什麼 give-up 也走租約而不是永久旗標</b>（本案的核心取捨）：
-     * <ul>
-     *   <li>永久旗標版：publish 拋例外或 pod 在兩者之間崩潰 ⇒ 該訂單<b>永遠停在 PAID、
-     *       永遠沒有物流單、永遠不會被取消退款，且沒有任何告警</b>——那正是本 issue 要修的
-     *       靜默失效，只是換了位置。</li>
-     *   <li>租約版<b>會自己終止</b>，不需要任何旗標：取消一旦生效，訂單 {@code status} 就離開
-     *       {@code '10'}(PAID)，候選 SQL 第一個條件即不成立 ⇒ 該列自然退出。
-     *       1 天的租約只在「取消沒生效」時才會再響一次——那正是我們想知道的事。</li>
-     * </ul>
-     *
-     * <p>{@code shipment_backstop_given_up_at} 是<b>純觀測欄</b>（{@code COALESCE} 只寫第一次），
-     * <b>不進候選述詞</b>；用途是給 {@code sql_exporter} 一條「{@code given_up_at IS NOT NULL}
-     * 且 {@code status='10'}」的告警。
-     *
-     * @return 1 = 搶到（呼叫端才可以 publish）；0 = 已被另一個 pod 認領或訂單已離開 PAID
-     */
-    default int claimShipmentBackstopGiveUp(String orderNo, LocalDateTime giveUpRetryAt, LocalDateTime now) {
-        return claimShipmentBackstopGiveUpByStatus(orderNo, giveUpRetryAt, now, OrderStatus.PAID.value());
-    }
-
-    @Update("""
-            UPDATE orders
-            SET shipment_create_next_retry_at = #{giveUpRetryAt},
-                shipment_backstop_given_up_at = COALESCE(shipment_backstop_given_up_at, #{now}),
-                updated_at = NOW()
-            WHERE order_no = #{orderNo}
-              AND status = #{paid}
-              AND (shipment_create_next_retry_at IS NULL
-                   OR shipment_create_next_retry_at <= #{now})
-            """)
-    int claimShipmentBackstopGiveUpByStatus(
-            @Param("orderNo") String orderNo,
-            @Param("giveUpRetryAt") LocalDateTime giveUpRetryAt,
-            @Param("now") LocalDateTime now,
-            @Param("paid") String paid);
 
     @Select("""
         <script>
@@ -326,16 +208,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("oldStatuses") List<String> oldStatuses
     );
 
-    /**
-     * 部分退款完成（03 §5.7.1 PARTIAL 分支，強制單一原子 UPDATE，CASE 運算式）：
-     * 累加 refund_total_amount，且僅當 status=COMPLETED(50) 時轉 PARTIALLY_REFUNDED(60)，
-     * 其餘進行中狀態（10~40）不改變（物流推進 / 自動完成 / 確認收貨路徑照走）；60 維持 60 僅累加。
-     * <p>
-     * 禁止 SELECT-then-UPDATE（TOCTOU：與 confirmReceipt 40→50 CAS 並行時帶舊狀態條件的
-     * UPDATE affected=0，累加會靜默失敗）。終態 FULLY_REFUNDED(70) / CANCELLED(80) 不累加。
-     *
-     * @return 影響行數；0 = 訂單不存在或已處終態（70/80），caller 記 log skip
-     */
     default int applyPartialRefund(String orderNo, long refundAmount) {
         return applyPartialRefundByStatus(orderNo, refundAmount,
                 OrderStatus.COMPLETED.value(), OrderStatus.PARTIALLY_REFUNDED.value(),
@@ -375,14 +247,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     OrderEntity findByCheckoutId(@Param("checkoutId") String checkoutId);
 
-    /**
-     * EXTERNAL lane RFQ 建單的冪等回查（64 號 §6.4.7）。
-     *
-     * <p>⚠️ 與 {@link #findByCheckoutId} 不同，這裡<b>不排除已取消</b>（{@code status != '80'}）：
-     * 那一條是為了「同一個購物車結帳重試要拿到最後成立的那張」而存在的；acceptance 的
-     * 語意相反——一筆成交至多一張訂單，{@code uk_orders_acceptance_id} 也是這樣約束的。
-     * 濾掉已取消的會讓 worker 對一筆已取消的成交再建一張，繞過那個唯一索引的意圖。
-     */
     @Select("SELECT * FROM orders WHERE acceptance_id = #{acceptanceId}")
     OrderEntity findByAcceptanceId(@Param("acceptanceId") Long acceptanceId);
 
@@ -424,31 +288,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
     List<OrderEntity> findExpiredPendingOrders();
 
     /**
-     * 物流建單事件：更新物流單號、發貨時間、物流狀態、託運單 URL、賣家處理期限
-     * 訂單狀態維持不變（PAID），由後續 callTcat / 物流狀態變更事件推進
-     * 冪等：僅當 shipment_no IS NULL 時才更新
-     * processing_deadline：09 §5.9，由 shipment.created event payload 帶入。Uber 即時配送時為 NULL
-     */
-    @Update("""
-        UPDATE orders
-        SET shipment_no = #{shipmentNo},
-            ship_time = NOW(),
-            shipping_status = #{shippingStatus},
-            label_url = #{labelUrl},
-            processing_deadline = #{processingDeadline},
-            updated_at = NOW()
-        WHERE order_no = #{orderNo}
-          AND shipment_no IS NULL
-        """)
-    int updateShipmentCreated(
-            @Param("orderNo") String orderNo,
-            @Param("shipmentNo") String shipmentNo,
-            @Param("shippingStatus") String shippingStatus,
-            @Param("labelUrl") String labelUrl,
-            @Param("processingDeadline") LocalDateTime processingDeadline
-    );
-
-    /**
      * §5.9 賣家完成處理（CVS 取號 / 宅配叫件成功）→ 清空 processing_deadline
      * 冪等：僅當 processing_deadline IS NOT NULL 時才更新（避免無謂寫入）
      */
@@ -461,82 +300,10 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     int clearProcessingDeadline(@Param("orderNo") String orderNo);
 
-    /**
-     * 出貨照片更新事件：覆蓋寫入 shipment_photo_keys JSONB（存 objectKey，49 §5.3）
-     */
-    @Update("UPDATE orders SET shipment_photo_keys = #{photoKeys}::jsonb WHERE order_no = #{orderNo}")
-    int updateShipmentPhotoKeys(
-            @Param("orderNo") String orderNo,
-            @Param("photoKeys") String photoKeys
-    );
-
-    /**
-     * 物流狀態變更事件：更新物流狀態
-     * PayUni 狀態碼不遞增（91→92→21→31），不可用數值比較防併發。
-     * 直接覆蓋更新（Shipping Service 已在 Java 層驗證轉移合法性）。
-     */
-    @Update("""
-        UPDATE orders
-        SET shipping_status = #{shippingStatus},
-            shipping_status_desc = #{shippingStatusDesc},
-            updated_at = NOW()
-        WHERE order_no = #{orderNo}
-        """)
-    int updateShippingStatus(
-            @Param("orderNo") String orderNo,
-            @Param("shippingStatus") String shippingStatus,
-            @Param("shippingStatusDesc") String shippingStatusDesc
-    );
-
-    /**
-     * 物流狀態變更事件：更新物流狀態 + labelUrl + labelExpireAt（宅配取號後帶 PDF URL 和下載期限）
-     */
-    @Update("""
-        UPDATE orders
-        SET shipping_status = #{shippingStatus},
-            shipping_status_desc = #{shippingStatusDesc},
-            label_url = #{labelUrl},
-            label_expire_at = #{labelExpireAt},
-            updated_at = NOW()
-        WHERE order_no = #{orderNo}
-        """)
-    int updateShippingStatusAndLabel(
-            @Param("orderNo") String orderNo,
-            @Param("shippingStatus") String shippingStatus,
-            @Param("shippingStatusDesc") String shippingStatusDesc,
-            @Param("labelUrl") String labelUrl,
-            @Param("labelExpireAt") LocalDateTime labelExpireAt
-    );
-
-    /**
-     * 超商出貨便代碼回填：更新 partner_id/odno/validation_no
-     * 冪等：僅當 partner_id IS NULL 時才更新
-     */
-    @Update("""
-        UPDATE orders
-        SET partner_id = #{partnerId},
-            odno = #{odno},
-            validation_no = #{validationNo}
-        WHERE order_no = #{orderNo}
-          AND partner_id IS NULL
-        """)
-    int updateLabelInfo(
-            @Param("orderNo") String orderNo,
-            @Param("partnerId") String partnerId,
-            @Param("odno") String odno,
-            @Param("validationNo") String validationNo
-    );
-
-    /**
-     * 物流送達事件：更新訂單狀態為已送達 + 設定自動完成時間
-     * 冪等：僅當 status 在 allowedStatuses 清單中時才更新
-     */
     @Update("""
         <script>
         UPDATE orders
         SET status = #{status},
-            shipping_status = #{shippingStatus},
-            shipping_status_desc = #{shippingStatusDesc},
             auto_complete_at = #{autoCompleteAt},
             countdown_paused_at = NULL,
             delivered_at = NOW(),
@@ -559,24 +326,15 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
     int updateOrderDelivered(
             @Param("orderNo") String orderNo,
             @Param("status") String status,
-            @Param("shippingStatus") String shippingStatus,
-            @Param("shippingStatusDesc") String shippingStatusDesc,
             @Param("autoCompleteAt") LocalDateTime autoCompleteAt,
             @Param("allowedStatuses") List<String> allowedStatuses,
             @Param("receiptStatusPending") String receiptStatusPending
     );
 
-    /**
-     * 物流送達事件（E 軸入口值由 CodeMeta 供給）。
-     *
-     * <p>🔴 這個多載的存在是為了讓呼叫端<b>不必知道 E 軸的初始值是什麼</b>——
-     * 值域的權威是 {@link ReceiptStatus}，不是散在各處的字串。
-     */
-    default int updateOrderDelivered(String orderNo, String status, String shippingStatus,
-                                     String shippingStatusDesc, LocalDateTime autoCompleteAt,
+    default int updateOrderDelivered(String orderNo, String status, LocalDateTime autoCompleteAt,
                                      List<String> allowedStatuses) {
-        return updateOrderDelivered(orderNo, status, shippingStatus, shippingStatusDesc,
-                autoCompleteAt, allowedStatuses, ReceiptStatus.PENDING.value());
+        return updateOrderDelivered(orderNo, status, autoCompleteAt, allowedStatuses,
+                ReceiptStatus.PENDING.value());
     }
 
     /**
@@ -648,20 +406,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
                 receiptStatusFor(confirmType));
     }
 
-    /**
-     * 收貨確認方式 → E 軸狀態。
-     *
-     * <p>🔴 <b>這是 E 軸的「誰把它推走」</b>。沒有它，每一筆訂單在送達時進 {@code PENDING}，
-     * 然後**永遠停在 PENDING**——訂單軸走到 COMPLETED 了，收貨確認軸一格都沒動，
-     * 而撥款資格的其中一條正是讀這一軸。症狀是撥款永遠不成立，且沒有任何錯誤。
-     *
-     * <p>映射與 {@code V14} 回填用的 CASE 逐字一致（那支 migration 已經把存量列照這個規則填過），
-     * 兩處若分歧，新舊資料會用兩套語意。
-     *
-     * <p>⚠️ {@code AUTO_CONFIRMED} 與 {@code BUYER_CONFIRMED} <b>刻意分開</b>：
-     * 撥款資格的收貨確認條件只認買家或平台的明示確認，逾期自動完成不算。
-     * 合成一個值會讓「買家從沒表示過意見」的訂單通過那一條。
-     */
     static String receiptStatusFor(String confirmType) {
         if (OrderConstants.CONFIRM_TYPE_MANUAL.equals(confirmType)) {
             return ReceiptStatus.BUYER_CONFIRMED.value();
@@ -1022,15 +766,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("qualifyingStatuses") List<String> qualifyingStatuses
     );
 
-    /**
-     * 售後內部取消訂單：CAS 狀態更新 + 取消原因/備註/角色 + 清 processing_deadline（03 §5.3.1）
-     * 允許取消的狀態：PENDING_PAYMENT(0) / PAID(10) / PENDING_SHIPMENT(20)
-     * cancelByRole：賣家透過售後 path 為 'SELLER'；系統 timeout path 為 'SYSTEM'
-     *
-     * <p>issue #2471：與另兩支取消 CAS 一樣在同一句寫 {@code cancelled_at}——狀態與結案時間
-     * 必須原子同落，分兩句會出現「已取消但沒有取消時間」的窗口。CAS 保證只有搶到的那次會寫，
-     * 重送不會把時間往後推。
-     */
     @Update("""
         UPDATE orders SET status = #{newStatus}, cancel_reason = #{cancelReason},
             cancel_remark = #{cancelRemark}, cancel_by_role = #{cancelByRole},
@@ -1060,15 +795,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("newStatus") String newStatus
     );
 
-    /**
-     * 系統批次取消（CAS）：CAS 狀態更新 + cancel_reason（呼叫端傳入）+ cancel_by_role='SYSTEM'（03 §5.3.1）。
-     *
-     * <p>原僅供付款逾時（硬編 '9101'）使用；賣家停權批次取消（§5.1a.2）複用同一 CAS + 悲觀鎖防護，
-     * 需要不同 cancel_reason（{@code OrderCancelReason.SELLER_SUSPENDED}），故參數化。
-     * 呼叫端（{@code PaymentEventHandler.cancelExpiredOrderInTx}）已用 {@code CodeMetaValidator} 驗證合法值。
-     *
-     * <p>issue #2471：同句寫 {@code cancelled_at}（理由見 {@link #cancelOrderInternalCas}）。
-     */
     @Update("""
         UPDATE orders SET status = #{newStatus}, cancel_reason = #{cancelReason},
             cancel_by_role = 'SYSTEM', cancelled_at = NOW(), updated_at = NOW()

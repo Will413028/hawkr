@@ -632,11 +632,6 @@ func (s *InvoiceServer) toAdminJobDetail(ctx context.Context, v usecase.AdminJob
 	for _, l := range v.AuditLogs {
 		out.AuditLogs = append(out.AuditLogs, toAuditLogItem(l))
 	}
-	if orderNo := out.Job.GetOrderNo(); orderNo != "" {
-		statuses, degraded := s.resolveShipmentStatuses(ctx, []string{orderNo})
-		out.ShipmentStatus = statuses[orderNo]
-		out.ShipmentStatusDegraded = degraded
-	}
 	if v.ManualUnlock != nil {
 		out.ManualUnlock = toManualUnlockInfo(*v.ManualUnlock)
 	}

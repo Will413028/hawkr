@@ -435,7 +435,6 @@ function normalizeDocumentItem(
 		paidAt: str(raw.paidAt),
 		buyerKind: str(raw.buyerKind),
 		invoiceMode: str(raw.invoiceMode),
-		shipmentStatus: str(raw.shipmentStatus),
 		updatedAt: str(raw.updatedAt),
 		latestJobId: str(raw.latestJobId),
 	};
@@ -467,7 +466,6 @@ export async function listSellerInvoiceDocuments(
 		total: num(data.total),
 		page: num(data.page),
 		pageSize: num(data.pageSize),
-		shipmentStatusDegraded: data.shipmentStatusDegraded === true,
 	};
 }
 

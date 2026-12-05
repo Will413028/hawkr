@@ -183,9 +183,6 @@ func (m *mockSellerServiceClient) BatchGetSellerMeta(ctx context.Context, in *se
 	}
 	return &sellerpb.BatchGetSellerMetaResponse{Sellers: sellers}, nil
 }
-func (m *mockSellerServiceClient) GetSellerShippingProfile(ctx context.Context, in *sellerpb.GetSellerShippingProfileRequest, opts ...grpc.CallOption) (*sellerpb.GetSellerShippingProfileResponse, error) {
-	return nil, nil
-}
 
 func (m *mockSellerServiceClient) ResolveSellerAccountID(ctx context.Context, in *sellerpb.ResolveSellerAccountIDRequest, opts ...grpc.CallOption) (*sellerpb.ResolveSellerAccountIDResponse, error) {
 	return nil, grpcstatus.Error(grpccodes.Unimplemented, "ResolveSellerAccountID not wired in test")
@@ -316,7 +313,6 @@ type mockOrderServiceClient struct {
 	CreateOrderFn                func(ctx context.Context, in *orderpb.CreateOrderRequest, opts ...grpc.CallOption) (*orderpb.CreateOrderResponse, error)
 	SearchOrdersFn               func(ctx context.Context, in *orderpb.SearchOrdersRequest, opts ...grpc.CallOption) (*orderpb.SearchOrdersResponse, error)
 	ListAbnormalOrdersForAdminFn func(ctx context.Context, in *orderpb.ListAbnormalOrdersForAdminRequest, opts ...grpc.CallOption) (*orderpb.ListAbnormalOrdersForAdminResponse, error)
-	CheckoutShippingFeeFn        func(ctx context.Context, in *orderpb.CheckoutShippingFeeRequest, opts ...grpc.CallOption) (*orderpb.CheckoutShippingFeeResponse, error)
 }
 
 func (m *mockOrderServiceClient) GetBuyerOrdersForSeller(ctx context.Context, in *orderpb.GetBuyerOrdersForSellerRequest, opts ...grpc.CallOption) (*orderpb.GetBuyerOrdersForSellerResponse, error) {
@@ -415,11 +411,4 @@ func (m *mockOrderServiceClient) ListAbnormalOrdersForAdmin(ctx context.Context,
 		return m.ListAbnormalOrdersForAdminFn(ctx, in, opts...)
 	}
 	return &orderpb.ListAbnormalOrdersForAdminResponse{}, nil
-}
-
-func (m *mockOrderServiceClient) CheckoutShippingFee(ctx context.Context, in *orderpb.CheckoutShippingFeeRequest, opts ...grpc.CallOption) (*orderpb.CheckoutShippingFeeResponse, error) {
-	if m.CheckoutShippingFeeFn != nil {
-		return m.CheckoutShippingFeeFn(ctx, in, opts...)
-	}
-	return &orderpb.CheckoutShippingFeeResponse{}, nil
 }

@@ -11,10 +11,7 @@ import {
 } from "@/features/invoices/badge-variants";
 import InvoicePagination from "@/features/invoices/components/InvoicePagination";
 import { checkDateRange } from "@/features/invoices/date-range";
-import {
-	fileUnavailableText,
-	shipmentStatusDisplay,
-} from "@/features/invoices/documents";
+import { fileUnavailableText } from "@/features/invoices/documents";
 import type {
 	InvoiceDocumentsPagedData,
 	InvoiceEnvelope,
@@ -31,19 +28,6 @@ import { api } from "@/services/api";
 import "@/styles/pages/DelegatedOperations.css";
 import "@/styles/pages/Invoice.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-
-function shipmentStatusCell(code: string, degraded: boolean) {
-	const view = shipmentStatusDisplay(code, degraded);
-	if (view.kind === "degraded") {
-		return (
-			<span title="物流服務暫時不可用，本欄非「未出貨」">暫時無法取得</span>
-		);
-	}
-	if (view.kind === "none") {
-		return "—";
-	}
-	return <StatusBadge variant="gray">{view.label}</StatusBadge>;
-}
 
 const DOCUMENTS_ENDPOINT = "/api/v1/admin/invoices/documents";
 const PAGE_SIZE = 20;
@@ -109,14 +93,12 @@ export default function InvoiceDocumentsPage() {
 			return {
 				records: res?.data?.records ?? [],
 				total: Number(res?.data?.total) || 0,
-				shipmentStatusDegraded: res?.data?.shipmentStatusDegraded === true,
 			};
 		},
 	});
 
 	const records = data?.records ?? [];
 	const total = data?.total ?? 0;
-	const shipmentDegraded = data?.shipmentStatusDegraded ?? false;
 	const hasFilters = !isBlank(applied);
 	const canReset = hasFilters || !isBlank(draft);
 
@@ -267,14 +249,6 @@ export default function InvoiceDocumentsPage() {
 				日界計算。
 			</p>
 
-			{shipmentDegraded && (
-				<p className="adm-audit-summary-note" role="status">
-					⚠️
-					出貨狀態暫時無法取得（物流服務不可用或逾時），本頁「出貨狀態」欄一律顯示「暫時無法取得」。
-					<strong>這不代表這些訂單還沒出貨</strong>——發票資料本身不受影響。
-				</p>
-			)}
-
 			<div className="table-container">
 				<table className="data-table">
 					<caption className="sr-only">
@@ -287,7 +261,6 @@ export default function InvoiceDocumentsPage() {
 							<th scope="col">類型</th>
 							<th scope="col">模式</th>
 							<th scope="col">狀態</th>
-							<th scope="col">出貨狀態</th>
 							<th scope="col">付款時間</th>
 							<th scope="col">開立時間</th>
 							<th scope="col">金額</th>
@@ -311,7 +284,7 @@ export default function InvoiceDocumentsPage() {
 									</Button>
 								) : null
 							}
-							colSpan={10}
+							colSpan={9}
 							onRetry={() => refetch()}
 						>
 							{records.map((row) => (
@@ -363,9 +336,6 @@ export default function InvoiceDocumentsPage() {
 										</StatusBadge>
 									</td>
 
-									<td>
-										{shipmentStatusCell(row.shipmentStatus, shipmentDegraded)}
-									</td>
 									<td>{row.paidAt ? formatDateTime(row.paidAt) : "—"}</td>
 									<td>{formatDateTime(row.summary.issuedAt)}</td>
 									<td>{formatAmount(row.summary.totalAmount)}</td>

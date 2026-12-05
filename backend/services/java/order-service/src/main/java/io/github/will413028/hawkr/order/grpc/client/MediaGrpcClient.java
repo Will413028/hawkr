@@ -32,7 +32,7 @@ public class MediaGrpcClient {
      * 裡的 READ 就是它的適用範圍）會把一個原本慢但會成功的請求變成 DEADLINE_EXCEEDED。
      *
      * <p>取 20 秒是為了與**同一個下游**的既有值一致，不是自造數字：
-     * {@code aftersales-service} 與 {@code shipping-service} 的 MediaGrpcClient 都是
+     * {@code aftersales-service} 的 MediaGrpcClient 都是
      * {@code MEDIA_DEADLINE_SEC = 20L}，理由逐字寫著「同一個下游、同一種工作量」。
      *
      * <p>⚠️ 本值在 #3230 之前是<b>無上界</b>（完全沒有 deadline）⇒ 加上它引入了一個新的

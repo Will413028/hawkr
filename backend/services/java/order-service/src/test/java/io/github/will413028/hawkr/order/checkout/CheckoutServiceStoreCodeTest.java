@@ -2,8 +2,6 @@ package io.github.will413028.hawkr.order.checkout;
 
 import io.github.will413028.hawkr.common.grpc.PrincipalResolution;
 import io.github.will413028.hawkr.order.TestIds;
-import io.github.will413028.hawkr.order.checkout.CheckoutValidator.AvailableOption;
-import io.github.will413028.hawkr.order.checkout.CheckoutValidator.FreeShippingResult;
 import io.github.will413028.hawkr.order.checkout.CheckoutValidator.ValidationResult;
 import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.CheckoutItem;
@@ -12,16 +10,11 @@ import io.github.will413028.hawkr.order.grpc.OrderGroupPreview;
 import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.InvoiceGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.ProductGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.order.service.OrderService;
-import io.github.will413028.hawkr.common.utils.code.ShippingFeePayer;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
 import io.github.will413028.hawkr.common.utils.code.ShippingTemperature;
 import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutResponse;
 import io.github.will413028.hawkr.product.grpc.ProductForCheckoutInfo;
 import io.github.will413028.hawkr.seller.grpc.SellerMeta;
-import io.github.will413028.hawkr.shipping.grpc.GetSellerShippingConfigResponse;
-import io.github.will413028.hawkr.shipping.grpc.SellerShippingConfigItem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -38,7 +31,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
@@ -49,9 +41,6 @@ import static org.mockito.Mockito.when;
  *
  * <p>store_code 刻意設成與 store_id 不同：兩者相等的賣家（由已綁定的 PayUni
  * merchant_code 回填）驗不出有沒有真的讀對欄位。
- *
- * <p>fixture 走 7-11 店到店（3002）：{@code getSenderPostalCode} 對超商短路回空字串、
- * {@code resolveRoute} 固定 DOMESTIC，省掉一層與本案無關的郵遞區號推導。
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -62,14 +51,12 @@ class CheckoutServiceStoreCodeTest {
     private static final long BUYER_ID = 100L;
     private static final String SKU_ID = TestIds.id(5001L).toString();
 
-    private static final String METHOD = ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value();
     private static final String TEMP = ShippingTemperature.CHILLED.value();
 
     @Mock private ProductGrpcClient productGrpcClient;
     @Mock private SellerGrpcClient sellerGrpcClient;
     @Mock private InvoiceGrpcClient invoiceGrpcClient;
     @Mock private BuyerGrpcClient buyerGrpcClient;
-    @Mock private ShippingGrpcClient shippingGrpcClient;
     @Mock private CheckoutValidator checkoutValidator;
     @Mock private OrderService orderService;
     @Mock private StringRedisTemplate redisTemplate;
@@ -109,7 +96,7 @@ class CheckoutServiceStoreCodeTest {
                         .setProductId(TestIds.id(9001L).toString())
                         .setQuantity("1")
                         .build()),
-                METHOD, TEMP, "", "", "", BUYER_ID, false, "", "");
+                TEMP, "", BUYER_ID, false);
 
         assertThat(data.getOrderGroupsList()).hasSize(1);
         return data.getOrderGroups(0);
@@ -134,32 +121,17 @@ class CheckoutServiceStoreCodeTest {
         when(buyerGrpcClient.resolvePrincipals(anyList()))
                 .thenReturn(PrincipalResolution.allResolved(Map.of(BUYER_ID, BUYER_ID)));
 
-        when(shippingGrpcClient.getSellerShippingConfig(anyLong()))
-                .thenReturn(GetSellerShippingConfigResponse.newBuilder()
-                        .setCode(0)
-                        .addConfigs(SellerShippingConfigItem.newBuilder()
-                                .setShippingMethod(METHOD)
-                                .setGoodsType(TEMP)
-                                .setAvailable(true)
-                                .build())
-                        .build());
-
         when(sellerGrpcClient.getSellerMeta(anyLong())).thenReturn(sellerMeta);
 
-        when(checkoutValidator.validate(anyList(), any()))
-                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of(), List.of(), 0));
-        when(checkoutValidator.lookupSingleOption(anyList(), any(), any(), any(), any()))
-                .thenReturn(new AvailableOption(
-                        ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP, ShippingTemperature.CHILLED,
-                        "7-11店到店（冷藏）", 60L, 60L, ShippingFeePayer.BUYER.value(), 0L, false));
-        when(checkoutValidator.checkFreeShipping(anyList(), anyString(), anyString(), any()))
-                .thenReturn(new FreeShippingResult(false, ShippingFeePayer.BUYER.value(), 0L));
+        when(checkoutValidator.validate(anyList()))
+                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of()));
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 
         when(invoiceGrpcClient.resolveOrderInvoiceMode(any())).thenReturn(null);
 
-        return new CheckoutService(productGrpcClient, sellerGrpcClient, buyerGrpcClient, shippingGrpcClient,
-                null, invoiceGrpcClient, checkoutValidator, orderService, new OrderPolicyResolver(), redisTemplate, null, null);
+        return new CheckoutService(productGrpcClient, sellerGrpcClient, buyerGrpcClient,
+                null, invoiceGrpcClient, checkoutValidator, orderService,
+                new OrderPolicyResolver(), redisTemplate, null, null);
     }
 }

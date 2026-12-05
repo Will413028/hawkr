@@ -46,11 +46,8 @@ public class ProductCacheService {
     }
 
 
-    /**
-     * 取得商品詳情快取（key 含 onboarding 指紋）
-     */
-    public Optional<ProductDetailDTO> getProductDetail(String productId, String onboardingSig) {
-        String key = CacheKeyConstants.productDetailKey(productId, onboardingSig);
+    public Optional<ProductDetailDTO> getProductDetail(String productId) {
+        String key = CacheKeyConstants.detailKey(productId);
         String json;
         try {
             json = redisTemplate.opsForValue().get(key);
@@ -78,11 +75,8 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 寫入商品詳情快取（key 含 onboarding 指紋）
-     */
-    public void cacheProductDetail(String productId, String onboardingSig, ProductDetailDTO dto) {
-        String key = CacheKeyConstants.productDetailKey(productId, onboardingSig);
+    public void cacheProductDetail(String productId, ProductDetailDTO dto) {
+        String key = CacheKeyConstants.detailKey(productId);
         try {
             String json = objectMapper.writeValueAsString(dto);
             redisTemplate.opsForValue().set(key, json, DETAIL_TTL);
@@ -94,15 +88,11 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 清除商品詳情快取（02 §2.7：key 含 onboarding 指紋，必須 pattern wildcard delete）
-     */
     public void evictProductDetail(String productId) {
-        String pattern = CacheKeyConstants.detailKeyPattern(productId);
+        String key = CacheKeyConstants.detailKey(productId);
         try {
-            long removed = RedisPatternEvictor.scanUnlink(redisTemplate, pattern);
-            if (removed > 0) {
-                log.info("success", "清除快取成功，刪除 " + removed + " 筆", "product_id", productId);
+            if (Boolean.TRUE.equals(redisTemplate.unlink(key))) {
+                log.info("success", "清除快取成功", "product_id", productId);
             }
         } catch (DataAccessException e) {
             log.warn("unavailable", "Redis 失聯，清除詳情快取略過: " + e.getMessage(), "product_id", productId);
@@ -298,16 +288,11 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 生成列表快取鍵
-     * 格式：prod:list:{ownerId}:{queryHash}（02 §2.7.2：list 不在 key 加 onboarding sig，改為 cache 存「pre-filter snapshot」，
-     * 由 ProductService 在 cache 取出後逐項套 onboarding filter — 避免 cache lookup 與 sig 計算雞生蛋問題）
-     */
     public String generateListCacheKey(ProductQueryDTO query) {
         Long ownerId = query.getStoreId() != null ? query.getStoreId()
                 : (query.getOwnerStoreId() != null ? query.getOwnerStoreId() : 0L);
         String queryHash = hashQuery(query);
-        return CacheKeyConstants.productListKey(ownerId, queryHash, "all");
+        return CacheKeyConstants.productListKey(ownerId, queryHash);
     }
 
     /**

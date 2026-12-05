@@ -986,65 +986,6 @@ export const AFTER_SALE_PLATFORM_DECISION_OUTCOME_LABEL: Record<string, string> 
 	"REJECT_APPEAL": "駁回申訴",
 };
 
-/** 配送異常類型。由 shipping-service 之既有 scheduler 與 webhook consumer 偵測 shipments / seller_shipment_settings 既有狀態欄位（status / tcat_call_status / label_print_status / payuni_submit_status）異常時發布 `shipment.anomaly.detected` event 用。**異常本身的狀態仍以 shipments 既有欄位為唯一真實來源**，本 enum 僅標示「賣家收到通知時看到的異常分類」。詳見 [06 §5.21](../detailed-design/06-shipping-service-detailed-design.md#521-配送異常賣家通知)。 */
-export const ShipmentAnomalyType = {
-	TCAT_CALL_FAILED: "TCAT_CALL_FAILED",
-	CVS_LABEL_UNPRINTED: "CVS_LABEL_UNPRINTED",
-	PROVIDER_STATUS_ABNORMAL: "PROVIDER_STATUS_ABNORMAL",
-	PACKAGE_LOST: "PACKAGE_LOST",
-	DELIVERY_OVERDUE: "DELIVERY_OVERDUE",
-	PAYUNI_LGS_NO_CODE: "PAYUNI_LGS_NO_CODE",
-	RETURN_STUCK: "RETURN_STUCK",
-	UBER_COURIER_UNASSIGNED: "UBER_COURIER_UNASSIGNED",
-	UBER_PICKUP_STUCK: "UBER_PICKUP_STUCK",
-	UBER_CREATE_UNKNOWN_UNRESOLVED: "UBER_CREATE_UNKNOWN_UNRESOLVED",
-	UBER_POD_MISSING: "UBER_POD_MISSING",
-} as const;
-export type ShipmentAnomalyTypeCode = keyof typeof ShipmentAnomalyType;
-export type ShipmentAnomalyTypeValue = (typeof ShipmentAnomalyType)[ShipmentAnomalyTypeCode];
-
-export const SHIPMENT_ANOMALY_TYPE_LABEL: Record<string, string> = {
-	"TCAT_CALL_FAILED": "黑貓叫件未完成",
-	"CVS_LABEL_UNPRINTED": "超商標籤未列印",
-	"PROVIDER_STATUS_ABNORMAL": "物流商回報異常",
-	"PACKAGE_LOST": "包裹遺失（卡待取貨）",
-	"DELIVERY_OVERDUE": "配送逾期",
-	"PAYUNI_LGS_NO_CODE": "PayUni 回 SUCCESS 但無三段碼",
-	"RETURN_STUCK": "退貨流程卡住",
-	"UBER_COURIER_UNASSIGNED": "Uber 外送員未指派",
-	"UBER_PICKUP_STUCK": "Uber 取件停滯",
-	"UBER_CREATE_UNKNOWN_UNRESOLVED": "Uber 建單結果未知且未收斂",
-	"UBER_POD_MISSING": "Uber 送達憑證缺漏",
-};
-
-/** 配送異常嚴重度。由 `ShipmentAnomalyRules.severityOf(ShipmentAnomalyType)` 從 anomaly type 推導；HIGH 觸發即時 FCM、MEDIUM 早晚摘要、LOW 僅寫 inbox 不推 push（推送節奏由 notification-service 端策略決定）。 */
-export const ShipmentAnomalySeverity = {
-	LOW: "LOW",
-	MEDIUM: "MEDIUM",
-	HIGH: "HIGH",
-} as const;
-export type ShipmentAnomalySeverityCode = keyof typeof ShipmentAnomalySeverity;
-export type ShipmentAnomalySeverityValue = (typeof ShipmentAnomalySeverity)[ShipmentAnomalySeverityCode];
-
-export const SHIPMENT_ANOMALY_SEVERITY_LABEL: Record<string, string> = {
-	"LOW": "低",
-	"MEDIUM": "中",
-	"HIGH": "高",
-};
-
-/** 賣家對單一配送異常的處置動作。**僅紀錄使用者操作**，不參與資料一致性 — 異常本身狀態仍以 shipments 表欄位為唯一真實來源（見[後端服務責任邊界規範](../dev-guidelines/backend-service-responsibility-boundaries.md) §六）。Dashboard 查詢時 LEFT JOIN ack 表，已 ack 的隱藏。shipment 狀態恢復後 dashboard 自動不顯示（無需動 ack 表）。 */
-export const ShipmentAnomalyAckAction = {
-	ACKNOWLEDGED: "ACKNOWLEDGED",
-	IGNORED: "IGNORED",
-} as const;
-export type ShipmentAnomalyAckActionCode = keyof typeof ShipmentAnomalyAckAction;
-export type ShipmentAnomalyAckActionValue = (typeof ShipmentAnomalyAckAction)[ShipmentAnomalyAckActionCode];
-
-export const SHIPMENT_ANOMALY_ACK_ACTION_LABEL: Record<string, string> = {
-	"ACKNOWLEDGED": "已處理",
-	"IGNORED": "已忽略",
-};
-
 /** 訂單／售後單在「與第三方對帳」時，`providerStatus` / `providerMessage` 這組欄位究竟來自哪一個第三方環節（[09 §29 異常訂單](../detailed-design/09-aftersales-service-detailed-design.md)）。決定 ADM 異常訂單頁要把 provider 回應歸類到金流還是物流，以及要補哪些對帳細節欄位（`providerTradeNo` / `providerRefundNo` / `shipTradeNo`）。**空字串代表「該訂單目前沒有第三方環節可對帳」，不是本 enum 的成員**，前端不得為空字串準備標籤。 */
 export const ProviderSource = {
 	PAYMENT: "PAYMENT",
@@ -1638,53 +1579,6 @@ export const INVOICE_MODEL_LABEL: Record<string, string> = {
 	"PLATFORM_TO_BUYER": "平台對買家開立",
 };
 
-/** **配送／履約軸**的領域動作值域，19 值。🔴 **fail-closed**：表上沒列的 action 一律不可用，前端只准 fallback 到 `view_only`，**不得自行猜測或退化成其他動作**。🔴 **與 provider capability 是兩層**：capability 回答「這個 provider 的 API 有沒有這個能力」，本 enum 的動作回答「這顆按鈕現在能不能按」；銜接兩層的是每個 action 自己宣告的 `requiresProviderCall`（且逐 provider 可覆寫）——`requiresProviderCall=false` 的動作（如 handover，以及 3002／3005 的 cancel）**不因 capability 為 empty 而消失**。URL 一律走 `allowedActions[].href`，前端不得自行組路徑。 */
-export const FulfillmentAction = {
-	DISPATCH: "dispatch",
-	HANDOVER: "handover",
-	CANCEL: "cancel",
-	RESUBMIT: "resubmit",
-	UPDATE: "update",
-	PRINT_LABEL: "print_label",
-	REPRINT_LABEL: "reprint_label",
-	TRACK: "track",
-	VIEW_POD: "view_pod",
-	REQUERY: "requery",
-	ARRANGE_RETURN: "arrange_return",
-	ACCEPT_RETURN: "accept_return",
-	SELLER_PICKUP: "seller_pickup",
-	RESELECT_STORE: "reselect_store",
-	OPEN_CASE: "open_case",
-	CLAIM: "claim",
-	ADMIN_RESOLVE: "admin_resolve",
-	ADMIN_CLOSE_CASE: "admin_close_case",
-	VIEW_ONLY: "view_only",
-} as const;
-export type FulfillmentActionCode = keyof typeof FulfillmentAction;
-export type FulfillmentActionValue = (typeof FulfillmentAction)[FulfillmentActionCode];
-
-export const FULFILLMENT_ACTION_LABEL: Record<string, string> = {
-	"dispatch": "派車／叫件",
-	"handover": "回報交運",
-	"cancel": "取消配送單",
-	"resubmit": "重新建單",
-	"update": "修改配送資料",
-	"print_label": "列印標籤",
-	"reprint_label": "重印標籤",
-	"track": "查詢物流狀態",
-	"view_pod": "檢視送達證明",
-	"requery": "重新查詢",
-	"arrange_return": "安排退貨物流",
-	"accept_return": "接受退貨",
-	"seller_pickup": "賣家領回",
-	"reselect_store": "重選門市",
-	"open_case": "建立異常案件",
-	"claim": "受理理賠",
-	"admin_resolve": "處置提案",
-	"admin_close_case": "關閉案件",
-	"view_only": "僅檢視",
-};
-
 /** 雙分錄帳本的科目歸屬主體。🔴 **落地順序**：CodeMeta → `generate.sh --all` → DDL 的 CHECK → 程式碼；反過來做的話 `ledger_entries` 的 INSERT 會在 CHECK 上失敗，而症狀是「撥款流程 500」，不會有人聯想到是碼表沒生成。 */
 export const LedgerOwnerType = {
 	PLATFORM: "PLATFORM",
@@ -1803,25 +1697,6 @@ export const RESPONSIBILITY_CAUSE_LABEL: Record<string, string> = {
 	"BUYER_CAUSED": "買家原因",
 	"PLATFORM_CAUSED": "平台或系統原因",
 	"PROVIDER_CAUSED": "物流商原因",
-};
-
-/** 即時配送未完成的結果原因，5 值。🔴 **值域由 65 定案**——原本 envelope 只寫欄位型別 `String` 而沒有值域，導致 payload 契約測試無值可對。⚠️ 本 enum 是 envelope 欄位的值域，**與 webhook inbox 的 `WebhookProvider` 分類無關**，兩者不得混用。 */
-export const UberDeliveryOutcome = {
-	PROVIDER_UNDELIVERABLE: "PROVIDER_UNDELIVERABLE",
-	PROVIDER_CANCELED: "PROVIDER_CANCELED",
-	SELLER_CANCELED: "SELLER_CANCELED",
-	ADMIN_CANCELED: "ADMIN_CANCELED",
-	CREATE_FAILED: "CREATE_FAILED",
-} as const;
-export type UberDeliveryOutcomeCode = keyof typeof UberDeliveryOutcome;
-export type UberDeliveryOutcomeValue = (typeof UberDeliveryOutcome)[UberDeliveryOutcomeCode];
-
-export const UBER_DELIVERY_OUTCOME_LABEL: Record<string, string> = {
-	"PROVIDER_UNDELIVERABLE": "物流商無法送達",
-	"PROVIDER_CANCELED": "物流商取消",
-	"SELLER_CANCELED": "賣家取消",
-	"ADMIN_CANCELED": "平台取消",
-	"CREATE_FAILED": "建單失敗",
 };
 
 /** ADM 代行營運的稽核動作類型。Code 與 Value 一致（UPPER_SNAKE_CASE，直接存讀可辨識文字），對齊 EventType 系列字串式 value 設計。`riskLevel` 不是本 enum 的欄位，由 delegation 模組的 `RiskLevel()`（`internal/modules/delegation/internal/model`）純函式決定（未登錄的 action 一律回 high，忘記登記的後果必須是多記一次高風險而非靜默降級）；CodeMeta enum 內禁止放業務輔助邏輯。四個 READ 動作只在讀取被拒絕時寫入，result 恆為 FAILED、biz_code 僅 9262 / 9263 / 9275 三者，讀取成功一律不落稽核（可觀測性由 access log 承擔）。 */

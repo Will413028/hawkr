@@ -141,13 +141,13 @@ class TestExpandedCountsAgainstRealTopology(unittest.TestCase):
         with _TOPOLOGY_YAML.open(encoding="utf-8") as fh:
             topo = yaml.safe_load(fh)
         out = expand(topo)
-        self.assertEqual(len(out["exchanges"]), 31, "exchanges 數量與 pin 不符")
-        self.assertEqual(len(out["queues"]), 77, "queues 數量與 pin 不符")
+        self.assertEqual(len(out["exchanges"]), 25, "exchanges 數量與 pin 不符")
+        self.assertEqual(len(out["queues"]), 49, "queues 數量與 pin 不符")
         self.assertEqual(
             len(out["queues_json_args"]), 0, "queues_json_args 數量與 pin 不符"
         )
-        self.assertEqual(len(out["bindings"]), 95, "bindings 數量與 pin 不符")
-        self.assertEqual(sum(len(v) for v in out.values()), 203)
+        self.assertEqual(len(out["bindings"]), 66, "bindings 數量與 pin 不符")
+        self.assertEqual(sum(len(v) for v in out.values()), 140)
 
 
 @unittest.skipUnless(

@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "notification-filter-include-server-category",
+      "stack": "website",
+      "file": "website/lib/notifications/filters.ts",
+      "old": "if (seen.has(entry.category)) continue;",
+      "new": "if (seen.has(entry.category) || entry.category !== 0) continue;",
+      "test": "lib/notifications/filters.unit.test.ts 全部之後依伺服器回傳的順序列出分類，同一分類的多個渠道只出現一次，名稱來自文案目錄",
+      "why": "分類篩選要保留伺服器回傳且文案目錄認得的分類。"
+    },
+    {
+      "id": "notification-preference-show-server-category",
+      "stack": "website",
+      "file": "website/features/account/screens/notifications/PreferencesClient.tsx",
+      "old": "\tfor (const entry of entries) {\n\t\tconst group = groups.find((g) => g.category === entry.category);",
+      "new": "\tfor (const entry of entries) {\n\t\tif (entry.category === entry.category) continue;\n\t\tconst group = groups.find((g) => g.category === entry.category);",
+      "test": "features/account/screens/notifications/PreferencesClient.unit.test.ts 一個分類一列",
+      "why": "偏好畫面要顯示伺服器回傳的有效分類。"
+    },
+    {
+      "id": "seller-notification-settings-show-server-category",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/notification/presentation/notification_settings_screen.dart",
+      "old": "      byCategory.putIfAbsent(e.category, () => []).add(e);",
+      "new": "      if (e.category != NotificationCategory.NOTIFICATION_CATEGORY_CHAT) {\n        byCategory.putIfAbsent(e.category, () => []).add(e);\n      }",
+      "test": "test/features/notification/notification_settings_test.dart one switch per entry the server returns",
+      "why": "賣家通知設定要保留伺服器回傳的有效分類。"
+    },
+    {
+      "id": "checkout-valid-temperature-does-not-block",
+      "stack": "website",
+      "file": "website/lib/checkout/validation-block.ts",
+      "old": "if (input.valid && input.deliveryTemp != null) return null;",
+      "new": "if (input.valid && input.deliveryTemp == null) return null;",
+      "test": "lib/checkout/validation-block.unit.test.ts does not block a valid result with a usable delivery temperature",
+      "why": "有效驗證且有可用溫層時不得阻擋結帳。"
+    },
+    {
+      "id": "order-drawer-stays-closed-for-dismissed-focus",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/orderDrawerState.ts",
+      "old": "queryFocusOrderNo && state.dismissedFocusOrderNo !== queryFocusOrderNo",
+      "new": "queryFocusOrderNo",
+      "test": "features/seller-center/orders/orderDrawerState.unit.test.ts closes a focus-opened drawer after a tab change while focus stays in the URL",
+      "why": "同一個仍留在網址上的 focus 不得在分頁切換後重新打開抽屜。"
+    },
+    {
+      "id": "admin-invoice-list-does-not-read-removed-shipping-status",
+      "stack": "admin",
+      "file": "admin/src/app/admin/invoices/documents/page.tsx",
+      "old": "\t\t\t\t\t\t\t<th scope=\"col\">付款時間</th>",
+      "new": "\t\t\t\t\t\t\t<th scope=\"col\" data-field=\"shipmentStatus\">出貨狀態</th>\n\t\t\t\t\t\t\t<th scope=\"col\">付款時間</th>",
+      "test": "tests/invoice-adm-contract.test.ts A12：不讀取已從 invoice 契約移除的出貨狀態",
+      "why": "admin 發票列表不再讀取已從 invoice 契約刪除的出貨狀態欄位。"
+    },
+    {
+      "id": "website-invoice-list-does-not-read-removed-shipping-status",
+      "stack": "website",
+      "file": "website/features/seller-center/invoices/documents/SellerInvoiceDocumentsPage.tsx",
+      "old": "\t\t\t\t\t\t<th scope=\"col\">更新時間</th>",
+      "new": "\t\t\t\t\t\t<th scope=\"col\" data-field=\"shipmentStatus\">出貨狀態</th>\n\t\t\t\t\t\t<th scope=\"col\">更新時間</th>",
+      "test": "features/seller-center/invoices/sellerInvoicePresentation.unit.test.ts 不讀取已從 invoice 契約移除的出貨狀態",
+      "why": "website 賣家發票列表不再讀取已從 invoice 契約刪除的出貨狀態欄位。"
+    }
+  ]
+}

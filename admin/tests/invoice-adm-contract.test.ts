@@ -1214,7 +1214,6 @@ import {
 import {
 	documentTimelineLabel,
 	fileUnavailableText,
-	shipmentStatusDisplay,
 } from "../src/features/invoices/documents";
 import {
 	INVOICE_DOCUMENT_STATUS_LABEL,
@@ -1630,26 +1629,11 @@ test("發票模組內所有指向 /admin/invoices 的連結都有對應的頁面
 	);
 });
 
-test("A12：降級與「還沒出貨」必須是兩種顯示，不得塌成同一格", () => {
-	assert.deepEqual(shipmentStatusDisplay("", true), { kind: "degraded" });
-	assert.deepEqual(shipmentStatusDisplay("", false), { kind: "none" });
-	assert.deepEqual(shipmentStatusDisplay("210", false), {
-		kind: "status",
-		label: "已叫件",
-	});
-	assert.deepEqual(shipmentStatusDisplay("210", true), { kind: "degraded" });
-});
-
-test("A12：出貨狀態是獨立一欄，且判定走 shipmentStatusDisplay", async () => {
+test("A12：不讀取已從 invoice 契約移除的出貨狀態", async () => {
 	const a12 = await readCode(WAVE3_PAGES.a12);
-	assert.match(
+	assert.doesNotMatch(
 		a12,
-		/<th scope="col">出貨狀態<\/th>/u,
-		"出貨狀態必須是獨立一欄",
-	);
-	assert.match(
-		a12,
-		/shipmentStatusDisplay\(/u,
-		"判定必須走有測試守著的純函式，不得在 .tsx 內自己寫 if",
+		new RegExp(`${["shipment", "Status"].join("")}`, "u"),
+		"發票列表不得讀取或顯示不再由 invoice 契約提供的狀態",
 	);
 });

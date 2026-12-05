@@ -2,7 +2,6 @@ import {
 	codeLabel,
 	INVOICE_DOCUMENT_STATUS_LABEL,
 	INVOICE_DOCUMENT_TIMELINE_EVENT_LABEL,
-	SHIPPING_STATUS_LABEL,
 } from "@/lib/codemeta";
 
 /**
@@ -44,33 +43,4 @@ export function documentTimelineLabel(event: string): string {
  */
 export function fileUnavailableText(reason: string): string {
 	return reason === "" ? "沒有可下載的檔案" : `沒有可下載的檔案（${reason}）`;
-}
-
-/**
- * 出貨狀態欄的三態（backend#3019）。
- *
- * 🔴 **`none` 與 `degraded` 是兩件事，不得塌成同一格。**
- * 後端在 shipping-service 不可用時整批回空字串並把 `shipmentStatusDegraded` 設 true；
- * 只看 `code` 的實作會讓每一列都畫成「還沒出貨」——一句我們無從得知的話。
- * 這一欄在 backend#3019 之前不敢畫，就是為了避免說這句話；修完之後它會換一個形式重演。
- *
- * ⚠️ 判定順序不可對調：`degraded` 必須在 `code === ""` 之前判，
- * 否則降級的空字串會先被歸成 `none`。
- */
-export type ShipmentStatusDisplay =
-	| { kind: "degraded" }
-	| { kind: "none" }
-	| { kind: "status"; label: string };
-
-export function shipmentStatusDisplay(
-	code: string,
-	degraded: boolean,
-): ShipmentStatusDisplay {
-	if (degraded) {
-		return { kind: "degraded" };
-	}
-	if (code === "") {
-		return { kind: "none" };
-	}
-	return { kind: "status", label: codeLabel(SHIPPING_STATUS_LABEL, code) };
 }

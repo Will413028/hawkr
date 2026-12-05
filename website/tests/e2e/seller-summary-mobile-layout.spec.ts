@@ -634,7 +634,6 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 							total: 200,
 							page: Number(url.searchParams.get("page") ?? 5),
 							pageSize: 20,
-							shipmentStatusDegraded: false,
 						},
 					}),
 				});

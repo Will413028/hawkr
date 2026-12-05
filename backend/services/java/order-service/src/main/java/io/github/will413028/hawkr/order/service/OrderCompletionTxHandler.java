@@ -22,46 +22,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 訂單完成的交易性處理（03 §5.4 階段 1）。
- *
- * 從 OrderService 獨立出來，確保 Spring @Transactional proxy 正常運作
- * （原 OrderService.completeOrder → this.completeOrderInTx 為 self-invocation，
- * 不經 proxy，@Transactional 實際失效——「CAS + 建撥款任務」曾非原子）。
- *
- * 同一事務內：DELIVERED(40) → COMPLETED(50) CAS + INSERT grant_payment_tasks（PENDING），
- * 兩者原子。
- *
- * <p><b>搶佔語意（issue #2294 B8 — 例外 A：同 tx outbox）</b>
- *
- * <p>{@code completeDeliveredOrderByStatus}（{@code SET status='50' WHERE order_no=? AND
- * status='40'}）是<b>業務狀態機的永久轉換</b>：{@code '50'} 是終態，CAS 成功後該列永久離開
- * {@code findAutoCompleteOrders} 的候選集合，沒有任何時間欄能讓它回來 ⇒
- * 依《多副本排程搶佔規範》§二 通則 0 第 4 步，這是永久旗標，必須改。
- *
- * <p>三條出路中選 <b>例外 A（同 tx outbox）</b>：
- * <ul>
- *   <li><b>例外 B 不適用</b>：被移到 publish 之後的那一句是業務狀態轉換本身（規範 §四
- *       「例外 B 的適用邊界」）——換順序會在 CAS 回 0 時發出一則「訂單已完成」但訂單其實
- *       還在 DELIVERED 的事件，且不可收斂。</li>
- *   <li><b>改 lease 不適用</b>：狀態不能「租」。</li>
- *   <li>order-service <b>已有</b> {@code order_outbox}（{@code order.cancelled} 已經走它）
- *       ⇒ 例外 A 零基建成本、零 migration，且有同 repo 的現成前例可抄。</li>
- * </ul>
- *
- * <p>⚠️ <b>舊實作的破口</b>：{@code order.completed} 與 {@code order.receipt_confirmed}
- * 原本在 {@code OrderService.completeOrder} 的 <b>tx 之外</b> best-effort 直發，
- * 而 {@code OrderEventPublisher.publish} <b>吞掉所有例外</b>
- * ⇒ 訂單已是 COMPLETED、錢照撥（撥款任務在 tx 內建立所以安全），但
- * <b>買家沒收到通知、CRM 統計短少、物流單永遠沒被標記收貨確認</b>，且無告警無重試。
- * order-service prod {@code replicas=2}、{@code AutoCompleteScheduler} 1 小時一跑。
- *
- * <p><b>tx 內零 gRPC</b>：兩筆事件都只寫「core payload」（本地事實），
- * {@code notifyBuyerAccountId} / {@code notifySellerAccountId} 的身分反解<b>延到派送時</b>
- * 由 {@link io.github.will413028.hawkr.order.mq.OrderOutboxPublisher} enrich —— 與
- * {@code order.paid} / {@code order.cancelled} 完全同形（規範 §四 出路 4 的硬性邊界：
- * tx 內不得有任何網路呼叫）。
- */
 @Service
 public class OrderCompletionTxHandler {
 
@@ -117,19 +77,6 @@ public class OrderCompletionTxHandler {
         return true;
     }
 
-    /**
-     * 事務內落 {@code order.completed} ＋ {@code order.receipt_confirmed} 至發件匣（issue #2294 B8）。
-     *
-     * <p>只讀本地 orders 一列組「核心 payload」；notification 用的
-     * {@code notifyBuyerAccountId} / {@code notifySellerAccountId} 留 null，
-     * 由 {@link io.github.will413028.hawkr.order.mq.OrderOutboxPublisher} 在派送時 enrich 反解析
-     * （鏡像 {@code order.paid} / {@code order.cancelled}，避免在完成事務內做 gRPC）。
-     *
-     * <p>序列化失敗拋例外讓事務 rollback ⇒ 狀態沒轉、撥款任務沒建、事件沒發，
-     * 下一 tick（{@code AutoCompleteScheduler} 1 小時 / 買家再按一次確認收貨）重來。
-     * 查無訂單同樣拋例外——CAS 剛剛才成功，此時讀不到代表資料層出了更嚴重的問題，
-     * 不能靜默跳過（那會退回「狀態已轉、事件遺失」的原缺陷）。
-     */
     private void insertCompletionOutbox(String orderNo, String confirmType) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);
         if (order == null) {

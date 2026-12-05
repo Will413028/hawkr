@@ -2,7 +2,6 @@ import type {
 	NotificationCategory as NotificationCategoryType,
 	PreferenceEntry,
 } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import { NotificationCategory } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import { notificationNotificationCategory } from "@hawkr/ui-text/keys";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 
@@ -23,12 +22,6 @@ export function buildNotificationFilters(
 	const seen = new Set<NotificationCategoryType>();
 	const options: NotificationFilterOption[] = [{ value: 0, label: "全部" }];
 	for (const entry of entries) {
-		if (
-			entry.category === NotificationCategory.SHIPMENT ||
-			entry.category === NotificationCategory.SHIPMENT_ANOMALY
-		) {
-			continue;
-		}
 		if (seen.has(entry.category)) continue;
 		seen.add(entry.category);
 		const label = optionalText(

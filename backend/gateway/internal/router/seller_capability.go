@@ -62,12 +62,6 @@ func sellerHandle(g *gin.RouterGroup, method, relPath string, cap authz.Capabili
 	g.Handle(method, relPath, requireSeller(cap), h)
 }
 
-func sellerHandleAuthed(g *gin.RouterGroup, method, relPath string, cap authz.Capability, h gin.HandlerFunc) {
-	full := ginJoinPath(g.BasePath(), relPath)
-	authz.Register(method, full, cap)
-	g.Handle(method, relPath, middleware.JWTAuth(), requireSeller(cap), h)
-}
-
 func ginJoinPath(absolutePath, relativePath string) string {
 	if relativePath == "" {
 		return absolutePath

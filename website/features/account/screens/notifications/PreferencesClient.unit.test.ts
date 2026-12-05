@@ -81,18 +81,6 @@ function mount() {
 }
 
 describe("PreferencesClient", () => {
-	it("does not show retired shipment preference categories", () => {
-		mocks.entries = [
-			entry(NotificationCategory.SHIPMENT, NotificationChannel.PUSH),
-			entry(NotificationCategory.SHIPMENT_ANOMALY, NotificationChannel.PUSH),
-		];
-		const view = mount();
-		expect(view.container.querySelectorAll("li")).toHaveLength(0);
-		expect(
-			view.container.querySelectorAll("input[type=checkbox]"),
-		).toHaveLength(0);
-	});
-
 	it("一個分類一列，每個伺服器回傳的渠道各一個開關，名稱來自文案目錄", () => {
 		mocks.entries = [
 			entry(NotificationCategory.ORDER, NotificationChannel.INBOX),

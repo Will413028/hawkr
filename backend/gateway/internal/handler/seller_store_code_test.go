@@ -112,8 +112,7 @@ func TestCheckoutPreview_OrderGroupsCarrySellerStoreCode(t *testing.T) {
 
 	r := setupCheckoutRouter(h)
 	body, _ := json.Marshal(map[string]interface{}{
-		"shippingMethod": "TAQBIN",
-		"deliveryTemp":   "CHILLED",
+		"deliveryTemp": "CHILLED",
 		"items": []map[string]string{
 			{"skuId": "SKU001", "quantity": "1", "productId": "PROD001"},
 		},
