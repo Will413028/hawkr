@@ -9,6 +9,71 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get shippingFeeSettingsTitle => 'Shipping fee settings';
+
+  @override
+  String get shippingFeeSettingsEntryDescription =>
+      'Set the per-order fee, free shipping threshold, and handling time.';
+
+  @override
+  String get shippingFeeSettingsFlatFee => 'Flat fee per order';
+
+  @override
+  String get shippingFeeSettingsThreshold =>
+      'Free shipping threshold (optional)';
+
+  @override
+  String get shippingFeeSettingsCurrency => 'NT\$';
+
+  @override
+  String get shippingFeeSettingsThresholdHelp =>
+      'Shipping is free when the item subtotal reaches the threshold. Not available when the fee is 0.';
+
+  @override
+  String get shippingFeeSettingsHandlingDays => 'Handling time';
+
+  @override
+  String get shippingFeeSettingsHandlingDaysHelp =>
+      'Ship within this many days after payment';
+
+  @override
+  String shippingFeeSettingsDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get shippingFeeSettingsSave => 'Save';
+
+  @override
+  String get shippingFeeSettingsLoadFailed =>
+      'Could not load shipping fee settings';
+
+  @override
+  String get shippingFeeSettingsRetry => 'Reload';
+
+  @override
+  String get shippingFeeSettingsVersionConflict =>
+      'Shipping fee settings were updated on another device. Compare the latest settings before saving again.';
+
+  @override
+  String shippingFeeSettingsLatestWithThreshold(
+    String flatFee,
+    String threshold,
+    int days,
+  ) {
+    return 'Latest: NT\$$flatFee / free shipping at NT\$$threshold / $days days';
+  }
+
+  @override
+  String shippingFeeSettingsLatestWithoutThreshold(String flatFee, int days) {
+    return 'Latest: NT\$$flatFee / $days days';
+  }
+
+  @override
+  String get shippingFeeSettingsLatestUnconfigured =>
+      'Latest: no shipping fee is configured';
+
+  @override
   String get languageName => 'English';
 
   @override

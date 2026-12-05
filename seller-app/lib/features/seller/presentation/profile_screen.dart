@@ -12,8 +12,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/exceptions/app_exception.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/router/tab_refresh_provider.dart';
-import '../../../core/session/my_store.dart';
 import '../../../core/theme/hk_tokens.dart';
 import '../../../shared/utils/hk_log.dart';
 import '../../../shared/utils/floating_toast.dart';
@@ -40,7 +40,6 @@ import 'profile_form_widgets.dart';
 import '../../report/presentation/store_block_capability.dart';
 import 'profile_account_closure.dart';
 import 'profile_other_options_card.dart';
-import 'seller_certification_gate.dart';
 
 const _readOnlyNotice = '商店目前無法編輯，這裡只能檢視';
 const _savedNotice = '商店資訊已儲存';
@@ -66,7 +65,6 @@ class ProfileScreen extends HookConsumerWidget {
         mine?.can(SellerCapability.SELLER_CAPABILITY_STOREFRONT_WRITE) ?? false;
     final canClose =
         mine?.can(SellerCapability.SELLER_CAPABILITY_ACCOUNT_CLOSE) ?? false;
-    final shippingGate = mine?.shippingGate ?? ShippingGate.unknown;
     final profileInfoKey = useMemoized(GlobalKey.new);
 
     final isUploadingAvatar = useState(false);
@@ -553,9 +551,8 @@ class ProfileScreen extends HookConsumerWidget {
                               HkPageSection(
                                 title: '營運設定',
                                 child: ProfileOtherOptionsCard(
-                                  shippingGate: shippingGate,
                                   onShippingTap: () =>
-                                      openShippingSettings(context, ref),
+                                      context.push(SettingsRoutes.shipping),
                                   notifUnread: unreadNotifCount.value,
                                   pendingInquiries: ref.watch(
                                     currentPendingInquiryCountProvider,

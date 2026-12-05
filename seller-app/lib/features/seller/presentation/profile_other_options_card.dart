@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/session/my_store.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/hk_tokens.dart';
 import '../../../shared/icons/app_icon_colors.dart';
@@ -24,14 +24,12 @@ class ProfileOtherOptionsCard extends StatelessWidget {
   const ProfileOtherOptionsCard({
     super.key,
     required this.onShippingTap,
-    this.shippingGate = ShippingGate.unknown,
     this.notifUnread = 0,
     this.pendingInquiries = 0,
     this.canManageBlocks = false,
   });
 
   final VoidCallback onShippingTap;
-  final ShippingGate shippingGate;
   final int notifUnread;
 
   /// 待回覆的平台詢問數（伺服器算的 `pending_reply_count`）。
@@ -43,16 +41,8 @@ class ProfileOtherOptionsCard extends StatelessWidget {
     final items = <OptionRow>[
       OptionRow(
         icon: HkIconName.truck,
-        label: '物流與退貨',
-        description: switch (shippingGate) {
-          ShippingGate.certification => '通過商家認證後才可設定配送',
-          _ => '管理宅配、超商與寄退件地址',
-        },
-        statusLabel: switch (shippingGate) {
-          ShippingGate.open => null,
-          ShippingGate.certification => '需認證',
-          _ => '未營業',
-        },
+        label: context.l10n.shippingFeeSettingsTitle,
+        description: context.l10n.shippingFeeSettingsEntryDescription,
         onTap: onShippingTap,
       ),
       OptionRow(

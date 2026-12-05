@@ -11,7 +11,6 @@
     "lib/features/seller/data/seller_model.dart",
     "lib/features/seller/data/seller_model.freezed.dart",
     "lib/features/seller/data/seller_model.g.dart",
-    "lib/features/settings/presentation/shipping_settings/widgets/search_dropdown.dart",
     "lib/shared/icons/seller_center_icon.dart",
     "test/shared/widgets/seller_center_icon_test.dart"
   ],
@@ -27,12 +26,6 @@
       "owner": "Storefront",
       "rationale": "Public helper retained while header contrast policy is consolidated.",
       "removalCondition": "Delete or wire it when the storefront header contrast migration lands."
-    },
-    {
-      "symbol": "CustomDropdown",
-      "owner": "Shipping Settings",
-      "rationale": "Compatibility widget retained during shipping field migration.",
-      "removalCondition": "Delete after all shipping forms use the typed shared dropdown."
     },
     {
       "symbol": "HeaderChatIcon",

@@ -38,7 +38,7 @@ source 合理移除時才更新 baseline；同一個 PR 不能靠調低 baseline
 | 風險 | Repository／contract | Controller／state | UI／route |
 | --- | --- | --- | --- |
 | Auth/session restore | `auth_repository_test.dart` | `login_flow_test.dart` | hermetic production-router smoke |
-| 出貨失敗與 rollback | `cvs_shipping_mutation_test.dart`、`payuni_logistics_service_test.dart` | shipping mutation tests | `shipping_settings_responsive_test.dart` |
+| 運費設定 | `shipping_fee_settings_screen_test.dart` | 運費儲存與欄位錯誤 tests | `shipping_fee_settings_screen_test.dart` |
 | FCM register/retry | `device_registration_test.dart` | typed registrar state tests | — |
 | Route restore | `route_payload_test.dart` | revision/race tests | production router inventory + smoke |
 | Orders/notifications | backend contract tests | provider/controller tests | order/notification widget tests |

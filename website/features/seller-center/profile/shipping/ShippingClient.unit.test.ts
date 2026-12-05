@@ -1,16 +1,15 @@
-/** @vitest-environment jsdom */
+// @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
-import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
-import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
-	GetMyStoreResponseSchema,
-	KYCApplicationSchema,
-	KYCStatus,
-	PaymentAccountSchema,
-	StoreSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+	BadRequestSchema,
+	ErrorInfoSchema,
+} from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -19,358 +18,272 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ShippingOnboarding } from "@/lib/seller/shipping";
-
-const h = vi.hoisted(() => ({
-	certGate: {} as Record<string, unknown>,
-	onboardings: {} as Record<string, unknown>,
-	submitHome: vi.fn(),
-	submitCvs: vi.fn(),
-}));
-
-vi.mock("@/lib/seller/cert-gate", () => ({ useCertGate: () => h.certGate }));
-vi.mock("@/lib/hooks/useShippingOnboardings", () => ({
-	useShippingOnboardings: () => h.onboardings,
-}));
-vi.mock("@/lib/seller/shipping", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/seller/shipping")>()),
-	submitHomeDeliveryOnboarding: h.submitHome,
-	submitCvsOnboarding: h.submitCvs,
-}));
-vi.mock("@/features/seller-center", () => ({
-	SellerCertGate: (p: {
-		application?: { status: number } | null;
-		paymentAccount?: { status: number } | null;
-		subject?: string;
-	}) =>
-		React.createElement(
-			"div",
-			{ "data-testid": "cert-gate" },
-			React.createElement("p", null, p.subject ?? "繼續"),
-			React.createElement(
-				"span",
-				{ "data-testid": "gate-kyc" },
-				String(p.application?.status ?? "none"),
-			),
-			React.createElement(
-				"span",
-				{ "data-testid": "gate-payment" },
-				String(p.paymentAccount?.status ?? "none"),
-			),
-		),
-}));
-vi.mock("@/components/shared/SellerPageShell", () => ({
-	SellerPageShell: ({ children }: { children: React.ReactNode }) =>
-		React.createElement("div", null, children),
-}));
-vi.mock("@/components/shared/TruckSpinner", () => ({
-	TruckSpinner: () => null,
-}));
-vi.mock("@/lib/checkout/store-pickups", () => ({
-	createStoreMapSession: vi.fn(),
-	openStoreMapPopup: vi.fn(),
-}));
-vi.mock("next/image", () => ({
-	default: () => null,
-}));
-vi.mock("@/components/ui/Dropdown", () => {
-	const Dropdown = (p: {
-		label: string;
-		value?: string;
-		items: string[];
-		onChange: (v: string) => void;
-		disabled?: boolean;
-	}) =>
-		React.createElement(
-			"select",
-			{
-				"aria-label": p.label,
-				value: p.value ?? "",
-				disabled: p.disabled,
-				onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-					p.onChange(e.target.value),
-			},
-			React.createElement("option", { value: "" }, ""),
-			...p.items.map((i) =>
-				React.createElement("option", { key: i, value: i }, i),
-			),
-		);
-	return { Dropdown, default: Dropdown };
-});
-
 import ShippingClient from "./ShippingClient";
 
-function storeOf(townCode: string, contactName = "王小明") {
-	return create(GetMyStoreResponseSchema, {
-		store: create(StoreSchema, {
-			contactName,
-			contactMobile: "0912345678",
-			address: create(PostalAddressSchema, {
-				townCode,
-				addressDetail: "重慶南路一段 122 號",
-			}),
-		}),
-	});
-}
+const mocks = vi.hoisted(() => ({
+	getMyShippingFee: vi.fn(),
+	saveMyShippingFee: vi.fn(),
+}));
 
-function setData(opts: {
-	rows?: ShippingOnboarding[];
-	townCode?: string;
-	contactName?: string;
-}) {
-	h.certGate = {
-		loading: false,
-		shippingGate: "open",
-		application: null,
-		paymentAccount: null,
-		seller: storeOf(opts.townCode ?? "63000050", opts.contactName),
-	};
-	h.onboardings = {
-		rows: opts.rows ?? [],
-		loaded: true,
-		error: null,
-		refresh: vi.fn(),
-	};
-}
+vi.mock("@/lib/connect/seller", () => ({
+	sellerAppClient: () => ({
+		getMyShippingFee: mocks.getMyShippingFee,
+		saveMyShippingFee: mocks.saveMyShippingFee,
+	}),
+}));
+vi.mock("@/lib/hooks/useQueryIdentity", () => ({
+	useQueryIdentity: () => "acct-1",
+}));
+vi.mock("@/lib/i18n/ui-text", () => ({
+	useDefaultErrorText: () => () => "一般錯誤",
+}));
+vi.mock("next-intl", () => ({
+	useTranslations:
+		() =>
+		(
+			key: string,
+			values?: { days?: number; flatFee?: string; threshold?: string },
+		) => {
+			const messages: Record<string, string> = {
+				title: "運費設定",
+				loading: "載入中",
+				loadFailed: "無法載入",
+				retry: "重新載入",
+				flatFee: "固定運費（每筆訂單）NT$",
+				threshold: "免運門檻（選填）NT$",
+				thresholdHelp: "商品小計達到門檻免運；運費 0 時不能設",
+				handlingDays: "處理天數",
+				handlingDaysHelp: "付款後幾天內出貨",
+				days: `${values?.days ?? 3} 天`,
+				save: "儲存",
+				configured: "已設定運費",
+				versionConflict: "運費設定已被其他裝置更新，請對照最新內容後再儲存。",
+				latestWithThreshold: `目前最新：NT$${values?.flatFee}／滿 NT$${values?.threshold} 免運／${values?.days} 天`,
+				latestWithoutThreshold: `目前最新：NT$${values?.flatFee}／${values?.days} 天`,
+				latestUnconfigured: "目前最新：尚未設定運費",
+			};
+			return messages[key] ?? key;
+		},
+}));
 
-function setGate(
-	application: ReturnType<typeof create<typeof KYCApplicationSchema>> | null,
-	paymentAccount: ReturnType<typeof create<typeof PaymentAccountSchema>> | null,
-) {
-	h.certGate = {
-		loading: false,
-		shippingGate: "certification",
-		platformReviewCompleted: false,
-		application,
-		paymentAccount,
-	};
-	h.onboardings = { rows: [], loaded: true, error: null, refresh: vi.fn() };
+function renderPage() {
+	return render(
+		React.createElement(
+			React.StrictMode,
+			null,
+			React.createElement(ShippingClient),
+		),
+		{
+			wrapper: ({ children }) => {
+				const client = new QueryClient({
+					defaultOptions: { queries: { retry: false } },
+				});
+				return React.createElement(QueryClientProvider, { client }, children);
+			},
+		},
+	);
 }
-
-const inputs = (label: string) =>
-	screen.getAllByLabelText<HTMLInputElement>(new RegExp(`^${label}`));
-const input = (label: string) => inputs(label)[0];
 
 beforeEach(() => {
-	h.submitHome.mockReset();
-	h.submitCvs.mockReset();
-});
-afterEach(cleanup);
-
-describe("ShippingClient prefill", () => {
-	it("prefills the 黑貓 form from the store when there is no row", () => {
-		setData({});
-		render(React.createElement(ShippingClient));
-		expect(input("寄件人姓名").value).toBe("王小明");
-		expect(input("聯絡電話").value).toBe("0912345678");
-		expect(input("縣市").value).toBe("台北市");
-		expect(input("區域").value).toBe("中正區");
-		expect(input("路名門牌").value).toBe("重慶南路一段 122 號");
+	Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+		configurable: true,
+		value: vi.fn(),
 	});
-
-	it("does not overwrite unsent input when the rows are refetched", () => {
-		setData({});
-		const view = render(React.createElement(ShippingClient));
-		fireEvent.change(input("寄件人姓名"), { target: { value: "手動輸入" } });
-		fireEvent.change(input("路名門牌"), { target: { value: "新路 9 號" } });
-		setData({
-			rows: [
-				{
-					shippingType: "3652",
-					payuniSubmitStatus: "4304",
-					senderName: "紀錄人",
-					senderPhone: "0987654321",
-					senderCity: "高雄市",
-					senderDistrict: "左營區",
-					senderAddressDetail: "博愛二路 1 號",
+	mocks.getMyShippingFee.mockReset();
+	mocks.saveMyShippingFee.mockReset();
+	mocks.getMyShippingFee.mockRejectedValue(
+		new ConnectError("missing", Code.NotFound, undefined, [
+			{
+				desc: ErrorInfoSchema,
+				value: {
+					reason: ErrorReason[ErrorReason.SHIPPING_FEE_NOT_CONFIGURED],
+					domain: "hawkr",
 				},
-			],
-		});
-		view.rerender(React.createElement(ShippingClient));
-		expect(input("寄件人姓名").value).toBe("手動輸入");
-		expect(input("路名門牌").value).toBe("新路 9 號");
-		expect(input("縣市").value).toBe("台北市");
-	});
+			},
+		]),
+	);
 });
 
-describe("ShippingClient initial values wait for this mount's data", () => {
-	it("a cached empty row list with a refetch in flight does not freeze the store values; the refetched 4303 row is shown locked", () => {
-		setData({});
-		h.onboardings = { ...h.onboardings, loading: true };
-		const view = render(React.createElement(ShippingClient));
-		expect(screen.queryAllByLabelText(/^寄件人姓名/)).toHaveLength(0);
+afterEach(() => cleanup());
 
-		setData({
-			rows: [
+describe("shipping fee settings", () => {
+	it("uses blank fee fields and three handling days only for SHIPPING_FEE_NOT_CONFIGURED", async () => {
+		renderPage();
+		await screen.findByRole("button", { name: "儲存" });
+		expect(
+			(screen.getByLabelText("固定運費（每筆訂單）NT$") as HTMLInputElement)
+				.value,
+		).toBe("");
+		expect(
+			(screen.getByLabelText("免運門檻（選填）NT$") as HTMLInputElement).value,
+		).toBe("");
+		expect(screen.getByRole("button", { name: /3 天/ })).toBeTruthy();
+	});
+
+	it("shows the normal load error for not_found with another reason", async () => {
+		mocks.getMyShippingFee.mockRejectedValue(
+			new ConnectError("missing", Code.NotFound),
+		);
+		renderPage();
+		expect(await screen.findByText("無法載入")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
+	});
+
+	it("does not allow a free-shipping threshold when the flat fee is zero", async () => {
+		renderPage();
+		await screen.findByRole("button", { name: "儲存" });
+		fireEvent.change(screen.getByLabelText("固定運費（每筆訂單）NT$"), {
+			target: { value: "0" },
+		});
+		fireEvent.change(screen.getByLabelText("免運門檻（選填）NT$"), {
+			target: { value: "500" },
+		});
+		expect(screen.getByRole("button", { name: "儲存" })).toHaveProperty(
+			"disabled",
+			true,
+		);
+	});
+
+	it("sends handling_days and shows the server field violation text", async () => {
+		mocks.saveMyShippingFee.mockRejectedValue(
+			new ConnectError("invalid", Code.InvalidArgument, undefined, [
 				{
-					shippingType: "3652",
-					payuniSubmitStatus: "4303",
-					senderName: "紀錄人",
-					senderPhone: "0987654321",
-					senderCity: "高雄市",
-					senderDistrict: "左營區",
-					senderAddressDetail: "博愛二路 1 號",
+					desc: BadRequestSchema,
+					value: create(BadRequestSchema, {
+						fieldViolations: [
+							{
+								field: "settings.flat_fee",
+								localizedMessage: {
+									locale: "zh-TW",
+									message: "伺服器欄位錯誤",
+								},
+							},
+						],
+					}),
 				},
-			],
+			]),
+		);
+		renderPage();
+		await screen.findByRole("button", { name: "儲存" });
+		fireEvent.change(screen.getByLabelText("固定運費（每筆訂單）NT$"), {
+			target: { value: "60" },
 		});
-		view.rerender(React.createElement(ShippingClient));
-		const name = input("寄件人姓名");
-		expect(name.value).toBe("紀錄人");
-		expect(name.disabled).toBe(true);
-		expect(input("縣市").value).toBe("高雄市");
+		fireEvent.click(screen.getByRole("button", { name: /3 天/ }));
+		fireEvent.click(screen.getByRole("option", { name: "5 天" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		});
+		await waitFor(() => expect(mocks.saveMyShippingFee).toHaveBeenCalledOnce());
+		const payload = mocks.saveMyShippingFee.mock.calls[0]?.[0];
+		expect(payload.settings.flatFee).toBe(BigInt(60));
+		expect(payload.settings.handlingDays).toBe(5);
+		expect(screen.getByText("伺服器欄位錯誤")).toBeTruthy();
+		expect(screen.queryByText("一般錯誤")).toBeNull();
 	});
 
-	it("later refetches do not bring the skeleton back or reset the form", () => {
-		setData({});
-		const view = render(React.createElement(ShippingClient));
-		fireEvent.change(input("寄件人姓名"), { target: { value: "手動輸入" } });
-		h.onboardings = { ...h.onboardings, loading: true };
-		view.rerender(React.createElement(ShippingClient));
-		expect(input("寄件人姓名").value).toBe("手動輸入");
-	});
-});
-
-describe("ShippingClient when the first read fails", () => {
-	it("leaves the loading state, shows the error with a retry, and renders no forms", () => {
-		setData({});
-		const refresh = vi.fn();
-		h.onboardings = {
-			rows: [],
-			loaded: false,
-			loading: false,
-			error: "讀取失敗",
-			refresh,
+	it("keeps typed values and compares latest values after a version conflict", async () => {
+		const latest = {
+			flatFee: BigInt(80),
+			handlingDays: 4,
+			etag: "etag-latest",
 		};
-		render(React.createElement(ShippingClient));
-		expect(screen.queryByText("載入中…")).toBeNull();
-		expect(screen.getByRole("alert").textContent).toBe("讀取失敗");
-		expect(screen.queryAllByLabelText(/^寄件人姓名/)).toHaveLength(0);
-		fireEvent.click(screen.getByRole("button", { name: "重新載入" }));
-		expect(refresh).toHaveBeenCalledTimes(1);
-	});
-
-	it("keeps showing cached rows when only a background refetch failed", () => {
-		setData({});
-		h.onboardings = { ...h.onboardings, error: "背景讀取失敗" };
-		render(React.createElement(ShippingClient));
-		expect(input("寄件人姓名").value).toBe("王小明");
-		expect(screen.getByRole("alert").textContent).toBe("背景讀取失敗");
-	});
-});
-
-describe("ShippingClient 黑貓 submit", () => {
-	async function submitHome() {
-		fireEvent.click(
-			screen.getByRole("button", { name: /^(送出開通申請|重新嘗試開通)$/ }),
-		);
-	}
-
-	it("derives senderPostalCode from the selected district (台西鄉)", async () => {
-		setData({ townCode: "10009160" });
-		h.submitHome.mockResolvedValue({});
-		render(React.createElement(ShippingClient));
-		await submitHome();
-		await waitFor(() => expect(h.submitHome).toHaveBeenCalledTimes(1));
-		expect(h.submitHome.mock.calls[0][0]).toMatchObject({
-			senderCity: "雲林縣",
-			senderDistrict: "台西鄉",
-			senderPostalCode: "638",
-		});
-	});
-
-	it("blocks submit with 請重新選擇行政區 when the district cannot be mapped", async () => {
-		setData({
-			rows: [
-				{
-					shippingType: "3652",
-					payuniSubmitStatus: "4304",
-					senderName: "紀錄人",
-					senderPhone: "0987654321",
-					senderCity: "台北市",
-					senderDistrict: "舊的不存在區",
-					senderAddressDetail: "某路 1 號",
+		mocks.getMyShippingFee
+			.mockResolvedValueOnce({
+				settings: {
+					flatFee: BigInt(50),
+					freeShippingThreshold: BigInt(1000),
+					handlingDays: 2,
+					etag: "etag-old",
 				},
-			],
+			})
+			.mockResolvedValueOnce({ settings: latest });
+		mocks.saveMyShippingFee
+			.mockRejectedValueOnce(
+				new ConnectError("conflict", Code.Aborted, undefined, [
+					{
+						desc: ErrorInfoSchema,
+						value: {
+							reason: ErrorReason[ErrorReason.VERSION_CONFLICT],
+							domain: "hawkr",
+						},
+					},
+				]),
+			)
+			.mockResolvedValueOnce({ settings: latest });
+		renderPage();
+		await screen.findByRole("button", { name: "儲存" });
+		fireEvent.change(screen.getByLabelText("固定運費（每筆訂單）NT$"), {
+			target: { value: "70" },
 		});
-		render(React.createElement(ShippingClient));
-		await submitHome();
-		expect(await screen.findByText("請重新選擇行政區")).toBeTruthy();
-		expect(h.submitHome).not.toHaveBeenCalled();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		});
+
+		expect(
+			await screen.findByText(
+				"運費設定已被其他裝置更新，請對照最新內容後再儲存。",
+			),
+		).toBeTruthy();
+		expect(screen.getByText("目前最新：NT$80／4 天")).toBeTruthy();
+		expect(
+			(screen.getByLabelText("固定運費（每筆訂單）NT$") as HTMLInputElement)
+				.value,
+		).toBe("70");
+		expect(
+			(screen.getByLabelText("免運門檻（選填）NT$") as HTMLInputElement).value,
+		).toBe("1000");
+		expect(screen.getByRole("button", { name: /2 天/ })).toBeTruthy();
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		});
+		await waitFor(() =>
+			expect(mocks.saveMyShippingFee).toHaveBeenCalledTimes(2),
+		);
+		const request = mocks.saveMyShippingFee.mock.calls[1]?.[0];
+		expect(request.settings.flatFee).toBe(BigInt(70));
+		expect(request.settings.freeShippingThreshold).toBe(BigInt(1000));
+		expect(request.settings.handlingDays).toBe(2);
+		expect(request.settings.etag).toBe("etag-latest");
 	});
 
-	it("has no postal-code field", () => {
-		setData({});
-		render(React.createElement(ShippingClient));
-		expect(screen.queryByLabelText("郵遞區號")).toBeNull();
-	});
-
-	it("shows the display-width name error inline for an overlong prefilled name", () => {
-		setData({ contactName: "一二三四五六七八九十一二三四五六" });
-		render(React.createElement(ShippingClient));
-		expect(screen.getByText(/寄件人姓名最多 30 個字/)).toBeTruthy();
-	});
-});
-
-describe("ShippingClient 7-11 prefill", () => {
-	it("prefills the sender from the store, then from the row", () => {
-		setData({});
-		const view = render(React.createElement(ShippingClient));
-		const cvsName = inputs("寄件人姓名")[1];
-		expect(cvsName.value).toBe("王小明");
-		view.unmount();
-
-		setData({
-			rows: [
-				{
-					shippingType: "3651",
-					senderName: "常溫人",
-					senderPhone: "0911111111",
+	it("shows the general load error when the conflict comparison cannot reload", async () => {
+		mocks.getMyShippingFee
+			.mockResolvedValueOnce({
+				settings: {
+					flatFee: BigInt(50),
+					handlingDays: 2,
+					etag: "etag-old",
 				},
-			],
-		});
-		render(React.createElement(ShippingClient));
-		expect(inputs("寄件人姓名")[1].value).toBe("常溫人");
-	});
-
-	it("takes sender and lock from the same row: a locked row without sender shows the store", () => {
-		setData({
-			rows: [
+			})
+			.mockRejectedValueOnce(new ConnectError("offline", Code.Internal));
+		mocks.saveMyShippingFee.mockRejectedValueOnce(
+			new ConnectError("conflict", Code.Aborted, undefined, [
 				{
-					shippingType: "3651",
-					payuniSubmitStatus: "4303",
+					desc: ErrorInfoSchema,
+					value: {
+						reason: ErrorReason[ErrorReason.VERSION_CONFLICT],
+						domain: "hawkr",
+					},
 				},
-			],
+			]),
+		);
+		renderPage();
+		await screen.findByRole("button", { name: "儲存" });
+		fireEvent.change(screen.getByLabelText("固定運費（每筆訂單）NT$"), {
+			target: { value: "70" },
 		});
-		render(React.createElement(ShippingClient));
-		const name = inputs("寄件人姓名")[1];
-		expect(name.value).toBe("王小明");
-		expect(name.disabled).toBe(true);
-	});
-});
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		});
 
-describe("ShippingClient 的認證閘門", () => {
-	it("把申請、收款帳戶與 subject 交給閘門", () => {
-		setGate(
-			create(KYCApplicationSchema, { status: KYCStatus.KYC_STATUS_APPROVED }),
-			create(PaymentAccountSchema, {
-				status: PaymentAccountStatus.ACTION_REQUIRED,
-			}),
-		);
-		render(React.createElement(ShippingClient));
-		const gate = screen.getByTestId("cert-gate");
-		expect(gate.textContent).toContain("設定物流與退貨");
-		expect(screen.getByTestId("gate-kyc").textContent).toBe(
-			String(KYCStatus.KYC_STATUS_APPROVED),
-		);
-		expect(screen.getByTestId("gate-payment").textContent).toBe(
-			String(PaymentAccountStatus.ACTION_REQUIRED),
-		);
-	});
-
-	it("沒有申請也沒有收款帳戶：閘門照樣出現", () => {
-		setGate(null, null);
-		render(React.createElement(ShippingClient));
-		expect(screen.getByTestId("gate-kyc").textContent).toBe("none");
-		expect(screen.getByTestId("gate-payment").textContent).toBe("none");
+		expect(await screen.findByText("無法載入")).toBeTruthy();
+		expect(
+			screen.queryByText("運費設定已被其他裝置更新，請對照最新內容後再儲存。"),
+		).toBeNull();
+		expect(
+			(screen.getByLabelText("固定運費（每筆訂單）NT$") as HTMLInputElement)
+				.value,
+		).toBe("70");
 	});
 });

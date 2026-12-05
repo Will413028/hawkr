@@ -2,6 +2,7 @@ import 'package:hawkr_seller/core/layout/app_media_query_policy.dart';
 import 'package:hawkr_seller/core/layout/app_text_size.dart';
 import 'package:hawkr_seller/features/seller/presentation/profile_other_options_card.dart';
 import 'package:hawkr_seller/features/settings/presentation/text_size_settings_sheet.dart';
+import 'package:hawkr_seller/l10n/gen/app_localizations.dart';
 import 'package:hawkr_seller/shared/widgets/hk_button_label.dart';
 import 'package:hawkr_seller/shared/widgets/glass_tab_bar.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,13 @@ void main() {
             enableScaleText: () => false,
             minTextAdapt: false,
             builder: (_, _) => MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale.fromSubtags(
+                languageCode: 'zh',
+                scriptCode: 'Hant',
+                countryCode: 'TW',
+              ),
               builder: (context, child) => Consumer(
                 builder: (context, ref, _) {
                   final preference = ref.watch(appTextSizeProvider);

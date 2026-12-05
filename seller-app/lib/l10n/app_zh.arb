@@ -1,4 +1,56 @@
 {
+  "shippingFeeSettingsTitle": "運費設定",
+  "@shippingFeeSettingsTitle": { "description": "運費設定頁面與入口的標題。" },
+  "shippingFeeSettingsEntryDescription": "設定每筆訂單運費、免運門檻與出貨處理天數。",
+  "@shippingFeeSettingsEntryDescription": { "description": "營運設定中運費設定入口的說明。" },
+  "shippingFeeSettingsFlatFee": "固定運費（每筆訂單）",
+  "@shippingFeeSettingsFlatFee": { "description": "每筆訂單固定運費欄位標籤。" },
+  "shippingFeeSettingsThreshold": "免運門檻（選填）",
+  "@shippingFeeSettingsThreshold": { "description": "選填免運門檻欄位標籤。" },
+  "shippingFeeSettingsCurrency": "NT$",
+  "@shippingFeeSettingsCurrency": { "description": "運費金額欄位的幣別前綴。" },
+  "shippingFeeSettingsThresholdHelp": "商品小計達到門檻免運；運費 0 時不能設",
+  "@shippingFeeSettingsThresholdHelp": { "description": "免運門檻欄位的使用說明。" },
+  "shippingFeeSettingsHandlingDays": "處理天數",
+  "@shippingFeeSettingsHandlingDays": { "description": "付款後出貨處理天數欄位標籤。" },
+  "shippingFeeSettingsHandlingDaysHelp": "付款後幾天內出貨",
+  "@shippingFeeSettingsHandlingDaysHelp": { "description": "出貨處理天數欄位的使用說明。" },
+  "shippingFeeSettingsDays": "{days} 天",
+  "@shippingFeeSettingsDays": {
+    "description": "運費設定的處理天數選項",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "shippingFeeSettingsSave": "儲存",
+  "@shippingFeeSettingsSave": { "description": "儲存運費設定的按鈕。" },
+  "shippingFeeSettingsLoadFailed": "無法載入運費設定",
+  "@shippingFeeSettingsLoadFailed": { "description": "載入運費設定失敗時顯示的訊息。" },
+  "shippingFeeSettingsRetry": "重新載入",
+  "@shippingFeeSettingsRetry": { "description": "載入運費設定失敗時的重試按鈕。" },
+  "shippingFeeSettingsVersionConflict": "運費設定已被其他裝置更新，請對照最新內容後再儲存。",
+  "@shippingFeeSettingsVersionConflict": { "description": "版本衝突時提示賣家比對伺服器最新運費設定。" },
+  "shippingFeeSettingsLatestWithThreshold": "目前最新：NT${flatFee}／滿 NT${threshold} 免運／{days} 天",
+  "@shippingFeeSettingsLatestWithThreshold": {
+    "description": "運費設定版本衝突時顯示的伺服器最新運費、免運門檻與處理天數。",
+    "placeholders": {
+      "flatFee": { "type": "String" },
+      "threshold": { "type": "String" },
+      "days": { "type": "int" }
+    }
+  },
+  "shippingFeeSettingsLatestWithoutThreshold": "目前最新：NT${flatFee}／{days} 天",
+  "@shippingFeeSettingsLatestWithoutThreshold": {
+    "description": "沒有免運門檻時，運費設定版本衝突顯示的伺服器最新運費與處理天數。",
+    "placeholders": {
+      "flatFee": { "type": "String" },
+      "days": { "type": "int" }
+    }
+  },
+  "shippingFeeSettingsLatestUnconfigured": "目前最新：尚未設定運費",
+  "@shippingFeeSettingsLatestUnconfigured": { "description": "運費設定版本衝突時，伺服器最新回應為未設定。" },
   "@@locale": "zh",
   "languageName": "繁體中文",
   "@languageName": {

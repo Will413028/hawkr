@@ -1,4 +1,5 @@
 import 'package:hawkr_seller/core/router/app_router.dart';
+import 'package:hawkr_seller/l10n/gen/app_localizations.dart';
 import 'package:hawkr_seller/features/seller/presentation/profile_other_options_card.dart';
 import 'package:hawkr_seller/features/seller/presentation/widgets/option_row.dart';
 import 'package:hawkr_seller/shared/widgets/hk_icon.dart';
@@ -41,7 +42,18 @@ Future<void> _pump(
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    ProviderScope(
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+          countryCode: 'TW',
+        ),
+      ),
+    ),
   );
   await tester.pumpAndSettle();
 }

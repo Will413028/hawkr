@@ -71,7 +71,7 @@ import '../../features/seller/data/measures.dart' show MeasureRequestAction;
 import '../../features/seller/presentation/store_unavailable_screen.dart';
 import '../../features/seller/presentation/suspension_notice_screen.dart';
 import '../../features/settings/presentation/help_center_screen.dart';
-import '../../features/settings/presentation/shipping_settings/shipping_settings_screen.dart';
+import '../../features/settings/presentation/shipping_fee_settings_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/seller/presentation/account_restricted_screen.dart';
 import '../session/account_restriction.dart';
@@ -531,7 +531,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SettingsRoutes.shipping,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ShippingSettingsScreen(),
+        builder: (context, state) => const ShippingFeeSettingsScreen(),
       ),
       GoRoute(
         path: CustomerRoutes.customers,

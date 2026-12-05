@@ -8,12 +8,9 @@ part of 'onboarding_tasks.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 進度卡需要的物流與商品數；各自讀取，失敗的部分保守處理。
 
 @ProviderFor(onboardingInputs)
 final onboardingInputsProvider = OnboardingInputsProvider._();
-
-/// 進度卡需要的物流與商品數；各自讀取，失敗的部分保守處理。
 
 final class OnboardingInputsProvider
     extends
@@ -23,7 +20,6 @@ final class OnboardingInputsProvider
           FutureOr<OnboardingInputs>
         >
     with $FutureModifier<OnboardingInputs>, $FutureProvider<OnboardingInputs> {
-  /// 進度卡需要的物流與商品數；各自讀取，失敗的部分保守處理。
   OnboardingInputsProvider._()
     : super(
         from: null,
@@ -50,4 +46,4 @@ final class OnboardingInputsProvider
   }
 }
 
-String _$onboardingInputsHash() => r'8f0536990b8cf38a25677f74be70c816efbf52c3';
+String _$onboardingInputsHash() => r'2b2926979acd9a6fbe13dd5a6e9643de192f1d77';

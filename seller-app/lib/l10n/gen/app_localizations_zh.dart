@@ -9,6 +9,64 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get shippingFeeSettingsTitle => '運費設定';
+
+  @override
+  String get shippingFeeSettingsEntryDescription => '設定每筆訂單運費、免運門檻與出貨處理天數。';
+
+  @override
+  String get shippingFeeSettingsFlatFee => '固定運費（每筆訂單）';
+
+  @override
+  String get shippingFeeSettingsThreshold => '免運門檻（選填）';
+
+  @override
+  String get shippingFeeSettingsCurrency => 'NT\$';
+
+  @override
+  String get shippingFeeSettingsThresholdHelp => '商品小計達到門檻免運；運費 0 時不能設';
+
+  @override
+  String get shippingFeeSettingsHandlingDays => '處理天數';
+
+  @override
+  String get shippingFeeSettingsHandlingDaysHelp => '付款後幾天內出貨';
+
+  @override
+  String shippingFeeSettingsDays(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String get shippingFeeSettingsSave => '儲存';
+
+  @override
+  String get shippingFeeSettingsLoadFailed => '無法載入運費設定';
+
+  @override
+  String get shippingFeeSettingsRetry => '重新載入';
+
+  @override
+  String get shippingFeeSettingsVersionConflict => '運費設定已被其他裝置更新，請對照最新內容後再儲存。';
+
+  @override
+  String shippingFeeSettingsLatestWithThreshold(
+    String flatFee,
+    String threshold,
+    int days,
+  ) {
+    return '目前最新：NT\$$flatFee／滿 NT\$$threshold 免運／$days 天';
+  }
+
+  @override
+  String shippingFeeSettingsLatestWithoutThreshold(String flatFee, int days) {
+    return '目前最新：NT\$$flatFee／$days 天';
+  }
+
+  @override
+  String get shippingFeeSettingsLatestUnconfigured => '目前最新：尚未設定運費';
+
+  @override
   String get languageName => '繁體中文';
 
   @override

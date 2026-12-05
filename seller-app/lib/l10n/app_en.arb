@@ -1,4 +1,56 @@
 {
+  "shippingFeeSettingsTitle": "Shipping fee settings",
+  "@shippingFeeSettingsTitle": { "description": "Title for the shipping fee settings screen and entry." },
+  "shippingFeeSettingsEntryDescription": "Set the per-order fee, free shipping threshold, and handling time.",
+  "@shippingFeeSettingsEntryDescription": { "description": "Description for the shipping fee settings entry." },
+  "shippingFeeSettingsFlatFee": "Flat fee per order",
+  "@shippingFeeSettingsFlatFee": { "description": "Label for the flat fee per order field." },
+  "shippingFeeSettingsThreshold": "Free shipping threshold (optional)",
+  "@shippingFeeSettingsThreshold": { "description": "Label for the optional free shipping threshold field." },
+  "shippingFeeSettingsCurrency": "NT$",
+  "@shippingFeeSettingsCurrency": { "description": "Currency prefix for shipping amount fields." },
+  "shippingFeeSettingsThresholdHelp": "Shipping is free when the item subtotal reaches the threshold. Not available when the fee is 0.",
+  "@shippingFeeSettingsThresholdHelp": { "description": "Helper text for the free shipping threshold field." },
+  "shippingFeeSettingsHandlingDays": "Handling time",
+  "@shippingFeeSettingsHandlingDays": { "description": "Label for the handling days field." },
+  "shippingFeeSettingsHandlingDaysHelp": "Ship within this many days after payment",
+  "@shippingFeeSettingsHandlingDaysHelp": { "description": "Helper text for the handling days field." },
+  "shippingFeeSettingsDays": "{days} days",
+  "@shippingFeeSettingsDays": {
+    "description": "Handling day option in shipping fee settings",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "shippingFeeSettingsSave": "Save",
+  "@shippingFeeSettingsSave": { "description": "Button to save shipping fee settings." },
+  "shippingFeeSettingsLoadFailed": "Could not load shipping fee settings",
+  "@shippingFeeSettingsLoadFailed": { "description": "Message displayed when shipping fee settings fail to load." },
+  "shippingFeeSettingsRetry": "Reload",
+  "@shippingFeeSettingsRetry": { "description": "Button to retry loading shipping fee settings." },
+  "shippingFeeSettingsVersionConflict": "Shipping fee settings were updated on another device. Compare the latest settings before saving again.",
+  "@shippingFeeSettingsVersionConflict": { "description": "Prompt to compare the latest server shipping fee settings after a version conflict." },
+  "shippingFeeSettingsLatestWithThreshold": "Latest: NT${flatFee} / free shipping at NT${threshold} / {days} days",
+  "@shippingFeeSettingsLatestWithThreshold": {
+    "description": "Latest server fee, free shipping threshold, and handling days after a shipping fee version conflict.",
+    "placeholders": {
+      "flatFee": { "type": "String" },
+      "threshold": { "type": "String" },
+      "days": { "type": "int" }
+    }
+  },
+  "shippingFeeSettingsLatestWithoutThreshold": "Latest: NT${flatFee} / {days} days",
+  "@shippingFeeSettingsLatestWithoutThreshold": {
+    "description": "Latest server fee and handling days after a shipping fee version conflict when no free shipping threshold is set.",
+    "placeholders": {
+      "flatFee": { "type": "String" },
+      "days": { "type": "int" }
+    }
+  },
+  "shippingFeeSettingsLatestUnconfigured": "Latest: no shipping fee is configured",
+  "@shippingFeeSettingsLatestUnconfigured": { "description": "Latest server state after a shipping fee version conflict when the fee is unconfigured." },
   "@@locale": "en",
   "languageName": "English",
   "timeAgoJustNow": "Just now",

@@ -28,6 +28,7 @@ const _logo = SellerRequirement.SELLER_REQUIREMENT_LOGO;
 const _profile = OnboardingTaskId.ONBOARDING_TASK_ID_PROFILE;
 const _review = OnboardingTaskId.ONBOARDING_TASK_ID_PLATFORM_REVIEW;
 const _payment = OnboardingTaskId.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT;
+const _shippingFee = OnboardingTaskId.ONBOARDING_TASK_ID_SHIPPING_FEE;
 const _completed = OnboardingTaskState.ONBOARDING_TASK_STATE_COMPLETED;
 const _actionRequired =
     OnboardingTaskState.ONBOARDING_TASK_STATE_ACTION_REQUIRED;
@@ -45,7 +46,6 @@ class _LoggedIn extends Session {
 Future<GoRouter> _pump(
   WidgetTester tester, {
   required List<SellerRequirement> missing,
-  List<SellerRequirement> shippingMissing = const [],
   Object? summary,
   Object? refresh,
   Completer<void>? summaryGate,
@@ -56,7 +56,6 @@ Future<GoRouter> _pump(
   final server = FakeMyStoreServer(
     response: myStoreResponse(
       publicListing: publicListingMissing(missing),
-      shippingSetup: shippingSetupMissing(shippingMissing),
       description: description,
     ),
   );
@@ -116,7 +115,7 @@ Future<GoRouter> _pump(
       ),
       GoRoute(path: '/settings/help', builder: (_, _) => page('說明頁')),
       GoRoute(path: '/main/settings', builder: (_, _) => page('商店設定頁')),
-      GoRoute(path: '/settings/shipping', builder: (_, _) => page('物流設定頁')),
+      GoRoute(path: '/settings/shipping', builder: (_, _) => page('運費設定頁')),
     ],
   );
   addTearDown(router.dispose);
@@ -135,7 +134,6 @@ void main() {
     await _pump(
       tester,
       missing: [_logo, _kyc],
-      shippingMissing: [_kyc],
       summary: onboardingSummary([
         serverTask(
           _profile,
@@ -166,7 +164,6 @@ void main() {
     expect(find.text('向金流商設定身分與銀行資料。'), findsOneWidget);
     expect(find.text('審核中'), findsWidgets);
     expect(find.text('平台審核通過後開放設定'), findsOneWidget);
-    expect(find.text('需先通過認證'), findsOneWidget);
     expect(find.text('收合'), findsOneWidget);
     expect(
       find.text('前往商家認證'),
@@ -240,39 +237,25 @@ void main() {
     expect(find.text('1/2'), findsOneWidget);
   });
 
-  testWidgets('SHIPPING_SETUP 沒有啟用時物流設定鎖定，按鈕點不了', (tester) async {
-    await _pump(
-      tester,
-      missing: [_kyc],
-      shippingMissing: [_kyc],
-      summary: reviewPendingSummary(),
-    );
-
-    final button = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, '設定物流'),
-    );
-    expect(button.onPressed, isNull);
-  });
-
-  testWidgets('PUBLIC_LISTING 還缺 KYC 但 SHIPPING_SETUP 啟用：物流設定可以進入', (
+  testWidgets('EDIT_SHIPPING_FEE opens the fee settings screen', (
     tester,
   ) async {
-    await _pump(tester, missing: [_kyc], summary: reviewPendingSummary());
-    final button = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, '設定物流'),
+    await _pump(
+      tester,
+      missing: const [],
+      summary: onboardingSummary([
+        serverTask(
+          _shippingFee,
+          _actionRequired,
+          action: OnboardingAction.ONBOARDING_ACTION_EDIT_SHIPPING_FEE,
+          title: '運費設定',
+          status: '尚未設定運費',
+        ),
+      ]),
     );
-    expect(button.onPressed, isNotNull);
-  });
-
-  testWidgets('SHIPPING_SETUP 啟用時物流設定可以進入', (tester) async {
-    await _pump(tester, missing: const [], summary: completedSummary());
-    await tester.tap(find.text('展開任務'));
+    await tester.tap(find.text('設定運費'));
     await tester.pumpAndSettle();
-
-    expect(find.text('待設定'), findsOneWidget);
-    await tester.tap(find.text('設定物流'));
-    await tester.pumpAndSettle();
-    expect(find.text('物流設定頁'), findsOneWidget);
+    expect(find.text('運費設定頁'), findsOneWidget);
   });
 
   testWidgets('還沒通過認證也能新增商品，不經過認證流程', (tester) async {
@@ -360,10 +343,7 @@ void main() {
 
   testWidgets('點任務去錢包：離開時不重讀，回到儀表板（成為可見）時重讀一次', (tester) async {
     final server = FakeMyStoreServer(
-      response: myStoreResponse(
-        publicListing: publicListingMissing([_kyc]),
-        shippingSetup: shippingSetupMissing(),
-      ),
+      response: myStoreResponse(publicListing: publicListingMissing([_kyc])),
     );
     var inputsBuilds = 0;
     var now = DateTime(2026, 10, 9, 12);

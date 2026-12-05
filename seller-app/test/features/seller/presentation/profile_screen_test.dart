@@ -17,6 +17,7 @@ import 'package:hawkr_seller/features/seller/data/store_closing.dart';
 import 'package:hawkr_seller/features/seller/data/store_editor.dart';
 import 'package:hawkr_seller/features/seller/presentation/profile_form_widgets.dart';
 import 'package:hawkr_seller/features/seller/presentation/profile_screen.dart';
+import 'package:hawkr_seller/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -184,8 +185,28 @@ void main() {
         child: ScreenUtilInit(
           designSize: const Size(393, 852),
           builder: (_, _) => router == null
-              ? const MaterialApp(home: ProfileScreen())
-              : MaterialApp.router(routerConfig: router),
+              ? MaterialApp(
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  locale: const Locale.fromSubtags(
+                    languageCode: 'zh',
+                    scriptCode: 'Hant',
+                    countryCode: 'TW',
+                  ),
+                  home: const ProfileScreen(),
+                )
+              : MaterialApp.router(
+                  routerConfig: router,
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  locale: const Locale.fromSubtags(
+                    languageCode: 'zh',
+                    scriptCode: 'Hant',
+                    countryCode: 'TW',
+                  ),
+                ),
         ),
       ),
     );
@@ -214,10 +235,10 @@ void main() {
     expect(find.text('未送出'), findsOneWidget);
     expect(find.text('店舖資料完整度'), findsNothing);
     expect(find.text('實名與收款認證'), findsNothing);
-    expect(find.text('通過商家認證後才可設定配送'), findsOneWidget);
+    expect(find.text('通過商家認證後才可設定配送'), findsNothing);
   });
 
-  testWidgets('物流設定入口：去了回來由進度卡的可見性重讀一次，離開時不重讀', (tester) async {
+  testWidgets('運費設定入口：去了回來由進度卡的可見性重讀一次，離開時不重讀', (tester) async {
     var inputsBuilds = 0;
     var now = DateTime(2026, 10, 9, 12);
     final router = GoRouter(
@@ -225,7 +246,7 @@ void main() {
         GoRoute(path: '/', builder: (_, _) => const ProfileScreen()),
         GoRoute(
           path: '/settings/shipping',
-          builder: (_, _) => const Scaffold(body: Text('物流設定頁')),
+          builder: (_, _) => const Scaffold(body: Text('運費設定頁')),
         ),
       ],
     );
@@ -239,9 +260,9 @@ void main() {
       clock: () => now,
     );
 
-    await tester.tap(find.text('管理宅配、超商與寄退件地址'));
+    await tester.tap(find.text('運費設定'));
     await tester.pumpAndSettle();
-    expect(find.text('物流設定頁'), findsOneWidget);
+    expect(find.text('運費設定頁'), findsOneWidget);
     final inputsAtDeparture = inputsBuilds;
     final storeAtDeparture = server.calls;
 
@@ -252,16 +273,14 @@ void main() {
     expect(server.calls, storeAtDeparture + 1, reason: '回來重讀店家一次');
   });
 
-  testWidgets('SHIPPING_SETUP 啟用才開放營運設定的物流入口', (tester) async {
+  testWidgets('營運設定提供運費設定入口', (tester) async {
     await pump(
       tester,
       certified: true,
       response: myStoreResponse(publicListing: publicListingMissing()),
     );
 
-    expect(find.text('管理宅配、超商與寄退件地址'), findsOneWidget);
-    expect(find.text('通過商家認證後才可設定配送'), findsNothing);
-    expect(find.text('任務完成'), findsOneWidget);
+    expect(find.text('運費設定'), findsOneWidget);
   });
 
   testWidgets('店名、商店介紹與得獎紀錄都可編輯，沒有鎖定說明', (tester) async {

@@ -98,6 +98,106 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// 運費設定頁面與入口的標題。
+  ///
+  /// In zh, this message translates to:
+  /// **'運費設定'**
+  String get shippingFeeSettingsTitle;
+
+  /// 營運設定中運費設定入口的說明。
+  ///
+  /// In zh, this message translates to:
+  /// **'設定每筆訂單運費、免運門檻與出貨處理天數。'**
+  String get shippingFeeSettingsEntryDescription;
+
+  /// 每筆訂單固定運費欄位標籤。
+  ///
+  /// In zh, this message translates to:
+  /// **'固定運費（每筆訂單）'**
+  String get shippingFeeSettingsFlatFee;
+
+  /// 選填免運門檻欄位標籤。
+  ///
+  /// In zh, this message translates to:
+  /// **'免運門檻（選填）'**
+  String get shippingFeeSettingsThreshold;
+
+  /// 運費金額欄位的幣別前綴。
+  ///
+  /// In zh, this message translates to:
+  /// **'NT\$'**
+  String get shippingFeeSettingsCurrency;
+
+  /// 免運門檻欄位的使用說明。
+  ///
+  /// In zh, this message translates to:
+  /// **'商品小計達到門檻免運；運費 0 時不能設'**
+  String get shippingFeeSettingsThresholdHelp;
+
+  /// 付款後出貨處理天數欄位標籤。
+  ///
+  /// In zh, this message translates to:
+  /// **'處理天數'**
+  String get shippingFeeSettingsHandlingDays;
+
+  /// 出貨處理天數欄位的使用說明。
+  ///
+  /// In zh, this message translates to:
+  /// **'付款後幾天內出貨'**
+  String get shippingFeeSettingsHandlingDaysHelp;
+
+  /// 運費設定的處理天數選項
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天'**
+  String shippingFeeSettingsDays(int days);
+
+  /// 儲存運費設定的按鈕。
+  ///
+  /// In zh, this message translates to:
+  /// **'儲存'**
+  String get shippingFeeSettingsSave;
+
+  /// 載入運費設定失敗時顯示的訊息。
+  ///
+  /// In zh, this message translates to:
+  /// **'無法載入運費設定'**
+  String get shippingFeeSettingsLoadFailed;
+
+  /// 載入運費設定失敗時的重試按鈕。
+  ///
+  /// In zh, this message translates to:
+  /// **'重新載入'**
+  String get shippingFeeSettingsRetry;
+
+  /// 版本衝突時提示賣家比對伺服器最新運費設定。
+  ///
+  /// In zh, this message translates to:
+  /// **'運費設定已被其他裝置更新，請對照最新內容後再儲存。'**
+  String get shippingFeeSettingsVersionConflict;
+
+  /// 運費設定版本衝突時顯示的伺服器最新運費、免運門檻與處理天數。
+  ///
+  /// In zh, this message translates to:
+  /// **'目前最新：NT\${flatFee}／滿 NT\${threshold} 免運／{days} 天'**
+  String shippingFeeSettingsLatestWithThreshold(
+    String flatFee,
+    String threshold,
+    int days,
+  );
+
+  /// 沒有免運門檻時，運費設定版本衝突顯示的伺服器最新運費與處理天數。
+  ///
+  /// In zh, this message translates to:
+  /// **'目前最新：NT\${flatFee}／{days} 天'**
+  String shippingFeeSettingsLatestWithoutThreshold(String flatFee, int days);
+
+  /// 運費設定版本衝突時，伺服器最新回應為未設定。
+  ///
+  /// In zh, this message translates to:
+  /// **'目前最新：尚未設定運費'**
+  String get shippingFeeSettingsLatestUnconfigured;
+
   /// This language's own name, shown in a language picker. Never translated: each locale spells its own name.
   ///
   /// In zh, this message translates to:

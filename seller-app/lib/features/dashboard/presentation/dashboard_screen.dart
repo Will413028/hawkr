@@ -36,7 +36,6 @@ import '../../../shared/widgets/seller_gradient_canvas.dart';
 import '../../order/data/order_status_notifier.dart';
 import '../../order/data/order_tab_mapper.dart';
 import '../../seller/data/seller_status_refresh.dart';
-import '../../seller/presentation/seller_certification_gate.dart';
 import '../../settings/presentation/text_size_settings_sheet.dart';
 import '../../shipment_anomaly/data/shipment_anomaly_providers.dart';
 import '../data/dashboard_chat_unread_provider.dart';
@@ -221,7 +220,7 @@ class DashboardScreen extends HookConsumerWidget {
                           status: status,
                           onAddProduct: openProductCreation,
                           onOpenShipping: () =>
-                              openShippingSettings(context, ref),
+                              context.push(SettingsRoutes.shipping),
                           onOpenOrderTab: (index) {
                             ref
                                 .read(ordersInitialTabProvider.notifier)
