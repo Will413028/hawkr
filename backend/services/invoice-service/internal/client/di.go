@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/client/order"
 	"github.com/Will413028/hawkr/invoice-service/internal/client/payment"
 	"github.com/Will413028/hawkr/invoice-service/internal/client/seller"
-	"github.com/Will413028/hawkr/invoice-service/internal/client/shipping"
 	"github.com/Will413028/hawkr/invoice-service/internal/config"
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 	invoicegrpc "github.com/Will413028/hawkr/invoice-service/internal/grpc"
@@ -56,7 +55,6 @@ var Module = fx.Module("client",
 	fx.Provide(fx.Annotate(newOrderClient, fx.As(new(invoicemq.OrderFactsClient)))),
 	fx.Provide(fx.Annotate(newOrderClient, fx.As(new(usecase.OrderSnapshotReviser)))),
 	fx.Provide(fx.Annotate(newPaymentClient, fx.As(new(invoicemq.PaymentFactsClient)))),
-	fx.Provide(fx.Annotate(newShippingClient, fx.As(new(invoicegrpc.ShipmentStatusResolver)))),
 	fx.Provide(fx.Annotate(newBuyerClient, fx.As(new(invoicegrpc.BuyerNameResolver)))),
 )
 
@@ -66,10 +64,6 @@ func newOrderClient(lc fx.Lifecycle, cfg *config.Config, prefs domain.BuyerPrefe
 
 func newPaymentClient(lc fx.Lifecycle, cfg *config.Config) (*payment.Client, error) {
 	return payment.NewClient(lc, cfg.Peers.PaymentAddr)
-}
-
-func newShippingClient(lc fx.Lifecycle, cfg *config.Config) (*shipping.Client, error) {
-	return shipping.NewClient(lc, cfg.Peers.ShippingAddr)
 }
 
 func newBuyerClient(lc fx.Lifecycle, cfg *config.Config) (*buyer.Client, error) {

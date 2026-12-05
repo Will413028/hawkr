@@ -152,7 +152,7 @@ func newProviderServer(exists bool, status string) (*InvoiceServer, *pxAccounts)
 	uc := usecase.NewProviderAccount(xTx{}, pxIssuers{}, pxProfiles{}, accounts,
 		pxOps{}, nil, pxAudit{}, pxCutovers{}, pxProvider{}, func() int64 { return 4242 }, zap.NewNop()).
 		WithClock(func() time.Time { return pxNow })
-	return NewInvoiceServer(nil, nil, nil, nil, nil, nil, nil, nil, uc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil), accounts
+	return NewInvoiceServer(nil, nil, nil, nil, nil, nil, nil, nil, uc, nil, nil, nil, nil, nil, nil, nil, nil, nil), accounts
 }
 
 // TestProviderWritesForeignAndMissingAreByteIdentical 是本檔最重要的一支。

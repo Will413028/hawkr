@@ -35,12 +35,10 @@ type PrefCategory string
 
 const (
 	// 交易必要。
-	CategoryOrder           PrefCategory = "ORDER"
-	CategoryShipment        PrefCategory = "SHIPMENT"
-	CategoryShipmentAnomaly PrefCategory = "SHIPMENT_ANOMALY"
-	CategoryAftersales      PrefCategory = "AFTERSALES"
-	CategoryPayout          PrefCategory = "PAYOUT"
-	CategoryAccount         PrefCategory = "ACCOUNT"
+	CategoryOrder      PrefCategory = "ORDER"
+	CategoryAftersales PrefCategory = "AFTERSALES"
+	CategoryPayout     PrefCategory = "PAYOUT"
+	CategoryAccount    PrefCategory = "ACCOUNT"
 	// 互動。
 	CategoryChat              PrefCategory = "CHAT"
 	CategoryReview            PrefCategory = "REVIEW"
@@ -87,8 +85,6 @@ var (
 
 var categoryDefs = []categoryDef{
 	{CategoryOrder, ClassTransactional, bothAudiences, transactionalLocked, nil},
-	{CategoryShipment, ClassTransactional, bothAudiences, transactionalLocked, nil},
-	{CategoryShipmentAnomaly, ClassTransactional, storeOnly, []Channel{ChannelInbox, ChannelPush, ChannelEmail}, nil},
 	{CategoryAftersales, ClassTransactional, bothAudiences, transactionalLocked, nil},
 	{CategoryPayout, ClassTransactional, storeOnly, transactionalLocked, nil},
 	{CategoryAccount, ClassTransactional, bothAudiences, transactionalLocked, nil},
