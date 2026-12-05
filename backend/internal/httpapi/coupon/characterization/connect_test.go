@@ -427,7 +427,6 @@ func (d *connectDriver) AdminDisable(ctx context.Context, c ch.Caller, id string
 	return adminKind(err)
 }
 
-// AdminIssue 是 GrantVouchers；immediate（舊的代領）不再保留（D6），Distributed 恆為 0。
 func (d *connectDriver) AdminIssue(ctx context.Context, c ch.Caller, id string, accounts []string) (IssueResult, error) {
 	res, err := d.admins[c].GrantVouchers(ctx, connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: id, BuyerIds: d.buyerIDs(accounts)}))
 	if err != nil {

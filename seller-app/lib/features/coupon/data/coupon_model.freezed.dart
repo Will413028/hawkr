@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Coupon {
 
- String get templateId; String get title; String get type; String get status; String? get discountAmount; String? get discountPercent; String? get thresholdAmount; String? get maxDiscountAmount; String? get startAt; String? get endAt; String? get issuedCount; String? get totalIssueLimit; String? get createdAt;
+ String get templateId; String get title; pb.DiscountType get type; String get status; String? get discountAmount; String? get discountPercent; String? get thresholdAmount; String? get maxDiscountAmount; String? get startAt; String? get endAt; String? get issuedCount; String? get totalIssueLimit; String? get createdAt;
 /// Create a copy of Coupon
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -45,7 +45,7 @@ abstract mixin class $CouponCopyWith<$Res>  {
   factory $CouponCopyWith(Coupon value, $Res Function(Coupon) _then) = _$CouponCopyWithImpl;
 @useResult
 $Res call({
- String templateId, String title, String type, String status, String? discountAmount, String? discountPercent, String? thresholdAmount, String? maxDiscountAmount, String? startAt, String? endAt, String? issuedCount, String? totalIssueLimit, String? createdAt
+ String templateId, String title, pb.DiscountType type, String status, String? discountAmount, String? discountPercent, String? thresholdAmount, String? maxDiscountAmount, String? startAt, String? endAt, String? issuedCount, String? totalIssueLimit, String? createdAt
 });
 
 
@@ -67,7 +67,7 @@ class _$CouponCopyWithImpl<$Res>
 templateId: null == templateId ? _self.templateId : templateId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
-as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as pb.DiscountType,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,discountAmount: freezed == discountAmount ? _self.discountAmount : discountAmount // ignore: cast_nullable_to_non_nullable
 as String?,discountPercent: freezed == discountPercent ? _self.discountPercent : discountPercent // ignore: cast_nullable_to_non_nullable
 as String?,thresholdAmount: freezed == thresholdAmount ? _self.thresholdAmount : thresholdAmount // ignore: cast_nullable_to_non_nullable
@@ -162,7 +162,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String templateId,  String title,  String type,  String status,  String? discountAmount,  String? discountPercent,  String? thresholdAmount,  String? maxDiscountAmount,  String? startAt,  String? endAt,  String? issuedCount,  String? totalIssueLimit,  String? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String templateId,  String title,  pb.DiscountType type,  String status,  String? discountAmount,  String? discountPercent,  String? thresholdAmount,  String? maxDiscountAmount,  String? startAt,  String? endAt,  String? issuedCount,  String? totalIssueLimit,  String? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Coupon() when $default != null:
 return $default(_that.templateId,_that.title,_that.type,_that.status,_that.discountAmount,_that.discountPercent,_that.thresholdAmount,_that.maxDiscountAmount,_that.startAt,_that.endAt,_that.issuedCount,_that.totalIssueLimit,_that.createdAt);case _:
@@ -183,7 +183,7 @@ return $default(_that.templateId,_that.title,_that.type,_that.status,_that.disco
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String templateId,  String title,  String type,  String status,  String? discountAmount,  String? discountPercent,  String? thresholdAmount,  String? maxDiscountAmount,  String? startAt,  String? endAt,  String? issuedCount,  String? totalIssueLimit,  String? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String templateId,  String title,  pb.DiscountType type,  String status,  String? discountAmount,  String? discountPercent,  String? thresholdAmount,  String? maxDiscountAmount,  String? startAt,  String? endAt,  String? issuedCount,  String? totalIssueLimit,  String? createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _Coupon():
 return $default(_that.templateId,_that.title,_that.type,_that.status,_that.discountAmount,_that.discountPercent,_that.thresholdAmount,_that.maxDiscountAmount,_that.startAt,_that.endAt,_that.issuedCount,_that.totalIssueLimit,_that.createdAt);case _:
@@ -203,7 +203,7 @@ return $default(_that.templateId,_that.title,_that.type,_that.status,_that.disco
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String templateId,  String title,  String type,  String status,  String? discountAmount,  String? discountPercent,  String? thresholdAmount,  String? maxDiscountAmount,  String? startAt,  String? endAt,  String? issuedCount,  String? totalIssueLimit,  String? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String templateId,  String title,  pb.DiscountType type,  String status,  String? discountAmount,  String? discountPercent,  String? thresholdAmount,  String? maxDiscountAmount,  String? startAt,  String? endAt,  String? issuedCount,  String? totalIssueLimit,  String? createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Coupon() when $default != null:
 return $default(_that.templateId,_that.title,_that.type,_that.status,_that.discountAmount,_that.discountPercent,_that.thresholdAmount,_that.maxDiscountAmount,_that.startAt,_that.endAt,_that.issuedCount,_that.totalIssueLimit,_that.createdAt);case _:
@@ -218,12 +218,12 @@ return $default(_that.templateId,_that.title,_that.type,_that.status,_that.disco
 
 
 class _Coupon implements Coupon {
-  const _Coupon({required this.templateId, this.title = '', this.type = 'CASH', this.status = '', this.discountAmount, this.discountPercent, this.thresholdAmount, this.maxDiscountAmount, this.startAt, this.endAt, this.issuedCount, this.totalIssueLimit, this.createdAt});
+  const _Coupon({required this.templateId, this.title = '', this.type = pb.DiscountType.DISCOUNT_TYPE_CASH, this.status = '', this.discountAmount, this.discountPercent, this.thresholdAmount, this.maxDiscountAmount, this.startAt, this.endAt, this.issuedCount, this.totalIssueLimit, this.createdAt});
   
 
 @override final  String templateId;
 @override@JsonKey() final  String title;
-@override@JsonKey() final  String type;
+@override@JsonKey() final  pb.DiscountType type;
 @override@JsonKey() final  String status;
 @override final  String? discountAmount;
 @override final  String? discountPercent;
@@ -265,7 +265,7 @@ abstract mixin class _$CouponCopyWith<$Res> implements $CouponCopyWith<$Res> {
   factory _$CouponCopyWith(_Coupon value, $Res Function(_Coupon) _then) = __$CouponCopyWithImpl;
 @override @useResult
 $Res call({
- String templateId, String title, String type, String status, String? discountAmount, String? discountPercent, String? thresholdAmount, String? maxDiscountAmount, String? startAt, String? endAt, String? issuedCount, String? totalIssueLimit, String? createdAt
+ String templateId, String title, pb.DiscountType type, String status, String? discountAmount, String? discountPercent, String? thresholdAmount, String? maxDiscountAmount, String? startAt, String? endAt, String? issuedCount, String? totalIssueLimit, String? createdAt
 });
 
 
@@ -287,7 +287,7 @@ class __$CouponCopyWithImpl<$Res>
 templateId: null == templateId ? _self.templateId : templateId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
-as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as pb.DiscountType,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,discountAmount: freezed == discountAmount ? _self.discountAmount : discountAmount // ignore: cast_nullable_to_non_nullable
 as String?,discountPercent: freezed == discountPercent ? _self.discountPercent : discountPercent // ignore: cast_nullable_to_non_nullable
 as String?,thresholdAmount: freezed == thresholdAmount ? _self.thresholdAmount : thresholdAmount // ignore: cast_nullable_to_non_nullable

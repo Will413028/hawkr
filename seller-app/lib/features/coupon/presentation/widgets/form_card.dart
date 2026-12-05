@@ -2,6 +2,7 @@ import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/core/theme/hk_tokens.dart';
+import 'package:hawkr_seller/core/l10n/ui_locale.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/widgets/hk_icon.dart';
 import 'package:flutter/material.dart';
@@ -63,8 +64,10 @@ class CouponFormCard extends StatelessWidget {
               final compact = constraints.maxWidth < 340;
               final cash = _DiscountRuleButton(
                 label:
-                    pb.DiscountType.DISCOUNT_TYPE_CASH.uiText(UiLocale.zhTW) ??
-                    commonUnknown(UiLocale.zhTW),
+                    pb.DiscountType.DISCOUNT_TYPE_CASH.uiText(
+                      context.uiLocale,
+                    ) ??
+                    commonUnknown(context.uiLocale),
                 description: '直接折抵指定金額',
                 icon: HkIconName.wallet,
                 isSelected: !isPercent,
@@ -74,9 +77,9 @@ class CouponFormCard extends StatelessWidget {
               final percent = _DiscountRuleButton(
                 label:
                     pb.DiscountType.DISCOUNT_TYPE_PERCENT.uiText(
-                      UiLocale.zhTW,
+                      context.uiLocale,
                     ) ??
-                    commonUnknown(UiLocale.zhTW),
+                    commonUnknown(context.uiLocale),
                 description: '依訂單金額計算',
                 icon: HkIconName.tag,
                 isSelected: isPercent,
@@ -109,8 +112,10 @@ class CouponFormCard extends StatelessWidget {
               final useColumns = constraints.maxWidth >= 520;
               final discountField = _CouponTextField(
                 controller: discountCtrl,
-                label: isPercent ? '折扣百分比' : '折扣金額',
-                hintText: isPercent ? '例如：10' : '例如：100',
+                label:
+                    discountRule.uiText(context.uiLocale) ??
+                    commonUnknown(context.uiLocale),
+                hintText: _couponDiscountExample(isPercent),
                 prefixText: isPercent ? null : 'NT\$ ',
                 suffixText: isPercent ? ' %' : null,
                 errorText: isPercent ? discountErrorText : null,
@@ -167,6 +172,8 @@ class CouponFormCard extends StatelessWidget {
     );
   }
 }
+
+String _couponDiscountExample(bool isPercent) => isPercent ? '例如：10' : '例如：100';
 
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel({required this.label, this.supportingText});

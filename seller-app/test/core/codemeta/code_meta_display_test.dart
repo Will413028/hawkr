@@ -17,24 +17,50 @@ void main() {
       );
     });
 
-    test('resolves supported coupon types including legacy aliases', () {
+    test('uses catalog text for coupon discount types in both locales', () {
       expect(
-        CodeMetaDisplay.couponTypeMeta('CASH'),
-        coupon.DiscountType.DISCOUNT_TYPE_CASH,
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_CASH,
+          UiLocale.zhTW,
+        ),
+        '現金',
       );
       expect(
-        CodeMetaDisplay.couponTypeMeta('PERCENT'),
-        coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+          UiLocale.zhTW,
+        ),
+        '百分比',
       );
       expect(
-        CodeMetaDisplay.couponType('DISCOUNT'),
-        coupon.DiscountType.DISCOUNT_TYPE_PERCENT.uiText(UiLocale.zhTW),
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_CASH,
+          UiLocale.en,
+        ),
+        'Fixed amount',
+      );
+      expect(
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+          UiLocale.en,
+        ),
+        'Percentage',
       );
     });
 
-    test('leaves removed coupon types unchanged', () {
-      expect(CodeMetaDisplay.couponType('SHIPPING'), 'SHIPPING');
-      expect(CodeMetaDisplay.couponType('FREE_SHIPPING'), 'FREE_SHIPPING');
+    test('maps coupon discount types to badge variants', () {
+      expect(
+        CodeMetaDisplay.couponBadgeVariant(
+          coupon.DiscountType.DISCOUNT_TYPE_CASH,
+        ),
+        'CASH',
+      );
+      expect(
+        CodeMetaDisplay.couponBadgeVariant(
+          coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+        ),
+        'PERCENT',
+      );
     });
 
     test('resolves refund reasons from value and code', () {

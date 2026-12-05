@@ -1,5 +1,5 @@
-import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/core/theme/app_colors.dart';
+import 'package:hawkr_seller/core/l10n/ui_locale.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
 import 'package:hawkr_seller/shared/widgets/hk_glass_app_bar.dart';
@@ -174,7 +174,7 @@ class _InfoPanel extends StatelessWidget {
         children: [
           _InfoRow(
             label: '優惠類型',
-            value: CodeMetaDisplay.couponType(coupon.type),
+            value: CodeMetaDisplay.couponType(coupon.type, context.uiLocale),
           ),
           _InfoRow(label: '折抵內容', value: _discountText(coupon)),
           _InfoRow(label: '使用門檻', value: _thresholdText(coupon)),
@@ -194,18 +194,16 @@ class _InfoPanel extends StatelessWidget {
   }
 
   static String _discountText(Coupon c) {
-    switch (CodeMetaDisplay.couponTypeMeta(c.type)) {
-      case pb.DiscountType.DISCOUNT_TYPE_CASH:
-        return '折抵 \$${c.discountAmount ?? '0'}';
-      case pb.DiscountType.DISCOUNT_TYPE_PERCENT:
-        final pct = c.discountPercent ?? '0';
-        final max = c.maxDiscountAmount;
-        return (max != null && max.isNotEmpty && max != '0')
-            ? '$pct% 折抵（最高折 \$$max）'
-            : '$pct% 折抵';
-      default:
-        return '—';
+    if (c.discountAmount case final amount?) {
+      return '折抵 \$$amount';
     }
+    if (c.discountPercent case final percent?) {
+      final max = c.maxDiscountAmount;
+      return (max != null && max.isNotEmpty && max != '0')
+          ? '$percent% 折抵（最高折 \$$max）'
+          : '$percent% 折抵';
+    }
+    return '—';
   }
 
   static String _thresholdText(Coupon c) {

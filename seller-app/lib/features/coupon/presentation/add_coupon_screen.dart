@@ -459,9 +459,8 @@ class _AddCouponFormCard extends StatelessWidget {
           SizedBox(height: 20.h),
 
           Text(
-            discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
-                ? '折扣百分比'
-                : '折扣金額',
+            discountType.uiText(context.uiLocale) ??
+                commonUnknown(context.uiLocale),
             style: TextStyle(
               fontSize: 18.sp,
               fontWeight: FontWeight.w700,
@@ -475,9 +474,10 @@ class _AddCouponFormCard extends StatelessWidget {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: TextStyle(color: textColor, fontSize: 14.sp),
             decoration: _inputDecor(
-              discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
-                  ? context.l10n.couponPercentDiscountExample
-                  : 'NT\$',
+              _couponDiscountHint(
+                context,
+                discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+              ),
               suffix: discountType == pb.DiscountType.DISCOUNT_TYPE_PERCENT
                   ? '%'
                   : null,
@@ -545,6 +545,9 @@ class _AddCouponFormCard extends StatelessWidget {
     );
   }
 }
+
+String _couponDiscountHint(BuildContext context, bool isPercent) =>
+    isPercent ? context.l10n.couponPercentDiscountExample : 'NT\$';
 
 class _RuleBtn extends StatelessWidget {
   const _RuleBtn({

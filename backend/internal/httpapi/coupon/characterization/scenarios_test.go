@@ -18,6 +18,8 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		_, err = d.SellerList(ctx, ch.Anonymous, "", Page{})
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
+		err = d.AdminPublish(ctx, ch.Anonymous, d.Unknown())
+		ch.WantKind(t, err, ch.ErrUnauthenticated)
 	}},
 	{Name: "my coupons list decodes used records", Run: func(ctx context.Context, t ch.T, d Driver) {
 		for _, status := range []string{"", "USED"} {
@@ -357,8 +359,8 @@ var scenarios = []ch.Scenario[Driver]{
 	{Name: "admin issue to designated buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
 		res := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
-		if res.Issued != 1 || res.Distributed != 0 {
-			t.Errorf("issued/distributed = %d/%d，預期 1/0", res.Issued, res.Distributed)
+		if res.Issued != 1 {
+			t.Errorf("issued = %d，預期 1", res.Issued)
 		}
 		got := mustFindIn(t, myCoupons(ctx, t, d, ch.Buyer2), tpl.ID)
 		if !got.Claimed {

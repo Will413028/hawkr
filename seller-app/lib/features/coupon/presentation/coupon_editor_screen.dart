@@ -15,7 +15,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../core/codemeta/code_meta_display.dart';
 import '../../../core/l10n/ui_locale.dart';
 import '../../../shared/utils/floating_toast.dart';
 import '../../../shared/widgets/hk_frosted_card_surface.dart';
@@ -477,16 +476,14 @@ class CouponEditorScreen extends HookConsumerWidget {
 
   static pb.DiscountType _initialDiscountRule(Coupon? c) {
     if (c == null) return pb.DiscountType.DISCOUNT_TYPE_CASH;
-    return CodeMetaDisplay.couponTypeMeta(c.type) ==
-            pb.DiscountType.DISCOUNT_TYPE_PERCENT
+    return c.type == pb.DiscountType.DISCOUNT_TYPE_PERCENT
         ? pb.DiscountType.DISCOUNT_TYPE_PERCENT
         : pb.DiscountType.DISCOUNT_TYPE_CASH;
   }
 
   static String _initialDiscountText(Coupon? c) {
     if (c == null) return '';
-    return CodeMetaDisplay.couponTypeMeta(c.type) ==
-            pb.DiscountType.DISCOUNT_TYPE_PERCENT
+    return c.type == pb.DiscountType.DISCOUNT_TYPE_PERCENT
         ? (c.discountPercent ?? '')
         : (c.discountAmount ?? '');
   }

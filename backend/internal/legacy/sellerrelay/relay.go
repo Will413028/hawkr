@@ -56,12 +56,6 @@ type StoreSuspendedArgs struct {
 	PeriodID int64 `json:"period_id"`
 }
 
-// StoreUnsuspendedArgs 轉成 seller.unsuspended。
-type StoreUnsuspendedArgs struct {
-	storeFields
-	PeriodID int64 `json:"period_id"`
-}
-
 // StoreProfileChangedArgs 轉成 seller.profile.changed。
 type StoreProfileChangedArgs struct {
 	eventFields
@@ -78,7 +72,6 @@ type StoreExposureChangedArgs struct {
 
 func (StoreRetiredArgs) Kind() string         { return "legacy.seller_store_retired" }
 func (StoreSuspendedArgs) Kind() string       { return "legacy.seller_store_suspended" }
-func (StoreUnsuspendedArgs) Kind() string     { return "legacy.seller_store_unsuspended" }
 func (StoreProfileChangedArgs) Kind() string  { return "legacy.seller_store_profile_changed" }
 func (StoreExposureChangedArgs) Kind() string { return "legacy.seller_store_exposure_changed" }
 
@@ -100,12 +93,6 @@ func OnStoreRetired(q jobs.Enqueuer) func(context.Context, seller.StoreRetired) 
 func OnStoreSuspended(q jobs.Enqueuer) func(context.Context, seller.StoreSuspended) error {
 	return func(ctx context.Context, e seller.StoreSuspended) error {
 		return q.Enqueue(ctx, StoreSuspendedArgs{store(fields(e.EventID, e.OccurredAt), e.StoreID, e.AccountID), e.PeriodID}, nil)
-	}
-}
-
-func OnStoreUnsuspended(q jobs.Enqueuer) func(context.Context, seller.StoreUnsuspended) error {
-	return func(ctx context.Context, e seller.StoreUnsuspended) error {
-		return q.Enqueue(ctx, StoreUnsuspendedArgs{store(fields(e.EventID, e.OccurredAt), e.StoreID, e.AccountID), e.PeriodID}, nil)
 	}
 }
 
@@ -153,7 +140,6 @@ func (w *typedWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 func (w *Worker) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &typedWorker[StoreRetiredArgs]{work: w.storeRetired})
 	river.AddWorker(workers, &typedWorker[StoreSuspendedArgs]{work: w.storeSuspended})
-	river.AddWorker(workers, &typedWorker[StoreUnsuspendedArgs]{work: w.storeUnsuspended})
 	river.AddWorker(workers, &typedWorker[StoreProfileChangedArgs]{work: w.storeProfileChanged})
 	river.AddWorker(workers, &typedWorker[StoreExposureChangedArgs]{work: w.storeExposureChanged})
 }
@@ -183,13 +169,6 @@ type sellerSuspended struct {
 	ReasonCode   string `json:"reasonCode"`
 	ReasonLabel  string `json:"reasonLabel,omitempty"`
 	StoreID      int64  `json:"store_id,string"`
-}
-
-type sellerUnsuspended struct {
-	baseEvent
-	SuspensionID int64 `json:"suspensionId,string"`
-	AccountID    int64 `json:"accountId,string"`
-	StoreID      int64 `json:"store_id,string"`
 }
 
 type sellerProfileChanged struct {
@@ -232,12 +211,6 @@ func (w *Worker) storeSuspended(ctx context.Context, a StoreSuspendedArgs) error
 	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.suspended", sellerSuspended{
 		baseEvent: base(a.eventFields, "SELLER_SUSPENDED"), SuspensionID: a.PeriodID, AccountID: a.AccountID,
 		ReasonCode: code, ReasonLabel: label, StoreID: a.StoreID,
-	})
-}
-
-func (w *Worker) storeUnsuspended(ctx context.Context, a StoreUnsuspendedArgs) error {
-	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.unsuspended", sellerUnsuspended{
-		baseEvent: base(a.eventFields, "SELLER_UNSUSPENDED"), SuspensionID: a.PeriodID, AccountID: a.AccountID, StoreID: a.StoreID,
 	})
 }
 

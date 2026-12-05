@@ -164,21 +164,14 @@ type SellerDetail struct {
 	Reserved int
 }
 
-// IssueResult 是 admin 指定發放的結果。
 type IssueResult struct {
-	Issued      int
-	Distributed int
+	Issued int
 }
 
-// Driver 是情境操作 coupon 的方式；錯誤對應到 characterize 的分類與上面的 coupon 錯誤。
 type Driver interface {
-
-	// StoreOf 是呼叫者（賣家）的店家 ID；BuyerAccount 與 BuyerID 是呼叫者（買家）的帳號 ID 與買家 ID。REST 是種子帳號的固定值，
-	// Connect 是情境各自建立的帳號。
 	StoreOf(c ch.Caller) string
 	BuyerAccount(c ch.Caller) string
 	BuyerID(c ch.Caller) string
-	// Unknown 是格式正確但不存在的模板或券 ID；Malformed 是格式錯誤的 ID。
 	Unknown() string
 	Malformed() string
 

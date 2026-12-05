@@ -1,6 +1,7 @@
 // ignore_for_file: invalid_annotation_target
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 
 part 'coupon_model.freezed.dart';
 
@@ -11,7 +12,7 @@ abstract class Coupon with _$Coupon {
   const factory Coupon({
     required String templateId,
     @Default('') String title,
-    @Default('CASH') String type,
+    @Default(pb.DiscountType.DISCOUNT_TYPE_CASH) pb.DiscountType type,
     @Default('') String status,
     String? discountAmount,
     String? discountPercent,

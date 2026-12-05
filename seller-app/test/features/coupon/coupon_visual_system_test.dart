@@ -6,8 +6,11 @@ import 'package:hawkr_seller/features/coupon/presentation/widgets/section_card.d
 import 'package:hawkr_seller/features/coupon/presentation/widgets/submit_button.dart';
 import 'package:hawkr_seller/features/coupon/presentation/widgets/target_user_card.dart';
 import 'package:hawkr_seller/shared/widgets/hk_content_card.dart';
+import 'package:hawkr_seller/core/l10n/ui_locale.dart';
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {
   testWidgets('coupon cards and action use shared accessible controls', (
@@ -41,6 +44,42 @@ void main() {
     expect(submitted, isTrue);
   });
 
+  testWidgets('coupon discount labels follow the selected UI locale', (
+    tester,
+  ) async {
+    final nameCtrl = TextEditingController();
+    final discountCtrl = TextEditingController();
+    final thresholdCtrl = TextEditingController();
+    addTearDown(nameCtrl.dispose);
+    addTearDown(discountCtrl.dispose);
+    addTearDown(thresholdCtrl.dispose);
+
+    for (final (locale, cashLabel, percentLabel) in [
+      (UiLocale.zhTW, '現金', '百分比'),
+      (UiLocale.en, 'Fixed amount', 'Percentage'),
+    ]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [uiLocaleProvider.overrideWithValue(locale)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: CouponFormCard(
+                nameCtrl: nameCtrl,
+                discountCtrl: discountCtrl,
+                minPurchaseCtrl: thresholdCtrl,
+                discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
+                onDiscountRuleChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text(cashLabel), findsNWidgets(2));
+      expect(find.text(percentLabel), findsOneWidget);
+    }
+  });
+
   testWidgets('coupon creation flow stays readable on a 320pt phone', (
     tester,
   ) async {
@@ -60,61 +99,63 @@ void main() {
 
     var selectedTarget = '全部會員';
     await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) {
-          final media = MediaQuery.of(context);
-          return MediaQuery(
-            data: media.copyWith(textScaler: const TextScaler.linear(1.3)),
-            child: child!,
-          );
-        },
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) {
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  CouponPreviewCard(
-                    nameCtrl: nameCtrl,
-                    discountCtrl: discountCtrl,
-                    minPurchaseCtrl: thresholdCtrl,
-                    discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
-                    noExpiry: false,
-                    hasExpiry: true,
-                    validUntil: DateTime(2026, 12, 31),
-                  ),
-                  const SizedBox(height: 16),
-                  CouponFormCard(
-                    nameCtrl: nameCtrl,
-                    discountCtrl: discountCtrl,
-                    minPurchaseCtrl: thresholdCtrl,
-                    discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
-                    onDiscountRuleChanged: (_) {},
-                    maxDiscountAmountCtrl: maxDiscountCtrl,
-                  ),
-                  const SizedBox(height: 16),
-                  CouponDatePickerCard(
-                    noExpiry: false,
-                    selectedDays: null,
-                    useCustomDate: true,
-                    validUntil: DateTime(2026, 12, 31),
-                    hasExpiry: true,
-                    calendarMonth: DateTime(2026, 12),
-                    onNoExpiryChanged: (_) {},
-                    onCustomDateChanged: (_) {},
-                    onDaysSelected: (_) {},
-                    onDateSelected: (_) {},
-                    onCalendarMonthChanged: (_) {},
-                  ),
-                  const SizedBox(height: 16),
-                  CouponTargetUserCard(
-                    targetUserType: selectedTarget,
-                    onTypeSelected: (value) =>
-                        setState(() => selectedTarget = value),
-                  ),
-                ],
-              );
-            },
+      ProviderScope(
+        child: MaterialApp(
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            );
+          },
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    CouponPreviewCard(
+                      nameCtrl: nameCtrl,
+                      discountCtrl: discountCtrl,
+                      minPurchaseCtrl: thresholdCtrl,
+                      discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
+                      noExpiry: false,
+                      hasExpiry: true,
+                      validUntil: DateTime(2026, 12, 31),
+                    ),
+                    const SizedBox(height: 16),
+                    CouponFormCard(
+                      nameCtrl: nameCtrl,
+                      discountCtrl: discountCtrl,
+                      minPurchaseCtrl: thresholdCtrl,
+                      discountRule: pb.DiscountType.DISCOUNT_TYPE_CASH,
+                      onDiscountRuleChanged: (_) {},
+                      maxDiscountAmountCtrl: maxDiscountCtrl,
+                    ),
+                    const SizedBox(height: 16),
+                    CouponDatePickerCard(
+                      noExpiry: false,
+                      selectedDays: null,
+                      useCustomDate: true,
+                      validUntil: DateTime(2026, 12, 31),
+                      hasExpiry: true,
+                      calendarMonth: DateTime(2026, 12),
+                      onNoExpiryChanged: (_) {},
+                      onCustomDateChanged: (_) {},
+                      onDaysSelected: (_) {},
+                      onDateSelected: (_) {},
+                      onCalendarMonthChanged: (_) {},
+                    ),
+                    const SizedBox(height: 16),
+                    CouponTargetUserCard(
+                      targetUserType: selectedTarget,
+                      onTypeSelected: (value) =>
+                          setState(() => selectedTarget = value),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -170,46 +211,48 @@ void main() {
     addTearDown(maxDiscountCtrl.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) {
-          final media = MediaQuery.of(context);
-          return MediaQuery(
-            data: media.copyWith(
-              disableAnimations: true,
-              textScaler: const TextScaler.linear(1.3),
-            ),
-            child: child!,
-          );
-        },
-        home: Scaffold(
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                CouponPreviewCard(
-                  nameCtrl: nameCtrl,
-                  discountCtrl: discountCtrl,
-                  minPurchaseCtrl: thresholdCtrl,
-                  discountRule: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
-                  noExpiry: false,
-                  hasExpiry: true,
-                  validUntil: DateTime(2026, 12, 31),
-                ),
-                const SizedBox(height: 16),
-                CouponFormCard(
-                  nameCtrl: nameCtrl,
-                  discountCtrl: discountCtrl,
-                  minPurchaseCtrl: thresholdCtrl,
-                  discountRule: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
-                  onDiscountRuleChanged: (_) {},
-                  maxDiscountAmountCtrl: maxDiscountCtrl,
-                ),
-                const SizedBox(height: 16),
-                CouponTargetUserCard(
-                  targetUserType: 'TAG 標籤',
-                  onTypeSelected: (_) {},
-                ),
-              ],
+      ProviderScope(
+        child: MaterialApp(
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                disableAnimations: true,
+                textScaler: const TextScaler.linear(1.3),
+              ),
+              child: child!,
+            );
+          },
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  CouponPreviewCard(
+                    nameCtrl: nameCtrl,
+                    discountCtrl: discountCtrl,
+                    minPurchaseCtrl: thresholdCtrl,
+                    discountRule: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                    noExpiry: false,
+                    hasExpiry: true,
+                    validUntil: DateTime(2026, 12, 31),
+                  ),
+                  const SizedBox(height: 16),
+                  CouponFormCard(
+                    nameCtrl: nameCtrl,
+                    discountCtrl: discountCtrl,
+                    minPurchaseCtrl: thresholdCtrl,
+                    discountRule: pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+                    onDiscountRuleChanged: (_) {},
+                    maxDiscountAmountCtrl: maxDiscountCtrl,
+                  ),
+                  const SizedBox(height: 16),
+                  CouponTargetUserCard(
+                    targetUserType: 'TAG 標籤',
+                    onTypeSelected: (_) {},
+                  ),
+                ],
+              ),
             ),
           ),
         ),

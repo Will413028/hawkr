@@ -55,7 +55,7 @@ void main() {
     );
     expect(coupons.map((coupon) => coupon.templateId), ['first', 'second']);
     expect(coupons.first.title, '活動 first');
-    expect(coupons.first.type, 'CASH');
+    expect(coupons.first.type, pb.DiscountType.DISCOUNT_TYPE_CASH);
     expect(coupons.first.discountAmount, '250');
     expect(coupons.first.thresholdAmount, '1000');
     expect(coupons.first.status, 'UNUSED');
@@ -88,7 +88,7 @@ void main() {
     final detail = await repository.getCouponDetail('campaign-42');
 
     expect(detail.campaign.templateId, 'campaign-42');
-    expect(detail.campaign.type, 'PERCENT');
+    expect(detail.campaign.type, pb.DiscountType.DISCOUNT_TYPE_PERCENT);
     expect(detail.campaign.discountPercent, '15');
     expect(detail.campaign.maxDiscountAmount, '500');
     expect(detail.campaign.status, 'REVOKED');

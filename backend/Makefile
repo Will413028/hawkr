@@ -293,7 +293,7 @@ dev-key:
 dev-token: dev-key
 	@DEV_AUTH_KEY_FILE='$(DEV_AUTH_KEY_FILE)' DATABASE_URL='$(DATABASE_URL)' GOWORK=off go run ./cmd/hawkr dev-token $(args)
 
-# 本機的測試資料重置（唯一支援的路徑）：infra/seed-test-data.sh 先 dev-seed-check，再依序跑 01 帳號與買家 → dev-seed-stores → 04–06 → 全量重新公告。
+# 本機的測試資料重置（唯一支援的路徑）：infra/seed-test-data.sh 先 dev-seed-check，再依序跑 01 帳號與買家 → dev-seed-stores → 04、06 → 全量重新公告。
 # 單獨寫 seller 的店家會讓 identity 與 Java 的 store_exposure 不一致，所以不提供單獨的目標給人用。要先 make migrate，
 # 只在有 DEV_AUTH_KEY_FILE 的本機開發環境執行；要連別的單體資料庫時帶 DATABASE_URL=…（傳給腳本的 MONOLITH_DATABASE_URL）。
 dev-seed: dev-key

@@ -2,8 +2,10 @@ import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as pb;
 import 'package:hawkr_seller/core/theme/app_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
+import 'package:hawkr_seller/core/l10n/ui_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 
 import '../../../core/codemeta/code_meta_display.dart';
 import '../data/coupon_model.dart';
@@ -167,7 +169,7 @@ class _CouponCardWidgetState extends State<CouponCardWidget>
                           SizedBox(height: 6.h),
 
                           Text(
-                            _description(coupon),
+                            _description(coupon, context.uiLocale),
                             style: TextStyle(
                               fontFamily: 'Roboto',
                               fontWeight: FontWeight.w400,
@@ -258,18 +260,18 @@ class _CouponCardWidgetState extends State<CouponCardWidget>
     return CouponTypeBadge(type: badge.type, label: badge.label);
   }
 
-  static String _description(Coupon coupon) {
-    return switch (CodeMetaDisplay.couponTypeMeta(coupon.type)) {
-      pb.DiscountType.DISCOUNT_TYPE_CASH =>
-        '消費滿\$${coupon.thresholdAmount ?? '0'}可折抵\$${coupon.discountAmount ?? '0'}',
-      pb.DiscountType.DISCOUNT_TYPE_PERCENT =>
-        '${coupon.discountPercent ?? '0'}%折優惠',
-      _ => CodeMetaDisplay.couponType(coupon.type),
-    };
+  static String _description(Coupon coupon, UiLocale locale) {
+    if (coupon.discountPercent case final percent?) {
+      return '$percent%折優惠';
+    }
+    if (coupon.discountAmount case final amount?) {
+      return '消費滿\$${coupon.thresholdAmount ?? '0'}可折抵\$$amount';
+    }
+    return CodeMetaDisplay.couponType(coupon.type, locale);
   }
 
   static _BadgeConfig _badgeConfig(Coupon coupon) {
-    return switch (CodeMetaDisplay.couponTypeMeta(coupon.type)) {
+    return switch (coupon.type) {
       pb.DiscountType.DISCOUNT_TYPE_PERCENT => _BadgeConfig(
         type: CodeMetaDisplay.couponBadgeVariant(coupon.type),
         label: '${coupon.discountPercent ?? '0'}%',

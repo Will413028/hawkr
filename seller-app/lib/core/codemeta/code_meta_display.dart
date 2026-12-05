@@ -51,33 +51,13 @@ class CodeMetaDisplay {
     );
   }
 
-  static String couponType(String? raw, {String fallback = ''}) {
-    final type = couponTypeMeta(raw);
-    if (type != null) {
-      return type.uiText(UiLocale.zhTW) ?? _fallback(raw, fallback);
-    }
-    return _fallback(raw, fallback);
+  static String couponType(coupon.DiscountType type, UiLocale locale) {
+    return type.uiText(locale) ?? commonUnknown(locale);
   }
 
-  static coupon.DiscountType? couponTypeMeta(String? raw) {
-    final normalized = _normalize(raw);
-    if (normalized == null) return null;
-
-    return switch (normalized.toUpperCase()) {
-      'CASH' ||
-      'DISCOUNT_TYPE_CASH' ||
-      '1' => coupon.DiscountType.DISCOUNT_TYPE_CASH,
-      'DISCOUNT' ||
-      'PERCENT' ||
-      'DISCOUNT_TYPE_PERCENT' ||
-      '2' => coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
-      _ => null,
-    };
-  }
-
-  static String couponBadgeVariant(String? raw) {
-    return switch (couponTypeMeta(raw)) {
-      coupon.DiscountType.DISCOUNT_TYPE_PERCENT => 'DISCOUNT',
+  static String couponBadgeVariant(coupon.DiscountType type) {
+    return switch (type) {
+      coupon.DiscountType.DISCOUNT_TYPE_PERCENT => 'PERCENT',
       coupon.DiscountType.DISCOUNT_TYPE_CASH => 'CASH',
       _ => 'CASH',
     };
@@ -148,10 +128,5 @@ class CodeMetaDisplay {
     final value = raw.trim();
     if (value.isEmpty || value == 'null') return null;
     return value;
-  }
-
-  static String _fallback(String? raw, String fallback) {
-    final normalized = _normalize(raw);
-    return normalized ?? fallback;
   }
 }

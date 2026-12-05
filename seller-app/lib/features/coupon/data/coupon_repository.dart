@@ -75,6 +75,11 @@ class CouponRepository {
     final campaign = sellerCampaign.campaign;
     final cash = campaign.whichDiscount() == pb.Campaign_Discount.cash;
     final percent = campaign.whichDiscount() == pb.Campaign_Discount.percent;
+    final discountType = switch (campaign.whichDiscount()) {
+      pb.Campaign_Discount.cash => pb.DiscountType.DISCOUNT_TYPE_CASH,
+      pb.Campaign_Discount.percent => pb.DiscountType.DISCOUNT_TYPE_PERCENT,
+      _ => pb.DiscountType.DISCOUNT_TYPE_UNSPECIFIED,
+    };
     final status = sellerCampaign.expired
         ? 'EXPIRED'
         : switch (sellerCampaign.status) {
@@ -87,11 +92,7 @@ class CouponRepository {
     return Coupon(
       templateId: campaign.id,
       title: campaign.title,
-      type: cash
-          ? 'CASH'
-          : percent
-          ? 'PERCENT'
-          : '',
+      type: discountType,
       status: status,
       discountAmount: cash ? campaign.cash.amount.toString() : null,
       discountPercent: percent ? '${campaign.percent.percent}' : null,
