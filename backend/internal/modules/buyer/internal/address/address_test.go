@@ -11,7 +11,7 @@ func TestRecipientName(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		ok   bool
-	}{{"王明", true}, {"John", true}, {"王", false}, {"Joe", false}, {strings.Repeat("王", 15), true}, {strings.Repeat("王", 16), false}, {strings.Repeat("a", 30), true}, {strings.Repeat("a", 31), false}, {"  ", false}} {
+	}{{"王", true}, {"A", true}, {"  ", false}, {"", false}, {strings.Repeat("王", 100), true}, {strings.Repeat("王", 101), false}, {strings.Repeat("a", 100), true}, {strings.Repeat("a", 101), false}, {"John Smith", true}} {
 		input := model.AddressInput{
 			ReceiverName:  tt.name,
 			ReceiverPhone: "+886912345678",
