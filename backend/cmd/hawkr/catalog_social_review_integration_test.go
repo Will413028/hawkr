@@ -36,6 +36,10 @@ func (testSocialSellers) StoreBlocksBuyer(context.Context, int64, int64) (bool, 
 	return false, nil
 }
 
+func (testSocialSellers) MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) {
+	return nil, nil
+}
+
 type fakeReviewOrders struct {
 	byNo map[string]review.OrderForReview
 }
@@ -158,9 +162,9 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	subscribeBuyerLifecycle(bus, f.buyers)
 	f.sellers = seller.NewReader(d, clock)
 	med := media.NewFake()
-	f.catalog = newCatalog(d, bus, med, f.buyers, func(context.Context, uuid.UUID) (bool, error) { return false, nil })
+	f.catalog = newCatalogWithContentMatch(d, bus, med, f.buyers, func(context.Context, uuid.UUID) (bool, error) { return false, nil }, nil, nil, clock)
 	f.social = newSocial(
-		d, bus, jc, f.buyers, testSocialSellers{f.sellers}, med, socialProducts{catalog: f.catalog},
+		d, bus, jc, f.buyers, testSocialSellers{f.sellers}, med, nil, socialProducts{catalog: f.catalog},
 		social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }),
 		logger,
 	)

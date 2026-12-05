@@ -18,6 +18,7 @@ import (
 	"github.com/cshum/vipsgen/vips"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/image"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 )
 
 const gpsMarker = "GPS-25.0330N-121.5654E-SERIAL-A1B2C3"
@@ -297,6 +298,106 @@ func TestAnimatedGIFKeepsFrameCount(t *testing.T) {
 	}
 	if got := load(t, res.Data, image.GIF).Pages(); got != 4 {
 		t.Fatalf("影格數 = %d，預期 4", got)
+	}
+}
+
+func TestSanitizeReturnsPDQFromWhiteFlattenedPixels(t *testing.T) {
+	const size = 32
+	transparent := stdimage.NewNRGBA(stdimage.Rect(0, 0, size, size))
+	flattened := make([]byte, size*size*3)
+	for y := range size {
+		for x := range size {
+			i := (y*size + x) * 3
+			if x < size/2 {
+				transparent.SetNRGBA(x, y, color.NRGBA{A: 255})
+				continue
+			}
+			transparent.SetNRGBA(x, y, color.NRGBA{R: 255, A: 0})
+			flattened[i] = 255
+			flattened[i+1] = 255
+			flattened[i+2] = 255
+		}
+	}
+	wantHash, wantQuality, err := pdq.HashRGB(flattened, size, size, size*3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wantHash == (pdq.Hash{}) || wantQuality == 0 {
+		t.Fatalf("測試圖的 PDQ = %v/%d，預期非零", wantHash, wantQuality)
+	}
+	got, err := sanitize(pngBytes(t, transparent))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PDQHash == nil || got.PDQQuality == nil {
+		t.Fatalf("指紋 = %v、品質 = %v，預期都有值", got.PDQHash, got.PDQQuality)
+	}
+	if *got.PDQHash != wantHash || *got.PDQQuality != wantQuality {
+		t.Fatalf("透明白底指紋 = %v/%d，預期 = %v/%d", *got.PDQHash, *got.PDQQuality, wantHash, wantQuality)
+	}
+}
+
+func TestSanitizeDownsamplesFingerprintTo512PixelLongEdge(t *testing.T) {
+	const width, height = 1024, 768
+	source := stdimage.NewRGBA(stdimage.Rect(0, 0, width, height))
+	for y := range height {
+		for x := range width {
+			source.SetRGBA(x, y, color.RGBA{R: uint8((x*13 + y*7) % 256), G: uint8((x*3 + y*19) % 256), B: uint8((x*11 + y*5) % 256), A: 255})
+		}
+	}
+	var encoded bytes.Buffer
+	if err := jpeg.Encode(&encoded, source, &jpeg.Options{Quality: 100}); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := vips.NewJpegloadBuffer(encoded.Bytes(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reference.Close()
+	if err := reference.Colourspace(vips.InterpretationSrgb, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := reference.Resize(0.5, nil); err != nil {
+		t.Fatal(err)
+	}
+	wantPixels, err := reference.WriteToMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHash, wantQuality, err := pdq.HashRGB(wantPixels, 512, 384, 512*3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := sanitize(encoded.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PDQHash == nil || got.PDQQuality == nil || *got.PDQHash != wantHash || *got.PDQQuality != wantQuality {
+		t.Fatalf("降採樣指紋 = %v/%v，預期 = %v/%d", got.PDQHash, got.PDQQuality, wantHash, wantQuality)
+	}
+}
+
+func TestAnimatedPDQUsesTheFirstFrame(t *testing.T) {
+	animated, err := sanitize(gifFrames(t, 32, 32, 4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := sanitize(gifFrames(t, 32, 32, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if animated.PDQHash == nil || first.PDQHash == nil || *animated.PDQHash != *first.PDQHash {
+		t.Fatalf("動圖指紋 = %v，第一格指紋 = %v", animated.PDQHash, first.PDQHash)
+	}
+}
+
+func TestSanitizeLeavesPDQNullForImagesSmallerThanFivePixels(t *testing.T) {
+	res, err := sanitize(pngBytes(t, solid(4, 4, color.NRGBA{R: 255, A: 255})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.PDQHash != nil || res.PDQQuality != nil {
+		t.Fatalf("小圖指紋 = %v，品質 = %v，預期都為空", res.PDQHash, res.PDQQuality)
 	}
 }
 

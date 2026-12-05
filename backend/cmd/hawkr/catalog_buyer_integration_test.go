@@ -53,7 +53,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: logger})
 	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
-	f.catalog = newCatalog(d, bus, media.NewFake(), f.buyers, func(context.Context, uuid.UUID) (bool, error) { return false, nil })
+	f.catalog = newCatalogWithContentMatch(d, bus, media.NewFake(), f.buyers, func(context.Context, uuid.UUID) (bool, error) { return false, nil }, nil, nil, now)
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f

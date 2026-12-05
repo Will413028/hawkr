@@ -16,13 +16,14 @@ schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與事件。
 - `visibility` 是「公開可讀」「可見」唯一的定義；`reads` 是帶這些規則的 go-jet 讀取（登記表加守門測試）；`jet` 與 `pubsql` 是 `make jet` 的生成物，`text` 的 `text_gen.go` 是 `make uitext` 的生成物，都不得手改。
-- 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。依賴表：`buyer`、`seller`、`media`、`internal/platform/preservation`。
+- 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。依賴表：`buyer`、`seller`、`media`、`internal/platform/preservation`、`internal/platform/contentmatch`。
 
 ## 不變量
 
 - 買家刪帳的事實有複本，由訂閱者在同一個 transaction 同步寫並重新求值。守門：`TestBuyerDeletionRequestUncountsTheContentInTheSameTransaction`、`TestDirectCloseStillHidesUncountsAndPurges`。規格：§7。
 - 清除 job 被丟棄後由 `social.purge_sweep`（每 15 分鐘、啟動即跑）補排：`buyer.pub_inactive_buyers()` 的買家與 `seller.pub_retired_stores()` 的店家，且清除 job 找工作的述詞仍有列。守門：`TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft`、`TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft`。
 - 內容下架的事實有複本 `content_takedowns`，由 seller 措施事件的同 transaction 訂閱者維護，每日對帳雙向核對 `seller.pub_content_takedowns()`；建立時訂閱者核對存在的內容作者是措施的店家（`TakedownContentError`）；已軟刪的自家內容與已清除的內容成立但不寫複本（A7-D7 項目 10；已清除內容的歸屬由 moderation 以案件快照核對）。守門加 `TestTakedownOfPurgedContentSucceedsWithoutReplica`。守門：`TestTakedownOfDeletedOwnContentSucceedsWithoutReplica`、`TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn`、`TestReconcileAddsTheTakedownsTheSubscriberMissed`。規格：§4、§6。
+- `CONTENT_TAKEDOWN` 的貼文圖片指紋只在 `MeasureCreated` 交易中登記；媒體沒有可讀指紋或品質不大於 49 時不登記。關聯帳號 ID 由 seller 以措施 owner 當下的 KYC 雜湊計算後快照；期限與保留期由 `platform/contentmatch` 管理。
 - 跨模組鎖順序見 `backend/AGENTS.md` 單體規則 4（social 在 seller 之後）；本模組內：內容列 → 貼文 stats → 父項 stats，各依 ID 由小到大。守門：`TestMarkAuthorInactiveLocksStatsInTheSameOrderAsTheTriggers`、`TestEditLocksTheBuyerBeforeTheContentRow`。規格：§6、§7。
 - 代行寫入（A7-D27）：貼文寫入方法明確收 `actor *delegatedactor.Actor`（店主傳 nil），在自己的 transaction 內為每個成功寫入發一般領域事件（`PostCreated`、`PostUpdated`、`PostPublished`、`PostUnpublished`、`PostScheduled`；冪等 no-op 發 `PostPublishRepeated`、`PostUnpublishRepeated`），店主寫入也發、Actor 為 nil。Actor 非 nil 時以 `events.PublishRequired(…, delegatedactor.AuditHandler)` 發布，指名的稽核 handler 不在就失敗關閉；代行建立只能是草稿。守門：`TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber`。
 - 排程發布：唯一的真相是 `post_schedules`，River job 只是到點的觸發器；鎖順序貼文列 → 排程列，所有取消都先鎖貼文列。別的模組（delegation）取消排程必須在自己的 transaction 內、鎖或改自己的列「之前」呼叫 `CancelScheduledBy`、`CancelDelegatedSchedulesOfStore`（social 在 delegation 之前）。細節見 `internal/post/AGENTS.md`。規格：§2、§6。

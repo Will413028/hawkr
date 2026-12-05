@@ -70,11 +70,13 @@ func scheduleAuthorizers(delegationAuthorizer social.ScheduleAuthorizer) map[soc
 type socialSellers interface {
 	social.Stores
 	social.StoreBlocks
+	MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 }
 
-func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers socialSellers, med mediaPort, products socialProducts, delegationAuthorizer social.ScheduleAuthorizer, log *slog.Logger) *social.Module {
+func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers socialSellers, med mediaPort, matcher social.ContentMatcher, products socialProducts, delegationAuthorizer social.ScheduleAuthorizer, log *slog.Logger) *social.Module {
 	m := social.New(social.Deps{
-		DB: d, Events: bus, Media: med, Jobs: jc, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, Products: products,
+		DB: d, Events: bus, Media: med, Fingerprints: med, ContentMatch: matcher, MeasureLinkedAccountIDs: sellers.MeasureLinkedAccountIDs,
+		Jobs: jc, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, Products: products,
 		ScheduleAuthorizers: scheduleAuthorizers(delegationAuthorizer),
 		NewID:               uuid.NewV7, Now: time.Now, Logger: log,
 	})

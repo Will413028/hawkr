@@ -1,8 +1,19 @@
 -- name: InsertAsset :exec
-INSERT INTO media.assets (id, visibility, object_key, content_type, size_bytes, state, kek_id, wrapped_dek, created_at, updated_at)
+INSERT INTO media.assets (id, visibility, object_key, content_type, size_bytes, pdq_hash, pdq_quality, state, kek_id, wrapped_dek, created_at, updated_at)
 VALUES (
-    sqlc.arg(id), sqlc.arg(visibility), sqlc.arg(object_key), sqlc.arg(content_type), sqlc.arg(size_bytes),
+    sqlc.arg(id), sqlc.arg(visibility), sqlc.arg(object_key), sqlc.arg(content_type), sqlc.arg(size_bytes), sqlc.narg(pdq_hash), sqlc.narg(pdq_quality),
     'STAGED', sqlc.narg(kek_id), sqlc.narg(wrapped_dek), sqlc.arg(now), sqlc.arg(now));
+
+-- name: ImageFingerprints :many
+SELECT a.id, a.pdq_hash, a.pdq_quality
+FROM media.assets AS a
+WHERE a.id = ANY(sqlc.arg(ids)::uuid[])
+  AND a.visibility = 'PUBLIC'
+  AND a.pdq_hash IS NOT NULL
+  AND a.pdq_quality IS NOT NULL
+  AND a.state <> 'DELETED'
+  AND EXISTS (SELECT 1 FROM media.upload_claims AS c WHERE c.asset_id = a.id AND c.kind = 'CONFIRMED')
+  AND NOT EXISTS (SELECT 1 FROM media.asset_deletion_requests AS r WHERE r.asset_id = a.id);
 
 -- name: InsertSecureAssetFromUpload :exec
 INSERT INTO media.assets (id, visibility, object_key, content_type, size_bytes, state, kek_id, wrapped_dek, chunk_count, created_at, updated_at)

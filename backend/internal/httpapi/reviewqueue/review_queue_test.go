@@ -165,8 +165,8 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if !slices.Equal(fromProto, all) {
 		t.Errorf("proto %v，模組 %v", fromProto, all)
 	}
-	if len(all) != 13 {
-		t.Errorf("種類 %d 個，預期 13 個", len(all))
+	if len(all) != 14 {
+		t.Errorf("種類 %d 個，預期 14 個", len(all))
 	}
 	wantPerm := map[rq.Kind]adminperm.Permission{
 		rq.ReportTriage:               adminperm.SellerReportsList,
@@ -182,6 +182,7 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 		rq.PaymentAccountPurgeStuck:   adminperm.PaymentAccountsGet,
 		rq.SharedBankAccount:          adminperm.SellerMeasuresList,
 		rq.ModerationCase:             adminperm.ModerationCasesList,
+		rq.ContentMatch:               adminperm.SellerMeasuresList,
 	}
 	for _, k := range rq.Kinds() {
 		perm, ok := kindPermissions[k]
@@ -374,7 +375,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 	if _, err := list(t, h, who, kinds()); err != nil {
 		t.Fatal(err)
 	}
-	want := []rq.Kind{rq.KYCApplication, rq.MeasureAppeal, rq.MeasureLiftRequest, rq.MeasureReview, rq.SharedBankAccount}
+	want := []rq.Kind{rq.ContentMatch, rq.KYCApplication, rq.MeasureAppeal, rq.MeasureLiftRequest, rq.MeasureReview, rq.SharedBankAccount}
 	if got := sorted(f.calls[0].kinds); !slices.Equal(got, want) {
 		t.Errorf("空的 kinds 展開成 %v，預期有權的全部 %v", got, want)
 	}
@@ -397,7 +398,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("沒有角色：err=%v items=%d 呼叫=%v", err, len(resp.GetItems()), f.calls)
 	}
 	f.calls = nil
-	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 13 {
+	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 14 {
 		t.Errorf("OWNER：%v %v", err, f.calls)
 	}
 	f.calls = nil
@@ -455,6 +456,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			return p.GetSharedBankAccount().GetMeasureId() + "/" + p.GetSharedBankAccount().GetAccountId()
 		}, "shared_bank_account"},
 		{rq.Item{Kind: rq.ModerationCase, CaseID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetModerationCaseId() }, "moderation_case"},
+		{rq.Item{Kind: rq.ContentMatch, MatchReviewID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetMatchReviewId() }, "match_review"},
 		{rq.Item{Kind: rq.PaymentAccountCreateFailed}, func(p *adminpb.ReviewQueueItem) string { return p.GetPaymentAccount().GetStoreId() }, "payment_account_create_failed"},
 		{rq.Item{Kind: rq.PaymentAccountPurgeStuck}, func(p *adminpb.ReviewQueueItem) string { return p.GetPaymentAccount().GetStoreId() }, "payment_account_purge_stuck"},
 	} {
@@ -470,7 +472,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			continue
 		}
 		var ids []string
-		for _, u := range []*uuid.UUID{it.ReportID, it.CaseID, it.InquiryID, it.AuthorityOrderID, it.MeasureID, it.RequestID, it.KYCApplicationID} {
+		for _, u := range []*uuid.UUID{it.ReportID, it.CaseID, it.InquiryID, it.AuthorityOrderID, it.MeasureID, it.RequestID, it.KYCApplicationID, it.MatchReviewID} {
 			if u != nil {
 				ids = append(ids, u.String())
 			}
@@ -499,7 +501,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 				set++
 			}
 		}
-		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil} {
+		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != ""} {
 			if present {
 				set++
 			}
@@ -511,14 +513,14 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			"report_id": func(i *rq.Item) { i.ReportID = nil }, "case_id": func(i *rq.Item) { i.CaseID = nil }, "inquiry_id": func(i *rq.Item) { i.InquiryID = nil },
 			"authority_order_id": func(i *rq.Item) { i.AuthorityOrderID = nil }, "position": func(i *rq.Item) { i.TargetPosition = nil },
 			"account_id": func(i *rq.Item) { i.AccountID = nil }, "measure_id": func(i *rq.Item) { i.MeasureID = nil }, "request_id": func(i *rq.Item) { i.RequestID = nil },
-			"kyc_application_id": func(i *rq.Item) { i.KYCApplicationID = nil },
+			"kyc_application_id": func(i *rq.Item) { i.KYCApplicationID = nil }, "match_review_id": func(i *rq.Item) { i.MatchReviewID = nil },
 		} {
 			c := it
 			drop(&c)
 			needed := (name == "report_id" && c.ReportID == nil && it.ReportID != nil) || (name == "case_id" && it.CaseID != nil) || (name == "inquiry_id" && it.InquiryID != nil) ||
 				(name == "authority_order_id" && it.AuthorityOrderID != nil) || (name == "position" && it.TargetPosition != nil) || (name == "account_id" && it.AccountID != nil) ||
 				(name == "measure_id" && it.MeasureID != nil) || (name == "request_id" && it.RequestID != nil) ||
-				(name == "kyc_application_id" && it.KYCApplicationID != nil)
+				(name == "kyc_application_id" && it.KYCApplicationID != nil) || (name == "match_review_id" && it.MatchReviewID != nil)
 			if _, err := toProto(c); needed && err == nil {
 				t.Errorf("%s：缺 %s 卻沒有回錯", it.Kind, name)
 			}

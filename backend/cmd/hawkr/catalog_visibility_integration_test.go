@@ -24,7 +24,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -56,6 +59,9 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
+		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	))
 	bus := events.NewBus()
 	queue, err := jobs.NewInsertOnly(d)
@@ -74,12 +80,15 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
-	f.catalog = catalog.New(catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Media: f.media, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: lookup.hasActive, StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+	calendar := bizcalendar.New(d, adminaudit.New(d, clock), bus)
+	matcher := contentmatch.New(d, calendar, clock, uuid.NewV7)
+	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, lookup.hasActive, matcher, lookup.linkedAccountIDs, clock, func(ctx context.Context, storeID int64) (int64, error) {
 		store, err := f.seller.Store(ctx, storeID)
 		return store.AccountID, err
-	}})
+	})
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
+	subscribeContentMatchMeasures(bus, d, matcher)
 	return f
 }
 
@@ -571,6 +580,70 @@ func TestMeasureCreatedHidesProductAndSellerCannotReactivate(t *testing.T) {
 	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, evidenceSnapshotID(t, measure))
 	if err != nil || snapshot.Content.Title != p.Title {
 		t.Fatalf("建立時快照沒有保留原標題：snapshot=%+v err=%v", snapshot, err)
+	}
+}
+
+func TestMeasureCreatedRegistersEligibleImageFingerprint(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	var hash pdq.Hash
+	hash[0] = 8
+	f.media.Fingerprints[p.Gallery[0].AssetID] = media.ImageFingerprint{Hash: hash, Quality: 80}
+	measure := f.takedown(storeID, p.ID)
+	var kind string
+	var contentID uuid.UUID
+	var ownerID int64
+	var linked []int64
+	var storedHash []byte
+	var quality int16
+	var title string
+	var endsAt *time.Time
+	err := f.d.Conn(context.Background()).QueryRow(context.Background(), `
+SELECT content_kind, content_id, owner_account_id, linked_account_ids, pdq_hash, pdq_quality, title, ends_at
+FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&kind, &contentID, &ownerID, &linked, &storedHash, &quality, &title, &endsAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind != "PRODUCT" || contentID != p.ID || ownerID != accountID || len(linked) != 0 || !slices.Equal(storedHash, hash[:]) || quality != 80 || title != p.Title || endsAt != nil {
+		t.Fatalf("registered bank row = %s %s %d %v %x %d %q %v", kind, contentID, ownerID, linked, storedHash, quality, title, endsAt)
+	}
+	f.revoke(measure)
+	var count int
+	if err := f.d.Conn(context.Background()).QueryRow(context.Background(), `SELECT count(*) FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("revoked measure retained bank rows: %d", count)
+	}
+}
+
+func TestMeasureCreatedSkipsLowQualityImageFingerprint(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	p := f.product(storeID, accountID, catalog.StatusActive, 5)
+	lowQualityAsset := uuid.NewV7()
+	f.exec(`INSERT INTO catalog.product_images (product_id, kind, position, asset_id, object_key)
+VALUES ($1, 'GALLERY', 1, $2, 'low-quality.jpg')`, p.ID, lowQualityAsset)
+	var lowHash, eligibleHash pdq.Hash
+	lowHash[0], eligibleHash[0] = 9, 10
+	f.media.Fingerprints[p.Gallery[0].AssetID] = media.ImageFingerprint{Hash: eligibleHash, Quality: 50}
+	f.media.Fingerprints[lowQualityAsset] = media.ImageFingerprint{Hash: lowHash, Quality: 49}
+	measure := f.takedown(storeID, p.ID)
+	var contentID uuid.UUID
+	var quality int16
+	var hash []byte
+	if err := f.d.Conn(context.Background()).QueryRow(context.Background(), `SELECT content_id, pdq_quality, pdq_hash FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&contentID, &quality, &hash); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := f.d.Conn(context.Background()).QueryRow(context.Background(), `SELECT count(*) FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 || contentID != p.ID || quality != 50 || !slices.Equal(hash, eligibleHash[:]) {
+		t.Fatalf("quality 49 must be skipped and quality 50 registered once: count=%d content=%s quality=%d hash=%x", count, contentID, quality, hash)
 	}
 }
 

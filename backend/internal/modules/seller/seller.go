@@ -6,6 +6,7 @@ package seller
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"time"
@@ -685,6 +686,16 @@ func (m *Module) PurgePII(ctx context.Context) (int, error) {
 // 給 worker 與測試呼叫。
 func (m *Module) ExpireMeasure(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
 	return m.suspension.Expire(ctx, measureID, endsAt)
+}
+
+func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return nil, errors.New("seller: measure linked account IDs require the caller's transaction")
+	}
+	if q == nil || measureID == uuid.Nil() || accountID <= 0 {
+		return nil, errors.New("seller: invalid measure linked account ID query")
+	}
+	return m.kyc.MeasureLinkedAccountIDs(ctx, q, measureID, accountID)
 }
 
 // CloseEndedMeasureRequests 把已結束的措施上失去標的的待處理解除請求以 CLOSED（ENDED）結案，回傳結案的請求數；它是

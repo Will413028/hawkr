@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID int64, now time.Time) (blocked bool, err error) {
@@ -44,4 +45,8 @@ func (s *Service) LinkedAccountHits(ctx context.Context, q *store.Queries, at ti
 		hits = append(hits, model.LinkedHit{AccountID: r.AccountID, Identity: identity})
 	}
 	return hits, nil
+}
+
+func (s *Service) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
+	return store.New(q).MeasureLinkedAccountIDs(ctx, store.MeasureLinkedAccountIDsParams{MeasureID: measureID, AccountID: accountID})
 }

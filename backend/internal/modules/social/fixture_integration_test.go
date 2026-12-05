@@ -26,7 +26,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -231,19 +234,20 @@ func (e *eventLog) canceledEvents() []social.PostScheduleCanceled {
 }
 
 type fixture struct {
-	db        *db.DB
-	module    *social.Module
-	deletion  *accountdeletion.Module
-	sellerMod *seller.Module
-	buyers    *buyer.Module
-	sellers   *seller.Reader
-	bus       *events.Bus
-	jobs      *queue
-	media     *media.Module
-	posts     *autoMedia
-	products  *products
-	deleg     *scheduleAuth
-	events    *eventLog
+	db           *db.DB
+	module       *social.Module
+	deletion     *accountdeletion.Module
+	sellerMod    *seller.Module
+	buyers       *buyer.Module
+	sellers      *seller.Reader
+	bus          *events.Bus
+	jobs         *queue
+	media        *media.Module
+	posts        *autoMedia
+	contentmatch *contentmatch.Module
+	products     *products
+	deleg        *scheduleAuth
+	events       *eventLog
 
 	mu   sync.Mutex
 	now  time.Time
@@ -295,6 +299,9 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
+		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},
@@ -314,8 +321,11 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	calendar := bizcalendar.New(database, adminaudit.New(database, f.clock), f.bus)
+	f.contentmatch = contentmatch.New(database, calendar, f.clock, uuid.NewV7)
 	f.module = social.New(social.Deps{
-		DB: database, Events: f.bus, Media: f.posts, Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
+		DB: database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
+		Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: f.deleg},
 		NewID:               uuid.NewV7, Now: f.clock, Logger: logger,
 	})

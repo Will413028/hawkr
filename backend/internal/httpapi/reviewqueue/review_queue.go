@@ -41,6 +41,7 @@ var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.PaymentAccountPurgeStuck:   adminperm.PaymentAccountsGet,
 	rq.SharedBankAccount:          adminperm.SellerMeasuresList,
 	rq.ModerationCase:             adminperm.ModerationCasesList,
+	rq.ContentMatch:               adminperm.SellerMeasuresList,
 }
 
 // Lister 是 handler 需要的模組方法（*reviewqueue.Module 實作它）。
@@ -252,6 +253,11 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("case_id")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_ModerationCaseId{ModerationCaseId: item.CaseID.String()}
+	case rq.ContentMatch:
+		if item.MatchReviewID == nil {
+			return nil, missing("match_review_id")
+		}
+		out.Subject = &adminpb.ReviewQueueItem_MatchReviewId{MatchReviewId: item.MatchReviewID.String()}
 	default:
 		return nil, fmt.Errorf("httpapi/reviewqueue：不認得的種類 %q", item.Kind)
 	}

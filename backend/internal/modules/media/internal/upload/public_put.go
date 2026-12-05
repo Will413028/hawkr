@@ -72,10 +72,14 @@ func (s *Service) PutPublic(ctx context.Context, uploader model.Uploader, body i
 	if err != nil {
 		return PublicPutResult{}, err
 	}
-	return s.stagePublic(ctx, uploader, res.Data, res.Format.ContentType())
+	hash, quality, err := fingerprintColumns(res.PDQHash, res.PDQQuality)
+	if err != nil {
+		return PublicPutResult{}, err
+	}
+	return s.stagePublic(ctx, uploader, res.Data, res.Format.ContentType(), hash, quality)
 }
 
-func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data []byte, contentType string) (PublicPutResult, error) {
+func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data []byte, contentType string, pdqHash []byte, pdqQuality *int16) (PublicPutResult, error) {
 	sum := md5.Sum(data) //nolint:gosec // 暫存列的 declared_md5 欄位要求內容 MD5，不是安全用途
 	declaredMD5 := base64.StdEncoding.EncodeToString(sum[:])
 
@@ -106,7 +110,10 @@ func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data
 	if err != nil {
 		return PublicPutResult{}, fmt.Errorf("media：建立公開暫存上傳：%w", err)
 	}
-	asset := store.InsertAssetParams{ID: assetID, Visibility: string(model.VisibilityPublic), ObjectKey: finalKey, ContentType: contentType, SizeBytes: size}
+	asset := store.InsertAssetParams{
+		ID: assetID, Visibility: string(model.VisibilityPublic), ObjectKey: finalKey, ContentType: contentType, SizeBytes: size,
+		PdqHash: pdqHash, PdqQuality: pdqQuality,
+	}
 	if err := s.commitDirect(ctx, uploadID, asset, bytes.NewReader(data), size, contentType); err != nil {
 		return PublicPutResult{}, err
 	}

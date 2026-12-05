@@ -9,7 +9,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var pubSchemaPath = regexp.MustCompile(`^\.\./\.\./([a-z]+)/db/pub\.sql$`)
+var pubSchemaPath = regexp.MustCompile(`^\.\./\.\./(?:(platform)/)?([a-z]+)/db/pub\.sql$`)
 
 type sqlcConfig struct {
 	SQL []struct {
@@ -76,10 +76,16 @@ func CheckSQLCConfig(module string, config []byte, deps map[string][]string, sch
 			switch {
 			case m == nil:
 				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 列了 %s：只能是自己的 schema.sql、objects.sql 與依賴表允許的模組的 ../../<模組>/db/pub.sql（不得讀別的模組的內部表）", module, s))
-			case m[1] == module:
+			case m[1] == "platform":
+				if !slices.Contains(PlatformPubDependencies[module], m[2]) {
+					out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 讀 %s 的平台 pub.sql，但沒有允許的發布契約", module, m[2]))
+				} else {
+					pubs++
+				}
+			case m[2] == module:
 				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 列了自己的 pub.sql：自己的 query 讀 schema.sql", module))
-			case !slices.Contains(deps[module], m[1]):
-				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 讀 %s 的 pub.sql，但依賴表不允許 %s 依賴 %s", module, m[1], module, m[1]))
+			case !slices.Contains(deps[module], m[2]):
+				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 讀 %s 的 pub.sql，但依賴表不允許 %s 依賴 %s", module, m[2], module, m[2]))
 			default:
 				pubs++
 			}

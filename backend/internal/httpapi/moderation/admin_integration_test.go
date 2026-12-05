@@ -154,7 +154,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellers, Now: clock, Logger: log}
 	reader := seller.NewReader(d, clock)
 	socialModule := social.New(social.Deps{
-		DB: d, Events: bus, Media: ownerMedia{}, Jobs: queue, Buyers: buyers, Stores: reader, StoreBlocks: sellers, NewID: uuid.NewV7, Now: clock, Logger: log,
+		DB: d, Events: bus, Media: ownerMedia{}, Fingerprints: fakeMedia, Jobs: queue, Buyers: buyers, Stores: reader, StoreBlocks: sellers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
 	})
 	delegationDeps.Social = socialModule

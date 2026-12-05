@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -127,6 +128,16 @@ type (
 	RestockNotifier = model.RestockNotifier
 )
 
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+type ContentMatcher interface {
+	Register(context.Context, db.DBTX, contentmatch.Registration) error
+}
+
+type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+
 // 商品狀態與描述區塊的種類。
 const (
 	// MaxBatchIDs 是批次讀取一次的 ID 數上限。
@@ -210,11 +221,14 @@ type Deps struct {
 	// NewID 產生實體的主鍵，組裝點給 uuid.NewV7（ADR 2026-09-25-row-identity-by-data-kind）。
 	NewID func() uuid.UUID
 	// Now 是目前時間；測試注入固定值。
-	Now              func() time.Time
-	Media            Media
-	Events           *events.Bus
-	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
-	StoreAccount     func(context.Context, int64) (int64, error)
+	Now                     func() time.Time
+	Media                   Media
+	Fingerprints            FingerprintReader
+	ContentMatch            ContentMatcher
+	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
+	Events                  *events.Bus
+	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
+	StoreAccount            func(context.Context, int64) (int64, error)
 	// Restock 是補貨通知的下游：catalog 的週期 worker 在 transaction 外呼叫它（B4-4 接 buyer，之前由組裝點給替身）。
 	Restock RestockNotifier
 }
@@ -251,7 +265,7 @@ func New(d Deps) *Module {
 		product:  products,
 		counter:  counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
 		restock:  rs,
-		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID, products, d.StoreAccount),
+		evidence: evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount),
 	}
 }
 

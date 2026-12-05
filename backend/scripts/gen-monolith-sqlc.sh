@@ -10,6 +10,8 @@ for db in "$root"/internal/modules/*/db "$root"/internal/platform/preservation/d
   mkdir -p "$stage/$module"
   cp -R "$db" "$stage/$module/db"
 done
+mkdir -p "$stage/platform/contentmatch/db"
+cp "$root/internal/platform/contentmatch/db/pub.sql" "$stage/platform/contentmatch/db/pub.sql"
 for db in "$stage"/*/db; do
   [ -f "$db/sqlc.yaml" ] || continue
   compgen -G "$db/queries/*.sql" >/dev/null || continue

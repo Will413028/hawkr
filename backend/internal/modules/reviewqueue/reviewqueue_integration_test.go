@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -45,6 +46,7 @@ func setup(t *testing.T) (*db.DB, *reviewqueue.Module) {
 		migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
+		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	))
 	return d, reviewqueue.New(reviewqueue.Deps{DB: d})
 }
@@ -318,7 +320,7 @@ func TestKindsMatchTheSource(t *testing.T) {
 	fns := []string{
 		"seller.review_report_triage", "seller.review_case_decision", "seller.review_case_inquiry_overdue", "seller.review_authority_order",
 		"seller.review_authority_target_notice", "seller.review_measure_appeal", "seller.review_measure_lift_request", "seller.review_measure_review",
-		"seller.review_kyc_application", "seller.review_shared_bank_account", "payment.pub_review_items", "moderation.review_moderation_case",
+		"seller.review_kyc_application", "seller.review_shared_bank_account", "payment.pub_review_items", "moderation.review_moderation_case", "contentmatch.pub_review_items",
 	}
 	var sourceKinds []string
 	for _, fn := range fns {
@@ -376,7 +378,7 @@ func setupICU(t *testing.T) (*db.DB, *reviewqueue.Module) {
 	d, err := db.Open(ctx, db.Config{URL: u.String(), MaxConns: 5, ConnectRetryBudget: 10 * time.Second})
 	must(t, err)
 	t.Cleanup(d.Close)
-	must(t, migrate.Apply(ctx, d, []migrate.Module{{Name: "seller", Dir: seller.Migrations()}, {Name: "payment", Dir: payment.Migrations()}, {Name: "moderation", Dir: moderation.Migrations()}}))
+	must(t, migrate.Apply(ctx, d, []migrate.Module{{Name: "seller", Dir: seller.Migrations()}, {Name: "payment", Dir: payment.Migrations()}, {Name: "moderation", Dir: moderation.Migrations()}, {Name: contentmatch.Schema, Dir: contentmatch.Migrations()}}))
 	return d, reviewqueue.New(reviewqueue.Deps{DB: d})
 }
 

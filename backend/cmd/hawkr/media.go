@@ -25,6 +25,7 @@ type mediaPort interface {
 	ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
 	CopyPublic(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (media.PutPublicResult, error)
 	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (uuid.UUID, error)
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
 }
 
 var (

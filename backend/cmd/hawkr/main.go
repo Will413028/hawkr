@@ -62,6 +62,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -188,6 +189,7 @@ func runServe(ctx context.Context) error {
 	}
 	bus := events.NewBus()
 	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
+	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
 	subscribeBuyerEvents(bus, jc)
 	id := newIdentity(d, bus, idc, log)
 	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
@@ -205,7 +207,7 @@ func runServe(ctx context.Context) error {
 	subscribeBuyerLifecycle(bus, buyerModule)
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
 	subscribeCatalogFavorites(bus, catalogModule)
 	subscribeCatalogMeasures(bus, catalogModule)
 	subscribeCatalogAuthorityOrders(bus, catalogModule)
@@ -231,7 +233,8 @@ func runServe(ctx context.Context) error {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	subscribeContentMatchMeasures(bus, d, contentMatch)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
@@ -402,6 +405,7 @@ func runWorker(ctx context.Context) error {
 	bus := events.NewBus()
 	subscribeBuyerEvents(bus, jc)
 	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
+	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	med, err := newMedia(mediaCfg, d, jc, log)
 	if err != nil {
@@ -414,7 +418,7 @@ func runWorker(ctx context.Context) error {
 	subscribeBuyerLifecycle(bus, buyerModule)
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
 	subscribeCatalogFavorites(bus, catalogModule)
 	subscribeCatalogMeasures(bus, catalogModule)
 	subscribeCatalogAuthorityOrders(bus, catalogModule)
@@ -439,7 +443,8 @@ func runWorker(ctx context.Context) error {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	subscribeContentMatchMeasures(bus, d, contentMatch)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	newDelegation(bus, delegationDeps)
@@ -468,6 +473,7 @@ func runWorker(ctx context.Context) error {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, revalidate.NewWorker(rv, log))
 	med.AddWorkers(workers)
+	contentMatch.AddWorkers(workers)
 	catalogModule.AddEvidenceWorkers(workers)
 	procurementModule := newProcurementWorker(d, jc, buyerModule, bus, llm.New(llm.Procurement, llmConfig, log), catalogModule, sellerModule, procurementOrders{orders}, log)
 	addProcurementWorkers(workers, procurementModule)
@@ -509,6 +515,7 @@ func runWorker(ctx context.Context) error {
 	periodic = append(periodic, procurementModule.PeriodicJobs()...)
 	periodic = append(periodic, procurementModule.OrderPeriodicJobs()...)
 	periodic = append(periodic, bizcalendarrelay.PeriodicJobs()...)
+	periodic = append(periodic, contentMatch.PeriodicJobs()...)
 	queues, err := workerQueues(workerConcurrency, media.Queues())
 	if err != nil {
 		return err

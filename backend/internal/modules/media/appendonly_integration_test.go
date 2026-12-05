@@ -172,8 +172,13 @@ func TestOwnerTransactionIssuesOnlyAppendsAndReads(t *testing.T) {
 	t.Run("ConfirmFields", func(t *testing.T) {
 		rec.reset()
 		err := d.InTx(t.Context(), func(ctx context.Context) error {
-			_, err := media.ConfirmFields(ctx, m, owner, []media.ConfirmItem{{Field: "c", Token: c.Token}, {Field: "e", Token: e.Token}},
+			assets, err := media.ConfirmFields(ctx, m, owner, []media.ConfirmItem{{Field: "c", Token: c.Token}, {Field: "e", Token: e.Token}},
 				media.VisibilityPublic)
+			if err != nil {
+				return err
+			}
+			ids := []uuid.UUID{assets[0].ID, assets[1].ID}
+			_, err = m.ImageFingerprints(ctx, d.Conn(ctx), ids)
 			return err
 		})
 		if err != nil {

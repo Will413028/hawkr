@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/comment"
@@ -34,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -73,6 +75,16 @@ type StoreBlocks = actor.StoreBlocks
 // 由 cmd/hawkr 注入。
 type ProductVerifier = post.ProductVerifier
 
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+type ContentMatcher interface {
+	Register(context.Context, db.DBTX, contentmatch.Registration) error
+}
+
+type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+
 // 商品驗證 port 的結果（port 的實作回傳它們，句子由 social 的目錄給）。
 var (
 	ErrProductNotAvailable = post.ErrProductNotAvailable
@@ -84,10 +96,13 @@ type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	// Media 是 media 模組（*media.Module）：貼文圖在寫入的 transaction 內 Confirm，被換掉、清掉或終態的資產 MarkDeleted。
-	Media  model.Media
-	Jobs   jobs.Enqueuer
-	Buyers Buyers
-	Stores Stores
+	Media                   model.Media
+	Fingerprints            FingerprintReader
+	ContentMatch            ContentMatcher
+	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
+	Jobs                    jobs.Enqueuer
+	Buyers                  Buyers
+	Stores                  Stores
 	// StoreBlocks 檢查店家是否封鎖了買家；正式組裝傳 seller.Module。
 	StoreBlocks StoreBlocks
 	Products    ProductVerifier
@@ -275,7 +290,7 @@ func New(d Deps) *Module {
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
-	ev := evidence.New(d.DB, d.Media, sanctions, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Now, d.NewID)
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Authorizers: authorizers,
@@ -673,6 +688,9 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 		return errors.New("social: MeasureCreated evidence references must be writable")
 	}
 	if err := m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, contents); err != nil {
+		return err
+	}
+	if err := m.evidence.RegisterFingerprints(ctx, e); err != nil {
 		return err
 	}
 	for ref, evidenceRef := range e.EvidenceSnapshots {

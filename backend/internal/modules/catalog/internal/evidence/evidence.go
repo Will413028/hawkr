@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -52,6 +53,14 @@ func (e *EvidenceImageUnavailableError) Error() string {
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
 	MarkDeleted(context.Context, []uuid.UUID) error
+}
+
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+type ContentMatcher interface {
+	Register(context.Context, db.DBTX, contentmatch.Registration) error
 }
 
 var _ Media = (*media.Module)(nil)
@@ -119,6 +128,9 @@ type SnapshotTag struct {
 type Service struct {
 	db           *db.DB
 	media        Media
+	fingerprints FingerprintReader
+	contentmatch ContentMatcher
+	linkedIDs    func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	pres         *preservation.Registry
 	now          func() time.Time
 	newID        func() uuid.UUID
@@ -126,8 +138,8 @@ type Service struct {
 	storeAccount func(context.Context, int64) (int64, error)
 }
 
-func New(database *db.DB, media Media, now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error)) *Service {
-	return &Service{db: database, media: media, pres: preservation.New(database, now), now: now, newID: newID, products: products, storeAccount: storeAccount}
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error)) *Service {
+	return &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: preservation.New(database, now), now: now, newID: newID, products: products, storeAccount: storeAccount}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
@@ -167,6 +179,9 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		}
 		if p.StoreID != event.StoreID {
 			return &TakedownContentError{Kind: contentkind.Product, ID: p.ID}
+		}
+		if err := s.registerFingerprints(ctx, event, p); err != nil {
+			return err
 		}
 		identityCopies := make(map[uuid.UUID]uuid.UUID)
 		for _, id := range imageIDs(p) {
@@ -225,6 +240,48 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 			return err
 		}
 		event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: rowID}
+	}
+	return nil
+}
+
+func (s *Service) registerFingerprints(ctx context.Context, event seller.MeasureCreated, product model.Product) error {
+	assetIDs := imageIDs(product)
+	if len(assetIDs) == 0 {
+		return nil
+	}
+	if s.fingerprints == nil {
+		return errors.New("catalog: media fingerprint reader is required for takedown images")
+	}
+	slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
+	q := s.db.Conn(ctx)
+	fingerprints, err := s.fingerprints.ImageFingerprints(ctx, q, assetIDs)
+	if err != nil {
+		return err
+	}
+	var linkedIDs []int64
+	linkedIDsLoaded := false
+	for _, assetID := range assetIDs {
+		fingerprint, ok := fingerprints[assetID]
+		if !ok || fingerprint.Quality <= 49 {
+			continue
+		}
+		if !linkedIDsLoaded {
+			if s.linkedIDs == nil || s.contentmatch == nil {
+				return errors.New("catalog: content match dependencies are required for takedown images")
+			}
+			linkedIDs, err = s.linkedIDs(ctx, q, event.MeasureID, event.AccountID)
+			if err != nil {
+				return err
+			}
+			linkedIDsLoaded = true
+		}
+		if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
+			ID: s.newID(), MeasureID: event.MeasureID, ContentKind: contentkind.Product, ContentID: product.ID,
+			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
+			Quality: fingerprint.Quality, Title: product.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
+		}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

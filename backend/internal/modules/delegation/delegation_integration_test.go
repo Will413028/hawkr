@@ -100,7 +100,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 		f.media.Key = func(token string) string { return "post/" + token + ".jpg" }
 		f.sellers = seller.NewReader(d, func() time.Time { return f.now })
 		f.realSocial = social.New(social.Deps{
-			DB: d, Events: f.bus, Media: f.media, Jobs: &queue{}, Stores: f.sellers, StoreBlocks: noStoreBlocks{},
+			DB: d, Events: f.bus, Media: f.media, Fingerprints: f.media, Jobs: &queue{}, Stores: f.sellers, StoreBlocks: noStoreBlocks{},
 			ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: NewScheduleAuthorizer(f.deps())},
 			NewID:               uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		})

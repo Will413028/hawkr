@@ -15,10 +15,12 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -31,6 +33,14 @@ const (
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
 	MarkDeleted(context.Context, []uuid.UUID) error
+}
+
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+type ContentMatcher interface {
+	Register(context.Context, db.DBTX, contentmatch.Registration) error
 }
 
 var _ Media = (*media.Module)(nil)
@@ -100,19 +110,97 @@ type Excerpt struct {
 }
 
 type Service struct {
-	db     *db.DB
-	media  Media
-	reader Reader
-	pres   *preservation.Registry
-	now    func() time.Time
-	newID  func() uuid.UUID
+	db           *db.DB
+	media        Media
+	fingerprints FingerprintReader
+	contentmatch ContentMatcher
+	linkedIDs    func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+	reader       Reader
+	pres         *preservation.Registry
+	now          func() time.Time
+	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, reader Reader, now func() time.Time, newID func() uuid.UUID) *Service {
-	return &Service{db: database, media: media, reader: reader, pres: preservation.New(database, now), now: now, newID: newID}
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), reader Reader, now func() time.Time, newID func() uuid.UUID) *Service {
+	return &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, reader: reader, pres: preservation.New(database, now), now: now, newID: newID}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
+
+func (s *Service) RegisterFingerprints(ctx context.Context, event seller.MeasureCreated) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("social: content fingerprints require the seller transaction")
+	}
+	if event.Kind != seller.MeasureContentTakedown {
+		return nil
+	}
+	postIDs := make([]uuid.UUID, 0, len(event.Contents))
+	seen := make(map[uuid.UUID]struct{}, len(event.Contents))
+	for _, ref := range event.Contents {
+		if contentkind.Kind(ref.Kind) != contentkind.Post {
+			continue
+		}
+		if _, ok := seen[ref.ID]; !ok {
+			seen[ref.ID] = struct{}{}
+			postIDs = append(postIDs, ref.ID)
+		}
+	}
+	slices.SortFunc(postIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
+	q := s.db.Conn(ctx)
+	for _, postID := range postIDs {
+		current, err := s.reader.EvidenceContent(ctx, model.Target{Kind: model.TargetPost, ID: postID})
+		if err != nil {
+			return err
+		}
+		if !current.Exists || current.StoreID != event.StoreID || len(current.MediaRefs) == 0 {
+			continue
+		}
+		assetIDs := make([]uuid.UUID, 0, len(current.MediaRefs))
+		for _, raw := range current.MediaRefs {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				return fmt.Errorf("social: invalid content image reference %q: %w", raw, err)
+			}
+			if !slices.Contains(assetIDs, id) {
+				assetIDs = append(assetIDs, id)
+			}
+		}
+		slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
+		if s.fingerprints == nil {
+			return errors.New("social: media fingerprint reader is required for takedown images")
+		}
+		fingerprints, err := s.fingerprints.ImageFingerprints(ctx, q, assetIDs)
+		if err != nil {
+			return err
+		}
+		var linkedIDs []int64
+		linkedIDsLoaded := false
+		for _, assetID := range assetIDs {
+			fingerprint, ok := fingerprints[assetID]
+			if !ok || fingerprint.Quality <= 49 {
+				continue
+			}
+			if !linkedIDsLoaded {
+				if s.linkedIDs == nil || s.contentmatch == nil {
+					return errors.New("social: content match dependencies are required for takedown images")
+				}
+				linkedIDs, err = s.linkedIDs(ctx, q, event.MeasureID, event.AccountID)
+				if err != nil {
+					return err
+				}
+				linkedIDsLoaded = true
+			}
+			if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
+				ID: s.newID(), MeasureID: event.MeasureID, ContentKind: contentkind.Post, ContentID: postID,
+				OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
+				Quality: fingerprint.Quality, Title: current.Body, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 func targetKind(kind contentkind.Kind) (model.TargetKind, error) {
 	switch kind {

@@ -13,6 +13,7 @@ const ModulePath = "github.com/Will413028/hawkr/backend"
 // 對方的子套件一律不得 import。notification 依賴的是它訂閱事件的發布方。
 var Dependencies = map[string][]string{
 	"preservation":      {},
+	"contentmatch":      {},
 	"identity":          {},
 	"media":             {},
 	"payment":           {},
@@ -43,6 +44,10 @@ var Dependencies = map[string][]string{
 	"notification": {
 		"identity", "buyer", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon",
 	},
+}
+
+var PlatformPubDependencies = map[string][]string{
+	"reviewqueue": {"contentmatch"},
 }
 
 // InternalGraph 列出模組內每個 package 可直接 import 的 package。

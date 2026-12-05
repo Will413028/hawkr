@@ -47,5 +47,5 @@ func (s *Service) CopyPublic(ctx context.Context, uploader model.Uploader, sourc
 	if len(data) == 0 {
 		return PublicPutResult{}, fmt.Errorf("media：來源資產 %s 的物件是空的", sourceID)
 	}
-	return s.stagePublic(ctx, uploader, data, src.ContentType)
+	return s.stagePublic(ctx, uploader, data, src.ContentType, src.PdqHash, src.PdqQuality)
 }
