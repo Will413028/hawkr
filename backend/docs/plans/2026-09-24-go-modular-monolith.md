@@ -42,7 +42,7 @@
 - [ ] **client**：四個 client 中用到這個模組的，改用生成的 client，刪除該模組的手寫 REST 呼叫與型別；gateway 刪除該模組的 REST 路由，現有 API 清單（`api/openapi/openapi.yaml`）一起刪掉對應的端點。第二個讓 website 與 admin 都改用 Connect 的模組，把兩邊逐字重複的 Connect 錯誤分類器與重試做成 pnpm workspace 的共用套件（Will 2026-09-26；試點計畫的 client 沿用盤點）。
 - [ ] 刪除舊服務的目錄、compose service、CI workflow 的路徑。proto 只在仍有 Java 呼叫方時保留，並移到 `internal/legacy/`。
 - [ ] **通知型別**：舊服務發往 notification 的每個事件逐一裁決：在 `internal/modules/notification` 定義通知型別並以 in-process 事件訂閱，或不做並附理由；不經 `internal/legacy` 轉接（A8 計畫 D13，Will 2026-11-23；ADR `docs/adr/2026-10-05-notification-module.md` 2026-11-23 修訂）。
-- [ ] D9 gate 通過。
+- [ ] 不連到舊公司的任何端點（全域約束、ADR D9）：自動檢查 `check-legacy-endpoints` 已在轉 public 時移除（`7fb87b1d6`），完成時以 `rg` 確認模組與轉接層只用本機服務或測試替身。
 - [ ] 檢查這個模組相關的既有 ADR：仍然有效，或新增 ADR 取代，並標記 superseded。
 
 ## 階段 0：地基（不改變任何既有行為）
@@ -417,12 +417,12 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - 訂單的付款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；`order.proto` 的 `shipping_status` 不再是 PayUni 狀態碼字串。
   - 訂單號重新設計，不照搬 `OrderNoGenerator`：`"O" + TSID % 10^9` 加上 `UNIQUE(order_no)`，約 3.7 萬筆訂單就有一半機率撞號（生日界）。訂單號是給人看的編號，另開 `UNIQUE` 欄，不由 ID 截斷或取模（PostgreSQL 設計規範 §二）。
   - agent 的「接受報價 → 建單」改在同一個 transaction 內完成，並標記 RFQ ADR 為 superseded。
-  - B7 延後項（B7-6 收尾搬回，見 `2026-11-23-b7-coupon.md`「範圍」與 D1、D3、D17）：刪除 `internal/legacy/couponserver` 的 order 部分（Validate／Reserve／Consume；`ReleaseCoupon` 還有 Java aftersales 呼叫，留到 B9），結帳在同一個 transaction 內呼叫 coupon 的 `Lock`／`Redeem`／`Release` 並改傳 voucher id；Java 的 `coupon_consumption_tasks` 隨 order-service 刪除；MEMBER 投影改成同 transaction 事件並 backfill，刪除 `internal/legacy/couponconsumer`；投影同時接收退款事件，全額退款的訂單不算數，買家在該店沒有其他有效完成訂單就移出會員（D17）。
+  - B7 延後項（B7-6 收尾搬回，見 `2026-11-23-b7-coupon.md`「範圍」與 D1、D3、D17）：刪除 `internal/legacy/couponserver` 的 order 部分（Validate／Reserve／Consume／Release，呼叫方都在 Java order-service），結帳在同一個 transaction 內呼叫 coupon 的 `Lock`／`Redeem`／`Release` 並改傳 voucher id；Java 的 `coupon_consumption_tasks` 隨 order-service 刪除；MEMBER 投影改成同 transaction 事件並 backfill，刪除 `internal/legacy/couponconsumer`；投影同時接收退款事件，全額退款的訂單不算數，買家在該店沒有其他有效完成訂單就移出會員（D17）。
 - [ ] **B9 aftersales**
   - 作品集範圍（Will 2026-11-23）：只做主線——買家取消（未出貨）→ 退款；買家申請退貨 → 賣家同意或拒絕 → 買家自寄並回填追蹤號碼 → 賣家確認收貨 → 退款；逾期由伺服器狀態機推進（賣家不回應、買家逾期未寄）。不做：平台介入裁決（`AfterSaleResolutionService`）與只為它存在的流程；部分退款只保留「指定金額，不超過可退上限」一種，不照搬各種變形。
   - 不改寫、直接刪（Will 2026-11-23）：平台建退貨物流單的 `ShipmentLabelConsumer`、`AfterSaleLabelRetryService`、`ShipmentCreationFailedConsumer`、`ReturnShipmentStatusConsumer`、`StorePickupTimeoutScheduler`，與 PayUni 特有的 `UnknownRefundFallbackConsumer`，以及只發營運告警的 `ReturnStuckAlertScheduler`（作品集沒有人值班接告警）；退貨改成買家自寄、回填追蹤號碼。退貨物流是買家自寄：買家填承運商與追蹤號碼，賣家確認收貨，不經物流商（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂；B3 不做，B9 開工時做）。
   - 取消、退款任務、優惠券補償在同一個 transaction 內完成。
-  - B7 延後項（B7-6 收尾搬回）：刪除 `internal/legacy/couponserver` 剩下的 `ReleaseCoupon` 與補償券轉接 `GrantSellerCompensationCoupon`；B8、B9 都完成後整個 `couponserver` 與 `internal/legacy/proto/coupon` 一起刪；售後在自己的 transaction 內呼叫 coupon 的 `IssueCompensation`，冪等鍵沿用 `(source_type, source_id)`（D4）。
+  - B7 延後項（B7-6 收尾搬回）：刪除 `internal/legacy/couponserver` 剩下的補償券轉接 `GrantSellerCompensationCoupon`；B8、B9 都完成後整個 `couponserver` 與 `internal/legacy/proto/coupon` 一起刪；售後在自己的 transaction 內呼叫 coupon 的 `IssueCompensation`，冪等鍵沿用 `(source_type, source_id)`（D4）。
   - 設定「進行中售後」旗標。
   - `refund_tasks`、`auto_refund_tasks`、`payment_refunds` 收斂成一張退款命令表：payment 的退款列（B2 `RequestRefund`，呼叫端冪等鍵）加上 payment 的 job 就是重試機制，aftersales 不另建重試任務表。
   - 退款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；PayUni 的超商與 ATM 轉帳退款不再適用，非原路退款依 port 的能力描述處理。

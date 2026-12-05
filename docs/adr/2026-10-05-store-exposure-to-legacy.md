@@ -61,3 +61,7 @@ Java 判斷店家狀態只有一個布林 `can_accept_orders`（舊 seller-servi
 ## 修訂：契約把可曝光呈現為 `PUBLIC_LISTING` 能力（2026-10-08，Will）
 
 決策不變，內部機制照舊：`model.MissingExposure`／`Exposable` 仍是唯一規則，公告、`StoreExposureChanged`、`seller.exposure.changed` 與 `can_accept_orders` 都不動。變的只有對賣家 client 的契約：`GetMyStore` 不再有 `exposure`，改為 `capabilities` 中的 `PUBLIC_LISTING`（`active` ⇔ 可曝光，`missing` 就是 `MissingExposure`，條件型別是 `SellerRequirement`）。條件的判斷改成互不重疊：等待刪除的店缺 `NOT_PENDING_DELETION`，不再缺 `STORE_ACTIVE`（`STORE_ACTIVE` 只表示店家沒有關閉）；`Exposable` 的結果不變。見 `2026-09-18-seller-capability-authorization.md` 的同日修訂。
+
+## 修訂：B7 coupon 對停權與等待刪除的處理（2026-12-05，Will）
+
+決策 2 的「coupon 停用優惠券照舊」與待辦的「未確認：等待刪除的店是否也要停用優惠券」由 B7 取代：coupon 不改寫活動資料，也不訂閱停權事件；資格判定時經 seller 查店家此刻是否停權或等待刪除，期間擋賣家發行活動的領券與鎖券，解除或取消刪除後自動恢復（ADR `2026-12-05-coupon-b7-execution-decisions.md`，B7 計畫 D8 修訂與 D18）。理由：等待刪除的店結帳已被擋，買家領到的券用不了，和停權是同一種「此刻不能營業」。
