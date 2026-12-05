@@ -351,6 +351,6 @@ connect:
 	GOWORK=off ../api/generate.sh buf.gen.connect.yaml
 	GOWORK=off ../api/generate.sh buf.gen.legacy.yaml
 
-uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS、Dart，並把來源檔寫成正規形式
+uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS，並把來源檔寫成正規形式
 	../api/check-buf-version.sh
 	buf build ../api -o - | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write

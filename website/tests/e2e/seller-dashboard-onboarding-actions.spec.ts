@@ -280,6 +280,19 @@ const APPROVED_TASK_ACTIONS: TaskActionCase[] = [
 		},
 	},
 	{
+		name: "shipping fee action",
+		taskTitle: "運費設定",
+		panelTitle: "設定運費",
+		cta: "設定運費",
+		location: "/seller-center/me/shipping",
+		verify: async (page) => {
+			await expect(
+				page.getByRole("heading", { name: "運費設定", exact: true }),
+			).toBeVisible();
+			await expect(page.getByLabel("固定運費（每筆訂單）NT$")).toBeVisible();
+		},
+	},
+	{
 		name: "new-product action",
 		taskTitle: "上架商品",
 		panelTitle: "上架第一個商品",
@@ -357,7 +370,7 @@ test.describe("seller dashboard onboarding task actions", {
 		await expect(aside.getByText("建議完成", { exact: true })).toBeVisible();
 		const groups = aside.locator(".seller-onboarding-progress__steps");
 		await expect(groups).toHaveCount(2);
-		await expect(groups.nth(0).locator("li")).toHaveCount(3);
+		await expect(groups.nth(0).locator("li")).toHaveCount(4);
 		await expect(
 			groups.nth(0).getByRole("button", { name: /^商店資料，/ }),
 		).toBeVisible();
@@ -366,6 +379,9 @@ test.describe("seller dashboard onboarding task actions", {
 		).toBeVisible();
 		await expect(
 			groups.nth(0).getByRole("button", { name: /^收款帳戶，/ }),
+		).toBeVisible();
+		await expect(
+			groups.nth(0).getByRole("button", { name: /^運費設定，/ }),
 		).toBeVisible();
 		await expect(groups.nth(1).locator("li")).toHaveCount(2);
 		for (const title of ["上架商品", "商店介紹"]) {

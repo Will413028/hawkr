@@ -283,17 +283,21 @@ export type UiTextKey =
 	| "seller.MeasureState.MEASURE_STATE_SCHEDULED"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION"
 	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
 	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
 	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
 	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
 	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.PaymentAccount.payouts_inactive_note"
 	| "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE"
 	| "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN"
@@ -1237,6 +1241,7 @@ const SELLER_ONBOARDING_ACTION_BUTTON: Readonly<Partial<Record<number, UiTextKey
 	3: "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION",
 	4: "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING",
 	5: "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT",
+	6: "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE",
 };
 
 /** seller.OnboardingAction.button；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
@@ -1250,6 +1255,7 @@ const SELLER_ONBOARDING_TASK_ID_DESCRIPTION: Readonly<Partial<Record<number, UiT
 	1: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE",
 	2: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
 	3: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
 /** seller.OnboardingTaskId.description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
@@ -1263,6 +1269,7 @@ const SELLER_ONBOARDING_TASK_ID_PANEL_DESCRIPTION: Readonly<Partial<Record<numbe
 	1: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE",
 	2: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
 	3: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
 /** seller.OnboardingTaskId.panel_description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
@@ -1276,6 +1283,7 @@ const SELLER_ONBOARDING_TASK_ID_PANEL_TITLE: Readonly<Partial<Record<number, UiT
 	1: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE",
 	2: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
 	3: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
 /** seller.OnboardingTaskId.panel_title；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */

@@ -19,15 +19,6 @@
       "why": "偏好畫面要顯示伺服器回傳的有效分類。"
     },
     {
-      "id": "seller-notification-settings-show-server-category",
-      "stack": "flutter:seller-app",
-      "file": "seller-app/lib/features/notification/presentation/notification_settings_screen.dart",
-      "old": "      byCategory.putIfAbsent(e.category, () => []).add(e);",
-      "new": "      if (e.category != NotificationCategory.NOTIFICATION_CATEGORY_CHAT) {\n        byCategory.putIfAbsent(e.category, () => []).add(e);\n      }",
-      "test": "test/features/notification/notification_settings_test.dart one switch per entry the server returns",
-      "why": "賣家通知設定要保留伺服器回傳的有效分類。"
-    },
-    {
       "id": "checkout-valid-temperature-does-not-block",
       "stack": "website",
       "file": "website/lib/checkout/validation-block.ts",

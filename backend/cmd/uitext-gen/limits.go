@@ -36,12 +36,12 @@ const (
 	limitImageItems = "image_items"
 )
 
-// limitKinds 依輸出順序列出每種上限：Limits 的欄位名、Go 常數的字尾、Dart 常數的字尾。
-var limitKinds = []struct{ Kind, Field, GoSuffix, DartSuffix string }{
-	{limitItems, "max_items", "", "MaxItems"},
-	{limitRunes, "max_runes", "Runes", "MaxRunes"},
-	{limitTotalRunes, "max_total_runes", "TotalRunes", "MaxTotalRunes"},
-	{limitImageItems, "max_image_items", "ImageItems", "MaxImageItems"},
+// limitKinds 依輸出順序列出每種上限：Limits 的欄位名、Go 常數的字尾。
+var limitKinds = []struct{ Kind, Field, GoSuffix string }{
+	{limitItems, "max_items", ""},
+	{limitRunes, "max_runes", "Runes"},
+	{limitTotalRunes, "max_total_runes", "TotalRunes"},
+	{limitImageItems, "max_image_items", "ImageItems"},
 }
 
 // LimitField 是一個欄位上的一個上限。一個欄位可以同時掛幾種上限（例如 repeated string 的個數與每個元素的長度），各自是一個 LimitField。
@@ -79,27 +79,21 @@ func (l *LimitField) pkg() string {
 	return best
 }
 
-func (l *LimitField) kindInfo() (goSuffix, dartSuffix string) {
+func (l *LimitField) goSuffix() string {
 	for _, k := range limitKinds {
 		if k.Kind == l.Kind {
-			return k.GoSuffix, k.DartSuffix
+			return k.GoSuffix
 		}
 	}
-	return "", ""
+	return ""
 }
 
 // goName 是 Go 常數名：Max<訊息><欄位><字尾>，字尾依種類為空、Runes、TotalRunes、ImageItems。
 // 訊息路徑不含 package：catalog.ProductInput 的 title 的 max_runes 是 MaxProductInputTitleRunes。
 func (l *LimitField) goName() string {
-	suffix, _ := l.kindInfo()
+	suffix := l.goSuffix()
 	msg := strings.TrimPrefix(l.Message, l.pkg()+".")
 	return "Max" + pascal(msg) + pascal(l.Name) + suffix
-}
-
-// dartName 是 Dart 常數名：<package><訊息><欄位>Max<Items|Runes|TotalRunes|ImageItems>。
-func (l *LimitField) dartName() string {
-	_, suffix := l.kindInfo()
-	return lowerFirst(pascal(l.Path())) + suffix
 }
 
 // LimitFields 讀出 image 裡所有掛了 limits 的欄位，依訊息與欄位宣告順序排列。
@@ -265,14 +259,4 @@ func EmitTSLimits(fields []*LimitField) []byte {
 
 func limitConstName(l *LimitField) string {
 	return constName(l.Path()) + "_MAX_" + strings.ToUpper(l.unit())
-}
-
-// EmitDartLimits 生成 hawkr_ui_text 的 limits.g.dart：每個上限一個 int 常數，名稱 <package><訊息><欄位>Max<Items|Runes|TotalRunes|ImageItems>。
-func EmitDartLimits(fields []*LimitField) []byte {
-	var b strings.Builder
-	b.WriteString("// dart format off\n// 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。\n")
-	for _, l := range fields {
-		fmt.Fprintf(&b, "\n/// %s 的上限（%s，%s）。\nconst int %s = %d;\n", l.Path(), limitsOption, l.unit(), l.dartName(), l.Value())
-	}
-	return []byte(b.String())
 }

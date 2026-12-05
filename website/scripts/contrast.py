@@ -1,29 +1,23 @@
 #!/usr/bin/env python3
-"""三端色票的前景色 × 背景色 WCAG 對比檢查，website CI 以 `pnpm run contrast:check` 當常駐閘門（任何不合格或解不出來的組合即 exit 1）。
+"""website 與 admin 色票的前景色 × 背景色 WCAG 對比檢查，website CI 以 `pnpm run contrast:check` 當常駐閘門（任何不合格或解不出來的組合即 exit 1）。
 
 新增或改動 token 時，先看有沒有被現有的組合表（如 WEB_SURFACES、WEB_TEXT、STATUS_PAIRS）涵蓋，沒有就在對應的表加一組（以 token 名稱解析值，不寫死色碼）；掃描涵蓋的目錄改了，同步 website-ci.yml 的 paths。
 
-讀三端與 admin 的 token 值（不寫死色碼）：
+讀 website 與 admin 的 token 值（不寫死色碼）：
   - website  styles/foundation/00-color-config.css、01-tokens-theme.css、styles/components/ui-kit.css
   - admin    src/app/globals.css、src/styles/AdminVisualRefresh.css（側欄深底）
-  - buyer-app  lib/core/theme/app_colors.dart
-  - seller-app lib/core/theme/app_colors.dart
 
-另掃使用處：淡底（primary 的半透明選取底、surface-panel）上的強調文字必須用 text-accent-on-tint
-（App 是 textAccentOnTint），不得用 primaryStrong 系的 token；違反就列出檔案與行號並 exit 1。
-另掃四類使用處（scan_usage_extra）：(a) 輔色（secondary／accentFill）當文字色，或輔色底上放淺色字；
-(b) 透明度寫法的底（bg-hk-*/NN、rgb(var(--x-rgb) / a)、Dart withOpacity／withValues(alpha:)）以白與 page 合成後的對比；
-(c) order_color_tokens.dart 這類前景與底成對定義的狀態 badge；(d) 暗色底上的主色文字與圖形（文字 4.5、圖形 3）。
+另掃使用處：淡底（primary 的半透明選取底、surface-panel）上的強調文字必須用 text-accent-on-tint；違反就列出檔案與行號並 exit 1。
+另掃三類使用處（scan_usage_extra）：(a) 輔色（secondary）當文字色；(b) 透明度寫法的底（bg-hk-*/NN、rgb(var(--x-rgb) / a)）以白與 page 合成後的對比；(c) 暗色底上的主色文字與圖形（文字 4.5、圖形 3）。
 
-另掃第三類（scan_usage_text）：(1) 品牌色系的淺色 token（對白底 < 3:1，如 secondarySoft、primarySoft、secondary）被用在文字 `color:` 或 Dart `TextStyle(color:)`，
-同規則／同 widget 沒有夠深的底就不合格；(2) Dart 依「解析到的最終色」判斷（別名先解析，解析後等於輔色的字就不合格），不看名字；
-(3) 掃 admin 的 CSS 與 TSX（admin 沒有暗色模式，只看亮色）；(4) 固定色（品牌色 token）的亮色規則沒有暗色覆寫時，在暗色 page／card／elevated 上也算一次
+另掃第三類（scan_usage_text）：(1) 品牌色系的淺色 token（對白底 < 3:1，如 primarySoft）被用在文字 `color:`，
+同規則沒有夠深的底就不合格；(2) 掃 admin 的 CSS 與 TSX（admin 沒有暗色模式，只看亮色）；(3) 固定色（品牌色 token）的亮色規則沒有暗色覆寫時，在暗色 page／card／elevated 上也算一次
 （半透明底疊上去），TSX 的 `dark:bg-*` 群組與同變體的字色比對。
 限制（這支腳本是啟發式，不是語意分析）：
   - 找「同 widget 的底」只往前看 14 行；CSS 只看同一條規則，不看祖先元素的底；找不到底的 on-dark 色只放行白、cream、inkOnDark 三個值。
-  - 狀態色（status-*、warning、danger…）與中性灰的文字不在 (1) 範圍（D11：狀態色保留原值）；Dart (1) 只判斷名稱鏈含 brand／primary／secondary／accent 的別名。
+  - 狀態色（status-*、warning、danger…）與中性灰的文字不在 (1) 範圍（D11：狀態色保留原值）。
   - (4) 的既有缺口記在 KNOWN_DARK_GAPS（每個檔的筆數，舊綠色時代就沒有暗色覆寫，值只是跟著換成橘；不得增加），不是已修好；新增的規則會被擋。
-  - 純裝飾字（DECORATIVE_SELECTORS）與深色漸層底（ON_DARK_FILES）是明列的例外。
+  - 純裝飾字（DECORATIVE_SELECTORS）是明列的例外。
   - TSX 只看字串字面值內的 Tailwind class，不看條件式組出來的 class。
 
 規則（WCAG 2.x）：一般文字 < 4.5 或非文字 UI 元件 < 3.0 就 exit 1；
@@ -287,29 +281,6 @@ def _num(s: str) -> float:
 
 
 
-class Dart:
-    DECL = re.compile(r"static\s+const\s+Color\s+(\w+)\s*=\s*([^;]+);")
-
-    def __init__(self, path: Path):
-        src = re.sub(r"//[^\n]*", "", path.read_text(encoding="utf8"))
-        self.raw = {m.group(1): m.group(2).strip() for m in self.DECL.finditer(src)}
-
-    def token(self, name: str, bg: RGBA | None = None, seen: tuple[str, ...] = ()) -> RGBA:
-        if name not in self.raw:
-            raise KeyError(f"沒有 AppColors.{name}")
-        v = self.raw[name]
-        m = re.fullmatch(r"Color\(0x([0-9A-Fa-f]{8})\)", v)
-        if m:
-            h = m.group(1)
-            c = parse_hex("#" + h[2:] + h[:2])
-            return over(c, bg) if bg is not None and c[3] < 1 else c
-        if re.fullmatch(r"\w+", v) and v not in seen:
-            return self.token(v, bg, seen + (name,))
-        raise ValueError(f"AppColors.{name} 解不出來：{v}")
-
-
-
-
 class Report:
     def __init__(self) -> None:
         self.rows: list[tuple[str, str, str, str, float, float, str]] = []
@@ -456,63 +427,6 @@ def check_status_web(css: Css, rep: Report) -> None:
         rep.safe(g, f"{name}：前景 × 底", lambda bg=bg, fg=fg: (css.token(fg), css.token(bg)), "text", enforce=False)
 
 
-def check_dart(app: str, d: Dart, rep: Report) -> None:
-    g = f"{app}-app"
-
-    def t(name: str, bg: RGBA | None = None) -> RGBA:
-        return d.token(name, bg)
-
-    surfaces = ["surfacePage", "surfaceCream", "surfaceMuted", "surfacePanel", "neutralWhite"]
-    on_primary = "textInverse"
-    for bg in ("actionPrimary", "primaryDark", "brandPrimaryStrong", "brandPrimaryDeep"):
-        rep.safe(g, f"按鈕文字({on_primary}) × {bg}", lambda bg=bg: (t(on_primary), t(bg)), "text")
-        rep.safe(g, f"白字(neutralWhite) × {bg}", lambda bg=bg: (t("neutralWhite"), t(bg)), "text")
-    rep.safe(g, "commerceCheckoutForeground × commerceCheckoutAction" if "commerceCheckoutAction" in d.raw else "brandInk × brandSecondary",
-             (lambda: (t("commerceCheckoutForeground"), t("commerceCheckoutAction"))) if "commerceCheckoutAction" in d.raw else (lambda: (t("brandInk"), t("brandSecondary"))), "text")
-    if "commerceCartAction" in d.raw:
-        rep.safe(g, "commerceCartForeground × commerceCartAction", lambda: (t("commerceCartForeground"), t("commerceCartAction")), "text")
-    for s in surfaces:
-        fg_link = "textAccentOnTint" if s == "surfacePanel" else "primary"
-        rep.safe(g, f"連結／互動文字 {fg_link} × {s}", lambda s=s, f=fg_link: (t(f), t(s)), "text")
-        rep.safe(g, f"secondary 文字 {fg_link} × {s}", lambda s=s, f=fg_link: (t("secondary" if f == "primary" else f), t(s)), "text")
-        rep.safe(g, f"textAccentOnTint × {s}", lambda s=s: (t("textAccentOnTint"), t(s)), "text")
-        rep.safe(g, f"focus／邊框元件 primary × {s}", lambda s=s: (t("primary"), t(s)), "ui")
-        rep.safe(g, f"textPrimary × {s}", lambda s=s: (t("textPrimary"), t(s)), "text")
-        rep.safe(g, f"textMuted × {s}", lambda s=s: (t("textMuted"), t(s)), "text")
-        rep.safe(g, f"textEmphasis × {s}", lambda s=s: (t("textEmphasis"), t(s)), "text")
-        rep.safe(g, f"brandInk × {s}", lambda s=s: (t("brandInk"), t(s)), "text")
-    for soft in ("primarySoft", "primaryHover", "primaryActive"):
-        for s in ("surfaceCream", "surfacePage"):
-            def fn(soft=soft, s=s):
-                bg = t(s)
-                bgc = over(t(soft), bg)
-                return t("textAccentOnTint"), bgc
-
-            rep.safe(g, f"互動文字 textAccentOnTint × {soft} over {s}", fn, "text")
-    rep.safe(g, "brandInk × brandSecondary", lambda: (t("brandInk"), t("brandSecondary")), "text")
-    rep.safe(g, "brandInk × brandSecondarySoft", lambda: (t("brandInk"), t("brandSecondarySoft")), "text")
-    rep.safe(g, "brandInk × brandPrimarySoft", lambda: (t("brandInk"), t("brandPrimarySoft")), "text")
-    rep.safe(g, "brandPrimaryStrong × brandPrimarySoft", lambda: (t("brandPrimaryStrong"), t("brandPrimarySoft")), "text")
-    rep.safe(g, "brandPrimaryDeep × brandPrimarySoft", lambda: (t("brandPrimaryDeep"), t("brandPrimarySoft")), "text")
-    rep.safe(g, "brandInkOnDark × brandPrimaryStrong", lambda: (t("brandInkOnDark"), t("brandPrimaryStrong")), "text")
-    rep.safe(g, "brandInkOnDark × brandPrimaryDeep", lambda: (t("brandInkOnDark"), t("brandPrimaryDeep")), "text")
-    rep.safe(g, "brandInkOnDark × brandInk", lambda: (t("brandInkOnDark"), t("brandInk")), "text")
-    rep.safe(g, "大字 brandPrimary × surfaceCream", lambda: (t("brandPrimary"), t("surfaceCream")), "large")
-    rep.safe(g, "大字 白 × brandPrimary（>=24px）", lambda: (t("neutralWhite"), t("brandPrimary")), "large")
-    rep.safe(g, "logo brandPrimary × surfaceCream（圖形）", lambda: (t("brandPrimary"), t("surfaceCream")), "ui")
-    rep.safe(g, "logo 檯面 brandInk × surfaceCream（圖形）", lambda: (t("brandInk"), t("surfaceCream")), "ui")
-    rep.safe(g, "logo 檯面 brandInkOnDark × neutralInk（深色 splash，圖形）", lambda: (t("brandInkOnDark"), t("neutralInk")), "ui")
-    rep.safe(g, "logo brandPrimary × neutralInk（深色 splash，圖形）", lambda: (t("brandPrimary"), t("neutralInk")), "ui")
-    rep.safe(g, "warning 底上的 onWarning", lambda: (t("onWarning"), t("warning")), "text")
-    rep.safe(g, "warningText × warningSoft over surfaceCream", lambda: (t("warningText"), over(t("warningSoft"), t("surfaceCream"))), "text")
-    rep.safe(g, "邊框 borderInput × surfaceCream（輸入框 UI 元件）", lambda: (t("borderInput"), t("surfaceCream")), "ui", enforce=False)
-    g2 = f"狀態色（值未變，只列出不判定）{app}"
-    for name, fg, bg in (("success", "neutralWhite", "success"), ("danger", "neutralWhite", "danger"), ("info", "neutralWhite", "info"), ("warning", "onWarning", "warning")):
-        rep.safe(g2, f"{name}：前景 × 底", lambda fg=fg, bg=bg: (t(fg), t(bg)), "text", enforce=False)
-
-
-
-
 def check_home_scope(root: Path, rep: Report) -> None:
     src = (root / "website/styles/features/home.css").read_text(encoding="utf8")
     base = Css(root)
@@ -606,8 +520,7 @@ TINT_BG = re.compile(r"primary-subtle|primary-soft|surface-panel|--theme-primary
 ACCENT_TEXT = re.compile(r"(?<![-\w])color:\s*var\(--(?:theme-(?:text-accent|action-primary|action-secondary|action-primary-hover)|color-brand-primary-strong)(?![\w-])")
 TW_TINT_BG = re.compile(r"(?<![\w-])(?:[a-z-]+:)*!?bg-hk-(?:primary-subtle|primary-soft|surface-panel|primary-border)\b")
 TW_ACCENT_TEXT = re.compile(r"(?<![\w-])(?:[a-z-]+:)*!?text-hk-(?:accent|primary|secondary|primary-hover|primary-strong)(?![\w-])")
-DART_TINT_BG = re.compile(r"(?:color|backgroundColor):\s*(?:[^,;]*\?\s*)?AppColors\.(?:primarySoft|primaryActive|primaryHover|surfacePanel|neutralPanel)\b")
-DART_ACCENT_TEXT = re.compile(r"color:\s*(?:[^,;]*\?\s*)?(?:const\s+)?AppColors\.(?:primary|secondary|actionPrimary|brandPrimaryStrong)\b(?!\w)")
+
 
 
 def _line_of(source: str, pos: int) -> int:
@@ -635,26 +548,6 @@ def scan_usage(root: Path, rep: Report) -> list[str]:
                 lit = m.group(0)
                 if TW_TINT_BG.search(lit) and TW_ACCENT_TEXT.search(lit):
                     bad.append(f"{rel}:{_line_of(src, m.start())}: {lit[:80]}")
-    for app in ("buyer", "seller"):
-        for path in tracked_files(root, f"{app}-app/lib", "*.dart"):
-            if path.name == "app_colors.dart":
-                continue
-            lines = path.read_text(encoding="utf8").split("\n")
-            for i, line in enumerate(lines):
-                if not DART_TINT_BG.search(line) or "border" in line.lower():
-                    continue
-                depth = 0
-                for j in range(i + 1, min(len(lines), i + 24)):
-                    nxt = lines[j]
-                    depth += nxt.count("(") - nxt.count(")")
-                    if depth < -1:
-                        break
-                    if DART_ACCENT_TEXT.search(nxt):
-                        back = " ".join(lines[max(i + 1, j - 5) : j + 1])
-                        last_text = max(back.rfind("TextStyle("), back.rfind("copyWith("))
-                        last_other = max(back.rfind("BoxDecoration("), back.rfind("Border"), back.rfind("Icon("), back.rfind("Indicator("), back.rfind("ColorFilter"))
-                        if last_text > last_other:
-                            bad.append(f"{path.relative_to(root)}:{j + 1}: {nxt.strip()[:70]}")
     for b in bad:
         rep.errors.append(f"淡底上的強調文字沒有用 on-tint token：{b}")
     return bad
@@ -677,21 +570,13 @@ CSS_ALPHA_BG = re.compile(r"rgba?\(\s*var\(\s*(--[\w-]+?)-rgb\s*\)\s*/\s*([\d.]+
 CSS_FG = re.compile(r"(?<![-\w])(?:color|fill|stroke):\s*(var\([^;{}]*\)|#[0-9a-fA-F]{3,8})\s*(?:!important)?\s*;")
 BRAND_FG = re.compile(r"brand-primary(?!-deep)|theme-text-accent(?!-on-tint)|theme-action-|hkui-primary(?!-foreground)")
 DARK_SEL = re.compile(r"\.dark\b|\[data-theme=\"dark\"\]|prefers-color-scheme:\s*dark")
-DART_TEXT_CTX = ("TextStyle(", "copyWith(")
-DART_FILL_CTX = ("BoxDecoration(", "Border", "Icon(", "Indicator(", "ColorFilter", "Material(", "Container(", "DecoratedBox(", "Chip(")
-DART_SECONDARY = r"AppColors\.(?:accentFill|accent|brandSecondary)\b"
-DART_SECONDARY_TEXT = re.compile(r"color:\s*(?:[^,;]*\?\s*)?(?:const\s+)?" + DART_SECONDARY)
-DART_SECONDARY_BG = re.compile(r"(?:color|backgroundColor):\s*(?:[^,;]*\?\s*)?(?:const\s+)?" + DART_SECONDARY)
-DART_LIGHT_FG = re.compile(r"color:\s*(?:const\s+)?AppColors\.(?:textInverse|bgCard|neutralWhite|neutralCream|white)\b")
-DART_ALPHA_PRIMARY_BG = re.compile(r"(?:color|backgroundColor):\s*(?:const\s+)?AppColors\.(brandPrimary|brandPrimaryStrong|primary)\.(?:withOpacity\(\s*([\d.]+)\s*\)|withValues\(\s*alpha:\s*([\d.]+)\s*\))")
-DART_PRIMARY_FG = re.compile(r"color:\s*(?:const\s+)?AppColors\.(primary|brandPrimaryStrong|actionPrimary)\b(?!\w)")
 
 
 def _ratio_vs(fg: RGBA, bg: RGBA) -> float:
     return ratio(over(fg, bg), bg)
 
 
-def scan_usage_extra(root: Path, css: Css, darts: dict[str, Dart], rep: Report) -> list[str]:
+def scan_usage_extra(root: Path, css: Css, rep: Report) -> list[str]:
     bad: list[str] = []
     white = (255.0, 255.0, 255.0, 1.0)
     page = css.token("--theme-surface-page")
@@ -765,55 +650,6 @@ def scan_usage_extra(root: Path, css: Css, darts: dict[str, Dart], rep: Report) 
                 for f in fgs:
                     if f.group(2) == "brand-secondary":
                         bad.append(f"(a) 輔色當文字色 {rel}:{_line_of(src, m.start())}: {f.group(0)}")
-    for app, d in darts.items():
-        base_dir = root / f"{app}-app/lib"
-        for path in tracked_files(root, f"{app}-app/lib", "*.dart"):
-            if path.name == "app_colors.dart":
-                continue
-            lines = path.read_text(encoding="utf8").split("\n")
-            for i, line in enumerate(lines):
-                rel = f"{path.relative_to(root)}:{i + 1}"
-                back = " ".join(lines[max(0, i - 5) : i + 1])
-                last_text = max(back.rfind(k) for k in DART_TEXT_CTX)
-                last_fill = max(back.rfind(k) for k in DART_FILL_CTX)
-                if DART_SECONDARY_TEXT.search(line) and last_text > last_fill:
-                    bad.append(f"(a) 輔色當文字色 {rel}: {line.strip()[:70]}")
-                if DART_SECONDARY_BG.search(line) and last_fill >= last_text:
-                    for j in range(i + 1, min(len(lines), i + 14)):
-                        if DART_LIGHT_FG.search(lines[j]) and any(k in " ".join(lines[max(i, j - 4) : j + 1]) for k in DART_TEXT_CTX):
-                            bad.append(f"(a) 輔色底上放淺色字 {path.relative_to(root)}:{j + 1}: {lines[j].strip()[:60]}")
-                            break
-                        if lines[j].count(")") > lines[j].count("(") + 2:
-                            break
-                am = DART_ALPHA_PRIMARY_BG.search(line)
-                if am:
-                    a = float(am.group(2) or am.group(3))
-                    base = d.token(am.group(1))
-                    surfs = [d.token("neutralWhite"), d.token("surfaceCream"), d.token("surfacePage")]
-                    for j in range(i + 1, min(len(lines), i + 14)):
-                        nxt = lines[j]
-                        if DART_PRIMARY_FG.search(nxt) and any(k in " ".join(lines[max(i, j - 4) : j + 1]) for k in DART_TEXT_CTX):
-                            fg = d.token(DART_PRIMARY_FG.search(nxt).group(1))  # type: ignore[union-attr]
-                            worst = min(_ratio_vs(fg, over((*base[:3], a), sf)) for sf in surfs)
-                            if worst + 1e-9 < 4.5:
-                                bad.append(f"(b) 半透明底上對比 {worst:.2f} {path.relative_to(root)}:{j + 1}: {nxt.strip()[:60]}")
-                            break
-    table = root / "buyer-app/lib/features/order/order_color_tokens.dart"
-    if table.exists():
-        raw = {m.group(1): m.group(2) for m in re.finditer(r"static const (\w+) = AppColors\.(\w+);", table.read_text(encoding="utf8"))}
-        d = darts["buyer"]
-        text = table.read_text(encoding="utf8")
-        fn = re.search(r"foregroundFor\(Color background\)\s*\{(.*?)\n  \}", text, re.S)
-        backgrounds = {"attentionFill": "onAttention", "neutralSurface": "onAttention", "primary": "onPrimary", "neutral": "onPrimary", "progress": "onPrimary"}
-        for bg_name, fg_name in backgrounds.items():
-            if bg_name not in raw or fg_name not in raw:
-                continue
-            if fn is None:
-                continue
-            expected = "onAttention" if re.search(rf"background == {bg_name}\b", fn.group(1)) else "onPrimary"
-            r = _ratio_vs(d.token(raw[expected]), d.token(raw[bg_name]))
-            if r + 1e-9 < 4.5:
-                bad.append(f"(c) badge {expected}×{bg_name} 對比 {r:.2f}：order_color_tokens.dart")
     for b in bad:
         rep.errors.append(f"使用處掃描：{b}")
     return bad
@@ -825,9 +661,6 @@ ACCENT_FAMILY = re.compile(r"brand-(?:primary|secondary)|--hk-(?:primary|seconda
 ON_DARK_NAME = re.compile(r"foreground|-on-|inverse|contrast|ink-on-dark")
 FIXED_TOKEN = re.compile(r"var\(\s*--color-brand-(?:primary|primary-strong|primary-deep|secondary)\s*[,)]")
 DECORATIVE_SELECTORS = {".benefit-num"}
-ON_DARK_FILES = {
-    "seller-app/lib/features/coupon/presentation/widgets/preview_card.dart": ("brandPrimaryStrong", "primaryDark"),
-}
 KNOWN_DARK_GAPS: dict[str, int] = {
     "website/styles/components/sheet.css": 3,
     "website/styles/components/ui-kit.css": 1,
@@ -842,23 +675,7 @@ PRINT_GAPS = False
 ON_DARK_OK = {"#ffffff", "#fffdf7", "#f5f7fa"}
 CSS_COLOR_PROP = re.compile(r"(?<![-\w])color:\s*(var\([^;{}]*\)|#[0-9a-fA-F]{3,8}|rgba?\([^;{}]*\))\s*(?:!important)?\s*;")
 CSS_BG_DECL = re.compile(r"background(?:-color)?\s*:\s*([^;]*)")
-DART_COLOR_CLAUSE = re.compile(r"(?<![\w])color:\s*([^,;]*)")
-DART_APP_COLOR = re.compile(r"(?:const\s+)?AppColors\.(\w+)(\.with\w+\([^)]*\))?")
-DART_FILL_LINE = re.compile(r"(?:color|backgroundColor):\s*(?:const\s+)?(?:AppColors\.(\w+)|Color\(0x([0-9A-Fa-f]{8})\))")
 TW_CLASS = re.compile(r"(?<![\w-])((?:[a-z0-9\[\]=&>_-]+:)*)(!?)(bg|text)-hk-([a-z0-9-]+?)(?:/(\d+))?(?![\w-])")
-
-
-def _dart_chain(d: "Dart", name: str) -> list[str]:
-    out, seen = [name], {name}
-    while name in d.raw and re.fullmatch(r"\w+", d.raw[name]) and d.raw[name] not in seen:
-        name = d.raw[name]
-        out.append(name)
-        seen.add(name)
-    return out
-
-
-def _dart_brand_family(d: "Dart", name: str) -> bool:
-    return any(re.match(r"brand(?!Ink)|primary|secondary|accent", n) for n in _dart_chain(d, name))
 
 
 def _is_light(c: RGBA) -> bool:
@@ -869,10 +686,9 @@ def _canonical_on_dark(c: RGBA) -> bool:
     return hexs(c) in ON_DARK_OK
 
 
-def scan_usage_text(root: Path, css: Css, admin_css: Css, darts: dict[str, Dart], rep: Report) -> list[str]:
-    """(1) 淺色 token 當文字；(2) Dart 依解析值；(3) admin；(4) 沒有暗色覆寫的規則在暗色 surface 上也算一次；TSX 的 dark: 群組。"""
+def scan_usage_text(root: Path, css: Css, admin_css: Css, rep: Report) -> list[str]:
+    """掃描淺色 token 文字、admin 樣式、暗色覆寫與 TSX dark: 群組。"""
     bad: list[str] = []
-    white = (255.0, 255.0, 255.0, 1.0)
     dark_surfs = [css.token(n, "dark") for n in ("--theme-surface-page", "--theme-surface-card", "--theme-surface-elevated")]
 
     def css_files(base: Path):
@@ -973,52 +789,6 @@ def scan_usage_text(root: Path, css: Css, admin_css: Css, darts: dict[str, Dart]
                     if worst + 1e-9 < 4.5 and not _canonical_on_dark(fgc):
                         bad.append(f"(4) TSX dark: 群組 {worst:.2f} {path.relative_to(root)}:{_line_of(src, m.start())}: {b.group(0)} × {f.group(0)}")
 
-    secondary_values = {app: d.token("brandSecondary") for app, d in darts.items()}
-    for app, d in darts.items():
-        for path in tracked_files(root, f"{app}-app/lib", "*.dart"):
-            if path.name == "app_colors.dart":
-                continue
-            lines = path.read_text(encoding="utf8").split("\n")
-            for i, line in enumerate(lines):
-                cm = DART_COLOR_CLAUSE.search(line)
-                if not cm:
-                    continue
-                back = " ".join(lines[max(0, i - 5) : i + 1])
-                if max(back.rfind(k) for k in DART_TEXT_CTX) <= max(back.rfind(k) for k in DART_FILL_CTX):
-                    continue
-                for am in DART_APP_COLOR.finditer(cm.group(1)):
-                    try:
-                        fg = d.token(am.group(1))
-                    except (KeyError, ValueError):
-                        continue
-                    rel = f"{path.relative_to(root)}:{i + 1}"
-                    sv = secondary_values[app]
-                    if abs(fg[0] - sv[0]) < 1 and abs(fg[1] - sv[1]) < 1 and abs(fg[2] - sv[2]) < 1:
-                        bad.append(f"(2) 解析後是輔色的字 AppColors.{am.group(1)} {rel}")
-                        continue
-                    if not _is_light(fg) or _canonical_on_dark(fg) or (am.group(2) and "alpha" in am.group(2)) or not _dart_brand_family(d, am.group(1)):
-                        continue
-                    rel_file = str(path.relative_to(root))
-                    if rel_file in ON_DARK_FILES:
-                        worst = min(ratio(fg, d.token(n)) for n in ON_DARK_FILES[rel_file])
-                        if worst + 1e-9 < 4.5:
-                            bad.append(f"(1) 深色漸層底上的淺色字 {worst:.2f} {rel}")
-                        continue
-                    fills = []
-                    for j in range(max(0, i - 14), i):
-                        fm = DART_FILL_LINE.search(lines[j])
-                        ctx = " ".join(lines[max(0, j - 3) : j + 1])
-                        if fm and max(ctx.rfind(k) for k in DART_FILL_CTX) > max(ctx.rfind(k) for k in DART_TEXT_CTX):
-                            try:
-                                fills.append(d.token(fm.group(1)) if fm.group(1) else parse_hex("#" + fm.group(2)[2:] + fm.group(2)[:2]))
-                            except (KeyError, ValueError):
-                                pass
-                    if fills:
-                        worst = min(_ratio_vs(fg, over(fills[-1], sf)) for sf in (white, d.token("surfacePage")))
-                        if worst + 1e-9 < 4.5:
-                            bad.append(f"(1) 淺色字 AppColors.{am.group(1)} × 同 widget 的底 {worst:.2f} {rel}")
-                    elif not _canonical_on_dark(fg):
-                        bad.append(f"(1) 淺色 token 當文字 AppColors.{am.group(1)}（{hexs(fg)}，找不到深色底）{rel}")
     for b in bad:
         rep.errors.append(f"使用處掃描 3：{b}")
     return bad
@@ -1041,12 +811,9 @@ def main(argv: list[str]) -> int:
     check_home_scope(root, rep)
     check_admin_sidebar(root, rep)
     scan_usage(root, rep)
-    darts = {app: Dart(root / f"{app}-app/lib/core/theme/app_colors.dart") for app in ("buyer", "seller")}
-    scan_usage_extra(root, css, darts, rep)
+    scan_usage_extra(root, css, rep)
     admin_css = Css(root, [root / "admin/src/app/globals.css", root / "admin/src/styles/AdminVisualRefresh.css"])
-    scan_usage_text(root, css, admin_css, darts, rep)
-    for app, d in darts.items():
-        check_dart(app, d, rep)
+    scan_usage_text(root, css, admin_css, rep)
 
     last = None
     for group, label, fg, bg, r, need, verdict in rep.rows:

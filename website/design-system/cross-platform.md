@@ -1,41 +1,36 @@
 # Hawkr 跨平台視覺契約
 
-這份契約把 **Web、買家 App、賣家 App 現有且相同的設計值**連到實際程式碼，讓日後改動能被檢查。品牌規則入口仍是 [`DESIGN.md`](../DESIGN.md)。[cross-platform-tokens.json](./cross-platform-tokens.json) 是供檢查器與元件庫閱讀的來源對照，**不是第四套 runtime token，也不會產生尚未被產品使用的 CSS／Dart 檔案**。
+這份契約把 **Web 現有的設計值**連到實際程式碼，讓日後改動能被檢查。品牌規則入口仍是 [`DESIGN.md`](../DESIGN.md)。[cross-platform-tokens.json](./cross-platform-tokens.json) 是供檢查器與元件庫閱讀的來源對照，**不是另一套 runtime token，也不會產生尚未被產品使用的 CSS 檔案**。
+
+兩支 Flutter App 已從 repo 刪除，行動端改以 Swift 重寫（ADR `docs/adr/2026-12-06-ios-only-swift-single-app.md`）；下文提到買家 App、賣家 App 的段落是刪除前的現況，給 Swift 版對齊用，原始檔在 tag `flutter-freeze-2026-12-06`。
 
 ## 日常檢查
 
-在 Web repository 執行：
+在 website 目錄執行：
 
 ```sh
-# Web CI 可獨立執行；明確顯示 App 尚未檢查
 node scripts/check-cross-platform-tokens.mjs
 
-# 本機同時檢查兩個 App；缺任一個 repository 就失敗
-node scripts/check-cross-platform-tokens.mjs --apps-root ..
-
-# 驗證檢查器會擋住真實 drift、失效 alias、缺檔與透明度改動
+# 驗證檢查器會擋住真實 drift、失效 alias 與非 Web CSS 來源
 node --test tests/check-cross-platform-tokens.test.mjs
 ```
 
-`--apps-root` 指向含有 `hawkr_buyer/` 與 `hawkr_seller/` 的工作區。契約沒有綁定開發者的絕對路徑。預設 Web root 依腳本位置決定，因此可從其他 cwd 呼叫。
+預設 Web root 依腳本位置決定，因此可從其他 cwd 呼叫。
 
 ## 現在保護什麼
 
-- 15 個品牌色、12 個中性色，以及已一致的淺色表面、文字、主要操作、邊框與狀態角色。
+- 15 個品牌色、12 個中性色，以及淺色表面、文字、主要操作、邊框與狀態角色。
 - 4px 間距節奏、foundation 圓角 6／8／12／16／24／32 與 pill。
-- 已一致的 12／14／16／18／20／24 字級、正文與強調字重、正文行高。
-- 標準／強調 easing，以及 Web UI kit 與 App 共用的 200ms 動效時間。
+- 12／14／16／18／20／24 字級、正文與強調字重、正文行高。
+- 標準／強調 easing，以及 Web UI kit 的 200ms 動效時間。
 
-目前共 **72 個三端共同 token**。各平台 binding 都有來源檔案、CSS 變數或 Dart `Class.member`；TextStyle 再指向 `fontSize`／`fontWeight`／`height`。checker 會解析 alias，避免只檢查色票卻漏掉已改色的 semantic role。
+目前共 **81 個 token**。每個 binding 指向來源 CSS 檔與 CSS 變數；checker 會解析 alias，避免只檢查色票卻漏掉已改色的 semantic role。
 
 | Runtime 來源 | 責任 |
 | --- | --- |
 | `styles/foundation/00-color-config.css` | Web 色票與淺／深色語意 |
 | `styles/foundation/01-tokens-theme.css` | Web foundation 字級、間距、圓角與動效 |
 | `styles/components/ui-kit.css` | Web 共享元件的 UI token |
-| 兩個 App 的 `lib/core/theme/app_colors.dart` | Flutter 色票與語意 alias |
-| 兩個 App 的 `lib/core/theme/hk_tokens.dart` | Flutter 間距、圓角、控制項與動效 |
-| 兩個 App 的 `lib/core/theme/app_typography.dart` | Flutter 文字角色 |
 
 ## 已確認、尚未統一的差異
 

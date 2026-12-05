@@ -62,6 +62,10 @@ const PAGES: readonly PageRule[] = [
 	},
 	{ prefix: "/seller-center/me", exact: true, capability: C.ACCOUNT_CLOSE },
 	{
+		prefix: "/seller-center/me/shipping",
+		capability: C.STOREFRONT_WRITE,
+	},
+	{
 		prefix: "/seller-center/me/certifications",
 		capability: C.STOREFRONT_WRITE,
 	},

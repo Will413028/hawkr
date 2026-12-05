@@ -1,7 +1,7 @@
 name: API contract
 
-# 對外 API 的契約（根目錄 api/，Protobuf＋Connect）：buf lint、buf breaking，以及兩支 App 共用的
-# Dart 套件 packages/hawkr_api、website 與 admin 共用的 TS 套件 packages/hawkr-api-ts 的生成物 drift。
+# 對外 API 的契約（根目錄 api/，Protobuf＋Connect）：buf lint、buf breaking，以及 website 與 admin 共用的
+# TS 套件 packages/hawkr-api-ts 的生成物 drift。
 # Go 的生成物 drift 在 backend-monolith 檢查。決策：docs/adr/2026-09-26-external-contract-protobuf-connect.md。
 #
 # buf CLI 的版本固定在 api/.buf-version；外掛由各消費端自己的 lockfile 固定，一律在本機執行。
@@ -10,10 +10,6 @@ on:
   pull_request:
     paths: &api_paths
       - 'api/**'
-      - 'packages/hawkr_api/**'
-      - 'packages/hawkr_ui_text/tool/check_hardcoded_han.dart'
-      - 'packages/hawkr_ui_text/pubspec.yaml'
-      - 'packages/hawkr_ui_text/pubspec.lock'
       - 'packages/hawkr-api-ts/**'
       # 根目錄的 pnpm workspace（TS 套件的依賴與 lockfile）。
       - 'package.json'
@@ -67,15 +63,15 @@ jobs:
       - name: googleapis 的版本一致
         if: always()
         run: |
-          # api/ 的 deps（field_behavior，鎖在 buf.lock）與 TS、Dart 生成 google/rpc/error_details.proto 的
+          # api/ 的 deps（field_behavior，鎖在 buf.lock）與 TS 生成 google/rpc/error_details.proto 的
           # buf.gen.yaml 用同一個 commit（ADR 2026-09-25-api-error-model 的後果）。
-          # 預期的釘選共 3 處：api/buf.yaml 的 deps 一處，兩個 buf.gen.yaml（TS、Dart）各一處。
-          files=(api/buf.yaml packages/hawkr-api-ts/buf.gen.yaml packages/hawkr_api/buf.gen.yaml)
+          # 預期的釘選共 2 處：api/buf.yaml 的 deps 一處，TS 的 buf.gen.yaml 一處。
+          files=(api/buf.yaml packages/hawkr-api-ts/buf.gen.yaml)
           lock=$(awk '/name: buf.build\/googleapis\/googleapis/{f=1; next} f && /commit:/{print $2; exit}' api/buf.lock)
           pins=$( { grep -ho 'buf.build/googleapis/googleapis:[0-9a-f]*' "${files[@]}" | sed 's/.*://'; echo "$lock"; } | sort -u)
           count=$(grep -hc 'buf.build/googleapis/googleapis:' "${files[@]}" | awk '{s+=$1} END {print s}')
           echo "$pins"
-          if [ -z "$lock" ] || [ "$(grep -c . <<<"$pins")" != 1 ] || [ "$count" != 3 ]; then
+          if [ -z "$lock" ] || [ "$(grep -c . <<<"$pins")" != 1 ] || [ "$count" != 2 ]; then
             echo "::error::googleapis 的版本不一致或缺少：api/buf.lock 與 ${files[*]}"
             exit 1
           fi
@@ -94,105 +90,6 @@ jobs:
           # 上線前的 v1alpha1 不檢查（api/buf.yaml 的 ignore_unstable_packages）。WKT 這類 import 不是
           # 我們的契約，不再被任何檔案引用時會從 image 消失，不算破壞性變更。
           buf breaking api --against ".git#ref=${BASE},subdir=api" --exclude-imports
-
-  dart:
-    name: Dart 套件（packages/hawkr_api）：生成物 drift、analyze、test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: packages/hawkr_api
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: 讀取 buf 與 Flutter 的版本
-        id: versions
-        working-directory: .
-        run: |
-          echo "buf=$(cat api/.buf-version)" >> "$GITHUB_OUTPUT"
-          echo "flutter=$(jq -r .flutter packages/hawkr_api/.fvmrc)" >> "$GITHUB_OUTPUT"
-      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
-        with:
-          version: ${{ steps.versions.outputs.buf }}
-          setup_only: true
-      # 套件自己的 .fvmrc；要和兩支 App 的 Flutter 相容（App 以 path 依賴它）。
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version: ${{ steps.versions.outputs.flutter }}
-          channel: stable
-          cache: true
-      - run: dart pub get
-
-      - name: 生成物 drift
-        run: |
-          ../../api/generate.sh buf.gen.yaml
-          if [ -n "$(git status --porcelain -- .)" ]; then
-            git status --short -- .
-            echo "::error::packages/hawkr_api 與 api/ 不一致，請在本機跑 ../../api/generate.sh buf.gen.yaml 後 commit"
-            exit 1
-          fi
-
-      - name: dart analyze
-        if: always()
-        run: dart analyze
-
-      # 生成物（lib/gen）不檢查：connect 的 Dart 插件的輸出不是 format-clean。
-      - name: dart format
-        if: always()
-        run: find lib test -name '*.dart' -not -path 'lib/gen/*' -print0 | xargs -0 dart format --output=none --set-exit-if-changed
-
-      # 錯誤分派的情境表在 api/testdata，四個 client 共用（ADR 2026-09-25-api-error-model 的 D7）。
-      - name: dart test
-        if: always()
-        run: dart test
-
-      # 套件不放使用者面文字（ADR 2026-10-17-multi-locale-architecture D4）；baseline 是空的，任何漢字字串字面值都失敗。
-      - name: Guard hardcoded Han literals (ratchet)
-        if: always()
-        working-directory: packages/hawkr_ui_text
-        run: |
-          dart pub get
-          dart run tool/check_hardcoded_han.dart --baseline ../hawkr_api/tool/han_baseline.json ../hawkr_api/lib
-
-      - name: Guard hardcoded Han baseline is not loosened
-        if: always()
-        working-directory: packages/hawkr_ui_text
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            old_sha="$PR_BASE_SHA"
-          else
-            old_sha="$PUSH_BEFORE"
-          fi
-          is_pr=false
-          if [ "$EVENT_NAME" = "pull_request" ]; then is_pr=true; fi
-          if [ -z "$old_sha" ] || [ "$old_sha" = "0000000000000000000000000000000000000000" ]; then
-            if [ "$is_pr" = "true" ]; then
-              echo "::error::pull_request has no base sha to compare against"
-              exit 1
-            fi
-            echo "skip: no comparison commit for event $EVENT_NAME"
-            exit 0
-          fi
-          if ! git fetch --no-tags --depth=1 origin "$old_sha"; then
-            if [ "$is_pr" = "true" ]; then
-              echo "::error::cannot fetch base $old_sha"
-              exit 1
-            fi
-            echo "skip: cannot fetch $old_sha for event $EVENT_NAME"
-            exit 0
-          fi
-          old_file="$RUNNER_TEMP/han_baseline.old.json"
-          if ! git show "$old_sha:packages/hawkr_api/tool/han_baseline.json" > "$old_file"; then
-            echo "skip: $old_sha has no packages/hawkr_api/tool/han_baseline.json (the baseline is being introduced)"
-            exit 0
-          fi
-          dart pub get
-          dart run tool/check_hardcoded_han.dart --baseline ../hawkr_api/tool/han_baseline.json --check-baseline-against "$old_file"
 
   ts:
     name: TS 套件（packages/hawkr-api-ts）：生成物 drift、tsc、biome、vitest
@@ -249,8 +146,7 @@ jobs:
       - name: 由 presets.ts 重新生成並比對
         run: |
           node backend/workers/image-gateway/scripts/gen-client-presets.mjs
-          paths=(website/lib/media/image-presets.generated.ts admin/src/utils/image-presets.generated.ts
-            packages/hawkr_api/lib/image_presets.g.dart)
+          paths=(website/lib/media/image-presets.generated.ts admin/src/utils/image-presets.generated.ts)
           if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git status --short -- "${paths[@]}"
             echo "::error::client 的 preset 常數與 backend/workers/image-gateway/src/presets.ts 不一致，請在本機跑 node backend/workers/image-gateway/scripts/gen-client-presets.mjs 後 commit"

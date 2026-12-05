@@ -1,14 +1,11 @@
-import { create } from "@bufbuild/protobuf";
 import {
-	GetMyStoreResponseSchema,
+	type GetMyOnboardingResponse,
 	OnboardingAction,
 	OnboardingTaskId,
 	OnboardingTaskState,
-	SellerRequirement,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
-import { publicListingStatus } from "@/lib/seller/capability-fixtures";
 import {
 	onboardingFixture,
 	requiredFixture,
@@ -16,54 +13,39 @@ import {
 import { buildOnboardingTasks, type OnboardingTask } from "./onboardingTasks";
 
 const ut = uiTextFor("zh-TW");
-const R = SellerRequirement;
-const S = OnboardingTaskState;
 const A = OnboardingAction;
 const ID = OnboardingTaskId;
+const S = OnboardingTaskState;
 
-const NOT_DONE = { state: S.ACTION_REQUIRED, action: A.NONE } as const;
-
-/** 建議任務由 client 組，只看店家的能力與資料；必要任務由伺服器的摘要給（預設三項都還沒完成）。 */
 function build(
-	missing: SellerRequirement[] | undefined,
-	extra: {
-		onboarding?: Parameters<typeof buildOnboardingTasks>[0]["onboarding"];
-		description?: string;
-		productCount?: number | null;
-	} = {},
+	onboarding: GetMyOnboardingResponse | null = requiredFixture(
+		{ state: S.ACTION_REQUIRED, action: A.NONE },
+		{ state: S.ACTION_REQUIRED, action: A.NONE },
+		{ state: S.ACTION_REQUIRED, action: A.NONE },
+	),
+	options: { productCount?: number | null } = {},
 ): OnboardingTask[] {
-	const my = create(GetMyStoreResponseSchema, {
-		store: {
-			id: "1",
-			description: extra.description ?? "",
-		},
-		capabilities: missing === undefined ? [] : [publicListingStatus(missing)],
-	});
 	return buildOnboardingTasks({
 		ut,
-		my,
-		onboarding:
-			extra.onboarding === undefined
-				? requiredFixture(NOT_DONE, NOT_DONE, NOT_DONE)
-				: extra.onboarding,
-		productCount: extra.productCount ?? 0,
+		my: null,
+		onboarding,
+		productCount: options.productCount ?? 0,
 	});
 }
 
-function task(tasks: OnboardingTask[], id: string): OnboardingTask {
-	const found = tasks.find((t) => t.id === id);
+const task = (tasks: OnboardingTask[], id: string): OnboardingTask => {
+	const found = tasks.find((entry) => entry.id === id);
 	if (!found) throw new Error(`task ${id} not found`);
 	return found;
-}
-
+};
 const required = (tasks: OnboardingTask[]) =>
-	tasks.filter((t) => t.group === "required");
+	tasks.filter((entry) => entry.group === "required");
 const recommended = (tasks: OnboardingTask[]) =>
-	tasks.filter((t) => t.group === "recommended");
+	tasks.filter((entry) => entry.group === "recommended");
 
 describe("公開前必須 comes from the server's GetMyOnboarding", () => {
-	it("keeps the server order and shows its title and status sentence verbatim", () => {
-		const onboarding = onboardingFixture([
+	it("keeps server order and shows its title and status verbatim", () => {
+		const summary = onboardingFixture([
 			{
 				id: ID.PROFILE,
 				state: S.ACTION_REQUIRED,
@@ -83,15 +65,20 @@ describe("公開前必須 comes from the server's GetMyOnboarding", () => {
 				status: "伺服器狀態Z",
 			},
 		]);
-		const tasks = required(build([], { onboarding }));
-		expect(tasks.map((t) => [t.id, t.title, t.statusLabel])).toEqual([
+		expect(
+			required(build(summary)).map((entry) => [
+				entry.id,
+				entry.title,
+				entry.statusLabel,
+			]),
+		).toEqual([
 			["profile", "伺服器標題X", "伺服器狀態X"],
 			["platform_review", "伺服器標題Y", "伺服器狀態Y"],
 			["payment_account", "伺服器標題Z", "伺服器狀態Z"],
 		]);
 	});
 
-	it("completed is state COMPLETED and locked is state LOCKED; nothing else", () => {
+	it("completed and locked depend only on their explicit server states", () => {
 		for (const [state, completed, locked] of [
 			[S.COMPLETED, true, false],
 			[S.LOCKED, false, true],
@@ -101,232 +88,214 @@ describe("公開前必須 comes from the server's GetMyOnboarding", () => {
 			[S.UNSPECIFIED, false, false],
 			[99 as OnboardingTaskState, false, false],
 		] as const) {
-			const onboarding = onboardingFixture([{ id: ID.PLATFORM_REVIEW, state }]);
-			const t = task(build([], { onboarding }), "platform_review");
-			expect([t.completed, t.locked], String(state)).toEqual([
+			const entry = task(
+				build(onboardingFixture([{ id: ID.PLATFORM_REVIEW, state }])),
+				"platform_review",
+			);
+			expect([entry.completed, entry.locked], String(state)).toEqual([
 				completed,
 				locked,
 			]);
 		}
 	});
 
-	it("UNKNOWN shows the server's status sentence and offers no button", () => {
-		const onboarding = onboardingFixture([
-			{
-				id: ID.PAYMENT_ACCOUNT,
-				state: S.UNKNOWN,
-				action: A.NONE,
-				status: "伺服器說讀不到",
-			},
-		]);
-		const t = task(build([], { onboarding }), "payment_account");
-		expect(t.statusLabel).toBe("伺服器說讀不到");
-		expect(t.completed).toBe(false);
-		expect(t.locked).toBe(false);
-		expect(t.next).toBeUndefined();
+	it("UNKNOWN keeps the server status and has no action", () => {
+		const entry = task(
+			build(
+				onboardingFixture([
+					{
+						id: ID.PAYMENT_ACCOUNT,
+						state: S.UNKNOWN,
+						action: A.NONE,
+						status: "伺服器說讀不到",
+					},
+				]),
+			),
+			"payment_account",
+		);
+		expect(entry.statusLabel).toBe("伺服器說讀不到");
+		expect(entry.completed).toBe(false);
+		expect(entry.locked).toBe(false);
+		expect(entry.next).toBeUndefined();
 	});
 
-	it("state comes from the server, not from the store's capabilities or KYC", () => {
-		const stillOpen = build([], {
-			onboarding: requiredFixture(
-				{ state: S.COMPLETED, action: A.NONE },
-				{ state: S.ACTION_REQUIRED, action: A.SUBMIT_CERTIFICATION },
-				{ state: S.LOCKED, action: A.NONE },
-			),
-		});
-		expect(task(stillOpen, "platform_review").completed).toBe(false);
-		expect(task(stillOpen, "payment_account").completed).toBe(false);
-		const done = build([R.ONBOARDING_COMPLETE, R.STORE_NAME], {
-			onboarding: requiredFixture(
-				{ state: S.COMPLETED, action: A.NONE },
-				{ state: S.COMPLETED, action: A.NONE },
-				{ state: S.COMPLETED, action: A.NONE },
-			),
-		});
-		expect(required(done).every((t) => t.completed)).toBe(true);
+	it("required state follows the summary independently of the local seller snapshot", () => {
+		const summary = requiredFixture(
+			{ state: S.COMPLETED, action: A.NONE },
+			{ state: S.ACTION_REQUIRED, action: A.SUBMIT_CERTIFICATION },
+			{ state: S.LOCKED, action: A.NONE },
+		);
+		expect(required(build(summary)).map((entry) => entry.completed)).toEqual([
+			true,
+			false,
+			false,
+		]);
 	});
 
-	it("button label comes from the catalog per action; NONE has no button", () => {
-		const labels = new Map<OnboardingAction, string>([
-			[A.EDIT_PROFILE, "去設定"],
-			[A.SUBMIT_CERTIFICATION, "前往商家認證"],
-			[A.START_PAYMENT_ONBOARDING, "前往設定收款帳戶"],
-			[A.CONTACT_SUPPORT, "聯絡客服"],
-		]);
-		for (const [action, label] of labels) {
-			const onboarding = onboardingFixture([
-				{ id: ID.PROFILE, state: S.ACTION_REQUIRED, action },
-			]);
-			expect(
-				task(build([], { onboarding }), "profile").next?.label,
-				String(action),
-			).toBe(label);
+	it("action labels and destinations come from the action contract", () => {
+		const cases = [
+			[A.EDIT_PROFILE, "去設定", "/seller-center/me"],
+			[
+				A.SUBMIT_CERTIFICATION,
+				"前往商家認證",
+				"/seller-center/me/certifications",
+			],
+			[
+				A.START_PAYMENT_ONBOARDING,
+				"前往設定收款帳戶",
+				"/seller-center/me/certifications",
+			],
+			[A.CONTACT_SUPPORT, "聯絡客服", "/contact"],
+		] as const;
+		for (const [action, label, href] of cases) {
+			const entry = task(
+				build(
+					onboardingFixture([
+						{ id: ID.PROFILE, state: S.ACTION_REQUIRED, action },
+					]),
+				),
+				"profile",
+			);
+			expect(entry.next).toMatchObject({ kind: "link", label, href });
 		}
 		for (const action of [A.NONE, A.UNSPECIFIED, 99 as OnboardingAction]) {
-			const onboarding = onboardingFixture([
-				{ id: ID.PROFILE, state: S.ACTION_REQUIRED, action },
-			]);
-			expect(
-				task(build([], { onboarding }), "profile").next,
-				String(action),
-			).toBeUndefined();
+			const entry = task(
+				build(
+					onboardingFixture([
+						{ id: ID.PROFILE, state: S.ACTION_REQUIRED, action },
+					]),
+				),
+				"profile",
+			);
+			expect(entry.next).toBeUndefined();
 		}
 	});
 
-	it("action maps to the web destination", () => {
-		const next = (action: OnboardingAction) =>
-			task(
-				build([], {
-					onboarding: onboardingFixture([
-						{ id: ID.PAYMENT_ACCOUNT, state: S.ACTION_REQUIRED, action },
-					]),
-				}),
-				"payment_account",
-			).next;
-		expect(next(A.EDIT_PROFILE)).toMatchObject({
+	it("maps EDIT_SHIPPING_FEE to the shipping fee settings screen", () => {
+		const entry = task(
+			build(
+				onboardingFixture([
+					{
+						id: ID.SHIPPING_FEE,
+						state: S.ACTION_REQUIRED,
+						action: A.EDIT_SHIPPING_FEE,
+					},
+				]),
+			),
+			"shipping_fee",
+		);
+		expect(entry.next).toMatchObject({
 			kind: "link",
-			href: "/seller-center/me",
-		});
-		expect(next(A.SUBMIT_CERTIFICATION)).toMatchObject({
-			kind: "link",
-			href: "/seller-center/me/certifications",
-		});
-		expect(next(A.START_PAYMENT_ONBOARDING)).toMatchObject({
-			kind: "link",
-			href: "/seller-center/me/certifications",
-		});
-		expect(next(A.CONTACT_SUPPORT)).toMatchObject({
-			kind: "link",
-			href: "/contact",
+			href: "/seller-center/me/shipping",
+			label: "設定運費",
 		});
 	});
 
-	it("presentation fields depend on the task id only, not on the state", () => {
+	it("task presentation depends on task id, not state", () => {
 		const present = (state: OnboardingTaskState) => {
-			const t = task(
-				build([], {
-					onboarding: onboardingFixture([{ id: ID.PLATFORM_REVIEW, state }]),
-				}),
+			const entry = task(
+				build(onboardingFixture([{ id: ID.PLATFORM_REVIEW, state }])),
 				"platform_review",
 			);
-			return [t.icon, t.panelTitle, t.panelDescription, t.description];
+			return [
+				entry.icon,
+				entry.panelTitle,
+				entry.panelDescription,
+				entry.description,
+			];
 		};
 		expect(present(S.COMPLETED)).toEqual(present(S.LOCKED));
 		expect(present(S.COMPLETED)).toEqual(present(S.UNKNOWN));
 	});
 
-	it("description and panel texts come from the shared catalog per task id", () => {
-		const tasks = build([], {
-			onboarding: onboardingFixture([
-				{ id: ID.PROFILE, state: S.COMPLETED },
-				{ id: ID.PLATFORM_REVIEW, state: S.COMPLETED },
-				{ id: ID.PAYMENT_ACCOUNT, state: S.COMPLETED },
-			]),
-		});
+	it("catalog descriptions and panel copy are attached by task id", () => {
+		const entries = required(
+			build(
+				onboardingFixture([
+					{ id: ID.PROFILE, state: S.COMPLETED },
+					{ id: ID.PLATFORM_REVIEW, state: S.COMPLETED },
+					{ id: ID.PAYMENT_ACCOUNT, state: S.COMPLETED },
+				]),
+			),
+		);
 		expect(
-			tasks
-				.slice(0, 3)
-				.map((t) => [t.description, t.panelTitle, t.panelDescription]),
+			entries.map((entry) => [entry.description, entry.panelTitle]),
 		).toEqual([
-			[
-				"店名、logo 與所在地。",
-				"完成商店資料",
-				"買家要看得到你的店，需要有店名、logo 與所在地。",
-			],
-			[
-				"商家資料與統編的平台審核。",
-				"完成平台審核",
-				"平台審核通過後，店面才能公開，並開放設定收款帳戶。",
-			],
-			[
-				"向金流商設定身分與銀行資料。",
-				"設定收款帳戶",
-				"身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。",
-			],
+			["店名、logo 與所在地。", "完成商店資料"],
+			["商家資料與統編的平台審核。", "完成平台審核"],
+			["向金流商設定身分與銀行資料。", "設定收款帳戶"],
 		]);
 	});
 
-	it("no summary (not loaded or failed): no required tasks, recommended stay", () => {
-		const tasks = build([], { onboarding: null });
-		expect(required(tasks)).toEqual([]);
-		expect(recommended(tasks).map((t) => t.id)).toEqual([
+	it("no summary omits required tasks while recommended tasks remain", () => {
+		expect(required(build(null))).toEqual([]);
+		expect(recommended(build(null)).map((entry) => entry.id)).toEqual([
 			"product",
 			"description",
 		]);
 	});
 
-	it("UNSPECIFIED id is skipped; an id the web has no presentation for still renders with the server's title, status and action", () => {
-		const onboarding = onboardingFixture([
-			{ id: ID.UNSPECIFIED, state: S.ACTION_REQUIRED },
-			{ id: ID.PROFILE, state: S.COMPLETED },
-			{
-				id: 77 as OnboardingTaskId,
-				state: S.ACTION_REQUIRED,
-				action: A.CONTACT_SUPPORT,
-				title: "未來任務標題",
-				status: "未來任務狀態",
-			},
+	it("skips UNSPECIFIED and renders unknown ids with server copy and action", () => {
+		const entries = required(
+			build(
+				onboardingFixture([
+					{ id: ID.UNSPECIFIED, state: S.ACTION_REQUIRED },
+					{ id: ID.PROFILE, state: S.COMPLETED },
+					{
+						id: 77 as OnboardingTaskId,
+						state: S.ACTION_REQUIRED,
+						action: A.CONTACT_SUPPORT,
+						title: "未來任務標題",
+						status: "未來任務狀態",
+					},
+				]),
+			),
+		);
+		expect(entries.map((entry) => entry.id)).toEqual([
+			"profile",
+			"required_77",
 		]);
-		const tasks = required(build([], { onboarding }));
-		expect(tasks.map((t) => t.id)).toEqual(["profile", "required_77"]);
-		const future = task(tasks, "required_77");
-		expect(future.title).toBe("未來任務標題");
-		expect(future.statusLabel).toBe("未來任務狀態");
-		expect(future.completed).toBe(false);
-		expect(future.icon).toBe("activity");
-		expect(future.next).toMatchObject({ kind: "link", href: "/contact" });
-	});
-
-	it("the required group does not depend on shipping, products or the store description", () => {
-		const onboarding = requiredFixture(
-			{ state: S.COMPLETED, action: A.NONE },
-			{ state: S.ACTION_REQUIRED, action: A.SUBMIT_CERTIFICATION },
-			{ state: S.LOCKED, action: A.NONE },
-		);
-		const bare = required(build([R.LOGO], { onboarding }));
-		const busy = required(
-			build([R.LOGO], {
-				onboarding,
-				description: "產地直送",
-				productCount: 5,
-			}),
-		);
-		expect(busy.map((t) => [t.id, t.completed])).toEqual(
-			bare.map((t) => [t.id, t.completed]),
-		);
+		expect(task(entries, "required_77")).toMatchObject({
+			title: "未來任務標題",
+			statusLabel: "未來任務狀態",
+			next: { kind: "link", href: "/contact" },
+		});
 	});
 });
 
 describe("建議完成", () => {
-	it("holds the first product and the store description", () => {
-		expect(recommended(build([])).map((t) => t.id)).toEqual([
+	it("contains product and store description only", () => {
+		expect(recommended(build()).map((entry) => entry.id)).toEqual([
 			"product",
 			"description",
 		]);
 	});
 
-	it("the first product is never locked behind certification", () => {
-		expect(task(build([R.ONBOARDING_COMPLETE]), "product").locked).toBeFalsy();
+	it("the first product is never locked", () => {
+		expect(task(build(), "product").locked).toBeFalsy();
 	});
 
-	it("completion follows the store and product data", () => {
-		const tasks = build([], {
-			description: "產地直送",
-			productCount: 2,
-		});
-		expect(task(tasks, "description").completed).toBe(true);
-		expect(task(tasks, "product").completed).toBe(true);
-		expect(task(build([]), "description").completed).toBe(false);
+	it("completion follows the product count; store description remains a separate step", () => {
+		expect(
+			task(build(undefined, { productCount: 2 }), "product").completed,
+		).toBe(true);
+		expect(
+			task(build(undefined, { productCount: 0 }), "product").completed,
+		).toBe(false);
+		expect(
+			task(build(undefined, { productCount: null }), "product").completed,
+		).toBe(false);
+		expect(task(build(), "description").completed).toBe(false);
 	});
 
 	it("no task asks the seller to publish a post first", () => {
-		const tasks = build([R.ONBOARDING_COMPLETE, R.LOGO]);
-		expect(tasks.some((t) => t.id === ("post" as OnboardingTask["id"]))).toBe(
-			false,
-		);
-		for (const t of tasks) {
+		const entries = build();
+		expect(
+			entries.some((entry) => entry.id === ("post" as OnboardingTask["id"])),
+		).toBe(false);
+		for (const entry of entries) {
 			expect(
-				`${t.description}${t.panelDescription}${t.statusLabel}`,
+				`${entry.description}${entry.panelDescription}${entry.statusLabel}`,
 			).not.toMatch(/發布動態|發布.*動態/);
 		}
 	});

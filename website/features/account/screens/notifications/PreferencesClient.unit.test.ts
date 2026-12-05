@@ -116,6 +116,22 @@ describe("PreferencesClient", () => {
 		});
 	});
 
+	it("不可關閉的項目鎖住且不呼叫更新", async () => {
+		mocks.entries = [
+			entry(NotificationCategory.COMMENT, NotificationChannel.PUSH, false),
+		];
+		const view = mount();
+		const box = view.container.querySelector(
+			"input[type=checkbox]",
+		) as HTMLInputElement;
+		expect(box.disabled).toBe(true);
+		expect(box.checked).toBe(true);
+		await act(async () => {
+			fireEvent.click(box);
+		});
+		expect(mocks.update).not.toHaveBeenCalled();
+	});
+
 	it("更新失敗時開關回到原值", async () => {
 		mocks.entries = [
 			entry(NotificationCategory.ORDER, NotificationChannel.INBOX),

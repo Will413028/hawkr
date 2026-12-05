@@ -552,6 +552,11 @@ export default function InvoiceJobDetailPage() {
 
 							<Section title="異常摘要">
 								<p className="invoice-field__value">{job.summary || "—"}</p>
+								{job.shipmentUnaffectedNotice ? (
+									<p role="status" className="invoice-field__value">
+										{job.shipmentUnaffectedNotice}
+									</p>
+								) : null}
 								<div className="invoice-fields invoice-fields--spaced">
 									<Field label="操作類型">
 										{codeLabel(INVOICE_OPERATION_TYPE_LABEL, job.operationType)}

@@ -187,11 +187,6 @@ public final class MqConstants {
     /** product-service 消費 seller.deleted → 下架該賣家所有商品 */
     public static final String QUEUE_PRODUCT_SELLER_DELETED = "product.seller.deleted";
     public static final String QUEUE_PRODUCT_SELLER_DELETED_DLQ = "product.seller.deleted.dlq";
-
-
-
-    public static final String EVENT_TYPE_SELLER_REVIEW_RESULT_RECEIVED = "SELLER_REVIEW_RESULT_RECEIVED";
-
     public static final String EVENT_TYPE_MEMBER_REGISTERED = "MEMBER_REGISTERED";
     public static final String EVENT_TYPE_MEMBER_PROFILE_UPDATED = "MEMBER_PROFILE_UPDATED";
     public static final String EVENT_TYPE_MEMBER_PASSWORD_CHANGED = "MEMBER_PASSWORD_CHANGED";

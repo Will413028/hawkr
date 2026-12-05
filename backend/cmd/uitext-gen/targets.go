@@ -16,20 +16,6 @@ func tsModule(e *EnumInfo) string {
 	return "@hawkr/api/gen/" + path + "_pb"
 }
 
-func dartLibrary(e *EnumInfo) string {
-	path := strings.TrimSuffix(e.Desc.ParentFile().Path(), ".proto")
-	return "package:hawkr_api/gen/" + path + ".pbenum.dart"
-}
-
-func dartAlias(e *EnumInfo) string {
-	path := strings.TrimSuffix(e.Desc.ParentFile().Path(), ".proto")
-	return strings.ReplaceAll(path, "/", "_")
-}
-
-func isAdminPackage(e *EnumInfo) bool {
-	return strings.HasPrefix(string(e.Desc.ParentFile().Package()), "hawkr.admin.")
-}
-
 func enumNames(e *EnumInfo) []protoreflect.EnumValueDescriptor {
 	vs := e.Desc.Values()
 	out := make([]protoreflect.EnumValueDescriptor, 0, vs.Len())

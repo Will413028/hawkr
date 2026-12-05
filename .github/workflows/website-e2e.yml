@@ -17,9 +17,6 @@ on:
       - 'packages/hawkr-ui-text-ts/**'
       # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
       # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
       # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
@@ -42,9 +39,6 @@ on:
       - 'packages/hawkr-ui-text-ts/**'
       # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
       # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
       # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'

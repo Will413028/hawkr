@@ -145,18 +145,20 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 }
 
 /**
- * 還沒申請 KYC 的店家，GetMyKYC 依契約回 not_found（HTTP 404），瀏覽器為每一筆再記一則
- * 「Failed to load resource ... 404」的 console.error。這是契約規定的回應，不是故障；
- * 只扣掉 GetMyKYC 的 404 與同數量的那則 console 訊息，其他 404 與任何失敗照樣算。
+ * 未申請 KYC 與尚未設定運費時，GetMyKYC／GetMyShippingFee 依契約回 not_found（HTTP 404），
+ * 瀏覽器為每一筆再記一則「Failed to load resource ... 404」的 console.error。這些回應是契約規定，
+ * 只扣掉兩個 RPC 的 GET 404 與同數量的 console 訊息，其他 404 與任何失敗照樣算。
  */
-function withoutContractKycNotFound(issues: readonly string[]): string[] {
-	const kycNotFound =
-		/^HTTP 404 GET \S+\/hawkr\.seller\.v1alpha1\.SellerAppService\/GetMyKYC\?/;
+function withoutContractSellerNotFound(issues: readonly string[]): string[] {
+	const sellerNotFound =
+		/^HTTP 404 GET \S+\/hawkr\.seller\.v1alpha1\.SellerAppService\/(?:GetMyKYC|GetMyShippingFee)\?/;
 	const consoleNotFound =
 		/^console\.error: Failed to load resource: the server responded with a status of 404/;
-	let consoleBudget = issues.filter((issue) => kycNotFound.test(issue)).length;
+	let consoleBudget = issues.filter((issue) =>
+		sellerNotFound.test(issue),
+	).length;
 	return issues.filter((issue) => {
-		if (kycNotFound.test(issue)) return false;
+		if (sellerNotFound.test(issue)) return false;
 		if (consoleBudget > 0 && consoleNotFound.test(issue)) {
 			consoleBudget--;
 			return false;
@@ -266,7 +268,7 @@ async function assertProtectedRoute(
 	await page.waitForTimeout(500);
 	const text = await pageContent.innerText();
 	expect(
-		withoutContractKycNotFound(runtimeIssues),
+		withoutContractSellerNotFound(runtimeIssues),
 		`${route} emitted runtime/network failures`,
 	).toEqual([]);
 	expect(text, `${route} rendered an error/not-found shell`).not.toMatch(

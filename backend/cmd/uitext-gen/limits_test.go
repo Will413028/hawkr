@@ -128,12 +128,6 @@ func TestLimitFieldsReadsTheFieldOption(t *testing.T) {
 			t.Errorf("TS 輸出缺 %q\n%s", w, ts)
 		}
 	}
-	dart := string(EmitDartLimits(got))
-	for _, w := range []string{"const int catalogProductInputTitleMaxRunes = 100;", "catalogProductInputSkusMaxItems = 100;", "catalogProductInputDescriptionMaxImageItems = 20;", "catalogProductInputDescriptionMaxTotalRunes = 3000;"} {
-		if !strings.Contains(dart, w) {
-			t.Errorf("Dart 輸出缺 %q\n%s", w, dart)
-		}
-	}
 }
 
 func TestLimitFieldsRejectsBadOptions(t *testing.T) {

@@ -127,7 +127,7 @@ func goReturnsOK(f *Func) bool {
 	return true
 }
 
-// blocks 把 f 的有效訊息依（受眾、語系）分組，給 Go 與 Dart 的 emitter 用。
+// blocks 把 f 的有效訊息依（受眾、語系）分組，給 Go 的 emitter 用。
 type block struct {
 	cond  string // Go 條件；空字串是最後的預設區塊
 	cases []blockCase

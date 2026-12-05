@@ -238,7 +238,7 @@
         "type": "loki",
         "uid": "loki"
       },
-      "description": "回答的問題：「有沒有不符合 semver 的 app_version 混進來」。\n\n**這格恆應為 0。非 0 代表下列其中之一：**\n① 有人在灌 header（X-App-Version 是匿名可控輸入，curl 一個亂數就會出現一筆）——若量小且值明顯是亂數，屬噪音，確認來源 IP 後可忽略；\n② Gateway 的截斷邏輯出問題（`logger.go` 的 truncateHeaderValue 限 32 字元）——症狀是出現剛好 32 字元的值；\n③ App 端送錯格式——最典型是把顯示字串 `1.0.3(7)` 當版本送出（packages/hawkr_app_update/docs/spec.md §1 的版本字串陷阱），這一種要立刻修，因為它會讓上方所有佔比少算掉一整個版本。\n\n注意本查詢**刻意不依 $app_type 過濾**：灌進來的垃圾請求連 app_type 都可能是亂的，依 app_type 過濾會把它們藏起來。所以本區的數字與上方三張圖的分母沒有從屬關係。\n\n對應告警：`monitoring/loki/rules/fake/app-version.yml` 的 AppVersionGarbageValues（> 0 持續 15m）。",
+      "description": "回答的問題：「有沒有不符合 semver 的 app_version 混進來」。\n\n**這格恆應為 0。非 0 代表下列其中之一：**\n① 有人在灌 header（X-App-Version 是匿名可控輸入，curl 一個亂數就會出現一筆）——若量小且值明顯是亂數，屬噪音，確認來源 IP 後可忽略；\n② Gateway 的截斷邏輯出問題（`logger.go` 的 truncateHeaderValue 限 32 字元）——症狀是出現剛好 32 字元的值；\n③ App 端送錯格式——最典型是把顯示字串 `1.0.3(7)` 當版本送出（flutter-freeze-2026-12-06:packages/hawkr_app_update/docs/spec.md（git show） §1 的版本字串陷阱），這一種要立刻修，因為它會讓上方所有佔比少算掉一整個版本。\n\n注意本查詢**刻意不依 $app_type 過濾**：灌進來的垃圾請求連 app_type 都可能是亂的，依 app_type 過濾會把它們藏起來。所以本區的數字與上方三張圖的分母沒有從屬關係。\n\n對應告警：`monitoring/loki/rules/fake/app-version.yml` 的 AppVersionGarbageValues（> 0 持續 15m）。",
       "fieldConfig": {
         "defaults": {
           "color": {

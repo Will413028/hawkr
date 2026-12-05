@@ -48,6 +48,8 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure:           requires(model.CapMarketing),
 	sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure:            requires(model.CapMarketing),
 	sellerv1alpha1connect.SellerAppServiceCloseMyStoreProcedure:              requires(model.CapAccountClose),
+	sellerv1alpha1connect.SellerAppServiceGetMyShippingFeeProcedure:          requires(model.CapAccountSelfRead),
+	sellerv1alpha1connect.SellerAppServiceSaveMyShippingFeeProcedure:         requires(model.CapStorefrontWrite),
 
 	sellerv1alpha1connect.SellerAppServiceBlockBuyerProcedure:        requires(model.CapContentContract),
 	sellerv1alpha1connect.SellerAppServiceUnblockBuyerProcedure:      requires(model.CapContentContract),

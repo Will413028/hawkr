@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/profile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipfee"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -92,6 +93,7 @@ type Module struct {
 	prospect   *prospect.Service
 	views      *views.Service
 	block      *block.Service
+	shipFee    *shipfee.Service
 	devSeed    *devseed.Service
 }
 
@@ -137,6 +139,7 @@ func New(d Deps) *Module {
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
 		block:   block.New(block.Deps{DB: d.DB, Now: d.Now}),
+		shipFee: shipfee.New(shipfee.Deps{DB: d.DB, Now: d.Now}),
 		views:   views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed: devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}
@@ -325,14 +328,15 @@ func OpeningBlockerValues() []OpeningBlocker { return model.OpeningBlockerValues
 
 // Onboarding 是店家的開通任務清單與開通閘門；OnboardingTask 是其中一個任務。
 type (
-	Onboarding            = model.Onboarding
-	OnboardingTask        = model.OnboardingTask
-	OnboardingInput       = model.OnboardingInput
-	OnboardingKYCRead     = model.OnboardingKYCRead
-	OnboardingPaymentRead = model.OnboardingPaymentRead
-	OnboardingTaskID      = model.OnboardingTaskID
-	OnboardingTaskState   = model.OnboardingTaskState
-	OnboardingAction      = model.OnboardingAction
+	Onboarding                = model.Onboarding
+	OnboardingTask            = model.OnboardingTask
+	OnboardingInput           = model.OnboardingInput
+	OnboardingKYCRead         = model.OnboardingKYCRead
+	OnboardingPaymentRead     = model.OnboardingPaymentRead
+	OnboardingShippingFeeRead = model.OnboardingShippingFeeRead
+	OnboardingTaskID          = model.OnboardingTaskID
+	OnboardingTaskState       = model.OnboardingTaskState
+	OnboardingAction          = model.OnboardingAction
 )
 
 const (
@@ -341,13 +345,13 @@ const (
 	// OnboardingPlatformReview 平台審核。
 	OnboardingPlatformReview = model.OnboardingPlatformReview
 	// OnboardingPaymentAccount 收款帳戶。
-	OnboardingPaymentAccount = model.OnboardingPaymentAccount
+	OnboardingPaymentAccount        = model.OnboardingPaymentAccount
+	OnboardingShippingFee           = model.OnboardingShippingFee
+	OnboardingActionEditShippingFee = model.OnboardingActionEditShippingFee
 	// OnboardingCompleted 是任務狀態：已完成。
 	OnboardingCompleted = model.OnboardingCompleted
 )
 
-// OnboardingTasksOf 回報店家 s 的開通任務清單與開通閘門（語系 l，唯一的產生點）：完成與否由讀店家時帶上的條件決定（與 CapabilitiesOf 同一組欄位），
-// KYC 與收款帳戶的讀取結果只決定狀態句與下一步，讀取失敗只讓需要它的任務是 UNKNOWN。
 func OnboardingTasksOf(l uitext.Locale, in OnboardingInput) Onboarding {
 	return model.OnboardingTasksOf(l, in)
 }

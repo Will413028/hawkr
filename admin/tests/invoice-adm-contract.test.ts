@@ -507,6 +507,14 @@ test("A06：不得把分頁名／結果簡稱當成 job 狀態字面值", async 
 	);
 });
 
+test("A06：job 摘要顯示不影響出貨的通知", async () => {
+	const source = await readCode(INVOICE_PAGES.a06);
+	assert.match(
+		source,
+		/job\.shipmentUnaffectedNotice\s*\?\s*\(\s*<p role="status" className="invoice-field__value">\s*\{job\.shipmentUnaffectedNotice\}/,
+	);
+});
+
 test("A04：provider 顏色表 ＝ CodeMeta 的 13 值，且不含 SUSPENDING", () => {
 	assert.deepEqual(
 		Object.keys(PROVIDER_ACCOUNT_STATUS_BADGE_VARIANT).sort(),

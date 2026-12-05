@@ -54,6 +54,7 @@ const REQUIRED_PRESENTATION: Readonly<
 	[OnboardingTaskId.PROFILE]: { id: "profile", icon: "home" },
 	[OnboardingTaskId.PLATFORM_REVIEW]: { id: "platform_review", icon: "shield" },
 	[OnboardingTaskId.PAYMENT_ACCOUNT]: { id: "payment_account", icon: "wallet" },
+	[OnboardingTaskId.SHIPPING_FEE]: { id: "shipping_fee", icon: "truck" },
 };
 
 /** action 對到網頁的位置（網頁與 App 的位置不同，路由是 client 的）；按鈕文字由共用文案目錄依 action 決定。 */
@@ -71,6 +72,8 @@ function nextOf(
 			return { kind: "link", href: CERT_PAGE_HREF, label };
 		case OnboardingAction.CONTACT_SUPPORT:
 			return { kind: "link", href: CONTACT_HREF, label };
+		case OnboardingAction.EDIT_SHIPPING_FEE:
+			return { kind: "link", href: "/seller-center/me/shipping", label };
 		default:
 			return undefined;
 	}

@@ -5020,7 +5020,6 @@ button.seller-inventory__stat:focus-visible {
 }
 
 
-
 .shipping-client__head h1 {
 	margin: 0 0 4px;
 }
@@ -5030,9 +5029,6 @@ button.seller-inventory__stat:focus-visible {
 	color: var(--hkui-foreground-soft);
 	font-size: 0.8125rem;
 }
-
-
-
 .shipping-pill {
 	display: inline-flex;
 	align-items: center;
@@ -5061,8 +5057,6 @@ button.seller-inventory__stat:focus-visible {
 	background: rgba(193, 56, 56, 0.12);
 	color: var(--hkui-danger-700, #8e2800);
 }
-
-
 
 .seller-posts {
 	display: flex;

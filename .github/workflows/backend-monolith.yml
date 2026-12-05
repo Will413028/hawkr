@@ -27,8 +27,6 @@ on:
       - 'backend/pkg/media/ref_type.go'
       - 'website/lib/codemeta/generated.ts'
       - 'admin/src/lib/codemeta/generated.ts'
-      - 'buyer-app/lib/core/codemeta/code_meta.dart'
-      - 'seller-app/lib/core/codemeta/code_meta.dart'
       - 'backend/buf.gen.connect.yaml'
       - 'backend/buf.gen.legacy.yaml'
       - 'backend/api/proto/media/**'
@@ -257,14 +255,13 @@ jobs:
       - name: CodeMeta 生成物 drift
         if: always()
         run: |
-          "./docs/codemeta/scripts/generate.sh" --go --go-media --web --admin --flutter
+          "./docs/codemeta/scripts/generate.sh" --go --go-media --web --admin
           paths=(internal/platform/codemeta internal/modules/media pkg/media
-            ../website/lib/codemeta/generated.ts ../admin/src/lib/codemeta/generated.ts
-            ../buyer-app/lib/core/codemeta/code_meta.dart ../seller-app/lib/core/codemeta/code_meta.dart)
+            ../website/lib/codemeta/generated.ts ../admin/src/lib/codemeta/generated.ts)
           if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git status --short -- "${paths[@]}"
             git diff --stat -- "${paths[@]}"
-            echo "::error::CodeMeta 生成物與 docs/codemeta不一致，請在本機跑 generate.sh --go --go-media --web --admin --flutter 後 commit"
+            echo "::error::CodeMeta 生成物與 docs/codemeta不一致，請在本機跑 generate.sh --go --go-media --web --admin 後 commit"
             exit 1
           fi
 

@@ -151,6 +151,7 @@ describe("isPageAvailable", () => {
 			"/seller-center/customers",
 			"/seller-center/preview",
 			"/seller-center/me/certifications",
+			"/seller-center/me/shipping",
 			"/seller-center/invoices",
 			"/seller-center/invoices/documents",
 			"/seller-center/invoices/jobs/J1",
@@ -197,6 +198,9 @@ describe("isPageAvailable", () => {
 	it("商店設定頁只比對本身：子路徑各有各的能力", () => {
 		expect(capabilityOfPage("/seller-center/me")).toBe(C.ACCOUNT_CLOSE);
 		expect(capabilityOfPage("/seller-center/me/certifications")).toBe(
+			C.STOREFRONT_WRITE,
+		);
+		expect(capabilityOfPage("/seller-center/me/shipping")).toBe(
 			C.STOREFRONT_WRITE,
 		);
 	});

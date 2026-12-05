@@ -25,10 +25,6 @@ func lowerFirst(s string) string {
 	return string(unicode.ToLower(r)) + s[n:]
 }
 
-func lowerCamel(snake string) string {
-	return lowerFirst(pascal(snake))
-}
-
 func connectCodeName(code string) string {
 	var b strings.Builder
 	for _, p := range strings.Split(code, "_") {
