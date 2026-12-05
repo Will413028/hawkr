@@ -299,7 +299,7 @@ func TestAdminEndCampaignRejectsStoreAndCompensationCampaigns(t *testing.T) {
 	shop := f.sellerCampaign(storeA)
 	shopVoucher := f.claim(shop, buyer1)
 	comp, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAdminCompensation, SourceID: "ADM-1", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
+		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-ADM-1", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
 		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{AdminID: adminID},
 	})
 	if err != nil {
@@ -376,7 +376,7 @@ func TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	comp, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAdminCompensation, SourceID: "ADM-2", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
+		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-ADM-2", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
 		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{AdminID: adminID},
 	})
 	if err != nil {

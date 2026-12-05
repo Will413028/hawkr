@@ -157,6 +157,15 @@ func TestCreateCampaignRejectsDiscountAboveThreshold(t *testing.T) {
 	wantConstraint(t, err, "campaigns_discount_within_threshold_check")
 }
 
+func TestCreateCampaignAcceptsPublicStoreDuringExposureStampLag(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.sellerCampaign(storeA)
+	if c.IssuerStoreID == nil || *c.IssuerStoreID != storeA {
+		t.Fatalf("campaign issuer store=%v, want %d", c.IssuerStoreID, storeA)
+	}
+}
+
 func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

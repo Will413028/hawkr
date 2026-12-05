@@ -40,26 +40,26 @@
       "id": "seller-suspension-adapter-always-open",
       "stack": "go",
       "file": "backend/internal/app/coupon.go",
-      "old": "\treturn st.Suspended(), nil\n",
-      "new": "\t_ = st\n\treturn false, nil\n",
-      "test": "internal/app ^TestCouponStoresReportsSuspensionAndFailsClosed$",
-      "why": "正式的停權 port adapter 永遠回「沒有停權」：停權店家的活動仍領得到、鎖得到（D8 修訂），測試要紅。"
+      "old": "\t\tFirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,\n",
+      "new": "\t\tFirstExposed: facts.FirstExposed, Suspended: false, PendingDeletion: facts.PendingDeletion,\n",
+      "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
+      "why": "coupon adapter 丟棄 seller facts 的停權事實：停權店家的活動仍領得到、鎖得到（D8 修訂），測試要紅。"
     },
     {
       "id": "seller-suspension-adapter-swallows-read-failure",
       "stack": "go",
       "file": "backend/internal/app/coupon.go",
-      "old": "\tif err != nil {\n\t\treturn false, err\n\t}\n\treturn st.Suspended(), nil",
-      "new": "\tif err != nil {\n\t\treturn false, nil\n\t}\n\treturn st.Suspended(), nil",
-      "test": "internal/app ^TestCouponStoresReportsSuspensionAndFailsClosed$",
+      "old": "\tif err != nil {\n\t\treturn coupon.StoreFact{}, err\n\t}",
+      "new": "\tif err != nil {\n\t\treturn coupon.StoreFact{}, nil\n\t}",
+      "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
       "why": "port 讀不到店家時回「沒有停權」（降級，BD28）：seller 掛掉時停權店家的券放行，測試要紅。"
     },
     {
       "id": "qualify-ignores-store-suspension",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-      "old": "\t\tif suspended {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
-      "new": "\t\tif suspended {\n\t\t\t_ = suspended\n\t\t}\n",
+      "old": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
+      "new": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\t_ = fact.Suspended\n\t\t\t_ = fact.PendingDeletion\n\t\t}\n",
       "test": "internal/modules/coupon ^TestSuspendedStoreBlocksClaimAndLockButNotRedeem$",
       "why": "判定看到停權卻不擋：賣家發行的活動在店家停權期間仍可領、可鎖，測試要紅。"
     },
@@ -238,7 +238,7 @@
       "id": "per-request-store-cache-bypassed",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-      "old": "\td.Stores = &storeCache{inner: s.d.Stores, suspended: map[int64]bool{}}\n",
+      "old": "\td.StoreFacts = &storeCache{inner: s.d.StoreFacts, facts: map[int64]StoreFact{}}\n",
       "new": "",
       "test": "internal/modules/coupon ^TestListVouchersCheckoutAsksStoresOncePerStore$",
       "why": "列表每一列各問一次店家停權：N 張券 N 次 port 呼叫，測試要紅。"

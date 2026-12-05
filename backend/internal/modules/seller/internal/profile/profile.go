@@ -238,7 +238,7 @@ func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.S
 		out = append(out, classified{
 			exposedStore:  exposedStore{store: verdicts[i].Store, publishedAt: published},
 			exposable:     verdicts[i].Exposable,
-			firstExposed:  row.FirstExposedAt != nil,
+			firstExposed:  model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
 			hasPublicCard: model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
 			card:          storeCard(row, verdicts[i].Exposable),
 		})
@@ -636,24 +636,21 @@ func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]m
 	return out, nil
 }
 
-func (s *Service) StoreState(ctx context.Context, storeID int64) (model.StoreState, error) {
+func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFacts, error) {
 	all, err := s.classifiedStores(ctx, []int64{storeID})
 	if err != nil {
-		return model.StoreState{}, err
+		return model.StoreFacts{}, err
 	}
-	state := model.StoreState{StoreID: storeID}
+	facts := model.StoreFacts{StoreID: storeID}
 	if len(all) == 1 {
 		c := all[0]
-		state.Exists = true
-		state.Closed = c.store.Status == model.Closed
-		state.FirstExposed = c.firstExposed
-		state.HasPublicCard = c.hasPublicCard
-		if c.hasPublicCard {
-			card := c.card
-			state.Card = &card
-		}
+		facts.Exists = true
+		facts.Closed = c.store.Status == model.Closed
+		facts.FirstExposed = c.firstExposed
+		facts.Suspended = c.store.Suspended()
+		facts.PendingDeletion = !c.store.Conditions.NotPendingDeletion
 	}
-	return state, nil
+	return facts, nil
 }
 
 // ResolvePrincipals 回傳存活（沒有關閉）的 stint 的 store_id 到所屬帳號的對照；已關閉與不存在的 ID 不在結果裡。一次查詢。

@@ -185,16 +185,6 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 	return out
 }
 
-func admissionStoreCard(ctx context.Context, log *slog.Logger, images rpc.Images, state coupon.StoreState) *commonpb.StoreCard {
-	if state.StoreID == 0 {
-		return nil
-	}
-	failed := make(map[int64]string, 1)
-	card := optionalStoreCard(images, state.StoreID, state.Card, failed)
-	logStoreCardFailures(ctx, log, []int64{state.StoreID}, failed)
-	return card
-}
-
 func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) *commonpb.StoreCard {
 	return h.storeCards(ctx, []int64{st.StoreID})[st.StoreID]
 }

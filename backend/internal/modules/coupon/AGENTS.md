@@ -39,9 +39,9 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 ## 不負責
 
 - 結帳與訂單狀態：ordering（B8）；B8 前由 `legacy/couponserver` 以自己的 transaction 包 Lock、Redeem、Release。
-- 店家停權狀態、MEMBER 的消費紀錄：`Stores` port 由組裝點提供（seller 的 API）；MEMBER 的消費紀錄是自己的投影，由 `RecordOrderCompleted` 寫入；本模組不 import `ordering` 與 `internal/legacy`。
+- 店家事實：`StoreFacts` port（seller 的 API）；店家檢查只在 `qualify.RequireCampaignStore`（建立、補償、領券共用）；MEMBER 的消費紀錄是自己的投影，由 `RecordOrderCompleted` 寫入；本模組不 import `ordering` 與 `internal/legacy`。
 - 刪帳訂閱（`OnBuyerDeleted`）、`order.completed` 投影 consumer（`legacy/couponconsumer`）、legacy gRPC adapter 與到期提醒 job 由 `internal/app` 接線。通知：notification 模組訂閱事件。
-- Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）；`Stores` 的正式 adapter 也由 `internal/app` 接線。
+- Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）；`StoreFacts` 的 adapter 由 `internal/app` 接線。
 
 ## 決策紀錄
 

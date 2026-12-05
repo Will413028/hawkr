@@ -1,0 +1,4 @@
+-- Modify "coupon_campaigns" table
+ALTER TABLE "coupon"."coupon_campaigns" DROP CONSTRAINT "campaigns_source_check", ADD CONSTRAINT "campaigns_source_check" CHECK (((source_type IS NULL) AND (source_id IS NULL) AND (target_type <> 'COMPENSATION'::text)) OR ((source_type IS NOT NULL) AND (source_id IS NOT NULL) AND (source_type = 'AFTERSALES_CASE'::text) AND (char_length(source_id) >= 1) AND (char_length(source_id) <= 128) AND (target_type = 'COMPENSATION'::text)));
+-- Modify "coupon_vouchers" table
+ALTER TABLE "coupon"."coupon_vouchers" DROP CONSTRAINT "vouchers_source_check", ADD CONSTRAINT "vouchers_source_check" CHECK (((origin <> 'COMPENSATION'::text) AND (source_type IS NULL) AND (source_id IS NULL)) OR ((origin = 'COMPENSATION'::text) AND (source_type IS NOT NULL) AND (source_id IS NOT NULL) AND (source_type = 'AFTERSALES_CASE'::text) AND (char_length(source_id) >= 1) AND (char_length(source_id) <= 128)));

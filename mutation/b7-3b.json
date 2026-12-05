@@ -255,18 +255,18 @@
     {
       "id": "create-skips-store-existence",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/coupon.go",
-      "old": "if !state.Exists {\n\t\t\treturn Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t\t}",
-      "new": "if false {\n\t\t\treturn Campaign{}, StoreState{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t\t}",
+  "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+  "old": "if !fact.Exists {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+  "new": "if false {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
       "test": "internal/modules/coupon ^TestCreateCampaignRejectsMissingStore$",
       "why": "賣家建立活動必須拒絕不存在的店家，並且不能寫入活動。"
     },
     {
       "id": "create-allows-closed-store",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/coupon.go",
-      "old": "if state.Closed {\n\t\t\treturn Campaign{}, StoreState{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t\t}",
-      "new": "if false {\n\t\t\treturn Campaign{}, StoreState{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t\t}",
+  "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+  "old": "if rejectClosed && fact.Closed {\n\t\treturn model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
+  "new": "if false {\n\t\treturn model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
       "test": "internal/modules/coupon ^TestCreateCampaignRejectsClosedStore$",
       "why": "賣家建立活動必須拒絕已關閉的店家，並且不能寫入活動。"
     },

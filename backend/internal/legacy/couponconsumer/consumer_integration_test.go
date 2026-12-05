@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -19,25 +18,14 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type openStores struct{}
-
-func (openStores) StoreSuspended(context.Context, int64) (bool, error) { return false, nil }
-
 type allBuyers struct{}
 
 func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { return ids, nil }
 
-func firstExposedStoreState(storeID int64) coupon.StoreState {
-	return coupon.StoreState{
-		StoreID: storeID, Exists: true, FirstExposed: true, HasPublicCard: true,
-		Card: &seller.StoreCard{StoreID: storeID, Status: seller.CardOpen},
-	}
-}
+type openFacts struct{}
 
-type openDirectory struct{}
-
-func (openDirectory) StoreState(_ context.Context, storeID int64) (coupon.StoreState, error) {
-	return firstExposedStoreState(storeID), nil
+func (openFacts) StoreFacts(_ context.Context, storeID int64) (coupon.StoreFact, error) {
+	return coupon.StoreFact{StoreID: storeID, Exists: true, FirstExposed: true}, nil
 }
 
 var now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -50,7 +38,7 @@ func TestReplayedOrderCompletedProjectsOnceAndDrivesMemberEligibility(t *testing
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
-	m := coupon.New(coupon.Deps{DB: d, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{}, NewID: uuid.NewV7, Now: func() time.Time { return now }})
+	m := coupon.New(coupon.Deps{DB: d, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	c := Consumer{Coupon: m}
 	ctx := context.Background()
 

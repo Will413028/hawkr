@@ -69,13 +69,12 @@ const (
 type SourceType string
 
 const (
-	SourceAftersalesCase    SourceType = "AFTERSALES_CASE"
-	SourceAdminCompensation SourceType = "ADMIN_COMPENSATION"
+	SourceAftersalesCase SourceType = "AFTERSALES_CASE"
 )
 
 // Valid 回報 s 是不是已知的來源種類。
 func (s SourceType) Valid() bool {
-	return s == SourceAftersalesCase || s == SourceAdminCompensation
+	return s == SourceAftersalesCase
 }
 
 const (
@@ -222,27 +221,9 @@ func NotFound(ctx context.Context, r Reason) error {
 	return WithReason(apperr.NotFound("%s", message(ctx, r)), r)
 }
 
-func RequireStoreExists(ctx context.Context, exists func(context.Context, int64) (bool, error), storeID int64) error {
-	ok, err := exists(ctx, storeID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return NotFound(ctx, ReasonStoreNotFound)
-	}
-	return nil
-}
-
 // Precondition 回傳 FailedPrecondition 分類、帶業務原因與該原因的句子的錯誤。
 func Precondition(ctx context.Context, r Reason) error {
 	return WithReason(apperr.FailedPrecondition("%s", message(ctx, r)), r)
-}
-
-func RequireFirstExposure(ctx context.Context, firstExposed bool) error {
-	if firstExposed {
-		return nil
-	}
-	return Precondition(ctx, ReasonStoreNotPublic)
 }
 
 // InvalidKey 是欄位錯誤的使用者面句子（模組的 internal/text）。

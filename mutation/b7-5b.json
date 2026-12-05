@@ -66,18 +66,18 @@
     {
       "id": "seller-campaign-requires-public-card",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/coupon.go",
-      "old": "if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {\n\t\t\treturn Campaign{}, StoreState{}, err\n\t\t}",
-      "new": "if err := error(nil); err != nil {\n\t\t\treturn Campaign{}, StoreState{}, err\n\t\t}",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.FirstExposed {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "new": "if false {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
       "test": "internal/modules/coupon ^TestCreateCampaignRequiresFirstExposure$",
       "why": "確保賣家建立限店活動前會拒絕沒有公開名片的店家。"
     },
     {
       "id": "compensation-requires-public-card",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-      "old": "if _, err := s.d.RequireFirstExposure(ctx, in.StoreID); err != nil {\n\t\treturn CompensationResult{}, err\n\t}",
-      "new": "if _, err := s.d.RequireFirstExposure(ctx, in.StoreID); err != nil {\n\t\t_ = err\n\t}",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.FirstExposed {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "new": "if false {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
       "test": "internal/modules/coupon ^TestIssueCompensationRequiresFirstExposure$",
       "why": "確保補償券發放前會拒絕沒有公開名片的店家。"
     },
@@ -93,9 +93,9 @@
     {
       "id": "claim-requires-public-card",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-      "old": "if err != nil {\n\t\treturn ClaimResult{}, err\n\t}\n\tres := ClaimResult{StoreCard: card}",
-      "new": "if false {\n\t\treturn ClaimResult{}, err\n\t}\n\tres := ClaimResult{StoreCard: card}",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.FirstExposed {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "new": "if false {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
       "test": "internal/modules/coupon ^TestClaimRequiresFirstExposure$",
       "why": "確保買家用活動 ID 領券時也不能在店家失去公開名片後新取得店家券。"
     },

@@ -30,7 +30,6 @@ type Module interface {
 	GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (coupon.VoucherView, error)
 	Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
-	CreateCampaignWithStoreState(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, coupon.StoreState, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
 	GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (coupon.CampaignDetail, error)
 	EndCampaign(ctx context.Context, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
@@ -312,10 +311,7 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	}
 	cards := map[int64]*commonpb.StoreCard{}
 	if view.Campaign.StoreID != nil {
-		card := admissionStoreCard(ctx, h.log, h.images, coupon.StoreState{StoreID: *view.Campaign.StoreID, Card: res.StoreCard})
-		if card != nil {
-			cards[*view.Campaign.StoreID] = card
-		}
+		cards = h.storeCards(ctx, []int64{*view.Campaign.StoreID})
 	}
 	return connect.NewResponse(&pb.ClaimCouponResponse{Voucher: toVoucher(view, cards, false)}), nil
 }
@@ -363,11 +359,14 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
-	c, state, err := h.module.CreateCampaignWithStoreState(ctx, create)
+	c, err := h.module.CreateCampaign(ctx, create)
 	if err != nil {
 		return nil, h.failure(err, createPaths)
 	}
-	storeCard := admissionStoreCard(ctx, h.log, h.images, state)
+	var storeCard *commonpb.StoreCard
+	if create.Issuer.StoreID > 0 {
+		storeCard = h.sellerResponseStoreCard(ctx, st)
+	}
 	return connect.NewResponse(&pb.CreateCampaignResponse{Campaign: toSellerCampaign(c, false, storeCard)}), nil
 }
 

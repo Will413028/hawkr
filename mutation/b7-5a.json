@@ -120,18 +120,18 @@
     {
       "id": "seller-quota-read-does-not-check-store-existence",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/read/read.go",
-      "old": "if err := model.RequireStoreExists(ctx, s.d.StoreExists, storeID); err != nil {\n\t\treturn 0, err\n\t}",
-      "new": "_ = model.RequireStoreExists(ctx, s.d.StoreExists, storeID)",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.Exists {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "new": "if false {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
       "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
       "why": "略過店家存在檢查後，未知店家不再回 not_found，整合測試應失敗。"
     },
     {
       "id": "seller-quota-set-does-not-check-store-existence",
       "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/admin/admin.go",
-      "old": "if err := model.RequireStoreExists(ctx, func(ctx context.Context, id int64) (bool, error) {\n\t\tstate, err := s.d.Directory.StoreState(ctx, id)\n\t\treturn state.Exists, err\n\t}, storeID); err != nil {\n\t\treturn err\n\t}",
-      "new": "if false {\n\t\treturn model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.Exists {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "new": "if false {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
       "test": "internal/modules/coupon ^TestAdminGetSellerQuotaIsScopedToStore$",
       "why": "略過配額寫入前的店家存在檢查後，未知店家設定配額的整合測試應失敗。"
     },
