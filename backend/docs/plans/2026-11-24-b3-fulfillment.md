@@ -68,12 +68,21 @@
 - [x] **1. 文件前置**（被擋於：R4）
   - 範圍：主計畫 B1、B3、B6、B8、B9 條目依 ADR 2026-11-24 修訂改寫（B8 加出貨、B6 報價來源、B9 退貨物流、B1 的託運單觸發作廢）；對設計書 69 的引用改指 ADR 修訂；假日段修正。
   - 驗收：`rg -n '設計書 ?69' backend/docs docs` 只剩歷史紀錄；`python3 scripts/check-doc-paths.py` 綠。
-- [ ] **2. seller 運費設定與報價**（被擋於：R2、R6）
-  - 範圍：seller 模組加運費設定表（atlas migration；以賣家業務鍵為主鍵、固定運費 TWD 非負、免運門檻可空、處理天數 1–7 預設 3，CHECK 約束）；純函式報價（輸入賣家設定與商品小計，回運費與距免運差額）；Connect：`api/hawkr/seller/v1alpha1/seller.proto` 的 `SellerAppService` 加讀寫運費設定；報價以 seller 根套件的函式提供給 B6／B8（in-process，不開對外 RPC；B6 的購物車 RPC 自己帶報價結果）；生成 Go／TS／Dart；文字走模組 `internal/text`；`backend/docs/modules/seller.md` 補運費設定。
-  - 消費端：`rg -n 'SellerAppService' website admin buyer-app seller-app packages -g '!**/gen/**' -g '!node_modules'`；B6、B8 計畫（尚未開工）。
-  - 不能動：seller 既有 RPC 與表（R6 的能力改名除外）。
-  - 驗收：`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、`buf lint`、三端生成無 drift；單元測試覆蓋報價邊界（小計等於門檻、門檻空、運費 0）；integration 測試覆蓋設定讀寫與 CHECK 拒絕（`backend-integration-tests.yml`，待 CI）；mutation 清單寫進 `mutation/`（門檻比較 `>=` 改 `>`、門檻空時當 0、處理天數 CHECK 拿掉、更新不檢查擁有者），`python3 scripts/mutation/run.py --validate`，結果待 CI。
-- [ ] **3. 運費設定畫面**（被擋於：步驟 2、R1 第 4 組）
+- [ ] **2a. seller 運費設定與報價**（被擋於：R2、R6）
+  - 範圍：seller 模組加運費設定表（atlas migration；`store_id` 為主鍵、固定運費 TWD `>= 0`、免運門檻可空且有值時 `> 0`、處理天數 1–7 預設 3，CHECK 約束）；純函式報價（輸入設定與商品小計，回運費與距免運差額；小計 `>=` 門檻免運，沒有門檻時不回差額）；根套件提供載入並報價的方法，沒有設定的店家回 failed_precondition；根套件提供「店家是否已設定運費」供 catalog 上架檢查（2b）；Connect：`SellerAppService` 加 `GetMyShippingFee`（讀，`CAP_ACCOUNT_SELF_READ`，區分未設定）與 `SaveMyShippingFee`（寫，`CAP_STOREFRONT_WRITE`，R6）；`GetMyOnboarding` 加伺服器推導的「運費設定」任務（已設定即完成；不併入開通閘門 `Complete`，R6）；報價不開對外 RPC（P4）；生成 Go／TS／Dart；文字走模組 `internal/text`；`backend/docs/modules/seller.md` 補運費設定。
+  - 消費端：`rg -n 'SellerAppService|OnboardingTaskId' website admin buyer-app seller-app packages -g '!**/gen/**' -g '!node_modules'`；B6、B8 計畫（尚未開工）。
+  - 不能動：seller 既有 RPC 與表；`CapShippingSetup` 與 proto enum 值 14（2c 才刪）；`MissingExposure` 與公開上架規則（R6）。
+  - 驗收：`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、`buf lint`、三端生成無 drift；單元測試覆蓋報價邊界（小計等於門檻、門檻空、運費 0）；integration（本機 Postgres 與 CI）覆蓋設定讀寫、未設定、CHECK 拒絕、停權與等待刪除不能寫、上手任務狀態；mutation `mutation/b3-2a.json`（門檻 `>=` 改 `>`、門檻空時當 0、處理天數 CHECK 拿掉、寫入改用不檢查停權的能力、未設定回報為已設定），本機複本全數 KILLED，CI 為準。
+- [ ] **2b. 商品上架要求店家已設定運費**（被擋於：2a、R6）
+  - 範圍：catalog 把商品轉為 ACTIVE 的所有路徑（建立時直接上架、`SetProductStatus`、代行上架）在同一個寫入裡呼叫 seller 根套件的「是否已設定運費」，未設定回 failed_precondition 與新的 `ErrorReason`（`api/`）；下架、編輯不受影響；B4 D10 依此修訂（catalog 依賴 seller 的運費設定是否存在，不存運費）。
+  - 消費端：`rg -n 'StatusActive|SetProductStatus|AuditProductPublish' backend/internal/modules/catalog backend/internal/httpapi/catalog`；client 上架按鈕的錯誤顯示（website、seller-app 走既有伺服器文字規則，不另寫後備句）。
+  - 不能動：catalog 其他狀態轉換、可見性定義；`modules.go`（catalog→seller 是既有的邊）。
+  - 驗收：同 2a 的後端檢查；integration：未設定時三條上架路徑都被拒、設定後可上架、已上架商品不受後來的狀態影響以外的行為不變；mutation `mutation/b3-2b.json`（拿掉任一路徑的檢查要變紅）。
+- [ ] **2c. 刪除 `CAP_SHIPPING_SETUP`**（被擋於：2a、步驟 4–5 合進 dev）
+  - 範圍：seller 刪 `CapShippingSetup` 與其條件；proto 刪 `SELLER_CAPABILITY_SHIPPING_SETUP` 並 `reserved 14` 與名稱；gateway 的 token 若步驟 5 尚未刪則一併刪；website、seller-app 的消費端（`shippingGateOf`、`my_store.dart` 的閘門、`seller_certification_gate.dart`、`onboarding_tasks.dart`、fixture 與測試）改讀 2a 的上手任務；ADR `docs/adr/2026-09-18-seller-capability-authorization.md` 加修訂段；`capability_test.go` 中「只有 SHIPPING_SETUP 與 PUBLIC_LISTING 需要 ONBOARDING_COMPLETE」的不變量改寫。
+  - 消費端：`rg -n 'SHIPPING_SETUP|ShippingSetup|shippingGate' backend api website seller-app packages -g '!**/gen/**' -g '!node_modules'`
+  - 驗收：上列 `rg` 為 0（`reserved` 行除外）；`TestCapabilityTokensMatchGateway` 綠；website、seller-app 檢查同步驟 3。
+- [ ] **3. 運費設定畫面**（被擋於：2a、R1 第 4 組）
   - 範圍：website 賣家設定與 seller-app 設定加「運費設定」（固定運費、免運門檻、處理天數）；先交線框取得 Will 同意；在上手清單取代「物流設定」步驟。
   - 消費端：`client-inventory.md` §4。
   - 驗收：website `pnpm` lint、typecheck、unit；seller-app analyze、format、custom_lint、生成檢查與改到的測試檔（完整 `flutter test` 交 CI）；mutation：送出不帶處理天數、錯誤不顯示伺服器文字，各自要有測試失敗。
@@ -127,6 +136,8 @@ v1 題目的去向：D1–D6、D9、D15 被 P1–P6 取代；D7（承運商清�
 既有缺陷（`interface-inventory.md` §12，24 條）：全部隨 Java 刪除消失；出貨相關的 D1、D2、D4、D7、D10 在 B8 設計出貨時當反例參考。拍板 R1–R5 時一併確認。
 
 R1–R6 已決 2026-11-24 Will（照建議；R6 選「改成運費設定已填、改名 `SHIPPING_FEE_SETUP`」）。既有缺陷處置一併確認。
+
+**R6 修訂（2026-12-05 Will，照建議）：** 不改名，刪除 `CAP_SHIPPING_SETUP`（它的「開通完成」條件來自 PayUni 物流建店，已隨 PayUni 物流退場）；寫入用 `CAP_STOREFRONT_WRITE`（業界：Shopify、Etsy 不要求收款完成即可設運費）；上手清單加伺服器推導的「運費設定」任務；商品上架要求店家已設定運費（Etsy 以商品為單位），不併入店家公開上架規則（`MissingExposure` 由 discovery、catalog、結帳與舊 view 共用）；不建預設運費（平台猜的金額會讓賣家不知情地吸收運費）。拆成 2a、2b、2c；2c 等步驟 4–5 合進 dev 再一次刪除，期間不留半套改名。前提重審由獨立審查者批判 1 輪（findings 9，blocking 3；修 8、駁回 1）。
 
 計畫審查（v2，2026-11-24）：findings 7（blocking 1）；修 6、升為決定題 1（F3→R6）、駁回 0。
 
