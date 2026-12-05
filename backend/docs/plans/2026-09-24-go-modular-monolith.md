@@ -431,6 +431,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 開工時決定建單與付款確認的先後：若要先確認付款再建單（例如 Stripe deferred intent 先確認），改成伺服器端的結帳紀錄（列、單價、總額、版本，進入結帳頁時建立），本條的請求內容就是它的雛形。
   - 發票快照移交給 invoice。
   - 訂單上的物流投影欄與付款副本刪除。
+  - 新 schema 從零設計，不沿用 Java `orders`（B3 premise-review 選項 A，Will 2026-12-05；Java 過渡期不寫 Flyway V15）：不建 `fulfillment_mode` 單值欄，V14 其餘三個政策快照常數欄重審；不繼承新訂單恆寫 NULL 的舊配送欄位（`shipping_method` 等）及其跨服務讀者（gateway、invoice、aftersales、assistant 一併清）；不照搬 `VARCHAR(50/255)` 欄寬與 `ColumnWidth`，收件人姓名與明細用 `TEXT` + `CHECK (char_length(...) <= N)`；收件地址採結構化 twaddr 代碼＋明細，不搬 `InputValidator.requireAddress`（只收繁中、必含「號」的 PayUni 規則）。
   - 訂單的付款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；`order.proto` 的 `shipping_status` 不再是 PayUni 狀態碼字串。
   - 訂單號重新設計，不照搬 `OrderNoGenerator`：`"O" + TSID % 10^9` 加上 `UNIQUE(order_no)`，約 3.7 萬筆訂單就有一半機率撞號（生日界）。訂單號是給人看的編號，另開 `UNIQUE` 欄，不由 ID 截斷或取模（PostgreSQL 設計規範 §二）。
   - agent 的「接受報價 → 建單」改在同一個 transaction 內完成，並標記 RFQ ADR 為 superseded。
