@@ -6,7 +6,6 @@ name: TS packages
 # website 與 admin 以 workspace 依賴這些套件，TS 套件（packages/hawkr-*-ts）改動時一併重跑。
 # @hawkr/ui-text 的 messages、keys 與 golden 是生成物（backend/cmd/uitext-gen，drift 在 ui-text-generated-diff.yml）；
 # 它依賴 @hawkr/api 的 enum 型別，所以 packages/hawkr-api-ts 改動也重跑。
-# Dart 套件 packages/hawkr_* 不在這裡（在 dart-packages.yml）；底線與連字號不同，下面的 glob 不會匹配它們。
 
 on:
   pull_request:

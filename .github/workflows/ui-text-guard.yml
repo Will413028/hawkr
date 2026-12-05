@@ -3,7 +3,6 @@ name: ui-text guard
 # 守門：同一個 proto enum 的「值到文字」對照表在兩個以上 client 各寫一份就失敗（scripts/check-enum-text-cross.sh）。
 # 各 client 自己的規則 E（目錄裡與伺服器擁有的 enum 成員確定成立的分支或資料裡不得產生使用者面文字）在各 client 的 lint 與 CI step：
 #   website／admin 的 lint 末端 `pnpm --filter @hawkr/ui-text check-enum-text`。
-# 兩支 Flutter App 與 Dart 套件已凍結，不在掃描範圍（docs/adr/2026-12-06-ios-only-swift-single-app.md）。
 # 工具：packages/hawkr-ui-text-ts/tools/check-enum-text.ts（TS AST），
 # 名稱比對靠 ui-text 生成的 enum manifest（設計 git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/enum-text-guard-design.md §1；L′ §5.2）。
 
