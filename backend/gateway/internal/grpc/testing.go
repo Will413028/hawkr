@@ -5,7 +5,6 @@ import (
 	aftersalespb "github.com/Will413028/hawkr/go-pkg/proto/aftersales"
 	buyerpb "github.com/Will413028/hawkr/go-pkg/proto/buyer"
 	cartpb "github.com/Will413028/hawkr/go-pkg/proto/cart"
-	couponpb "github.com/Will413028/hawkr/go-pkg/proto/coupon"
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
 	productpb "github.com/Will413028/hawkr/go-pkg/proto/product"
 	sellerpb "github.com/Will413028/hawkr/go-pkg/proto/seller"
@@ -51,11 +50,6 @@ func NewAccountClientOverConnForTest(conn *grpc.ClientConn) *AccountClient {
 // NewSellerClientForTest creates a SellerClient with the given mock proto client.
 func NewSellerClientForTest(c sellerpb.SellerServiceClient) *SellerClient {
 	return &SellerClient{client: c}
-}
-
-// NewCouponClientForTest creates a CouponClient with the given mock proto client.
-func NewCouponClientForTest(c couponpb.CouponServiceClient) *CouponClient {
-	return &CouponClient{client: c}
 }
 
 // NewOrderClientForTest creates an OrderClient with the given mock proto client.

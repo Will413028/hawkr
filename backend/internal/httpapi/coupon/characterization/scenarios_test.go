@@ -37,10 +37,7 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "buyers cannot use seller routes", Run: func(ctx context.Context, t ch.T, d Driver) {
-		want := ch.ErrPermission
-		if !d.Legacy() {
-			want = ch.ErrNotFound
-		}
+		want := ch.ErrNotFound
 		_, err := d.SellerCreate(ctx, ch.Buyer, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		ch.WantKind(t, err, want)
 		_, err = d.SellerList(ctx, ch.Buyer, "", Page{})
@@ -69,7 +66,7 @@ var scenarios = []ch.Scenario[Driver]{
 			if got.StoreID != d.StoreOf(ch.Seller) || got.IssuerStoreID != d.StoreOf(ch.Seller) {
 				t.Errorf("%s：適用店家 %q、發行店家 %q，預期都是 %s", name, got.StoreID, got.IssuerStoreID, d.StoreOf(ch.Seller))
 			}
-			if got.Threshold != 200 || got.DiscountAmount != 50 || (d.Legacy() && got.ClaimRequired) {
+			if got.Threshold != 200 || got.DiscountAmount != 50 {
 				t.Errorf("%s：門檻 %d、折抵 %d、需領取 %v，預期 200、50、false", name, got.Threshold, got.DiscountAmount, got.ClaimRequired)
 			}
 		}
@@ -173,19 +170,14 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("收回後買家的列表還看得到模板")
 		}
 		err := d.SellerRevoke(ctx, ch.Seller, created.ID, "again")
-		if d.Legacy() {
-			ch.WantKind(t, err, ErrWrongStatus)
-		} else if err != nil {
+		if err != nil {
 			t.Errorf("D5：結束已經結束的活動是冪等成功：%v", err)
 		}
 	}},
 	{Name: "seller revoke of someone else's or unknown template reports wrong status or not found", Run: func(ctx context.Context, t ch.T, d Driver) {
 		sellerReady(ctx, t, d)
 		created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
-		want := ErrWrongStatus
-		if !d.Legacy() {
-			want = ch.ErrNotFound
-		}
+		want := ch.ErrNotFound
 		ch.WantKind(t, d.SellerRevoke(ctx, ch.Seller2, created.ID, "x"), want)
 		ch.WantKind(t, d.SellerRevoke(ctx, ch.Seller, d.Unknown(), "x"), want)
 		if got := mustDetail(ctx, t, d, ch.Seller, created.ID).Template; got.Status != StatusActive {
@@ -228,8 +220,8 @@ var scenarios = []ch.Scenario[Driver]{
 	}},
 	{Name: "ending a campaign blocks new claims", Run: func(ctx context.Context, t ch.T, d Driver) {
 		draft := ch.Must(t, ch.Ret(d.AdminCreate(ctx, ch.Admin, cashInput("coupon-"+ch.Nonce(), TargetAll))))
-		if draft.Status != StatusDraft || draft.Issuer != IssuerAdmin || (d.Legacy() && !draft.ClaimRequired) || draft.StoreID != "" {
-			t.Errorf("admin 建立的 status/issuer/需領取/店家 = %s/%s/%v/%q，預期 DRAFT/ADMIN/true（只有舊的有這個旗標）/空", draft.Status, draft.Issuer, draft.ClaimRequired, draft.StoreID)
+		if draft.Status != StatusDraft || draft.Issuer != IssuerAdmin || draft.StoreID != "" {
+			t.Errorf("admin 建立的 status/issuer/需領取/店家 = %s/%s/%v/%q，預期 DRAFT/ADMIN/true/空", draft.Status, draft.Issuer, draft.ClaimRequired, draft.StoreID)
 		}
 		if _, ok := find(myCoupons(ctx, t, d, ch.Buyer), draft.ID); ok {
 			t.Errorf("草稿出現在買家的列表")
@@ -248,9 +240,7 @@ var scenarios = []ch.Scenario[Driver]{
 		if err := d.AdminDisable(ctx, ch.Admin, draft.ID); err != nil {
 			t.Fatalf("停用：%v", err)
 		}
-		if d.Legacy() {
-			ch.WantKind(t, d.AdminDisable(ctx, ch.Admin, draft.ID), ErrWrongStatus)
-		} else if err := d.AdminDisable(ctx, ch.Admin, draft.ID); err != nil {
+		if err := d.AdminDisable(ctx, ch.Admin, draft.ID); err != nil {
 			t.Errorf("D5：結束已經結束的活動是冪等成功：%v", err)
 		}
 		_, err = d.Claim(ctx, ch.Buyer, draft.ID)
@@ -280,9 +270,6 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "claim creates a voucher", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipOnLegacy(t, d, "D2：舊的領券只寫 coupon_claims，不建 voucher，也不回 voucher ID") {
-			return
-		}
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		first := ch.Must(t, ch.Ret(d.Claim(ctx, ch.Buyer, tpl.ID)))
 		if first.VoucherID == "" {
@@ -301,9 +288,7 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.WantKind(t, err, ch.ErrInvalid)
 		sellerTpl := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 		_, err = d.Claim(ctx, ch.Buyer, sellerTpl.ID)
-		if d.Legacy() {
-			ch.WantKind(t, err, ErrNotClaimable)
-		} else if err != nil {
+		if err != nil {
 			t.Errorf("D2：沒有 claim_required，買家領得到賣家的 ALL 活動：%v", err)
 		}
 	}},
@@ -313,7 +298,7 @@ var scenarios = []ch.Scenario[Driver]{
 			"還沒開始": {now.Add(time.Hour), now.Add(2 * time.Hour)},
 			"已經結束": {now.Add(-2 * time.Hour), now.Add(-time.Hour)},
 		} {
-			if !d.Legacy() && w[1].Before(now) {
+			if w[1].Before(now) {
 				continue
 			}
 			in := cashInput("coupon-"+ch.Nonce(), TargetAll)
@@ -332,11 +317,7 @@ var scenarios = []ch.Scenario[Driver]{
 		in.BuyerAccounts = []string{d.BuyerAccount(ch.Buyer2)}
 		tpl := adminActive(ctx, t, d, in)
 		_, err := d.Claim(ctx, ch.Buyer, tpl.ID)
-		if d.Legacy() {
-			ch.WantKind(t, err, ch.ErrPermission)
-		} else {
-			ch.WantKind(t, err, ErrNotEligible)
-		}
+		ch.WantKind(t, err, ErrNotEligible)
 		ch.Must(t, ch.Ret(d.Claim(ctx, ch.Buyer2, tpl.ID)))
 		if _, ok := find(myCoupons(ctx, t, d, ch.Buyer), tpl.ID); ok {
 			t.Errorf("沒被指定的買家看得到模板")
@@ -354,9 +335,6 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "concurrent claims never exceed the total issue limit", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipOnLegacy(t, d, "BD4：舊的先檢查再寫 claim，遞增失敗被忽略，並發領券可以超過上限") {
-			return
-		}
 		in := cashInput("coupon-"+ch.Nonce(), TargetAll)
 		in.TotalIssueLimit = 1
 		tpl := adminActive(ctx, t, d, in)
@@ -393,8 +371,8 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("issued/distributed = %d/%d，預期 1/0", res.Issued, res.Distributed)
 		}
 		got := mustFindIn(t, myCoupons(ctx, t, d, ch.Buyer2), tpl.ID)
-		if got.Claimed == d.Legacy() {
-			t.Errorf("claimed = %v，預期 %v（舊的只指定不代領；單體發的是買家持有的券）", got.Claimed, !d.Legacy())
+		if !got.Claimed {
+			t.Errorf("claimed = %v，預期 true", got.Claimed)
 		}
 		if _, ok := find(myCoupons(ctx, t, d, ch.Buyer), tpl.ID); ok {
 			t.Errorf("沒被指定的買家看得到模板")
@@ -404,7 +382,7 @@ var scenarios = []ch.Scenario[Driver]{
 		if skipWithoutAdminRPC(t, d) {
 			return
 		}
-		if skipOnMonolith(t, d, "D6：不保留代領（Distribute）；指定發放本身就建立買家的券") {
+		if skipOnMonolith(t, "D6：不保留代領（Distribute）；指定發放本身就建立買家的券") {
 			return
 		}
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
@@ -421,9 +399,6 @@ var scenarios = []ch.Scenario[Driver]{
 		if skipWithoutAdminRPC(t, d) {
 			return
 		}
-		if skipOnLegacy(t, d, "BD21：舊的 issuedCount 是請求的買家數，不是實際新增的名單數") {
-			return
-		}
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
 		first := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)))
 		again := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)))
@@ -437,21 +412,13 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 		draft := ch.Must(t, ch.Ret(d.AdminCreate(ctx, ch.Admin, cashInput("coupon-"+ch.Nonce(), TargetDesignated))))
 		_, err := d.AdminIssue(ctx, ch.Admin, draft.ID, []string{d.BuyerAccount(ch.Buyer2)}, false)
-		want := ErrWrongStatus
-		if !d.Legacy() {
-			want = ErrNotActive
-		}
-		ch.WantKind(t, err, want)
+		ch.WantKind(t, err, ErrNotActive)
 	}},
 	{Name: "admin void rejects unknown vouchers and a missing reason", Run: func(ctx context.Context, t ch.T, d Driver) {
 		if skipWithoutAdminRPC(t, d) {
 			return
 		}
-		want := ErrWrongStatus
-		if !d.Legacy() {
-			want = ch.ErrNotFound
-		}
-		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), "test"), want)
+		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), "test"), ch.ErrNotFound)
 		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), ""), ch.ErrInvalid)
 	}},
 	{Name: "available coupons apply the threshold and estimate the discount", Run: func(ctx context.Context, t ch.T, d Driver) {
@@ -512,9 +479,6 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "available coupons report the total across pages", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipOnLegacy(t, d, "BD12：舊的 total 是記憶體過濾後該頁的筆數，不是總數") {
-			return
-		}
 		sellerReady(ctx, t, d)
 		for range 3 {
 			created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
@@ -535,18 +499,6 @@ func window() (start, end time.Time) {
 func cashInput(title string, target Target) TemplateInput {
 	start, end := window()
 	return TemplateInput{Title: title, Type: TypeCash, Target: target, Threshold: 200, DiscountAmount: 50, StartAt: start, EndAt: end}
-}
-
-func skipOnLegacy(t ch.T, d Driver, why string) bool {
-	if !d.Legacy() {
-		return false
-	}
-	s, ok := t.(interface{ Skipf(string, ...any) })
-	if !ok {
-		panic("skipOnLegacy：這個 T 不能跳過，情境不能在舊的一端靜默通過")
-	}
-	s.Skipf("舊的 coupon-service 的行為不同：%s", why)
-	return true
 }
 
 func sellerReady(ctx context.Context, t ch.T, d Driver) {
@@ -626,10 +578,7 @@ func mustDetail(ctx context.Context, t ch.T, d Driver, c ch.Caller, id string) S
 	return ch.Must(t, ch.Ret(d.SellerDetail(ctx, c, id)))
 }
 
-func skipOnMonolith(t ch.T, d Driver, why string) bool {
-	if d.Legacy() {
-		return false
-	}
+func skipOnMonolith(t ch.T, why string) bool {
 	s, ok := t.(interface{ Skipf(string, ...any) })
 	if !ok {
 		panic("skipOnMonolith：這個 T 不能跳過，情境不能在單體的一端靜默通過")
@@ -652,9 +601,6 @@ func skipWithoutAdminRPC(t ch.T, d Driver) bool {
 
 func claimIfWallet(ctx context.Context, t ch.T, d Driver, c ch.Caller, ids ...string) {
 	t.Helper()
-	if d.Legacy() {
-		return
-	}
 	for _, id := range ids {
 		ch.Must(t, ch.Ret(d.Claim(ctx, c, id)))
 	}

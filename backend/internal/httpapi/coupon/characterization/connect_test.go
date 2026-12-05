@@ -61,7 +61,6 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 	return drv
 }
 
-func (d *connectDriver) Legacy() bool   { return false }
 func (d *connectDriver) AdminRPC() bool { return true }
 
 func (d *connectDriver) StoreOf(c ch.Caller) string      { return d.ids[c].Store }

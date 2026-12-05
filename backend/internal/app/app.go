@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/accountservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/bizcalendarrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
-	"github.com/Will413028/hawkr/backend/internal/legacy/buyerrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
@@ -770,7 +769,6 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Discovery.AddWorkers)
 	registry.addWorkers(deps.Deletion.AddWorkers)
 	river.AddWorker(registry.workers, deps.Publisher)
-	registry.addWorkers(buyerrelay.NewWorker(deps.Jobs).AddWorkers)
 	registry.addWorkers(sellerrelay.NewWorker(deps.SellerRelayStores, deps.Jobs, deps.Logger).AddWorkers)
 	registerProcurementWorkers(registry, procurementModule)
 	registry.addWorkers(deps.CRM.AddWorkers)

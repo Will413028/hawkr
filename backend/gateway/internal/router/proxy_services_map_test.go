@@ -23,10 +23,6 @@ import (
 // 58 §12.2.5 第 33 列與 §6.1.4 都預言了這個症狀（「下載按鈕點了說找不到」）並標成
 // 「①② 漏了**不會編譯錯**」，但在此之前沒有任何東西會轉紅——`proxy_failure_status_test.go`
 // 掃的是 `routes_invoice.go` 的 `CreateProxy` **呼叫點**，不碰 map 本身。
-//
-// ⚠️ **不變式刻意是「呼叫端 ⊆ map」而不是「Service* 常數 ⊆ map」**：實查 ServiceCart
-// 與 ServiceCoupon 在 constants.go 之外零使用（它們是給別處當字串用的命名，不是反代
-// 宣告），拿全部常數去比對會產生假陽性。真正會壞的只有「有人呼叫、但 map 沒有」。
 func TestProxiedServiceNamesExistInServicesMap(t *testing.T) {
 	called := scanProxiedServiceNames(t)
 	mapKeys := parseProxyServicesMapKeys(t)

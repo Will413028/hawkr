@@ -185,6 +185,7 @@ proto-gen:
 
 # Lint protobuf files
 proto-lint:
+	buf lint internal/legacy/proto
 	buf lint api/proto
 
 # Enforce Proto 管理規範 §6: no int64/int32/double on response-exposed fields
@@ -346,9 +347,6 @@ new-characterization:
 	@test -n "$(name)" || { echo "用法：make new-characterization name=<模組> [legacy=<舊服務>]" >&2; exit 2; }
 	GOWORK=off go run ./cmd/new-module characterization $(name) $(if $(legacy),-legacy $(legacy))
 
-# 改完根目錄 api/ 的 proto 後，重新生成 Go 的訊息型別與 Connect 的 handler 介面（internal/httpapi/gen）；
-# 同時生成遷移期呼叫 Java 服務的 stub（internal/legacy/gen，來源是 api/proto）。
-# 外掛由 go.mod 的 tool 固定；buf CLI 的版本檢查在 ../api/generate.sh。
 connect:
 	GOWORK=off ../api/generate.sh buf.gen.connect.yaml
 	GOWORK=off ../api/generate.sh buf.gen.legacy.yaml

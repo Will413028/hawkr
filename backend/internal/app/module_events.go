@@ -100,7 +100,6 @@ func subscribeAppEvents(w appEventWiring) error {
 	if err := validateAppEventWiring(w); err != nil {
 		return err
 	}
-	subscribeBuyerEvents(w.Bus, w.Jobs)
 	subscribeSellerRelay(w.Bus, w.Jobs)
 	subscribePaymentRelay(w.Bus, w.Jobs)
 	subscribeBuyerLifecycle(w.Bus, w.Buyer)

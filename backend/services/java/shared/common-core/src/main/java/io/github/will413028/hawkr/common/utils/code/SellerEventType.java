@@ -14,7 +14,7 @@ public enum SellerEventType implements CodeMeta {
 
     SELLER_DELETED("SELLER_DELETED", "SELLER_DELETED", "賣家帳號刪除", "Routing key `seller.deleted`；product-service consume 後批次下架該賣家 ACTIVE 商品為 INACTIVE"),
     SELLER_PROFILE_CHANGED("SELLER_PROFILE_CHANGED", "SELLER_PROFILE_CHANGED", "賣家資料變更", "Routing key `seller.profile.changed`；賣家改店名 / logo / 封面後 emit，cart-service consume 後 evict `seller:meta:{sellerAccountId}`（#1426 方案 A）"),
-    SELLER_SUSPENDED("SELLER_SUSPENDED", "SELLER_SUSPENDED", "賣家帳號停權", "Routing key `seller.suspended`；product/order/coupon/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 停用優惠券模板 / 通知賣買雙方 / 斷 WS（46 §5）"),
+    SELLER_SUSPENDED("SELLER_SUSPENDED", "SELLER_SUSPENDED", "賣家帳號停權", "Routing key `seller.suspended`；product/order/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 通知賣買雙方 / 斷 WS（46 §5）"),
     SELLER_UNSUSPENDED("SELLER_UNSUSPENDED", "SELLER_UNSUSPENDED", "賣家帳號解除停權", "Routing key `seller.unsuspended`；下游 consumer 依可逆快照精準還原停權前狀態（46 §5）");
 
     private final String code;

@@ -1,15 +1,10 @@
 name: backend proto generated diff
 
-# 守住 proto 同步流程：`api/proto/**` 是唯一修改位置，改完必須一起帶上
-#   (1) Go 生成檔 `pkg/proto/**`（scripts/gen-go-proto.sh）
-#   (2) Java 端 proto 副本 `services/java/shared/java-proto/src/main/proto/`（scripts/gen-java-proto.sh）
-# 做法：在權威 image 內重新生成全部 proto，與 repo 內的生成檔逐位元組對拍；
-# repo 以 :ro 唯讀掛載進容器，工作樹全程零寫入。
-
 on:
   pull_request:
     paths: &proto_paths
       - 'backend/api/proto/**'
+      - 'backend/internal/legacy/proto/**'
       - 'backend/pkg/proto/**'
       - 'backend/services/java/shared/java-proto/src/main/proto/**'
       - 'backend/scripts/gen-go-proto.sh'
@@ -112,28 +107,29 @@ jobs:
 
             改了 proto 的完整同步流程見 10 檔 §3——Go 生成檔只是第一步，Java 端還要：
 
-                ./scripts/gen-java-proto.sh      # rsync api/proto → java-proto + mvn install
+                ./scripts/gen-java-proto.sh      # combine api/proto + internal/legacy/proto/coupon → java-proto + mvn install
 
             以及移除欄位前先 grep 全部 Go caller。
 
           EOF
           exit 1
 
-      # Java 端不是「生成」而是整包 rsync（protobuf-maven-plugin 在 build 時才生成
-      # Java 類別），所以只要比對這份副本與 api/proto 是否逐檔相同即可，不需要 docker。
-      # 漏同步的後果一樣嚴重：Java 微服務會拿舊的 message 定義編譯，wire 對不上。
-      - name: Java 端 proto 副本與 api/proto 對拍
+      - name: Java 端 proto 副本與 source protos 對拍
         if: always()
         run: |
           set -uo pipefail
           JAVA_PROTO="services/java/shared/java-proto/src/main/proto"
-          # .DS_Store 是本機 Finder 產物（已 gitignore，CI checkout 不會有），排除以免本機跑時假紅
-          if diff -r -x '.DS_Store' api/proto "$JAVA_PROTO"; then
-            echo "✓ Java 端 proto 副本與 api/proto 一致"
+          EXPECTED_PROTO="$(mktemp -d)"
+          trap 'rm -rf "$EXPECTED_PROTO"' EXIT
+          cp -R api/proto/. "$EXPECTED_PROTO/"
+          mkdir -p "$EXPECTED_PROTO/coupon"
+          cp internal/legacy/proto/coupon/coupon.proto "$EXPECTED_PROTO/coupon/coupon.proto"
+          if diff -r -x '.DS_Store' "$EXPECTED_PROTO" "$JAVA_PROTO"; then
+            echo "✓ Java 端 proto 副本與 API／legacy proto sources 一致"
             exit 0
           fi
           echo ""
-          echo "::error::$JAVA_PROTO 與 api/proto 不同步"
+          echo "::error::$JAVA_PROTO 與 API／legacy proto sources 不同步"
           cat <<'EOF'
 
             Java 微服務透過 proto-common JAR 取得 proto（10 檔 §3：禁止服務本地 src/main/proto），

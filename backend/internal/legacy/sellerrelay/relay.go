@@ -11,7 +11,7 @@
 // 審核與收款開通的結果通知由 notification 模組承接）、治理事件（notification 模組訂閱）。
 // review.created、review.hidden 的 consumer 單體不新增（seller 沒有 rating 欄位）。
 //
-// 隨 seller 的消費者（Java product、order、coupon、cart）搬進單體而退場。通知由 notification 模組直接訂閱單體事件，不經這裡。
+// 隨 seller 的消費者（Java order）搬進單體而退場。通知由 notification 模組直接訂閱單體事件，不經這裡。
 package sellerrelay
 
 import (

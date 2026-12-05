@@ -7,8 +7,6 @@ exchanges:
   type: topic
 - name: hawkr.cart.dlx
   type: topic
-- name: hawkr.coupon.dlx
-  type: topic
 - name: hawkr.invoice
   type: topic
 - name: hawkr.marketing
@@ -105,37 +103,6 @@ queues:
   bindings:
   - exchange: hawkr.seller
     key: seller.profile.changed
-- name: coupon.buyer.deleted
-  dlq:
-    via: hawkr.coupon.dlx
-    routing_key: coupon.buyer.deleted.dlq
-  bindings:
-  - exchange: hawkr.buyer
-    key: buyer.deleted
-- name: coupon.seller.suspended
-  dlq:
-    via: hawkr.coupon.dlx
-    queue: dlq.coupon.seller.suspended
-    routing_key: dlq.coupon.seller.suspended
-  bindings:
-  - exchange: hawkr.seller
-    key: seller.suspended
-- name: coupon.seller.unsuspended
-  dlq:
-    via: hawkr.coupon.dlx
-    queue: dlq.coupon.seller.unsuspended
-    routing_key: dlq.coupon.seller.unsuspended
-  bindings:
-  - exchange: hawkr.seller
-    key: seller.unsuspended
-- name: dlq.coupon.seller.suspended
-  bindings:
-  - exchange: hawkr.coupon.dlx
-    key: dlq.coupon.seller.suspended
-- name: dlq.coupon.seller.unsuspended
-  bindings:
-  - exchange: hawkr.coupon.dlx
-    key: dlq.coupon.seller.unsuspended
 - name: invoice.order.paid
   retry:
     max_attempts: 3
