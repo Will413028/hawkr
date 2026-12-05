@@ -357,16 +357,20 @@ class OnboardingTaskId extends $pb.ProtobufEnum {
   static const OnboardingTaskId ONBOARDING_TASK_ID_PAYMENT_ACCOUNT =
       OnboardingTaskId._(
           3, _omitEnumNames ? '' : 'ONBOARDING_TASK_ID_PAYMENT_ACCOUNT');
+  static const OnboardingTaskId ONBOARDING_TASK_ID_SHIPPING_FEE =
+      OnboardingTaskId._(
+          4, _omitEnumNames ? '' : 'ONBOARDING_TASK_ID_SHIPPING_FEE');
 
   static const $core.List<OnboardingTaskId> values = <OnboardingTaskId>[
     ONBOARDING_TASK_ID_UNSPECIFIED,
     ONBOARDING_TASK_ID_PROFILE,
     ONBOARDING_TASK_ID_PLATFORM_REVIEW,
     ONBOARDING_TASK_ID_PAYMENT_ACCOUNT,
+    ONBOARDING_TASK_ID_SHIPPING_FEE,
   ];
 
   static final $core.List<OnboardingTaskId?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static OnboardingTaskId? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -450,6 +454,9 @@ class OnboardingAction extends $pb.ProtobufEnum {
   static const OnboardingAction ONBOARDING_ACTION_CONTACT_SUPPORT =
       OnboardingAction._(
           5, _omitEnumNames ? '' : 'ONBOARDING_ACTION_CONTACT_SUPPORT');
+  static const OnboardingAction ONBOARDING_ACTION_EDIT_SHIPPING_FEE =
+      OnboardingAction._(
+          6, _omitEnumNames ? '' : 'ONBOARDING_ACTION_EDIT_SHIPPING_FEE');
 
   static const $core.List<OnboardingAction> values = <OnboardingAction>[
     ONBOARDING_ACTION_UNSPECIFIED,
@@ -458,10 +465,11 @@ class OnboardingAction extends $pb.ProtobufEnum {
     ONBOARDING_ACTION_SUBMIT_CERTIFICATION,
     ONBOARDING_ACTION_START_PAYMENT_ONBOARDING,
     ONBOARDING_ACTION_CONTACT_SUPPORT,
+    ONBOARDING_ACTION_EDIT_SHIPPING_FEE,
   ];
 
   static final $core.List<OnboardingAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static OnboardingAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

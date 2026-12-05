@@ -174,6 +174,7 @@ const OnboardingTaskId$json = {
     {'1': 'ONBOARDING_TASK_ID_PROFILE', '2': 1},
     {'1': 'ONBOARDING_TASK_ID_PLATFORM_REVIEW', '2': 2},
     {'1': 'ONBOARDING_TASK_ID_PAYMENT_ACCOUNT', '2': 3},
+    {'1': 'ONBOARDING_TASK_ID_SHIPPING_FEE', '2': 4},
   ],
 };
 
@@ -181,8 +182,8 @@ const OnboardingTaskId$json = {
 final $typed_data.Uint8List onboardingTaskIdDescriptor = $convert.base64Decode(
     'ChBPbmJvYXJkaW5nVGFza0lkEiIKHk9OQk9BUkRJTkdfVEFTS19JRF9VTlNQRUNJRklFRBAAEh'
     '4KGk9OQk9BUkRJTkdfVEFTS19JRF9QUk9GSUxFEAESJgoiT05CT0FSRElOR19UQVNLX0lEX1BM'
-    'QVRGT1JNX1JFVklFVxACEiYKIk9OQk9BUkRJTkdfVEFTS19JRF9QQVlNRU5UX0FDQ09VTlQQAw'
-    '==');
+    'QVRGT1JNX1JFVklFVxACEiYKIk9OQk9BUkRJTkdfVEFTS19JRF9QQVlNRU5UX0FDQ09VTlQQAx'
+    'IjCh9PTkJPQVJESU5HX1RBU0tfSURfU0hJUFBJTkdfRkVFEAQ=');
 
 @$core.Deprecated('Use onboardingTaskStateDescriptor instead')
 const OnboardingTaskState$json = {
@@ -215,6 +216,7 @@ const OnboardingAction$json = {
     {'1': 'ONBOARDING_ACTION_SUBMIT_CERTIFICATION', '2': 3},
     {'1': 'ONBOARDING_ACTION_START_PAYMENT_ONBOARDING', '2': 4},
     {'1': 'ONBOARDING_ACTION_CONTACT_SUPPORT', '2': 5},
+    {'1': 'ONBOARDING_ACTION_EDIT_SHIPPING_FEE', '2': 6},
   ],
 };
 
@@ -224,7 +226,8 @@ final $typed_data.Uint8List onboardingActionDescriptor = $convert.base64Decode(
     'oWT05CT0FSRElOR19BQ1RJT05fTk9ORRABEiIKHk9OQk9BUkRJTkdfQUNUSU9OX0VESVRfUFJP'
     'RklMRRACEioKJk9OQk9BUkRJTkdfQUNUSU9OX1NVQk1JVF9DRVJUSUZJQ0FUSU9OEAMSLgoqT0'
     '5CT0FSRElOR19BQ1RJT05fU1RBUlRfUEFZTUVOVF9PTkJPQVJESU5HEAQSJQohT05CT0FSRElO'
-    'R19BQ1RJT05fQ09OVEFDVF9TVVBQT1JUEAU=');
+    'R19BQ1RJT05fQ09OVEFDVF9TVVBQT1JUEAUSJwojT05CT0FSRElOR19BQ1RJT05fRURJVF9TSE'
+    'lQUElOR19GRUUQBg==');
 
 @$core.Deprecated('Use kYCStatusDescriptor instead')
 const KYCStatus$json = {
@@ -1318,6 +1321,146 @@ final $typed_data.Uint8List completeMyStoreOnboardingResponseDescriptor =
     $convert.base64Decode(
         'CiFDb21wbGV0ZU15U3RvcmVPbmJvYXJkaW5nUmVzcG9uc2USMgoFc3RvcmUYASABKAsyHC5oYX'
         'drci5zZWxsZXIudjFhbHBoYTEuU3RvcmVSBXN0b3Jl');
+
+@$core.Deprecated('Use shippingFeeSettingsDescriptor instead')
+const ShippingFeeSettings$json = {
+  '1': 'ShippingFeeSettings',
+  '2': [
+    {
+      '1': 'flat_fee',
+      '3': 1,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '9': 0,
+      '10': 'flatFee',
+      '17': true
+    },
+    {
+      '1': 'free_shipping_threshold',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '9': 1,
+      '10': 'freeShippingThreshold',
+      '17': true
+    },
+    {
+      '1': 'handling_days',
+      '3': 3,
+      '4': 1,
+      '5': 5,
+      '8': {},
+      '10': 'handlingDays'
+    },
+    {'1': 'etag', '3': 4, '4': 1, '5': 9, '10': 'etag'},
+    {
+      '1': 'create_time',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '8': {},
+      '10': 'createTime'
+    },
+    {
+      '1': 'update_time',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '8': {},
+      '10': 'updateTime'
+    },
+  ],
+  '8': [
+    {'1': '_flat_fee'},
+    {'1': '_free_shipping_threshold'},
+  ],
+};
+
+/// Descriptor for `ShippingFeeSettings`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List shippingFeeSettingsDescriptor = $convert.base64Decode(
+    'ChNTaGlwcGluZ0ZlZVNldHRpbmdzEiMKCGZsYXRfZmVlGAEgASgDQgPgQQJIAFIHZmxhdEZlZY'
+    'gBARI7ChdmcmVlX3NoaXBwaW5nX3RocmVzaG9sZBgCIAEoA0gBUhVmcmVlU2hpcHBpbmdUaHJl'
+    'c2hvbGSIAQESKAoNaGFuZGxpbmdfZGF5cxgDIAEoBUID4EECUgxoYW5kbGluZ0RheXMSEgoEZX'
+    'RhZxgEIAEoCVIEZXRhZxJACgtjcmVhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5U'
+    'aW1lc3RhbXBCA+BBA1IKY3JlYXRlVGltZRJACgt1cGRhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS'
+    '5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA1IKdXBkYXRlVGltZUILCglfZmxhdF9mZWVCGgoYX2Zy'
+    'ZWVfc2hpcHBpbmdfdGhyZXNob2xk');
+
+@$core.Deprecated('Use getMyShippingFeeRequestDescriptor instead')
+const GetMyShippingFeeRequest$json = {
+  '1': 'GetMyShippingFeeRequest',
+};
+
+/// Descriptor for `GetMyShippingFeeRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMyShippingFeeRequestDescriptor =
+    $convert.base64Decode('ChdHZXRNeVNoaXBwaW5nRmVlUmVxdWVzdA==');
+
+@$core.Deprecated('Use getMyShippingFeeResponseDescriptor instead')
+const GetMyShippingFeeResponse$json = {
+  '1': 'GetMyShippingFeeResponse',
+  '2': [
+    {
+      '1': 'settings',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.hawkr.seller.v1alpha1.ShippingFeeSettings',
+      '10': 'settings'
+    },
+  ],
+};
+
+/// Descriptor for `GetMyShippingFeeResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMyShippingFeeResponseDescriptor =
+    $convert.base64Decode(
+        'ChhHZXRNeVNoaXBwaW5nRmVlUmVzcG9uc2USRgoIc2V0dGluZ3MYASABKAsyKi5oYXdrci5zZW'
+        'xsZXIudjFhbHBoYTEuU2hpcHBpbmdGZWVTZXR0aW5nc1IIc2V0dGluZ3M=');
+
+@$core.Deprecated('Use saveMyShippingFeeRequestDescriptor instead')
+const SaveMyShippingFeeRequest$json = {
+  '1': 'SaveMyShippingFeeRequest',
+  '2': [
+    {
+      '1': 'settings',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.hawkr.seller.v1alpha1.ShippingFeeSettings',
+      '8': {},
+      '10': 'settings'
+    },
+  ],
+};
+
+/// Descriptor for `SaveMyShippingFeeRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveMyShippingFeeRequestDescriptor =
+    $convert.base64Decode(
+        'ChhTYXZlTXlTaGlwcGluZ0ZlZVJlcXVlc3QSSwoIc2V0dGluZ3MYASABKAsyKi5oYXdrci5zZW'
+        'xsZXIudjFhbHBoYTEuU2hpcHBpbmdGZWVTZXR0aW5nc0ID4EECUghzZXR0aW5ncw==');
+
+@$core.Deprecated('Use saveMyShippingFeeResponseDescriptor instead')
+const SaveMyShippingFeeResponse$json = {
+  '1': 'SaveMyShippingFeeResponse',
+  '2': [
+    {
+      '1': 'settings',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.hawkr.seller.v1alpha1.ShippingFeeSettings',
+      '10': 'settings'
+    },
+  ],
+};
+
+/// Descriptor for `SaveMyShippingFeeResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveMyShippingFeeResponseDescriptor =
+    $convert.base64Decode(
+        'ChlTYXZlTXlTaGlwcGluZ0ZlZVJlc3BvbnNlEkYKCHNldHRpbmdzGAEgASgLMiouaGF3a3Iuc2'
+        'VsbGVyLnYxYWxwaGExLlNoaXBwaW5nRmVlU2V0dGluZ3NSCHNldHRpbmdz');
 
 @$core.Deprecated('Use listMyFollowersRequestDescriptor instead')
 const ListMyFollowersRequest$json = {
@@ -3697,6 +3840,17 @@ const $core.Map<$core.String, $core.dynamic> SellerAppServiceBase$json = {
       '4': {'34': 2},
     },
     {
+      '1': 'GetMyShippingFee',
+      '2': '.hawkr.seller.v1alpha1.GetMyShippingFeeRequest',
+      '3': '.hawkr.seller.v1alpha1.GetMyShippingFeeResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'SaveMyShippingFee',
+      '2': '.hawkr.seller.v1alpha1.SaveMyShippingFeeRequest',
+      '3': '.hawkr.seller.v1alpha1.SaveMyShippingFeeResponse'
+    },
+    {
       '1': 'ListMyFollowers',
       '2': '.hawkr.seller.v1alpha1.ListMyFollowersRequest',
       '3': '.hawkr.seller.v1alpha1.ListMyFollowersResponse',
@@ -3858,6 +4012,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       CompleteMyStoreOnboardingRequest$json,
   '.hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse':
       CompleteMyStoreOnboardingResponse$json,
+  '.hawkr.seller.v1alpha1.GetMyShippingFeeRequest':
+      GetMyShippingFeeRequest$json,
+  '.hawkr.seller.v1alpha1.GetMyShippingFeeResponse':
+      GetMyShippingFeeResponse$json,
+  '.hawkr.seller.v1alpha1.ShippingFeeSettings': ShippingFeeSettings$json,
+  '.hawkr.seller.v1alpha1.SaveMyShippingFeeRequest':
+      SaveMyShippingFeeRequest$json,
+  '.hawkr.seller.v1alpha1.SaveMyShippingFeeResponse':
+      SaveMyShippingFeeResponse$json,
   '.hawkr.seller.v1alpha1.ListMyFollowersRequest': ListMyFollowersRequest$json,
   '.hawkr.seller.v1alpha1.ListMyFollowersResponse':
       ListMyFollowersResponse$json,
@@ -3972,53 +4135,57 @@ final $typed_data.Uint8List sellerAppServiceDescriptor = $convert.base64Decode(
     'cXVlc3QaLC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVXBkYXRlTXlTdG9yZVJlc3BvbnNlEpMBCh'
     'lDb21wbGV0ZU15U3RvcmVPbmJvYXJkaW5nEjcuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNvbXBs'
     'ZXRlTXlTdG9yZU9uYm9hcmRpbmdSZXF1ZXN0GjguaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNvbX'
-    'BsZXRlTXlTdG9yZU9uYm9hcmRpbmdSZXNwb25zZSIDkAICEnUKD0xpc3RNeUZvbGxvd2VycxIt'
-    'Lmhhd2tyLnNlbGxlci52MWFscGhhMS5MaXN0TXlGb2xsb3dlcnNSZXF1ZXN0Gi4uaGF3a3Iuc2'
-    'VsbGVyLnYxYWxwaGExLkxpc3RNeUZvbGxvd2Vyc1Jlc3BvbnNlIgOQAgEScgoOR2V0TXlEYXNo'
-    'Ym9hcmQSLC5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlEYXNoYm9hcmRSZXF1ZXN0Gi0uaG'
-    'F3a3Iuc2VsbGVyLnYxYWxwaGExLkdldE15RGFzaGJvYXJkUmVzcG9uc2UiA5ACARJnCgxDbG9z'
-    'ZU15U3RvcmUSKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuQ2xvc2VNeVN0b3JlUmVxdWVzdBorLm'
-    'hhd2tyLnNlbGxlci52MWFscGhhMS5DbG9zZU15U3RvcmVSZXNwb25zZRJnCgxTYXZlS1lDRHJh'
-    'ZnQSKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU2F2ZUtZQ0RyYWZ0UmVxdWVzdBorLmhhd2tyLn'
-    'NlbGxlci52MWFscGhhMS5TYXZlS1lDRHJhZnRSZXNwb25zZRJgCghHZXRNeUtZQxImLmhhd2ty'
-    'LnNlbGxlci52MWFscGhhMS5HZXRNeUtZQ1JlcXVlc3QaJy5oYXdrci5zZWxsZXIudjFhbHBoYT'
-    'EuR2V0TXlLWUNSZXNwb25zZSIDkAIBEl4KCVN1Ym1pdEtZQxInLmhhd2tyLnNlbGxlci52MWFs'
-    'cGhhMS5TdWJtaXRLWUNSZXF1ZXN0GiguaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlN1Ym1pdEtZQ1'
-    'Jlc3BvbnNlEl4KCUNhbmNlbEtZQxInLmhhd2tyLnNlbGxlci52MWFscGhhMS5DYW5jZWxLWUNS'
-    'ZXF1ZXN0GiguaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNhbmNlbEtZQ1Jlc3BvbnNlEoEBChNHZX'
-    'RNeVBheW1lbnRBY2NvdW50EjEuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkdldE15UGF5bWVudEFj'
-    'Y291bnRSZXF1ZXN0GjIuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkdldE15UGF5bWVudEFjY291bn'
-    'RSZXNwb25zZSIDkAIBEnIKDkxpc3RNeUVhcm5pbmdzEiwuaGF3a3Iuc2VsbGVyLnYxYWxwaGEx'
-    'Lkxpc3RNeUVhcm5pbmdzUmVxdWVzdBotLmhhd2tyLnNlbGxlci52MWFscGhhMS5MaXN0TXlFYX'
-    'JuaW5nc1Jlc3BvbnNlIgOQAgESfgoSR2V0TXlPcmRlckVhcm5pbmdzEjAuaGF3a3Iuc2VsbGVy'
-    'LnYxYWxwaGExLkdldE15T3JkZXJFYXJuaW5nc1JlcXVlc3QaMS5oYXdrci5zZWxsZXIudjFhbH'
-    'BoYTEuR2V0TXlPcmRlckVhcm5pbmdzUmVzcG9uc2UiA5ACARKdAQoeQ3JlYXRlUGF5bWVudE9u'
-    'Ym9hcmRpbmdTZXNzaW9uEjwuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNyZWF0ZVBheW1lbnRPbm'
-    'JvYXJkaW5nU2Vzc2lvblJlcXVlc3QaPS5oYXdrci5zZWxsZXIudjFhbHBoYTEuQ3JlYXRlUGF5'
-    'bWVudE9uYm9hcmRpbmdTZXNzaW9uUmVzcG9uc2USkQEKGkxvb2t1cEJ1c2luZXNzUmVnaXN0cm'
-    'F0aW9uEjguaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkxvb2t1cEJ1c2luZXNzUmVnaXN0cmF0aW9u'
-    'UmVxdWVzdBo5Lmhhd2tyLnNlbGxlci52MWFscGhhMS5Mb29rdXBCdXNpbmVzc1JlZ2lzdHJhdG'
-    'lvblJlc3BvbnNlEnIKDkxpc3RNeU1lYXN1cmVzEiwuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkxp'
-    'c3RNeU1lYXN1cmVzUmVxdWVzdBotLmhhd2tyLnNlbGxlci52MWFscGhhMS5MaXN0TXlNZWFzdX'
-    'Jlc1Jlc3BvbnNlIgOQAgESbAoMR2V0TXlNZWFzdXJlEiouaGF3a3Iuc2VsbGVyLnYxYWxwaGEx'
-    'LkdldE15TWVhc3VyZVJlcXVlc3QaKy5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlNZWFzdX'
-    'JlUmVzcG9uc2UiA5ACARJnCgxTdWJtaXRBcHBlYWwSKi5oYXdrci5zZWxsZXIudjFhbHBoYTEu'
-    'U3VibWl0QXBwZWFsUmVxdWVzdBorLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdWJtaXRBcHBlYW'
-    'xSZXNwb25zZRJ5ChJSZXF1ZXN0UmVtZWRpYXRpb24SMC5oYXdrci5zZWxsZXIudjFhbHBoYTEu'
-    'UmVxdWVzdFJlbWVkaWF0aW9uUmVxdWVzdBoxLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXF1ZX'
-    'N0UmVtZWRpYXRpb25SZXNwb25zZRJ1Cg9MaXN0TXlJbnF1aXJpZXMSLS5oYXdrci5zZWxsZXIu'
-    'djFhbHBoYTEuTGlzdE15SW5xdWlyaWVzUmVxdWVzdBouLmhhd2tyLnNlbGxlci52MWFscGhhMS'
-    '5MaXN0TXlJbnF1aXJpZXNSZXNwb25zZSIDkAIBEmwKDEdldE15SW5xdWlyeRIqLmhhd2tyLnNl'
-    'bGxlci52MWFscGhhMS5HZXRNeUlucXVpcnlSZXF1ZXN0GisuaGF3a3Iuc2VsbGVyLnYxYWxwaG'
-    'ExLkdldE15SW5xdWlyeVJlc3BvbnNlIgOQAgESbQoOUmVwbHlUb0lucXVpcnkSLC5oYXdrci5z'
-    'ZWxsZXIudjFhbHBoYTEuUmVwbHlUb0lucXVpcnlSZXF1ZXN0Gi0uaGF3a3Iuc2VsbGVyLnYxYW'
-    'xwaGExLlJlcGx5VG9JbnF1aXJ5UmVzcG9uc2USZgoKQmxvY2tCdXllchIoLmhhd2tyLnNlbGxl'
-    'ci52MWFscGhhMS5CbG9ja0J1eWVyUmVxdWVzdBopLmhhd2tyLnNlbGxlci52MWFscGhhMS5CbG'
-    '9ja0J1eWVyUmVzcG9uc2UiA5ACAhJsCgxVbmJsb2NrQnV5ZXISKi5oYXdrci5zZWxsZXIudjFh'
-    'bHBoYTEuVW5ibG9ja0J1eWVyUmVxdWVzdBorLmhhd2tyLnNlbGxlci52MWFscGhhMS5VbmJsb2'
-    'NrQnV5ZXJSZXNwb25zZSIDkAICEnsKEUxpc3RCbG9ja2VkQnV5ZXJzEi8uaGF3a3Iuc2VsbGVy'
-    'LnYxYWxwaGExLkxpc3RCbG9ja2VkQnV5ZXJzUmVxdWVzdBowLmhhd2tyLnNlbGxlci52MWFscG'
-    'hhMS5MaXN0QmxvY2tlZEJ1eWVyc1Jlc3BvbnNlIgOQAgE=');
+    'BsZXRlTXlTdG9yZU9uYm9hcmRpbmdSZXNwb25zZSIDkAICEngKEEdldE15U2hpcHBpbmdGZWUS'
+    'Li5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlTaGlwcGluZ0ZlZVJlcXVlc3QaLy5oYXdrci'
+    '5zZWxsZXIudjFhbHBoYTEuR2V0TXlTaGlwcGluZ0ZlZVJlc3BvbnNlIgOQAgESdgoRU2F2ZU15'
+    'U2hpcHBpbmdGZWUSLy5oYXdrci5zZWxsZXIudjFhbHBoYTEuU2F2ZU15U2hpcHBpbmdGZWVSZX'
+    'F1ZXN0GjAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlNhdmVNeVNoaXBwaW5nRmVlUmVzcG9uc2US'
+    'dQoPTGlzdE15Rm9sbG93ZXJzEi0uaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkxpc3RNeUZvbGxvd2'
+    'Vyc1JlcXVlc3QaLi5oYXdrci5zZWxsZXIudjFhbHBoYTEuTGlzdE15Rm9sbG93ZXJzUmVzcG9u'
+    'c2UiA5ACARJyCg5HZXRNeURhc2hib2FyZBIsLmhhd2tyLnNlbGxlci52MWFscGhhMS5HZXRNeU'
+    'Rhc2hib2FyZFJlcXVlc3QaLS5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlEYXNoYm9hcmRS'
+    'ZXNwb25zZSIDkAIBEmcKDENsb3NlTXlTdG9yZRIqLmhhd2tyLnNlbGxlci52MWFscGhhMS5DbG'
+    '9zZU15U3RvcmVSZXF1ZXN0GisuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNsb3NlTXlTdG9yZVJl'
+    'c3BvbnNlEmcKDFNhdmVLWUNEcmFmdBIqLmhhd2tyLnNlbGxlci52MWFscGhhMS5TYXZlS1lDRH'
+    'JhZnRSZXF1ZXN0GisuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlNhdmVLWUNEcmFmdFJlc3BvbnNl'
+    'EmAKCEdldE15S1lDEiYuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkdldE15S1lDUmVxdWVzdBonLm'
+    'hhd2tyLnNlbGxlci52MWFscGhhMS5HZXRNeUtZQ1Jlc3BvbnNlIgOQAgESXgoJU3VibWl0S1lD'
+    'EicuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlN1Ym1pdEtZQ1JlcXVlc3QaKC5oYXdrci5zZWxsZX'
+    'IudjFhbHBoYTEuU3VibWl0S1lDUmVzcG9uc2USXgoJQ2FuY2VsS1lDEicuaGF3a3Iuc2VsbGVy'
+    'LnYxYWxwaGExLkNhbmNlbEtZQ1JlcXVlc3QaKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuQ2FuY2'
+    'VsS1lDUmVzcG9uc2USgQEKE0dldE15UGF5bWVudEFjY291bnQSMS5oYXdrci5zZWxsZXIudjFh'
+    'bHBoYTEuR2V0TXlQYXltZW50QWNjb3VudFJlcXVlc3QaMi5oYXdrci5zZWxsZXIudjFhbHBoYT'
+    'EuR2V0TXlQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgEScgoOTGlzdE15RWFybmluZ3MSLC5o'
+    'YXdrci5zZWxsZXIudjFhbHBoYTEuTGlzdE15RWFybmluZ3NSZXF1ZXN0Gi0uaGF3a3Iuc2VsbG'
+    'VyLnYxYWxwaGExLkxpc3RNeUVhcm5pbmdzUmVzcG9uc2UiA5ACARJ+ChJHZXRNeU9yZGVyRWFy'
+    'bmluZ3MSMC5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlPcmRlckVhcm5pbmdzUmVxdWVzdB'
+    'oxLmhhd2tyLnNlbGxlci52MWFscGhhMS5HZXRNeU9yZGVyRWFybmluZ3NSZXNwb25zZSIDkAIB'
+    'Ep0BCh5DcmVhdGVQYXltZW50T25ib2FyZGluZ1Nlc3Npb24SPC5oYXdrci5zZWxsZXIudjFhbH'
+    'BoYTEuQ3JlYXRlUGF5bWVudE9uYm9hcmRpbmdTZXNzaW9uUmVxdWVzdBo9Lmhhd2tyLnNlbGxl'
+    'ci52MWFscGhhMS5DcmVhdGVQYXltZW50T25ib2FyZGluZ1Nlc3Npb25SZXNwb25zZRKRAQoaTG'
+    '9va3VwQnVzaW5lc3NSZWdpc3RyYXRpb24SOC5oYXdrci5zZWxsZXIudjFhbHBoYTEuTG9va3Vw'
+    'QnVzaW5lc3NSZWdpc3RyYXRpb25SZXF1ZXN0GjkuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkxvb2'
+    't1cEJ1c2luZXNzUmVnaXN0cmF0aW9uUmVzcG9uc2UScgoOTGlzdE15TWVhc3VyZXMSLC5oYXdr'
+    'ci5zZWxsZXIudjFhbHBoYTEuTGlzdE15TWVhc3VyZXNSZXF1ZXN0Gi0uaGF3a3Iuc2VsbGVyLn'
+    'YxYWxwaGExLkxpc3RNeU1lYXN1cmVzUmVzcG9uc2UiA5ACARJsCgxHZXRNeU1lYXN1cmUSKi5o'
+    'YXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlNZWFzdXJlUmVxdWVzdBorLmhhd2tyLnNlbGxlci'
+    '52MWFscGhhMS5HZXRNeU1lYXN1cmVSZXNwb25zZSIDkAIBEmcKDFN1Ym1pdEFwcGVhbBIqLmhh'
+    'd2tyLnNlbGxlci52MWFscGhhMS5TdWJtaXRBcHBlYWxSZXF1ZXN0GisuaGF3a3Iuc2VsbGVyLn'
+    'YxYWxwaGExLlN1Ym1pdEFwcGVhbFJlc3BvbnNlEnkKElJlcXVlc3RSZW1lZGlhdGlvbhIwLmhh'
+    'd2tyLnNlbGxlci52MWFscGhhMS5SZXF1ZXN0UmVtZWRpYXRpb25SZXF1ZXN0GjEuaGF3a3Iuc2'
+    'VsbGVyLnYxYWxwaGExLlJlcXVlc3RSZW1lZGlhdGlvblJlc3BvbnNlEnUKD0xpc3RNeUlucXVp'
+    'cmllcxItLmhhd2tyLnNlbGxlci52MWFscGhhMS5MaXN0TXlJbnF1aXJpZXNSZXF1ZXN0Gi4uaG'
+    'F3a3Iuc2VsbGVyLnYxYWxwaGExLkxpc3RNeUlucXVpcmllc1Jlc3BvbnNlIgOQAgESbAoMR2V0'
+    'TXlJbnF1aXJ5EiouaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkdldE15SW5xdWlyeVJlcXVlc3QaKy'
+    '5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlJbnF1aXJ5UmVzcG9uc2UiA5ACARJtCg5SZXBs'
+    'eVRvSW5xdWlyeRIsLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBseVRvSW5xdWlyeVJlcXVlc3'
+    'QaLS5oYXdrci5zZWxsZXIudjFhbHBoYTEuUmVwbHlUb0lucXVpcnlSZXNwb25zZRJmCgpCbG9j'
+    'a0J1eWVyEiguaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkJsb2NrQnV5ZXJSZXF1ZXN0GikuaGF3a3'
+    'Iuc2VsbGVyLnYxYWxwaGExLkJsb2NrQnV5ZXJSZXNwb25zZSIDkAICEmwKDFVuYmxvY2tCdXll'
+    'chIqLmhhd2tyLnNlbGxlci52MWFscGhhMS5VbmJsb2NrQnV5ZXJSZXF1ZXN0GisuaGF3a3Iuc2'
+    'VsbGVyLnYxYWxwaGExLlVuYmxvY2tCdXllclJlc3BvbnNlIgOQAgISewoRTGlzdEJsb2NrZWRC'
+    'dXllcnMSLy5oYXdrci5zZWxsZXIudjFhbHBoYTEuTGlzdEJsb2NrZWRCdXllcnNSZXF1ZXN0Gj'
+    'AuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkxpc3RCbG9ja2VkQnV5ZXJzUmVzcG9uc2UiA5ACAQ==');
 
 const $core.Map<$core.String, $core.dynamic> SellerPublicServiceBase$json = {
   '1': 'SellerPublicService',

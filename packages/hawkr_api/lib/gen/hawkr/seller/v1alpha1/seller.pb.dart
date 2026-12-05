@@ -1229,7 +1229,7 @@ class GetMyOnboardingResponse extends $pb.GeneratedMessage {
           GetMyOnboardingResponse.$_createMessage);
   static GetMyOnboardingResponse? _defaultInstance;
 
-  /// 必要任務，依顯示順序（OnboardingTaskId 的順序：PROFILE、PLATFORM_REVIEW、PAYMENT_ACCOUNT）。
+  /// 必要任務，依顯示順序（OnboardingTaskId 的順序：PROFILE、PLATFORM_REVIEW、PAYMENT_ACCOUNT、SHIPPING_FEE）。
   /// 順序與分組三端相同，client 照順序呈現。建議任務（物流、商品、簡介）不在這裡。
   @$pb.TagNumber(1)
   $pb.PbList<OnboardingTask> get tasks => $_getList(0);
@@ -2057,6 +2057,369 @@ class CompleteMyStoreOnboardingResponse extends $pb.GeneratedMessage {
   void clearStore() => $_clearField(1);
   @$pb.TagNumber(1)
   Store ensureStore() => $_ensure(0);
+}
+
+class ShippingFeeSettings extends $pb.GeneratedMessage {
+  factory ShippingFeeSettings({
+    $fixnum.Int64? flatFee,
+    $fixnum.Int64? freeShippingThreshold,
+    $core.int? handlingDays,
+    $core.String? etag,
+    $2.Timestamp? createTime,
+    $2.Timestamp? updateTime,
+  }) {
+    final result = ShippingFeeSettings._();
+    if (flatFee != null) result.flatFee = flatFee;
+    if (freeShippingThreshold != null)
+      result.freeShippingThreshold = freeShippingThreshold;
+    if (handlingDays != null) result.handlingDays = handlingDays;
+    if (etag != null) result.etag = etag;
+    if (createTime != null) result.createTime = createTime;
+    if (updateTime != null) result.updateTime = updateTime;
+    return result;
+  }
+
+  ShippingFeeSettings._();
+
+  factory ShippingFeeSettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ShippingFeeSettings()..mergeFromBuffer(data, registry);
+  factory ShippingFeeSettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ShippingFeeSettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ShippingFeeSettings',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'hawkr.seller.v1alpha1'),
+      createEmptyInstance: ShippingFeeSettings.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'flatFee')
+    ..aInt64(2, _omitFieldNames ? '' : 'freeShippingThreshold')
+    ..aI(3, _omitFieldNames ? '' : 'handlingDays')
+    ..aOS(4, _omitFieldNames ? '' : 'etag')
+    ..aOM<$2.Timestamp>(5, _omitFieldNames ? '' : 'createTime',
+        subBuilder: $2.Timestamp.$_createMessage)
+    ..aOM<$2.Timestamp>(6, _omitFieldNames ? '' : 'updateTime',
+        subBuilder: $2.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ShippingFeeSettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ShippingFeeSettings copyWith(void Function(ShippingFeeSettings) updates) =>
+      super.copyWith((message) => updates(message as ShippingFeeSettings))
+          as ShippingFeeSettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ShippingFeeSettings() / ShippingFeeSettings.new instead')
+  static ShippingFeeSettings create() => ShippingFeeSettings._();
+  static $pb.GeneratedMessage $_createMessage() => ShippingFeeSettings._();
+  @$core.override
+  ShippingFeeSettings createEmptyInstance() => ShippingFeeSettings._();
+  @$core.pragma('dart2js:noInline')
+  static ShippingFeeSettings getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ShippingFeeSettings>(
+          ShippingFeeSettings.$_createMessage);
+  static ShippingFeeSettings? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get flatFee => $_getI64(0);
+  @$pb.TagNumber(1)
+  set flatFee($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFlatFee() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFlatFee() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get freeShippingThreshold => $_getI64(1);
+  @$pb.TagNumber(2)
+  set freeShippingThreshold($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFreeShippingThreshold() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFreeShippingThreshold() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get handlingDays => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set handlingDays($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHandlingDays() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHandlingDays() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get etag => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set etag($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEtag() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEtag() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $2.Timestamp get createTime => $_getN(4);
+  @$pb.TagNumber(5)
+  set createTime($2.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCreateTime() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCreateTime() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $2.Timestamp ensureCreateTime() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $2.Timestamp get updateTime => $_getN(5);
+  @$pb.TagNumber(6)
+  set updateTime($2.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasUpdateTime() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearUpdateTime() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $2.Timestamp ensureUpdateTime() => $_ensure(5);
+}
+
+class GetMyShippingFeeRequest extends $pb.GeneratedMessage {
+  factory GetMyShippingFeeRequest() => GetMyShippingFeeRequest._();
+
+  GetMyShippingFeeRequest._();
+
+  factory GetMyShippingFeeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyShippingFeeRequest()..mergeFromBuffer(data, registry);
+  factory GetMyShippingFeeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyShippingFeeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMyShippingFeeRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'hawkr.seller.v1alpha1'),
+      createEmptyInstance: GetMyShippingFeeRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyShippingFeeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyShippingFeeRequest copyWith(
+          void Function(GetMyShippingFeeRequest) updates) =>
+      super.copyWith((message) => updates(message as GetMyShippingFeeRequest))
+          as GetMyShippingFeeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetMyShippingFeeRequest() / GetMyShippingFeeRequest.new instead')
+  static GetMyShippingFeeRequest create() => GetMyShippingFeeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetMyShippingFeeRequest._();
+  @$core.override
+  GetMyShippingFeeRequest createEmptyInstance() => GetMyShippingFeeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetMyShippingFeeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetMyShippingFeeRequest>(
+          GetMyShippingFeeRequest.$_createMessage);
+  static GetMyShippingFeeRequest? _defaultInstance;
+}
+
+class GetMyShippingFeeResponse extends $pb.GeneratedMessage {
+  factory GetMyShippingFeeResponse({
+    ShippingFeeSettings? settings,
+  }) {
+    final result = GetMyShippingFeeResponse._();
+    if (settings != null) result.settings = settings;
+    return result;
+  }
+
+  GetMyShippingFeeResponse._();
+
+  factory GetMyShippingFeeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyShippingFeeResponse()..mergeFromBuffer(data, registry);
+  factory GetMyShippingFeeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyShippingFeeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMyShippingFeeResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'hawkr.seller.v1alpha1'),
+      createEmptyInstance: GetMyShippingFeeResponse.$_createMessage)
+    ..aOM<ShippingFeeSettings>(1, _omitFieldNames ? '' : 'settings',
+        subBuilder: ShippingFeeSettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyShippingFeeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyShippingFeeResponse copyWith(
+          void Function(GetMyShippingFeeResponse) updates) =>
+      super.copyWith((message) => updates(message as GetMyShippingFeeResponse))
+          as GetMyShippingFeeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetMyShippingFeeResponse() / GetMyShippingFeeResponse.new instead')
+  static GetMyShippingFeeResponse create() => GetMyShippingFeeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetMyShippingFeeResponse._();
+  @$core.override
+  GetMyShippingFeeResponse createEmptyInstance() =>
+      GetMyShippingFeeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetMyShippingFeeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetMyShippingFeeResponse>(
+          GetMyShippingFeeResponse.$_createMessage);
+  static GetMyShippingFeeResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  ShippingFeeSettings get settings => $_getN(0);
+  @$pb.TagNumber(1)
+  set settings(ShippingFeeSettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSettings() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSettings() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ShippingFeeSettings ensureSettings() => $_ensure(0);
+}
+
+class SaveMyShippingFeeRequest extends $pb.GeneratedMessage {
+  factory SaveMyShippingFeeRequest({
+    ShippingFeeSettings? settings,
+  }) {
+    final result = SaveMyShippingFeeRequest._();
+    if (settings != null) result.settings = settings;
+    return result;
+  }
+
+  SaveMyShippingFeeRequest._();
+
+  factory SaveMyShippingFeeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveMyShippingFeeRequest()..mergeFromBuffer(data, registry);
+  factory SaveMyShippingFeeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveMyShippingFeeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveMyShippingFeeRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'hawkr.seller.v1alpha1'),
+      createEmptyInstance: SaveMyShippingFeeRequest.$_createMessage)
+    ..aOM<ShippingFeeSettings>(1, _omitFieldNames ? '' : 'settings',
+        subBuilder: ShippingFeeSettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveMyShippingFeeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveMyShippingFeeRequest copyWith(
+          void Function(SaveMyShippingFeeRequest) updates) =>
+      super.copyWith((message) => updates(message as SaveMyShippingFeeRequest))
+          as SaveMyShippingFeeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveMyShippingFeeRequest() / SaveMyShippingFeeRequest.new instead')
+  static SaveMyShippingFeeRequest create() => SaveMyShippingFeeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SaveMyShippingFeeRequest._();
+  @$core.override
+  SaveMyShippingFeeRequest createEmptyInstance() =>
+      SaveMyShippingFeeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SaveMyShippingFeeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveMyShippingFeeRequest>(
+          SaveMyShippingFeeRequest.$_createMessage);
+  static SaveMyShippingFeeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  ShippingFeeSettings get settings => $_getN(0);
+  @$pb.TagNumber(1)
+  set settings(ShippingFeeSettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSettings() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSettings() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ShippingFeeSettings ensureSettings() => $_ensure(0);
+}
+
+class SaveMyShippingFeeResponse extends $pb.GeneratedMessage {
+  factory SaveMyShippingFeeResponse({
+    ShippingFeeSettings? settings,
+  }) {
+    final result = SaveMyShippingFeeResponse._();
+    if (settings != null) result.settings = settings;
+    return result;
+  }
+
+  SaveMyShippingFeeResponse._();
+
+  factory SaveMyShippingFeeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveMyShippingFeeResponse()..mergeFromBuffer(data, registry);
+  factory SaveMyShippingFeeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveMyShippingFeeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveMyShippingFeeResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'hawkr.seller.v1alpha1'),
+      createEmptyInstance: SaveMyShippingFeeResponse.$_createMessage)
+    ..aOM<ShippingFeeSettings>(1, _omitFieldNames ? '' : 'settings',
+        subBuilder: ShippingFeeSettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveMyShippingFeeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveMyShippingFeeResponse copyWith(
+          void Function(SaveMyShippingFeeResponse) updates) =>
+      super.copyWith((message) => updates(message as SaveMyShippingFeeResponse))
+          as SaveMyShippingFeeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveMyShippingFeeResponse() / SaveMyShippingFeeResponse.new instead')
+  static SaveMyShippingFeeResponse create() => SaveMyShippingFeeResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SaveMyShippingFeeResponse._();
+  @$core.override
+  SaveMyShippingFeeResponse createEmptyInstance() =>
+      SaveMyShippingFeeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SaveMyShippingFeeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveMyShippingFeeResponse>(
+          SaveMyShippingFeeResponse.$_createMessage);
+  static SaveMyShippingFeeResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  ShippingFeeSettings get settings => $_getN(0);
+  @$pb.TagNumber(1)
+  set settings(ShippingFeeSettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSettings() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSettings() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ShippingFeeSettings ensureSettings() => $_ensure(0);
 }
 
 class ListMyFollowersRequest extends $pb.GeneratedMessage {
@@ -9114,8 +9477,8 @@ class SellerAppServiceApi {
       _client.invoke<GetMyStoreResponse>(
           ctx, 'SellerAppService', 'GetMyStore', request, GetMyStoreResponse());
 
-  /// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶）與開通閘門 complete。任務的狀態、下一步與文字
-  /// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核與收款帳戶各自讀取自己的來源：單一來源讀不到
+  /// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶、運費設定）與開通閘門 complete。運費設定不影響閘門。任務的狀態、下一步與文字
+  /// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核、收款帳戶與運費設定各自讀取自己的來源：單一來源讀不到
   /// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
   /// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
   $async.Future<GetMyOnboardingResponse> getMyOnboarding(
@@ -9155,6 +9518,24 @@ class SellerAppServiceApi {
           'CompleteMyStoreOnboarding',
           request,
           CompleteMyStoreOnboardingResponse());
+
+  /// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+  /// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+  $async.Future<GetMyShippingFeeResponse> getMyShippingFee(
+          $pb.ClientContext? ctx, GetMyShippingFeeRequest request) =>
+      _client.invoke<GetMyShippingFeeResponse>(ctx, 'SellerAppService',
+          'GetMyShippingFee', request, GetMyShippingFeeResponse());
+
+  /// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
+  /// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
+  /// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
+  /// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
+  /// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
+  /// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
+  $async.Future<SaveMyShippingFeeResponse> saveMyShippingFee(
+          $pb.ClientContext? ctx, SaveMyShippingFeeRequest request) =>
+      _client.invoke<SaveMyShippingFeeResponse>(ctx, 'SellerAppService',
+          'SaveMyShippingFee', request, SaveMyShippingFeeResponse());
 
   /// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
   $async.Future<ListMyFollowersResponse> listMyFollowers(

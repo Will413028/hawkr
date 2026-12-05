@@ -20,6 +20,7 @@ import (
 // AdminModule 是後台 handler 使用的店家讀寫介面。
 type AdminModule interface {
 	Store(ctx context.Context, storeID int64) (model.Store, error)
+	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
 	StoreKYC(ctx context.Context, storeID int64) (model.KYCApplication, bool, error)

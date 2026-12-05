@@ -152,10 +152,11 @@ func setup(t *testing.T) *fixture {
 	registry := &fakeRegistry{}
 	o := &orders{}
 	kycMAC := sealtest.MAC(t)
+	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	m := seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: id, Media: newStagedMedia(), Orders: o, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
+		Payment: payments,
 	})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
@@ -164,7 +165,7 @@ func setup(t *testing.T) *fixture {
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
-		Deletion: &accountdeletion.Module{}, Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Deletion: &accountdeletion.Module{}, Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -508,6 +509,43 @@ func TestCompleteMyStoreOnboardingIsIdempotent(t *testing.T) {
 	_, err = f.app.CompleteMyStoreOnboarding(ctx, connect.NewRequest(&pb.CompleteMyStoreOnboardingRequest{}))
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "etag" {
 		t.Fatalf("field=%q", field)
+	}
+}
+
+func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.apply(t)
+	first, err := f.app.GetMyOnboarding(ctx, connect.NewRequest(&pb.GetMyOnboardingRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shippingTask *pb.OnboardingTask
+	for _, task := range first.Msg.GetTasks() {
+		if task.GetId() == pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE {
+			shippingTask = task
+		}
+	}
+	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_ACTION_REQUIRED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_EDIT_SHIPPING_FEE || first.Msg.GetComplete() {
+		t.Fatalf("before save: task=%+v complete=%v", shippingTask, first.Msg.GetComplete())
+	}
+	_, err = f.app.SaveMyShippingFee(ctx, connect.NewRequest(&pb.SaveMyShippingFeeRequest{Settings: &pb.ShippingFeeSettings{FlatFee: ptr(int64(60)), HandlingDays: 3}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.app.GetMyOnboarding(ctx, connect.NewRequest(&pb.GetMyOnboardingRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shippingTask = nil
+	for _, task := range second.Msg.GetTasks() {
+		if task.GetId() == pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE {
+			shippingTask = task
+		}
+	}
+	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_COMPLETED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_NONE || second.Msg.GetComplete() != first.Msg.GetComplete() {
+		t.Fatalf("after save: task=%+v complete=%v first_complete=%v", shippingTask, second.Msg.GetComplete(), first.Msg.GetComplete())
 	}
 }
 

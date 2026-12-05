@@ -56,6 +56,10 @@ func (f *fakeModule) UpdateProfile(_ context.Context, in model.UpdateProfileInpu
 	return f.updated, nil
 }
 
+func (f *fakeModule) ShippingFeeConfigured(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
 func ctxWithStore(s model.Store) context.Context {
 	return context.WithValue(context.Background(), storeKey{}, s)
 }

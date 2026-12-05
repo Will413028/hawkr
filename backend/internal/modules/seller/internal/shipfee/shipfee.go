@@ -1,0 +1,183 @@
+package shipfee
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type Deps struct {
+	DB  *db.DB
+	Now func() time.Time
+}
+
+type Service struct{ d Deps }
+
+func New(d Deps) *Service { return &Service{d: d} }
+
+const primaryKey = "shipping_fee_settings_pkey"
+
+func toSettings(r store.SellerShippingFeeSetting) model.ShippingFeeSettings {
+	return model.ShippingFeeSettings{
+		StoreID: r.StoreID,
+		Rule: model.ShippingFeeRule{
+			FlatFee: r.FlatFee, FreeShippingThreshold: r.FreeShippingThreshold, HandlingDays: r.HandlingDays,
+		},
+		Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+func Validate(ctx context.Context, rule model.ShippingFeeRule) error {
+	l := uitext.LocaleFrom(ctx)
+	var violations []apperr.FieldViolation
+	if rule.FlatFee < 0 {
+		violations = append(violations, apperr.FieldViolation{Field: "FlatFee", Message: sellertext.ShippingFeeFlatFeeNegative(l).Text})
+	}
+	if t := rule.FreeShippingThreshold; t != nil && *t <= 0 {
+		violations = append(violations, apperr.FieldViolation{Field: "FreeShippingThreshold", Message: sellertext.ShippingFeeThresholdNotPositive(l).Text})
+	}
+	if rule.HandlingDays < 1 || rule.HandlingDays > 7 {
+		violations = append(violations, apperr.FieldViolation{Field: "HandlingDays", Message: sellertext.ShippingFeeHandlingDaysRange(l).Text})
+	}
+	if len(violations) == 0 {
+		return nil
+	}
+	return apperr.InvalidInputFields(violations, "%s", violations[0].Message)
+}
+
+func (s *Service) Get(ctx context.Context, storeID int64) (*model.ShippingFeeSettings, error) {
+	if err := model.Positive(storeID); err != nil {
+		return nil, err
+	}
+	row, err := store.New(s.d.DB.Conn(ctx)).ShippingFeeSettings(ctx, storeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	settings := toSettings(row)
+	return &settings, nil
+}
+
+func (s *Service) Configured(ctx context.Context, storeID int64) (bool, error) {
+	if err := model.Positive(storeID); err != nil {
+		return false, err
+	}
+	return store.New(s.d.DB.Conn(ctx)).ShippingFeeConfigured(ctx, storeID)
+}
+
+func (s *Service) Quote(ctx context.Context, storeID, subtotal int64) (model.ShippingFeeQuote, error) {
+	settings, err := s.Get(ctx, storeID)
+	if err != nil {
+		return model.ShippingFeeQuote{}, err
+	}
+	if settings == nil {
+		return model.ShippingFeeQuote{}, apperr.FailedPrecondition("%s", sellertext.ShippingFeeNotConfigured(uitext.LocaleFrom(ctx)).Text)
+	}
+	return model.QuoteShippingFee(settings.Rule, subtotal)
+}
+
+func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (model.ShippingFeeSettings, error) {
+	if err := model.Positive(in.StoreID); err != nil {
+		return model.ShippingFeeSettings{}, err
+	}
+	if in.ExpectedVersion < 0 {
+		return model.ShippingFeeSettings{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "版本不合法")
+	}
+	if err := Validate(ctx, in.Rule); err != nil {
+		return model.ShippingFeeSettings{}, err
+	}
+	var saved model.ShippingFeeSettings
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		locked, err := stint.Lock(ctx, q, in.StoreID)
+		if err != nil {
+			return err
+		}
+		now := s.d.Now().UTC()
+		current, err := stint.Load(ctx, q, locked, now)
+		if err != nil {
+			return err
+		}
+		if err := model.Authorize(current, model.CapStorefrontWrite); err != nil {
+			return err
+		}
+		existing, err := q.ShippingFeeSettings(ctx, in.StoreID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			if in.ExpectedVersion != 0 {
+				return errVersionConflict()
+			}
+			row, err := q.InsertShippingFeeSettings(ctx, store.InsertShippingFeeSettingsParams{
+				StoreID: in.StoreID, FlatFee: in.Rule.FlatFee, FreeShippingThreshold: in.Rule.FreeShippingThreshold,
+				HandlingDays: in.Rule.HandlingDays, Now: now,
+			})
+			if err != nil {
+				return mapInsertError(err)
+			}
+			saved = toSettings(row)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if in.ExpectedVersion == 0 {
+			return errAlreadyExists()
+		}
+		if existing.Version != in.ExpectedVersion {
+			return errVersionConflict()
+		}
+		if sameRule(toSettings(existing).Rule, in.Rule) {
+			saved = toSettings(existing)
+			return nil
+		}
+		row, err := q.UpdateShippingFeeSettings(ctx, store.UpdateShippingFeeSettingsParams{
+			StoreID: in.StoreID, ExpectedVersion: in.ExpectedVersion, FlatFee: in.Rule.FlatFee,
+			FreeShippingThreshold: in.Rule.FreeShippingThreshold, HandlingDays: in.Rule.HandlingDays, Now: now,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errVersionConflict()
+		}
+		if err != nil {
+			return err
+		}
+		saved = toSettings(row)
+		return nil
+	})
+	return saved, err
+}
+
+func sameRule(a, b model.ShippingFeeRule) bool {
+	if a.FlatFee != b.FlatFee || a.HandlingDays != b.HandlingDays {
+		return false
+	}
+	if (a.FreeShippingThreshold == nil) != (b.FreeShippingThreshold == nil) {
+		return false
+	}
+	return a.FreeShippingThreshold == nil || *a.FreeShippingThreshold == *b.FreeShippingThreshold
+}
+
+func errVersionConflict() error { return apperr.VersionConflict("運費設定已被修改") }
+
+func errAlreadyExists() error {
+	return apperr.AlreadyExists("店家已經有運費設定，要修改請帶讀到的版本").WithReason(apperr.ReasonVersionConflict)
+}
+
+func mapInsertError(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == primaryKey {
+		return errAlreadyExists()
+	}
+	return err
+}

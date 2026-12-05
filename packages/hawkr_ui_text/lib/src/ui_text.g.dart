@@ -908,6 +908,8 @@ return switch ((l, value)) {
 (UiLocale.en, 4) => 'Go to payout account setup',
 (UiLocale.zhTW, 5) => '聯絡客服',
 (UiLocale.en, 5) => 'Contact support',
+(UiLocale.zhTW, 6) => '設定運費',
+(UiLocale.en, 6) => 'Set shipping fee',
 _ => null,
 };
 }
@@ -925,6 +927,8 @@ return switch ((l, value)) {
 (UiLocale.en, 2) => 'Platform review of your business details and tax ID.',
 (UiLocale.zhTW, 3) => '向金流商設定身分與銀行資料。',
 (UiLocale.en, 3) => 'Set up your identity and bank details with the payment provider.',
+(UiLocale.zhTW, 4) => '設定固定運費與免運門檻。',
+(UiLocale.en, 4) => 'Set a flat shipping fee and an optional free shipping threshold.',
 _ => null,
 };
 }
@@ -937,6 +941,8 @@ return switch ((l, value)) {
 (UiLocale.en, 2) => 'Once the platform review is approved, your store can go public and you can set up a payout account.',
 (UiLocale.zhTW, 3) => '身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。',
 (UiLocale.en, 3) => 'Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.',
+(UiLocale.zhTW, 4) => '設定固定運費與免運門檻，讓買家結帳前知道運費。',
+(UiLocale.en, 4) => 'Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.',
 _ => null,
 };
 }
@@ -949,6 +955,8 @@ return switch ((l, value)) {
 (UiLocale.en, 2) => 'Complete the platform review',
 (UiLocale.zhTW, 3) => '設定收款帳戶',
 (UiLocale.en, 3) => 'Set up your payout account',
+(UiLocale.zhTW, 4) => '設定運費',
+(UiLocale.en, 4) => 'Set up shipping fees',
 _ => null,
 };
 }

@@ -36,6 +36,10 @@ abstract class SellerAppServiceBase extends $pb.GeneratedService {
   $async.Future<$11.CompleteMyStoreOnboardingResponse>
       completeMyStoreOnboarding(
           $pb.ServerContext ctx, $11.CompleteMyStoreOnboardingRequest request);
+  $async.Future<$11.GetMyShippingFeeResponse> getMyShippingFee(
+      $pb.ServerContext ctx, $11.GetMyShippingFeeRequest request);
+  $async.Future<$11.SaveMyShippingFeeResponse> saveMyShippingFee(
+      $pb.ServerContext ctx, $11.SaveMyShippingFeeRequest request);
   $async.Future<$11.ListMyFollowersResponse> listMyFollowers(
       $pb.ServerContext ctx, $11.ListMyFollowersRequest request);
   $async.Future<$11.GetMyDashboardResponse> getMyDashboard(
@@ -99,6 +103,10 @@ abstract class SellerAppServiceBase extends $pb.GeneratedService {
         return $11.UpdateMyStoreRequest();
       case 'CompleteMyStoreOnboarding':
         return $11.CompleteMyStoreOnboardingRequest();
+      case 'GetMyShippingFee':
+        return $11.GetMyShippingFeeRequest();
+      case 'SaveMyShippingFee':
+        return $11.SaveMyShippingFeeRequest();
       case 'ListMyFollowers':
         return $11.ListMyFollowersRequest();
       case 'GetMyDashboard':
@@ -167,6 +175,10 @@ abstract class SellerAppServiceBase extends $pb.GeneratedService {
       case 'CompleteMyStoreOnboarding':
         return completeMyStoreOnboarding(
             ctx, request as $11.CompleteMyStoreOnboardingRequest);
+      case 'GetMyShippingFee':
+        return getMyShippingFee(ctx, request as $11.GetMyShippingFeeRequest);
+      case 'SaveMyShippingFee':
+        return saveMyShippingFee(ctx, request as $11.SaveMyShippingFeeRequest);
       case 'ListMyFollowers':
         return listMyFollowers(ctx, request as $11.ListMyFollowersRequest);
       case 'GetMyDashboard':
