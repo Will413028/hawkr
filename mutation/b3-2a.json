@@ -28,6 +28,24 @@
       "why": "資料庫不再拒絕處理天數 0 與 8"
     },
     {
+      "id": "check-threshold-fee-removed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261205110123_seller_shipping_fee_settings.sql",
+      "old": "  CONSTRAINT \"shipping_fee_settings_threshold_fee_check\" CHECK ((free_shipping_threshold IS NULL) OR (flat_fee > 0)),\n",
+      "new": "",
+      "test": "internal/modules/seller ^TestShippingFeeChecksRejectInvalidRows$",
+      "why": "資料庫必須拒絕免運門檻搭配 0 固定運費"
+    },
+    {
+      "id": "handling-days-default-restored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261205110123_seller_shipping_fee_settings.sql",
+      "old": "  \"handling_days\" integer NOT NULL,\n",
+      "new": "  \"handling_days\" integer NOT NULL DEFAULT 3,\n",
+      "test": "internal/modules/seller ^TestShippingFeeHandlingDaysHasNoDatabaseDefault$",
+      "why": "API 要求處理天數，資料庫不得默認填入 3"
+    },
+    {
       "id": "save-authorized-with-read-capability",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/shipfee/shipfee.go",
@@ -58,7 +76,7 @@
       "id": "threshold-requires-positive-flat-fee",
       "stack": "go",
       "file": "backend/internal/modules/seller/internal/shipfee/shipfee.go",
-      "old": "if rule.FreeShippingThreshold != nil && rule.FlatFee == 0 {",
+      "old": "if rule.FreeShippingThreshold != nil && *rule.FreeShippingThreshold > 0 && rule.FlatFee == 0 {",
       "new": "if false && rule.FreeShippingThreshold != nil && rule.FlatFee == 0 {",
       "test": "internal/modules/seller/internal/shipfee ^TestValidateReportsEveryInvalidField$",
       "why": "免運門檻搭配 0 固定運費應由 Validate 拒絕"

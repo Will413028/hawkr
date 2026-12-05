@@ -280,6 +280,10 @@ class ErrorReason extends $pb.ProtobufEnum {
   static const ErrorReason COUPON_STORE_NOT_PUBLIC =
       ErrorReason._(54, _omitEnumNames ? '' : 'COUPON_STORE_NOT_PUBLIC');
 
+  /// 店家尚未設定運費，讀取呼叫者店家的運費設定時搭配 not_found。
+  static const ErrorReason SHIPPING_FEE_NOT_CONFIGURED =
+      ErrorReason._(55, _omitEnumNames ? '' : 'SHIPPING_FEE_NOT_CONFIGURED');
+
   static const $core.List<ErrorReason> values = <ErrorReason>[
     ERROR_REASON_UNSPECIFIED,
     VERSION_CONFLICT,
@@ -335,10 +339,11 @@ class ErrorReason extends $pb.ProtobufEnum {
     PRODUCT_HAS_ACTIVE_MEASURE,
     COUPON_STORE_NOT_FOUND,
     COUPON_STORE_NOT_PUBLIC,
+    SHIPPING_FEE_NOT_CONFIGURED,
   ];
 
   static final $core.List<ErrorReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 54);
+      $pb.ProtobufEnum.$_initByValueList(values, 55);
   static ErrorReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

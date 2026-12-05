@@ -3,7 +3,9 @@ package model
 import (
 	"time"
 
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -36,9 +38,9 @@ type ShippingFeeQuote struct {
 	FreeShippingRemaining *int64
 }
 
-func QuoteShippingFee(rule ShippingFeeRule, subtotal int64) (ShippingFeeQuote, error) {
+func QuoteShippingFee(locale uitext.Locale, rule ShippingFeeRule, subtotal int64) (ShippingFeeQuote, error) {
 	if subtotal < 0 {
-		return ShippingFeeQuote{}, apperr.InvalidInputOn([]string{"subtotal"}, "subtotal must not be negative")
+		return ShippingFeeQuote{}, apperr.InvalidInputOn([]string{"subtotal"}, "%s", sellertext.ShippingFeeSubtotalNegative(locale))
 	}
 	if rule.FreeShippingThreshold == nil {
 		return ShippingFeeQuote{Fee: rule.FlatFee}, nil

@@ -1408,6 +1408,7 @@ const GetMyShippingFeeResponse$json = {
       '4': 1,
       '5': 11,
       '6': '.hawkr.seller.v1alpha1.ShippingFeeSettings',
+      '8': {},
       '10': 'settings'
     },
   ],
@@ -1416,8 +1417,8 @@ const GetMyShippingFeeResponse$json = {
 /// Descriptor for `GetMyShippingFeeResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getMyShippingFeeResponseDescriptor =
     $convert.base64Decode(
-        'ChhHZXRNeVNoaXBwaW5nRmVlUmVzcG9uc2USRgoIc2V0dGluZ3MYASABKAsyKi5oYXdrci5zZW'
-        'xsZXIudjFhbHBoYTEuU2hpcHBpbmdGZWVTZXR0aW5nc1IIc2V0dGluZ3M=');
+        'ChhHZXRNeVNoaXBwaW5nRmVlUmVzcG9uc2USSwoIc2V0dGluZ3MYASABKAsyKi5oYXdrci5zZW'
+        'xsZXIudjFhbHBoYTEuU2hpcHBpbmdGZWVTZXR0aW5nc0ID4EECUghzZXR0aW5ncw==');
 
 @$core.Deprecated('Use saveMyShippingFeeRequestDescriptor instead')
 const SaveMyShippingFeeRequest$json = {

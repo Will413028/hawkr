@@ -167,4 +167,6 @@ enum ErrorReason {
   PRODUCT_HAS_ACTIVE_MEASURE = 52;
   COUPON_STORE_NOT_FOUND = 53;
   COUPON_STORE_NOT_PUBLIC = 54;
+  // 店家尚未設定運費，讀取呼叫者店家的運費設定時搭配 not_found。
+  SHIPPING_FEE_NOT_CONFIGURED = 55;
 }

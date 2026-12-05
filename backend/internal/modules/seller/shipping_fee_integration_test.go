@@ -4,8 +4,8 @@ package seller_test
 
 import (
 	"context"
+	"regexp"
 	"strconv"
-	"strings"
 	"testing"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -123,9 +123,31 @@ func TestShippingFeeHandlingDaysCheckMatchesGo(t *testing.T) {
 	f := setup(t)
 	var definition string
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'shipping_fee_settings_handling_days_check'`).Scan(&definition))
-	definition = strings.ToLower(strings.ReplaceAll(definition, " ", ""))
-	if !strings.Contains(definition, "handling_days>="+strconv.Itoa(int(model.MinHandlingDays))) || !strings.Contains(definition, "handling_days<="+strconv.Itoa(int(model.MaxHandlingDays))) {
+	match := regexp.MustCompile(`(?i)^CHECK\s*\(\s*\(\s*\(\s*handling_days\s*>=\s*([0-9]+)\s*\)\s+AND\s+\(\s*handling_days\s*<=\s*([0-9]+)\s*\)\s*\)\s*\)$`).FindStringSubmatch(definition)
+	if len(match) != 3 {
+		t.Fatalf("handling days check = %q, want one lower and upper bound", definition)
+	}
+	min, err := strconv.Atoi(match[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	max, err := strconv.Atoi(match[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if min != int(model.MinHandlingDays) || max != int(model.MaxHandlingDays) {
 		t.Fatalf("handling days check = %q, want bounds %d..%d", definition, model.MinHandlingDays, model.MaxHandlingDays)
+	}
+}
+
+func TestShippingFeeHandlingDaysHasNoDatabaseDefault(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	var noDefault bool
+	ctx := context.Background()
+	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT column_default IS NULL FROM information_schema.columns WHERE table_schema = 'seller' AND table_name = 'shipping_fee_settings' AND column_name = 'handling_days'`).Scan(&noDefault))
+	if !noDefault {
+		t.Fatal("handling_days must be supplied by the API")
 	}
 }
 

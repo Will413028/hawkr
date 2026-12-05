@@ -1028,6 +1028,15 @@ func ShippingFeeSettingsNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到店家的運費設定。", Locale: uitext.ZhTW}
 }
 
+// ShippingFeeSubtotalNegative 是模組句子 shipping_fee.subtotal_negative；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeSubtotalNegative(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The item subtotal cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品小計不能是負數。", Locale: uitext.ZhTW}
+}
+
 // ShippingFeeThresholdNotPositive 是模組句子 shipping_fee.threshold_not_positive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
 	switch l {
@@ -1053,6 +1062,15 @@ func ShippingFeeVersionConflict(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The shipping fee settings have changed.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "運費設定已被修改。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeVersionInvalid 是模組句子 shipping_fee.version_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeVersionInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The settings version cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定版本不能是負數。", Locale: uitext.ZhTW}
 }
 
 // SourceReportNegated 是後台員工受眾的模組句子 source_report.negated（只有 zh-TW）。
