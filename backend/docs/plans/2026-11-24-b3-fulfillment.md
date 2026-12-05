@@ -43,7 +43,7 @@
   - B9 aftersales：退貨物流（買家自寄回填）。觸發：B9 開工。
   - 物流 port 與真實 adapter。觸發：決定上線並簽物流合約。
   - 溫層欄位與 `shipping_ambient.go`（B4／B6）。
-  - B6 cart：client 結帳與購物車的配送方式分組、超商取貨與門市選擇、電子地圖、地址簿門市分頁、結帳請求的 `shippingMethod`／`deliveryTemp` 與 gateway `checkout.go` 的必填驗證、仍有呼叫端的 3003 分派與守門測試（R7）。觸發：B6 開工。
+  - B6 cart：結帳契約拿掉溫層（`deliveryTemp`、`deliveryTempIntersection`、`TEMP_ZONE_INCOMPATIBLE`、Java 溫層交集，牽動 proto、Java order／aftersales／cart、gateway、openapi、website、buyer-app，R9）。觸發：B6 開工；必須在 B4 D10 刪商品配送方式之前完成，否則新商品結不了帳。
   - 主計畫 B1 延後項裡的託運單 `PutSecure` 接線：託運單隨物流商退場不存在，這個觸發作廢（步驟 1 改主計畫文字）；shipping 的 `MediaGrpcClient` 隨步驟 4 刪除。
 
 ## 步驟
@@ -89,7 +89,7 @@
     - Java `common-core` 的物流碼值 enum 與 helper、`java-proto` 的 `shipping.proto`、`backend/pkg/proto/shipping` 與 `backend/api/proto/shipping`、`pkg/proto/order` 裡只服務 shipping 的欄位；contract golden 隨之更新。
     - `backend/docs/third-party-integrations/payuni-official-logistics-api-overview.md`、`uber-direct-api-overview.md`（從步驟 7 移來，見並行軌道段）。
     - 舊種子 `06-shipping.sql`；seller `CARRYOVER.md` 裡「固定 `store_code` 是為了 shipping 的 `mer_id`」那條理由改寫（理由不存在後，重新回答 `store_code` 是否還要固定，寫進 `CARRYOVER.md`）。
-    - notification：單體的 `CategoryShipment`、`CategoryShipmentAnomaly` 與舊服務的偏好、`shipment.delivered`／`shipment.anomaly.*` 模板刪除（配送異常不再存在；出貨通知在 B8 隨出貨重建），與步驟 6 刪 client 開關同一批合進 dev。
+    - notification：單體的 `CategoryShipment`、`CategoryShipmentAnomaly` 與舊服務的偏好、`shipment.delivered`／`shipment.anomaly.*` 模板刪除（配送異常不再存在；出貨通知在 B8 隨出貨重建），與步驟 6 刪 client 開關同一批合進 dev。proto `NOTIFICATION_CATEGORY_SHIPMENT`／`SHIPMENT_ANOMALY` 一併刪除並重新生成；步驟 6 為了過渡在 client 濾掉這兩類的程式（website `lib/notifications/filters.ts`、`PreferencesClient.tsx`，buyer-app 與 seller-app 的 `notification_settings_screen.dart`）同批移除（步驟 6 審查 F7）。
     - 搬遷清單裡 shipping 與 payuni-webhook 的 RPC、事件、副本填 `disposition`（單體規則 8）。
   - 消費端：`rg -n 'ShippingServiceGrpc|shippingGrpcClient|client/shipping|hawkr\.shipping|shipment\.' backend --glob '!**/target/**' --glob '!**/gen/**' --glob '!backend/docs/**'`
   - 不能動：`shipping_ambient.go`；溫層值域；Java order 的其他狀態轉換與 payment 呼叫（B2 的轉接依賴它們）。
@@ -100,7 +100,7 @@
   - 消費端：`rg -n -i 'shipping|shipment|store_map|payuni-webhook' backend/gateway --glob '*.go' -g '!shipping_ambient.go'`
   - 驗收：`backend-gateway-json-contract.yml` 等價檢查（`scripts/gateway-json-contract-check.py`、`openapi_coverage_test.go`）；上列 `rg` 只剩溫層相關。
 - [ ] **6. client 刪除**（被擋於：R1、R2，已決）
-  - 範圍：R1 第 5、6 組與第 4 組的刪除部分（第 1 組結帳與購物車移到 B6，R7）——物流開通頁與設定畫面、標籤列印與黑貓／叫車／7-11 對話框、異常看板與 badge、admin `shipping` tab、通知偏好的配送異常開關、商品即時報價；訂單畫面的物流貨態區塊刪除（B8 再加出貨資訊）；3003 守門測試：被測分派失去所有呼叫端才連同測試刪，仍有呼叫端（結帳、訂單、售後）的留給 B6。
+  - 範圍：R1 第 1、5、6 組與第 4 組的刪除部分（R8）——超商取貨、門市地圖與地址簿門市分頁、購物車與結帳的配送方式分組（溫層改取 validate 回應的 `deliveryTempIntersection`；賣家端 SKU 配送方式設定保留，R9）、物流開通頁與設定畫面、標籤列印與黑貓／叫車／7-11 對話框、異常看板與 badge、admin `shipping` tab、通知偏好的配送異常開關、商品即時報價；訂單畫面的物流貨態區塊刪除（B8 再加出貨資訊）；3003 守門測試：被測分派失去所有呼叫端才連同測試刪；仍有呼叫端（例如售後退貨物流，B9）的保留。
   - 消費端：`client-inventory.md` §1–§6。
   - 不能動：溫層欄位與它所在的邏輯（B4／B6）；同檔衝突依 R5。
   - 驗收：同步驟 3 的 client 檢查；`rg -n 'store_map|storePickup|store-pickups|shipment_anomaly|shipping_quotes|shipping_onboarding' website admin buyer-app seller-app -g '!node_modules' -g '!.next' -g '!**/gen/**'` 為 0；e2e 交 CI。
@@ -123,7 +123,9 @@ v1 題目的去向：D1–D6、D9、D15 被 P1–P6 取代；D7（承運商清�
 | R3 | 賣家新訂單推播（v1 D11） | 改綁 `order.paid`（過渡期由 Java order 發），不再依賴 `shipment.created` | 已決 2026-11-24 Will（照建議） | 4 |
 | R4 | 文件與 ADR superseded（v1 D13） | 設計書依步驟 7 改寫；4 份 Uber ADR、`free-shipping-subsidy-attribution`、`logistics-finance-domain-ownership`、`shipping-fee-cache-no-warmup-no-scheduler`、`checkout-free-shipping-and-degradation` 標 superseded | 已決 2026-11-24 Will（照建議） | 1、7 |
 | R6 | seller 既有 `SELLER_CAPABILITY_SHIPPING_SETUP`（`CapShippingSetup`，上手清單的「物流設定」能力） | 改成「運費設定已填」：賣家建好運費設定才算完成這個能力，名稱改為 `SHIPPING_FEE_SETUP`；運費設定的寫入以既有賣家身分檢查（只寫自己的 `store`）；或刪掉這個能力、不擋上手流程 | 已決 2026-11-24 Will（照建議） | 2、3 |
-| R7 | 結帳與購物車的配送方式、門市與溫層（步驟 6 執行時發現：`deliveryTemp` 只來自買家選的配送選項，gateway `checkout.go:330-353` 要求 `shippingMethod`／`deliveryTemp` 必填，步驟 4、5 未涵蓋） | R1 第 1 組整組移到 B6，與溫層、購物車契約一起重做 | 已決 2026-11-24 Will（照建議） | 6 |
+| R7 | 結帳與購物車的配送方式、門市與溫層（步驟 6 執行時發現：`deliveryTemp` 只來自買家選的配送選項，gateway `checkout.go:330-353` 要求 `shippingMethod`／`deliveryTemp` 必填，步驟 4、5 未涵蓋） | R1 第 1 組整組移到 B6，與溫層、購物車契約一起重做 | 已決 2026-11-24 Will；**被 R8 取代**（2026-12-05） | 6 |
+| R8 | R7 的前提在步驟 4、5 分支（`b3-a2-backend-delete`）不成立：gateway 結帳已不收不回 `shippingMethod`、配送選項與超商欄位（`checkout_no_shipping_fields_test.go` 守門），`deliveryTemp` 仍必填，validate 回應提供 `deliveryTempIntersection` | 撤回 R7：R1 第 1 組回到步驟 6，client 跟隨步驟 4、5 的結帳契約，三者同批合進 dev | 已決 2026-12-05 Will（照建議） | 6 |
+| R9 | SKU 配送方式設定刪不刪（Java 結帳以 SKU `shippingMethods` 的溫層取交集，全刪則新商品結不了帳；簡報 `2026-11-24-b3-fulfillment/sku-shipping-temperature-brief.md`） | A：保留賣家端 SKU 配送方式設定（只刪即時報價）；結帳拿掉溫層寫成 B6 的一步，且須在 B4 D10 刪商品配送方式之前完成 | 已決 2026-12-05 Will（照建議） | 6 |
 | R5 | 與 B4 的刪除次序（v1 D14） | B3 刪 gateway handler 時帶走對 `shipping_ambient.go` 的引用，檔案本身由 B4 刪；誰先合進 dev，後者 rebase | 已決 2026-11-24 Will（照建議） | 4、5 |
 
 既有缺陷（`interface-inventory.md` §12，24 條）：全部隨 Java 刪除消失；出貨相關的 D1、D2、D4、D7、D10 在 B8 設計出貨時當反例參考。拍板 R1–R5 時一併確認。

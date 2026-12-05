@@ -57,26 +57,3 @@ ShippingPresentation shippingPresentationOf(String? rawShippingMethod) {
     null => ShippingPresentation.unsupported,
   };
 }
-
-extension ShippingPresentationX on ShippingPresentation {
-  /// 本版 App 是否有對應這個配送方式的專屬 UI 與操作。
-  bool get isSupported => this != ShippingPresentation.unsupported;
-
-  /// 這個配送方式的收件端是**買家的收件地址**（而不是超商門市）。
-  ///
-  /// 決定 `/app/checkout/preview`／`/confirm` 要不要帶 `receiverZipCode` ＋
-  /// `recipientName`／`recipientPhone`／`shippingAddress`，還是帶
-  /// `storeId`／`storeName`。
-  ///
-  /// 🔴 有它是為了避免「哪些方式要地址」這條規則在
-  /// cart_screen／preview／confirm **各寫一次**——那三份拷貝一旦分岔，
-  /// 症狀是某一支送出一筆沒有收件人的訂單，而編譯與測試都不會有意見。
-  /// 判準是「收件端是什麼」，不是「是不是黑貓」。
-  ///
-  /// 🔴 同樣刻意沒有 `default` / `_`。
-  bool get usesRecipientAddress => switch (this) {
-    ShippingPresentation.homeDelivery => true,
-    ShippingPresentation.cvsStorePickup => false,
-    ShippingPresentation.unsupported => false,
-  };
-}

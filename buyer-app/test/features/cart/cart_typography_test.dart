@@ -74,7 +74,6 @@ void main() {
                               DeliveryNotesSection(controller: notes),
                               PaymentDetailsSection(
                                 productTotal: 680,
-                                shippingTotal: 120,
                                 couponDiscount: 0,
                                 grandTotal: 800,
                                 canSelectCoupon: true,

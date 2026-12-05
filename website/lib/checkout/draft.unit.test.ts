@@ -30,12 +30,7 @@ const HOME_DRAFT: CheckoutDraft = {
 	validateAt: 1_757_000_000_000,
 	seller: { key: "2685914682", name: "測試賣家" },
 	selectedSkuIds: ["101"],
-	shipping: {
-		method: "3001",
-		deliveryTemp: "3202",
-		label: "黑貓宅急便",
-		fee: 150,
-	},
+	deliveryTemp: "3202",
 	recipient: {
 		id: "843856384063471760",
 		name: "王小明",
@@ -58,10 +53,10 @@ afterEach(() => {
 });
 
 describe("CheckoutDraft 的逐欄重組", () => {
-	it("配送方式撐過 write → read", () => {
+	it("配送溫層撐過 write → read", () => {
 		writeCheckoutDraft(HOME_DRAFT);
 
-		expect(readCheckoutDraft()?.shipping).toEqual(HOME_DRAFT.shipping);
+		expect(readCheckoutDraft()?.deliveryTemp).toEqual(HOME_DRAFT.deliveryTemp);
 	});
 
 	it("收件地址 id 撐得過去", () => {

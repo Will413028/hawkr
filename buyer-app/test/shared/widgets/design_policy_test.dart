@@ -118,7 +118,7 @@ TextStyle(
         'lib/features/cart/presentation/cart_typography.dart',
         'lib/features/cart/presentation/widgets/coupon_selection_sheet.dart',
         'lib/features/cart/presentation/widgets/cart_product_tile.dart',
-        'lib/features/cart/presentation/widgets/shipping_section.dart',
+        'lib/features/cart/presentation/widgets/receiver_address_section.dart',
       };
       if (cartEmphasisPaths.contains(file.path)) {
         source = source.replaceAll('FontWeight.w600', 'FontWeight.w700');

@@ -130,9 +130,13 @@ const TAB_DEFS: ReadonlyArray<TabDef> = [
 function tabFromQuery(
 	tab: string | null | undefined,
 	status: string | null | undefined,
+	view: string | null | undefined,
 ): TabKey {
 	if (tab) {
-		if (tab === "exceptions") return "aftersale";
+		if (tab === "anomalies") return "in_transit";
+		if (tab === "exceptions") {
+			return view === "anomaly" ? "in_transit" : "aftersale";
+		}
 		if (TAB_KEYS.includes(tab as TabKey)) return tab as TabKey;
 	}
 	if (status) {
@@ -146,7 +150,7 @@ function tabFromQuery(
 
 function isLegacyTabQuery(tab: string | null | undefined): boolean {
 	if (!tab) return false;
-	return tab === "exceptions";
+	return tab === "anomalies" || tab === "exceptions";
 }
 
 interface OrderViewState {
@@ -158,7 +162,11 @@ function orderViewStateFromSearchParams(
 	params: URLSearchParams,
 ): OrderViewState {
 	return {
-		tab: tabFromQuery(params.get("tab"), params.get("status")),
+		tab: tabFromQuery(
+			params.get("tab"),
+			params.get("status"),
+			params.get("view"),
+		),
 		caseNo: params.get("caseNo"),
 	};
 }
@@ -357,7 +365,7 @@ export default function SellerOrdersPage() {
 	);
 	React.useEffect(() => {
 		if (!isLegacyTabQuery(queryTab) && !queryStatus && !queryView) return;
-		const nextTab = tabFromQuery(queryTab, queryStatus);
+		const nextTab = tabFromQuery(queryTab, queryStatus, queryView);
 		if (nextTab !== activeTab) setActiveTab(nextTab);
 		if (queryStatus) void setQueryStatusParam(null);
 		if (queryView) void setQueryViewParam(null);
@@ -370,6 +378,10 @@ export default function SellerOrdersPage() {
 		setQueryStatusParam,
 		setQueryViewParam,
 	]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: deps drive the trigger — close the drawer whenever the tab flips so it never lingers over a now-hidden row.
+	React.useEffect(() => {
+		setDetailOrderNo(null);
+	}, [activeTab, setDetailOrderNo]);
 	const exportCsv = () => {
 		const rows =
 			activeTab === "aftersale"

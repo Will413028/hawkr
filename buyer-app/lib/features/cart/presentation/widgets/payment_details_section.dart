@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 /// 購物車底部的付款詳情摘要卡片。
 ///
 /// [productTotal] 商品總金額。
-/// [shippingTotal] 運費總金額。
 /// [couponDiscount] 已選優惠券折扣金額。
 /// [grandTotal] 最終總付款金額。
 /// [canSelectCoupon] 是否可以選擇優惠券（需單一商家 + 有配送選項）。
@@ -18,7 +17,6 @@ class PaymentDetailsSection extends StatelessWidget {
   const PaymentDetailsSection({
     super.key,
     required this.productTotal,
-    required this.shippingTotal,
     required this.couponDiscount,
     required this.grandTotal,
     required this.canSelectCoupon,
@@ -26,7 +24,6 @@ class PaymentDetailsSection extends StatelessWidget {
   });
 
   final double productTotal;
-  final double shippingTotal;
   final double couponDiscount;
   final double grandTotal;
   final bool canSelectCoupon;
@@ -67,14 +64,6 @@ class PaymentDetailsSection extends StatelessWidget {
             HkIconName.goods,
             '商品總金額',
             'NT\$ ${productTotal.toStringAsFixed(0)}',
-          ),
-          const SizedBox(height: HkSpace.md),
-
-          _paymentRow(
-            context,
-            HkIconName.truck,
-            '運費總金額',
-            'NT\$ ${shippingTotal.toStringAsFixed(0)}',
           ),
           const SizedBox(height: HkSpace.md),
 

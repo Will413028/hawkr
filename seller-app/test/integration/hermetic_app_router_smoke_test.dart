@@ -52,10 +52,7 @@ import '../support/default_error_text.dart';
 class _HermeticSellerAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
 
-  static const allowedGetPaths = {
-    '/api/v1/app/notifications/unread-count',
-    '/api/v1/app/shipments/anomalies/stats',
-  };
+  static const allowedGetPaths = {'/api/v1/app/notifications/unread-count'};
 
   @override
   Future<ResponseBody> fetch(
@@ -80,10 +77,6 @@ class _HermeticSellerAdapter implements HttpClientAdapter {
       '/api/v1/app/notifications/unread-count' => {
         'code': 0,
         'data': {'count': 0},
-      },
-      '/api/v1/app/shipments/anomalies/stats' => {
-        'code': 0,
-        'data': <String, Object>{},
       },
       _ => throw StateError('unreachable fixture'),
     };
@@ -169,10 +162,6 @@ void main() {
         harness.router.routeInformationProvider.value.uri.path,
         MainRoutes.dashboard,
       );
-      expect(
-        harness.adapter.requests.map((request) => request.method).toSet(),
-        {'GET'},
-      );
       expect(harness.container.read(sellerStoreIdProvider), '42');
       expect(
         harness.container.read(myStoreSnapshotProvider)?.storeCode,
@@ -218,11 +207,6 @@ void main() {
         SellerAppService.getMyStore.procedure,
       ]);
       expect(harness.dashboardCalls, 1);
-      expect(harness.adapter.requests, isNotEmpty);
-      expect(
-        harness.adapter.requests.map((request) => request.method).toSet(),
-        {'GET'},
-      );
       expect(
         harness.adapter.requests.map((request) => request.path),
         everyElement(isIn(_HermeticSellerAdapter.allowedGetPaths)),

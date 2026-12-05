@@ -94,7 +94,6 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 								recipientName: "林小明",
 								receiverPhone: "0900123123",
 								store_name: "台北測試門市",
-								storeCode: "TST001",
 							},
 						},
 						{
@@ -134,7 +133,6 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 	assert.equal(result.records[0].buyerName, "卡秋山林");
 	assert.equal(result.records[0].shipping?.receiverName, "林小明");
 	assert.equal(result.records[0].shipping?.storeName, "台北測試門市");
-	assert.equal(result.records[0].shipping?.storeCode, "TST001");
 	assert.equal(result.records[1].buyerName, undefined);
 	assert.equal(result.records[1].shipping?.receiverName, "只應顯示於詳情");
 	assert.equal(result.records[2].buyerName, "卡秋山林");

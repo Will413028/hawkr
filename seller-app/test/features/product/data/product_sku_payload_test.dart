@@ -23,6 +23,30 @@ void main() {
     heightCm: 10,
   );
 
+  group('SpecData shipping methods', () {
+    test('submitted shipping methods do not carry a temperature', () {
+      final json = SpecData(
+        grade: '大顆裝',
+        price: 300,
+        stock: 10,
+        shippingMethods: [
+          SpecData.shippingMethodJson(
+            type: '3651',
+            feePayer: '3101',
+            freeThreshold: '0',
+          ),
+        ],
+      ).toSkuJson();
+
+      final methods = json['shippingMethods'] as List;
+      expect(methods.single, {
+        'type': '3651',
+        'feePayer': '3101',
+        'freeThreshold': '0',
+      });
+    });
+  });
+
   group('SpecData.toSkuJson', () {
     test('既有 SKU：id 與 expectedVersion 成對送出', () {
       final json = spec(

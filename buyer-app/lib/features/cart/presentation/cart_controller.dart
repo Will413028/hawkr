@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../core/codemeta/shipping_presentation.dart';
 import '../../../core/exceptions/app_exception.dart';
 import '../../../core/exceptions/seller_suspension_codes.dart';
 import '../../../core/session/session_model.dart';
@@ -46,7 +45,6 @@ class CartController extends _$CartController {
   final Map<int, int> _quantityGenerations = {};
   int _problemRevision = 0;
   int _validationGeneration = 0;
-  int _shippingFeeGeneration = 0;
 
   @override
   Future<CartState> build() async {
@@ -76,7 +74,6 @@ class CartController extends _$CartController {
 
   void _cancelTransientWork() {
     _validationGeneration++;
-    _shippingFeeGeneration++;
     _validationTimer?.cancel();
     _validationTimer = null;
     for (final timer in _quantityTimers.values) {
@@ -111,23 +108,6 @@ class CartController extends _$CartController {
       // replace a successfully loaded cart.
     }
 
-    try {
-      final stores = await ref.read(cartRepositoryProvider).getStorePickups();
-      String? selectedStoreId = next.selectedStorePickupId;
-      if (selectedStoreId == null && stores.isNotEmpty) {
-        final defaultStore = stores.firstWhere(
-          (store) => store['isDefault']?.toString() == 'true',
-          orElse: () => stores.first,
-        );
-        selectedStoreId = defaultStore['id']?.toString();
-      }
-      next = next.copyWith(
-        storePickups: stores,
-        selectedStorePickupId: selectedStoreId,
-      );
-    } on Object {
-      // Store pickup is optional until checkout; preserve the cart snapshot.
-    }
     return next;
   }
 
@@ -194,38 +174,6 @@ class CartController extends _$CartController {
         latest.copyWith(
           userAddresses: addresses,
           selectedAddressId: selectedId,
-          preciseShippingFee: null,
-          shippingFeeLoading: false,
-        ),
-      );
-      unawaited(calculateShippingFee());
-    } on Object catch (error) {
-      _setProblem(error, stale: true);
-    }
-  }
-
-  Future<void> refreshStorePickups() async {
-    final current = state.value;
-    if (current == null) return;
-    try {
-      final stores = await ref.read(cartRepositoryProvider).getStorePickups();
-      final latest = state.value;
-      if (latest == null) return;
-      var selectedId = latest.selectedStorePickupId;
-      if (!stores.any((store) => store['id']?.toString() == selectedId)) {
-        selectedId = stores.isEmpty
-            ? null
-            : stores
-                  .firstWhere(
-                    (store) => store['isDefault']?.toString() == 'true',
-                    orElse: () => stores.first,
-                  )['id']
-                  ?.toString();
-      }
-      state = AsyncData(
-        latest.copyWith(
-          storePickups: stores,
-          selectedStorePickupId: selectedId,
         ),
       );
     } on Object catch (error) {
@@ -280,54 +228,20 @@ class CartController extends _$CartController {
   void selectAddress(int addressId) {
     final current = state.value;
     if (current == null) return;
-    state = AsyncData(
-      current.copyWith(
-        selectedAddressId: addressId,
-        preciseShippingFee: null,
-        shippingFeeLoading: false,
-      ),
-    );
-    unawaited(calculateShippingFee());
-  }
-
-  void selectStorePickup(String? storeId) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(current.copyWith(selectedStorePickupId: storeId));
-  }
-
-  void selectShippingOption(int index) {
-    final current = state.value;
-    if (current == null ||
-        index < 0 ||
-        index >= current.shippingOptions.length) {
-      return;
-    }
-    state = AsyncData(
-      current.copyWith(
-        selectedShippingIndex: index,
-        preciseShippingFee: null,
-        shippingFeeLoading: false,
-      ),
-    );
-    unawaited(calculateShippingFee());
+    state = AsyncData(current.copyWith(selectedAddressId: addressId));
   }
 
   void scheduleValidation() {
     _validationTimer?.cancel();
     _validationGeneration++;
-    _shippingFeeGeneration++;
     final current = state.value;
     if (current == null) return;
     if (current.checkedSkuIds.isEmpty) {
       state = AsyncData(
         current.copyWith(
           validateResult: null,
-          shippingOptions: const [],
-          selectedShippingIndex: 0,
+          deliveryTempIntersection: const [],
           validateLoading: false,
-          shippingFeeLoading: false,
-          preciseShippingFee: null,
           lastValidatedAt: null,
         ),
       );
@@ -337,10 +251,8 @@ class CartController extends _$CartController {
     state = AsyncData(
       current.copyWith(
         validateLoading: true,
-        shippingFeeLoading: false,
         validateResult: null,
-        shippingOptions: const [],
-        preciseShippingFee: null,
+        deliveryTempIntersection: const [],
         lastValidatedAt: null,
       ),
     );
@@ -353,7 +265,6 @@ class CartController extends _$CartController {
   Future<void> validateNow() async {
     _validationTimer?.cancel();
     final generation = ++_validationGeneration;
-    _shippingFeeGeneration++;
     final current = state.value;
     final data = current?.data;
     if (current == null || data == null) return;
@@ -364,10 +275,8 @@ class CartController extends _$CartController {
       state = AsyncData(
         current.copyWith(
           validateLoading: false,
-          shippingFeeLoading: false,
           validateResult: null,
-          shippingOptions: const [],
-          preciseShippingFee: null,
+          deliveryTempIntersection: const [],
           lastValidatedAt: null,
         ),
       );
@@ -377,10 +286,8 @@ class CartController extends _$CartController {
     state = AsyncData(
       current.copyWith(
         validateLoading: true,
-        shippingFeeLoading: false,
         validateResult: null,
-        shippingOptions: const [],
-        preciseShippingFee: null,
+        deliveryTempIntersection: const [],
         lastValidatedAt: null,
       ),
     );
@@ -398,8 +305,7 @@ class CartController extends _$CartController {
         state = AsyncData(
           latest.copyWith(
             validateResult: validation.result,
-            shippingOptions: const [],
-            selectedShippingIndex: 0,
+            deliveryTempIntersection: const [],
             validateLoading: false,
             lastValidatedAt: DateTime.now(),
             problem: CartProblem(
@@ -413,15 +319,10 @@ class CartController extends _$CartController {
         return;
       }
 
-      final selectedIndex =
-          latest.selectedShippingIndex < validation.shippingOptions.length
-          ? latest.selectedShippingIndex
-          : 0;
       state = AsyncData(
         latest.copyWith(
           validateResult: validation.result,
-          shippingOptions: validation.shippingOptions,
-          selectedShippingIndex: selectedIndex,
+          deliveryTempIntersection: validation.deliveryTempIntersection,
           validateLoading: false,
           lastValidatedAt: DateTime.now(),
           problem: null,
@@ -434,8 +335,7 @@ class CartController extends _$CartController {
       state = AsyncData(
         latest.copyWith(
           validateResult: const <String, dynamic>{},
-          shippingOptions: const [],
-          selectedShippingIndex: 0,
+          deliveryTempIntersection: const [],
           validateLoading: false,
           problem: CartProblem(
             kind: CartProblemKind.business,
@@ -452,64 +352,8 @@ class CartController extends _$CartController {
       state = AsyncData(
         latest.copyWith(
           validateResult: const <String, dynamic>{},
-          shippingOptions: const [],
-          selectedShippingIndex: 0,
+          deliveryTempIntersection: const [],
           validateLoading: false,
-          problem: _problemFor(error, stale: true),
-        ),
-      );
-    }
-  }
-
-  Future<void> calculateShippingFee() async {
-    final generation = ++_shippingFeeGeneration;
-    final current = state.value;
-    final data = current?.data;
-    if (current == null || data == null) return;
-    if (current.shippingOptions.isEmpty ||
-        current.selectedShippingIndex < 0 ||
-        current.selectedShippingIndex >= current.shippingOptions.length) {
-      return;
-    }
-    final shippingOption =
-        current.shippingOptions[current.selectedShippingIndex];
-    if (shippingPresentationOf(shippingOption['shippingMethod']?.toString()) !=
-        ShippingPresentation.homeDelivery) {
-      return;
-    }
-    final address = current.selectedAddress;
-    if (address == null) return;
-    final items = data.items
-        .where((item) => current.checkedSkuIds.contains(item.skuId))
-        .toList();
-    if (items.isEmpty) return;
-
-    state = AsyncData(
-      current.copyWith(shippingFeeLoading: true, preciseShippingFee: null),
-    );
-    try {
-      final fee = await ref
-          .read(cartRepositoryProvider)
-          .getShippingFee(
-            items: items,
-            productIdsBySku: data.productIdsBySku,
-            shippingOption: shippingOption,
-            address: address,
-          );
-      if (generation != _shippingFeeGeneration) return;
-      final latest = state.value;
-      if (latest != null) {
-        state = AsyncData(
-          latest.copyWith(preciseShippingFee: fee, shippingFeeLoading: false),
-        );
-      }
-    } on Object catch (error) {
-      if (generation != _shippingFeeGeneration) return;
-      final latest = state.value;
-      if (latest == null) return;
-      state = AsyncData(
-        latest.copyWith(
-          shippingFeeLoading: false,
           problem: _problemFor(error, stale: true),
         ),
       );
@@ -699,14 +543,9 @@ class CartController extends _$CartController {
       problem: previous?.problem,
       userAddresses: previous?.userAddresses ?? const [],
       selectedAddressId: previous?.selectedAddressId,
-      storePickups: previous?.storePickups ?? const [],
-      selectedStorePickupId: previous?.selectedStorePickupId,
       validateResult: previous?.validateResult,
-      shippingOptions: previous?.shippingOptions ?? const [],
-      selectedShippingIndex: previous?.selectedShippingIndex ?? 0,
+      deliveryTempIntersection: previous?.deliveryTempIntersection ?? const [],
       validateLoading: previous?.validateLoading ?? false,
-      shippingFeeLoading: previous?.shippingFeeLoading ?? false,
-      preciseShippingFee: previous?.preciseShippingFee,
       lastValidatedAt: previous?.lastValidatedAt,
       updatingSkuIds: previous?.updatingSkuIds ?? const {},
     );

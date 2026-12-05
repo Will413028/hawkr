@@ -1555,7 +1555,6 @@
 	["types", "lib/chat/types.ts", "ChatMessageType"],
 	["types", "lib/checkout/draft.ts", "CheckoutDraftCoupon"],
 	["types", "lib/checkout/draft.ts", "CheckoutDraftSeller"],
-	["types", "lib/checkout/draft.ts", "CheckoutDraftStorePickup"],
 	["types", "lib/checkout/repo.ts", "AvailablePaymentMethod"],
 	["types", "lib/checkout/repo.ts", "CheckoutInvoiceAmount"],
 	["types", "lib/checkout/repo.ts", "CheckoutInvoiceDisclosure"],

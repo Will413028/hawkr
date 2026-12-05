@@ -10,11 +10,11 @@ const testDir = dirname(fileURLToPath(import.meta.url));
 const projectRoot = dirname(testDir);
 
 test("private query keys tolerate missing identity during auth hydration", () => {
-	assert.deepEqual(queryKeys.checkout.storePickups(undefined as never), [
+	assert.deepEqual(queryKeys.checkout.validation(undefined as never), [
 		"checkout",
 		"anon",
 		"none",
-		"store-pickups",
+		"validation",
 		{},
 	]);
 	assert.deepEqual(queryKeys.checkout.cart(null as never), [

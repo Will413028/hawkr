@@ -120,19 +120,6 @@ export function trackBeginCheckout(
 	});
 }
 
-export function trackAddShippingInfo(
-	cartItems: CartItem[],
-	ctx: { value: number; shippingTier: string; coupon?: string },
-): void {
-	track("add_shipping_info", {
-		currency: CURRENCY,
-		value: ctx.value,
-		shipping_tier: ctx.shippingTier,
-		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map(cartItemToGA4),
-	});
-}
-
 export function trackAddPaymentInfo(
 	cartItems: CartItem[],
 	ctx: { value: number; paymentType: string; coupon?: string },

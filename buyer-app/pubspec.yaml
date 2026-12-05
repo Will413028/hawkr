@@ -82,7 +82,6 @@ dependencies:
   infinite_scroll_pagination: ^5.1.1
   go_router: ^14.8.1
   logger: ^2.5.0
-  webview_flutter: ^4.13.1
   flutter_stripe: 14.2.0 # 付款：PaymentSheet（ADR D64）
   flutter_screenutil: ^5.9.3
   sensors_plus: ^7.1.1

@@ -74,7 +74,7 @@ void main() {
           validation: CartValidation(
             valid: false,
             result: const {'valid': false},
-            shippingOptions: const [],
+            deliveryTempIntersection: const [],
             errors: const [
               {'errorCode': 'BUSINESS_RULE', 'errorMessage': '此商品暫時無法結帳'},
             ],
@@ -91,6 +91,41 @@ void main() {
         expect(state.data?.items, isNotEmpty);
         expect(state.problem?.kind, CartProblemKind.business);
         expect(state.problem?.message, '此商品暫時無法結帳');
+      },
+    );
+  });
+
+  group('CartController delivery temperature', () {
+    Future<CartState> validated(List<String> intersection) async {
+      final repository = _FakeCartRepository(
+        loads: [_cart(quantity: 1)],
+        validation: CartValidation(
+          valid: true,
+          result: const {'valid': true},
+          deliveryTempIntersection: intersection,
+          errors: const [],
+        ),
+      );
+      final container = _containerFor(repository);
+      addTearDown(container.dispose);
+      await container.read(cartControllerProvider.future);
+      await container.read(cartControllerProvider.notifier).validateNow();
+      return container.read(cartControllerProvider).requireValue;
+    }
+
+    test(
+      'a single intersection value becomes the checkout temperature',
+      () async {
+        final state = await validated(const ['3201']);
+        expect(state.deliveryTemp, '3201');
+      },
+    );
+
+    test(
+      'an empty or ambiguous intersection resolves no temperature',
+      () async {
+        expect((await validated(const [])).deliveryTemp, isNull);
+        expect((await validated(const ['3201', '3202'])).deliveryTemp, isNull);
       },
     );
   });
@@ -333,9 +368,6 @@ class _FakeCartRepository extends CartRepository {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getStorePickups() async => const [];
-
-  @override
   Future<CartValidation> validateCheckout({
     required List<CartItem> items,
     required Map<int, String> productIdsBySku,
@@ -344,7 +376,7 @@ class _FakeCartRepository extends CartRepository {
         CartValidation(
           valid: true,
           result: const {'valid': true},
-          shippingOptions: const [],
+          deliveryTempIntersection: const [],
           errors: const [],
         );
   }

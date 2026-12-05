@@ -57,28 +57,6 @@ void main() {
               '${method.value} (${method.code}) 沒有被 shippingPresentationOf 覆蓋',
         );
       }
-      final supported = ShippingMethod.values
-          .where((m) => shippingPresentationOf(m.value).isSupported)
-          .map((m) => m.value)
-          .toList();
-      expect(supported, ['3001', '3002']);
-    });
-  });
-
-  group('usesRecipientAddress（收件端是買家地址而不是門市）', () {
-    test('3001 宅配要收件地址', () {
-      expect(
-        shippingPresentationOf('3001').usesRecipientAddress,
-        isTrue,
-        reason: '宅配送到府',
-      );
-    });
-
-    test('3002 超商取貨與未支援的配送方式都不帶收件地址', () {
-      expect(shippingPresentationOf('3002').usesRecipientAddress, isFalse);
-      expect(shippingPresentationOf('3003').usesRecipientAddress, isFalse);
-      expect(shippingPresentationOf('3005').usesRecipientAddress, isFalse);
-      expect(shippingPresentationOf('9999').usesRecipientAddress, isFalse);
     });
   });
 }

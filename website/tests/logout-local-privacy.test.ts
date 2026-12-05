@@ -104,7 +104,7 @@ async function seedBuyerData(ownerId: string) {
 		validateAt: 1,
 		seller: { key: "s1", name: "陳記" },
 		selectedSkuIds: ["sku-1"],
-		shipping: { method: "home", deliveryTemp: "normal", label: "宅配", fee: 0 },
+		deliveryTemp: "normal",
 		recipient: { name: "王小明", phone: "0912000000", line: "台北市…" },
 		note: "",
 	});

@@ -36,30 +36,18 @@ class CartState {
     this.problem,
     List<Address> userAddresses = const [],
     this.selectedAddressId,
-    List<Map<String, dynamic>> storePickups = const [],
-    this.selectedStorePickupId,
     Map<String, dynamic>? validateResult,
-    List<Map<String, dynamic>> shippingOptions = const [],
-    this.selectedShippingIndex = 0,
+    List<String> deliveryTempIntersection = const [],
     this.validateLoading = false,
-    this.shippingFeeLoading = false,
-    this.preciseShippingFee,
     this.lastValidatedAt,
     Set<int> updatingSkuIds = const {},
   }) : checkedSkuIds = Set<int>.unmodifiable(checkedSkuIds),
        userAddresses = List<Address>.unmodifiable(userAddresses),
-       storePickups = List<Map<String, dynamic>>.unmodifiable(
-         storePickups.map(
-           (store) => UnmodifiableMapView<String, dynamic>(Map.of(store)),
-         ),
-       ),
        validateResult = validateResult == null
            ? null
            : UnmodifiableMapView<String, dynamic>(Map.of(validateResult)),
-       shippingOptions = List<Map<String, dynamic>>.unmodifiable(
-         shippingOptions.map(
-           (option) => UnmodifiableMapView<String, dynamic>(Map.of(option)),
-         ),
+       deliveryTempIntersection = List<String>.unmodifiable(
+         deliveryTempIntersection,
        ),
        updatingSkuIds = Set<int>.unmodifiable(updatingSkuIds);
 
@@ -88,26 +76,14 @@ class CartState {
   final CartProblem? problem;
   final List<Address> userAddresses;
   final int? selectedAddressId;
-  final List<Map<String, dynamic>> storePickups;
-  final String? selectedStorePickupId;
   final Map<String, dynamic>? validateResult;
-  final List<Map<String, dynamic>> shippingOptions;
-
-  /// 買家選定的配送選項在 [shippingOptions] 內的 index。
-  ///
-  /// 畫面不直接讀它，一律走 [shippingSelection]——那是唯一的判別點（含越界檢查）。
-  final int selectedShippingIndex;
+  final List<String> deliveryTempIntersection;
 
   final bool validateLoading;
-  final bool shippingFeeLoading;
 
   /// The checkout snapshot must finish syncing before review can open.
   bool get checkoutPending =>
-      isRefreshing ||
-      updatingSkuIds.isNotEmpty ||
-      validateLoading ||
-      shippingFeeLoading;
-  final double? preciseShippingFee;
+      isRefreshing || updatingSkuIds.isNotEmpty || validateLoading;
   final DateTime? lastValidatedAt;
   final Set<int> updatingSkuIds;
 
@@ -122,27 +98,9 @@ class CartState {
     return null;
   }
 
-  /// 目前選定的配送方式 —— **唯一**判別點。
-  CartShippingSelection get shippingSelection {
-    if (shippingOptions.isEmpty ||
-        selectedShippingIndex < 0 ||
-        selectedShippingIndex >= shippingOptions.length) {
-      return const ShippingUnselected();
-    }
-    return TieredShippingSelected(
-      selectedShippingIndex,
-      shippingOptions[selectedShippingIndex],
-    );
-  }
-
-  Map<String, dynamic>? get selectedStorePickup {
-    final id = selectedStorePickupId;
-    if (id == null) return null;
-    for (final store in storePickups) {
-      if (store['id']?.toString() == id) return store;
-    }
-    return null;
-  }
+  String? get deliveryTemp => deliveryTempIntersection.length == 1
+      ? deliveryTempIntersection.first
+      : null;
 
   CartState copyWith({
     CartContentStatus? status,
@@ -152,14 +110,9 @@ class CartState {
     Object? problem = _notProvided,
     List<Address>? userAddresses,
     Object? selectedAddressId = _notProvided,
-    List<Map<String, dynamic>>? storePickups,
-    Object? selectedStorePickupId = _notProvided,
     Object? validateResult = _notProvided,
-    List<Map<String, dynamic>>? shippingOptions,
-    int? selectedShippingIndex,
+    List<String>? deliveryTempIntersection,
     bool? validateLoading,
-    bool? shippingFeeLoading,
-    Object? preciseShippingFee = _notProvided,
     Object? lastValidatedAt = _notProvided,
     Set<int>? updatingSkuIds,
   }) => CartState(
@@ -174,20 +127,12 @@ class CartState {
     selectedAddressId: identical(selectedAddressId, _notProvided)
         ? this.selectedAddressId
         : selectedAddressId as int?,
-    storePickups: storePickups ?? this.storePickups,
-    selectedStorePickupId: identical(selectedStorePickupId, _notProvided)
-        ? this.selectedStorePickupId
-        : selectedStorePickupId as String?,
     validateResult: identical(validateResult, _notProvided)
         ? this.validateResult
         : validateResult as Map<String, dynamic>?,
-    shippingOptions: shippingOptions ?? this.shippingOptions,
-    selectedShippingIndex: selectedShippingIndex ?? this.selectedShippingIndex,
+    deliveryTempIntersection:
+        deliveryTempIntersection ?? this.deliveryTempIntersection,
     validateLoading: validateLoading ?? this.validateLoading,
-    shippingFeeLoading: shippingFeeLoading ?? this.shippingFeeLoading,
-    preciseShippingFee: identical(preciseShippingFee, _notProvided)
-        ? this.preciseShippingFee
-        : preciseShippingFee as double?,
     lastValidatedAt: identical(lastValidatedAt, _notProvided)
         ? this.lastValidatedAt
         : lastValidatedAt as DateTime?,
@@ -196,25 +141,3 @@ class CartState {
 }
 
 const Object _notProvided = Object();
-
-/// 「買家現在選了哪一種配送」的判別聯合。
-@immutable
-sealed class CartShippingSelection {
-  const CartShippingSelection();
-}
-
-/// 現在沒有可用的配送選擇（尚未驗證、或全部超限）。
-@immutable
-final class ShippingUnselected extends CartShippingSelection {
-  const ShippingUnselected();
-}
-
-/// 選定了一筆來自 `availableShippingOptions` 的配送選項。
-@immutable
-final class TieredShippingSelected extends CartShippingSelection {
-  const TieredShippingSelected(this.index, this.option);
-  final int index;
-  final Map<String, dynamic> option;
-
-  String get shippingMethod => option['shippingMethod']?.toString() ?? '';
-}

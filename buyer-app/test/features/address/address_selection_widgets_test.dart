@@ -1,6 +1,5 @@
 import 'package:hawkr_buyer/core/theme/app_typography.dart';
 import 'package:hawkr_buyer/features/address/data/address_model.dart';
-import 'package:hawkr_buyer/features/address/data/store_pickup_model.dart';
 import 'package:hawkr_buyer/features/address/presentation/widgets/address_selection_widgets.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_icon.dart';
 import 'package:flutter/material.dart';
@@ -19,10 +18,6 @@ void main() {
         selectedId: null,
         onSelect: (_) async => true,
         onAdd: () => addCount += 1,
-        storePickups: const [],
-        selectedStorePickupId: null,
-        onStorePickupSelect: (_) async => true,
-        onAddStorePickup: () {},
         onClose: () => closeCount += 1,
       ),
     );
@@ -69,10 +64,6 @@ void main() {
           return true;
         },
         onAdd: () {},
-        storePickups: const [],
-        selectedStorePickupId: null,
-        onStorePickupSelect: (_) async => true,
-        onAddStorePickup: () {},
         onClose: () => closed = true,
       ),
     );
@@ -182,10 +173,6 @@ void main() {
         selectedId: null,
         onSelect: (_) async => true,
         onAdd: () {},
-        storePickups: const [],
-        selectedStorePickupId: null,
-        onStorePickupSelect: (_) async => true,
-        onAddStorePickup: () {},
         onClose: () {},
       ),
     );
@@ -206,137 +193,21 @@ void main() {
         child: const _CollapsibleSectionHarness(),
       );
 
-      expect(find.text('常用門市 · 123456'), findsOneWidget);
-      expect(find.text('取貨門市內容'), findsNothing);
-      final collapsed = find.bySemanticsLabel(
-        '7-11 取貨門市，1 筆，常用門市 · 123456，點擊展開',
-      );
+      expect(find.text('常用地址 · 王小明'), findsOneWidget);
+      expect(find.text('宅配地址內容'), findsNothing);
+      final collapsed = find.bySemanticsLabel('宅配地址，1 筆，常用地址 · 王小明，點擊展開');
       expect(collapsed, findsOneWidget);
       expect(tester.getSize(collapsed).height, greaterThanOrEqualTo(48));
 
       await tester.tap(collapsed);
       await tester.pump(const Duration(milliseconds: 220));
 
-      expect(find.text('取貨門市內容'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('7-11 取貨門市，1 筆，常用門市 · 123456，點擊收合'),
-        findsOneWidget,
-      );
+      expect(find.text('宅配地址內容'), findsOneWidget);
+      expect(find.bySemanticsLabel('宅配地址，1 筆，常用地址 · 王小明，點擊收合'), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       semantics.dispose();
     }
-  });
-
-  testWidgets('7-11 card exposes store, recipient, default and actions', (
-    tester,
-  ) async {
-    const pickup = StorePickup(
-      id: 'pickup-1',
-      receiverName: '王小明',
-      receiverPhone: '0912345678',
-      storeCode: '123456',
-      storeName: '統一超商民生門市',
-      storeAddress: '臺北市中山區民生東路一段1號',
-      isDefault: true,
-    );
-    var edited = false;
-    var deleted = false;
-    await _pump(
-      tester,
-      width: 320,
-      textScale: 1.4,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: StorePickupChoiceCard(
-          pickup: pickup,
-          selected: true,
-          onTap: () {},
-          onEdit: () => edited = true,
-          onDelete: () => deleted = true,
-        ),
-      ),
-    );
-
-    expect(find.text('統一超商民生門市'), findsOneWidget);
-    expect(find.text('預設'), findsOneWidget);
-    expect(find.text('王小明 · 0912345678'), findsOneWidget);
-    expect(find.text('7-11 店號 123456'), findsOneWidget);
-    expect(find.text('臺北市中山區民生東路一段1號'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('編輯門市'));
-    await tester.tap(find.bySemanticsLabel('刪除門市'));
-    expect(edited, isTrue);
-    expect(deleted, isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('logistics picker can select and add a 7-11 pickup store', (
-    tester,
-  ) async {
-    const pickup = StorePickup(
-      id: 'pickup-1',
-      receiverName: '王小明',
-      receiverPhone: '0912345678',
-      storeCode: '123456',
-      storeName: '統一超商民生門市',
-      storeAddress: '臺北市中山區民生東路一段1號',
-      isDefault: true,
-    );
-    var selected = false;
-    var closed = false;
-    var addCount = 0;
-    await _pump(
-      tester,
-      child: AddressPickerPanel(
-        addresses: const [],
-        selectedId: null,
-        onSelect: (_) async => true,
-        onAdd: () {},
-        storePickups: const [pickup],
-        selectedStorePickupId: pickup.id,
-        onStorePickupSelect: (_) async {
-          selected = true;
-          return true;
-        },
-        onAddStorePickup: () => addCount += 1,
-        onClose: () => closed = true,
-      ),
-    );
-
-    await tester.tap(find.byKey(const ValueKey('logistics-store-pickup-tab')));
-    await tester.pump();
-
-    expect(find.text('統一超商民生門市'), findsOneWidget);
-    expect(find.text('新增 7-11 取貨門市'), findsOneWidget);
-    await tester.tap(find.text('統一超商民生門市'));
-    await tester.pump();
-    expect(selected, isTrue);
-    expect(closed, isTrue);
-
-    closed = false;
-    selected = false;
-    await _pump(
-      tester,
-      child: AddressPickerPanel(
-        addresses: const [],
-        selectedId: null,
-        onSelect: (_) async => true,
-        onAdd: () {},
-        storePickups: const [],
-        selectedStorePickupId: null,
-        onStorePickupSelect: (_) async => true,
-        onAddStorePickup: () => addCount += 1,
-        onClose: () => closed = true,
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('logistics-store-pickup-tab')));
-    await tester.pump();
-    expect(find.text('還沒有 7-11 取貨門市'), findsOneWidget);
-    await tester.tap(find.text('新增 7-11 取貨門市'));
-    await tester.pump();
-    expect(closed, isTrue);
-    expect(addCount, 1);
-    expect(tester.takeException(), isNull);
   });
 }
 
@@ -357,14 +228,14 @@ class _CollapsibleSectionHarnessState
     return Padding(
       padding: const EdgeInsets.all(16),
       child: AddressCollapsibleSection(
-        title: '7-11 取貨門市',
-        description: '結帳時自動帶入預設門市。',
-        summary: '常用門市 · 123456',
+        title: '宅配地址',
+        description: '結帳時自動帶入預設地址。',
+        summary: '常用地址 · 王小明',
         count: 1,
         leading: const HkIcon(HkIconName.store),
         expanded: expanded,
         onToggle: () => setState(() => expanded = !expanded),
-        child: const Text('取貨門市內容'),
+        child: const Text('宅配地址內容'),
       ),
     );
   }

@@ -90,18 +90,6 @@ class AnalyticsEvents {
     ),
   );
 
-  Future<void> trackAddShippingInfo(
-    List<GA4Item> items, {
-    required String shippingTier,
-  }) => _svc.logEcommerce(
-    (fa) => fa.logAddShippingInfo(
-      currency: kAnalyticsCurrency,
-      value: sumValue(items).toDouble(),
-      shippingTier: shippingTier,
-      items: _items(items),
-    ),
-  );
-
   Future<void> trackPurchase(Order order) {
     final items = order.items.map(orderItemToGA4Item).toList();
     return _svc.logEcommerce(

@@ -12,14 +12,10 @@ import '../../../shared/widgets/common_top_bar.dart';
 import '../../../shared/widgets/common_snackbar.dart';
 import '../../../shared/widgets/app_dropdown.dart';
 import '../../../shared/widgets/hk_button_label.dart';
-import '../../../shared/icons/app_icon_colors.dart';
 import '../../../shared/widgets/hk_sheet_drag_handle.dart';
 import '../../../shared/widgets/truck_loading_overlay.dart';
 import '../data/address_model.dart';
-import '../data/store_pickup_model.dart';
-import '../../cart/presentation/store_pickup_form_screen.dart';
 import 'address_controller.dart';
-import 'store_pickup_controller.dart';
 import 'widgets/address_selection_widgets.dart';
 
 /// 收貨地址管理頁面（使用後端 API）
@@ -67,7 +63,6 @@ Future<AddressFormResult?> showAddressFormSheet(
 class _AddressManagementScreenState
     extends ConsumerState<AddressManagementScreen> {
   bool _deliveryExpanded = true;
-  bool _storePickupExpanded = false;
 
   Future<void> _showAddAddressBottomSheet() async {
     final result = await showAddressFormSheet(context);
@@ -173,63 +168,6 @@ class _AddressManagementScreenState
     }
   }
 
-  Future<void> _openStorePickupForm([StorePickup? pickup]) async {
-    final changed = await showStorePickupFormSheet(
-      context,
-      existingStore: pickup?.toJson(),
-    );
-    if (changed == true && mounted) {
-      setState(() => _storePickupExpanded = true);
-    }
-  }
-
-  Future<void> _setDefaultStorePickup(StorePickup pickup) async {
-    try {
-      await ref.read(storePickupControllerProvider.notifier).setDefault(pickup);
-    } catch (error) {
-      if (mounted) {
-        showFloatingToast(context, '設定預設門市失敗：$error', isSuccess: false);
-      }
-    }
-  }
-
-  Future<void> _confirmDeleteStorePickup(StorePickup pickup) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('刪除取貨門市'),
-        content: Text('確定要刪除「${pickup.storeName}」嗎？'),
-        actions: [
-          TextButton(
-            onPressed: () => dialogContext.pop(false),
-            child: const HkButtonLabel('取消'),
-          ),
-          TextButton(
-            onPressed: () => dialogContext.pop(true),
-            child: const HkButtonLabel(
-              '刪除',
-              style: TextStyle(color: AppColors.danger),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    if (mounted) TruckLoadingOverlay.show(context);
-    try {
-      await ref.read(storePickupControllerProvider.notifier).delete(pickup.id);
-      if (mounted) {
-        TruckLoadingOverlay.hide(context);
-        showFloatingToast(context, '取貨門市已刪除');
-      }
-    } catch (error) {
-      if (mounted) {
-        TruckLoadingOverlay.hide(context);
-        showFloatingToast(context, '刪除取貨門市失敗：$error', isSuccess: false);
-      }
-    }
-  }
-
   String _addressSummary(AsyncValue<List<Address>> state) => switch (state) {
     AsyncData(:final value) when value.isNotEmpty => () {
       final address =
@@ -244,21 +182,6 @@ class _AddressManagementScreenState
     AsyncError() => '暫時無法載入',
     _ => '載入中…',
   };
-
-  String _storePickupSummary(AsyncValue<List<StorePickup>> state) =>
-      switch (state) {
-        AsyncData(:final value) when value.isNotEmpty => () {
-          final pickup =
-              value.where((item) => item.isDefault).firstOrNull ?? value.first;
-          final storeName = pickup.storeName.isEmpty
-              ? '7-11 取貨門市'
-              : pickup.storeName;
-          return '$storeName · ${pickup.storeCode}';
-        }(),
-        AsyncData() => '尚未設定',
-        AsyncError() => '暫時無法載入',
-        _ => '載入中…',
-      };
 
   Widget _buildAddressContent(AsyncValue<List<Address>> state) {
     return state.when(
@@ -298,51 +221,10 @@ class _AddressManagementScreenState
     );
   }
 
-  Widget _buildStorePickupContent(AsyncValue<List<StorePickup>> state) {
-    return state.when(
-      loading: () => const SizedBox(height: 160, child: TruckLoadingOverlay()),
-      error: (error, _) => _AddressLoadError(message: '載入取貨門市失敗：$error'),
-      data: (pickups) {
-        if (pickups.isEmpty) {
-          return AddressEmptyState(
-            title: '還沒有取貨門市',
-            description: '先設定常用的 7-11 門市，結帳時就能一鍵帶入。',
-            actionLabel: '新增取貨門市',
-            onAction: _openStorePickupForm,
-            compact: true,
-            icon: HkIconName.merchantShop,
-          );
-        }
-        return Column(
-          children: [
-            for (var index = 0; index < pickups.length; index++) ...[
-              StorePickupChoiceCard(
-                pickup: pickups[index],
-                selected: pickups[index].isDefault,
-                onTap: () => _setDefaultStorePickup(pickups[index]),
-                onEdit: () => _openStorePickupForm(pickups[index]),
-                onDelete: () => _confirmDeleteStorePickup(pickups[index]),
-              ),
-              if (index != pickups.length - 1)
-                const SizedBox(height: HkSpace.sm),
-            ],
-            const SizedBox(height: HkSpace.lg),
-            AddressAddButton(
-              label: '新增 7-11 取貨門市',
-              onPressed: _openStorePickupForm,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final addressState = ref.watch(addressControllerProvider);
-    final storePickupState = ref.watch(storePickupControllerProvider);
     final addressCount = addressState.value?.length ?? 0;
-    final storePickupCount = storePickupState.value?.length ?? 0;
 
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
@@ -372,13 +254,13 @@ class _AddressManagementScreenState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        '管理宅配地址與 7-11 取貨門市，結帳時會自動帶入預設選項。',
+                        '管理宅配地址，結帳時會自動帶入預設選項。',
                         style: AppTypography.metaMuted,
                       ),
                       const SizedBox(height: HkSpace.xxl),
                       AddressCollapsibleSection(
                         title: '宅配地址',
-                        description: '結帳選擇宅配到家時，會自動帶入預設地址。',
+                        description: '結帳時會自動帶入預設地址。',
                         summary: _addressSummary(addressState),
                         count: addressCount,
                         expanded: _deliveryExpanded,
@@ -387,29 +269,6 @@ class _AddressManagementScreenState
                         ),
                         leading: const HkIcon(HkIconName.truck, size: 32),
                         child: _buildAddressContent(addressState),
-                      ),
-                      const SizedBox(height: HkSpace.md),
-                      AddressCollapsibleSection(
-                        title: '7-11 取貨門市',
-                        description: '結帳選擇 7-11 取貨時，會自動帶入預設門市。',
-                        summary: _storePickupSummary(storePickupState),
-                        count: storePickupCount,
-                        expanded: _storePickupExpanded,
-                        onToggle: () => setState(
-                          () => _storePickupExpanded = !_storePickupExpanded,
-                        ),
-                        leading: const SizedBox(
-                          width: 34,
-                          height: 34,
-                          child: Center(
-                            child: HkIcon(
-                              HkIconName.store,
-                              size: 24,
-                              color: AppIconColors.defaultColor,
-                            ),
-                          ),
-                        ),
-                        child: _buildStorePickupContent(storePickupState),
                       ),
                     ],
                   ),

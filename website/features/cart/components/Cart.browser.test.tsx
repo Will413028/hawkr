@@ -13,13 +13,6 @@ import {
 } from "@/features/cart/cartSelection";
 import { type Address, addressText } from "@/lib/addresses/repo";
 import type { CartItem } from "@/lib/cart";
-import type { AvailableShippingOption } from "@/lib/checkout/repo";
-import type { StorePickup } from "@/lib/checkout/store-pickups";
-import {
-	ShippingFeePayer,
-	ShippingMethod,
-	ShippingTemperature,
-} from "@/lib/codemeta/enums";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import {
@@ -36,8 +29,6 @@ import { CartPageHeader } from "./CartPageHeader";
 import { CartProductTile } from "./CartProductTile";
 import { CouponSelectionSheet } from "./CouponSelectionSheet";
 import { SellerGroupCard } from "./SellerGroupCard";
-import { ShippingMethodGroup } from "./ShippingMethodGroup";
-import { StorePickupPickerSheet } from "./StorePickupPickerSheet";
 
 vi.mock("@/lib/intl/use-router", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/lib/intl/use-router")>();
@@ -196,9 +187,7 @@ function SellerSelectionPreview() {
 							isLocked={
 								activeSeller !== null && activeSeller !== seller.sellerStoreId
 							}
-							signedIn={false}
 							selected={selected}
-							preferredMethod={ShippingMethod.TAQBIN}
 							editingQty={drafts}
 							onToggleGroup={(key, next) =>
 								setSelected((current) =>
@@ -256,42 +245,6 @@ const addresses: Address[] = [
 	},
 ];
 
-const shippingOptions: AvailableShippingOption[] = [
-	{
-		shippingMethod: ShippingMethod.TAQBIN,
-		deliveryTemp: ShippingTemperature.CHILLED,
-		label: "冷藏宅配",
-		fee: 205,
-		feePayer: ShippingFeePayer.SELLER,
-		freeShippingThreshold: 2000,
-		freeShippingEligible: false,
-	},
-	{
-		shippingMethod: ShippingMethod.TAQBIN,
-		deliveryTemp: ShippingTemperature.FROZEN,
-		label: "冷凍宅配",
-		fee: 290,
-		freeShippingEligible: false,
-	},
-	{
-		shippingMethod: ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP,
-		deliveryTemp: ShippingTemperature.AMBIENT,
-		label: "常溫超商取貨",
-		fee: 65,
-		freeShippingEligible: false,
-	},
-];
-
-const pickup: StorePickup = {
-	id: "preview-pickup",
-	receiverName: "預覽人",
-	receiverPhone: "0900000000",
-	storeId: "000000",
-	storeName: "預覽門市・長門市名稱閱讀檢查",
-	storeAddress: "臺北市中正區預覽路一段 100 號 1 樓（僅供元件預覽）",
-	isDefault: true,
-};
-
 const coupons: CartAvailableCoupon[] = [
 	{
 		id: 1,
@@ -323,59 +276,6 @@ function fixedPreviewDate() {
 	};
 }
 
-function offlinePickupBoundary() {
-	const originalFetch = window.fetch;
-	window.fetch = (input, init) => {
-		const url = new URL(
-			input instanceof Request ? input.url : String(input),
-			window.location.href,
-		);
-		if (
-			url.origin !== window.location.origin ||
-			/\/(?:app|api|auth)\//.test(url.pathname)
-		) {
-			return Promise.resolve(
-				new Response(
-					JSON.stringify({ message: "元件預覽不會連線至門市地圖。" }),
-					{
-						status: 503,
-						headers: { "Content-Type": "application/json" },
-					},
-				),
-			);
-		}
-		return originalFetch(input, init);
-	};
-	return () => {
-		window.fetch = originalFetch;
-	};
-}
-
-function PickupPreview() {
-	const [open, setOpen] = useState(false);
-	const [record, setRecord] = useState(pickup);
-	return (
-		<>
-			<Button size="lg" onClick={() => setOpen(true)}>
-				編輯預覽取貨人
-			</Button>
-			<p role="status" className="catalog-note">
-				目前取貨人：{record.receiverName}
-			</p>
-			<StorePickupPickerSheet
-				open={open}
-				pickups={[record]}
-				selectedId={record.id}
-				editTarget={record}
-				onSelect={() => {}}
-				onCreate={async (body) => setRecord({ ...body, id: record.id })}
-				onUpdate={async (id, body) => setRecord({ ...body, id })}
-				onClose={() => setOpen(false)}
-			/>
-		</>
-	);
-}
-
 function CouponPreview() {
 	const [open, setOpen] = useState(false);
 	const [selected, setSelected] = useState<CartAvailableCoupon | null>(null);
@@ -392,7 +292,6 @@ function CouponPreview() {
 				coupons={coupons}
 				selectedTemplateId={selected?.templateId ?? null}
 				orderAmount={1500}
-				shippingFee={205}
 				loading={false}
 				onSelect={(coupon) => {
 					setSelected(coupon);
@@ -465,34 +364,15 @@ function ProductRows({ items = products }: { items?: CartItem[] }) {
 	);
 }
 
-function ShippingAndAddressPreview() {
-	const [method, setMethod] = useState<string>(ShippingMethod.TAQBIN);
-	const [temperature, setTemperature] = useState<string>(
-		ShippingTemperature.CHILLED,
-	);
+function AddressPreview() {
 	const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
 	const [open, setOpen] = useState(false);
-	const [pickup, setPickup] = useState(false);
 	const address = addresses.find((value) => value.id === selectedAddress);
 	return (
 		<>
-			<ShippingMethodGroup
-				options={shippingOptions}
-				selectedMethod={method}
-				selectedDeliveryTemp={temperature}
-				onSelect={(nextMethod, nextTemperature) => {
-					setMethod(nextMethod);
-					setTemperature(nextTemperature);
-				}}
-				addressLabel={
-					address ? `${address.receiverName}・${addressText(address)}` : null
-				}
-				storePickupLabel={pickup ? "預覽門市・臺北市中正區預覽路 100 號" : null}
-				onPickAddress={() => setOpen(true)}
-				onPickStorePickup={() => setPickup(true)}
-				addressRequired
-				storePickupRequired
-			/>
+			<Button size="lg" onClick={() => setOpen(true)}>
+				{`收件地址 ${address ? `${address.receiverName}・${addressText(address)}` : "請選擇收件地址"}`}
+			</Button>
 			<AddressPickerSheet
 				open={open}
 				addresses={addresses}
@@ -762,15 +642,8 @@ async function playSellerSelection(container: HTMLElement) {
 		.toBeEnabled();
 }
 
-async function playShippingAndAddress(container: HTMLElement) {
+async function playAddress(container: HTMLElement) {
 	const canvas = within(container);
-	await userEvent.click(canvas.getByRole("radio", { name: /冷凍宅配/ }));
-	await expect
-		.element(canvas.getByRole("radio", { name: /冷凍宅配/ }))
-		.toBeChecked();
-	await expect
-		.element(canvas.getByRole("radio", { name: /冷藏宅配/ }))
-		.not.toBeChecked();
 	await userEvent.click(canvas.getByRole("button", { name: /收件地址/ }));
 	const dialog = await findDialog("選擇收件地址");
 	await expect.element(dialog).toBeVisible();
@@ -964,70 +837,33 @@ describe("Cart seller selection", () => {
 	});
 });
 
-describe("Cart shipping and address", () => {
+describe("Cart address", () => {
 	beforeEach(() => {
 		cleanups.push(fixedPreviewDate());
 	});
 
-	it("selects a shipping method and a long address", async () => {
+	it("selects a long address", async () => {
 		const { container } = renderCart(
 			<div style={{ maxWidth: 520 }}>
-				<ShippingAndAddressPreview />
+				<AddressPreview />
 			</div>,
 		);
-		await playShippingAndAddress(container);
+		await playAddress(container);
 	});
 
-	it("keeps shipping targets tall and unclipped at 320px and 1.4x text", async () => {
-		const { container } = renderCart(
-			narrow(320, <ShippingAndAddressPreview />),
-			{
-				textScale: 1.4,
-			},
-		);
-		await playShippingAndAddress(container);
-		for (const target of container.querySelectorAll<HTMLElement>(
-			".shipping-group__target-row, .shipping-group__header",
-		)) {
+	it("keeps the address target unclipped at 320px and 1.4x text", async () => {
+		const { container } = renderCart(narrow(320, <AddressPreview />), {
+			textScale: 1.4,
+		});
+		await playAddress(container);
+		for (const target of container.querySelectorAll<HTMLElement>("button")) {
 			await expectMinHeight(target, 43.99);
 			expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth + 1);
 		}
 	});
 });
 
-describe("Cart pickup and coupon sheets", () => {
-	it("edits the pickup receiver with correctly sized controls", async () => {
-		cleanups.push(offlinePickupBoundary());
-		const { container } = renderCart(<PickupPreview />);
-		const canvas = within(container);
-		await userEvent.click(
-			canvas.getByRole("button", { name: "編輯預覽取貨人" }),
-		);
-		const dialog = await findDialog("選擇取貨門市");
-		const fields = within(dialog);
-		const receiver = await fields.findByRole(
-			"textbox",
-			{ name: /取貨人姓名/ },
-			dialogOpts,
-		);
-		await expect.element(receiver).toHaveValue(pickup.receiverName);
-		await expectMinHeight(receiver, 47.99);
-		const changeStore = fields.getByRole("button", { name: "重新選擇" });
-		await expectMinHeight(changeStore, 43.99);
-		await userEvent.clear(receiver);
-		await userEvent.type(receiver, "新收件人");
-		await userEvent.click(fields.getByRole("button", { name: "更新" }));
-		await expectAbsent(() => screen.queryByRole("dialog"));
-		await expectTextContains(
-			() => canvas.getByRole("status"),
-			"目前取貨人：新收件人",
-		);
-		await userEvent.click(
-			canvas.getByRole("button", { name: "編輯預覽取貨人" }),
-		);
-		await findDialog("選擇取貨門市");
-	});
-
+describe("Cart coupon sheet", () => {
 	it("selects an eligible coupon and disables one under its threshold", async () => {
 		cleanups.push(fixedPreviewDate());
 		const { container } = renderCart(<CouponPreview />);

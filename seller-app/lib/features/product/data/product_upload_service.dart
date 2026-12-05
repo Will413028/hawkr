@@ -142,6 +142,7 @@ class SpecData {
   final double? lengthCm;
   final double? widthCm;
   final double? heightCm;
+  final List<Map<String, dynamic>> shippingMethods;
 
   SpecData({
     this.skuId,
@@ -155,7 +156,14 @@ class SpecData {
     this.lengthCm,
     this.widthCm,
     this.heightCm,
+    this.shippingMethods = const [],
   });
+
+  static Map<String, String> shippingMethodJson({
+    required String type,
+    required String feePayer,
+    required String freeThreshold,
+  }) => {'type': type, 'feePayer': feePayer, 'freeThreshold': freeThreshold};
 
   /// 轉換為後端 SKU API 格式 (camelCase)
   ///
@@ -188,6 +196,7 @@ class SpecData {
         'widthCm': widthCm!.toStringAsFixed(0),
       if (heightCm != null && heightCm! > 0)
         'heightCm': heightCm!.toStringAsFixed(0),
+      if (shippingMethods.isNotEmpty) 'shippingMethods': shippingMethods,
     };
   }
 

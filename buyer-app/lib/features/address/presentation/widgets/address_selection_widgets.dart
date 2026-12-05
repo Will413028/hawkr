@@ -6,7 +6,6 @@ import '../../../../shared/widgets/hk_icon.dart';
 import '../../../../shared/widgets/hk_button_label.dart';
 import '../../../../shared/widgets/hk_sheet_drag_handle.dart';
 import '../../data/address_model.dart';
-import '../../data/store_pickup_model.dart';
 
 /// 手機版地址設定的可收納區塊。
 ///
@@ -451,183 +450,6 @@ class AddressChoiceCard extends StatelessWidget {
   }
 }
 
-/// 與網頁版 7-11 預設門市卡片相同的資訊順序。
-class StorePickupChoiceCard extends StatelessWidget {
-  const StorePickupChoiceCard({
-    super.key,
-    required this.pickup,
-    required this.selected,
-    required this.onTap,
-    this.onEdit,
-    this.onDelete,
-    this.enabled = true,
-  });
-
-  final StorePickup pickup;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final storeName = pickup.storeName.isEmpty ? '7-11 取貨門市' : pickup.storeName;
-    final recipient = [
-      pickup.receiverName,
-      pickup.receiverPhone,
-    ].where((value) => value.isNotEmpty).join(' · ');
-    final activeSurface = Color.alphaBlend(
-      scheme.primary.withValues(alpha: 0.06),
-      scheme.surface,
-    );
-    final radius = BorderRadius.circular(16);
-
-    return Material(
-      color: selected ? activeSurface : scheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: selected,
-              enabled: enabled,
-              label:
-                  '$storeName，$recipient，7-11 店號 ${pickup.storeCode}，${pickup.storeAddress}'
-                  '${pickup.isDefault ? '，預設門市' : ''}',
-              onTap: enabled ? onTap : null,
-              child: ExcludeSemantics(
-                child: InkWell(
-                  onTap: enabled ? onTap : null,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      HkSpace.md,
-                      HkSpace.md,
-                      HkSpace.sm,
-                      HkSpace.md,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: _AddressRadio(selected: selected),
-                        ),
-                        const SizedBox(width: HkSpace.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: HkSpace.sm,
-                                runSpacing: HkSpace.xs,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    storeName,
-                                    style: AppTypography.meta.copyWith(
-                                      color: scheme.onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  if (pickup.isDefault)
-                                    _DefaultBadge(colorScheme: scheme),
-                                ],
-                              ),
-                              if (recipient.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  recipient,
-                                  style: AppTypography.caption.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 2),
-                              Text(
-                                '7-11 店號 ${pickup.storeCode.isEmpty ? '—' : pickup.storeCode}',
-                                style: AppTypography.caption.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (pickup.storeAddress.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  pickup.storeAddress,
-                                  style: AppTypography.caption.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (onEdit != null || onDelete != null)
-            Padding(
-              padding: const EdgeInsets.only(
-                top: HkSpace.xs,
-                right: HkSpace.xs,
-                bottom: HkSpace.xs,
-              ),
-              child: _AddressActions(
-                onEdit: onEdit,
-                onDelete: onDelete,
-                editLabel: '編輯門市',
-                deleteLabel: '刪除門市',
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DefaultBadge extends StatelessWidget {
-  const _DefaultBadge({required this.colorScheme});
-
-  final ColorScheme colorScheme;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.primary,
-        borderRadius: BorderRadius.circular(HkRadius.pill),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: HkSpace.sm,
-          vertical: HkSpace.xs,
-        ),
-        child: Text(
-          '預設',
-          style: AppTypography.caption.copyWith(
-            color: colorScheme.onPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AddressRadio extends StatelessWidget {
   const _AddressRadio({required this.selected});
 
@@ -663,17 +485,10 @@ class _AddressRadio extends StatelessWidget {
 }
 
 class _AddressActions extends StatelessWidget {
-  const _AddressActions({
-    this.onEdit,
-    this.onDelete,
-    this.editLabel = '編輯地址',
-    this.deleteLabel = '刪除地址',
-  });
+  const _AddressActions({this.onEdit, this.onDelete});
 
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
-  final String editLabel;
-  final String deleteLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -683,14 +498,14 @@ class _AddressActions extends StatelessWidget {
       children: [
         if (onEdit != null)
           _AddressIconAction(
-            label: editLabel,
+            label: '編輯地址',
             icon: HkIconName.edit,
             color: scheme.primary,
             onPressed: onEdit!,
           ),
         if (onDelete != null)
           _AddressIconAction(
-            label: deleteLabel,
+            label: '刪除地址',
             icon: HkIconName.delete,
             color: scheme.error,
             onPressed: onDelete!,
@@ -787,9 +602,7 @@ class AddressAddButton extends StatelessWidget {
   }
 }
 
-enum _LogisticsPickerMode { delivery, storePickup }
-
-/// 首頁物流設定 sheet，同時管理宅配地址與 7-11 取貨門市。
+/// 首頁物流設定 sheet，管理宅配地址。
 class AddressPickerPanel extends StatefulWidget {
   const AddressPickerPanel({
     super.key,
@@ -797,10 +610,6 @@ class AddressPickerPanel extends StatefulWidget {
     required this.selectedId,
     required this.onSelect,
     required this.onAdd,
-    required this.storePickups,
-    required this.selectedStorePickupId,
-    required this.onStorePickupSelect,
-    required this.onAddStorePickup,
     required this.onClose,
   });
 
@@ -808,10 +617,6 @@ class AddressPickerPanel extends StatefulWidget {
   final int? selectedId;
   final Future<bool> Function(Address address) onSelect;
   final VoidCallback onAdd;
-  final List<StorePickup> storePickups;
-  final String? selectedStorePickupId;
-  final Future<bool> Function(StorePickup pickup) onStorePickupSelect;
-  final VoidCallback onAddStorePickup;
   final VoidCallback onClose;
 
   @override
@@ -819,17 +624,13 @@ class AddressPickerPanel extends StatefulWidget {
 }
 
 class _AddressPickerPanelState extends State<AddressPickerPanel> {
-  _LogisticsPickerMode _mode = _LogisticsPickerMode.delivery;
   int? _selectedId;
-  String? _selectedStorePickupId;
   int? _selectingId;
-  String? _selectingStorePickupId;
 
   @override
   void initState() {
     super.initState();
     _selectedId = widget.selectedId;
-    _selectedStorePickupId = widget.selectedStorePickupId;
   }
 
   Future<void> _select(Address address) async {
@@ -851,33 +652,9 @@ class _AddressPickerPanelState extends State<AddressPickerPanel> {
     });
   }
 
-  Future<void> _selectStorePickup(StorePickup pickup) async {
-    if (_selectingStorePickupId != null) return;
-    final previous = _selectedStorePickupId;
-    setState(() {
-      _selectedStorePickupId = pickup.id;
-      _selectingStorePickupId = pickup.id;
-    });
-    final succeeded = await widget.onStorePickupSelect(pickup);
-    if (!mounted) return;
-    if (succeeded) {
-      widget.onClose();
-      return;
-    }
-    setState(() {
-      _selectedStorePickupId = previous;
-      _selectingStorePickupId = null;
-    });
-  }
-
   void _add(VoidCallback action) {
     widget.onClose();
     WidgetsBinding.instance.addPostFrameCallback((_) => action());
-  }
-
-  void _setMode(_LogisticsPickerMode mode) {
-    if (_mode == mode) return;
-    setState(() => _mode = mode);
   }
 
   Widget _buildDeliveryContent() {
@@ -910,37 +687,6 @@ class _AddressPickerPanelState extends State<AddressPickerPanel> {
     );
   }
 
-  Widget _buildStorePickupContent() {
-    if (widget.storePickups.isEmpty) {
-      return const SingleChildScrollView(
-        child: AddressEmptyState(
-          title: '還沒有 7-11 取貨門市',
-          description: '先設定常用門市，結帳時就能一鍵帶入。',
-          compact: true,
-          icon: HkIconName.merchantShop,
-        ),
-      );
-    }
-    return ListView.separated(
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(
-        horizontal: HkSpace.xl,
-        vertical: HkSpace.md,
-      ),
-      itemCount: widget.storePickups.length,
-      separatorBuilder: (_, __) => const SizedBox(height: HkSpace.sm),
-      itemBuilder: (context, index) {
-        final pickup = widget.storePickups[index];
-        return StorePickupChoiceCard(
-          pickup: pickup,
-          selected: pickup.id == _selectedStorePickupId,
-          enabled: _selectingStorePickupId == null,
-          onTap: () => _selectStorePickup(pickup),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -964,42 +710,9 @@ class _AddressPickerPanelState extends State<AddressPickerPanel> {
               key: ValueKey('address-picker-drag-handle'),
             ),
             const _AddressSheetHeader(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HkSpace.xl,
-                HkSpace.md,
-                HkSpace.xl,
-                HkSpace.xs,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _LogisticsModeButton(
-                      key: const ValueKey('logistics-delivery-tab'),
-                      label: '宅配地址',
-                      count: widget.addresses.length,
-                      selected: _mode == _LogisticsPickerMode.delivery,
-                      onTap: () => _setMode(_LogisticsPickerMode.delivery),
-                    ),
-                  ),
-                  const SizedBox(width: HkSpace.sm),
-                  Expanded(
-                    child: _LogisticsModeButton(
-                      key: const ValueKey('logistics-store-pickup-tab'),
-                      label: '7-11 取貨',
-                      count: widget.storePickups.length,
-                      selected: _mode == _LogisticsPickerMode.storePickup,
-                      onTap: () => _setMode(_LogisticsPickerMode.storePickup),
-                    ),
-                  ),
-                ],
-              ),
-            ),
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: bodyMaxHeight),
-              child: _mode == _LogisticsPickerMode.delivery
-                  ? _buildDeliveryContent()
-                  : _buildStorePickupContent(),
+              child: _buildDeliveryContent(),
             ),
             DecoratedBox(
               decoration: BoxDecoration(
@@ -1013,14 +726,8 @@ class _AddressPickerPanelState extends State<AddressPickerPanel> {
                   HkSpace.md,
                 ),
                 child: AddressAddButton(
-                  label: _mode == _LogisticsPickerMode.delivery
-                      ? '新增宅配地址'
-                      : '新增 7-11 取貨門市',
-                  onPressed: () => _add(
-                    _mode == _LogisticsPickerMode.delivery
-                        ? widget.onAdd
-                        : widget.onAddStorePickup,
-                  ),
+                  label: '新增宅配地址',
+                  onPressed: () => _add(widget.onAdd),
                 ),
               ),
             ),
@@ -1051,55 +758,6 @@ class _AddressSheetHeader extends StatelessWidget {
           child: Text(
             '物流設定',
             style: AppTypography.sectionTitle.copyWith(color: scheme.onSurface),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LogisticsModeButton extends StatelessWidget {
-  const _LogisticsModeButton({
-    super.key,
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label，$count 筆',
-      child: Material(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(HkRadius.pill),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: HkControl.minTap),
-            child: Center(
-              child: Text(
-                '$label  $count',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.meta.copyWith(
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
           ),
         ),
       ),

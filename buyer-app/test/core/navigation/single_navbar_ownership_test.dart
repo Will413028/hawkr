@@ -28,10 +28,7 @@ void main() {
   });
 
   test('imperative full-page routes stay confined to approved modal flows', () {
-    const approved = {
-      'lib/features/cart/presentation/store_pickup_form_screen.dart',
-      'lib/features/chat/presentation/chat_thread_screen.dart',
-    };
+    const approved = {'lib/features/chat/presentation/chat_thread_screen.dart'};
     final actual = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()

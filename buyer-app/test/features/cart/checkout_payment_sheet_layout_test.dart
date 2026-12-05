@@ -49,7 +49,6 @@ class _CheckoutPreviewAdapter implements HttpClientAdapter {
 Future<void> _pumpCheckoutSheet(
   WidgetTester tester, {
   required Dio dio,
-  String shippingMethod = '3001',
   String deliveryTemp = '3203',
 }) {
   return pumpProductionLayoutTestApp(
@@ -62,10 +61,7 @@ Future<void> _pumpCheckoutSheet(
             selectedItems: [
               CartItem(id: 1, skuId: 101, count: 1, price: 123456789),
             ],
-            shippingOption: {
-              'shippingMethod': shippingMethod,
-              'deliveryTemp': deliveryTemp,
-            },
+            deliveryTemp: deliveryTemp,
             selectedAddress: const Address(
               id: 1,
               townCode: '63000050',
@@ -73,7 +69,6 @@ Future<void> _pumpCheckoutSheet(
               receiverName: '測試收件人',
               receiverPhone: '0912345678',
             ),
-            selectedStorePickup: null,
             skuProductIds: {101: '9001'},
             deliveryNotesText: '',
             appliedCouponId: 'coupon-1',
@@ -83,7 +78,6 @@ Future<void> _pumpCheckoutSheet(
           callbacks: CheckoutCallbacks(
             onShowCouponSheet: () async => null,
             onReloadCart: () {},
-            onTriggerShippingFee: () {},
             onClearCoupons: () {},
             onNavigateToOrders: () {},
             onNavigateHome: () {},
@@ -98,27 +92,39 @@ Future<void> _pumpCheckoutSheet(
 }
 
 void main() {
-  testWidgets('preview sends the selected shipping option deliveryTemp as is', (
-    tester,
-  ) async {
-    final adapter = _CheckoutPreviewAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'https://checkout.test'))
-      ..httpClientAdapter = adapter;
-    addTearDown(dio.close);
+  testWidgets(
+    'preview sends the resolved deliveryTemp as is and no shipping selection',
+    (tester) async {
+      final adapter = _CheckoutPreviewAdapter();
+      final dio = Dio(BaseOptions(baseUrl: 'https://checkout.test'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
 
-    await _pumpCheckoutSheet(
-      tester,
-      dio: dio,
-      deliveryTemp: ShippingTemperature.frozen.value,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await _pumpCheckoutSheet(
+        tester,
+        dio: dio,
+        deliveryTemp: ShippingTemperature.frozen.value,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    expect(adapter.previewBodies, isNotEmpty);
-    expect(adapter.previewBodies.map((body) => body['deliveryTemp']).toSet(), {
-      ShippingTemperature.frozen.value,
-    });
-  });
+      expect(adapter.previewBodies, isNotEmpty);
+      expect(
+        adapter.previewBodies.map((body) => body['deliveryTemp']).toSet(),
+        {ShippingTemperature.frozen.value},
+      );
+      for (final body in adapter.previewBodies) {
+        for (final removed in const [
+          'shippingMethod',
+          'receiverZipCode',
+          'storeId',
+          'storeName',
+        ]) {
+          expect(body.containsKey(removed), isFalse, reason: removed);
+        }
+      }
+    },
+  );
 
   testWidgets('checkout amounts reflow and the payment method list is gone', (
     tester,
@@ -148,37 +154,5 @@ void main() {
     expect(find.text('ATM 虛擬轉帳'), findsNothing);
     expect(find.text('信用卡'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('unsupported 配送方式在打 preview 之前就被擋下，顯示可行動的錯誤訊息', (tester) async {
-    final dio = Dio(BaseOptions(baseUrl: 'https://checkout.test'))
-      ..httpClientAdapter = _CheckoutPreviewAdapter();
-
-    await _pumpCheckoutSheet(tester, dio: dio, shippingMethod: '3003');
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('此配送方式暫不支援'), findsWidgets);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('3005 商家自行配送同樣被擋下（不是只有 3003 被特判）', (tester) async {
-    final dio = Dio(BaseOptions(baseUrl: 'https://checkout.test'))
-      ..httpClientAdapter = _CheckoutPreviewAdapter();
-
-    await _pumpCheckoutSheet(tester, dio: dio, shippingMethod: '3005');
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('此配送方式暫不支援'), findsWidgets);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('supported 的 3001 不會誤觸這條錯誤（陰性對照）', (tester) async {
-    final dio = Dio(BaseOptions(baseUrl: 'https://checkout.test'))
-      ..httpClientAdapter = _CheckoutPreviewAdapter();
-
-    await _pumpCheckoutSheet(tester, dio: dio);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('此配送方式暫不支援'), findsNothing);
   });
 }

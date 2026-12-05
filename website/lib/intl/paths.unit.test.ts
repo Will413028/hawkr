@@ -112,7 +112,6 @@ describe("non-localized paths", () => {
 			"/adm/enter",
 			"/adm/2685914682/products",
 			"/sentinel",
-			"/store-map/return",
 			"/.well-known/apple-developer-merchantid-domain-association",
 			"/apple-icon",
 			"/opengraph-image",
@@ -129,7 +128,6 @@ describe("non-localized paths", () => {
 			"/administrator",
 			"/api-docs",
 			"/sentinels",
-			"/store-map",
 			"/apple-iconic",
 			"/opengraph-images",
 			"/sellers/1/apple-icon",
@@ -141,7 +139,6 @@ describe("non-localized paths", () => {
 	it("a single path is only itself: its subpaths are junk under [locale], not the thing that is served", () => {
 		for (const path of [
 			"/sentinel/account/orders",
-			"/store-map/return/x",
 			"/apple-icon/products/1",
 			"/opengraph-image/x",
 			"/apple-app-site-association/x",

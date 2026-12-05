@@ -1,6 +1,5 @@
 import '../cart_typography.dart';
 import 'package:hawkr_buyer/core/theme/app_colors.dart';
-import 'package:hawkr_twaddr/hawkr_twaddr.dart';
 import 'package:hawkr_buyer/core/theme/hk_tokens.dart';
 import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_buyer/shared/icons/app_icons.dart';
@@ -10,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hawkr_api/errors.dart' show errorText;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:hawkr_buyer/core/codemeta/shipping_presentation.dart';
 
 import '../../../../core/exceptions/seller_suspension_codes.dart';
 import '../../../../core/l10n/ui_locale.dart';
@@ -30,9 +28,8 @@ import '../../data/cart_model.dart';
 class CheckoutParams {
   const CheckoutParams({
     required this.selectedItems,
-    required this.shippingOption,
+    required this.deliveryTemp,
     required this.selectedAddress,
-    required this.selectedStorePickup,
     required this.skuProductIds,
     required this.deliveryNotesText,
     required this.appliedCouponId,
@@ -41,9 +38,8 @@ class CheckoutParams {
   });
 
   final List<CartItem> selectedItems;
-  final Map<String, dynamic> shippingOption;
+  final String deliveryTemp;
   final Address? selectedAddress;
-  final Map<String, dynamic>? selectedStorePickup;
   final Map<int, String> skuProductIds;
   final String deliveryNotesText;
   final String appliedCouponId;
@@ -56,7 +52,6 @@ class CheckoutCallbacks {
   const CheckoutCallbacks({
     required this.onShowCouponSheet,
     required this.onReloadCart,
-    required this.onTriggerShippingFee,
     required this.onClearCoupons,
     required this.onNavigateToOrders,
     required this.onNavigateHome,
@@ -66,7 +61,6 @@ class CheckoutCallbacks {
 
   final Future<Map<String, dynamic>?> Function() onShowCouponSheet;
   final VoidCallback onReloadCart;
-  final VoidCallback onTriggerShippingFee;
   final VoidCallback onClearCoupons;
 
   /// 導向訂單頁（傳 tab index）。
@@ -126,24 +120,6 @@ class _CheckoutPaymentSheetState extends State<CheckoutPaymentSheet> {
     _previewRequested = true;
 
     final p = widget.params;
-    final shipping = shippingPresentationOf(
-      p.shippingOption['shippingMethod']?.toString(),
-    );
-    if (shipping == ShippingPresentation.unsupported) {
-      await Future<void>.delayed(Duration.zero);
-      if (!mounted) return;
-      setState(() {
-        _previewLoading = false;
-        _previewError = '此配送方式暫不支援，請返回購物車改選其他配送方式';
-      });
-      return;
-    }
-    final addr = shipping.usesRecipientAddress ? p.selectedAddress : null;
-    final zipCode = postalCodeByTownCode(addr?.townCode ?? '');
-    final storePickup = shipping == ShippingPresentation.cvsStorePickup
-        ? p.selectedStorePickup
-        : null;
-
     try {
       final resp = await widget.dio.post<Map<String, dynamic>>(
         '/app/checkout/preview',
@@ -157,14 +133,7 @@ class _CheckoutPaymentSheetState extends State<CheckoutPaymentSheet> {
                 },
               )
               .toList(),
-          'shippingMethod': p.shippingOption['shippingMethod'] ?? '',
-          'deliveryTemp': p.shippingOption['deliveryTemp'] ?? '',
-          if (shipping.usesRecipientAddress) 'receiverZipCode': zipCode,
-          if (shipping == ShippingPresentation.cvsStorePickup &&
-              storePickup != null) ...{
-            'storeId': storePickup['storeCode']?.toString() ?? '',
-            'storeName': storePickup['storeName']?.toString() ?? '',
-          },
+          'deliveryTemp': p.deliveryTemp,
           if (_appliedCouponId.isNotEmpty) 'couponTemplateId': _appliedCouponId,
         },
       );
@@ -262,47 +231,18 @@ class _CheckoutPaymentSheetState extends State<CheckoutPaymentSheet> {
 
     final p = widget.params;
     final cb = widget.callbacks;
-    final confirmShipping = shippingPresentationOf(
-      p.shippingOption['shippingMethod']?.toString(),
-    );
-    final addr = confirmShipping.usesRecipientAddress
-        ? p.selectedAddress
-        : null;
-    final confirmStore = confirmShipping == ShippingPresentation.cvsStorePickup
-        ? p.selectedStorePickup
-        : null;
-
-    switch (confirmShipping) {
-      case ShippingPresentation.homeDelivery:
-        if (addr == null) {
-          await showCommonDialog(
-            context: context,
-            title: '提示',
-            content: '請先選擇收件地址',
-          );
-          return;
-        }
-      case ShippingPresentation.cvsStorePickup:
-        if (confirmStore == null) {
-          await showCommonDialog(
-            context: context,
-            title: '提示',
-            content: '請先選擇取貨門市',
-          );
-          return;
-        }
-      case ShippingPresentation.unsupported:
-        await showCommonDialog(
-          context: context,
-          title: '提示',
-          content: '此配送方式暫不支援，請返回購物車改選其他配送方式',
-        );
-        return;
+    final addr = p.selectedAddress;
+    if (addr == null) {
+      await showCommonDialog(
+        context: context,
+        title: '提示',
+        content: '請先選擇收件地址',
+      );
+      return;
     }
     if (!mounted) return;
 
     _isConfirming = true;
-    final zipCode = postalCodeByTownCode(addr?.townCode ?? '');
 
     TruckLoadingOverlay.show(context, message: context.l10n.paymentProcessing);
     try {
@@ -319,23 +259,12 @@ class _CheckoutPaymentSheetState extends State<CheckoutPaymentSheet> {
                 },
               )
               .toList(),
-          'shippingMethod': p.shippingOption['shippingMethod'] ?? '',
-          'deliveryTemp': p.shippingOption['deliveryTemp'] ?? '',
+          'deliveryTemp': p.deliveryTemp,
           'shippingNote': p.deliveryNotesText,
           'orderRemark': p.deliveryNotesText,
-          if (confirmShipping.usesRecipientAddress) ...{
-            'receiverZipCode': zipCode,
-            'recipientName': addr?.receiverName ?? '',
-            'recipientPhone': addr?.receiverPhone ?? '',
-            'shippingAddress': addr?.fullAddress ?? '',
-          },
-          if (confirmShipping == ShippingPresentation.cvsStorePickup &&
-              confirmStore != null) ...{
-            'storeId': confirmStore['storeCode']?.toString() ?? '',
-            'storeName': confirmStore['storeName']?.toString() ?? '',
-            'recipientName': confirmStore['receiverName']?.toString() ?? '',
-            'recipientPhone': confirmStore['receiverPhone']?.toString() ?? '',
-          },
+          'recipientName': addr.receiverName,
+          'recipientPhone': addr.receiverPhone,
+          'shippingAddress': addr.fullAddress,
           if (_appliedCouponId.isNotEmpty) 'couponTemplateId': _appliedCouponId,
         },
       );
@@ -432,7 +361,6 @@ class _CheckoutPaymentSheetState extends State<CheckoutPaymentSheet> {
       );
       cb.onClearCoupons();
       cb.onReloadCart();
-      cb.onTriggerShippingFee();
       return;
     }
 

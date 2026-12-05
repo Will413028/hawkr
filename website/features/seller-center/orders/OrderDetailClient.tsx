@@ -320,12 +320,7 @@ export default function OrderDetailClient({
 								{order.shipping?.storeName && (
 									<div>
 										<dt>取件門市</dt>
-										<dd>
-											{order.shipping.storeName}
-											{order.shipping.storeCode && (
-												<small> ({order.shipping.storeCode})</small>
-											)}
-										</dd>
+										<dd>{order.shipping.storeName}</dd>
 									</div>
 								)}
 							</dl>

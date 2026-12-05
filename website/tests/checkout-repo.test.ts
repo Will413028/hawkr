@@ -73,9 +73,7 @@ test("confirmCheckout sends OpenAPI string quantities while preserving 64-bit id
 				quantity: 9,
 			},
 		],
-		shippingMethod: "3001",
 		deliveryTemp: "3202",
-		receiverZipCode: "330",
 		shippingNote: "",
 		orderRemark: "",
 		recipientName: "Buyer",
@@ -97,6 +95,8 @@ test("confirmCheckout sends OpenAPI string quantities while preserving 64-bit id
 	]);
 	assert.equal(typeof body.items[0].quantity, "string");
 	assert.equal(typeof body.items[0].productId, "string");
+	assert.equal("shippingMethod" in body, false);
+	assert.equal("receiverZipCode" in body, false);
 	assert.equal(body.shippingNote, "");
 	assert.equal(body.orderRemark, "");
 });
@@ -113,7 +113,6 @@ test("confirmCheckout always includes OpenAPI-required recipient fields", async 
 				quantity: 9,
 			},
 		],
-		shippingMethod: "3001",
 		deliveryTemp: "3202",
 	});
 
@@ -134,9 +133,7 @@ test("previewCheckout keeps legacy string quantities for backend preview validat
 				quantity: 9,
 			},
 		],
-		shippingMethod: "3001",
 		deliveryTemp: "3202",
-		receiverZipCode: "330",
 	});
 
 	assert.equal(result.checkoutId, "preview-123");
@@ -154,9 +151,10 @@ test("previewCheckout keeps legacy string quantities for backend preview validat
 	assert.equal(typeof body.items[0].quantity, "string");
 });
 
-test("checkout requests echo the selected shipping option deliveryTemp unchanged", async () => {
-	const { calculateShippingFee, confirmCheckout, previewCheckout } =
-		await import("../lib/checkout/repo");
+test("checkout requests echo the selected deliveryTemp unchanged", async () => {
+	const { confirmCheckout, previewCheckout } = await import(
+		"../lib/checkout/repo"
+	);
 	const items = [
 		{ skuId: "101", productId: "843856384063471760", quantity: 1 },
 	];
@@ -165,24 +163,15 @@ test("checkout requests echo the selected shipping option deliveryTemp unchanged
 		calls = [];
 		await previewCheckout({
 			items,
-			shippingMethod: "3001",
 			deliveryTemp,
-			receiverZipCode: "330",
 		});
 		await confirmCheckout({
 			checkoutId: "checkout-123",
 			items,
-			shippingMethod: "3001",
 			deliveryTemp,
-		});
-		await calculateShippingFee({
-			items,
-			shippingMethod: "3001",
-			deliveryTemp,
-			receiverZipCode: "330",
 		});
 
-		assert.equal(calls.length, 3);
+		assert.equal(calls.length, 2);
 		for (const call of calls) {
 			assert.equal(
 				JSON.parse(String(call.init.body)).deliveryTemp,

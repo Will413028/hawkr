@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:hawkr_buyer/core/codemeta/code_meta.dart';
-import 'package:hawkr_twaddr/hawkr_twaddr.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/exceptions/app_exception.dart';
-import '../../address/data/address_model.dart';
 import '../../../core/networking/dio_provider.dart';
 import '../../../shared/utils/hk_log.dart';
 import 'cart_data.dart';
@@ -256,20 +254,6 @@ class CartRepository {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getStorePickups() async {
-    try {
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/app/store_pickups',
-      );
-      final body = response.data;
-      if (body == null) throw const ServerException('讀取取貨門市失敗');
-      _requireSuccess(body, '讀取取貨門市失敗');
-      return _mapList(body['data']);
-    } on DioException catch (error) {
-      throw _transportException(error);
-    }
-  }
-
   Future<CartValidation> validateCheckout({
     required List<CartItem> items,
     required Map<int, String> productIdsBySku,
@@ -301,44 +285,9 @@ class CartRepository {
       return CartValidation(
         valid: data['valid'] is bool ? data['valid'] as bool : true,
         result: data,
-        shippingOptions: _mapList(data['availableShippingOptions']),
+        deliveryTempIntersection: _stringList(data['deliveryTempIntersection']),
         errors: _mapList(data['errors']),
       );
-    } on DioException catch (error) {
-      throw _transportException(error);
-    }
-  }
-
-  Future<double> getShippingFee({
-    required List<CartItem> items,
-    required Map<int, String> productIdsBySku,
-    required Map<String, dynamic> shippingOption,
-    required Address address,
-  }) async {
-    final zipCode = postalCodeByTownCode(address.townCode);
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/app/checkout/shipping_fee',
-        data: {
-          'items': items
-              .map(
-                (item) => {
-                  'skuId': item.skuId.toString(),
-                  'quantity': item.count.toString(),
-                  'productId': productIdsBySku[item.skuId] ?? '0',
-                },
-              )
-              .toList(),
-          'shippingMethod': shippingOption['shippingMethod'] ?? '',
-          'deliveryTemp': shippingOption['deliveryTemp'] ?? '',
-          'receiverZipCode': zipCode,
-        },
-      );
-      final body = response.data;
-      if (body == null) throw const ServerException('計算運費失敗');
-      _requireSuccess(body, '計算運費失敗');
-      final data = _asStringMap(body['data']) ?? const <String, dynamic>{};
-      return double.tryParse(data['shippingFee']?.toString() ?? '') ?? 0;
     } on DioException catch (error) {
       throw _transportException(error);
     }
@@ -400,6 +349,14 @@ class CartRepository {
     return List<Map<String, dynamic>>.unmodifiable(
       value.map(_asStringMap).whereType<Map<String, dynamic>>(),
     );
+  }
+
+  static List<String> _stringList(Object? value) {
+    if (value is! List) return const [];
+    return value
+        .map((entry) => entry?.toString().trim() ?? '')
+        .where((entry) => entry.isNotEmpty)
+        .toList(growable: false);
   }
 
   static int? _asInt(Object? value) => int.tryParse(value?.toString() ?? '');

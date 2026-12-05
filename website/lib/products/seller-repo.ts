@@ -114,19 +114,9 @@ export interface SellerProductDetail extends SellerProductListItem {
 	skus?: ProductSku[];
 }
 
-/**
- * A single deliverable shipping option carried on a SKU (mirrors the seller
- * app's `shippingMethods` entry and the backend `CreateShippingMethodInput` /
- * `handler.ShippingMethodResponse`). Stored snake_case in the form draft and
- * serialised to camelCase (`{ type, temperature, feePayer, freeThreshold }`)
- * at submit. All values are CodeMeta strings — see `lib/codemeta/enums.ts`.
- */
 export interface SkuShippingMethod {
-	/** ShippingMethod value: "3001" 黑貓宅急便 / "3002" 7-11店到店 */
 	type: string;
-	/** ShippingFeePayer value: "3101" 買方 / "3102" 賣方。 */
 	fee_payer: string;
-	/** 免運門檻（新台幣元字串；僅賣家負擔時有效，"0" = 無條件免運）。 */
 	free_threshold: string;
 }
 
@@ -152,7 +142,6 @@ export interface ProductSku {
 	length_cm?: string;
 	width_cm?: string;
 	height_cm?: string;
-	/** 此 SKU 可選的配送方案（黑貓 / 711 × 溫層），含運費負擔方與免運門檻。 */
 	shipping_methods?: SkuShippingMethod[];
 }
 

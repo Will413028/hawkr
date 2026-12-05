@@ -7,9 +7,8 @@ import '../../../../core/theme/hk_tokens.dart';
 import '../../../../shared/widgets/hk_icon.dart';
 import '../../../address/data/address_model.dart';
 import '../../../address/presentation/address_controller.dart';
-import '../../../address/presentation/store_pickup_controller.dart';
 
-/// 首頁物流設定列，摘要宅配地址與 7-11 取貨門市。
+/// 首頁物流設定列，摘要宅配地址。
 class HomeAddressSection extends ConsumerStatefulWidget {
   const HomeAddressSection({super.key, required this.onTap});
 
@@ -27,21 +26,9 @@ class _HomeAddressSectionState extends ConsumerState<HomeAddressSection> {
         addresses.where((a) => a.isDefault).firstOrNull ??
         addresses.firstOrNull;
     final displayAddress = defaultAddr?.fullAddress ?? '';
-    final storePickups = ref.watch(storePickupControllerProvider).value ?? [];
-    final defaultStorePickup =
-        storePickups.where((pickup) => pickup.isDefault).firstOrNull ??
-        storePickups.firstOrNull;
-    final displayStore = defaultStorePickup == null
-        ? ''
-        : (defaultStorePickup.storeName.isNotEmpty
-              ? defaultStorePickup.storeName
-              : '店號 ${defaultStorePickup.storeCode}');
-    final logisticsSummary = switch ((displayAddress, displayStore)) {
-      ('', '') => '設定宅配地址或 7-11 取貨門市',
-      (final address, '') => '宅配：$address',
-      ('', final store) => '7-11：$store',
-      _ => '宅配與 7-11 已設定',
-    };
+    final logisticsSummary = displayAddress.isEmpty
+        ? '設定宅配地址'
+        : '宅配：$displayAddress';
 
     return LayoutBuilder(
       builder: (context, constraints) {

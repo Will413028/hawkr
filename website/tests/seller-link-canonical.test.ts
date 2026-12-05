@@ -529,12 +529,7 @@ test("every seller route derives its canonical through sellerCanonicalUrl", () =
  * it would go back to being silent.
  */
 const RETIRED_WIRE_NAMES: Record<string, Record<string, string>> = {
-	store_code: {
-		"lib/checkout/store-pickups.ts":
-			"CVS pickup-store wire (超商門市), dual-read",
-		"app/(commerce)/store-map/return/route.ts":
-			"CVS store-map callback query params — third-party shape",
-	},
+	store_code: {},
 	overall_certification_status: {},
 	staged_token: {},
 	appeal_reason: {},
@@ -606,10 +601,10 @@ function findRetiredNameReads(
 }
 
 test("no shipped source reads a wire name backend#2235 retired", () => {
-	const canary = findRetiredNameReads("store_code");
+	const canary = findRetiredNameReads("storeCode");
 	assert.ok(
 		canary.length > 0,
-		"the AST scan found no store_code anywhere — it stopped reaching source, so every empty result below is meaningless",
+		"the AST scan found no storeCode anywhere — it stopped reaching source, so every empty result below is meaningless",
 	);
 
 	for (const [name, allowed] of Object.entries(RETIRED_WIRE_NAMES)) {

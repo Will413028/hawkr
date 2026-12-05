@@ -25,7 +25,7 @@ test("order records use dedicated phone work cards", () => {
 	assert.match(afterSales, /seller-orders__mobile-view--aftersale/);
 	assert.match(afterSales, /seller-orders__mobile-card--aftersale/);
 
-	const orderMobileMarker = css.indexOf(".seller-orders__desktop-view,");
+	const orderMobileMarker = css.indexOf(".seller-orders__desktop-view {");
 	const phoneStylesStart = css.lastIndexOf(
 		"@media (max-width: 767px) {",
 		orderMobileMarker,

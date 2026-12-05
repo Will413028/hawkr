@@ -49,6 +49,7 @@ const PENDING_SHIP_STATUS_CSV = [
 const SELLER_ORDERS_PENDING_HREF = "/seller-center/orders?tab=pending";
 const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
 const SELLER_ORDERS_AFTERSALE_HREF = "/seller-center/orders?tab=aftersale";
+const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 
 export default function DashboardPage() {
 	const identity = useZoneIdentity();
@@ -392,11 +393,9 @@ function PendingOrderTable({
 									</span>
 								</td>
 								<td>
-									{r.href && r.actionLabel ? (
-										<Link href={r.href} className="seller-table__action">
-											{r.actionLabel}
-										</Link>
-									) : null}
+									<Link href={r.href} className="seller-table__action">
+										{r.actionLabel}
+									</Link>
 								</td>
 							</tr>
 						))}
@@ -445,13 +444,11 @@ function PendingOrderTable({
 								<strong>{row.delivery}</strong>
 							</div>
 						</div>
-						{row.href && row.actionLabel ? (
-							<div className="seller-mobile-disclosure__actions">
-								<Link href={row.href} className="seller-table__action">
-									{row.actionLabel}
-								</Link>
-							</div>
-						) : null}
+						<div className="seller-mobile-disclosure__actions">
+							<Link href={row.href} className="seller-table__action">
+								{row.actionLabel}
+							</Link>
+						</div>
 					</>
 				)}
 			/>
@@ -471,8 +468,8 @@ interface DisplayRow {
 	delivery: string;
 	statusLabel: string;
 	statusClass: string;
-	href?: string;
-	actionLabel?: string;
+	href: string;
+	actionLabel: string;
 }
 
 function displayRowKey(row: DisplayRow): string {
@@ -521,6 +518,8 @@ function toDisplayRow(row: ActionRow): DisplayRow {
 			: "宅配",
 		statusLabel: STATUS_LABEL[o.status] || o.status,
 		statusClass: statusClass(o.status),
+		href: `${ordersHrefForOrder(o)}&focus=${encodeURIComponent(o.orderNo)}`,
+		actionLabel: "處理出貨",
 	};
 }
 
@@ -566,6 +565,24 @@ function statusClass(status: string): string {
 			return "seller-status--cancelled";
 		default:
 			return "seller-status--pending";
+	}
+}
+
+function ordersHrefForOrder(order: Order): string {
+	switch (order.status) {
+		case "shipping":
+		case "waiting_pickup":
+		case "shipping_abnormal":
+		case "delivered":
+			return SELLER_ORDERS_IN_TRANSIT_HREF;
+		case "completed":
+		case "cancelled":
+		case "refunded":
+		case "partially_refunded":
+		case "after_sale":
+			return SELLER_ORDERS_COMPLETED_HREF;
+		default:
+			return SELLER_ORDERS_PENDING_HREF;
 	}
 }
 

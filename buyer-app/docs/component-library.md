@@ -229,7 +229,7 @@ HkSkeletonShimmer(child: _ProductCardSkeleton());
 
 ### 2026-09-12 購物車控制項與可讀性
 
-`?component=cart` 使用正式 `MerchantGroupCard`、`CartProductTile`、`ShippingSection`、`DeliveryNotesSection`、`PaymentDetailsSection` 與 `CartCheckoutAction`，固定商品與地址資料，不啟動交易。配送、付款與備註使用下方 `CartTypography` 文字角色；操作圖示維持 24 logical px、觸控高度至少 48px，保留 App 文字大小設定。地址與門市編輯改用標準次要按鈕，金額在窄版換行，備註沿用 AppTheme 的輸入欄位。`CartCheckoutAction` 以「前往結帳」按鈕開啟既有確認頁，仍支援上滑；不直接建立訂單。
+`?component=cart` 使用正式 `MerchantGroupCard`、`CartProductTile`、`ReceiverAddressSection`、`DeliveryNotesSection`、`PaymentDetailsSection` 與 `CartCheckoutAction`，固定商品與地址資料，不啟動交易。收件地址、付款與備註使用下方 `CartTypography` 文字角色；操作圖示維持 24 logical px、觸控高度至少 48px，保留 App 文字大小設定。地址編輯改用標準次要按鈕，金額在窄版換行，備註沿用 AppTheme 的輸入欄位。`CartCheckoutAction` 以「前往結帳」按鈕開啟既有確認頁，仍支援上滑；不直接建立訂單。
 
 驗證涵蓋 320／390／768px、1.0／1.4× 文字、地址／超商編輯與新增、重試、優惠券停用、備註輸入及結帳 tap／swipe；文件更新本身不等於 App 發布。
 
@@ -267,7 +267,7 @@ HkSkeletonShimmer(child: _ProductCardSkeleton());
 
 商店入口與選取控制拆成兩列，每店明示「選取本店可購買商品」與已選／可購買項目數。選另一店時顯示「改選本店可購買商品」及「切換結帳店家，原店商品保留」；原店商品不會刪除，無法購買的商品仍顯示於清單且不勾入結帳。結帳區顯示本次商店名稱與已選項目數，未選取時停用，沒有跨店結帳或全域全選入口。
 
-App 原本沒有常駐重新整理操作；錯誤重試仍保留。背景更新保留使用者取消選取的結果；只有初次載入會沿用原本預選第一店的行為，指定商品入口仍可預選該商品。切店立即清空驗證與配送快照並停用結帳，忽略舊店晚回來的驗證、運費與失敗回應；地址／門市刷新只合併最新狀態，結帳券取自本次選取商品。`CartState.checkoutPending` 統一阻擋購物車刷新、數量寫入、商品驗證及運費精算未完成時的點按／上滑結帳。
+App 原本沒有常駐重新整理操作；錯誤重試仍保留。背景更新保留使用者取消選取的結果；只有初次載入會沿用原本預選第一店的行為，指定商品入口仍可預選該商品。切店立即清空驗證快照並停用結帳，忽略舊店晚回來的驗證與失敗回應；地址刷新只合併最新狀態，結帳券取自本次選取商品。`CartState.checkoutPending` 統一阻擋購物車刷新、數量寫入、商品驗證未完成時的點按／上滑結帳。
 
 `?component=cart` 使用兩間商店、一筆不可購買商品與固定配送資料，可操作切店、取消和數量；預覽不連接真實帳戶／API。單店規則與延遲回應使用正式 `CartController` 測試，widget 測試涵蓋 320／390px 與 1.4×、勾選可購買商品、結帳商店名稱與停用時點按／上滑。溫層標籤採上述共用 Web 樣式。
 

@@ -102,13 +102,11 @@ class CartValidation {
   CartValidation({
     required this.valid,
     required Map<String, dynamic> result,
-    required List<Map<String, dynamic>> shippingOptions,
+    required List<String> deliveryTempIntersection,
     required List<Map<String, dynamic>> errors,
   }) : result = UnmodifiableMapView<String, dynamic>(Map.of(result)),
-       shippingOptions = List<Map<String, dynamic>>.unmodifiable(
-         shippingOptions.map(
-           (option) => UnmodifiableMapView<String, dynamic>(Map.of(option)),
-         ),
+       deliveryTempIntersection = List<String>.unmodifiable(
+         deliveryTempIntersection,
        ),
        errors = List<Map<String, dynamic>>.unmodifiable(
          errors.map(
@@ -118,7 +116,7 @@ class CartValidation {
 
   final bool valid;
   final Map<String, dynamic> result;
-  final List<Map<String, dynamic>> shippingOptions;
+  final List<String> deliveryTempIntersection;
   final List<Map<String, dynamic>> errors;
 
   String? get firstErrorMessage {

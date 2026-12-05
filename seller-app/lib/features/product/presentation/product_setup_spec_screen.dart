@@ -22,8 +22,9 @@ import '../data/product_repository.dart';
 import '../data/product_upload_service.dart';
 import 'product_setup_progress_bar.dart';
 import 'product_setup_top_bar.dart';
+import 'widgets/shipping_spec_card.dart';
 
-/// 商品上架第 5 步：設定規格等級、價格、庫存，完成後觸發後台上傳
+/// 商品上架第 5 步：設定規格等級、價格、庫存、配送方式，完成後觸發後台上傳
 
 class ProductSetupSpecScreen extends HookConsumerWidget {
   const ProductSetupSpecScreen({
@@ -130,6 +131,10 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
 
     final specs = useState<List<_SpecData>>([_SpecData()]);
 
+    final selectedShippingMethods = useState<Set<String>>({});
+    final specFeePayers = useState<List<Map<String, String>>>([{}]);
+    final specFreeThresholds = useState<List<Map<String, String>>>([{}]);
+
     final rebuild = useState(0);
 
     final pageController = usePageController();
@@ -168,6 +173,35 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
         }).toList();
         if (newSpecs.isEmpty) newSpecs.add(_SpecData());
         specs.value = newSpecs;
+      }
+
+      final existingShipping = p['shippingMethods'];
+      if (existingShipping is List && existingShipping.isNotEmpty) {
+        final selectedKeys = <String>{};
+        final feePayerMap = <String, String>{};
+        final thresholdMap = <String, String>{};
+        for (final sm in existingShipping) {
+          if (sm is Map) {
+            final type = (sm['type'] ?? '').toString();
+            if (type.isNotEmpty) {
+              final key = type;
+              selectedKeys.add(key);
+              feePayerMap[key] =
+                  (sm['feePayer'] ?? ShippingFeePayer.buyer.value).toString();
+              thresholdMap[key] = (sm['freeThreshold'] ?? '0').toString();
+            }
+          }
+        }
+        selectedShippingMethods.value = selectedKeys;
+        final count = specs.value.length.clamp(1, 99);
+        specFreeThresholds.value = List.generate(
+          count,
+          (_) => Map<String, String>.from(thresholdMap),
+        );
+        specFeePayers.value = List.generate(
+          count,
+          (_) => Map<String, String>.from(feePayerMap),
+        );
       }
     }
 
@@ -208,7 +242,10 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
           rawSkus.every(
             (s) => s is Map && (s['id']?.toString().trim().isNotEmpty ?? false),
           );
-      if (!hasSkus) {
+      final hasShipping =
+          (p['shippingMethods'] is List) &&
+          (p['shippingMethods'] as List).isNotEmpty;
+      if (!hasSkus || !hasShipping) {
         Future.microtask(() async {
           try {
             await reloadDetailFromServer();
@@ -224,12 +261,14 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
 
     bool isFormValid() {
       final hasValidSpec = specs.value.any((spec) => spec.isValid);
-      return hasValidSpec;
+      return hasValidSpec && selectedShippingMethods.value.isNotEmpty;
     }
 
     void addSpec() {
       final newIdx = specs.value.length;
       specs.value = [...specs.value, _SpecData()];
+      specFreeThresholds.value = [...specFreeThresholds.value, {}];
+      specFeePayers.value = [...specFeePayers.value, {}];
       WidgetsBinding.instance.addPostFrameCallback((_) {
         pageController.animateToPage(
           newIdx,
@@ -237,6 +276,216 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
           curve: Curves.easeInOut,
         );
       });
+    }
+
+    void showShippingInfoDialog() {
+      showDialog(
+        context: context,
+        builder: (context) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            width: 340.w,
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.8,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.bgCard,
+                      borderRadius: BorderRadius.circular(16.r),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16.w,
+                            vertical: 12.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.brandPrimaryStrong,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(16.r),
+                              topRight: Radius.circular(16.r),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const _CarrierMark('7-ELEVEN'),
+                              SizedBox(width: 12.w),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '7-11 店到店',
+                                    style: TextStyle(
+                                      fontSize: 16.sp,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.bgCard,
+                                    ),
+                                  ),
+                                  Text(
+                                    '便利商店取貨',
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+                          child: Column(
+                            children: [
+                              const ShippingSpecCard(
+                                title: '常溫配送',
+                                dotColor: AppColors.brandSecondary,
+                                groups: [
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.straightenOutlined,
+                                    lines: [
+                                      ShippingSpecLine('最長邊', '≤ 45 cm'),
+                                      ShippingSpecLine('長 + 寬 + 高', '≤ 105 cm'),
+                                    ],
+                                  ),
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.scaleOutlined,
+                                    lines: [ShippingSpecLine('總重量', '≤ 5 kg')],
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 12.h),
+                              const ShippingSpecCard(
+                                title: '冷凍配送',
+                                dotColor: AppColors.info,
+                                groups: [
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.straightenOutlined,
+                                    heading: '冷凍交貨便專用箱',
+                                    options: ['60 cm', '80 cm', '90 cm'],
+                                    note: '可依需求選購',
+                                  ),
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.scaleOutlined,
+                                    lines: [ShippingSpecLine('總重量', '≤ 10 kg')],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  SizedBox(height: 12.h),
+
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.bgCard,
+                      borderRadius: BorderRadius.circular(16.r),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16.w,
+                            vertical: 12.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.brandPrimaryStrong,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(16.r),
+                              topRight: Radius.circular(16.r),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const _CarrierMark('宅急便'),
+                              SizedBox(width: 12.w),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '黑貓宅急便',
+                                    style: TextStyle(
+                                      fontSize: 16.sp,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.bgCard,
+                                    ),
+                                  ),
+                                  Text(
+                                    '宅配到府',
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+                          child: Column(
+                            children: [
+                              const ShippingSpecCard(
+                                title: '常溫配送',
+                                dotColor: AppColors.brandSecondary,
+                                groups: [
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.straightenOutlined,
+                                    lines: [
+                                      ShippingSpecLine('長 + 寬 + 高', '≤ 150 cm'),
+                                    ],
+                                  ),
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.scaleOutlined,
+                                    lines: [ShippingSpecLine('總重量', '≤ 20 kg')],
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 12.h),
+                              const ShippingSpecCard(
+                                title: '冷藏/冷凍配送',
+                                dotColor: AppColors.info,
+                                groups: [
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.straightenOutlined,
+                                    lines: [
+                                      ShippingSpecLine('長 + 寬 + 高', '≤ 120 cm'),
+                                    ],
+                                  ),
+                                  ShippingSpecGroup(
+                                    icon: AppIcons.scaleOutlined,
+                                    lines: [ShippingSpecLine('總重量', '≤ 20 kg')],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
     }
 
     Future<void> onComplete() async {
@@ -295,7 +544,23 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
         existingProduct: existingProduct,
         sellerId: sellerId,
         specs: specEntries.map((entry) {
+          final idx = entry.key;
           final s = entry.value;
+          final thresholds = idx < specFreeThresholds.value.length
+              ? specFreeThresholds.value[idx]
+              : <String, String>{};
+          final feePayers = idx < specFeePayers.value.length
+              ? specFeePayers.value[idx]
+              : <String, String>{};
+          final specShippingMethods = selectedShippingMethods.value
+              .map<Map<String, String>>(
+                (key) => SpecData.shippingMethodJson(
+                  type: key,
+                  feePayer: feePayers[key] ?? ShippingFeePayer.buyer.value,
+                  freeThreshold: thresholds[key] ?? '0',
+                ),
+              )
+              .toList();
           return SpecData(
             skuId: s.skuId,
             skuVersion: s.skuVersion,
@@ -308,6 +573,7 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
             lengthCm: double.tryParse(s.lengthController.text.trim()),
             widthCm: double.tryParse(s.widthController.text.trim()),
             heightCm: double.tryParse(s.heightController.text.trim()),
+            shippingMethods: specShippingMethods,
           );
         }).toList(),
       );
@@ -405,8 +671,17 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
                       final newSpecs = [...specs.value];
                       newSpecs[index].dispose();
                       newSpecs.removeAt(index);
+                      final newThresholds = [...specFreeThresholds.value]
+                        ..removeAt(index);
+                      final newFeePayers = [...specFeePayers.value]
+                        ..removeAt(index);
                       if (newSpecs.isEmpty) {
                         newSpecs.add(_SpecData());
+                        specFreeThresholds.value = [{}];
+                        specFeePayers.value = [{}];
+                      } else {
+                        specFreeThresholds.value = newThresholds;
+                        specFeePayers.value = newFeePayers;
                       }
                       specs.value = newSpecs;
                       final targetPage = (index - 1).clamp(
@@ -687,7 +962,10 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
         children: [
           Column(
             children: [
-              ProductSetupTopBar(title: isEditMode ? '編輯商品' : '新增商品'),
+              ProductSetupTopBar(
+                title: isEditMode ? '編輯商品' : '新增商品',
+                subtitle: '規格、價格與配送',
+              ),
 
               if (!keyboardVisible)
                 const ProductSetupProgressBar(currentStep: 4),
@@ -764,6 +1042,159 @@ class ProductSetupSpecScreen extends HookConsumerWidget {
                                       height: 1,
                                       color: AppColors.gray100,
                                     ),
+                                    Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        16.w,
+                                        16.h,
+                                        16.w,
+                                        16.h,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              _buildRequiredLabel('運送方式'),
+                                              const Spacer(),
+                                              GestureDetector(
+                                                onTap: showShippingInfoDialog,
+                                                child: Icon(
+                                                  AppIcons.infoOutline,
+                                                  size: 22.sp,
+                                                  color: const Color(
+                                                    0xFFE0C44C,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: 10.h),
+                                          Builder(
+                                            builder: (_) {
+                                              final methodKeys = [
+                                                ShippingMethod.taqbin.value,
+                                                ShippingMethod
+                                                    .sevenElevenStorePickup
+                                                    .value,
+                                              ];
+                                              return Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  ...methodKeys.map((key) {
+                                                    final isSelected =
+                                                        selectedShippingMethods
+                                                            .value
+                                                            .contains(key);
+                                                    return _ShippingMethodCard(
+                                                      key: ValueKey(
+                                                        '$idx|$key',
+                                                      ),
+                                                      name: _shippingTypeName(
+                                                        key,
+                                                      ),
+                                                      isSelected: isSelected,
+                                                      onTap: () {
+                                                        if (isSelected) {
+                                                          selectedShippingMethods
+                                                              .value = {
+                                                            ...selectedShippingMethods
+                                                                .value,
+                                                          }..remove(key);
+                                                        } else {
+                                                          selectedShippingMethods
+                                                              .value = {
+                                                            ...selectedShippingMethods
+                                                                .value,
+                                                            key,
+                                                          };
+                                                        }
+                                                      },
+                                                      initialFreeThreshold:
+                                                          idx <
+                                                              specFreeThresholds
+                                                                  .value
+                                                                  .length
+                                                          ? (specFreeThresholds
+                                                                    .value[idx][key] ??
+                                                                '')
+                                                          : '',
+                                                      isSellerPaying:
+                                                          idx <
+                                                              specFeePayers
+                                                                  .value
+                                                                  .length
+                                                          ? (specFeePayers
+                                                                    .value[idx][key] ==
+                                                                ShippingFeePayer
+                                                                    .seller
+                                                                    .value)
+                                                          : false,
+                                                      onFreeThresholdChanged: (v) {
+                                                        if (idx >=
+                                                            specFreeThresholds
+                                                                .value
+                                                                .length) {
+                                                          return;
+                                                        }
+                                                        final updated =
+                                                            List<
+                                                              Map<
+                                                                String,
+                                                                String
+                                                              >
+                                                            >.from(
+                                                              specFreeThresholds
+                                                                  .value,
+                                                            );
+                                                        updated[idx] = {
+                                                          ...updated[idx],
+                                                          key: v,
+                                                        };
+                                                        specFreeThresholds
+                                                                .value =
+                                                            updated;
+                                                      },
+                                                      onFeePayerChanged: (v) {
+                                                        if (idx >=
+                                                            specFeePayers
+                                                                .value
+                                                                .length) {
+                                                          return;
+                                                        }
+                                                        final updated =
+                                                            List<
+                                                              Map<
+                                                                String,
+                                                                String
+                                                              >
+                                                            >.from(
+                                                              specFeePayers
+                                                                  .value,
+                                                            );
+                                                        updated[idx] = {
+                                                          ...updated[idx],
+                                                          key: v
+                                                              ? ShippingFeePayer
+                                                                    .seller
+                                                                    .value
+                                                              : ShippingFeePayer
+                                                                    .buyer
+                                                                    .value,
+                                                        };
+                                                        specFeePayers.value =
+                                                            updated;
+                                                      },
+                                                    );
+                                                  }),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                     Container(
                                       height: 1,
                                       color: AppColors.gray100,
@@ -839,6 +1270,10 @@ final weightUnitOptions = {
   WeightUnit.catty.value: WeightUnit.catty.label,
   WeightUnit.gram.value: WeightUnit.gram.label,
 };
+
+String _shippingTypeName(String type) {
+  return ShippingMethod.fromValue(type)?.label ?? type;
+}
 
 /// 單一規格的資料結構（包含控制器）
 class _SpecData {
@@ -1088,6 +1523,183 @@ class _UnitDropdownState extends State<_UnitDropdown> {
   }
 }
 
+class _ShippingMethodCard extends StatefulWidget {
+  const _ShippingMethodCard({
+    super.key,
+    required this.name,
+    required this.isSelected,
+    required this.onTap,
+    required this.initialFreeThreshold,
+    required this.isSellerPaying,
+    required this.onFreeThresholdChanged,
+    required this.onFeePayerChanged,
+  });
+
+  final String name;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final String initialFreeThreshold;
+  final bool isSellerPaying;
+  final ValueChanged<String> onFreeThresholdChanged;
+  final ValueChanged<bool> onFeePayerChanged;
+
+  @override
+  State<_ShippingMethodCard> createState() => _ShippingMethodCardState();
+}
+
+class _ShippingMethodCardState extends State<_ShippingMethodCard> {
+  late final TextEditingController _thresholdCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _thresholdCtrl = TextEditingController(text: widget.initialFreeThreshold);
+  }
+
+  @override
+  void dispose() {
+    _thresholdCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Container(
+        width: double.infinity,
+        margin: EdgeInsets.only(bottom: 8.h),
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: widget.isSelected ? AppColors.primarySoft : AppColors.bgCard,
+          border: Border.all(
+            color: widget.isSelected
+                ? AppColors.primarySoft
+                : AppColors.cardBorder,
+          ),
+          borderRadius: BorderRadius.circular(12.r),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 16.w,
+                  height: 16.w,
+                  decoration: BoxDecoration(
+                    color: widget.isSelected
+                        ? AppColors.brandPrimaryStrong
+                        : AppColors.bgCard,
+                    border: Border.all(
+                      color: AppColors.brandPrimaryStrong,
+                      width: 1.4,
+                    ),
+                    borderRadius: BorderRadius.circular(6.r),
+                  ),
+                  child: widget.isSelected
+                      ? Icon(
+                          AppIcons.check,
+                          size: 11.sp,
+                          color: AppIconColors.onBrand,
+                        )
+                      : null,
+                ),
+                SizedBox(width: 8.w),
+                Flexible(
+                  child: Text(
+                    widget.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 6.h),
+            Padding(
+              padding: EdgeInsets.only(left: 24.w),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '免運門檻',
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      SizedBox(width: 6.w),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 8.w,
+                          vertical: 4.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.bgCard,
+                          borderRadius: BorderRadius.circular(6.r),
+                        ),
+                        child: SizedBox(
+                          width: 58.w,
+                          height: 20.h,
+                          child: TextField(
+                            controller: _thresholdCtrl,
+                            keyboardType: TextInputType.number,
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              prefixText: 'NT\$',
+                              prefixStyle: TextStyle(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                              isDense: true,
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                            onChanged: widget.onFreeThresholdChanged,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 6.h),
+                  Row(
+                    children: [
+                      Text(
+                        '我會負擔運費',
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const Spacer(),
+                      AppToggleSwitch(
+                        value: widget.isSellerPaying,
+                        onChanged: widget.onFeePayerChanged,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SalePriceSection extends StatefulWidget {
   const _SalePriceSection({required this.spec, required this.onChanged});
 
@@ -1291,6 +1903,34 @@ class _SalePriceSectionState extends State<_SalePriceSection> {
               ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _CarrierMark extends StatelessWidget {
+  const _CarrierMark(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(minWidth: 45.w, minHeight: 45.w),
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: Text(
+        name,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 12.sp,
+          fontWeight: FontWeight.w700,
+          color: AppColors.brandPrimaryStrong,
+        ),
       ),
     );
   }

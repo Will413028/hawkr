@@ -16,9 +16,7 @@ import '../../../shared/widgets/top_bar_provider.dart';
 import '../../../shared/widgets/truck_loading_overlay.dart';
 import '../../address/presentation/address_controller.dart';
 import '../../address/presentation/address_management_screen.dart';
-import '../../address/presentation/store_pickup_controller.dart';
 import '../../address/presentation/widgets/address_selection_widgets.dart';
-import '../../cart/presentation/store_pickup_form_screen.dart';
 import '../../member_card/presentation/member_card_controller.dart';
 import '../data/banner_repository.dart';
 import 'home_product_controller.dart';
@@ -122,10 +120,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TopBarProvider {
   Future<void> _showAddressBottomSheet() async {
     final addresses = ref.read(addressControllerProvider).value ?? [];
     final defaultAddress = addresses.where((a) => a.isDefault).firstOrNull;
-    final storePickups = ref.read(storePickupControllerProvider).value ?? [];
-    final defaultStorePickup = storePickups
-        .where((pickup) => pickup.isDefault)
-        .firstOrNull;
 
     if (!mounted) return;
     final scheme = Theme.of(context).colorScheme;
@@ -142,9 +136,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TopBarProvider {
         selectedId: defaultAddress?.id,
         onClose: () => Navigator.of(ctx).pop(),
         onAdd: _showAddAddressBottomSheet,
-        storePickups: storePickups,
-        selectedStorePickupId: defaultStorePickup?.id,
-        onAddStorePickup: _showAddStorePickup,
         onSelect: (address) async {
           try {
             await ref
@@ -159,26 +150,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TopBarProvider {
             return false;
           }
         },
-        onStorePickupSelect: (pickup) async {
-          try {
-            await ref
-                .read(storePickupControllerProvider.notifier)
-                .setDefault(pickup);
-            return true;
-          } catch (e) {
-            HKLog.logD('[HomeScreen] setDefaultStorePickup error: $e');
-            if (ctx.mounted) {
-              showFloatingToast(ctx, '設定預設門市失敗：$e', isSuccess: false);
-            }
-            return false;
-          }
-        },
       ),
     );
-  }
-
-  Future<void> _showAddStorePickup() async {
-    await showStorePickupFormSheet(context);
   }
 
   Future<void> _showAddAddressBottomSheet() async {

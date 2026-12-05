@@ -19,7 +19,7 @@ import '../features/cart/presentation/widgets/merchant_group.dart';
 import '../features/cart/presentation/widgets/merchant_group_card.dart';
 import '../features/cart/presentation/widgets/cart_checkout_action.dart';
 import '../features/cart/presentation/widgets/cart_top_bar.dart';
-import '../features/cart/presentation/widgets/shipping_section.dart';
+import '../features/cart/presentation/widgets/receiver_address_section.dart';
 import '../features/cart/presentation/widgets/payment_details_section.dart';
 import '../features/cart/presentation/widgets/delivery_notes_section.dart';
 import '../features/cart/presentation/widgets/address_picker_sheet.dart';
@@ -63,7 +63,7 @@ const _searchTerms = <String, String>{
       'HkBrandLoader HkSkeletonShimmer HkEmptyState AccountRestrictedBanner LinearProgressIndicator 載入 骨架屏 空狀態 停權 橫幅 錯誤',
   'commerce': 'ProductCard QuantityStepper NotificationCountBadge 商品 數量 缺貨 徽章',
   'cart':
-      'MerchantGroupCard CartProductTile ShippingSection PaymentDetailsSection DeliveryNotesSection CartCheckoutAction 購物車 地址 配送 結帳',
+      'MerchantGroupCard CartProductTile ReceiverAddressSection PaymentDetailsSection DeliveryNotesSection CartCheckoutAction 購物車 地址 結帳',
 };
 
 class BuyerComponentCatalogApp extends StatefulWidget {
@@ -280,7 +280,6 @@ class _CatalogExamplesState extends State<_CatalogExamples> {
   final _cartNotes = TextEditingController();
   Set<int> _cartSelectedSkuIds = {101};
   int _secondCartCount = 1;
-  int _shippingIndex = 0;
   int _count = 1;
   int _taps = 0;
   int _tab = 0;
@@ -853,9 +852,6 @@ class _CatalogExamplesState extends State<_CatalogExamples> {
               item.purchasable && _cartSelectedSkuIds.contains(item.skuId),
         )
         .fold<double>(0, (total, item) => total + item.price * item.count);
-    final shippingTotal = selectedGroup == null
-        ? 0.0
-        : (_shippingIndex == 0 ? 120.0 : 80.0);
     void recordAction() => setState(() => _taps++);
     void selectGroup(MerchantGroup group, bool selected) => setState(() {
       _cartSelectedSkuIds = selected
@@ -922,58 +918,22 @@ class _CatalogExamplesState extends State<_CatalogExamples> {
           sellerAvatarUrl: (_, {groupLogoUrl}) => null,
           onMerchantTap: recordAction,
         ),
-      ShippingSection(
-        shippingOptions: const [
-          {
-            'shippingMethod': '3001',
-            'label': '黑貓宅急便（常溫）',
-            'deliveryTemp': '3201',
-            'fee': '120',
-            'estimatedDelivery': '依訂單確認',
-          },
-          {
-            'shippingMethod': '3002',
-            'label': '7-11 超商取貨（常溫）',
-            'deliveryTemp': '3201',
-            'fee': '80',
-            'estimatedDelivery': '依訂單確認',
-          },
-        ],
-        selectedShippingIdx: _shippingIndex,
-        validateResult: const {'valid': true, 'errors': []},
-        validateLoading: false,
+      ReceiverAddressSection(
         selectedAddress: address,
         userAddresses: const [address],
-        storePickups: const [
-          {
-            'id': 'demo-store',
-            'storeName': '範例門市',
-            'storeAddress': '台北市中正區範例路 1 號',
-            'receiverName': '範例收件人',
-            'receiverPhone': '0912345678',
-          },
-        ],
-        selectedStorePickupId: 'demo-store',
-        checkedSkuIds: _cartSelectedSkuIds,
-        onShippingIdxChanged: (value) => setState(() => _shippingIndex = value),
-        onStorePickupSelected: (_) => recordAction(),
-        onExpandedGroupsChanged: (_) {},
         onShowAddressPicker: () => showAddressPickerSheet(
           context: context,
           userAddresses: const [address],
           selectedAddressId: 1,
           onAddAddress: recordAction,
         ),
-        onOpenStorePickupForm: (_) => recordAction(),
         onAddAddress: recordAction,
-        onRetryValidate: recordAction,
       ),
       DeliveryNotesSection(controller: _cartNotes),
       PaymentDetailsSection(
         productTotal: productTotal,
-        shippingTotal: shippingTotal,
         couponDiscount: 0,
-        grandTotal: productTotal + shippingTotal,
+        grandTotal: productTotal,
         canSelectCoupon: selectedGroup != null,
         onSelectCoupon: recordAction,
       ),

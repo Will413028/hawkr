@@ -6,7 +6,7 @@ import 'package:hawkr_buyer/core/theme/hk_tokens.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/cart_checkout_action.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/delivery_notes_section.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/payment_details_section.dart';
-import 'package:hawkr_buyer/features/cart/presentation/widgets/shipping_section.dart';
+import 'package:hawkr_buyer/features/cart/presentation/widgets/receiver_address_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hawkr_buyer/features/address/data/address_model.dart';
@@ -39,9 +39,8 @@ void main() {
                   DeliveryNotesSection(controller: notes),
                   PaymentDetailsSection(
                     productTotal: 1360,
-                    shippingTotal: 120,
-                    couponDiscount: 0,
-                    grandTotal: 1480,
+                    couponDiscount: 60,
+                    grandTotal: 1300,
                     canSelectCoupon: true,
                     onSelectCoupon: () => coupons++,
                   ),
@@ -55,12 +54,6 @@ void main() {
             expect(
               tester.getTopLeft(find.text('NT\$ 1360')).dy,
               greaterThanOrEqualTo(tester.getBottomLeft(find.text('商品總金額')).dy),
-            );
-            expect(
-              tester.getTopLeft(find.text('NT\$ 120').first).dy,
-              greaterThanOrEqualTo(
-                tester.getBottomLeft(find.text('黑貓宅急便').last).dy,
-              ),
             );
           }
           for (final label in ['編輯地址', '新增住址', '選擇優惠券', '前往結帳']) {
@@ -112,74 +105,22 @@ void main() {
     }
   }
 
-  testWidgets('store editing does not toggle the selected pickup', (
-    tester,
-  ) async {
-    var selected = 0;
-    Map<String, dynamic>? edited;
-    var additions = 0;
-    final semantics = tester.ensureSemantics();
+  testWidgets('disabled coupon stays inert', (tester) async {
+    var coupons = 0;
     await _pump(
       tester,
-      width: 320,
-      scale: 1.4,
-      child: _shipping(
-        method: '3002',
-        onStoreSelected: (_) => selected++,
-        onStoreEdit: (store) {
-          if (store == null) {
-            additions++;
-          } else {
-            edited = store;
-          }
-        },
+      child: PaymentDetailsSection(
+        productTotal: 0,
+        couponDiscount: 0,
+        grandTotal: 0,
+        canSelectCoupon: false,
+        onSelectCoupon: () => coupons++,
       ),
     );
-    final edit = find.byKey(const ValueKey('cart-edit-store-demo'));
-    expect(tester.getSize(edit).height, greaterThanOrEqualTo(48));
-    await tester.tap(edit);
+    await tester.tap(find.text('選擇優惠券'));
     await tester.pump();
-    expect(edited?['id'], 'demo');
-    expect(selected, 0);
-    await tester.tap(find.text('新增 7-11 門市'));
-    await tester.pump();
-    expect(additions, 1);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    semantics.dispose();
-    expect(tester.takeException(), isNull);
+    expect(coupons, 0);
   });
-
-  testWidgets(
-    'retry has a usable touch target and disabled coupon stays inert',
-    (tester) async {
-      var retries = 0;
-      var coupons = 0;
-      await _pump(
-        tester,
-        child: Column(
-          children: [
-            _shipping(empty: true, onRetry: () => retries++),
-            PaymentDetailsSection(
-              productTotal: 0,
-              shippingTotal: 0,
-              couponDiscount: 0,
-              grandTotal: 0,
-              canSelectCoupon: false,
-              onSelectCoupon: () => coupons++,
-            ),
-          ],
-        ),
-      );
-      final retry = find.widgetWithText(TextButton, '重試');
-      expect(tester.getSize(retry).height, greaterThanOrEqualTo(48));
-      await tester.tap(retry);
-      await tester.tap(find.text('選擇優惠券'));
-      await tester.pump();
-      expect(retries, 1);
-      expect(coupons, 0);
-    },
-  );
 
   for (final isValidating in [false, true]) {
     testWidgets(
@@ -246,61 +187,24 @@ Future<void> _pump(
   ),
 );
 
-Widget _shipping({
-  String method = '3001',
-  bool empty = false,
-  VoidCallback? onEdit,
-  VoidCallback? onAdd,
-  VoidCallback? onRetry,
-  ValueChanged<String>? onStoreSelected,
-  void Function(Map<String, dynamic>?)? onStoreEdit,
-}) => ShippingSection(
-  shippingOptions: empty
-      ? const []
-      : [
-          {
-            'shippingMethod': method,
-            'label': method == '3001' ? '黑貓宅急便（常溫）' : '7-11 超商取貨（常溫）',
-            'deliveryTemp': '3201',
-            'fee': '120',
-            'estimatedDelivery': '依訂單確認',
-          },
-        ],
-  selectedShippingIdx: 0,
-  validateResult: const {'valid': true, 'errors': []},
-  validateLoading: false,
-  selectedAddress: const Address(
-    etag: 'v1',
-    id: 1,
-    townCode: '63000050',
-    addressDetail: '範例路一段 123 號 8 樓',
-    receiverName: '範例收件人',
-    receiverPhone: '0912345678',
-  ),
-  userAddresses: const [
-    Address(
-      id: 1,
-      etag: 'v1',
-      receiverName: '測試收件人',
-      receiverPhone: '0912345678',
-    ),
-  ],
-  storePickups: const [
-    {
-      'id': 'demo',
-      'storeName': '範例門市',
-      'storeAddress': '台北市中正區範例路 123 號',
-      'receiverName': '範例收件人',
-      'receiverPhone': '0912345678',
-    },
-  ],
-  selectedStorePickupId: 'demo',
-  checkedSkuIds: const {101},
-  onShippingIdxChanged: (_) {},
-  onStorePickupSelected: onStoreSelected ?? (_) {},
-  onExpandedGroupsChanged: (_) {},
-  onShowAddressPicker: onEdit ?? () {},
-  onOpenStorePickupForm: onStoreEdit ?? (_) {},
-  onAddAddress: onAdd ?? () {},
-  onRetryValidate: onRetry ?? () {},
-);
+Widget _shipping({VoidCallback? onEdit, VoidCallback? onAdd}) =>
+    ReceiverAddressSection(
+      selectedAddress: const Address(
+        etag: 'v1',
+        id: 1,
+        townCode: '63000050',
+        addressDetail: '範例路一段 123 號 8 樓',
+        receiverName: '範例收件人',
+        receiverPhone: '0912345678',
+      ),
+      userAddresses: const [
+        Address(
+          id: 1,
+          etag: 'v1',
+          receiverName: '測試收件人',
+          receiverPhone: '0912345678',
+        ),
+      ],
+      onShowAddressPicker: onEdit ?? () {},
+      onAddAddress: onAdd ?? () {},
+    );

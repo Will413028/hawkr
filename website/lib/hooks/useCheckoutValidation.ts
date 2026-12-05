@@ -4,7 +4,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { ApiClientError } from "@/lib/api/client";
 import {
-	type AvailableShippingOption,
 	type CheckoutItemInput,
 	type CheckoutValidationError,
 	validateCheckoutItems,
@@ -12,8 +11,8 @@ import {
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-interface ShippingOptionsState {
-	options: AvailableShippingOption[] | null;
+interface CheckoutValidationState {
+	deliveryTempIntersection: string[] | null;
 	loading: boolean;
 	error: string | null;
 	/** Thrown ApiClientError's envelope `code`（例：46 §7.2 的 9241 賣家停權）。
@@ -22,8 +21,8 @@ interface ShippingOptionsState {
 	validationErrors: CheckoutValidationError[];
 }
 
-const EMPTY_STATE: ShippingOptionsState = {
-	options: null,
+const EMPTY_STATE: CheckoutValidationState = {
+	deliveryTempIntersection: null,
 	loading: false,
 	error: null,
 	errorCode: undefined,
@@ -49,15 +48,15 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Debounced wrapper over `/app/checkout/validate`. Returns null `options`
- * when disabled (guest / empty selection / items missing productId) so the
- * caller can fall back to a static method list.
+ * Debounced wrapper over `/app/checkout/validate`. Returns a null
+ * `deliveryTempIntersection` when disabled (guest / empty selection / items
+ * missing productId).
  */
-export function useShippingOptions(
+export function useCheckoutValidation(
 	items: CheckoutItemInput[],
 	enabled: boolean,
 	refreshKey = 0,
-): ShippingOptionsState {
+): CheckoutValidationState {
 	const identity = useQueryIdentity();
 	const ready =
 		enabled &&
@@ -76,16 +75,16 @@ export function useShippingOptions(
 		[items, ready],
 	);
 
-	const query = useQuery<ShippingOptionsState>({
-		queryKey: queryKeys.checkout.shippingOptions(identity, {
+	const query = useQuery<CheckoutValidationState>({
+		queryKey: queryKeys.checkout.validation(identity, {
 			itemSignature,
 			refreshKey,
 		}),
-		queryFn: async ({ signal }): Promise<ShippingOptionsState> => {
+		queryFn: async ({ signal }): Promise<CheckoutValidationState> => {
 			await delay(400, signal);
 			const result = await validateCheckoutItems(items);
 			return {
-				options: result.availableShippingOptions,
+				deliveryTempIntersection: result.deliveryTempIntersection,
 				loading: false,
 				error: null,
 				validationErrors: result.errors,

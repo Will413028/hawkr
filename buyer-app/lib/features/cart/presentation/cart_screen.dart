@@ -8,13 +8,11 @@ import 'package:hawkr_buyer/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'package:hawkr_buyer/core/codemeta/shipping_presentation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'cart_controller.dart';
 import 'cart_state.dart';
-import 'store_pickup_form_screen.dart';
 import '../../address/data/address_model.dart';
 import '../../cart/data/cart_model.dart';
 
@@ -40,7 +38,7 @@ import 'widgets/delivery_notes_section.dart';
 import 'widgets/payment_details_section.dart';
 import '../../seller/data/store_card_display.dart';
 import '../../seller/data/store_card_provider.dart';
-import 'widgets/shipping_section.dart';
+import 'widgets/receiver_address_section.dart';
 import 'widgets/checkout_payment_sheet.dart';
 import 'widgets/address_picker_sheet.dart';
 import '../../../shared/widgets/truck_loading_overlay.dart';
@@ -93,16 +91,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       _cartState.data?.stockBySku ?? const <int, int>{};
   List<Address> get _userAddresses => _cartState.userAddresses;
   int? get _selectedAddressId => _cartState.selectedAddressId;
-  List<Map<String, dynamic>> get _storePickups => _cartState.storePickups;
-  String? get _selectedStorePickupId => _cartState.selectedStorePickupId;
-  Map<String, dynamic>? get _validateResult => _cartState.validateResult;
-  List<Map<String, dynamic>> get _shippingOptions => _cartState.shippingOptions;
-  int get _selectedShippingIdx => _cartState.selectedShippingIndex;
-  bool get _validateLoading => _cartState.validateLoading;
-
-  /// 「現在選了哪一種配送」—— 一律問 state，不在本檔重新推導一次。
-  CartShippingSelection get _shippingSelection => _cartState.shippingSelection;
-  double? get _preciseShippingFee => _cartState.preciseShippingFee;
+  String? get _deliveryTemp => _cartState.deliveryTemp;
   DateTime? get _lastValidateTime => _cartState.lastValidatedAt;
   Map<int, String> get _skuProductIds =>
       _cartState.data?.productIdsBySku ?? const <int, String>{};
@@ -126,12 +115,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   Future<void> _loadUserAddresses() =>
       ref.read(cartControllerProvider.notifier).refreshAddresses();
-
-  Future<void> _loadStorePickups() =>
-      ref.read(cartControllerProvider.notifier).refreshStorePickups();
-
-  Map<String, dynamic>? get _selectedStorePickup =>
-      _cartState.selectedStorePickup;
 
   Address? get _selectedAddress => _cartState.selectedAddress;
 
@@ -179,35 +162,22 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         .fold(0.0, (sum, i) => sum + (i.price * i.count).toDouble());
   }
 
-  double get _shippingTotal {
-    return switch (_shippingSelection) {
-      ShippingUnselected() => 0.0,
-      TieredShippingSelected(:final option) => () {
-        if (_preciseShippingFee != null) return _preciseShippingFee!;
-        if (option['freeShippingEligible'] == true) return 0.0;
-        return double.tryParse(option['fee']?.toString() ?? '0') ?? 0.0;
-      }(),
-    };
-  }
-
   double get _couponDiscount {
     return _cartItems
         .where((i) => _checkedSkuIds.contains(i.skuId))
         .fold(0.0, (sum, i) => sum + _couponDeductionForItem(i));
   }
 
-  double get _grandTotal =>
-      math.max(0, _productTotal + _shippingTotal - _couponDiscount);
+  double get _grandTotal => math.max(0, _productTotal - _couponDiscount);
 
-  /// Coupon button is enabled only when exactly one seller is checked and shipping is available.
+  /// Coupon button is enabled only when exactly one seller is checked and a delivery temperature is resolved.
   bool get _canSelectCoupon {
     final checkedSellerIds = _groups
         .where((g) => g.items.any((i) => _checkedSkuIds.contains(i.skuId)))
         .map((g) => g.storeId)
         .toSet();
     if (checkedSellerIds.length != 1) return false;
-    if (_shippingOptions.isEmpty) return false;
-    return true;
+    return _deliveryTemp != null;
   }
 
   /// Returns the storeId of the single checked seller, or null.
@@ -232,10 +202,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   void _triggerValidate() {
     ref.read(cartControllerProvider.notifier).scheduleValidation();
-  }
-
-  void _triggerShippingFee() {
-    unawaited(ref.read(cartControllerProvider.notifier).calculateShippingFee());
   }
 
   void _updateCartItemQuantity(CartItem item, int quantity) {
@@ -330,31 +296,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       showCommonSnackBar(context, '請先勾選要結帳的商品');
       return;
     }
-    final selection = _shippingSelection;
-    final ShippingPresentation shipping;
-    final Map<String, dynamic> shippingOption;
-    switch (selection) {
-      case ShippingUnselected():
-        showCommonSnackBar(context, '請等待配送選項載入');
-        return;
-      case TieredShippingSelected(:final option):
-        shippingOption = option;
-        shipping = shippingPresentationOf(option['shippingMethod']?.toString());
-        switch (shipping) {
-          case ShippingPresentation.cvsStorePickup:
-            if (_selectedStorePickupId == null) {
-              showCommonSnackBar(context, '請先選擇取貨門市');
-              return;
-            }
-          case ShippingPresentation.homeDelivery:
-            if (_selectedAddressId == null) {
-              showCommonSnackBar(context, '請先選擇收件地址');
-              return;
-            }
-          case ShippingPresentation.unsupported:
-            showCommonSnackBar(context, '此配送方式暫不支援，請改選其他配送方式');
-            return;
-        }
+    final deliveryTemp = _deliveryTemp;
+    if (deliveryTemp == null) {
+      showCommonSnackBar(context, '請等待配送選項載入');
+      return;
+    }
+    if (_selectedAddressId == null) {
+      showCommonSnackBar(context, '請先選擇收件地址');
+      return;
     }
     final stale =
         _lastValidateTime == null ||
@@ -384,13 +333,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       context: context,
       params: CheckoutParams(
         selectedItems: selectedItems,
-        shippingOption: shippingOption,
-        selectedAddress: shipping.usesRecipientAddress
-            ? _selectedAddress
-            : null,
-        selectedStorePickup: shipping == ShippingPresentation.cvsStorePickup
-            ? _selectedStorePickup
-            : null,
+        deliveryTemp: deliveryTemp,
+        selectedAddress: _selectedAddress,
         skuProductIds: _skuProductIds,
         deliveryNotesText: _deliveryNotesController.text,
         appliedCouponId: appliedCouponId,
@@ -400,7 +344,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       callbacks: CheckoutCallbacks(
         onShowCouponSheet: _showCouponSheet,
         onReloadCart: _loadCartItems,
-        onTriggerShippingFee: _triggerShippingFee,
         onClearCoupons: () => setState(() => _appliedCoupons.clear()),
         onNavigateToOrders: () {
           if (mounted) context.go('/?tab=3');
@@ -649,61 +592,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                       sellerAvatarUrl: _sellerAvatarUrl,
                                     );
                                   }),
-                                  ShippingSection(
-                                    shippingOptions: _shippingOptions,
-                                    selectedShippingIdx: _selectedShippingIdx,
-                                    validateResult: _validateResult,
-                                    validateLoading: _validateLoading,
+                                  ReceiverAddressSection(
                                     selectedAddress: _selectedAddress,
                                     userAddresses: _userAddresses,
-                                    storePickups: _storePickups,
-                                    selectedStorePickupId:
-                                        _selectedStorePickupId,
-                                    checkedSkuIds: _checkedSkuIds,
-                                    onShippingIdxChanged: (idx) {
-                                      ref
-                                          .read(cartControllerProvider.notifier)
-                                          .selectShippingOption(idx);
-                                      if (idx < _shippingOptions.length) {
-                                        final checkedItems = _cartItems
-                                            .where(
-                                              (i) => _checkedSkuIds.contains(
-                                                i.skuId,
-                                              ),
-                                            )
-                                            .toList();
-                                        final shippingTier =
-                                            _shippingOptions[idx]['shippingMethod']
-                                                ?.toString() ??
-                                            '';
-                                        ref
-                                            .read(analyticsEventsProvider)
-                                            .trackAddShippingInfo(
-                                              checkedItems
-                                                  .map(cartItemToGA4Item)
-                                                  .toList(),
-                                              shippingTier: shippingTier,
-                                            );
-                                      }
-                                    },
-                                    onStorePickupSelected: (id) => ref
-                                        .read(cartControllerProvider.notifier)
-                                        .selectStorePickup(id),
-                                    onExpandedGroupsChanged: (groups) {},
                                     onShowAddressPicker: _showAddressPicker,
-                                    onOpenStorePickupForm: _openStorePickupForm,
                                     onAddAddress: () async {
                                       await context.push('/settings/address');
                                       _loadUserAddresses();
                                     },
-                                    onRetryValidate: _triggerValidate,
                                   ),
                                   DeliveryNotesSection(
                                     controller: _deliveryNotesController,
                                   ),
                                   PaymentDetailsSection(
                                     productTotal: _productTotal,
-                                    shippingTotal: _shippingTotal,
                                     couponDiscount: _couponDiscount,
                                     grandTotal: _grandTotal,
                                     canSelectCoupon: _canSelectCoupon,
@@ -713,7 +615,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     onPressed:
                                         _checkedStoreId == null ||
                                             _cartState.checkoutPending ||
-                                            _shippingOptions.isEmpty
+                                            _deliveryTemp == null
                                         ? null
                                         : _openPaymentSheet,
                                     storeName: _groups
@@ -745,17 +647,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           ),
       ],
     );
-  }
-
-  /// 打開超商取貨表單（新增或編輯）。
-  Future<void> _openStorePickupForm(Map<String, dynamic>? existingStore) async {
-    final changed = await showStorePickupFormSheet(
-      context,
-      existingStore: existingStore,
-    );
-    if (changed == true && mounted) {
-      _loadStorePickups();
-    }
   }
 
   Future<void> _showAddressPicker() async {

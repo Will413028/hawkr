@@ -3,7 +3,7 @@ import 'package:hawkr_buyer/features/cart/presentation/widgets/cart_product_tile
 import 'package:hawkr_buyer/features/cart/presentation/widgets/merchant_group.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/merchant_group_card.dart';
 import 'package:hawkr_buyer/features/cart/presentation/widgets/payment_details_section.dart';
-import 'package:hawkr_buyer/features/cart/presentation/widgets/shipping_section.dart';
+import 'package:hawkr_buyer/features/cart/presentation/widgets/receiver_address_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hawkr_buyer/core/theme/app_theme.dart';
@@ -271,37 +271,17 @@ void main() {
         await _pumpSurface(
           tester,
           width: 390,
-          child: ShippingSection(
-            shippingOptions: const [],
-            selectedShippingIdx: 0,
-            validateResult: const {
-              'valid': false,
-              'errors': [
-                {'errorCode': 'ADDRESS_REQUIRED'},
-              ],
-            },
-            validateLoading: false,
+          child: ReceiverAddressSection(
             selectedAddress: null,
             userAddresses: const [],
-            storePickups: const [],
-            selectedStorePickupId: null,
-            checkedSkuIds: const {101},
-            onShippingIdxChanged: (_) {},
-            onStorePickupSelected: (_) {},
-            onExpandedGroupsChanged: (_) {},
             onShowAddressPicker: () {},
-            onOpenStorePickupForm: (_) {},
             onAddAddress: () => addAddressTapped = true,
-            onRetryValidate: () {},
           ),
         );
 
         expect(find.text('新增收貨地址'), findsOneWidget);
         expect(find.textContaining('請先設定收貨地址'), findsNothing);
-        expect(
-          find.byKey(const ValueKey('shipping-address-required')),
-          findsOne,
-        );
+        expect(find.byKey(const ValueKey('cart-address-required')), findsOne);
         final action = find.bySemanticsLabel('新增收貨地址');
         expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
 
@@ -315,25 +295,11 @@ void main() {
     },
   );
 
-  testWidgets('long shipping option wraps safely on a compact screen', (
-    tester,
-  ) async {
+  testWidgets('long address wraps safely on a compact screen', (tester) async {
     await _pumpSurface(
       tester,
       width: 320,
-      child: ShippingSection(
-        shippingOptions: const [
-          {
-            'shippingMethod': '3001',
-            'label': '產地低溫專車配送（冷凍）',
-            'deliveryTemp': '3203',
-            'fee': '12345',
-            'freeShippingEligible': false,
-          },
-        ],
-        selectedShippingIdx: 0,
-        validateResult: const {'valid': true, 'errors': []},
-        validateLoading: false,
+      child: ReceiverAddressSection(
         selectedAddress: const Address(
           etag: 'v1',
           id: 1,
@@ -350,22 +316,12 @@ void main() {
             receiverPhone: '0912345678',
           ),
         ],
-        storePickups: const [],
-        selectedStorePickupId: null,
-        checkedSkuIds: const {101},
-        onShippingIdxChanged: (_) {},
-        onStorePickupSelected: (_) {},
-        onExpandedGroupsChanged: (_) {},
         onShowAddressPicker: () {},
-        onOpenStorePickupForm: (_) {},
         onAddAddress: () {},
-        onRetryValidate: () {},
       ),
     );
 
-    expect(find.text('產地低溫專車配送'), findsWidgets);
-    expect(find.text('冷凍'), findsNothing);
-    expect(find.text('NT\$ 12345'), findsOneWidget);
+    expect(find.textContaining('忠孝西路一段超長地址測試'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -377,7 +333,6 @@ void main() {
         width: 320,
         child: PaymentDetailsSection(
           productTotal: 123456789,
-          shippingTotal: 12345,
           couponDiscount: 12345678,
           grandTotal: 111123456,
           canSelectCoupon: true,
