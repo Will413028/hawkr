@@ -314,7 +314,7 @@ class Campaign extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearTargetType() => $_clearField(6);
 
-  /// 適用的店家；不設是全平台。這家店不顯示（沒公開過）時也不設，client 不區分兩者，以 store_id 判斷適用範圍。
+  /// 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
   @$pb.TagNumber(7)
   $0.StoreCard get store => $_getN(6);
   @$pb.TagNumber(7)
@@ -326,7 +326,7 @@ class Campaign extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   $0.StoreCard ensureStore() => $_ensure(6);
 
-  /// 適用的店家 ID；不設是全平台。
+  /// 限店活動的店家 ID；只有限店活動設定，是適用範圍的唯一依據。
   @$pb.TagNumber(8)
   $core.String get storeId => $_getSZ(7);
   @$pb.TagNumber(8)
@@ -1015,7 +1015,7 @@ class ClaimCouponResponse extends $pb.GeneratedMessage {
   Voucher ensureVoucher() => $_ensure(0);
 }
 
-/// SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。
+/// SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。SellerCampaign 只由以呼叫者此刻的店為範圍的方法回傳；舊資料沒有公開店家卡片時 campaign.store 不設，但活動仍屬於呼叫者此刻的店。
 class SellerCampaign extends $pb.GeneratedMessage {
   factory SellerCampaign({
     Campaign? campaign,
@@ -1298,7 +1298,7 @@ class CampaignInput extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearThresholdAmount() => $_clearField(4);
 
-  /// 店家只能建 ALL 與 DESIGNATED；MEMBER 目前回 invalid_argument（消費紀錄的資料還沒有接上）。
+  /// 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
   @$pb.TagNumber(5)
   TargetType get targetType => $_getN(4);
   @$pb.TagNumber(5)
@@ -2054,7 +2054,7 @@ class CouponAppServiceApi {
       _client.invoke<ListClaimableCampaignsResponse>(ctx, 'CouponAppService',
           'ListClaimableCampaigns', request, ListClaimableCampaignsResponse());
 
-  /// ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；不是進行中、不在時間窗、發行店家停權、
+  /// ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；活動店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC；不是進行中、不在時間窗、發行店家停權、
   /// 不符合資格回 failed_precondition（reason 見 ErrorReason 的 COUPON_*）；領完了回 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED；
   /// 曾經領過但券已被作廢回 failed_precondition。
   $async.Future<ClaimCouponResponse> claimCoupon(
@@ -2062,7 +2062,7 @@ class CouponAppServiceApi {
       _client.invoke<ClaimCouponResponse>(ctx, 'CouponAppService',
           'ClaimCoupon', request, ClaimCouponResponse());
 
-  /// CreateCampaign 以呼叫者此刻的店建立活動，直接生效（ACTIVE）。需要賣家能力 CAP_MARKETING。每家店同時進行的活動數有上限（預設 5），超過回
+  /// CreateCampaign 以呼叫者此刻的店建立活動，直接生效（ACTIVE）。沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC。需要賣家能力 CAP_MARKETING。每家店同時進行的活動數有上限（預設 5），超過回
   /// failed_precondition 與 COUPON_QUOTA_EXCEEDED。DESIGNATED 的名單不得為空、不得含呼叫者自己的買家身分。欄位不合法回 invalid_argument 並指出欄位。
   $async.Future<CreateCampaignResponse> createCampaign(
           $pb.ClientContext? ctx, CreateCampaignRequest request) =>

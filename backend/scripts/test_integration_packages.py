@@ -93,7 +93,7 @@ class IntegrationPackagesTest(unittest.TestCase):
             "api/hawkr/procurement/v1alpha1/procurement.proto",
             "backend/internal/modules/catalog/db/schema.sql",
             "backend/internal/modules/catalog/db/migrations/001.sql",
-            "backend/cmd/hawkr/modules.go",
+            "backend/internal/app/modules.go",
         ):
             with self.subTest(path=path):
                 self.assertEqual(self.selected([path]), {CATALOG, SELLER})

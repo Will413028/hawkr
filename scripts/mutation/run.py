@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import base64
 import contextlib
-import contextlib
 import hashlib
 import json
 import os
@@ -38,11 +37,11 @@ PASS = "PASS"
 SKIPPED = "SKIPPED"
 SURVIVED = "SURVIVED"
 TIMEOUT = "TIMEOUT"
-BASELINE_FAILED = "BASELINE-FAILED"
 APPLY_FAILED = "APPLY-FAILED"
 BUILD_FAILED = "BUILD-FAILED"
 BUILD_ERROR = "BUILD-ERROR"
 ERROR = "ERROR"
+NO_TESTS = "NO_TESTS"
 
 
 class ManifestError(Exception):
@@ -212,30 +211,30 @@ def build_command(stack: str, selector: str, repo: Path = REPO) -> Command:
         integration, moddir = g
         if not rest:
             raise ManifestError("go 選擇器必須是「<套件> <regex>」")
-        argv = ["go", "test", "-count=1", "-vet=off", "-timeout", f"{FRAMEWORK_TIMEOUT_SECONDS}s"]
+        argv = ["go", "test", "-json", "-count=1", "-vet=off", "-timeout", f"{FRAMEWORK_TIMEOUT_SECONDS}s"]
         if integration:
             argv += ["-tags", "integration"]
         argv += [f"./{head.strip('/')}/", "-run", rest]
         env["GOWORK"] = "off"
         return Command(argv, repo / moddir, env, stack)
     if stack == "admin":
-        argv = package_script(repo, "admin", "test:file")
+        argv = package_script(repo, "admin", "test:file") + ["--test-reporter=tap"]
         if rest:
             argv += ["--test-name-pattern", rest]
         argv.append(head)
         return Command(argv, repo / "admin", env, stack)
     if stack == "website":
-        argv = ["pnpm", "exec", *package_script(repo, "website", "test:file"), head]
+        argv = ["pnpm", "exec", *package_script(repo, "website", "test:file"), head, "--reporter=json"]
         if rest:
             argv += [f"-t={rest}"]
         return Command(argv, repo / "website", env, stack)
     if stack.startswith(TS_PACKAGE_PREFIX):
-        argv = ["pnpm", "exec", "vitest", "run", head]
+        argv = ["pnpm", "exec", "vitest", "run", head, "--reporter=json"]
         if rest:
             argv += [f"-t={rest}"]
         return Command(argv, package_dir(stack, repo), env, stack)
     if stack.startswith(DART_PACKAGE_PREFIX):
-        argv = ["dart", "test", head]
+        argv = ["dart", "test", head, "--reporter", "json"]
         if rest:
             argv += ["--plain-name", rest]
         return Command(argv, package_dir(stack, repo), env, stack)
@@ -243,6 +242,7 @@ def build_command(stack: str, selector: str, repo: Path = REPO) -> Command:
     argv = ["bash", "scripts/ci-flutter-test.sh", "--no-pub", head]
     if rest:
         argv += ["--plain-name", rest]
+    argv += ["--reporter", "json"]
     return Command(argv, repo / app, env, stack)
 
 
@@ -309,7 +309,145 @@ def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
     return None
 
 
+def go_test_stack_problem(m: Mutant, repo: Path) -> str | None:
+    g = go_stack(m.stack)
+    if g is None:
+        return None
+    package = test_file(m.stack, m.test, repo)
+    pattern = split_selector(m.test)[1].split("/")[0]
+    try:
+        wanted = re.compile(pattern)
+    except re.error:
+        return f"{m.source}: mutant {m.id}: test selector {pattern!r} is not a valid regex"
+    with_integration = g[0]
+
+    def matches_build_constraint(expression: str) -> bool:
+        tokens = re.findall(r"&&|\|\||[!()]|[A-Za-z0-9_.]+", expression)
+        if "".join(tokens) != re.sub(r"\s+", "", expression):
+            raise ValueError("invalid go:build expression")
+        position = 0
+
+        def take(token: str) -> bool:
+            nonlocal position
+            if position < len(tokens) and tokens[position] == token:
+                position += 1
+                return True
+            return False
+
+        def parse_unary() -> bool:
+            nonlocal position
+            if take("!"):
+                return not parse_unary()
+            if take("("):
+                value = parse_or()
+                if not take(")"):
+                    raise ValueError("unclosed go:build expression")
+                return value
+            if position >= len(tokens):
+                raise ValueError("missing go:build expression term")
+            tag = tokens[position]
+            position += 1
+            return with_integration if tag == "integration" else True
+
+        def parse_and() -> bool:
+            value = parse_unary()
+            while take("&&"):
+                right = parse_unary()
+                value = value and right
+            return value
+
+        def parse_or() -> bool:
+            value = parse_and()
+            while take("||"):
+                right = parse_and()
+                value = value or right
+            return value
+
+        result = parse_or()
+        if position != len(tokens):
+            raise ValueError("unexpected token in go:build expression")
+        return result
+
+    for source in package.glob("*_test.go"):
+        content = source.read_text(encoding="utf-8")
+        match = re.search(r"(?m)^//go:build\s+([^\r\n]+)", content)
+        if match:
+            try:
+                if not matches_build_constraint(match.group(1)):
+                    continue
+            except ValueError:
+                continue
+        for name in re.findall(r"(?m)^func\s+(Test\w+)\s*\(", content):
+            if wanted.search(name):
+                return None
+    return f"{m.source}: mutant {m.id}: no test matching {pattern} compiles under stack {m.stack}; use go-integration if it lives in an integration-tagged file"
+
+
+def test_counts(stack: str, output: str) -> tuple[int, int] | None:
+    if go_stack(stack) is not None:
+        passed = failed = 0
+        found = False
+        for line in output.splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if event.get("Test") and event.get("Action") in ("pass", "fail"):
+                found = True
+                passed += event["Action"] == "pass"
+                failed += event["Action"] == "fail"
+        return (passed, failed) if found else None
+    if stack == "admin":
+        tests = re.search(r"(?m)^# tests (\d+)\s*$", output)
+        passed = re.search(r"(?m)^# pass (\d+)\s*$", output)
+        failed = re.search(r"(?m)^# fail (\d+)\s*$", output)
+        if tests and passed and failed:
+            return int(passed.group(1)), int(failed.group(1))
+        return None
+    if stack == "website" or stack.startswith(TS_PACKAGE_PREFIX):
+        fields = {key: re.search(rf'"{key}"\s*:\s*(\d+)', output)
+                  for key in ("numTotalTests", "numPassedTests", "numFailedTests")}
+        if all(fields.values()):
+            return int(fields["numPassedTests"].group(1)), int(fields["numFailedTests"].group(1))
+        return None
+    if stack.startswith((FLUTTER_PREFIX, DART_PACKAGE_PREFIX)):
+        passed = failed = 0
+        found = False
+        for line in output.splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if event.get("type") != "testDone":
+                continue
+            result = event.get("result")
+            if event.get("skipped", False) or result == "skipped":
+                continue
+            if result == "success":
+                passed += 1
+                found = True
+            elif result is not None:
+                failed += 1
+                found = True
+        return (passed, failed) if found else None
+    return None
+
+
+def is_test_command(cmd: Command) -> bool:
+    return "-json" in cmd.argv or "--reporter=json" in cmd.argv or "--test" in cmd.argv or "--reporter" in cmd.argv
+
+
+def vitest_report_path(cmd: Command) -> Path | None:
+    if cmd.stack == "website" or cmd.stack.startswith(TS_PACKAGE_PREFIX):
+        return cmd.cwd / ".vitest" / "json" / "output.json"
+    return None
+
+
 def run_test(cmd: Command) -> str:
+    report_path = vitest_report_path(cmd) if is_test_command(cmd) else None
+    if report_path is not None:
+        with contextlib.suppress(FileNotFoundError):
+            report_path.unlink()
     try:
         proc = subprocess.Popen(
             cmd.argv, cwd=cmd.cwd, env=cmd.env, start_new_session=True,
@@ -325,7 +463,24 @@ def run_test(cmd: Command) -> str:
             os.killpg(proc.pid, signal.SIGKILL)
         proc.communicate()
         return TIMEOUT
+    count_output = out
+    if report_path is not None:
+        try:
+            count_output = report_path.read_text(encoding="utf-8")
+        except OSError:
+            pass
+        with contextlib.suppress(FileNotFoundError):
+            report_path.unlink()
+    counts = test_counts(cmd.stack, count_output) if is_test_command(cmd) else None
+    if proc.returncode == 79 and cmd.stack.startswith((FLUTTER_PREFIX, DART_PACKAGE_PREFIX)):
+        return NO_TESTS
+    if is_test_command(cmd) and counts is not None and counts[0] + counts[1] == 0:
+        return NO_TESTS
     if proc.returncode == 0:
+        if is_test_command(cmd):
+            if counts is None:
+                return NO_TESTS
+            return "PASS" if counts[1] == 0 and counts[0] > 0 else "FAIL"
         return "PASS"
     sys.stdout.write("".join("    | " + ln + "\n" for ln in out.splitlines()[-25:]))
     if has_build_error(cmd.stack, out):
@@ -383,8 +538,10 @@ def run_mutant(m: Mutant, repo: Path, builder, runner, build_builder=None) -> st
         return APPLY_FAILED
     cmd = builder(m.stack, m.test, repo)
     baseline = runner(cmd)
+    if baseline == NO_TESTS:
+        return ERROR
     if baseline != "PASS":
-        return BASELINE_FAILED
+        return ERROR
     try:
         with applied_mutant(m, repo):
             build = build_builder(m.stack, m.test, m.file, repo) if build_builder else None
@@ -399,6 +556,8 @@ def run_mutant(m: Mutant, repo: Path, builder, runner, build_builder=None) -> st
         return APPLY_FAILED
     if outcome == TIMEOUT:
         return TIMEOUT
+    if outcome == NO_TESTS:
+        return ERROR
     if outcome == BUILD_ERROR:
         return BUILD_FAILED
     return KILLED if outcome != "PASS" else SURVIVED
@@ -453,6 +612,39 @@ def execute(mutants: list[Mutant], repo: Path = REPO, builder=build_command, run
     return 0 if results and all(r == KILLED for _, r in results) else 1
 
 
+def execute_baseline(mutants: list[Mutant], repo: Path = REPO, builder=build_command, runner=run_test) -> int:
+    results: list[tuple[Mutant, str]] = []
+    for m in mutants:
+        print(f"== {m.id} [{m.stack}] {m.file}", flush=True)
+        problem = check_mutant(m, repo)
+        if problem is None:
+            problem = go_test_stack_problem(m, repo)
+        if problem is None and m.stack in EXPECTED_SHAPE:
+            try:
+                builder(m.stack, m.test, repo)
+            except ManifestError as e:
+                problem = str(e)
+        if problem:
+            print(f"ERROR: {m.id}  {problem}", flush=True)
+            results.append((m, ERROR))
+            continue
+        outcome = runner(builder(m.stack, m.test, repo))
+        result = PASS if outcome == PASS else ERROR
+        print(f"{result}: {m.id}" + (f"  baseline status={outcome}" if result == ERROR else ""), flush=True)
+        results.append((m, result))
+    counts: dict[str, dict[str, int]] = {}
+    for m, result in results:
+        counts.setdefault(m.stack, {PASS: 0, ERROR: 0})[result] += 1
+    print("\nBaseline counts per stack:")
+    for stack, values in sorted(counts.items()):
+        print(f"{stack}: PASS={values[PASS]} ERROR={values[ERROR]}")
+    errors = [(m, r) for m, r in results if r == ERROR]
+    print(f"Baseline: {len(results) - len(errors)}/{len(results)} PASS; {len(errors)} ERROR")
+    for m, _ in errors:
+        print(f"ERROR: {m.source} :: {m.id} [{m.stack}] {m.test}")
+    return 1 if errors or not results else 0
+
+
 def compile_mutant(m: Mutant, repo: Path, runner, build_builder=build_check_command) -> str:
     build = build_builder(m.stack, m.test, m.file, repo)
     if build is None:
@@ -492,6 +684,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shard", help="只跑第 k 份（k/n，依清單順序輪流分配）")
     ap.add_argument("--validate", action="store_true", help="只檢查格式、old 恰好一次與測試路徑，不執行")
     ap.add_argument("--compile", action="store_true", help="逐一套用 mutant 並只執行建置檢查")
+    ap.add_argument("--baseline", action="store_true", help="只驗證每個 selector 在未變異程式碼上有測試成功，不套用 mutant")
     args = ap.parse_args(argv)
     try:
         if args.stack_counts:
@@ -507,6 +700,8 @@ def main(argv: list[str] | None = None) -> int:
             bad = 0
             for m in mutants:
                 problem = check_mutant(m, REPO)
+                if problem is None:
+                    problem = go_test_stack_problem(m, REPO)
                 if problem is None and m.stack in EXPECTED_SHAPE:
                     try:
                         build_command(m.stack, m.test, REPO)
@@ -534,6 +729,8 @@ def main(argv: list[str] | None = None) -> int:
             if bad:
                 return 1
             return execute_compile(mutants)
+        if args.baseline:
+            return execute_baseline(mutants)
         return execute(mutants)
     except ManifestError as e:
         print(f"清單錯誤：{e}", file=sys.stderr)

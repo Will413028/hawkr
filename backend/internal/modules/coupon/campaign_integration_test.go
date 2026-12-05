@@ -175,12 +175,12 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 		"百分比沒有上限": func(in *coupon.CreateCampaignInput) {
 			in.DiscountType, in.DiscountAmount, in.DiscountPercent = coupon.DiscountPercent, 0, 10
 		},
-		"門檻為負":        func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = -1 },
-		"起日晚於迄日":      func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
-		"未知的折抵方式":     func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
-		"補償券不能直接建立":   func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetCompensation },
-		"MEMBER 沒有店家": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
-		"ALL 帶名單":     func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
+		"門檻為負":          func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = -1 },
+		"起日晚於迄日":        func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
+		"未知的折抵方式":       func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
+		"補償券不能直接建立":     func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetCompensation },
+		"平台活動不能以會員設定對象": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
+		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
 		"名單含非正數": func(in *coupon.CreateCampaignInput) {
 			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{0}
 		},
@@ -207,6 +207,63 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 	}
 	wantReason(t, f.m.PublishCampaign(context.Background(), c.ID), coupon.ReasonInvalidStatus)
 	wantReason(t, f.m.PublishCampaign(context.Background(), coupon.Campaign{}.ID), coupon.ReasonCampaignNotFound)
+}
+
+func TestSellerCanCreateMemberCampaign(t *testing.T) {
+	f := setup(t)
+	c := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
+	if c.TargetType != coupon.TargetMember || c.IssuerStoreID == nil || *c.IssuerStoreID != storeA {
+		t.Fatalf("賣家會員活動 = %+v", c)
+	}
+}
+
+func TestCreateCampaignRequiresFirstExposure(t *testing.T) {
+	f := setup(t)
+	f.dir.firstExposed[storeA] = true
+	in := coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
+	}
+	_, err := f.m.CreateCampaign(context.Background(), in)
+	wantReason(t, err, coupon.ReasonStoreNotPublic)
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE issuer_store_id = $1", storeA); n != 0 {
+		t.Fatalf("拒絕的活動仍寫入資料庫：%d", n)
+	}
+	f.dir.firstExposed[storeA] = false
+	c, err := f.m.CreateCampaign(context.Background(), in)
+	if err != nil || c.StoreID == nil || *c.StoreID != storeA {
+		t.Fatalf("有公開名片的店家建立活動：campaign=%+v err=%v", c, err)
+	}
+}
+
+func TestCreateCampaignRejectsMissingStore(t *testing.T) {
+	f := setup(t)
+	f.dir.missing[storeA] = true
+	in := coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
+	}
+	_, err := f.m.CreateCampaign(context.Background(), in)
+	wantReason(t, err, coupon.ReasonStoreNotFound)
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE issuer_store_id = $1", storeA); n != 0 {
+		t.Fatalf("不存在店家的活動仍寫入資料庫：%d", n)
+	}
+}
+
+func TestCreateCampaignRejectsClosedStore(t *testing.T) {
+	f := setup(t)
+	f.dir.closed[storeA] = true
+	in := coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
+	}
+	_, err := f.m.CreateCampaign(context.Background(), in)
+	if err == nil {
+		t.Fatal("已關閉店家仍能建立活動")
+	}
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE issuer_store_id = $1", storeA); n != 0 {
+		t.Fatalf("已關閉店家的活動仍寫入資料庫：%d", n)
+	}
 }
 
 // BD15：賣家的活動數配額在鎖住配額列之後檢查：配額 2，同時建 6 個，恰好 2 個成功；admin 調高配額後可以再建。

@@ -6,7 +6,7 @@
 
 - 公開介面是 `Module.List(ctx, now, kinds, after, limit)`，與對外型別別名 `Kind`、`Item`、`Cursor`。
 - 模組讀各來源發布的 `pub_*_review_items(at)`：`seller.pub_review_items`、`payment.pub_review_items`（收款開通 ADR D28）與 `moderation.pub_review_items`（進行中的檢舉案件），一支查詢 `UNION ALL`。待辦的成員、開始與期限的規則在擁有者的 SQL（seller 的 `review_<種類>(at)`、payment 的 `pub_review_items(at)`、moderation 的 `pub_review_items(at)`），這個模組只排序與分頁。payment 的列只有店家 ID：店名由 `internal/httpapi/reviewqueue` 一頁一次經 seller 的店家卡片補上（店名已清理或店家不存在時是空字串）。
-- 待辦是各模組的領域狀態推導出來的，不另存：模組沒有 schema、`db/schema.sql` 與 migration，登記在 `cmd/hawkr/modules.go` 的 `withoutData`，不在 `modules()`。`db/sqlc.yaml` 的 schema 只有 seller、payment 與 moderation 的 `pub.sql`。
+- 待辦是各模組的領域狀態推導出來的，不另存：模組沒有 schema、`db/schema.sql` 與 migration，登記在 `internal/app/modules.go` 的 `withoutData`，不在 `modules()`。`db/sqlc.yaml` 的 schema 只有 seller、payment 與 moderation 的 `pub.sql`。
 - 依賴圖的唯一來源是 `internal/arch/modules.go`：模組依賴 `seller`、`payment` 與 `moderation`（讀它們的 `pub.sql`），不 import 它們的 Go 套件。
 - 加來源的做法：依賴表加一行、`sqlc.yaml` 加對方的 `pub.sql`、`ListItems` 的 `FROM` 加一支 `UNION ALL`、`model.Kinds` 加種類。
 

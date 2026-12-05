@@ -97,7 +97,7 @@ func normalizeSQLNames(s string) string {
 }
 
 // CheckTrimmedText 回報模組的 SQL 檔（schema.sql、objects.sql、pub.sql、queries/*.sql；content 是檔案內容）違反「頭尾空白只有
-// platform/trimtext 一個定義」的地方。cmd/hawkr 的 TestTrimmedTextChecksUseTheCanonicalPattern 也拿它檢查 migration 套用後的
+// platform/trimtext 一個定義」的地方。internal/app 的 TestTrimmedTextChecksUseTheCanonicalPattern 也拿它檢查 migration 套用後的
 // 每個 CHECK 與索引定義（pg_get_constraintdef 與 pg_indexes 的寫法）。
 //   - 只去空白的 trim 函式（一參數的 btrim/ltrim/rtrim，與沒有指定字元的 TRIM(...)）：它們只去 U+0020，與寫入端的 trimtext.Trim
 //     不同；欄位已由 trimtext.Check 保證頭尾沒有空白，參數由呼叫端以 trimtext.Trim 去掉；

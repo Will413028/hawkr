@@ -126,6 +126,26 @@
   "@couponPickFromCustomersHint": {
     "description": "Hint when no customer is selected for a coupon issue."
   },
+  "couponMaxDiscountRequired": "請填寫最高折抵上限",
+  "@couponMaxDiscountRequired": {
+    "description": "Validation message when a percent coupon has no maximum discount amount."
+  },
+  "couponMaxDiscountWholeNumber": "最高折抵上限只能是數字",
+  "@couponMaxDiscountWholeNumber": {
+    "description": "Validation message when a coupon maximum discount is not a whole number."
+  },
+  "couponMaxDiscountPositive": "最高折抵上限至少為 1 元",
+  "@couponMaxDiscountPositive": {
+    "description": "Validation message when a coupon maximum discount is below one New Taiwan dollar."
+  },
+  "couponPercentDiscountExample": "例如：10",
+  "@couponPercentDiscountExample": {
+    "description": "Example value for the percent discount input."
+  },
+  "couponPercentMustBeOneToNinetyNine": "折扣百分比需介於 1% 至 99%",
+  "@couponPercentMustBeOneToNinetyNine": {
+    "description": "Validation message when a percent coupon discount is outside 1 to 99 percent."
+  },
   "reportMessageTitle": "檢舉訊息",
   "@reportMessageTitle": {
     "description": "Title of the report sheet for a chat message."

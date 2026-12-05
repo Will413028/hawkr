@@ -53,8 +53,6 @@ const (
 	RoutingKeyRefundCompleted = "refund.completed"
 	RoutingKeyPayoutCompleted = "payout.completed"
 
-	RoutingKeyCouponIssued = "coupon.issued"
-
 	RoutingKeyAccountDeleted = "account.deleted"
 
 	RoutingKeySellerDeleted        = "seller.deleted"

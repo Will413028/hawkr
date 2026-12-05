@@ -330,88 +330,6 @@ enum MediaUploadSessionStatus {
   }
 }
 
-/// 優惠券模板生命週期狀態
-enum CouponTemplateStatus {
-  /// 草稿 — 尚未發布
-  draft(code: 'DRAFT', value: '0', label: '草稿'),
-  /// 進行中 — 可領取/使用
-  active(code: 'ACTIVE', value: '1', label: '進行中'),
-  /// 已停用 — 暫停使用
-  inactive(code: 'INACTIVE', value: '2', label: '已停用'),
-  /// 已過期 — 超過有效期限
-  expired(code: 'EXPIRED', value: '3', label: '已過期'),
-  /// 已收回 — 已被管理員收回
-  revoked(code: 'REVOKED', value: '4', label: '已收回');
-
-  const CouponTemplateStatus({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static CouponTemplateStatus? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static CouponTemplateStatus? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 優惠券實例使用狀態
-enum CouponInstanceStatus {
-  /// 未使用 — 尚未使用
-  unused(code: 'UNUSED', value: '0', label: '未使用'),
-  /// 已鎖定 — 結帳鎖定中
-  reserved(code: 'RESERVED', value: '1', label: '已鎖定'),
-  /// 已使用 — 已核銷
-  used(code: 'USED', value: '2', label: '已使用'),
-  /// 已過期 — 超過有效期限
-  expired(code: 'EXPIRED', value: '3', label: '已過期'),
-  /// 已收回 — 已被管理員收回
-  revoked(code: 'REVOKED', value: '4', label: '已收回'),
-  /// 已作廢 — 已作廢（退款等）
-  annul(code: 'ANNUL', value: '5', label: '已作廢');
-
-  const CouponInstanceStatus({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static CouponInstanceStatus? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static CouponInstanceStatus? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
 /// 退款申請審核流程狀態
 enum RefundRequestStatus {
   /// 待審核 — 待 Admin 審核
@@ -2460,40 +2378,6 @@ enum WeightUnit {
   }
 }
 
-/// 優惠券折扣方式
-enum CouponType {
-  /// 現金折扣 — 固定金額折抵
-  cash(code: 'CASH', value: '1', label: '現金折扣'),
-  /// 百分比折扣 — 按百分比折抵
-  percent(code: 'PERCENT', value: '2', label: '百分比折扣');
-
-  const CouponType({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static CouponType? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static CouponType? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
 /// 優惠券發行者類型
 enum IssuerType {
   /// 平台管理員 — 平台 Admin 發行
@@ -2521,44 +2405,6 @@ enum IssuerType {
 
   /// 依 value 查找，找不到回傳 null
   static IssuerType? fromValue(String value) {
-    for (final v in values) {
-      if (v.value == value) return v;
-    }
-    return null;
-  }
-}
-
-/// 優惠券發放目標類型
-enum CouponTargetType {
-  /// 全體買家 — 發券時已註冊的所有買家
-  all(code: 'ALL', value: '1', label: '全體買家'),
-  /// 賣家會員 — 與賣家有完成交易紀錄的買家
-  member(code: 'MEMBER', value: '2', label: '賣家會員'),
-  /// 指定買家 — 賣家手動指定的買家名單
-  designated(code: 'DESIGNATED', value: '3', label: '指定買家'),
-  /// 補償券 — 售後/退款補償發放
-  compensation(code: 'COMPENSATION', value: '4', label: '補償券');
-
-  const CouponTargetType({
-    required this.code,
-    required this.value,
-    required this.label,
-  });
-
-  final String code;
-  final String value;
-  final String label;
-
-  /// 依 code 查找，找不到回傳 null
-  static CouponTargetType? fromCode(String code) {
-    for (final v in values) {
-      if (v.code == code) return v;
-    }
-    return null;
-  }
-
-  /// 依 value 查找，找不到回傳 null
-  static CouponTargetType? fromValue(String value) {
     for (final v in values) {
       if (v.value == value) return v;
     }

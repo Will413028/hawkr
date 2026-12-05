@@ -15,6 +15,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -50,10 +51,22 @@ type allBuyers struct{}
 
 func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { return ids, nil }
 
-type openDirectory struct{}
+type openDirectory struct {
+	firstExposed bool
+}
 
-func (openDirectory) StoreState(context.Context, int64) (coupon.StoreState, error) {
-	return coupon.StoreState{Exists: true}, nil
+func firstExposedStoreState(storeID int64) coupon.StoreState {
+	return coupon.StoreState{
+		StoreID: storeID, Exists: true, FirstExposed: true, HasPublicCard: true,
+		Card: &seller.StoreCard{StoreID: storeID, Status: seller.CardOpen},
+	}
+}
+
+func (d openDirectory) StoreState(_ context.Context, storeID int64) (coupon.StoreState, error) {
+	if d.firstExposed {
+		return firstExposedStoreState(storeID), nil
+	}
+	return coupon.StoreState{StoreID: storeID, Exists: true}, nil
 }
 
 type fixture struct {
@@ -66,7 +79,7 @@ type fixture struct {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "coupon", Dir: coupon.Migrations()}))
-	m := coupon.New(coupon.Deps{DB: d, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	m := coupon.New(coupon.Deps{DB: d, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{firstExposed: true}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 	return &fixture{t: t, db: d, m: m, srv: New(m, slog.New(slog.NewTextHandler(io.Discard, nil)))}
 }
 
@@ -427,5 +440,18 @@ func TestCompensationDedupesBySourceID(t *testing.T) {
 	}
 	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE origin = 'COMPENSATION'"); n != 2 {
 		t.Fatalf("被拒的請求不可以發券：%d 張", n)
+	}
+}
+
+func TestGrantCompensationMapsNeverPublicStoreToLegacyInvalidParam(t *testing.T) {
+	f := setup(t)
+	f.m = coupon.New(coupon.Deps{DB: f.db, Stores: openStores{}, Buyers: allBuyers{}, StoreDirectory: openDirectory{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := f.grant("CASE-PRIVATE", "1001")
+	if r.GetCode() != codeInvalidParam || r.GetMessage() == "" {
+		t.Fatalf("未公開店家的補償券錯誤要使用 legacy invalid-param envelope：%+v", r)
+	}
+	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = 'CASE-PRIVATE'"); n != 0 {
+		t.Fatalf("拒絕的補償券仍寫入資料庫：%d", n)
 	}
 }

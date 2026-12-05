@@ -34,7 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// ProductVerifier 檢查貼文帶的商品：存在、上架中而且屬於這家店。由 cmd/hawkr 以 catalog 實作，在 transaction 之前呼叫。
+// ProductVerifier 檢查貼文帶的商品：存在、上架中而且屬於這家店。由 internal/app 以 catalog 實作，在 transaction 之前呼叫。
 //
 // 回傳 nil（合格）、ErrProductNotAvailable、ErrProductNotOwned，或其他錯誤（查詢失敗；不能當成商品不存在）。使用者面的句子由 social 的目錄給，
 // port 的實作不產生句子。

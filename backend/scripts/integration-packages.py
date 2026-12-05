@@ -29,7 +29,7 @@ FORCE_FULL_PATHS = {
 }
 FORCE_FULL_PATH_PATTERNS = (
     "api/**",
-    "backend/cmd/hawkr/modules.go",
+    "backend/internal/app/modules.go",
     "backend/cmd/new-module/templates/**",
     "backend/gateway/internal/authz/capability.go",
     "backend/internal/arch/check.go",

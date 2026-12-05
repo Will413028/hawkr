@@ -172,6 +172,20 @@ OpenAPI 另有以下 schema 含 coupon：`AdminCreateCouponTemplateRequest`（`:
 | `packages/hawkr-api-ts`、`packages/hawkr_api` 沒有 coupon 契約；只有 `buyer.proto` 的 `coupon_applied`（消費紀錄）生成碼 | `packages/hawkr-api-ts/src/gen/hawkr/buyer/v1alpha1/buyer_pb.ts`、`packages/hawkr_api/lib/gen/hawkr/buyer/v1alpha1/buyer.pb.dart`、`buyer.pbjson.dart` | 無 | kept as is (B7-3 adds the coupon contract to the generated packages) |
 
 
+### 6.6 D16 `Campaign.store_id` 消費端與切換驗收
+
+2026-12-04 D16 把 `Campaign.store_id` 定為限店的唯一標記，`store` 是可缺少的展示卡片。欄位由同一個 `Campaign` 訊息提供給 `Voucher`、`SellerCampaign` 與 `AdminCampaign`；JSON 名稱為 `storeId`。以下是目前改動範圍內的消費端，舊版 B7-0 盤點表仍保留當時快照。
+
+| 消費端 | 來源與用途 | 卡片用途 | 回歸驗收 |
+|---|---|---|---|
+| Backend producer | `backend/internal/httpapi/coupon/convert.go` 的 `toCampaign` 將 domain `StoreID` 映射成 `Campaign.store_id`；buyer、seller、admin 回應共用轉換 | `store` 只填展示卡片；缺少、讀取或轉換失敗仍回列 | `backend/internal/httpapi/coupon/app_test.go` 的 buyer/seller scope 欄位與缺卡測試；`admin_test.go` 的 list/write 後讀卡測試 |
+| Website | `website/lib/coupons/repo.ts` 的 `campaignToCoupon` 用 `storeId` 產生 `hasStore`、`applicableStoreId`，卡片只提供店名與頭像；`CouponsClient` 用派生欄位查詢展示資料與渲染 | 只提供店名、頭像 | `website/lib/coupons/repo.unit.test.ts` 測 store ID 存在但無卡片；e2e `GetCampaign` fixture 帶 `storeId` |
+| Buyer app | `buyer-app/lib/features/wallet/presentation/wallet_controller.dart` 由 `storeId` 產生店家範圍旗標與 `storeId`；`cart/presentation/widgets/coupon_helpers.dart` 以 `storeId` 判斷是否店家券，卡片只提供店名／店碼 | 只提供商家名稱與店碼，卡片缺少時不補造顯示資料 | `wallet_coupon_architecture_test.dart`、`coupon_merchant_text_test.dart`、`applied_coupon_refresh_test.dart`；Dart 生成、analyze 與 tests 由協調端驗收 |
+| Seller app | `seller-app/lib/features/coupon/data/coupon_repository.dart` 將活動欄位映射成賣家表單模型，目前不讀 `Campaign.store` 或以卡片判適用範圍 | 不顯示買家券的商家卡片 | `rg -n 'campaign\.store|campaign\.storeId|hasStore\(\)' seller-app/lib/features/coupon`；若新增範圍判斷，須改用 `storeId` |
+| Admin UI | `admin/src/app/admin/coupons/coupon-management.ts` 的寫入操作依 D15 的 issuer 與 target type；`page.tsx` 顯示 issuer，不以卡片判適用範圍 | 不讀 `Campaign.store` 作適用範圍判斷 | admin lint/test；生成型別由 `@hawkr/api` 提供 |
+
+切換前的實際 RPC 回應驗收仍待進行：透過每端目前使用的生成 Connect client 與 transport 設定，對實際後端逐項記錄 buyer `ListMyVouchers`／`ListClaimableCampaigns`、seller `ListCampaigns`／`GetCampaign`／`EndCampaign`、admin `ListCampaigns`／`GetCampaign`／`EndCampaign` 的回應；確認限店回 `storeId`、平台活動 `storeId` 為空，並確認缺卡不會清除適用範圍標記。Website e2e mock 與本機測試不代表已觀察到實際後端回應；此驗收列為移除舊 gateway coupon routes 前必做。
+
 ## 7. 殘留位置（B7-0 補充；B7-5 刪除後這些 rg 只可剩 `residue.md` 允許的項目）
 
 指令從 repo 根目錄執行；命中數為 B7-0 當天量到的行數【量】。

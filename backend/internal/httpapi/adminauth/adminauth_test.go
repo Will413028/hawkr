@@ -67,8 +67,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 115 {
-		t.Fatalf("declarations=%d methods=%d，預期 115", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 116 {
+		t.Fatalf("declarations=%d methods=%d，預期 116", got, want)
 	}
 
 	for procedure := range declarations {
@@ -489,7 +489,6 @@ func TestNotificationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}
 }
 
-// coupon 的後台方法一個方法對一個權限；六支寫入留後台動作紀錄，三支唯讀（列活動、活動明細、列買家的券）不留，而且都不能是 auditPending。
 func TestCouponAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	for procedure, want := range map[string]struct {
 		perm  adminperm.Permission
@@ -501,6 +500,7 @@ func TestCouponAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure:     {adminperm.CouponVouchersGrant, auditAudited},
 		couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure:       {adminperm.CouponVouchersVoid, auditAudited},
 		couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasUpdate, auditAudited},
+		couponv1alpha1connect.CouponAdminServiceGetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasGet, auditReadOnly},
 		couponv1alpha1connect.CouponAdminServiceListCampaignsProcedure:     {adminperm.CouponCampaignsList, auditReadOnly},
 		couponv1alpha1connect.CouponAdminServiceGetCampaignProcedure:       {adminperm.CouponCampaignsGet, auditReadOnly},
 		couponv1alpha1connect.CouponAdminServiceListBuyerVouchersProcedure: {adminperm.CouponVouchersList, auditReadOnly},

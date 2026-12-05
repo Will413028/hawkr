@@ -11,7 +11,7 @@ import (
 // ProductStores 是商品所屬店家的 port（見 views.ProductStores）：彙總 job 在 transaction 之外一次批次解析，由組裝點以 catalog 的 ProductStoreIDs 實作。
 type ProductStores = views.ProductStores
 
-// ProductView 是登入買家的一次商品瀏覽（buyer 的 ProductViewed，由 cmd/hawkr 轉進來）。
+// ProductView 是登入買家的一次商品瀏覽（buyer 的 ProductViewed，由 internal/app 轉進來）。
 type ProductView struct {
 	EventID    uuid.UUID
 	ProductID  uuid.UUID

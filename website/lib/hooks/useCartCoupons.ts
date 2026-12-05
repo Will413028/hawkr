@@ -1,13 +1,16 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
 import {
 	type CartAvailableCoupon,
 	fetchAvailableCoupons,
 } from "@/lib/coupons/repo";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -16,6 +19,11 @@ interface UseCartCouponsResult {
 	loading: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
+}
+
+interface SelectedCoupon {
+	templateId: string;
+	instanceId?: string;
 }
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -36,24 +44,20 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-/**
- * Cart-context coupon listing. Calls `/app/coupons/available?store_id+order_amount`
- * so the backend can return the discount it would apply for *this* basket
- * (`estimatedDiscount`), instead of a raw template list.
- *
- * Debounced (300ms) on input changes so we don't hammer the endpoint while
- * the buyer is fiddling with quantities. Disabled when no seller selected
- * (cart spans multiple sellers or empty) — caller should hide the picker.
- */
 export function useCartCoupons({
 	storeId,
 	orderAmount,
+	selectedCoupon,
+	onUnusable,
 }: {
 	storeId: string | null;
 	orderAmount: number;
+	selectedCoupon?: SelectedCoupon | null;
+	onUnusable?: () => void;
 }): UseCartCouponsResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
 
 	const enabled = Boolean(storeId) && orderAmount > 0;
 
@@ -78,15 +82,48 @@ export function useCartCoupons({
 		placeholderData: keepPreviousData,
 	});
 
+	const ready =
+		status === "signedIn" &&
+		enabled &&
+		query.isSuccess &&
+		!query.isPlaceholderData &&
+		!query.isFetching;
 	const coupons = useMemo(
-		() => (status === "signedIn" && enabled && query.data) || [],
-		[status, enabled, query.data],
+		() => (ready ? (query.data ?? []) : []),
+		[ready, query.data],
 	);
+	const selectedTemplateId = selectedCoupon?.templateId;
+	const selectedInstanceId = selectedCoupon?.instanceId;
+
+	useEffect(() => {
+		if (!ready || !selectedTemplateId || !onUnusable) return;
+		const selected = coupons.find(
+			(coupon) =>
+				(coupon.templateId && selectedTemplateId === coupon.templateId) ||
+				(coupon.instanceId && selectedInstanceId === coupon.instanceId),
+		);
+		if (
+			!selected ||
+			!getCartCouponAvailability(selected, {
+				orderAmount,
+				shippingFee: 0,
+			}).usable
+		) {
+			onUnusable();
+		}
+	}, [
+		ready,
+		selectedTemplateId,
+		selectedInstanceId,
+		onUnusable,
+		coupons,
+		orderAmount,
+	]);
 
 	return {
 		coupons,
-		loading: accountQueryPending(status, query.isLoading),
-		error: query.error instanceof Error ? query.error.message : null,
+		loading: accountQueryPending(status, query.isLoading || query.isFetching),
+		error: query.error ? errorText(query.error, defaults) : null,
 		refresh: async () => {
 			await query.refetch();
 		},

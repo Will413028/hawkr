@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:hawkr_api/gen/hawkr/chat/v1alpha1/chat.connect.client.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/content/v1alpha1/content.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/crm/v1alpha1/crm.connect.client.dart';
 import 'package:hawkr_api/gen/hawkr/identity/v1alpha1/identity.connect.client.dart';
@@ -80,6 +81,10 @@ ChatAppServiceClient chatClient(Ref ref) =>
 @Riverpod(keepAlive: true)
 CrmAppServiceClient crmClient(Ref ref) =>
     CrmAppServiceClient(ref.watch(connectAuthTransportProvider));
+
+@Riverpod(keepAlive: true)
+CouponAppServiceClient couponClient(Ref ref) =>
+    CouponAppServiceClient(ref.watch(connectAuthTransportProvider));
 
 /// 店家的評價（ReviewAppService：自己店的評價列表與回覆），登入後呼叫。
 @Riverpod(keepAlive: true)

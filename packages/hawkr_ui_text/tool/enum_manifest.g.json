@@ -116,35 +116,35 @@
       "name": "hawkr.coupon.v1alpha1.CampaignStatus",
       "dartClass": "CampaignStatus",
       "dartLibrary": "package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.coupon.v1alpha1.DiscountType",
       "dartClass": "DiscountType",
       "dartLibrary": "package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.coupon.v1alpha1.TargetType",
       "dartClass": "TargetType",
       "dartLibrary": "package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.coupon.v1alpha1.VoucherOrigin",
       "dartClass": "VoucherOrigin",
       "dartLibrary": "package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.coupon.v1alpha1.VoucherStatus",
       "dartClass": "VoucherStatus",
       "dartLibrary": "package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {

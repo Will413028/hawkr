@@ -41,7 +41,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -75,7 +75,7 @@ type Deps struct {
 	Logger *slog.Logger
 	// Sellers 是候選搜尋與發布詢價過濾店家的 seller 方法；發布（預覽與執行）需要，沒給時發布回組裝錯誤；與 Search、Taxonomy 一起給才登記 CANDIDATE_SEARCH 的 executor。
 	Sellers SellerStores
-	// Search 是商品搜尋（分類 ID 或關鍵字，依銷量一頁一頁取），catalog 搬進單體前由 cmd/hawkr 以 internal/legacy 的 product 轉接。
+	// Search 是商品搜尋（分類 ID 或關鍵字，依銷量一頁一頁取），catalog 搬進單體前由 internal/app 以 internal/legacy 的 product 轉接。
 	Search ProductSearcher
 	// Jobs 排入與取消 run 的 River job（*jobs.Client 滿足它）；送出與取消路徑需要，只跑 worker 的程序可以不給。
 	Jobs JobQueue
@@ -84,13 +84,13 @@ type Deps struct {
 	Executors map[string]Executor
 	// LLM 是採購用的模型（platform/llm 的 Procurement 角色）；與 Taxonomy 一起給才登記 TURN 的 executor。停用的模型也要給：run 會以 ErrDisabled 失敗退額度。
 	LLM llm.Model
-	// Taxonomy 讀平台的分類樹（品項解析），catalog 搬進單體前由 cmd/hawkr 以 internal/legacy 的 client 轉接。
+	// Taxonomy 讀平台的分類樹（品項解析），catalog 搬進單體前由 internal/app 以 internal/legacy 的 client 轉接。
 	Taxonomy TaxonomyReader
 	// Entitlements 讀買家現在有效的方案與額度（*buyer.Module 滿足它）；SubmitTurn 需要，沒給時 SubmitTurn 回錯誤。
 	Entitlements EntitlementReader
 	// Limits 是每位買家的送出上限，零值取預設（同時進行中 2、每分鐘送出 10）。
 	Limits run.Limits
-	// Orders 是接受報價之後建單要呼叫的舊 ordering（cmd/hawkr 以 internal/legacy/orderservice 轉接）；只有 AddOrderWorkers 需要，沒給時它 panic。
+	// Orders 是接受報價之後建單要呼叫的舊 ordering（internal/app 以 internal/legacy/orderservice 轉接）；只有 AddOrderWorkers 需要，沒給時它 panic。
 	Orders OrderCreator
 	// Stores 是賣家端方法（SellerProcurementAppService）檢查賣家能力要用的 seller 方法（*seller.Module 滿足它）；只跑 worker 或只訂閱事件的程序可以不給，賣家端方法回組裝錯誤。
 	Stores SellerStoreGuard
@@ -294,7 +294,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 // AddOrderWorkers 登記建單的 River worker（procurement.order_provisioning）與它的 reconciler；需要 Deps.Orders，沒給是組裝錯誤，panic。
-// cmd/hawkr 的 worker 角色呼叫它，建單的單一生效者是單體。
+// internal/app 的 worker 角色呼叫它，建單的單一生效者是單體。
 func (m *Module) AddOrderWorkers(workers *river.Workers) {
 	if m.orders.Orders == nil {
 		panic("procurement.AddOrderWorkers：Deps.Orders 必填")

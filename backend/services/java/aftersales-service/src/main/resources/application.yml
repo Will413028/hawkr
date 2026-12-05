@@ -72,7 +72,7 @@ hawkr:
           plaintext: true
         coupon:
           host: ${COUPON_SERVICE_HOST:127.0.0.1}
-          port: ${COUPON_SERVICE_GRPC_PORT:9951}
+          port: ${COUPON_SERVICE_GRPC_PORT:9941}
           plaintext: true
         media:
           host: ${MEDIA_SERVICE_HOST:127.0.0.1}

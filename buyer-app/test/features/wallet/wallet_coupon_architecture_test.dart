@@ -1,159 +1,119 @@
+import 'package:fixnum/fixnum.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.connect.client.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
+import 'package:hawkr_api/gen/hawkr/common/v1alpha1/store_card.pb.dart';
 import 'package:hawkr_buyer/core/session/session_model.dart';
 import 'package:hawkr_buyer/core/session/session_provider.dart';
-import 'package:hawkr_buyer/features/wallet/data/wallet_remote_service.dart';
+import 'package:hawkr_buyer/core/l10n/ui_locale.dart';
+import 'package:hawkr_buyer/features/wallet/data/coupon_repository.dart';
 import 'package:hawkr_buyer/features/wallet/data/wallet_repository.dart';
 import 'package:hawkr_buyer/features/wallet/presentation/wallet_controller.dart';
+import 'package:hawkr_buyer/features/wallet/presentation/wallet_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 
-/// `GET /app/coupons` 一筆券的 wire 形狀。
-///
-/// 欄名以 gateway `templateInfoToMap`
-/// （backend-payuni `gateway/internal/handler/coupon.go:1177-1222`）為準：
-/// 全 camelCase 單一鍵，沒有 snake 別名。
-const Map<String, dynamic> _liveTemplateCoupon = {
-  'templateId': '7490877555104607313',
-  'title': '夏日折價券',
-  'type': '1',
-  'targetType': '1',
-  'applicableStoreId': '2685914682',
-  'sellerName': '陳記',
-  'storeCode': '2685914682',
-  'logoKey': 'public/seller_logo/2685914682/20260805/3f47a6bf.png',
-  'logoUrl':
-      'https://test-media.example.com/i/original/'
-      'public/seller_logo/2685914682/20260805/3f47a6bf.png',
-  'thresholdAmount': '300',
-  'discountAmount': '50',
-  'discountPercent': '0',
-  'maxDiscountAmount': '0',
-  'startAt': '2026-08-01T00:00:00Z',
-  'endAt': '2026-08-31T00:00:00Z',
-  'usageLimitPerAccount': '1',
-  'status': '1',
-  'createdAt': '2026-08-01T00:00:00Z',
-};
-
-/// 只含「解析層曾經猜過、但後端從未回過」的 key。任何欄位讀得出東西，
-/// 代表那個死候選又長回來了。
-const Map<String, dynamic> _deadKeysOnly = {
-  'id': 7,
-  'couponId': 7,
-  'coupon_id': 7,
-  'name': '不該被讀到的名字',
-  'discount': 999,
-  'minAmount': 999,
-  'min_amount': 999,
-  'discount_amount': 999,
-  'discount_percent': 999,
-  'threshold_amount': 999,
-  'usage_limit_per_account': 999,
-  'expiredAt': '2026-12-31T00:00:00Z',
-  'expired_at': '2026-12-31T00:00:00Z',
-  'usedAt': '2026-07-01T00:00:00Z',
-  'used_at': '2026-07-01T00:00:00Z',
-  'used': '2026-07-01T00:00:00Z',
-  'end_at': '2026-12-31T00:00:00Z',
-  'expire_date': '2026-12-31T00:00:00Z',
-  'created_at': '2026-01-01T00:00:00Z',
-  'seller_name': '不該被讀到的商家',
-  'logo_url': 'https://dead.example.test/1.png',
-  'sellerLogoUrl': 'https://dead.example.test/2.png',
-  'seller_logo_url': 'https://dead.example.test/3.png',
-  'sellerAvatarUrl': 'https://dead.example.test/4.png',
-  'sellerAvatar': 'https://dead.example.test/5.png',
-  'issuerAvatarUrl': 'https://dead.example.test/6.png',
-  'seller_avatar_url': 'https://dead.example.test/7.png',
-  'ruleType': 'amount_off',
-  'rule_type': 'amount_off',
-  'conditionType': 'min_purchase',
-  'condition_type': 'min_purchase',
-  'discountRate': 0.85,
-  'discount_rate': 0.85,
-};
+import '../../support/recording_coupon_transport.dart';
 
 void main() {
-  test('repository parses the live /app/coupons template shape', () async {
-    final repository = WalletRepository(
-      _FakeWalletRemoteService({
-        'code': 0,
-        'data': {
-          'records': [_liveTemplateCoupon],
-        },
-      }),
+  test('wallet coupon list follows ListMyVouchers page tokens', () async {
+    final transport = RecordingCouponTransport(
+      responses: [
+        ListMyVouchersResponse(
+          vouchers: [Voucher(id: 'voucher-1')],
+          nextPageToken: 'next-page',
+        ),
+        ListMyVouchersResponse(vouchers: [Voucher(id: 'voucher-2')]),
+      ],
+    );
+    final repository = CouponRepository(
+      CouponAppServiceClient(transport.build()),
     );
 
-    final coupons = await repository.getMyCoupons();
+    final vouchers = await repository.listMyVouchers(
+      statuses: const [VoucherStatus.VOUCHER_STATUS_AVAILABLE],
+    );
 
-    expect(coupons.single.id, '7490877555104607313');
-    expect(coupons.single.name, '夏日折價券');
-    expect(coupons.single.discountAmount, 50);
-    expect(coupons.single.thresholdAmount, 300);
-    expect(coupons.single.usageLimitPerAccount, 1);
-    expect(coupons.single.endAt, '2026-08-31T00:00:00Z');
-    expect(coupons.single.sellerName, '陳記');
-    expect(coupons.single.storeId, '2685914682');
+    expect(vouchers.map((voucher) => voucher.id), ['voucher-1', 'voucher-2']);
     expect(
-      coupons.single.sellerAvatarUrl,
-      'public/seller_logo/2685914682/20260805/3f47a6bf.png',
+      transport.requests.map(
+        (request) => (request as ListMyVouchersRequest).pageToken,
+      ),
+      ['', 'next-page'],
     );
-  });
-
-  test('已使用券用 instanceId 當 id（列表 ValueKey 不會互撞）', () async {
-    final repository = WalletRepository(
-      _FakeWalletRemoteService({
-        'code': 0,
-        'data': {
-          'records': [
-            {..._liveTemplateCoupon, 'instanceId': '7490877555104607999'},
-          ],
-        },
-      }),
-    );
-
-    final coupons = await repository.getMyCoupons();
-
-    expect(coupons.single.id, '7490877555104607999');
-  });
-
-  test('三十幾個舊候選 key 一個都讀不到——收斂後沒有相容層', () async {
-    final repository = WalletRepository(
-      _FakeWalletRemoteService({
-        'code': 0,
-        'data': {
-          'records': [_deadKeysOnly],
-        },
-      }),
-    );
-
-    final coupon = (await repository.getMyCoupons()).single;
-
-    expect(coupon.id, '', reason: 'id / couponId / coupon_id 都不是契約欄位');
-    expect(coupon.name, '優惠券', reason: '標題只認 title，不認 name');
-    expect(coupon.discountAmount, isNull);
-    expect(coupon.discountPercent, isNull);
-    expect(coupon.thresholdAmount, isNull);
-    expect(coupon.usageLimitPerAccount, isNull);
-    expect(coupon.endAt, '');
-    expect(coupon.createdAt, '');
-    expect(coupon.sellerName, '');
-    expect(coupon.sellerAvatarUrl, '');
   });
 
   test(
-    'coupon controller returns immutable display-ready card state',
+    'wallet tabs request voucher statuses and split expired AVAILABLE vouchers',
     () async {
-      final service = _FakeWalletRemoteService([
-        {
-          'templateId': '7490877555104607313',
-          'title': '會員券',
-          'discountPercent': '0.85',
-          'thresholdAmount': '200',
-        },
-      ]);
+      final available = Voucher(
+        id: 'voucher-available',
+        campaign: Campaign(id: 'campaign-available'),
+        status: VoucherStatus.VOUCHER_STATUS_AVAILABLE,
+      );
+      final expired = Voucher(
+        id: 'voucher-expired',
+        campaign: Campaign(id: 'campaign-expired'),
+        status: VoucherStatus.VOUCHER_STATUS_AVAILABLE,
+        expired: true,
+      );
+      final redeemed = Voucher(
+        id: 'voucher-redeemed',
+        campaign: Campaign(id: 'campaign-redeemed'),
+        status: VoucherStatus.VOUCHER_STATUS_REDEEMED,
+      );
+      final transport = RecordingCouponTransport(
+        responses: [
+          ListMyVouchersResponse(vouchers: [available, expired]),
+          ListMyVouchersResponse(vouchers: [redeemed]),
+          ListMyVouchersResponse(vouchers: [expired]),
+        ],
+      );
+      final repository = WalletRepository(
+        CouponRepository(CouponAppServiceClient(transport.build())),
+      );
+
+      expect(
+        (await repository.getMyCoupons(status: 0)).single.id,
+        available.id,
+      );
+      expect((await repository.getMyCoupons(status: 1)).single.id, redeemed.id);
+      expect((await repository.getMyCoupons(status: 2)).single.id, expired.id);
+      expect(
+        transport.requests.map(
+          (request) => (request as ListMyVouchersRequest).statuses,
+        ),
+        [
+          [VoucherStatus.VOUCHER_STATUS_AVAILABLE],
+          [VoucherStatus.VOUCHER_STATUS_REDEEMED],
+          [VoucherStatus.VOUCHER_STATUS_AVAILABLE],
+        ],
+      );
+    },
+  );
+
+  test(
+    'coupon controller returns immutable display state from the generated voucher',
+    () async {
+      final voucher = Voucher(
+        id: 'voucher-1',
+        campaign: Campaign(
+          id: 'campaign-1',
+          title: '會員券',
+          percent: PercentDiscount(percent: 15),
+          thresholdAmount: Int64(200),
+        ),
+      );
+      final transport = RecordingCouponTransport(
+        responses: [
+          ListMyVouchersResponse(vouchers: [voucher]),
+        ],
+      );
       final container = ProviderContainer(
         overrides: [
-          walletRemoteServiceProvider.overrideWithValue(service),
+          couponRepositoryProvider.overrideWithValue(
+            CouponRepository(CouponAppServiceClient(transport.build())),
+          ),
           sessionProvider.overrideWith(_ActiveSession.new),
         ],
       );
@@ -161,23 +121,98 @@ void main() {
       await container.read(sessionProvider.future);
 
       final cards = await container.read(
-        couponControllerProvider(status: 1).future,
+        couponControllerProvider(status: 0).future,
       );
 
-      expect(service.requestedStatuses, [1]);
-      expect(cards.single.id, '7490877555104607313');
+      expect((transport.requests.single as ListMyVouchersRequest).statuses, [
+        VoucherStatus.VOUCHER_STATUS_AVAILABLE,
+      ]);
+      expect(cards.single.id, 'voucher-1');
       expect(cards.single.title, '會員券');
       expect(cards.single.content, contains('8.5折'));
       expect(cards.single.ruleDescription, contains('使用門檻：滿 NT\$200'));
+      expect(cards.single.ruleDescription, contains('每人限用：1 次'));
       expect(() => cards.add(cards.single), throwsUnsupportedError);
     },
   );
 
-  test('無有效 session（訪客／已登出）不打 /app/coupons，直接回空清單', () async {
-    final service = _FakeWalletRemoteService([]);
+  test(
+    'wallet coupon issuer branches on store presence, not store name',
+    () async {
+      final transport = RecordingCouponTransport(
+        responses: [
+          ListMyVouchersResponse(
+            vouchers: [
+              Voucher(
+                id: 'voucher-store',
+                campaign: Campaign(
+                  storeId: 'store-42',
+                  store: StoreCard(id: 'store-42'),
+                ),
+              ),
+              Voucher(
+                id: 'voucher-store-no-card',
+                campaign: Campaign(
+                  id: 'campaign-store-no-card',
+                  storeId: 'store-43',
+                ),
+              ),
+              Voucher(
+                id: 'voucher-platform',
+                campaign: Campaign(id: 'campaign-platform'),
+              ),
+            ],
+          ),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          couponRepositoryProvider.overrideWithValue(
+            CouponRepository(CouponAppServiceClient(transport.build())),
+          ),
+          sessionProvider.overrideWith(_ActiveSession.new),
+          uiLocaleProvider.overrideWithValue(UiLocale.zhTW),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(sessionProvider.future);
+
+      final cards = await container.read(
+        couponControllerProvider(status: 0).future,
+      );
+
+      expect(
+        walletCouponIssuerLabel(
+          isStoreScoped: cards[0].isStoreScoped,
+          storeName: cards[0].sellerName,
+          locale: UiLocale.zhTW,
+        ),
+        commonStoreCardClosedStore(UiLocale.zhTW),
+      );
+      expect(cards[0].isStoreScoped, isTrue);
+      expect(cards[0].storeId, 'store-42');
+      expect(cards[1].isStoreScoped, isTrue);
+      expect(cards[1].storeId, 'store-43');
+      expect(cards[1].sellerName, isEmpty);
+      expect(
+        walletCouponIssuerLabel(
+          isStoreScoped: cards[2].isStoreScoped,
+          storeName: cards[2].sellerName,
+          locale: UiLocale.zhTW,
+        ),
+        'Hawkr 全站優惠',
+      );
+      expect(cards[2].isStoreScoped, isFalse);
+    },
+  );
+
+  test('訪客不發出 ListMyVouchers RPC', () async {
+    final transport = RecordingCouponTransport(responses: []);
     final container = ProviderContainer(
       overrides: [
-        walletRemoteServiceProvider.overrideWithValue(service),
+        couponRepositoryProvider.overrideWithValue(
+          CouponRepository(CouponAppServiceClient(transport.build())),
+        ),
         sessionProvider.overrideWith(_GuestSession.new),
       ],
     );
@@ -189,11 +224,7 @@ void main() {
     );
 
     expect(cards, isEmpty);
-    expect(
-      service.requestedStatuses,
-      isEmpty,
-      reason: '訪客／已登出不該打 API，這是 401 重試風暴的成因',
-    );
+    expect(transport.requests, isEmpty);
   });
 }
 
@@ -206,27 +237,4 @@ class _ActiveSession extends Session {
 class _GuestSession extends Session {
   @override
   Future<SessionModel?> build() async => null;
-}
-
-final class _FakeWalletRemoteService implements WalletRemoteService {
-  _FakeWalletRemoteService(this.couponBody);
-
-  final dynamic couponBody;
-  final List<int> requestedStatuses = [];
-
-  @override
-  Future<dynamic> fetchCoupons({required int status}) async {
-    requestedStatuses.add(status);
-    return couponBody;
-  }
-
-  @override
-  Future<Map<String, dynamic>> fetchCouponTemplates({
-    required int page,
-    required int pageSize,
-  }) async => const {};
-
-  @override
-  Future<Map<String, dynamic>> receiveCoupon(String templateId) async =>
-      const {};
 }

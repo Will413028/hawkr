@@ -1,5 +1,7 @@
 import 'package:hawkr_seller/core/codemeta/code_meta.dart';
 import 'package:hawkr_seller/core/codemeta/code_meta_display.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart' as coupon;
+import 'package:hawkr_ui_text/hawkr_ui_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -15,15 +17,50 @@ void main() {
       );
     });
 
-    test('resolves supported coupon types including legacy aliases', () {
-      expect(CodeMetaDisplay.couponType(CouponType.cash.value), '現金折扣');
-      expect(CodeMetaDisplay.couponType(CouponType.percent.code), '百分比折扣');
-      expect(CodeMetaDisplay.couponType('DISCOUNT'), '百分比折扣');
+    test('uses catalog text for coupon discount types in both locales', () {
+      expect(
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_CASH,
+          UiLocale.zhTW,
+        ),
+        '現金',
+      );
+      expect(
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+          UiLocale.zhTW,
+        ),
+        '百分比',
+      );
+      expect(
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_CASH,
+          UiLocale.en,
+        ),
+        'Fixed amount',
+      );
+      expect(
+        CodeMetaDisplay.couponType(
+          coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+          UiLocale.en,
+        ),
+        'Percentage',
+      );
     });
 
-    test('leaves removed coupon types unchanged', () {
-      expect(CodeMetaDisplay.couponType('SHIPPING'), 'SHIPPING');
-      expect(CodeMetaDisplay.couponType('FREE_SHIPPING'), 'FREE_SHIPPING');
+    test('maps coupon discount types to badge variants', () {
+      expect(
+        CodeMetaDisplay.couponBadgeVariant(
+          coupon.DiscountType.DISCOUNT_TYPE_CASH,
+        ),
+        'CASH',
+      );
+      expect(
+        CodeMetaDisplay.couponBadgeVariant(
+          coupon.DiscountType.DISCOUNT_TYPE_PERCENT,
+        ),
+        'PERCENT',
+      );
     });
 
     test('resolves refund reasons from value and code', () {

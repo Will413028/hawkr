@@ -140,7 +140,7 @@ type Deps struct {
 	// Coupon 是優惠券：買家的券與可領的活動、店家發的活動（CouponAppService）。
 	Coupon *coupon.Module
 	// Catalog 是商品模組：CatalogPublicService、SellerCatalogAppService、CatalogAdminService，與買家「追蹤中」動態的商品來源。
-	// 選填：舊服務處理商品流量到 B4-6，cmd/hawkr 不給（三支 service 不掛、ListFollowedStoreProducts 回 unimplemented），切換的同一變更才給；測試給。
+	// 選填：舊服務處理商品流量到 B4-6，internal/app 不給（三支 service 不掛、ListFollowedStoreProducts 回 unimplemented），切換的同一變更才給；測試給。
 	// 和 Media、Legacy 一樣是 nil 就不掛的選填依賴。
 	Catalog *modcatalog.Module
 	// CRM 是店家的客戶與標籤（CrmAppService）。
@@ -463,7 +463,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponAppServiceHandler(couponApp, opts...))
-	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon), opts...))
+	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM, deps.Logger)
 	if err != nil {
 		return nil, err

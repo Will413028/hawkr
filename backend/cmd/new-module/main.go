@@ -1,7 +1,7 @@
 // Command new-module 產生單體模組的骨架（遷移計畫 0.5）：模板從第一個搬進來的 content 抽出。開發時由
 // make new-module、make new-characterization 呼叫，不部署（唯一部署的 binary 是 cmd/hawkr）。
 //
-//	go run ./cmd/new-module module <模組> [-from <舊服務>]            # internal/modules/<模組>，並登記到 cmd/hawkr
+//	go run ./cmd/new-module module <模組> [-from <舊服務>]            # internal/modules/<模組>，並登記到 internal/app
 //	go run ./cmd/new-module characterization <模組> [-legacy <舊服務>] # internal/httpapi/<模組>/characterization
 //
 // 在 backend/ 執行。產生的檔案刻意留著會讓測試失敗的空位（沿用盤點的空列、沒有情境），填好才算完成。
@@ -61,10 +61,10 @@ func run(args []string) error {
 		if err := newModule(".", data{Name: name, Legacy: *from, Module: arch.ModulePath}); err != nil {
 			return err
 		}
-		fmt.Printf(`已產生 internal/modules/%s，並登記到 cmd/hawkr/modules.go 與 internal/arch/modules.go。接下來（遷移計畫「模組完成的定義」）：
+		fmt.Printf(`已產生 internal/modules/%s，並登記到 internal/app/modules.go 與 internal/arch/modules.go。接下來（遷移計畫「模組完成的定義」）：
   1. 先做 CARRYOVER.md 的沿用盤點（TestEveryMovedModuleHasACarryOverAudit 在表還是空列時失敗），再填 AGENTS.md；行為規格寫在 backend/docs/modules/%s.md，AGENTS.md 只留規則與指向。
   2. 在 db/schema.sql 寫表，在 backend/ 跑 make atlas-diff module=<模組> name=<名稱>；寫第一支 query 後 make sqlc。
-  3. 根套件只做公開 API；把 internal/feature 改成子領域名稱，在 cmd/hawkr 組裝，並更新 internal/arch 的依賴圖。
+  3. 根套件只做公開 API；把 internal/feature 改成子領域名稱，在 internal/app 組裝，並更新 internal/arch 的依賴圖。
   4. 對外 API 先改根目錄 api/ 的 proto，再 make connect；特性測試用 make new-characterization 產生骨架。
 `, name, name)
 	case "characterization":
@@ -104,7 +104,7 @@ func newModule(root string, d data) error {
 	if err != nil {
 		return err
 	}
-	modulesPath := filepath.Join(root, "cmd", "hawkr", "modules.go")
+	modulesPath := filepath.Join(root, "internal", "app", "modules.go")
 	modules, err := register(modulesPath, d)
 	if err != nil {
 		return err

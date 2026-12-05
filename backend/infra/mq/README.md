@@ -67,13 +67,13 @@ publisher **不知道有誰在聽**，也不指定 queue——它只說「我發
 
 #### 一則訊息可以進很多條 queue
 
-真實例子——`hawkr.seller` 上發一則 `seller.suspended`：
+真實例子——`hawkr.order` 上發一則 `order.paid`：
 
 ```
-publish("hawkr.seller", "seller.suspended", {...})
+publish("hawkr.order", "order.paid", {...})
         │
-        ├──→ coupon.seller.suspended   （coupon：停用該店優惠券）
-        └──→ order.seller.suspended    （order：處理該店訂單）
+        ├──→ invoice.order.paid       （invoice：更新付款狀態）
+        └──→ shipping.order.paid      （shipping：建立物流單）
 ```
 
 **2 條 queue 各收到一份自己的複本**，各自獨立 ack、獨立重試、互不影響。這就是「同一個 exchange

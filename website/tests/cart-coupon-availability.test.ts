@@ -7,9 +7,10 @@ function coupon(
 	overrides: Partial<CartAvailableCoupon> = {},
 ): CartAvailableCoupon {
 	return {
-		id: 1,
+		id: "test-coupon",
 		name: "測試優惠券",
 		kind: "cash",
+		hasStore: false,
 		estimatedDiscount: 80,
 		...overrides,
 	};

@@ -775,6 +775,53 @@ final class ChatAppClientProvider
 
 String _$chatAppClientHash() => r'82a8a1be2af41db22b2bd53d0758cc34b233d64d';
 
+@ProviderFor(couponAppClient)
+final couponAppClientProvider = CouponAppClientProvider._();
+
+final class CouponAppClientProvider
+    extends
+        $FunctionalProvider<
+          CouponAppServiceClient,
+          CouponAppServiceClient,
+          CouponAppServiceClient
+        >
+    with $Provider<CouponAppServiceClient> {
+  CouponAppClientProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'couponAppClientProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$couponAppClientHash();
+
+  @$internal
+  @override
+  $ProviderElement<CouponAppServiceClient> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  CouponAppServiceClient create(Ref ref) {
+    return couponAppClient(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(CouponAppServiceClient value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<CouponAppServiceClient>(value),
+    );
+  }
+}
+
+String _$couponAppClientHash() => r'949ec1a9ca1c02d8da82214a68c820c7506a2386';
+
 /// 買家的 AI 助理（`AssistantAppService`）：送出訊息、觀看一輪的回覆串流（每條最長 100 秒，client 以 cursor 接續）、最近的對話。
 
 @ProviderFor(assistantAppClient)

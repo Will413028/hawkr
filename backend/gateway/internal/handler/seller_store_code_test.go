@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	grpcclient "github.com/Will413028/hawkr/gateway/internal/grpc"
-	couponpb "github.com/Will413028/hawkr/go-pkg/proto/coupon"
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
 	"google.golang.org/grpc"
 )
@@ -87,60 +86,6 @@ func TestOrderDetail_CarriesSellerStoreCode(t *testing.T) {
 		t.Fatal("data is not an object")
 	}
 	assertJSONString(t, data, "storeCode", testStoreCode)
-}
-
-func TestMyCoupons_CarrySellerStoreCode(t *testing.T) {
-	couponMock := &couponMockCouponSvcClient{
-		ListMyCouponsFn: func(ctx context.Context, in *couponpb.ListMyCouponsRequest, opts ...grpc.CallOption) (*couponpb.ListMyCouponsResponse, error) {
-			return &couponpb.ListMyCouponsResponse{
-				Code: 0,
-				Records: []*couponpb.TemplateInfo{{
-					TemplateId:        "1",
-					Title:             "滿千折百",
-					ApplicableStoreId: testStoreID,
-					StoreCode:         testStoreCode,
-					SellerName:        "Seller A",
-				}},
-				UsedRecords: []*couponpb.InstanceInfo{{
-					InstanceId:        "9",
-					TemplateId:        "1",
-					ApplicableStoreId: testStoreID,
-					StoreCode:         testStoreCode,
-					SellerName:        "Seller A",
-				}},
-			}, nil
-		},
-	}
-	h := &Holder{
-		Coupon:  grpcclient.NewCouponClientForTest(couponMock),
-		BuyerID: buyerGrandfatherResolverForTest(),
-	}
-
-	r := setupCouponRouter(h)
-	req, _ := http.NewRequest("GET", "/api/v1/app/coupons", nil)
-	req.Header.Set("X-Account-Id", "42")
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-
-	assertHTTPStatus(t, w, http.StatusOK)
-	body := parseJSON(t, w.Body)
-	assertCode(t, body, 0)
-
-	data, ok := body["data"].(map[string]interface{})
-	if !ok {
-		t.Fatal("data is not an object")
-	}
-	for _, key := range []string{"records", "usedRecords"} {
-		rows, ok := data[key].([]interface{})
-		if !ok || len(rows) == 0 {
-			t.Fatalf("%s is not a non-empty array", key)
-		}
-		row, ok := rows[0].(map[string]interface{})
-		if !ok {
-			t.Fatalf("%s[0] is not an object", key)
-		}
-		assertJSONString(t, row, "storeCode", testStoreCode)
-	}
 }
 
 // 結帳預覽的 orderGroups 是買家「下單前最後一眼」看到的賣家區塊，和其他四條一樣

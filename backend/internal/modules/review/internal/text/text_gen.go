@@ -119,6 +119,15 @@ func ReviewFilterRatingInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "評分篩選必須是 0 到 5", Locale: uitext.ZhTW}
 }
 
+// ReviewItemHasNoProduct 是模組句子 review.item_has_no_product；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ReviewItemHasNoProduct(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This order item has no product and cannot be reviewed", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單項目沒有商品，無法評價", Locale: uitext.ZhTW}
+}
+
 // ReviewItemNotInOrder 是模組句子 review.item_not_in_order；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewItemNotInOrder(l uitext.Locale) uitext.Message {
 	switch l {

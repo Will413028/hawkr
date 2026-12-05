@@ -28,9 +28,10 @@ const (
 
 // Deps 是讀取路徑的依賴。
 type Deps struct {
-	DB      *db.DB
-	Qualify *qualify.Service
-	Now     func() time.Time
+	DB          *db.DB
+	Qualify     *qualify.Service
+	StoreExists func(context.Context, int64) (bool, error)
+	Now         func() time.Time
 }
 
 // Service 是讀取路徑。
@@ -330,6 +331,16 @@ func (s *Service) quota(ctx context.Context, q *store.Queries, storeID int64) (i
 		return model.DefaultSellerQuota, nil
 	}
 	return n, err
+}
+
+func (s *Service) GetSellerQuota(ctx context.Context, storeID int64) (int32, error) {
+	if storeID <= 0 {
+		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
+	}
+	if err := model.RequireStoreExists(ctx, s.d.StoreExists, storeID); err != nil {
+		return 0, err
+	}
+	return s.quota(ctx, s.q(ctx), storeID)
 }
 
 // CampaignDetail 是賣家看到的活動明細：名單（DESIGNATED）與各狀態的券數。

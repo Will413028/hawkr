@@ -1,7 +1,9 @@
 import 'package:hawkr_buyer/core/theme/app_colors.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pbenum.dart';
 import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_icon.dart';
 import 'package:hawkr_buyer/shared/icons/app_icons.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -12,7 +14,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../config/image_config.dart';
 import '../../../config/media_image.dart';
-import '../../../core/networking/dio_provider.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../../core/session/session_provider.dart';
 import '../../../core/theme/hk_tokens.dart';
@@ -25,10 +26,12 @@ import '../../../shared/widgets/top_bar_provider.dart';
 import '../../address/data/address_model.dart';
 import '../../address/presentation/address_controller.dart';
 import '../../member_card/presentation/member_card_controller.dart';
+import '../../wallet/data/coupon_repository.dart';
 import '../../product/presentation/merchant_item_detail_screen.dart';
 import '../data/category_marketplace_model.dart';
 import 'category_marketplace_controller.dart';
 import '../../../shared/utils/price_display.dart';
+
 import 'package:hawkr_buyer/shared/widgets/hk_skeleton_shimmer.dart';
 
 /// Category Landing (Dashboard-style)
@@ -143,15 +146,16 @@ class _CategoryLandingScreenState extends ConsumerState<CategoryLandingScreen>
 
   Future<void> _loadCouponCount() async {
     try {
-      final dio = ref.read(dioProvider);
       final session = ref.read(sessionProvider).value;
       if (!hasUsableSession(session)) return;
-      final response = await dio.get('/app/coupons');
-      final data = response.data;
-      final list = (data is Map ? (data['data'] ?? []) : data);
+      final vouchers = await ref
+          .read(couponRepositoryProvider)
+          .listMyVouchers(
+            statuses: const [VoucherStatus.VOUCHER_STATUS_AVAILABLE],
+          );
       if (!mounted) return;
       setState(() {
-        _couponCount = list is List ? list.length : 0;
+        _couponCount = vouchers.where((voucher) => !voucher.expired).length;
       });
     } catch (_) {}
   }

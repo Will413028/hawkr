@@ -51,7 +51,7 @@ func EvidenceImageUnavailableText(ctx context.Context) string {
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -70,7 +70,7 @@ type Stores = readcache.Stores
 type StoreBlocks = actor.StoreBlocks
 
 // ProductVerifier 檢查貼文帶的商品：存在、上架中而且屬於這家店。它是跨行程的呼叫（B4 前的 product-service），在 transaction 之前呼叫；
-// 由 cmd/hawkr 注入。
+// 由 internal/app 注入。
 type ProductVerifier = post.ProductVerifier
 
 // 商品驗證 port 的結果（port 的實作回傳它們，句子由 social 的目錄給）。
@@ -91,7 +91,7 @@ type Deps struct {
 	// StoreBlocks 檢查店家是否封鎖了買家；正式組裝傳 seller.Module。
 	StoreBlocks StoreBlocks
 	Products    ProductVerifier
-	// ScheduleAuthorizers 是排程到點時依發起者種類重驗授權的實作（單體規則 4：social 不 import 發起者的模組，實作由 cmd/hawkr 注入）。
+	// ScheduleAuthorizers 是排程到點時依發起者種類重驗授權的實作（單體規則 4：social 不 import 發起者的模組，實作由 internal/app 注入）。
 	// OWNER 由 social 自己提供；其他每一種種類都要在這裡給，缺一種 New 就 panic（啟動失敗）。
 	ScheduleAuthorizers map[ScheduleKind]ScheduleAuthorizer
 	// NewID 產生實體的主鍵，組裝點給 uuid.NewV7（ADR 2026-09-25-row-identity-by-data-kind）。

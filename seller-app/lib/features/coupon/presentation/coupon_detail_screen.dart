@@ -1,4 +1,5 @@
 import 'package:hawkr_seller/core/theme/app_colors.dart';
+import 'package:hawkr_seller/core/l10n/ui_locale.dart';
 import 'package:hawkr_seller/shared/icons/app_icon_colors.dart';
 import 'package:hawkr_seller/shared/icons/app_icons.dart';
 import 'package:hawkr_seller/shared/widgets/hk_glass_app_bar.dart';
@@ -7,7 +8,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/codemeta/code_meta.dart';
 import '../../../core/codemeta/code_meta_display.dart';
 import '../data/coupon_model.dart';
 import '../data/coupon_repository.dart';
@@ -15,11 +15,6 @@ import 'coupon_card_widget.dart';
 import 'widgets/date_formatter.dart';
 import '../../../shared/time/taipei_display.dart';
 
-/// 優惠券唯讀詳情頁。
-///
-/// 後端未提供「更新優惠券模板」端點（`/app/coupon_templates/{id}` 僅支援 GET），
-/// 因此本頁為唯讀：顯示券內容與已領取 / 已使用統計，不提供就地編輯。
-/// 如需調整內容，賣家應作廢舊券後重新建立。
 class CouponDetailScreen extends HookConsumerWidget {
   const CouponDetailScreen({super.key, required this.coupon});
 
@@ -35,7 +30,7 @@ class CouponDetailScreen extends HookConsumerWidget {
     final snapshot = useFuture(detailFuture);
     final detail = snapshot.data;
 
-    final c = detail?.template ?? coupon;
+    final c = detail?.campaign ?? coupon;
 
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
@@ -179,7 +174,7 @@ class _InfoPanel extends StatelessWidget {
         children: [
           _InfoRow(
             label: '優惠類型',
-            value: CodeMetaDisplay.couponType(coupon.type),
+            value: CodeMetaDisplay.couponType(coupon.type, context.uiLocale),
           ),
           _InfoRow(label: '折抵內容', value: _discountText(coupon)),
           _InfoRow(label: '使用門檻', value: _thresholdText(coupon)),
@@ -187,7 +182,7 @@ class _InfoPanel extends StatelessWidget {
             label: '有效期間',
             value: _periodText(coupon, context.taipeiDisplay),
           ),
-          _InfoRow(label: '每人限領', value: _perAccountText(coupon)),
+          _InfoRow(label: '每人限領', value: '$couponPerBuyerLimit 張'),
           _InfoRow(
             label: '狀態',
             value: _statusText(coupon.status),
@@ -199,18 +194,16 @@ class _InfoPanel extends StatelessWidget {
   }
 
   static String _discountText(Coupon c) {
-    switch (CodeMetaDisplay.couponTypeMeta(c.type)) {
-      case CouponType.cash:
-        return '折抵 \$${c.discountAmount ?? '0'}';
-      case CouponType.percent:
-        final pct = c.discountPercent ?? '0';
-        final max = c.maxDiscountAmount;
-        return (max != null && max.isNotEmpty && max != '0')
-            ? '$pct% 折抵（最高折 \$$max）'
-            : '$pct% 折抵';
-      case null:
-        return '—';
+    if (c.discountAmount case final amount?) {
+      return '折抵 \$$amount';
     }
+    if (c.discountPercent case final percent?) {
+      final max = c.maxDiscountAmount;
+      return (max != null && max.isNotEmpty && max != '0')
+          ? '$percent% 折抵（最高折 \$$max）'
+          : '$percent% 折抵';
+    }
+    return '—';
   }
 
   static String _thresholdText(Coupon c) {
@@ -221,12 +214,6 @@ class _InfoPanel extends StatelessWidget {
 
   static String _periodText(Coupon c, TaipeiDisplay t) =>
       couponPeriodText(c, t);
-
-  static String _perAccountText(Coupon c) {
-    final n = int.tryParse(c.usageLimitPerAccount ?? '');
-    if (n == null || n <= 0) return '不限';
-    return '$n 張';
-  }
 
   static String _statusText(String status) {
     return switch (status.toUpperCase()) {

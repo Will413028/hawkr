@@ -7,7 +7,7 @@
   "check_a": [
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 26794,
+      "line_hint": 19701,
       "key": "acceptedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -15,7 +15,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 20284,
+      "line_hint": 14688,
       "key": "actorAccountId",
       "direction": "spec",
       "count": 2,
@@ -23,7 +23,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 2546,
+      "line_hint": 1781,
       "key": "actor_account_id",
       "direction": "spec",
       "count": 1,
@@ -31,7 +31,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 23729,
+      "line_hint": 17708,
       "key": "approvedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -39,23 +39,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 19793,
-      "key": "buyerAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 coupon.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 19894,
-      "key": "buyerAccountIds",
-      "direction": "spec",
-      "count": 2,
-      "reason": "規格描述的是現有 wire，與 coupon.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 25831,
+      "line_hint": 18861,
       "key": "createdByAccountId",
       "direction": "spec",
       "count": 1,
@@ -63,15 +47,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 21979,
-      "key": "issuerAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 coupon.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 23746,
+      "line_hint": 17725,
       "key": "requestedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -79,7 +55,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 20251,
+      "line_hint": 14655,
       "key": "reviewedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -87,7 +63,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 22599,
+      "line_hint": 16622,
       "key": "sellerAccountId",
       "direction": "spec",
       "count": 2,
@@ -95,7 +71,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 20268,
+      "line_hint": 14672,
       "key": "submittedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -103,7 +79,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_delegated_audit.go",
-      "line_hint": 31,
+      "line_hint": 29,
       "key": "sellerAccountId",
       "direction": "outbound",
       "count": 1,
@@ -111,7 +87,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_delegation.go",
-      "line_hint": 72,
+      "line_hint": 43,
       "key": "sellerAccountId",
       "direction": "outbound",
       "count": 1,
@@ -119,7 +95,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 193,
+      "line_hint": 178,
       "key": "actorAccountId",
       "direction": "outbound",
       "count": 1,
@@ -127,7 +103,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 125,
+      "line_hint": 110,
       "key": "reviewedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -135,39 +111,15 @@
     },
     {
       "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 113,
+      "line_hint": 98,
       "key": "submittedByAccountId",
       "direction": "outbound",
       "count": 1,
       "reason": "19 號設計書 §9.2 明列於 ADM 詳情契約、§10.2 對應 product_certification_application.submitted_by_account_id：送件者的登入 principal。同一物件已經帶了營運鍵 storeId，這一欄回答的是另一個問題——賣家換手（store-stint）之後 storeId 不變而送件者會變，稽核要靠它才查得回「當時是誰送的」。改名成 storeId 會讓同一個物件出現兩個同義欄位並丟掉那個資訊。與 admin_delegation.go 的 sellerAccountId 同源。"
     },
     {
-      "file": "gateway/internal/handler/coupon.go",
-      "line_hint": 139,
-      "key": "buyerAccountId",
-      "direction": "inbound",
-      "count": 2,
-      "reason": "請求體欄位（AdminGrantCompensationRequest 與對應 inline var req struct），inbound 排除。"
-    },
-    {
-      "file": "gateway/internal/handler/coupon.go",
-      "line_hint": 83,
-      "key": "buyerAccountIds",
-      "direction": "inbound",
-      "count": 5,
-      "reason": "請求體欄位，inbound 排除。注意它與並存的 buyerIds 是刻意的兩條路：buyerAccountIds 收 account_id 由 Gateway 解析成現任 buyer_id，buyerIds 收呼叫端已握有的 buyer_id（CRM 顧客列表只回得出 buyer_id）。兩者不是重複，刪任一邊都會壞。"
-    },
-    {
-      "file": "gateway/internal/handler/coupon.go",
-      "line_hint": 35,
-      "key": "issuerAccountId",
-      "direction": "outbound",
-      "count": 2,
-      "reason": "CouponTemplateResponse:35 與 templateInfoToMap:1149，值來自 coupon.proto issuer_account_id。填值點 CouponGrpcService.java:1145-1146 直接讀 coupon_templates.issuer_account_id——V6 migration（2026-08-06 issuer identity split）已把原本的語意混雜欄位拆成 issuer_account_id（ADMIN-only）與 issuer_store_id（SELLER-only）兩個互斥欄位，DB 層 CHECK constraint（chk_tpl_issuer_identity）留給後續 contract release 補上，本階段互斥僅由新 code 寫入路徑保證。原條目「保留原名直到 coupon 拆成 issuer_type + 分離鍵」的暫緩條件已滿足：這個名字現在是單一語意下永久正確的名字，不再是待修的設計缺口佔位，繼續留在 baseline 純粹因為 issuerType/issuerAccountId 一組回應欄位仍沿用既有 outbound 命名慣例、非待辦事項。"
-    },
-    {
       "file": "gateway/internal/handler/invoice_admin.go",
-      "line_hint": 1493,
+      "line_hint": 1448,
       "key": "actor_account_id",
       "direction": "swagger",
       "count": 1,
@@ -175,7 +127,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 390,
+      "line_hint": 378,
       "key": "acceptedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -183,7 +135,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 108,
+      "line_hint": 96,
       "key": "actorAccountId",
       "direction": "outbound",
       "count": 1,
@@ -191,7 +143,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 299,
+      "line_hint": 287,
       "key": "approvedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -199,7 +151,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 346,
+      "line_hint": 334,
       "key": "createdByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -207,7 +159,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 298,
+      "line_hint": 286,
       "key": "requestedByAccountId",
       "direction": "outbound",
       "count": 1,

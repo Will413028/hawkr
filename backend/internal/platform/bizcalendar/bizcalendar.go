@@ -34,7 +34,7 @@ const Schema = "bizcalendar"
 // AuditTargetType 是 Import 寫進後台紀錄的對象種類；對象 ID 是年份。
 const AuditTargetType = "holiday_calendar"
 
-// Migrations 回傳 bizcalendar schema 的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳 bizcalendar schema 的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {

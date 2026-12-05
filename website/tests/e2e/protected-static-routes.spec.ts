@@ -4,6 +4,7 @@ import { discoverAppPageRoutes } from "./helpers/app-route-inventory";
 import { expectNoAxeViolations } from "./helpers/axe";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import {
+	mockCouponDefaults,
 	mockMyKyc,
 	mockMyStore,
 	setupGatewayMocks,
@@ -86,6 +87,7 @@ async function prepareAuthenticatedPage(
 		},
 		session: "identity",
 	});
+	await mockCouponDefaults(page, role);
 	await mockMyStore(page, {
 		id: SELLER_FIXTURE_ID,
 		storeName: "路由測試商店",

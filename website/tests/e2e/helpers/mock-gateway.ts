@@ -93,6 +93,12 @@ function sellerMethod(method: string): RegExp {
 }
 export const GET_MY_STORE_URL = sellerMethod("GetMyStore");
 
+export function couponMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponAppService/${method}(?:\\?|$)`,
+	);
+}
+
 /**
  * social 的 Connect 方法（`SocialPublicService`、`SocialAppService`）：同樣打 `/api/connect/{package.Service}/{Method}`，
  * 讀取方法都是 NO_SIDE_EFFECTS（以 GET 呼叫、請求在 `message` query），寫入是 POST 的 JSON body。
@@ -1109,6 +1115,34 @@ async function mockCrmDefaults(page: Page): Promise<void> {
 	];
 	for (const [method, body] of empty) {
 		await page.route(crmMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+}
+
+export async function mockCouponDefaults(
+	page: Page,
+	role: "buyer" | "seller",
+): Promise<void> {
+	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> =
+		role === "buyer"
+			? [
+					["ListMyVouchers", { vouchers: [], nextPageToken: "" }],
+					["ListClaimableCampaigns", { campaigns: [], nextPageToken: "" }],
+				]
+			: [
+					[
+						"ListCampaigns",
+						{
+							campaigns: [],
+							nextPageToken: "",
+							maxActiveCampaigns: 5,
+							activeCampaigns: 0,
+						},
+					],
+				];
+	for (const [method, body] of empty) {
+		await page.route(couponMethod(method), (route) => {
 			void fulfillConnect(route, body);
 		});
 	}

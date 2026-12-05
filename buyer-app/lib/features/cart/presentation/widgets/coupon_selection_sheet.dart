@@ -1,4 +1,5 @@
 import '../cart_typography.dart';
+
 import 'package:hawkr_buyer/core/theme/app_colors.dart';
 import 'package:hawkr_buyer/core/theme/hk_tokens.dart';
 import 'package:hawkr_buyer/shared/icons/app_icon_colors.dart';
@@ -6,8 +7,11 @@ import 'package:hawkr_buyer/shared/widgets/hk_icon.dart';
 import 'package:hawkr_buyer/shared/icons/app_icons.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_empty_state.dart';
 import 'package:hawkr_buyer/shared/widgets/hk_button_label.dart';
+import 'package:hawkr_buyer/core/l10n/ui_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hawkr_api/gen/hawkr/coupon/v1alpha1/coupon.pb.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../../shared/widgets/truck_loading_overlay.dart';
 import 'coupon_helpers.dart';
@@ -23,7 +27,7 @@ class CouponSelectionSheet extends StatelessWidget {
     required this.initiallySelectedId,
   });
 
-  final Future<List<Map<String, dynamic>>> couponsFuture;
+  final Future<List<Voucher>> couponsFuture;
   final String? initiallySelectedId;
 
   @override
@@ -55,7 +59,7 @@ class CouponSelectionSheet extends StatelessWidget {
             const SizedBox(height: HkSpace.sm),
 
             Expanded(
-              child: FutureBuilder<List<Map<String, dynamic>>>(
+              child: FutureBuilder<List<Voucher>>(
                 future: couponsFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
@@ -69,8 +73,7 @@ class CouponSelectionSheet extends StatelessWidget {
                       ),
                     );
                   }
-                  final coupons =
-                      snapshot.data ?? const <Map<String, dynamic>>[];
+                  final coupons = snapshot.data ?? const <Voucher>[];
                   if (coupons.isEmpty) {
                     return const HkEmptyState(
                       key: ValueKey('coupon-picker-empty-state'),
@@ -108,23 +111,24 @@ class CouponSelectionSheet extends StatelessWidget {
 }
 
 /// 優惠券列表中的單張卡片 — 顯示名稱、折扣、有效期限、適用商家。
-class _CouponListTile extends StatelessWidget {
+class _CouponListTile extends ConsumerWidget {
   const _CouponListTile({
     required this.coupon,
     required this.isSelected,
     required this.onApply,
   });
 
-  final Map<String, dynamic> coupon;
+  final Voucher coupon;
   final bool isSelected;
   final VoidCallback onApply;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final title = couponDisplayTitle(coupon);
     final discount = couponDiscountText(coupon);
     final expire = couponExpireText(coupon);
-    final merchant = couponMerchantText(coupon);
+    final merchant = couponMerchantText(coupon, ref.watch(uiLocaleProvider));
+    final storeCode = couponMerchantStoreCode(coupon);
 
     return Container(
       padding: const EdgeInsets.all(HkSpace.lg),
@@ -174,7 +178,16 @@ class _CouponListTile extends StatelessWidget {
           ],
 
           if (merchant.isNotEmpty) ...[
-            Text(merchant, style: CartTypography.support),
+            if (storeCode == null)
+              Text(merchant, style: CartTypography.support)
+            else
+              Semantics(
+                link: true,
+                child: GestureDetector(
+                  onTap: () => context.push('/merchant/$storeCode'),
+                  child: Text(merchant, style: CartTypography.support),
+                ),
+              ),
             const SizedBox(height: HkSpace.xs),
           ],
 

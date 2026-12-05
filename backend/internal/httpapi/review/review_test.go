@@ -706,7 +706,8 @@ func TestReplyReviewMapsNotReplyableToTheContractReason(t *testing.T) {
 func TestEveryModuleReasonTheClientBranchesOnIsMappedToAContractReason(t *testing.T) {
 	want := map[review.Reason]string{
 		review.ReasonAlreadyExists: "REVIEW_ALREADY_EXISTS", review.ReasonOrderNotReviewable: "ORDER_NOT_REVIEWABLE",
-		review.ReasonWindowExpired: "REVIEW_WINDOW_EXPIRED", review.ReasonNotReplyable: "REVIEW_NOT_REPLYABLE",
+		review.ReasonItemHasNoProduct: "ORDER_NOT_REVIEWABLE",
+		review.ReasonWindowExpired:    "REVIEW_WINDOW_EXPIRED", review.ReasonNotReplyable: "REVIEW_NOT_REPLYABLE",
 	}
 	if len(reasons) != len(want) {
 		t.Fatalf("對照表 %d 項，預期 %d", len(reasons), len(want))

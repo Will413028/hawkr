@@ -147,6 +147,7 @@ type Reason string
 
 const (
 	ReasonCampaignNotFound          Reason = "COUPON_CAMPAIGN_NOT_FOUND"
+	ReasonStoreNotFound             Reason = "COUPON_STORE_NOT_FOUND"
 	ReasonVoucherNotFound           Reason = "COUPON_VOUCHER_NOT_FOUND"
 	ReasonCampaignNotActive         Reason = "COUPON_CAMPAIGN_NOT_ACTIVE"
 	ReasonOutsideWindow             Reason = "COUPON_OUTSIDE_WINDOW"
@@ -159,6 +160,7 @@ const (
 	ReasonNotApplicableToStore      Reason = "COUPON_NOT_APPLICABLE_TO_STORE"
 	ReasonBelowThreshold            Reason = "COUPON_BELOW_THRESHOLD"
 	ReasonQuotaExceeded             Reason = "COUPON_QUOTA_EXCEEDED"
+	ReasonStoreNotPublic            Reason = "COUPON_STORE_NOT_PUBLIC"
 	ReasonNotDesignated             Reason = "COUPON_NOT_DESIGNATED"
 	ReasonInvalidStatus             Reason = "COUPON_INVALID_STATUS"
 	ReasonNoVoucherForOrder         Reason = "COUPON_NO_VOUCHER_FOR_ORDER"
@@ -187,6 +189,7 @@ func ReasonOf(err error) Reason {
 
 var reasonText = map[Reason]func(uitext.Locale) uitext.Message{
 	ReasonCampaignNotFound:          text.ReasonCampaignNotFound,
+	ReasonStoreNotFound:             text.ReasonStoreNotFound,
 	ReasonVoucherNotFound:           text.ReasonVoucherNotFound,
 	ReasonCampaignNotActive:         text.ReasonCampaignNotActive,
 	ReasonOutsideWindow:             text.ReasonOutsideWindow,
@@ -199,6 +202,7 @@ var reasonText = map[Reason]func(uitext.Locale) uitext.Message{
 	ReasonNotApplicableToStore:      text.ReasonNotApplicableToStore,
 	ReasonBelowThreshold:            text.ReasonBelowThreshold,
 	ReasonQuotaExceeded:             text.ReasonQuotaExceeded,
+	ReasonStoreNotPublic:            text.ReasonStoreNotPublic,
 	ReasonNotDesignated:             text.ReasonNotDesignated,
 	ReasonInvalidStatus:             text.ReasonInvalidStatus,
 	ReasonNoVoucherForOrder:         text.ReasonNoVoucherForOrder,
@@ -218,9 +222,27 @@ func NotFound(ctx context.Context, r Reason) error {
 	return WithReason(apperr.NotFound("%s", message(ctx, r)), r)
 }
 
+func RequireStoreExists(ctx context.Context, exists func(context.Context, int64) (bool, error), storeID int64) error {
+	ok, err := exists(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return NotFound(ctx, ReasonStoreNotFound)
+	}
+	return nil
+}
+
 // Precondition 回傳 FailedPrecondition 分類、帶業務原因與該原因的句子的錯誤。
 func Precondition(ctx context.Context, r Reason) error {
 	return WithReason(apperr.FailedPrecondition("%s", message(ctx, r)), r)
+}
+
+func RequireFirstExposure(ctx context.Context, firstExposed bool) error {
+	if firstExposed {
+		return nil
+	}
+	return Precondition(ctx, ReasonStoreNotPublic)
 }
 
 // InvalidKey 是欄位錯誤的使用者面句子（模組的 internal/text）。
@@ -243,7 +265,7 @@ const (
 	InvalidIssuerInvalid                    InvalidKey = "invalid.issuer_invalid"
 	InvalidTotalLimitNegative               InvalidKey = "invalid.total_limit_negative"
 	InvalidStoreOrTargetInvalid             InvalidKey = "invalid.store_or_target_invalid"
-	InvalidMemberNeedsStore                 InvalidKey = "invalid.member_needs_store"
+	InvalidAdminMemberTarget                InvalidKey = "invalid.admin_member_target"
 	InvalidCompensationNotCreatable         InvalidKey = "invalid.compensation_not_creatable"
 	InvalidTargetTypeInvalid                InvalidKey = "invalid.target_type_invalid"
 	InvalidTargetListOnlyDesignated         InvalidKey = "invalid.target_list_only_designated"
@@ -284,7 +306,7 @@ var invalidText = map[InvalidKey]func(uitext.Locale) uitext.Message{
 	InvalidIssuerInvalid:                    text.InvalidIssuerInvalid,
 	InvalidTotalLimitNegative:               text.InvalidTotalLimitNegative,
 	InvalidStoreOrTargetInvalid:             text.InvalidStoreOrTargetInvalid,
-	InvalidMemberNeedsStore:                 text.InvalidMemberNeedsStore,
+	InvalidAdminMemberTarget:                text.InvalidAdminMemberTarget,
 	InvalidCompensationNotCreatable:         text.InvalidCompensationNotCreatable,
 	InvalidTargetTypeInvalid:                text.InvalidTargetTypeInvalid,
 	InvalidTargetListOnlyDesignated:         text.InvalidTargetListOnlyDesignated,

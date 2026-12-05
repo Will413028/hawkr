@@ -4,6 +4,10 @@
       "message": "操作的管理員不正確",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
+    "invalid.admin_member_target": {
+      "message": "平台活動不能以會員設定對象",
+      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
+    },
     "invalid.amount_invalid": {
       "message": "補償金額或使用門檻超出允許範圍",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
@@ -58,10 +62,6 @@
     },
     "invalid.issuer_invalid": {
       "message": "發行者必須是平台或一家店家",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
-    "invalid.member_needs_store": {
-      "message": "會員活動必須指定店家",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
     "invalid.order_amount_invalid": {
@@ -203,6 +203,14 @@
     "reason.quota_exceeded": {
       "message": "同時進行的活動數已達上限",
       "description": "賣家同時進行的活動數達配額（COUPON_QUOTA_EXCEEDED）。"
+    },
+    "reason.store_not_found": {
+      "message": "找不到這家店",
+      "description": "店家配額查詢或設定時店家不存在（COUPON_STORE_NOT_FOUND）。"
+    },
+    "reason.store_not_public": {
+      "message": "店家尚未公開，無法建立優惠券",
+      "description": "建立限店優惠券時，店家尚未有公開名片（COUPON_STORE_NOT_PUBLIC）。"
     },
     "reason.store_suspended": {
       "message": "這家店目前無法使用優惠券",

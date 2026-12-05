@@ -24,7 +24,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -38,7 +38,7 @@ type Deps struct {
 	DB *db.DB
 	// LLM 取自 internal/platform/llm 的單一建構點（Model.LLM()）；模組不自建 client。
 	LLM adkmodel.LLM
-	// Orders 是讀買家訂單的 port，由 cmd/hawkr 以訂單服務的 client 實作。
+	// Orders 是讀買家訂單的 port，由 internal/app 以訂單服務的 client 實作。
 	Orders OrderReader
 	// Now 回現在時間，空值取系統時間。
 	Now func() time.Time

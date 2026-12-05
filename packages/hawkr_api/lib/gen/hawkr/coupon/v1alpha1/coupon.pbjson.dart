@@ -186,16 +186,7 @@ const Campaign$json = {
       '10': 'store',
       '17': true
     },
-    {
-      '1': 'store_id',
-      '3': 8,
-      '4': 1,
-      '5': 9,
-      '8': {},
-      '9': 2,
-      '10': 'storeId',
-      '17': true
-    },
+    {'1': 'store_id', '3': 8, '4': 1, '5': 9, '8': {}, '10': 'storeId'},
     {
       '1': 'start_time',
       '3': 9,
@@ -218,7 +209,6 @@ const Campaign$json = {
   '8': [
     {'1': 'discount'},
     {'1': '_store'},
-    {'1': '_store_id'},
   ],
 };
 
@@ -230,11 +220,11 @@ final $typed_data.Uint8List campaignDescriptor = $convert.base64Decode(
     'JjZW50RGlzY291bnRCA+BBA0gAUgdwZXJjZW50Ei4KEHRocmVzaG9sZF9hbW91bnQYBSABKANC'
     'A+BBA1IPdGhyZXNob2xkQW1vdW50EkcKC3RhcmdldF90eXBlGAYgASgOMiEuaGF3a3IuY291cG'
     '9uLnYxYWxwaGExLlRhcmdldFR5cGVCA+BBA1IKdGFyZ2V0VHlwZRJACgVzdG9yZRgHIAEoCzIg'
-    'Lmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmRCA+BBA0gBUgVzdG9yZYgBARIjCghzdG'
-    '9yZV9pZBgIIAEoCUID4EEDSAJSB3N0b3JlSWSIAQESPgoKc3RhcnRfdGltZRgJIAEoCzIaLmdv'
-    'b2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA1IJc3RhcnRUaW1lEjoKCGVuZF90aW1lGAogAS'
-    'gLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDUgdlbmRUaW1lQgoKCGRpc2NvdW50'
-    'QggKBl9zdG9yZUILCglfc3RvcmVfaWQ=');
+    'Lmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmRCA+BBA0gBUgVzdG9yZYgBARIeCghzdG'
+    '9yZV9pZBgIIAEoCUID4EEDUgdzdG9yZUlkEj4KCnN0YXJ0X3RpbWUYCSABKAsyGi5nb29nbGUu'
+    'cHJvdG9idWYuVGltZXN0YW1wQgPgQQNSCXN0YXJ0VGltZRI6CghlbmRfdGltZRgKIAEoCzIaLm'
+    'dvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA1IHZW5kVGltZUIKCghkaXNjb3VudEIICgZf'
+    'c3RvcmU=');
 
 @$core.Deprecated('Use voucherDescriptor instead')
 const Voucher$json = {

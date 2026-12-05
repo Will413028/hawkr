@@ -245,9 +245,19 @@ func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	if got := f.card(t, lagging.StoreID); got.Status != CardOpen {
 		t.Fatalf("job 還沒追上的可曝光店 card=%+v, want OPEN", got)
 	}
+	state, err := f.module.StoreState(context.Background(), lagging.StoreID)
+	must(t, err)
+	if state.FirstExposed || !state.HasPublicCard || state.Card == nil {
+		t.Fatalf("stamp lag state=%+v，應有卡但尚未記首次公開", state)
+	}
 	f.suspend(t, lagging.StoreID)
 	if got := f.cardIDs(t, lagging.StoreID); len(got) != 0 {
 		t.Fatalf("沒被記下的店被停權之後不該有卡片：%v", got)
+	}
+	state, err = f.module.StoreState(context.Background(), lagging.StoreID)
+	must(t, err)
+	if state.FirstExposed || state.HasPublicCard || state.Card != nil {
+		t.Fatalf("stamp lag 結束後 state=%+v，應沒有首次公開事實與卡片", state)
 	}
 	f.suspend(t, stamped.StoreID)
 	if got := f.card(t, stamped.StoreID); got.Status != CardPaused {
@@ -710,6 +720,16 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	}
 	cards, err := f.module.StoreCards(ctx, ids)
 	must(t, err)
+	missingID := int64(9_999_999_999)
+	stateByID := make(map[int64]StoreState, len(ids)+1)
+	for _, id := range append(slices.Clone(ids), missingID) {
+		state, err := f.module.StoreState(ctx, id)
+		must(t, err)
+		stateByID[id] = state
+	}
+	if stateByID[missingID] != (StoreState{StoreID: missingID}) {
+		t.Fatalf("missing store state=%+v", stateByID[missingID])
+	}
 	byID := make(map[int64]StoreCard, len(cards))
 	for _, c := range cards {
 		byID[c.StoreID] = c
@@ -717,8 +737,12 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	var withCard, withoutCard int
 	for _, e := range exposures {
 		card, hasCard := byID[e.Store.StoreID]
+		state := stateByID[e.Store.StoreID]
 		if e.HasPublicCard != hasCard || e.Exposable != (hasCard && card.Status == CardOpen) {
 			t.Errorf("store %d：HasPublicCard=%v Exposable=%v，card=%+v（有卡片 %v）", e.Store.StoreID, e.HasPublicCard, e.Exposable, card, hasCard)
+		}
+		if !state.Exists || state.Closed != (e.Store.Status == Closed) || state.HasPublicCard != hasCard || state.FirstExposed && !hasCard || (state.Card != nil) != hasCard {
+			t.Errorf("store %d：state=%+v，exposure=%+v card=%v", e.Store.StoreID, state, e, hasCard)
 		}
 		if hasCard {
 			withCard++
@@ -728,5 +752,10 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	}
 	if withCard == 0 || withoutCard == 0 {
 		t.Fatalf("測試要同時涵蓋有卡片（%d）與沒有卡片（%d）的店", withCard, withoutCard)
+	}
+	state, err := f.module.StoreState(ctx, visible[0])
+	must(t, err)
+	if !state.Exists || !state.HasPublicCard {
+		t.Fatalf("single store state=%+v", state)
 	}
 }

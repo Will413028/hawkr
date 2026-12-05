@@ -1,0 +1,130 @@
+{
+  "mutants": [
+    {
+      "id": "checkout-coupon-template-id",
+      "stack": "website",
+      "file": "website/lib/checkout/repo.ts",
+      "old": "couponTemplateId: body.couponTemplateId",
+      "new": "couponTemplateId: \"\"",
+      "test": "lib/checkout/coupon-template-id.unit.test.ts preserves the selected coupon campaign id",
+      "why": "確保結帳把選中券的活動 ID 送在 couponTemplateId。"
+    },
+    {
+      "id": "claim-campaign-id",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "await couponAppClient().claimCoupon({ campaignId });",
+      "new": "await couponAppClient().claimCoupon({ campaignId: \"wrong-campaign\" });",
+      "test": "lib/coupons/repo.unit.test.ts sends the selected campaign id",
+      "why": "確保 ClaimCoupon 的 campaign_id 使用呼叫端選定的活動 ID。"
+    },
+    {
+      "id": "percent-max-amount-required",
+      "stack": "website",
+      "file": "website/features/seller-center/coupons/CouponFormClient.tsx",
+      "old": "if (!Number.isInteger(cap) || cap <= 0)",
+      "new": "if (Number.isInteger(cap) && cap <= 0)",
+      "test": "features/seller-center/coupons/CouponFormClient.unit.test.ts percent campaign without max amount cannot be submitted",
+      "why": "確保百分比活動缺少折抵上限時，表單不會送出建立請求。"
+    },
+    {
+      "id": "coupon-store-scope-uses-presence",
+      "stack": "website",
+      "file": "website/features/account/screens/coupons/CouponsClient.tsx",
+      "old": "c.hasStore ?",
+      "new": "Boolean(storeName) ?",
+      "test": "features/account/screens/coupons/CouponsClient.unit.test.ts store-scoped coupon without a name shows the closed-store label",
+      "why": "確保店家券的範圍依 StoreCard 存在判斷，不會因店名缺少而誤顯示成平台券。"
+    },
+    {
+      "id": "buyer-checkout-coupon-template-id",
+      "stack": "flutter:buyer-app",
+      "file": "buyer-app/lib/features/cart/presentation/widgets/checkout_payment_sheet.dart",
+      "old": "String _couponTemplateIdFrom(Voucher coupon) => coupon.campaign.id;",
+      "new": "String _couponTemplateIdFrom(Voucher coupon) => '';",
+      "test": "test/features/cart/checkout_payment_sheet_layout_test.dart selected voucher sends its campaign id as couponTemplateId",
+      "why": "確保結帳預覽仍帶上所選券的 campaign id 作為 couponTemplateId。"
+    },
+    {
+      "id": "buyer-claim-campaign-id",
+      "stack": "flutter:buyer-app",
+      "file": "buyer-app/lib/features/wallet/data/coupon_repository.dart",
+      "old": "ClaimCouponRequest(campaignId: campaignId)",
+      "new": "ClaimCouponRequest(campaignId: 'wrong-campaign')",
+      "test": "test/features/wallet/coupon_claim_endpoint_contract_test.dart 領券 RPC 使用 campaign_id，並回傳新建立的 voucher",
+      "why": "確保 ClaimCoupon 的 campaign_id 使用呼叫端選定的活動 ID。"
+    },
+    {
+      "id": "buyer-coupon-store-presence",
+      "stack": "flutter:buyer-app",
+      "file": "buyer-app/lib/features/wallet/presentation/wallet_screen.dart",
+      "old": "String walletCouponIssuerLabel({\n  required bool isStoreScoped,\n  required String storeName,\n  required UiLocale locale,\n}) {\n  if (!isStoreScoped) return 'Hawkr 全站優惠';\n  final name = storeName.trim();\n  return name.isEmpty ? commonStoreCardClosedStore(locale) : name;\n}",
+      "new": "String walletCouponIssuerLabel({\n  required bool isStoreScoped,\n  required String storeName,\n  required UiLocale locale,\n}) {\n  final name = storeName.trim();\n  if (name.isEmpty) return 'Hawkr 全站優惠';\n  if (!isStoreScoped) return 'Hawkr 全站優惠';\n  return name;\n}",
+      "test": "test/features/wallet/wallet_coupon_architecture_test.dart wallet coupon issuer branches on store presence, not store name",
+      "why": "確保店家券依 StoreCard 存在判斷，名稱未設時仍顯示已關閉的店家文案。"
+    },
+    {
+      "id": "seller-campaign-requires-public-card",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/coupon.go",
+      "old": "if err := model.RequireFirstExposure(ctx, state.FirstExposed); err != nil {\n\t\t\treturn Campaign{}, StoreState{}, err\n\t\t}",
+      "new": "if err := error(nil); err != nil {\n\t\t\treturn Campaign{}, StoreState{}, err\n\t\t}",
+      "test": "internal/modules/coupon ^TestCreateCampaignRequiresFirstExposure$",
+      "why": "確保賣家建立限店活動前會拒絕沒有公開名片的店家。"
+    },
+    {
+      "id": "compensation-requires-public-card",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if _, err := s.d.RequireFirstExposure(ctx, in.StoreID); err != nil {\n\t\treturn CompensationResult{}, err\n\t}",
+      "new": "if _, err := s.d.RequireFirstExposure(ctx, in.StoreID); err != nil {\n\t\t_ = err\n\t}",
+      "test": "internal/modules/coupon ^TestIssueCompensationRequiresFirstExposure$",
+      "why": "確保補償券發放前會拒絕沒有公開名片的店家。"
+    },
+    {
+      "id": "campaign-conversion-requires-store-field",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "out.Store = card",
+      "new": "out.Store = nil",
+      "test": "internal/httpapi/coupon ^TestToCampaignDoesNotInventMissingStoreCard$",
+      "why": "確保活動轉換時沿用實際存在的店家名片，缺少時不合成名片。"
+    },
+    {
+      "id": "claim-requires-public-card",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if err != nil {\n\t\treturn ClaimResult{}, err\n\t}\n\tres := ClaimResult{StoreCard: card}",
+      "new": "if false {\n\t\treturn ClaimResult{}, err\n\t}\n\tres := ClaimResult{StoreCard: card}",
+      "test": "internal/modules/coupon ^TestClaimRequiresFirstExposure$",
+      "why": "確保買家用活動 ID 領券時也不能在店家失去公開名片後新取得店家券。"
+    },
+    {
+      "id": "seller-end-campaign-id",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/coupon/data/coupon_repository.dart",
+      "old": "EndCampaignRequest(campaignId: campaignId)",
+      "new": "EndCampaignRequest(campaignId: 'wrong-campaign')",
+      "test": "test/features/coupon/data/coupon_repository_test.dart ends the requested campaign id",
+      "why": "確保 EndCampaign 使用呼叫端指定的 campaign id。"
+    },
+    {
+      "id": "seller-create-campaign-threshold",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/coupon/data/coupon_form_model.dart",
+      "old": "thresholdAmount: _asInt64(\n      thresholdAmount.trim().isEmpty ? '0' : thresholdAmount.trim(),\n    )",
+      "new": "thresholdAmount: _zero",
+      "test": "test/features/coupon/data/coupon_repository_test.dart creates campaign with its threshold amount",
+      "why": "確保 CreateCampaign 保留使用者設定的 threshold_amount。"
+    },
+    {
+      "id": "seller-percent-max-amount-required",
+      "stack": "flutter:seller-app",
+      "file": "seller-app/lib/features/coupon/data/coupon_form_model.dart",
+      "old": "if (value.isEmpty) return CouponFormError.maxDiscountRequired;",
+      "new": "if (false) return CouponFormError.maxDiscountRequired;",
+      "test": "test/features/coupon/coupon_form_validation_test.dart percent campaign requires a positive maximum discount amount",
+      "why": "確保 AddCouponScreen 與 CouponEditorScreen 共用驗證，缺少 max_amount 時不會送出百分比活動。"
+    }
+  ]
+}

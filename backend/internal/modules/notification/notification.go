@@ -45,7 +45,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -363,7 +363,7 @@ func (m *Module) RemoveEmailSuppression(ctx context.Context, address string) (bo
 	return m.suppress.RemoveHardBounce(ctx, address)
 }
 
-// AddWorkers 登記 River worker（意圖展開、渠道投遞、保留期清除、個資清除）。由 cmd/hawkr 的 worker 接上。
+// AddWorkers 登記 River worker（意圖展開、渠道投遞、保留期清除、個資清除）。由 internal/app 的 worker 接上。
 func (m *Module) AddWorkers(workers *river.Workers) {
 	m.intake.AddWorkers(workers)
 	m.deliver.AddWorkers(workers)
