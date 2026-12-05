@@ -549,6 +549,15 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	}
 }
 
+func TestGetMyShippingFeeNotFoundWhenUnconfigured(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.apply(t)
+	_, err := f.app.GetMyShippingFee(ctx, connect.NewRequest(&pb.GetMyShippingFeeRequest{}))
+	wantCode(t, err, connect.CodeNotFound, "")
+}
+
 func TestUpdateMyStoreVersionConflictAndMissingEtag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

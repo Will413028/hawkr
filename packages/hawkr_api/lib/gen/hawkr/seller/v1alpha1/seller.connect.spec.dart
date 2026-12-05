@@ -92,7 +92,7 @@ abstract final class SellerAppService {
     idempotency: connect.Idempotency.idempotent,
   );
 
-  /// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+  /// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
   /// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
   static const getMyShippingFee = connect.Spec(
     '/$name/GetMyShippingFee',

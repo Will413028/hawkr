@@ -6,6 +6,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
+const (
+	MinHandlingDays int32 = 1
+	MaxHandlingDays int32 = 7
+)
+
 type ShippingFeeRule struct {
 	FlatFee               int64
 	FreeShippingThreshold *int64
@@ -33,7 +38,7 @@ type ShippingFeeQuote struct {
 
 func QuoteShippingFee(rule ShippingFeeRule, subtotal int64) (ShippingFeeQuote, error) {
 	if subtotal < 0 {
-		return ShippingFeeQuote{}, apperr.InvalidInputOn([]string{"subtotal"}, "商品小計不能是負數")
+		return ShippingFeeQuote{}, apperr.InvalidInputOn([]string{"subtotal"}, "subtotal must not be negative")
 	}
 	if rule.FreeShippingThreshold == nil {
 		return ShippingFeeQuote{Fee: rule.FlatFee}, nil

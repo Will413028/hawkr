@@ -183,7 +183,7 @@ type SellerAppServiceClient interface {
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
-	// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+	// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
 	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
 	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
@@ -726,7 +726,7 @@ type SellerAppServiceHandler interface {
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
-	// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+	// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
 	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
 	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，

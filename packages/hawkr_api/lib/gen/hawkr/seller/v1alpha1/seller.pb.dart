@@ -2126,6 +2126,7 @@ class ShippingFeeSettings extends $pb.GeneratedMessage {
           ShippingFeeSettings.$_createMessage);
   static ShippingFeeSettings? _defaultInstance;
 
+  /// 新台幣整數元，範圍為 0 以上；0 表示免運。
   @$pb.TagNumber(1)
   $fixnum.Int64 get flatFee => $_getI64(0);
   @$pb.TagNumber(1)
@@ -2135,6 +2136,7 @@ class ShippingFeeSettings extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearFlatFee() => $_clearField(1);
 
+  /// 新台幣整數元，範圍為 1 以上；未設定表示不提供免運。設定時 flat_fee 必須大於 0。
   @$pb.TagNumber(2)
   $fixnum.Int64 get freeShippingThreshold => $_getI64(1);
   @$pb.TagNumber(2)
@@ -2144,6 +2146,7 @@ class ShippingFeeSettings extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearFreeShippingThreshold() => $_clearField(2);
 
+  /// 必填，範圍為 1 到 7 天。
   @$pb.TagNumber(3)
   $core.int get handlingDays => $_getIZ(2);
   @$pb.TagNumber(3)
@@ -9519,7 +9522,7 @@ class SellerAppServiceApi {
           request,
           CompleteMyStoreOnboardingResponse());
 
-  /// GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+  /// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
   /// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
   $async.Future<GetMyShippingFeeResponse> getMyShippingFee(
           $pb.ClientContext? ctx, GetMyShippingFeeRequest request) =>

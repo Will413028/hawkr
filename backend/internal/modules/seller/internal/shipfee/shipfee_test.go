@@ -34,6 +34,11 @@ func TestValidateReportsEveryInvalidField(t *testing.T) {
 	if len(fields) != 3 || !fields["FlatFee"] || !fields["FreeShippingThreshold"] || !fields["HandlingDays"] {
 		t.Fatalf("violations=%v", ae.FieldViolations())
 	}
+	err = Validate(ctx, model.ShippingFeeRule{FlatFee: 0, FreeShippingThreshold: i64(500), HandlingDays: 3})
+	ae = nil
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "FreeShippingThreshold" {
+		t.Fatalf("threshold with zero fee violations=%v err=%v", ae, err)
+	}
 	for _, days := range []int32{0, 8, -1} {
 		if Validate(ctx, model.ShippingFeeRule{HandlingDays: days}) == nil {
 			t.Errorf("處理天數 %d 要被拒絕", days)

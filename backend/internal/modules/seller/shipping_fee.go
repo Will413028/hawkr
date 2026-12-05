@@ -4,6 +4,9 @@ import (
 	"context"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ShippingFeeRule = model.ShippingFeeRule
@@ -16,7 +19,14 @@ func QuoteShippingFee(rule ShippingFeeRule, subtotal int64) (ShippingFeeQuote, e
 }
 
 func (m *Module) ShippingFee(ctx context.Context, storeID int64) (*ShippingFeeSettings, error) {
-	return m.shipFee.Get(ctx, storeID)
+	settings, err := m.shipFee.Get(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if settings == nil {
+		return nil, apperr.NotFound(sellertext.ShippingFeeSettingsNotFound(uitext.LocaleFrom(ctx)).Text)
+	}
+	return settings, nil
 }
 
 func (m *Module) ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error) {

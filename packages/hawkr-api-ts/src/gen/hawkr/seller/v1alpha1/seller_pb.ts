@@ -783,16 +783,22 @@ export const CompleteMyStoreOnboardingResponseSchema: GenMessage<CompleteMyStore
  */
 export type ShippingFeeSettings = Message<"hawkr.seller.v1alpha1.ShippingFeeSettings"> & {
   /**
+   * 新台幣整數元，範圍為 0 以上；0 表示免運。
+   *
    * @generated from field: optional int64 flat_fee = 1;
    */
   flatFee?: bigint | undefined;
 
   /**
+   * 新台幣整數元，範圍為 1 以上；未設定表示不提供免運。設定時 flat_fee 必須大於 0。
+   *
    * @generated from field: optional int64 free_shipping_threshold = 2;
    */
   freeShippingThreshold?: bigint | undefined;
 
   /**
+   * 必填，範圍為 1 到 7 天。
+   *
    * @generated from field: int32 handling_days = 3;
    */
   handlingDays: number;
@@ -3803,6 +3809,8 @@ export enum OnboardingTaskId {
   PAYMENT_ACCOUNT = 3,
 
   /**
+   * 運費設定：賣家店家的運費規則已設定。
+   *
    * @generated from enum value: ONBOARDING_TASK_ID_SHIPPING_FEE = 4;
    */
   SHIPPING_FEE = 4,
@@ -3914,6 +3922,8 @@ export enum OnboardingAction {
   CONTACT_SUPPORT = 5,
 
   /**
+   * 到運費設定編輯固定運費、免運門檻與處理天數。
+   *
    * @generated from enum value: ONBOARDING_ACTION_EDIT_SHIPPING_FEE = 6;
    */
   EDIT_SHIPPING_FEE = 6,
@@ -5083,7 +5093,7 @@ export const SellerAppService: GenService<{
     output: typeof CompleteMyStoreOnboardingResponseSchema;
   },
   /**
-   * GetMyShippingFee 回傳呼叫者店家的運費設定。還沒設定時回成功，settings 不設（client 以此顯示「尚未設定」，不是錯誤）。
+   * GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
    * 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
    *
    * @generated from rpc hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee

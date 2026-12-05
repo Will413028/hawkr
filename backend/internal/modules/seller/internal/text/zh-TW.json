@@ -247,6 +247,10 @@
       },
       "description": "登入的檢舉人重複送出，而原本那一筆的補充已達上限（MaxSupplements）。max 是上限。"
     },
+    "shipping_fee.already_exists": {
+      "message": "店家已經有運費設定；要修改請帶上讀取時的版本。",
+      "description": "建立運費設定時已存在設定列。"
+    },
     "shipping_fee.flat_fee_negative": {
       "message": "固定運費不能是負數。",
       "description": "運費設定：固定運費小於 0。"
@@ -259,9 +263,21 @@
       "message": "這家店還沒有設定運費。",
       "description": "報價：店家沒有運費設定列（還沒設定），不給預設值。"
     },
+    "shipping_fee.settings_not_found": {
+      "message": "找不到店家的運費設定。",
+      "description": "讀取呼叫者店家的運費設定時尚未設定。"
+    },
     "shipping_fee.threshold_not_positive": {
       "message": "免運門檻必須大於 0；不設免運門檻時請留空。",
       "description": "運費設定：免運門檻有值但不大於 0（沒有門檻是不填，不是 0）。"
+    },
+    "shipping_fee.threshold_requires_positive_flat_fee": {
+      "message": "設定免運門檻時，固定運費必須大於 0。",
+      "description": "運費設定：免運門檻有值但固定運費為 0。"
+    },
+    "shipping_fee.version_conflict": {
+      "message": "運費設定已被修改。",
+      "description": "運費設定的版本與目前版本不符。"
     }
   },
   "staff": {

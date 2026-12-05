@@ -357,6 +357,8 @@ class OnboardingTaskId extends $pb.ProtobufEnum {
   static const OnboardingTaskId ONBOARDING_TASK_ID_PAYMENT_ACCOUNT =
       OnboardingTaskId._(
           3, _omitEnumNames ? '' : 'ONBOARDING_TASK_ID_PAYMENT_ACCOUNT');
+
+  /// 運費設定：賣家店家的運費規則已設定。
   static const OnboardingTaskId ONBOARDING_TASK_ID_SHIPPING_FEE =
       OnboardingTaskId._(
           4, _omitEnumNames ? '' : 'ONBOARDING_TASK_ID_SHIPPING_FEE');
@@ -454,6 +456,8 @@ class OnboardingAction extends $pb.ProtobufEnum {
   static const OnboardingAction ONBOARDING_ACTION_CONTACT_SUPPORT =
       OnboardingAction._(
           5, _omitEnumNames ? '' : 'ONBOARDING_ACTION_CONTACT_SUPPORT');
+
+  /// 到運費設定編輯固定運費、免運門檻與處理天數。
   static const OnboardingAction ONBOARDING_ACTION_EDIT_SHIPPING_FEE =
       OnboardingAction._(
           6, _omitEnumNames ? '' : 'ONBOARDING_ACTION_EDIT_SHIPPING_FEE');

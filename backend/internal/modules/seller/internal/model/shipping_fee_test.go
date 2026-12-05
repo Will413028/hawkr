@@ -23,7 +23,7 @@ func TestQuoteShippingFeeBoundaries(t *testing.T) {
 		{"沒有門檻是固定運費且沒有差額", ShippingFeeRule{FlatFee: 60, HandlingDays: 3}, 1_000_000, 60, nil},
 		{"沒有門檻不是門檻 0", ShippingFeeRule{FlatFee: 60, HandlingDays: 3}, 0, 60, nil},
 		{"固定運費 0 沒有門檻", ShippingFeeRule{FlatFee: 0, HandlingDays: 3}, 100, 0, nil},
-		{"固定運費 0 未達門檻", ShippingFeeRule{FlatFee: 0, FreeShippingThreshold: i64(500), HandlingDays: 3}, 100, 0, i64(400)},
+		{"固定運費 0 沒有門檻", ShippingFeeRule{FlatFee: 0, HandlingDays: 3}, 100, 0, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := QuoteShippingFee(c.rule, c.subtotal)
