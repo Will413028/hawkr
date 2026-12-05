@@ -357,7 +357,7 @@ public class OrderService {
         enqueueCouponReleaseIfHeld(order);
         eventPublisher.emitSellerOrderUpdated(
                 order.getStoreId(), orderNo, OrderEventPublisher.SRC_SYSTEM,
-                OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value(), null);
+                OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value());
     }
 
     /**

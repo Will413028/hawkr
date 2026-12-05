@@ -223,7 +223,7 @@ public class PaymentEventHandler {
 
         orderEventPublisher.emitSellerOrderUpdated(
                 order.getStoreId(), orderId, OrderEventPublisher.SRC_PAYUNI_WEBHOOK,
-                OrderStatus.PENDING_PAYMENT.value(), OrderStatus.PAID.value(), null);
+                OrderStatus.PENDING_PAYMENT.value(), OrderStatus.PAID.value());
 
         String shippingMethod = order.getShippingMethod() != null ? order.getShippingMethod() : "";
         OrderInvoiceSnapshotEntity invoiceSnapshot =
@@ -356,7 +356,7 @@ public class PaymentEventHandler {
         log.info("PaymentEventHandler.cancelExpired.success", "超時訂單已取消（TX 內）", "orderNo", orderNo);
         orderEventPublisher.emitSellerOrderUpdated(
                 order.getStoreId(), orderNo, OrderEventPublisher.SRC_SYSTEM,
-                OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value(), null);
+                OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value());
         return new CancelInfo(orderNo, order.getCheckoutId(),
                 order.getBuyerId(), order.getCouponInstanceId());
     }
@@ -389,7 +389,7 @@ public class PaymentEventHandler {
             log.info("PaymentEventHandler.cancelOrder.success", reason + "，取消訂單", "orderNo", orderNo);
             orderEventPublisher.emitSellerOrderUpdated(
                     order.getStoreId(), orderNo, OrderEventPublisher.SRC_SYSTEM,
-                    OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value(), null);
+                    OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value());
             return true;
         }
 

@@ -59,34 +59,13 @@ public class OrderEventPublisher {
     public static final String SRC_SYSTEM = "system";
 
     /**
-     * 發布 seller.order.updated 事件（賣家工作區 realtime invalidation，41 §四之二）。
-     *
-     * <ul>
-     *   <li>事務同步啟用（@Transactional 路徑）→ 註冊 afterCommit hook，「DB commit 成功後才發」，
-     *       避免事務 rollback 仍發幽靈事件。</li>
-     *   <li>事務同步未啟用（MQ consumer manual-ack 路徑，狀態已由 mapper 各自 commit）→ eager publish。</li>
-     * </ul>
-     *
-     * best-effort：失敗僅記 error log，不中斷主流程；漏推由前端 {@code ready.bufferMiss} + REST 全刷兜底，
-     * 不引入 application-level outbox（docs/dev-guidelines/backend-service-responsibility-boundaries.md）。
-     *
-     * @param storeId 賣家 store_id surrogate —— <b>原樣進 payload，不反解析</b>。gateway SSE 的
-     *                訂閱端（notification_inbox.go 的 resolveNotificationUserID）自 2026-08-30 起
-     *                對賣家回傳 current store_id，topic 因此是 {@code notification:user:{store_id}}。
-     * @param orderNo         訂單號
-     * @param source          事件來源（SRC_* 常數）
-     * @param previousStatus  前一個 order status code（可為 null）
-     * @param status          最新 order status code（可為 null）
-     * @param shipmentStatus  最新 shipment status code（可為 null；物流來源時帶）
-     */
-    /**
      * by-orderNo 便利 overload：內部反查 store_id 後 emit（供新增碼避免各處手抄
      * 「查 seller + emit」組合；既有 caller 已持有 storeId 者仍用完整版）。
      */
     public void emitSellerOrderUpdated(String orderNo, String source,
                                        String previousStatus, String status) {
         Long storeId = orderRepository.findStoreIdByOrderNo(orderNo);
-        emitSellerOrderUpdated(storeId, orderNo, source, previousStatus, status, null);
+        emitSellerOrderUpdated(storeId, orderNo, source, previousStatus, status);
     }
 
     /**
@@ -101,7 +80,7 @@ public class OrderEventPublisher {
      *                事件 100% 送不到且無任何 log。反解析已移除，兩端同為 store_id 空間。
      */
     public void emitSellerOrderUpdated(Long storeId, String orderNo, String source,
-                                       String previousStatus, String status, String shipmentStatus) {
+                                       String previousStatus, String status) {
         if (storeId == null || storeId <= 0 || orderNo == null || orderNo.isEmpty()) {
             log.warn("OrderEventPublisher.emitSellerOrderUpdated.skip",
                     "缺 storeId 或 orderNo，跳過 seller.order.updated"
@@ -109,7 +88,7 @@ public class OrderEventPublisher {
             return;
         }
         SellerOrderUpdatedPayload payload = new SellerOrderUpdatedPayload(
-                storeId, orderNo, source, previousStatus, status, shipmentStatus,
+                storeId, orderNo, source, previousStatus, status,
                 DateTimeUtils.formatIso8601(DateTimeUtils.nowUtc()));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

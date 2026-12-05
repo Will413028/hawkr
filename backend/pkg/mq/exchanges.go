@@ -6,7 +6,6 @@ const (
 	ExchangeInvoice      = "hawkr.invoice"
 	ExchangeMarketing    = "hawkr.marketing"
 	ExchangeDelayed      = "hawkr.delayed"
-	ExchangeShipping     = "hawkr.shipping"
 	ExchangeReview       = "hawkr.review"
 	ExchangeGovernance   = "hawkr.governance"
 	ExchangeBuyer        = "hawkr.buyer"
@@ -38,9 +37,6 @@ const (
 	RoutingKeyPaymentSuccess = "payment.success"
 	RoutingKeyPaymentFailed  = "payment.failed"
 	RoutingKeyPaymentExpired = "payment.expired"
-
-	RoutingKeyShipmentCreated   = "shipment.created"
-	RoutingKeyShipmentDelivered = "shipment.delivered"
 
 	RoutingKeyReviewCreated = "review.created"
 	RoutingKeyReviewHidden  = "review.hidden"
