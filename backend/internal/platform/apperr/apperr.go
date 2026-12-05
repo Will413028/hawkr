@@ -250,6 +250,8 @@ var ReasonProductNotPublished = newReason("PRODUCT_NOT_PUBLISHED")
 
 var ReasonProductNotPurchasable = newReason("PRODUCT_NOT_PURCHASABLE")
 
+var ReasonShippingFeeNotConfigured = newReason("SHIPPING_FEE_NOT_CONFIGURED")
+
 var ReasonProductHasActiveMeasure = newReason("PRODUCT_HAS_ACTIVE_MEASURE")
 
 // FieldViolation 是一個輸入欄位的錯誤。Field 是模組輸入的欄位名（Go 的欄位名，巢狀以 . 連接、

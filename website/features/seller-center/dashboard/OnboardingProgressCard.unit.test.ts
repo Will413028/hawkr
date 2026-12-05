@@ -2,13 +2,11 @@
 
 import { create } from "@bufbuild/protobuf";
 import {
-	CapabilityStatusSchema,
 	type GetMyOnboardingResponse,
 	GetMyStoreResponseSchema,
 	OnboardingAction,
 	OnboardingTaskId,
 	OnboardingTaskState,
-	SellerCapability,
 	SellerRequirement,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
@@ -103,20 +101,13 @@ function renderCard({
 }) {
 	const my = create(GetMyStoreResponseSchema, {
 		store: { id: "1", description: "介紹" },
-		capabilities: [
-			publicListingStatus(missing),
-			create(CapabilityStatusSchema, {
-				capability: SellerCapability.SHIPPING_SETUP,
-				active: true,
-			}),
-		],
+		capabilities: [publicListingStatus(missing)],
 	});
 	render(
 		React.createElement(OnboardingProgressCard, {
 			self: my,
 			onboarding,
 			onboardingLoading: loading,
-			shippingRows: [],
 			productCount: 0,
 		}),
 	);
@@ -149,7 +140,7 @@ describe("OnboardingProgressCard", () => {
 				}),
 			).toBeTruthy();
 		}
-		for (const title of ["物流設定", "上架商品", "商店介紹"]) {
+		for (const title of ["上架商品", "商店介紹"]) {
 			expect(
 				recommended.getByRole("button", { name: new RegExp(`^${title}，`) }),
 			).toBeTruthy();
@@ -256,7 +247,7 @@ describe("OnboardingProgressCard", () => {
 		expect(screen.queryByText("任務完成")).toBeNull();
 		const lists = screen.getAllByRole("list");
 		expect(lists).toHaveLength(1);
-		for (const title of ["物流設定", "上架商品", "商店介紹"]) {
+		for (const title of ["上架商品", "商店介紹"]) {
 			expect(
 				within(lists[0] as HTMLElement).getByRole("button", {
 					name: new RegExp(`^${title}，`),

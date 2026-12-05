@@ -15,12 +15,7 @@ import type { AppIconName } from "@/components/shared/AppIcon";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 import { CERT_PAGE_HREF } from "@/lib/seller/cert-gate";
 import { CONTACT_HREF } from "@/lib/seller/payment-account";
-import {
-	isApproved,
-	isProcessing,
-	type ShippingOnboarding,
-} from "@/lib/seller/shipping";
-import { type MyStore, shippingGateOf } from "@/lib/seller/store";
+import type { MyStore } from "@/lib/seller/store";
 import type { SellerOnboardingTaskId } from "./dashboardUiStore";
 
 export type OnboardingTaskGroup = "required" | "recommended";
@@ -59,6 +54,7 @@ const REQUIRED_PRESENTATION: Readonly<
 	[OnboardingTaskId.PROFILE]: { id: "profile", icon: "home" },
 	[OnboardingTaskId.PLATFORM_REVIEW]: { id: "platform_review", icon: "shield" },
 	[OnboardingTaskId.PAYMENT_ACCOUNT]: { id: "payment_account", icon: "wallet" },
+	[OnboardingTaskId.SHIPPING_FEE]: { id: "shipping_fee", icon: "truck" },
 };
 
 /** action 對到網頁的位置（網頁與 App 的位置不同，路由是 client 的）；按鈕文字由共用文案目錄依 action 決定。 */
@@ -76,6 +72,8 @@ function nextOf(
 			return { kind: "link", href: CERT_PAGE_HREF, label };
 		case OnboardingAction.CONTACT_SUPPORT:
 			return { kind: "link", href: CONTACT_HREF, label };
+		case OnboardingAction.EDIT_SHIPPING_FEE:
+			return { kind: "link", href: "/seller-center/me/shipping", label };
 		default:
 			return undefined;
 	}
@@ -118,51 +116,15 @@ function requiredTaskOf(
 
 function buildRecommendedTasks({
 	my,
-	shippingRows,
 	productCount,
 }: {
 	my: MyStore | null;
-	shippingRows: ShippingOnboarding[];
 	productCount: number | null;
 }): OnboardingTask[] {
-	const shippingGate = shippingGateOf(my);
-	const shippingOpen = shippingGate === "open";
-	const shippingProcessing = shippingRows.some(isProcessing);
-	const shippingDone = shippingRows.some(isApproved);
 	const productsDone = (productCount ?? 0) > 0;
 	const hasDescription = (my?.store?.description ?? "").trim() !== "";
 
 	return [
-		{
-			id: "shipping",
-			group: "recommended",
-			title: "物流設定",
-			description: "設定配送與退貨資訊。",
-			panelTitle: "設定物流與退貨",
-			panelDescription:
-				"開通可用的配送方式，包含黑貓宅配、7-11 店到店、寄件地址與退貨資訊。",
-			next: {
-				kind: "link",
-				href: "/seller-center/me/shipping",
-				label: shippingDone
-					? "查看物流設定"
-					: shippingProcessing
-						? "查看審核進度"
-						: "設定物流",
-			},
-			icon: "truck",
-			completed: shippingDone,
-			locked: !shippingOpen,
-			statusLabel: !shippingOpen
-				? shippingGate === "certification"
-					? "需先通過認證"
-					: "未營業"
-				: shippingDone
-					? "已開通"
-					: shippingProcessing
-						? "審核中"
-						: "待設定",
-		},
 		{
 			id: "product",
 			group: "recommended",
@@ -202,21 +164,16 @@ export function buildOnboardingTasks({
 	ut,
 	my,
 	onboarding,
-	shippingRows,
 	productCount,
 }: {
 	ut: UiText;
 	my: MyStore | null;
 	onboarding: GetMyOnboardingResponse | null;
-	shippingRows: ShippingOnboarding[];
 	productCount: number | null;
 }): OnboardingTask[] {
 	const required = (onboarding?.tasks ?? []).flatMap((task) => {
 		const built = requiredTaskOf(ut, task);
 		return built ? [built] : [];
 	});
-	return [
-		...required,
-		...buildRecommendedTasks({ my, shippingRows, productCount }),
-	];
+	return [...required, ...buildRecommendedTasks({ my, productCount })];
 }

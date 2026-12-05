@@ -258,6 +258,8 @@ var customerEffects = map[string]Effect{
 	"/hawkr.seller.v1alpha1.SellerAppService/GetMyStoreOpening":              EffectRead,
 	"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore":                     EffectRead,
 	"/hawkr.seller.v1alpha1.SellerAppService/GetMyOnboarding":                EffectRead,
+	"/hawkr.seller.v1alpha1.SellerAppService/GetMyShippingFee":               EffectRead,
+	"/hawkr.seller.v1alpha1.SellerAppService/SaveMyShippingFee":              EffectWrite,
 	"/hawkr.seller.v1alpha1.SellerAppService/RefreshMyPaymentAccount":        EffectWrite,
 	"/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore":                  EffectWrite,
 	"/hawkr.seller.v1alpha1.SellerAppService/CompleteMyStoreOnboarding":      EffectWrite,
