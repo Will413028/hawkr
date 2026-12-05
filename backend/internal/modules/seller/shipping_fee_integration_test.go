@@ -4,9 +4,12 @@ package seller_test
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"testing"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -18,8 +21,8 @@ func TestShippingFeeSettingsRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.exposable(t)
 
-	if got, err := f.module.ShippingFee(ctx, s.StoreID); err != nil || got != nil {
-		t.Fatalf("尚未設定要回 nil：%+v %v", got, err)
+	if got, err := f.module.ShippingFee(ctx, s.StoreID); apperr.KindOf(err) != apperr.KindNotFound || got != nil {
+		t.Fatalf("尚未設定要回 not_found：%+v %v", got, err)
 	}
 	if configured, err := f.module.ShippingFeeConfigured(ctx, s.StoreID); err != nil || configured {
 		t.Fatalf("尚未設定：configured=%v err=%v", configured, err)
@@ -86,6 +89,7 @@ func TestShippingFeeSaveVersionRulesAndValidation(t *testing.T) {
 
 	for name, bad := range map[string]ShippingFeeRule{
 		"運費為負": {FlatFee: -1, HandlingDays: 3}, "門檻 0": {FlatFee: 60, FreeShippingThreshold: fee(0), HandlingDays: 3},
+		"零運費有門檻": {FlatFee: 0, FreeShippingThreshold: fee(500), HandlingDays: 3},
 		"處理天數 0": {FlatFee: 60, HandlingDays: 0}, "處理天數 8": {FlatFee: 60, HandlingDays: 8},
 	} {
 		if _, err := f.module.SaveShippingFee(ctx, SaveShippingFeeInput{StoreID: s.StoreID, ExpectedVersion: 1, Rule: bad}); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -111,6 +115,18 @@ func TestShippingFeeChecksRejectInvalidRows(t *testing.T) {
 	f.wantViolates(t, "運費為負", "shipping_fee_settings_flat_fee_check", insert, s.StoreID, -1, nil, 3)
 	f.wantViolates(t, "門檻 0", "shipping_fee_settings_threshold_check", insert, s.StoreID, 60, 0, 3)
 	f.wantViolates(t, "門檻為負", "shipping_fee_settings_threshold_check", insert, s.StoreID, 60, -5, 3)
+	f.wantViolates(t, "零運費有門檻", "shipping_fee_settings_threshold_fee_check", insert, s.StoreID, 0, 500, 3)
+}
+
+func TestShippingFeeHandlingDaysCheckMatchesGo(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	var definition string
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'shipping_fee_settings_handling_days_check'`).Scan(&definition))
+	definition = strings.ToLower(strings.ReplaceAll(definition, " ", ""))
+	if !strings.Contains(definition, "handling_days>="+strconv.Itoa(int(model.MinHandlingDays))) || !strings.Contains(definition, "handling_days<="+strconv.Itoa(int(model.MaxHandlingDays))) {
+		t.Fatalf("handling days check = %q, want bounds %d..%d", definition, model.MinHandlingDays, model.MaxHandlingDays)
+	}
 }
 
 func TestSaveShippingFeeRequiresStorefrontWrite(t *testing.T) {
@@ -150,7 +166,7 @@ func TestSaveShippingFeeOnlyTouchesItsOwnStore(t *testing.T) {
 	_, b := f.exposable(t)
 	_, err := f.module.SaveShippingFee(ctx, SaveShippingFeeInput{StoreID: a.StoreID, Rule: ShippingFeeRule{FlatFee: 60, HandlingDays: 3}})
 	must(t, err)
-	if got, err := f.module.ShippingFee(ctx, b.StoreID); err != nil || got != nil {
+	if got, err := f.module.ShippingFee(ctx, b.StoreID); apperr.KindOf(err) != apperr.KindNotFound || got != nil {
 		t.Fatalf("另一家店不能有設定：%+v %v", got, err)
 	}
 }

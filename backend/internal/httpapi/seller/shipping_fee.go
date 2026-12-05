@@ -33,11 +33,7 @@ func (h *App) GetMyShippingFee(ctx context.Context, _ *connect.Request[pb.GetMyS
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.GetMyShippingFeeResponse{}
-	if settings != nil {
-		out.Settings = toShippingFee(*settings)
-	}
-	return connect.NewResponse(out), nil
+	return connect.NewResponse(&pb.GetMyShippingFeeResponse{Settings: toShippingFee(*settings)}), nil
 }
 
 func (h *App) SaveMyShippingFee(ctx context.Context, req *connect.Request[pb.SaveMyShippingFeeRequest]) (*connect.Response[pb.SaveMyShippingFeeResponse], error) {

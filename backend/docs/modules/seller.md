@@ -231,7 +231,7 @@
 | Capability | 語意 | 啟用時 | 停權時 |
 |---|---|:---:|:---:|
 | `CAP_ACCOUNT_SELF_READ` | 看自己 profile 與停權狀態 | ✓ | ✓ |
-| `CAP_STOREFRONT_WRITE` | 店面設定寫入（profile、logo、封面、onboarding、KYC 草稿、送出與取消） | ✓ | ✗ |
+| `CAP_STOREFRONT_WRITE` | 店面設定寫入（profile、logo、封面、onboarding、KYC 草稿、送出與取消、運費設定） | ✓ | ✗ |
 | `CAP_PRODUCT_MANAGE` | 供給定義：商品建立、編輯、上下架、匯入、分類、運費試算、認證、hashtag；物流方案供給 | ✓ | ✗ |
 | `CAP_ORDER_FULFILL` | 既有契約的履約：出貨、物流、售後、訂單查詢；結算與撥款檢視 | ✓ | ✓ |
 | `CAP_ORDER_CONTRACT` | 收縮型：取消出貨與退款受理 | ✓ | ✓ |
@@ -341,7 +341,7 @@
 
 - `decided_at` 有值 ⇔ `APPROVED` 或 `REJECTED`（`kyc_applications_decided_check`）。轉移一律以目前的狀態與版本為條件（`transition`），0 列受影響視為版本衝突。
 - 「開通完成」（店家能力 `ONBOARDING_COMPLETE`、`seller.store_requirement_flags.onboarding_complete`）＝目前那一筆還沒取消的申請已核准（平台審核），而且收款帳戶的轉帳能力啟用（收款開通 ADR D10、D20）。收款帳戶由 payment 模組擁有（收款開通 ADR D28，規格 `backend/docs/modules/payment.md`）：seller 讀的是自己的副本 `seller.payout_capabilities.transfers_active`，由 payment 同步 job 在寫帳戶快照的 transaction 內發的 `PayoutAccountChanged` 經同 transaction 的訂閱者（`Module.OnPayoutAccountChanged`、`internal/payout`）寫入；同一個訂閱者把外部銀行帳號 fingerprint 寫成防詐 hash（見上一條），轉帳能力有變時重新公告可曝光並讓 stint 快取失效。沒有副本列等於未啟用。核准的 transaction 內呼叫 payment 的 `RequestAccount`（只 INSERT「建立中」的帳戶列、`ON CONFLICT DO NOTHING`，並排入建立 job；不鎖、不改 payment 的既有列，全域鎖順序 payment 先於 seller）；核准不傳也不檢查聯絡信箱：payment 的建立 job 在呼叫金流商的當下經組裝點的 `Owners` 讀店家所屬帳號的聯絡信箱（`identity.ContactEmail`：已驗證的 `email` 優先，沒有才用自填的，D50），核准之後信箱改了用新的；申請上沒有這個欄位，`SubmitKYC` 要求帳號有聯絡信箱，沒有回 `FAILED_PRECONDITION` 與 `CONTACT_EMAIL_REQUIRED`（`kyc.Service.contactEmail`，收款開通 ADR D23 與 2026-11-03 修訂）。關店滿保留期的個資清理在同一個 transaction 呼叫 payment 的 `ForgetOwners`（只排入 payment 的「關閉外部帳戶後刪除」job）。收款帳戶的狀態推導、建立與同步、webhook 與輪詢見 payment 的規格。守門：`TestExposureRequiresTheTransfersCapabilityOfThePaymentAccount`、`TestReapprovalKeepsTheFirstContactEmailSnapshot`、`TestPurgeAsksPaymentToForgetThePurgedStoreOnly`。
-- 開通任務清單（`model.OnboardingTasksOf`，`GetMyOnboarding` 與後台 `GetStoreOnboarding` 唯一的產生點，收款開通 ADR D26、D31）：開通閘門 `complete` 仍只看 `Store.Conditions`（與能力推導同一組欄位：平台審核看 `KYCApproved`、收款帳戶看 `TransfersActive` 副本）；商店資料任務看店名、logo、鄉鎮市區，收款帳戶在平台審核沒完成時是 `LOCKED`；運費設定任務另外看 `shipping_fee_settings` 是否存在，不影響 `complete`；KYC 申請與 payment 帳戶的讀取結果只決定狀態句與下一步，讀取失敗只讓需要它的未完成任務是 `UNKNOWN`（已完成的不需要）。收款帳戶的句子與下一步：建立重試用完（有帳戶列、沒有外部帳戶、有 `create_failed_at`）是 `ACTION_REQUIRED` 加 `CONTACT_SUPPORT`（營運在後台重試）；沒有設定收款開通（`payment.Configured()` 為假）時，不論帳戶列的狀態（已有外部帳戶也一樣，沒有 provider 就沒有東西能重新整理），一律是 `IN_PROGRESS` 加 `NONE`（「尚未開放」）；建立中、同步中或審核中同樣是 `IN_PROGRESS` 加 `NONE`：沒有「重新整理」這個下一步（`OnboardingAction` 沒有這個值），client 在進入認證頁、從開通流程返回、App 回前景時自動呼叫 `RefreshMyPaymentAccount` 再讀 `GetMyOnboarding`，自動呼叫的失敗不顯示；按鈕與說明句只讀收款帳戶任務，client 不由帳戶狀態推導下一步。店家沒有 `CAP_STOREFRONT_WRITE`（停權、等待刪除，用 `Store.Can`，與能力推導同一個判斷）時，後續 RPC 會被擋下的下一步（編輯商店資料、提交認證、開始收款設定）一律改為 `NONE`，狀態與句子不變；`CONTACT_SUPPORT` 不需要賣家能力，照舊。守門：`TestOnboardingTaskStatesAndActions`、`TestOnboardingActionsAreNoneWhenTheStoreCannotWrite`、`TestOnboardingUnknownOnlyOnReadFailure`、`TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage`、`TestOnboardingGateTasksAgreeWithCapabilities`。
+- 開通任務清單（`model.OnboardingTasksOf`，`GetMyOnboarding` 與後台 `GetStoreOnboarding` 唯一的產生點，收款開通 ADR D26、D31）：開通閘門 `complete` 仍只看 `Store.Conditions`（與能力推導同一組欄位：平台審核看 `KYCApproved`、收款帳戶看 `TransfersActive` 副本）；商店資料任務看店名、logo、鄉鎮市區，收款帳戶在平台審核沒完成時是 `LOCKED`；運費設定任務另外看 `shipping_fee_settings` 是否存在，不影響 `complete`；KYC 申請與 payment 帳戶的讀取結果只決定狀態句與下一步，讀取失敗只讓需要它的未完成任務是 `UNKNOWN`（已完成的不需要）。收款帳戶的句子與下一步：建立重試用完（有帳戶列、沒有外部帳戶、有 `create_failed_at`）是 `ACTION_REQUIRED` 加 `CONTACT_SUPPORT`（營運在後台重試）；沒有設定收款開通（`payment.Configured()` 為假）時，不論帳戶列的狀態（已有外部帳戶也一樣，沒有 provider 就沒有東西能重新整理），一律是 `IN_PROGRESS` 加 `NONE`（「尚未開放」）；建立中、同步中或審核中同樣是 `IN_PROGRESS` 加 `NONE`：沒有「重新整理」這個下一步（`OnboardingAction` 沒有這個值），client 在進入認證頁、從開通流程返回、App 回前景時自動呼叫 `RefreshMyPaymentAccount` 再讀 `GetMyOnboarding`，自動呼叫的失敗不顯示；按鈕與說明句只讀收款帳戶任務，client 不由帳戶狀態推導下一步。店家沒有 `CAP_STOREFRONT_WRITE`（停權、等待刪除，用 `Store.Can`，與能力推導同一個判斷）時，後續 RPC 會被擋下的下一步（編輯商店資料、提交認證、開始收款設定、設定運費）一律改為 `NONE`，狀態與句子不變；`CONTACT_SUPPORT` 不需要賣家能力，照舊。守門：`TestOnboardingTaskStatesAndActions`、`TestOnboardingActionsAreNoneWhenTheStoreCannotWrite`、`TestOnboardingUnknownOnlyOnReadFailure`、`TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage`、`TestOnboardingGateTasksAgreeWithCapabilities`。
 
 ### 13.2 介面行為
 
@@ -355,7 +355,7 @@
 | `CancelKYC` | `CAP_STOREFRONT_WRITE` | 取消草稿或審核中的申請 |
 | `LookupBusinessRegistration` | `CAP_STOREFRONT_WRITE` | 表單輔助：以統編代為查經濟部商業司公開資料；每個帳號每分鐘最多 10 次 |
 | `GetMyOnboarding` | `CAP_ACCOUNT_SELF_READ` | 開通任務清單（`NO_SIDE_EFFECTS`，停權的店家也能讀，已關閉回 `not_found`）：商店資料、平台審核、收款帳戶、運費設定四項，每項帶狀態（只供 client 分支）、下一步與賣家受眾的句子（語系依請求）；`complete` 等於開通閘門，運費設定不納入。只讀本地：KYC 申請、payment 的帳戶快取與 seller 的運費設定，不呼叫金流商。單一來源讀不到只讓需要它的任務是 `UNKNOWN`，方法本身不失敗 |
-| `GetMyShippingFee` | `CAP_ACCOUNT_SELF_READ` | 回傳呼叫者店家的運費設定；未設定時成功回應但 `settings` 不設。停權的店家也能讀 |
+| `GetMyShippingFee` | `CAP_ACCOUNT_SELF_READ` | 回傳呼叫者店家的運費設定；未設定時回 `not_found`。停權的店家也能讀 |
 | `SaveMyShippingFee` | `CAP_STOREFRONT_WRITE` | 建立或整組覆寫呼叫者店家的設定；店家未設定時不帶 etag 建立，已設定時需帶目前 etag。停權與等待刪除不能寫入 |
 | `RefreshMyPaymentAccount` | `CAP_STOREFRONT_WRITE` | 向金流商重讀呼叫者店家的收款帳戶並更新快取（呼叫 payment 的 `SyncAccountUnlessFresh`，間隔內已有讀取就不呼叫金流商：快取已涵蓋那次讀取才成功，否則（那次失敗或進行中）`resource_exhausted` 帶 `RetryInfo`（窗的剩餘時間），D33；之後讀 `GetMyOnboarding`）。重讀失敗：暫時性 `unavailable`，金流商沒有這個帳戶或沒有設定收款開通 `failed_precondition`；client 是自動呼叫（進入認證頁、從開通流程返回、App 回前景，任務已完成或鎖住時不呼叫），任何失敗都不顯示、不擋讀 `GetMyOnboarding` |
 | `GetMyPaymentAccount` | `CAP_ACCOUNT_SELF_READ` | 呼叫者店家的收款帳戶：中立的狀態、撥款能力是否啟用與最近一次讀取的時間（`NO_SIDE_EFFECTS`，停權時仍可以）；沒有帳戶回 `not_found`。開通 session 的形狀不在這裡：由 `CreatePaymentOnboardingSession` 的回應決定 |
@@ -507,14 +507,14 @@
 
 ## 24. 運費設定
 
-`shipping_fee_settings` 是 seller 擁有的每店單例設定，`store_id` 同時是主鍵與 `stores.store_id` 外鍵。`flat_fee` 是新台幣整數元且不得小於 0；`free_shipping_threshold` 可為 NULL，非 NULL 時必須大於 0；`handling_days` 預設 3 且限 1–7；`version` 從 1 開始，內容改變時加一。資料不存在代表尚未設定，不建立平台預設值，也不存配送方式。
+`shipping_fee_settings` 是 seller 擁有的每店單例設定，`store_id` 同時是主鍵與 `stores.store_id` 外鍵。`flat_fee` 是新台幣整數元且不得小於 0；`free_shipping_threshold` 可為 NULL，非 NULL 時必須大於 0，且 `flat_fee` 必須大於 0；`handling_days` 是 API 必填且限 1–7；client 表單預填 3；`version` 從 1 開始，內容改變時加一。資料不存在代表尚未設定，不建立平台預設值，也不存配送方式。
 
 | Go 介面或 RPC | 能力 | 行為 |
 |---|---|---|
 | `QuoteShippingFee(rule, subtotal)` | 純函式 | 小計大於或等於免運門檻時回運費 0、免運差額 0；低於門檻時回固定運費與門檻差額；沒有門檻時回固定運費且差額不設。小計不得為負數 |
 | `QuoteStoreShippingFee(ctx, storeID, subtotal)` | 模組內讀取 | 載入店家設定後使用同一個純函式報價；沒有設定回 `failed_precondition`，不給預設運費。供 catalog/cart 與 ordering/結帳呼叫，不開報價 RPC |
 | `ShippingFeeConfigured(ctx, storeID)` | 模組內讀取 | 回傳是否存在設定，供 catalog 上架時檢查；不參與 `MissingExposure` 或店家公開上架規則 |
-| `GetMyShippingFee` | `CAP_ACCOUNT_SELF_READ` | 未設定時成功回應、`settings` 不設；停權店家可讀 |
+| `GetMyShippingFee` | `CAP_ACCOUNT_SELF_READ` | 未設定時回 `not_found`；停權店家可讀 |
 | `SaveMyShippingFee` | `CAP_STOREFRONT_WRITE` | 以呼叫者店家為範圍建立或整組覆寫。未設定時不帶 etag 建立；已設定時帶 etag 覆寫。停權或等待刪除時不能寫入 |
 
 `SHIPPING_FEE` 是 `GetMyOnboarding` 與 `GetStoreOnboarding` 共用任務清單中的伺服器推導任務：有設定時是 `COMPLETED`，沒有設定時是 `ACTION_REQUIRED`，下一步為 `EDIT_SHIPPING_FEE`。這個任務不改變 `complete`、`ONBOARDING_COMPLETE` 或 `onboarding_complete` view；也不加入 `MissingExposure`。運費設定是商品上架檢查的資料來源，不能因運費尚未填寫而改變店家公開狀態。

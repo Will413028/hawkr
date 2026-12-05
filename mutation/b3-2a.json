@@ -21,7 +21,7 @@
     {
       "id": "check-handling-days-removed",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261205075948_seller_shipping_fee_settings.sql",
+      "file": "backend/internal/modules/seller/db/migrations/20261205110123_seller_shipping_fee_settings.sql",
       "old": "  CONSTRAINT \"shipping_fee_settings_handling_days_check\" CHECK ((handling_days >= 1) AND (handling_days <= 7)),\n",
       "new": "",
       "test": "internal/modules/seller ^TestShippingFeeChecksRejectInvalidRows$",
@@ -43,7 +43,7 @@
       "old": "\tif errors.Is(err, pgx.ErrNoRows) {\n\t\treturn nil, nil\n\t}\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tsettings := toSettings(row)",
       "new": "\tif errors.Is(err, pgx.ErrNoRows) {\n\t\treturn &model.ShippingFeeSettings{StoreID: storeID, Rule: model.ShippingFeeRule{HandlingDays: 3}, Version: 1}, nil\n\t}\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tsettings := toSettings(row)",
       "test": "internal/modules/seller ^TestShippingFeeSettingsRoundTrip$",
-      "why": "尚未設定的店家被回報為已有設定"
+      "why": "尚未設定的呼叫者店家讀取運費設定時必須回 not_found"
     },
     {
       "id": "shipping-fee-task-always-completed",
@@ -53,6 +53,24 @@
       "new": "\tt := OnboardingTask{ID: OnboardingShippingFee, Title: text.OnboardingTitleShippingFee(l)}\n\tt.State, t.Action, t.Status = OnboardingCompleted, OnboardingActionNone, text.OnboardingShippingFeeCompleted(l)\n\treturn t",
       "test": "internal/modules/seller/internal/model ^TestOnboardingIncludesShippingFeeTaskOutsideCompleteGate$",
       "why": "未設定運費的店家仍被回報為任務完成"
+    },
+    {
+      "id": "threshold-requires-positive-flat-fee",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipfee/shipfee.go",
+      "old": "if rule.FreeShippingThreshold != nil && rule.FlatFee == 0 {",
+      "new": "if false && rule.FreeShippingThreshold != nil && rule.FlatFee == 0 {",
+      "test": "internal/modules/seller/internal/shipfee ^TestValidateReportsEveryInvalidField$",
+      "why": "免運門檻搭配 0 固定運費應由 Validate 拒絕"
+    },
+    {
+      "id": "shipping-fee-configured-always-true",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/shipping_fee.go",
+      "old": "return m.shipFee.Configured(ctx, storeID)",
+      "new": "return true, nil",
+      "test": "internal/modules/seller ^TestShippingFeeSettingsRoundTrip$",
+      "why": "尚未設定的店家必須回報未設定，供 catalog 上架檢查"
     }
   ]
 }

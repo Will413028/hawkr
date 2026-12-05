@@ -1110,12 +1110,13 @@ CREATE TABLE seller.shipping_fee_settings (
     store_id                BIGINT      PRIMARY KEY REFERENCES seller.stores (store_id),
     flat_fee                BIGINT      NOT NULL,
     free_shipping_threshold BIGINT,
-    handling_days           INTEGER     NOT NULL DEFAULT 3,
+    handling_days           INTEGER     NOT NULL,
     version                 BIGINT      NOT NULL DEFAULT 1,
     created_at              TIMESTAMPTZ NOT NULL,
     updated_at              TIMESTAMPTZ NOT NULL,
     CONSTRAINT shipping_fee_settings_flat_fee_check CHECK (flat_fee >= 0),
     CONSTRAINT shipping_fee_settings_threshold_check CHECK (free_shipping_threshold IS NULL OR free_shipping_threshold > 0),
+    CONSTRAINT shipping_fee_settings_threshold_fee_check CHECK (free_shipping_threshold IS NULL OR flat_fee > 0),
     CONSTRAINT shipping_fee_settings_handling_days_check CHECK (handling_days BETWEEN 1 AND 7),
     CONSTRAINT shipping_fee_settings_version_check CHECK (version >= 1)
 );

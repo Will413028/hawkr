@@ -460,7 +460,8 @@ const (
 	OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW OnboardingTaskId = 2
 	// 收款帳戶：金流商的收款帳戶轉帳能力啟用；平台審核完成之前是 LOCKED。
 	OnboardingTaskId_ONBOARDING_TASK_ID_PAYMENT_ACCOUNT OnboardingTaskId = 3
-	OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE    OnboardingTaskId = 4
+	// 運費設定：賣家店家的運費規則已設定。
+	OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE OnboardingTaskId = 4
 )
 
 // Enum value maps for OnboardingTaskId.
@@ -586,7 +587,8 @@ const (
 	// 開始（或繼續）金流商的收款帳戶設定：呼叫 CreatePaymentOnboardingSession。
 	OnboardingAction_ONBOARDING_ACTION_START_PAYMENT_ONBOARDING OnboardingAction = 4
 	// 聯絡客服：問題無法由賣家自行解決。
-	OnboardingAction_ONBOARDING_ACTION_CONTACT_SUPPORT   OnboardingAction = 5
+	OnboardingAction_ONBOARDING_ACTION_CONTACT_SUPPORT OnboardingAction = 5
+	// 到運費設定編輯固定運費、免運門檻與處理天數。
 	OnboardingAction_ONBOARDING_ACTION_EDIT_SHIPPING_FEE OnboardingAction = 6
 )
 
@@ -3446,15 +3448,18 @@ func (x *CompleteMyStoreOnboardingResponse) GetStore() *Store {
 }
 
 type ShippingFeeSettings struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	FlatFee               *int64                 `protobuf:"varint,1,opt,name=flat_fee,json=flatFee,proto3,oneof" json:"flat_fee,omitempty"`
-	FreeShippingThreshold *int64                 `protobuf:"varint,2,opt,name=free_shipping_threshold,json=freeShippingThreshold,proto3,oneof" json:"free_shipping_threshold,omitempty"`
-	HandlingDays          int32                  `protobuf:"varint,3,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
-	Etag                  string                 `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
-	CreateTime            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime            *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 新台幣整數元，範圍為 0 以上；0 表示免運。
+	FlatFee *int64 `protobuf:"varint,1,opt,name=flat_fee,json=flatFee,proto3,oneof" json:"flat_fee,omitempty"`
+	// 新台幣整數元，範圍為 1 以上；未設定表示不提供免運。設定時 flat_fee 必須大於 0。
+	FreeShippingThreshold *int64 `protobuf:"varint,2,opt,name=free_shipping_threshold,json=freeShippingThreshold,proto3,oneof" json:"free_shipping_threshold,omitempty"`
+	// 必填，範圍為 1 到 7 天。
+	HandlingDays  int32                  `protobuf:"varint,3,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
+	Etag          string                 `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ShippingFeeSettings) Reset() {

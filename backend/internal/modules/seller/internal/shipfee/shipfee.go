@@ -47,7 +47,10 @@ func Validate(ctx context.Context, rule model.ShippingFeeRule) error {
 	if t := rule.FreeShippingThreshold; t != nil && *t <= 0 {
 		violations = append(violations, apperr.FieldViolation{Field: "FreeShippingThreshold", Message: sellertext.ShippingFeeThresholdNotPositive(l).Text})
 	}
-	if rule.HandlingDays < 1 || rule.HandlingDays > 7 {
+	if rule.FreeShippingThreshold != nil && rule.FlatFee == 0 {
+		violations = append(violations, apperr.FieldViolation{Field: "FreeShippingThreshold", Message: sellertext.ShippingFeeThresholdRequiresPositiveFlatFee(l).Text})
+	}
+	if rule.HandlingDays < model.MinHandlingDays || rule.HandlingDays > model.MaxHandlingDays {
 		violations = append(violations, apperr.FieldViolation{Field: "HandlingDays", Message: sellertext.ShippingFeeHandlingDaysRange(l).Text})
 	}
 	if len(violations) == 0 {
@@ -94,7 +97,7 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 		return model.ShippingFeeSettings{}, err
 	}
 	if in.ExpectedVersion < 0 {
-		return model.ShippingFeeSettings{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "版本不合法")
+		return model.ShippingFeeSettings{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "expected version must not be negative")
 	}
 	if err := Validate(ctx, in.Rule); err != nil {
 		return model.ShippingFeeSettings{}, err
@@ -117,14 +120,14 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 		existing, err := q.ShippingFeeSettings(ctx, in.StoreID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if in.ExpectedVersion != 0 {
-				return errVersionConflict()
+				return errVersionConflict(ctx)
 			}
 			row, err := q.InsertShippingFeeSettings(ctx, store.InsertShippingFeeSettingsParams{
 				StoreID: in.StoreID, FlatFee: in.Rule.FlatFee, FreeShippingThreshold: in.Rule.FreeShippingThreshold,
 				HandlingDays: in.Rule.HandlingDays, Now: now,
 			})
 			if err != nil {
-				return mapInsertError(err)
+				return mapInsertError(ctx, err)
 			}
 			saved = toSettings(row)
 			return nil
@@ -133,10 +136,10 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 			return err
 		}
 		if in.ExpectedVersion == 0 {
-			return errAlreadyExists()
+			return errAlreadyExists(ctx)
 		}
 		if existing.Version != in.ExpectedVersion {
-			return errVersionConflict()
+			return errVersionConflict(ctx)
 		}
 		if sameRule(toSettings(existing).Rule, in.Rule) {
 			saved = toSettings(existing)
@@ -147,7 +150,7 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 			FreeShippingThreshold: in.Rule.FreeShippingThreshold, HandlingDays: in.Rule.HandlingDays, Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errVersionConflict()
+			return errVersionConflict(ctx)
 		}
 		if err != nil {
 			return err
@@ -168,16 +171,18 @@ func sameRule(a, b model.ShippingFeeRule) bool {
 	return a.FreeShippingThreshold == nil || *a.FreeShippingThreshold == *b.FreeShippingThreshold
 }
 
-func errVersionConflict() error { return apperr.VersionConflict("運費設定已被修改") }
-
-func errAlreadyExists() error {
-	return apperr.AlreadyExists("店家已經有運費設定，要修改請帶讀到的版本").WithReason(apperr.ReasonVersionConflict)
+func errVersionConflict(ctx context.Context) error {
+	return apperr.VersionConflict(sellertext.ShippingFeeVersionConflict(uitext.LocaleFrom(ctx)).Text)
 }
 
-func mapInsertError(err error) error {
+func errAlreadyExists(ctx context.Context) error {
+	return apperr.AlreadyExists(sellertext.ShippingFeeAlreadyExists(uitext.LocaleFrom(ctx)).Text).WithReason(apperr.ReasonVersionConflict)
+}
+
+func mapInsertError(ctx context.Context, err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == primaryKey {
-		return errAlreadyExists()
+		return errAlreadyExists(ctx)
 	}
 	return err
 }

@@ -27,7 +27,13 @@ type fakeShippingFeeModule struct {
 
 func (f *fakeShippingFeeModule) ShippingFee(_ context.Context, storeID int64) (*model.ShippingFeeSettings, error) {
 	f.readID = storeID
-	return f.settings, f.err
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.settings == nil {
+		return nil, apperr.NotFound("shipping fee settings not found")
+	}
+	return f.settings, nil
 }
 
 func (f *fakeShippingFeeModule) ShippingFeeConfigured(_ context.Context, storeID int64) (bool, error) {
@@ -59,11 +65,11 @@ func TestShippingFeeMethodsDeclareTheirCapabilities(t *testing.T) {
 	}
 }
 
-func TestGetMyShippingFeeDistinguishesNotConfiguredFromConfigured(t *testing.T) {
+func TestGetMyShippingFeeReturnsNotFoundWhenUnconfigured(t *testing.T) {
 	m := &fakeShippingFeeModule{}
 	h := shippingFeeApp(t, m)
 	got, err := h.GetMyShippingFee(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyShippingFeeRequest{}))
-	if err != nil || got.Msg.GetSettings() != nil || m.readID != 11 {
+	if got != nil || apperr.KindOf(err) != apperr.KindNotFound || m.readID != 11 {
 		t.Fatalf("not configured: %+v err=%v readID=%d", got, err, m.readID)
 	}
 	at := time.Date(2026, 11, 24, 1, 0, 0, 0, time.UTC)

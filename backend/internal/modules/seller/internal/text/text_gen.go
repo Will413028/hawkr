@@ -983,6 +983,15 @@ func SeverityUnchanged() uitext.Message {
 	return uitext.Message{Text: "嚴重度和目前相同。", Locale: uitext.ZhTW}
 }
 
+// ShippingFeeAlreadyExists 是模組句子 shipping_fee.already_exists；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeAlreadyExists(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store already has shipping fee settings. Include the version you read to update them.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家已經有運費設定；要修改請帶上讀取時的版本。", Locale: uitext.ZhTW}
+}
+
 // ShippingFeeFlatFeeNegative 是模組句子 shipping_fee.flat_fee_negative；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ShippingFeeFlatFeeNegative(l uitext.Locale) uitext.Message {
 	switch l {
@@ -1010,6 +1019,15 @@ func ShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這家店還沒有設定運費。", Locale: uitext.ZhTW}
 }
 
+// ShippingFeeSettingsNotFound 是模組句子 shipping_fee.settings_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeSettingsNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee settings could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到店家的運費設定。", Locale: uitext.ZhTW}
+}
+
 // ShippingFeeThresholdNotPositive 是模組句子 shipping_fee.threshold_not_positive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
 	switch l {
@@ -1017,6 +1035,24 @@ func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The free shipping threshold must be greater than 0; leave it empty for no free shipping.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "免運門檻必須大於 0；不設免運門檻時請留空。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeThresholdRequiresPositiveFlatFee 是模組句子 shipping_fee.threshold_requires_positive_flat_fee；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeThresholdRequiresPositiveFlatFee(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A free shipping threshold requires a flat shipping fee greater than 0.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "設定免運門檻時，固定運費必須大於 0。", Locale: uitext.ZhTW}
+}
+
+// ShippingFeeVersionConflict 是模組句子 shipping_fee.version_conflict；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func ShippingFeeVersionConflict(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The shipping fee settings have changed.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定已被修改。", Locale: uitext.ZhTW}
 }
 
 // SourceReportNegated 是後台員工受眾的模組句子 source_report.negated（只有 zh-TW）。
