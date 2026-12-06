@@ -492,6 +492,21 @@ type MeasureActor struct {
 	SystemCause *MeasureSystemCause
 }
 
+type MeasureDerivation string
+
+const (
+	MeasureDerivationLinkedAccount MeasureDerivation = "LINKED_ACCOUNT"
+	MeasureDerivationContentMatch  MeasureDerivation = "CONTENT_MATCH"
+)
+
+type AutomatedDecision string
+
+const (
+	AutomatedDecisionFully     AutomatedDecision = "FULLY"
+	AutomatedDecisionPartially AutomatedDecision = "PARTIALLY"
+	AutomatedDecisionNot       AutomatedDecision = "NOT"
+)
+
 func MeasureSystemCauseValues() []MeasureSystemCause {
 	return []MeasureSystemCause{MeasureSystemCauseStoreClosed, MeasureSystemCauseContentMatch, MeasureSystemCauseMeasureEnded}
 }
@@ -531,28 +546,31 @@ type EffectiveMeasure struct {
 // （建立時由規則決定，見 ViolationBasis），其餘依建立時間（只有 VIOLATION 依據有）；Requests 新到舊（清單載入，佐證只在讀取單筆時載入）；Revisions（全部版本，舊到新）只在 admin
 // 讀取單筆與寫入的結果載入。內部註記不在措施裡（只新增、不經 Version 的子集合，用 MeasureNotes 分頁讀）。
 type Measure struct {
-	ID                   uuid.UUID
-	AccountID, StoreID   int64
-	Kind                 MeasureKind
-	Basis                Basis
-	RiskGround           *RiskGround
-	ReviewBy             *time.Time
-	Status               MeasureStatus
-	Version              int64
-	CurrentRevision      int32
-	Creator              MeasureActor
-	Automated            bool
-	CreatedAt, UpdatedAt time.Time
-	RevokedReason        *RevokeReason
-	RevokedByAdminID     *int64
-	RevokedAt            *time.Time
-	StatementToSeller    string
-	StartsAt             time.Time
-	EndsAt               *time.Time
-	TerminationGround    *TerminationGround
-	SourceMeasureID      *uuid.UUID
-	State                MeasureState
-	ReadAt               time.Time
+	ID                          uuid.UUID
+	AccountID, StoreID          int64
+	Kind                        MeasureKind
+	Basis                       Basis
+	RiskGround                  *RiskGround
+	ReviewBy                    *time.Time
+	Status                      MeasureStatus
+	Version                     int64
+	CurrentRevision             int32
+	Creator                     MeasureActor
+	AutomatedDetection          bool
+	AutomatedDecision           AutomatedDecision
+	CreatedAt, UpdatedAt        time.Time
+	RevokedReason               *RevokeReason
+	RevokedBy                   MeasureActor
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *TerminationGround
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *MeasureDerivation
+	State                       MeasureState
+	ReadAt                      time.Time
 	// ReviewDeadline 是複審的期限（seller.review_measure_review）：風險類型、生效中、已進入 review_by 前 24 小時時有值；其餘 nil。
 	ReviewDeadline *Deadline
 	// StoreName 是店名；個資清理之後是空字串。
@@ -1265,11 +1283,12 @@ type EndMeasureInput struct {
 	ExpectedVersion int64
 }
 
-// RevokeMeasureInput 是 admin 撤銷措施的輸入；Reason 要是 RevokeReason 的值（管理員能選的子集由契約的 AdminRevokeReason 限定，模組自己也用 ManualRevokeReasonValues 檢查，不靠契約層）。RevokeFindings 為 true 時
+// RevokeMeasureInput 是措施撤銷的輸入；Reason 要是 RevokeReason 的值（管理員能選的子集由契約的 AdminRevokeReason 限定，模組自己也用 ManualRevokeReasonValues 檢查，不靠契約層）。RevokeFindings 為 true 時
 // 一併撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施。
 type RevokeMeasureInput struct {
 	MeasureID       uuid.UUID
 	AdminID         int64
+	Revoker         MeasureActor
 	ExpectedVersion int64
 	Reason          RevokeReason
 	RevokeFindings  bool

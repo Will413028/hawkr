@@ -73,6 +73,10 @@ func toAdminViolation(v model.Violation) *adminpb.Violation {
 	}
 	if v.RevokedAt != nil {
 		out.RevokeTime = timestamppb.New(*v.RevokedAt)
+		out.RevokedBy = toMeasureActor(v.RevokedBy)
+	}
+	if v.RevokedCascadeFromMeasureID != nil {
+		out.RevokedCascadeFromMeasureId = v.RevokedCascadeFromMeasureID.String()
 	}
 	return out
 }
@@ -93,7 +97,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 		Id: m.ID.String(), StoreId: rpc.FormatID(m.StoreID), AccountId: rpc.FormatID(m.AccountID),
 		Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
 		Statement: m.StatementToSeller, State: rpc.EnumToProto[pb.MeasureState](m.State),
-		RevokedByAdminId: formatAdminID(m.RevokedByAdminID), Creator: toMeasureActor(m.Creator),
+		Creator:    toMeasureActor(m.Creator),
 		CreateTime: timestamppb.New(m.CreatedAt), UpdateTime: timestamppb.New(m.UpdatedAt),
 		Etag: rpc.Etag(m.Version), CurrentRevision: m.CurrentRevision,
 		CanUpdateStatement: m.CanUpdateStatement(), CanExtend: m.CanExtend(), CanShorten: m.CanShorten(), CanEnd: m.CanEnd(),
@@ -120,6 +124,10 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	}
 	if m.RevokedAt != nil {
 		out.RevokeTime = timestamppb.New(*m.RevokedAt)
+		out.RevokedBy = toMeasureActor(m.RevokedBy)
+	}
+	if m.RevokedCascadeFromMeasureID != nil {
+		out.RevokedCascadeFromMeasureId = m.RevokedCascadeFromMeasureID.String()
 	}
 	if m.Kind.Restrictive() {
 		out.Period = &pb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
@@ -130,8 +138,8 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	if m.TerminationGround != nil {
 		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
 	}
-	if m.SourceMeasureID != nil {
-		out.SourceMeasureId = m.SourceMeasureID.String()
+	if m.Derivation != nil && *m.Derivation == model.MeasureDerivationLinkedAccount && m.DerivedFromMeasureID != nil {
+		out.SourceMeasureId = m.DerivedFromMeasureID.String()
 	}
 	if deadline := m.AppealDeadline(); deadline != nil {
 		out.AppealDeadlineTime = timestamppb.New(*deadline)

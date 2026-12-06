@@ -355,8 +355,8 @@
       "id": "seller-contentmatch-measure-must-be-automated",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/create.go",
-      "old": "automated := actor.SystemCause != nil",
-      "new": "automated := false",
+      "old": "automatedDetection := actor.SystemCause != nil",
+      "new": "automatedDetection := false",
       "test": "internal/modules/seller ^TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding$",
       "why": "內容比對建立的系統措施必須標記為 automated。"
     },
@@ -440,6 +440,69 @@
       "new": "if in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
       "test": "internal/modules/seller ^TestAdminTakedownAllowsCitedFindingOfInapplicableContentKind$",
       "why": "管理員引用既有認定時依 D35 不按下架內容種類過濾。"
+    },
+    {
+      "id": "seller-cascade-walks-derived-measures",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "derived, err := q.DerivedMeasuresOf(ctx, &id)",
+      "new": "derived, err := q.DerivedMeasuresOf(ctx, nil)",
+      "test": "internal/modules/seller ^TestSourceRevocationCascadesInTheSameTransactionOnEveryPath$",
+      "why": "來源撤銷必須沿衍生邊撤銷關聯帳號措施。"
+    },
+    {
+      "id": "seller-cascade-revokes-findings-owned-by-descendants",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "\t\t\t} else {\n\t\t\t\tcascadeFindings[finding.ID] = true\n\t\t\t}",
+      "new": "\t\t\t}",
+      "test": "internal/modules/seller ^TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding$",
+      "why": "連帶撤銷的衍生措施所建立的認定也必須一併撤銷。"
+    },
+    {
+      "id": "seller-cascade-records-original-root",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "CascadeFromMeasureID: rootID, Now: now,",
+      "new": "CascadeFromMeasureID: measures[0].ID, Now: now,",
+      "test": "internal/modules/seller ^TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding$",
+      "why": "CASCADED measures 與認定必須記錄最初觸發撤銷的根措施。"
+    },
+    {
+      "id": "seller-revoker-check-requires-one-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "ADD CONSTRAINT measures_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND",
+      "new": "ADD CONSTRAINT measures_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
+      "test": "internal/modules/seller ^TestRevokerChecksRequireExactlyOneActor$",
+      "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
+    },
+    {
+      "id": "seller-linked-source-unique-index-filters-derivation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id)\n    WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';",
+      "new": "CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id)\n    WHERE status = 'ENFORCED';",
+      "test": "internal/modules/seller ^TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations$",
+      "why": "linked-account 唯一索引不可限制同來源同帳號的多筆 CONTENT_MATCH 衍生措施。"
+    },
+    {
+      "id": "seller-system-automated-decision-cannot-be-not",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "ADD CONSTRAINT measures_automated_check CHECK (\n        (system_cause IS NOT NULL AND automated_detection AND automated_decision IN ('FULLY', 'PARTIALLY')) OR\n        (system_cause IS NULL AND automated_decision = 'NOT')\n    ),",
+      "new": "ADD CONSTRAINT measures_automated_check CHECK (\n        (system_cause IS NOT NULL AND automated_detection) OR\n        (system_cause IS NULL AND automated_decision = 'NOT')\n    ),",
+      "test": "internal/modules/seller ^TestSystemMeasureCannotUseAutomatedDecisionNot$",
+      "why": "有 system_cause 的措施不可把自動化決策標成 NOT。"
+    },
+    {
+      "id": "seller-violation-revoker-check-requires-one-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND",
+      "new": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
+      "test": "internal/modules/seller ^TestRevokerChecksRequireExactlyOneActor$",
+      "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
     }
   ]
 }

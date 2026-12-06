@@ -34,7 +34,8 @@ func TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding(t *testing.T)
 		first, err = f.module.CreateContentMatchMeasureInTx(ctx, in)
 		return err
 	}))
-	if first.Replayed || first.Measure.Creator.AdminID != nil || first.Measure.Creator.SystemCause == nil || *first.Measure.Creator.SystemCause != MeasureSystemCauseContentMatch || !first.Measure.Automated {
+	if first.Replayed || first.Measure.Creator.AdminID != nil || first.Measure.Creator.SystemCause == nil || *first.Measure.Creator.SystemCause != MeasureSystemCauseContentMatch ||
+		!first.Measure.AutomatedDetection || first.Measure.AutomatedDecision != "FULLY" {
 		t.Fatalf("內容比對措施作者與 automated：%+v", first.Measure)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.violations"); n != findingsBefore {
@@ -58,6 +59,36 @@ func TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding(t *testing.T)
 	}))
 	if !replay.Replayed || replay.Measure.ID != first.Measure.ID || len(created.all()) != 1 {
 		t.Fatalf("同一個比對事件重送必須沿用原措施：result=%+v events=%+v", replay, created.all())
+	}
+}
+
+func TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	source := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	create := func() Measure {
+		input := CreateContentMatchMeasureInput{
+			MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
+			CitedFindingIDs: []uuid.UUID{source.Findings[0].ID},
+			Takedown:        ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+		}
+		var result CreateMeasureResult
+		must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+			var err error
+			result, err = f.module.CreateContentMatchMeasureInTx(ctx, input)
+			return err
+		}))
+		return result.Measure
+	}
+	first, second := create(), create()
+	for _, measure := range []Measure{first, second} {
+		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.measures SET derived_from_measure_id = $1, derivation = 'CONTENT_MATCH' WHERE id = $2", source.ID, measure.ID)
+		must(t, err)
+	}
+	if got := f.count(t, "SELECT count(*) FROM seller.measures WHERE derived_from_measure_id = $1 AND account_id = $2 AND derivation = 'CONTENT_MATCH' AND status = 'ENFORCED'", source.ID, s.AccountID); got != 2 {
+		t.Fatalf("content match derivations=%d want 2", got)
 	}
 }
 

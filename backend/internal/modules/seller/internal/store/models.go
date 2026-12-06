@@ -273,34 +273,38 @@ type SellerKycReviewIssue struct {
 }
 
 type SellerMeasure struct {
-	ID                     uuid.UUID
-	AccountID              int64
-	StoreID                int64
-	Kind                   string
-	Basis                  string
-	RiskGround             *string
-	LeadFindingID          *uuid.UUID
-	ReviewBy               *time.Time
-	StatementToSeller      string
-	StartsAt               time.Time
-	EndsAt                 *time.Time
-	TerminationGround      *string
-	SourceMeasureID        *uuid.UUID
-	SourceCaseID           *uuid.UUID
-	Status                 string
-	Version                int64
-	CurrentRevision        int32
-	RequestID              *uuid.UUID
-	RequestHash            []byte
-	CreatedByAdminID       *int64
-	SystemCause            *string
-	Automated              bool
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
-	RevokedReason          *string
-	RevokedByAdminID       *int64
-	RevokedAt              *time.Time
-	SourceAuthorityOrderID *uuid.UUID
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
 }
 
 type SellerMeasureContent struct {
@@ -569,18 +573,20 @@ type SellerSuspensionPeriod struct {
 }
 
 type SellerViolation struct {
-	ID               uuid.UUID
-	StoreID          int64
-	AccountID        int64
-	Category         string
-	Severity         string
-	EscalatedFrom    *string
-	Status           string
-	OriginMeasureID  uuid.UUID
-	CreatedByAdminID int64
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	RevokedReason    *string
-	RevokedByAdminID *int64
-	RevokedAt        *time.Time
+	ID                          uuid.UUID
+	StoreID                     int64
+	AccountID                   int64
+	Category                    string
+	Severity                    string
+	EscalatedFrom               *string
+	Status                      string
+	OriginMeasureID             uuid.UUID
+	CreatedByAdminID            int64
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
 }

@@ -892,7 +892,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"violations", "violations_category_check", stringsOf(policy.Assessable()), true},
 		{"violations", "violations_severity_check", stringsOf(SeverityValues()), true},
 		{"violations", "violations_status_check", stringsOf(ViolationStatusValues()), true},
-		{"violations", "violations_revoked_reason_check", slices.DeleteFunc(stringsOf(RevokeReasonValues()), func(v string) bool { return v == "FINDING_REVOKED" || v == "SOURCE_REVOKED" }), true},
+		{"violations", "violations_revoked_reason_check", stringsOf(RevokeReasonValues()), true},
 		{"prospects", "prospects_status_check", stringsOf(ProspectStatusValues()), true},
 		{"prospects", "prospects_vendor_type_check", stringsOf(VendorTypeValues()), true},
 		{"prospects", "prospects_outreach_check", stringsOf(OutreachStatusValues()), true},

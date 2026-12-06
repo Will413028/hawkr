@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sort"
 	"time"
 	"uuid"
 
@@ -21,14 +22,28 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Revoke admin 撤銷措施（原因要是管理員能選的 ManualRevokeReasonValues，由模組自己檢查，不依賴傳輸層的 AdminRevokeReason；接受申覆只由裁定申覆寫入，連帶撤銷只由連帶撤銷寫入）；版本要與
+// Revoke 撤銷措施（原因要是 ManualRevokeReasonValues；接受申覆只由裁定申覆寫入，連帶撤銷只由連帶撤銷寫入）；版本要與
 // 讀到的相符（不符回 VersionConflict，先於狀態檢查，撤銷已經生效後帶舊版本再撤銷一樣回 VersionConflict，不寫入）。申覆待裁定時
 // 要先裁定。RevokeFindings 為 true 時一併撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施（只限依據認定的措施）。
 // 同一個 transaction 解除措施的效果、重算停權狀態，發出 MeasureRevoked。撤銷終止合作時，它關閉的店家在申覆期間內於同一個 transaction 恢復營業，
 // 以它為來源的關聯終止一併撤銷（見 revoke）。
 func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (model.Measure, error) {
-	if err := model.Positive(in.AdminID); err != nil {
-		return model.Measure{}, err
+	actor := in.Revoker
+	if actor.AdminID == nil && actor.SystemCause == nil {
+		adminID := in.AdminID
+		actor.AdminID = &adminID
+	} else if in.AdminID != 0 {
+		return model.Measure{}, apperr.InvalidInputOn([]string{"Revoker"}, "撤銷者只能指定一種")
+	}
+	if (actor.AdminID == nil) == (actor.SystemCause == nil) {
+		return model.Measure{}, apperr.InvalidInputOn([]string{"Revoker"}, "必須指定一種撤銷者")
+	}
+	if actor.AdminID != nil {
+		if err := model.Positive(*actor.AdminID); err != nil {
+			return model.Measure{}, err
+		}
+	} else if !slices.Contains(model.MeasureSystemCauseValues(), *actor.SystemCause) {
+		return model.Measure{}, apperr.InvalidInputOn([]string{"Revoker"}, "系統撤銷原因不合法")
 	}
 	if in.ExpectedVersion <= 0 {
 		return model.Measure{}, errExpectedVersion()
@@ -58,11 +73,11 @@ func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (mode
 			if in.RevokeFindings && !current.CanRevokeFindings() {
 				return apperr.InvalidInputOn([]string{"RevokeFindings"}, "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）")
 			}
-			plan, err := s.planRevoke(ctx, q, scope, row, in.RevokeFindings, now)
+			plan, err := s.planRevoke(ctx, q, scope, row, now)
 			if err != nil {
 				return err
 			}
-			revoked, err := s.revoke(ctx, q, plan, row, in.AdminID, in.Reason, now)
+			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now)
 			if err != nil {
 				return err
 			}
@@ -86,8 +101,11 @@ func (s *Service) retryScope(ctx context.Context, run func() error) error {
 }
 
 type revokeScope struct {
-	accounts []int64
-	identity bool
+	accounts        []int64
+	identity        bool
+	descendants     []store.SellerMeasure
+	rootFindings    []uuid.UUID
+	cascadeFindings []uuid.UUID
 }
 
 func (sc revokeScope) covers(accountID int64) bool { return slices.Contains(sc.accounts, accountID) }
@@ -100,28 +118,16 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	candidates := []store.SellerMeasure{current}
-	if revokeFindings {
-		cascaded, err := s.citingMeasures(ctx, q, current)
-		if err != nil {
-			return revokeScope{}, current, err
-		}
-		candidates = append(candidates, cascaded...)
+	initial, err := s.cascadeClosure(ctx, q, current, revokeFindings)
+	if err != nil {
+		return revokeScope{}, current, err
 	}
-	scope := revokeScope{accounts: []int64{current.AccountID}}
-	var sources []uuid.UUID
-	for _, m := range candidates {
+	scope := revokeScope{accounts: []int64{current.AccountID}, identity: current.Kind == string(model.MeasureTermination)}
+	for _, m := range initial.measures {
+		scope.accounts = append(scope.accounts, m.AccountID)
 		if m.Kind == string(model.MeasureTermination) {
 			scope.identity = true
-			sources = append(sources, m.ID)
 		}
-	}
-	if len(sources) > 0 {
-		linked, err := q.LinkedMeasureAccounts(ctx, sources)
-		if err != nil {
-			return revokeScope{}, current, err
-		}
-		scope.accounts = append(scope.accounts, linked...)
 	}
 	slices.Sort(scope.accounts)
 	scope.accounts = slices.Compact(scope.accounts)
@@ -135,68 +141,145 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if err := stint.LockAccounts(ctx, q, scope.accounts); err != nil {
 		return revokeScope{}, current, err
 	}
-	row, err := q.LockMeasure(ctx, measureID)
-	return scope, row, err
+	candidates := append([]store.SellerMeasure{current}, initial.measures...)
+	locked, err := q.LockMeasuresForRevoke(ctx, measureIDs(candidates))
+	if err != nil {
+		return revokeScope{}, current, err
+	}
+	if !sameMeasureIDs(measureIDs(candidates), measureIDs(locked)) {
+		return revokeScope{}, current, errScopeChanged
+	}
+	var row store.SellerMeasure
+	found := false
+	for _, candidate := range locked {
+		if candidate.ID == measureID {
+			row, found = candidate, true
+			break
+		}
+	}
+	if !found {
+		return revokeScope{}, current, errScopeChanged
+	}
+	closure, err := s.cascadeClosure(ctx, q, row, revokeFindings)
+	if err != nil {
+		return revokeScope{}, current, err
+	}
+	if !sameMeasureIDs(measureIDs(candidates), measureIDs(append([]store.SellerMeasure{row}, closure.measures...))) {
+		return revokeScope{}, current, errScopeChanged
+	}
+	scope.descendants = closure.measures
+	scope.rootFindings = closure.rootFindings
+	scope.cascadeFindings = closure.cascadeFindings
+	return scope, row, nil
 }
 
-func (s *Service) citingMeasures(ctx context.Context, q *store.Queries, origin store.SellerMeasure) ([]store.SellerMeasure, error) {
-	owned, err := q.OriginFindings(ctx, origin.ID)
-	if err != nil || len(owned) == 0 {
-		return nil, err
+type revokeClosure struct {
+	measures        []store.SellerMeasure
+	rootFindings    []uuid.UUID
+	cascadeFindings []uuid.UUID
+}
+
+func (s *Service) cascadeClosure(ctx context.Context, q *store.Queries, root store.SellerMeasure, revokeRootFindings bool) (revokeClosure, error) {
+	var closure revokeClosure
+	measures := map[uuid.UUID]store.SellerMeasure{root.ID: root}
+	visited := map[uuid.UUID]bool{}
+	queue := []uuid.UUID{root.ID}
+	rootFindings := map[uuid.UUID]bool{}
+	cascadeFindings := map[uuid.UUID]bool{}
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		if visited[id] {
+			continue
+		}
+		visited[id] = true
+		owned, err := q.OriginFindings(ctx, id)
+		if err != nil {
+			return revokeClosure{}, err
+		}
+		var findingIDs []uuid.UUID
+		for _, finding := range owned {
+			findingIDs = append(findingIDs, finding.ID)
+			if id == root.ID {
+				if revokeRootFindings {
+					rootFindings[finding.ID] = true
+				}
+			} else {
+				cascadeFindings[finding.ID] = true
+			}
+		}
+		if id != root.ID || revokeRootFindings {
+			if len(findingIDs) > 0 {
+				citing, err := q.MeasuresCitingFindings(ctx, store.MeasuresCitingFindingsParams{ViolationIds: findingIDs, ExceptID: id})
+				if err != nil {
+					return revokeClosure{}, err
+				}
+				for _, measure := range citing {
+					if _, exists := measures[measure.ID]; !exists {
+						measures[measure.ID] = measure
+						queue = append(queue, measure.ID)
+					}
+				}
+			}
+		}
+		derived, err := q.DerivedMeasuresOf(ctx, &id)
+		if err != nil {
+			return revokeClosure{}, err
+		}
+		for _, measure := range derived {
+			if _, exists := measures[measure.ID]; !exists {
+				measures[measure.ID] = measure
+				queue = append(queue, measure.ID)
+			}
+		}
 	}
-	findingIDs := make([]uuid.UUID, len(owned))
-	for i, f := range owned {
-		findingIDs[i] = f.ID
+	for id, measure := range measures {
+		if id != root.ID {
+			closure.measures = append(closure.measures, measure)
+		}
 	}
-	return q.MeasuresCitingFindings(ctx, store.MeasuresCitingFindingsParams{ViolationIds: findingIDs, ExceptID: origin.ID})
+	sort.Slice(closure.measures, func(i, j int) bool { return closure.measures[i].ID.String() < closure.measures[j].ID.String() })
+	closure.rootFindings = sortedFindingIDs(rootFindings)
+	closure.cascadeFindings = sortedFindingIDs(cascadeFindings)
+	return closure, nil
+}
+
+func sortedFindingIDs(ids map[uuid.UUID]bool) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(ids))
+	for id := range ids {
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
+	return out
+}
+
+func sameMeasureIDs(left, right []uuid.UUID) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	left = slices.Clone(left)
+	right = slices.Clone(right)
+	sort.Slice(left, func(i, j int) bool { return left[i].String() < left[j].String() })
+	sort.Slice(right, func(i, j int) bool { return right[i].String() < right[j].String() })
+	return slices.Equal(left, right)
 }
 
 type revokePlan struct {
-	findings []uuid.UUID
-	cascaded []store.SellerMeasure
-	linked   []store.SellerMeasure
-	reopen   []int64
-	accounts []int64
+	rootFindings    []uuid.UUID
+	cascadeFindings []uuid.UUID
+	cascaded        []store.SellerMeasure
+	reopen          []int64
+	accounts        []int64
 }
 
-func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revokeScope, row store.SellerMeasure, revokeFindings bool, now time.Time) (revokePlan, error) {
-	var plan revokePlan
-	if revokeFindings {
-		owned, err := q.OriginFindings(ctx, row.ID)
-		if err != nil {
-			return plan, err
-		}
-		for _, f := range owned {
-			plan.findings = append(plan.findings, f.ID)
-		}
-		if plan.cascaded, err = s.citingMeasures(ctx, q, row); err != nil {
-			return plan, err
-		}
-	}
-	revoking := append([]store.SellerMeasure{row}, plan.cascaded...)
-	var sources []uuid.UUID
-	for _, m := range revoking {
-		if m.Kind == string(model.MeasureTermination) {
-			sources = append(sources, m.ID)
-		}
-	}
-	if len(sources) > 0 {
-		linked, err := q.LockLinkedMeasures(ctx, sources)
-		if err != nil {
-			return plan, err
-		}
-		plan.linked = linked
-	}
-	all := slices.Concat(revoking, plan.linked)
-	plan.accounts = []int64{row.AccountID}
+func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revokeScope, row store.SellerMeasure, now time.Time) (revokePlan, error) {
+	plan := revokePlan{rootFindings: scope.rootFindings, cascadeFindings: scope.cascadeFindings, cascaded: scope.descendants, accounts: slices.Clone(scope.accounts)}
+	all := append([]store.SellerMeasure{row}, plan.cascaded...)
 	for _, m := range all {
 		if !scope.covers(m.AccountID) || m.Kind == string(model.MeasureTermination) && !scope.identity {
 			return plan, errScopeChanged
 		}
-		plan.accounts = append(plan.accounts, m.AccountID)
 	}
-	slices.Sort(plan.accounts)
-	plan.accounts = slices.Compact(plan.accounts)
 	revokingIDs := measureIDs(all)
 	planned := map[int64]bool{}
 	for _, m := range all {
@@ -215,8 +298,9 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 	return plan, nil
 }
 
-func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, adminID int64, reason model.RevokeReason, now time.Time) (store.SellerMeasure, error) {
-	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, Now: now})
+func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time) (store.SellerMeasure, error) {
+	adminID, systemCause := revokerArgs(actor)
+	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return revoked, errMeasureVersion()
 	}
@@ -228,23 +312,30 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err != nil {
 		return revoked, err
 	}
-	if len(plan.findings) > 0 {
-		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{Ids: plan.findings, Reason: string(reason), AdminID: adminID, Now: now}); err != nil {
+	if len(plan.rootFindings) > 0 {
+		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
+			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
+		}); err != nil {
 			return revoked, err
 		}
 	}
-	for _, cascade := range []struct {
-		measures []store.SellerMeasure
-		reason   model.RevokeReason
-	}{{plan.cascaded, model.RevokeFindingRevoked}, {plan.linked, model.RevokeSourceRevoked}} {
-		done, moreUpdates, err := s.cascadeRevoke(ctx, q, cascade.measures, cascade.reason, adminID, now)
+	if len(plan.cascaded) > 0 {
+		done, moreUpdates, err := s.cascadeRevoke(ctx, q, plan.cascaded, actor, row.ID, now)
 		if err != nil {
 			return revoked, err
 		}
 		affected = append(affected, done...)
 		updates = append(updates, moreUpdates...)
 	}
-	if err := s.closePendingOfRevoked(ctx, q, affected, adminID, now); err != nil {
+	if len(plan.cascadeFindings) > 0 {
+		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
+			Ids: plan.cascadeFindings, Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+			CascadeFromMeasureID: &row.ID, Now: now,
+		}); err != nil {
+			return revoked, err
+		}
+	}
+	if err := s.closePendingOfRevoked(ctx, q, affected, actor.AdminID, now); err != nil {
 		return revoked, err
 	}
 	for _, storeID := range plan.reopen {
@@ -265,17 +356,21 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	return revoked, nil
 }
 
-func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, reason model.RevokeReason, adminID int64, now time.Time) ([]store.SellerMeasure, []preservationUpdate, error) {
+func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, actor model.MeasureActor, rootID uuid.UUID, now time.Time) ([]store.SellerMeasure, []preservationUpdate, error) {
 	if len(measures) == 0 {
 		return nil, nil, nil
 	}
-	cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{Ids: measureIDs(measures), Reason: string(reason), AdminID: adminID, Now: now})
+	adminID, systemCause := revokerArgs(actor)
+	cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{
+		Ids: measureIDs(measures), Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+		CascadeFromMeasureID: rootID, Now: now,
+	})
 	if err != nil {
 		return nil, nil, err
 	}
 	var updates []preservationUpdate
 	for _, m := range cascaded {
-		more, err := s.publishRevoked(ctx, q, m, reason, now)
+		more, err := s.publishRevoked(ctx, q, m, model.RevokeCascaded, now)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -284,7 +379,18 @@ func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures 
 	return cascaded, updates, nil
 }
 
-func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, adminID int64, now time.Time) error {
+func revokerArgs(actor model.MeasureActor) (*int64, *string) {
+	if actor.AdminID != nil {
+		return actor.AdminID, nil
+	}
+	if actor.SystemCause != nil {
+		cause := string(*actor.SystemCause)
+		return nil, &cause
+	}
+	return nil, nil
+}
+
+func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, adminID *int64, now time.Time) error {
 	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: measureIDs(measures), AdminID: adminID, Now: now})
 	if err != nil {
 		return err

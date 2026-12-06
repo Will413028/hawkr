@@ -306,10 +306,9 @@ export type UiTextKey =
 	| "seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION"
 	| "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED"
+	| "seller.RevokeReason.REVOKE_REASON_CASCADED"
 	| "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION"
-	| "seller.RevokeReason.REVOKE_REASON_FINDING_REVOKED"
 	| "seller.RevokeReason.REVOKE_REASON_OTHER"
-	| "seller.RevokeReason.REVOKE_REASON_SOURCE_REVOKED"
 	| "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER"
 	| "seller.RiskGround.RISK_GROUND_FOOD_SAFETY"
 	| "seller.RiskGround.RISK_GROUND_FRAUD"
@@ -1318,8 +1317,7 @@ const SELLER_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION",
 	3: "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION",
 	4: "seller.RevokeReason.REVOKE_REASON_OTHER",
-	5: "seller.RevokeReason.REVOKE_REASON_FINDING_REVOKED",
-	6: "seller.RevokeReason.REVOKE_REASON_SOURCE_REVOKED",
+	7: "seller.RevokeReason.REVOKE_REASON_CASCADED",
 };
 
 /** seller.RevokeReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */

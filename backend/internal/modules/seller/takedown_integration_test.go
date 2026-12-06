@@ -311,8 +311,8 @@ func TestContentTakedownIsReleasedOnlyThroughAppealAndRevokeEventsCarryTheTarget
 	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &ends}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容下架不能設結束時間：%v", err)
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeSourceRevoked}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("SOURCE_REVOKED 只由連帶撤銷寫入：%v", err)
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeCascaded}); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("CASCADED 只由連帶撤銷寫入：%v", err)
 	}
 	if n := len(revoked.all()); n != 0 {
 		t.Fatalf("被拒絕的撤銷不發事件：%d", n)
@@ -371,7 +371,7 @@ func TestCascadeRevokeOfATakedownCitingARevokedFindingEmitsTheTargets(t *testing
 			cascaded = append(cascaded, e)
 		}
 	}
-	if len(cascaded) != 1 || cascaded[0].Reason != RevokeFindingRevoked || !slices.Equal(sortedContents(cascaded[0].Contents), sortedContents(contents)) {
+	if len(cascaded) != 1 || cascaded[0].Reason != RevokeCascaded || !slices.Equal(sortedContents(cascaded[0].Contents), sortedContents(contents)) {
 		t.Fatalf("連帶撤銷的內容下架要帶對象：%+v", cascaded)
 	}
 }

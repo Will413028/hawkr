@@ -963,11 +963,8 @@ const (
 	// 主管機關或法院的決定。
 	RevokeReason_REVOKE_REASON_EXTERNAL_DECISION RevokeReason = 3
 	// 其他原因。
-	RevokeReason_REVOKE_REASON_OTHER RevokeReason = 4
-	// 措施引用的認定被撤銷，措施連帶撤銷；只由連帶撤銷寫入。
-	RevokeReason_REVOKE_REASON_FINDING_REVOKED RevokeReason = 5
-	// 關聯帳號的終止（TerminationGround.LINKED_ACCOUNT）所依據的來源終止被撤銷，連帶撤銷；只由連帶撤銷寫入。
-	RevokeReason_REVOKE_REASON_SOURCE_REVOKED RevokeReason = 6
+	RevokeReason_REVOKE_REASON_OTHER    RevokeReason = 4
+	RevokeReason_REVOKE_REASON_CASCADED RevokeReason = 7
 )
 
 // Enum value maps for RevokeReason.
@@ -978,8 +975,7 @@ var (
 		2: "REVOKE_REASON_ADMIN_CORRECTION",
 		3: "REVOKE_REASON_EXTERNAL_DECISION",
 		4: "REVOKE_REASON_OTHER",
-		5: "REVOKE_REASON_FINDING_REVOKED",
-		6: "REVOKE_REASON_SOURCE_REVOKED",
+		7: "REVOKE_REASON_CASCADED",
 	}
 	RevokeReason_value = map[string]int32{
 		"REVOKE_REASON_UNSPECIFIED":       0,
@@ -987,8 +983,7 @@ var (
 		"REVOKE_REASON_ADMIN_CORRECTION":  2,
 		"REVOKE_REASON_EXTERNAL_DECISION": 3,
 		"REVOKE_REASON_OTHER":             4,
-		"REVOKE_REASON_FINDING_REVOKED":   5,
-		"REVOKE_REASON_SOURCE_REVOKED":    6,
+		"REVOKE_REASON_CASCADED":          7,
 	}
 )
 
@@ -1651,8 +1646,7 @@ const (
 	TerminationGround_TERMINATION_GROUND_PLATFORM_SECURITY TerminationGround = 9
 	// 第 21.3 條，立即生效。
 	TerminationGround_TERMINATION_GROUND_OTHER_SERIOUS TerminationGround = 10
-	// 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷
-	// （RevokeReason.SOURCE_REVOKED）。賣家可對這筆單獨申覆。
+	// 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷。
 	TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT TerminationGround = 11
 )
 
@@ -6387,11 +6381,12 @@ type MeasureFinding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
-	Category      v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Severity      ViolationSeverity       `protobuf:"varint,3,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
-	CreateTime    *timestamppb.Timestamp  `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Category                    v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Severity                    ViolationSeverity       `protobuf:"varint,3,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
+	CreateTime                  *timestamppb.Timestamp  `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	RevokedCascadeFromMeasureId string                  `protobuf:"bytes,5,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *MeasureFinding) Reset() {
@@ -6450,6 +6445,13 @@ func (x *MeasureFinding) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *MeasureFinding) GetRevokedCascadeFromMeasureId() string {
+	if x != nil {
+		return x.RevokedCascadeFromMeasureId
+	}
+	return ""
 }
 
 // MeasurePeriod 是措施的期間。時間到了不改變這些時間欄位（也不改變措施的 etag），此刻是否仍生效看 Measure.state。
@@ -6636,7 +6638,7 @@ type Measure struct {
 	// CLOSED）、終止合作還在申覆期限內。由伺服器判斷，與 SubmitAppeal 的前置檢查是同一個規則（appeal_unavailabilities 為空），client 不用自己從
 	// state 與 requests 推導。已結束的措施也可以申覆；預定生效（SCHEDULED）的措施可以申覆。
 	CanAppeal bool `protobuf:"varint,11,opt,name=can_appeal,json=canAppeal,proto3" json:"can_appeal,omitempty"`
-	// 已撤銷時的原因；FINDING_REVOKED 表示依據的認定被撤銷。沒有撤銷時是 UNSPECIFIED。
+	// 已撤銷時的原因。沒有撤銷時是 UNSPECIFIED。
 	RevokeReason RevokeReason `protobuf:"varint,12,opt,name=revoke_reason,json=revokeReason,proto3,enum=hawkr.seller.v1alpha1.RevokeReason" json:"revoke_reason,omitempty"`
 	// 賣家此刻能不能請求解除：RISK 依據、措施生效中、沒有待處理的請求（申覆或解除請求）、不在冷卻期。由伺服器判斷，與
 	// RequestRemediation 的前置檢查是同一個規則，client 不用自己推導；不能用時的原因看 remediation_unavailabilities（可以用時
@@ -6662,9 +6664,10 @@ type Measure struct {
 	// 規則（與 SubmitAppeal 的前置檢查相同），client 顯示第一個的 message，不自己推導。
 	AppealUnavailabilities []*AppealUnavailability `protobuf:"bytes,20,rep,name=appeal_unavailabilities,json=appealUnavailabilities,proto3" json:"appeal_unavailabilities,omitempty"`
 	// 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序，賣家據此知道被下架的是哪些內容、申覆什麼；其他種類沒有。建立後不能改。
-	Contents      []*ContentRef `protobuf:"bytes,21,rep,name=contents,proto3" json:"contents,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Contents                    []*ContentRef `protobuf:"bytes,21,rep,name=contents,proto3" json:"contents,omitempty"`
+	RevokedCascadeFromMeasureId string        `protobuf:"bytes,22,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *Measure) Reset() {
@@ -6842,6 +6845,13 @@ func (x *Measure) GetContents() []*ContentRef {
 		return x.Contents
 	}
 	return nil
+}
+
+func (x *Measure) GetRevokedCascadeFromMeasureId() string {
+	if x != nil {
+		return x.RevokedCascadeFromMeasureId
+	}
+	return ""
 }
 
 type ListMyMeasuresRequest struct {
@@ -9141,13 +9151,14 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xa0\x01\n" +
 	"\x14AppealUnavailability\x12K\n" +
 	"\x06reason\x18\x01 \x01(\x0e2..hawkr.seller.v1alpha1.AppealUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
-	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xeb\x01\n" +
+	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xb6\x02\n" +
 	"\x0eMeasureFinding\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12A\n" +
 	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12D\n" +
 	"\bseverity\x18\x03 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\bseverity\x12;\n" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"\x8b\x01\n" +
+	"createTime\x12I\n" +
+	"\x1frevoked_cascade_from_measure_id\x18\x05 \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\"\x8b\x01\n" +
 	"\rMeasurePeriod\x12>\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tstartTime\x12:\n" +
@@ -9163,7 +9174,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"decideTime\x12U\n" +
 	"\vclose_cause\x18\a \x01(\x0e2/.hawkr.seller.v1alpha1.MeasureRequestCloseCauseB\x03\xe0A\x03R\n" +
 	"closeCause\x12B\n" +
-	"\x04kind\x18\b \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\"\xa3\v\n" +
+	"\x04kind\x18\b \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\"\xee\v\n" +
 	"\aMeasure\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12;\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".hawkr.seller.v1alpha1.MeasureKindB\x03\xe0A\x03R\x04kind\x12>\n" +
@@ -9189,7 +9200,8 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x12termination_ground\x18\x12 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x11terminationGround\x12Q\n" +
 	"\x14appeal_deadline_time\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x12appealDeadlineTime\x12i\n" +
 	"\x17appeal_unavailabilities\x18\x14 \x03(\v2+.hawkr.seller.v1alpha1.AppealUnavailabilityB\x03\xe0A\x03R\x16appealUnavailabilities\x12B\n" +
-	"\bcontents\x18\x15 \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x03R\bcontents\"\x8e\x01\n" +
+	"\bcontents\x18\x15 \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x03R\bcontents\x12I\n" +
+	"\x1frevoked_cascade_from_measure_id\x18\x16 \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\"\x8e\x01\n" +
 	"\x15ListMyMeasuresRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -9439,15 +9451,14 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x16VIOLATION_SEVERITY_LOW\x10\x01\x12\x1d\n" +
 	"\x19VIOLATION_SEVERITY_MEDIUM\x10\x02\x12\x1b\n" +
 	"\x17VIOLATION_SEVERITY_HIGH\x10\x03\x12\x1f\n" +
-	"\x1bVIOLATION_SEVERITY_CRITICAL\x10\x04*\xf7\x01\n" +
+	"\x1bVIOLATION_SEVERITY_CRITICAL\x10\x04*\x97\x02\n" +
 	"\fRevokeReason\x12\x1d\n" +
 	"\x19REVOKE_REASON_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dREVOKE_REASON_APPEAL_ACCEPTED\x10\x01\x12\"\n" +
 	"\x1eREVOKE_REASON_ADMIN_CORRECTION\x10\x02\x12#\n" +
 	"\x1fREVOKE_REASON_EXTERNAL_DECISION\x10\x03\x12\x17\n" +
-	"\x13REVOKE_REASON_OTHER\x10\x04\x12!\n" +
-	"\x1dREVOKE_REASON_FINDING_REVOKED\x10\x05\x12 \n" +
-	"\x1cREVOKE_REASON_SOURCE_REVOKED\x10\x06*p\n" +
+	"\x13REVOKE_REASON_OTHER\x10\x04\x12\x1a\n" +
+	"\x16REVOKE_REASON_CASCADED\x10\a\"\x04\b\x05\x10\x05\"\x04\b\x06\x10\x06*\x1dREVOKE_REASON_FINDING_REVOKED*\x1cREVOKE_REASON_SOURCE_REVOKED*p\n" +
 	"\x0fViolationStatus\x12 \n" +
 	"\x1cVIOLATION_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19VIOLATION_STATUS_ENFORCED\x10\x01\x12\x1c\n" +

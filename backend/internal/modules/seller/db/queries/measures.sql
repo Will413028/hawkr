@@ -50,9 +50,11 @@ ORDER BY created_at, id;
 UPDATE seller.violations
 SET status = 'REVOKED',
     revoked_reason = sqlc.arg(reason)::text,
-    revoked_by_admin_id = sqlc.arg(admin_id)::bigint,
+    revoked_by_admin_id = sqlc.narg(admin_id)::bigint,
+    revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
-    updated_at = sqlc.arg(now)::timestamptz
+    updated_at = sqlc.arg(now)::timestamptz,
+    revoked_cascade_from_measure_id = sqlc.narg(cascade_from_measure_id)::uuid
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'ENFORCED'
 RETURNING *;
 
@@ -73,14 +75,14 @@ LIMIT sqlc.arg(page_size);
 WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
-        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
-        created_by_admin_id, system_cause, automated, created_at, updated_at
+        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
-        sqlc.narg(termination_ground), sqlc.narg(source_measure_id), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated), sqlc.arg(now), sqlc.arg(now)
+        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now)
     )
     RETURNING *
 ), history AS (
@@ -93,14 +95,14 @@ SELECT * FROM created;
 WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
-        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
-        created_by_admin_id, system_cause, automated, created_at, updated_at
+        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
-        sqlc.narg(termination_ground), sqlc.narg(source_measure_id), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated), sqlc.arg(now), sqlc.arg(now)
+        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now)
     )
     ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
     RETURNING *
@@ -114,14 +116,14 @@ SELECT * FROM created;
 WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
-        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
-        created_by_admin_id, system_cause, automated, created_at, updated_at
+        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
-        sqlc.narg(termination_ground), sqlc.narg(source_measure_id), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated), sqlc.arg(now), sqlc.arg(now)
+        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now)
     )
     ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
     RETURNING *
@@ -175,8 +177,20 @@ FOR UPDATE OF m;
 -- name: LinkedMeasureExists :one
 SELECT EXISTS (
     SELECT 1 FROM seller.measures
-    WHERE source_measure_id = sqlc.arg(source_measure_id) AND account_id = sqlc.arg(account_id) AND status = 'ENFORCED'
+    WHERE derived_from_measure_id = sqlc.arg(derived_from_measure_id) AND derivation = 'LINKED_ACCOUNT' AND account_id = sqlc.arg(account_id) AND status = 'ENFORCED'
 );
+
+-- name: LinkedMeasureAccounts :many
+SELECT DISTINCT account_id
+FROM seller.measures
+WHERE derived_from_measure_id = ANY(sqlc.arg(source_ids)::uuid[]) AND derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED'
+ORDER BY account_id;
+
+-- name: LinkedMeasuresOf :many
+SELECT *
+FROM seller.measures
+WHERE derived_from_measure_id = sqlc.arg(source_id) AND derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED'
+ORDER BY id;
 
 -- name: InsertMeasureFinding :exec
 INSERT INTO seller.measure_findings (measure_id, violation_id)
@@ -196,6 +210,19 @@ FROM seller.measure_findings mf
 JOIN seller.measures m ON m.id = mf.measure_id
 WHERE mf.violation_id = ANY(sqlc.arg(violation_ids)::uuid[]) AND m.status = 'ENFORCED' AND m.id <> sqlc.arg(except_id)
 ORDER BY m.id;
+
+-- name: DerivedMeasuresOf :many
+SELECT *
+FROM seller.measures
+WHERE derived_from_measure_id = sqlc.arg(derived_from_measure_id) AND status = 'ENFORCED'
+ORDER BY id;
+
+-- name: LockMeasuresForRevoke :many
+SELECT *
+FROM seller.measures
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY id
+FOR UPDATE;
 
 -- name: MeasureByID :one
 SELECT *
@@ -273,7 +300,8 @@ RETURNING *;
 UPDATE seller.measures
 SET status = 'REVOKED',
     revoked_reason = sqlc.arg(reason)::text,
-    revoked_by_admin_id = sqlc.arg(admin_id)::bigint,
+    revoked_by_admin_id = sqlc.narg(admin_id)::bigint,
+    revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
     updated_at = sqlc.arg(now)::timestamptz,
     version = version + 1
@@ -284,9 +312,11 @@ RETURNING *;
 UPDATE seller.measures
 SET status = 'REVOKED',
     revoked_reason = sqlc.arg(reason)::text,
-    revoked_by_admin_id = sqlc.arg(admin_id)::bigint,
+    revoked_by_admin_id = sqlc.narg(admin_id)::bigint,
+    revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
     updated_at = sqlc.arg(now)::timestamptz,
+    revoked_cascade_from_measure_id = sqlc.arg(cascade_from_measure_id)::uuid,
     version = version + 1
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'ENFORCED'
 RETURNING *;
@@ -360,7 +390,7 @@ RETURNING *;
 UPDATE seller.measure_requests
 SET state = 'CLOSED',
     close_cause = 'REVOKED',
-    decided_by_admin_id = sqlc.arg(admin_id)::bigint,
+    decided_by_admin_id = sqlc.narg(admin_id)::bigint,
     decided_at = sqlc.arg(now)::timestamptz
 WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[]) AND state = 'PENDING'
 RETURNING *;
@@ -512,24 +542,6 @@ WHERE m.id IN (SELECT r.measure_id FROM seller.review_measure_review(sqlc.arg(no
   )
 ORDER BY m.review_by, m.id
 LIMIT sqlc.arg(page_size);
-
--- name: LinkedMeasureAccounts :many
-SELECT DISTINCT account_id
-FROM seller.measures
-WHERE source_measure_id = ANY(sqlc.arg(source_ids)::uuid[]) AND status = 'ENFORCED'
-ORDER BY account_id;
-
--- name: LockLinkedMeasures :many
-SELECT *
-FROM seller.measures
-WHERE source_measure_id = ANY(sqlc.arg(source_ids)::uuid[]) AND status = 'ENFORCED'
-ORDER BY id
-FOR UPDATE;
-
--- name: LinkedMeasuresOf :many
-SELECT id, account_id
-FROM seller.measures
-WHERE source_measure_id = $1 AND status = 'ENFORCED';
 
 -- name: QualifyingCitedFindings :many
 SELECT v.id

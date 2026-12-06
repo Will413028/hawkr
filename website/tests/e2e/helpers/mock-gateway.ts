@@ -394,7 +394,7 @@ export interface MockMeasure {
 	nextRemediationTime?: string;
 	/** 下一個請求若被駁回會開始的冷卻期長度（秒）；不設表示沒有冷卻。proto3 JSON 的 Duration 是 "604800s"。 */
 	rejectionCooldownSeconds?: number;
-	revokeReason?: "APPEAL_ACCEPTED" | "FINDING_REVOKED" | "SOURCE_REVOKED";
+	revokeReason?: "APPEAL_ACCEPTED" | "CASCADED";
 	/** 終止合作（kind 是 TERMINATION）的事由；其他種類不設。 */
 	terminationGround?:
 		| "NOTICE"

@@ -313,7 +313,7 @@ SELECT s.store_id,
          WHERE tm.account_id = s.account_id AND tm.kind = 'TERMINATION' AND tm.status = 'ENFORCED'
            AND EXISTS (
              SELECT 1 FROM seller.measure_requests r
-             WHERE r.state = 'PENDING' AND r.measure_id IN (tm.id, tm.source_measure_id)
+             WHERE r.state = 'PENDING' AND r.measure_id IN (tm.id, tm.derived_from_measure_id)
            )
        )::boolean AS appeal_hold,
        EXISTS (

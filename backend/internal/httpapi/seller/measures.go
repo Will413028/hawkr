@@ -149,11 +149,18 @@ func toMeasure(l uitext.Locale, m model.Measure) *pb.Measure {
 	if m.RevokedReason != nil {
 		out.RevokeReason = rpc.EnumToProto[pb.RevokeReason](*m.RevokedReason)
 	}
+	if m.RevokedCascadeFromMeasureID != nil {
+		out.RevokedCascadeFromMeasureId = m.RevokedCascadeFromMeasureID.String()
+	}
 	for _, f := range m.Findings {
-		out.Findings = append(out.Findings, &pb.MeasureFinding{
+		finding := &pb.MeasureFinding{
 			Id: f.ID.String(), Category: rpc.EnumToProto[commonpb.PolicyCategory](f.Category),
 			Severity: rpc.EnumToProto[pb.ViolationSeverity](f.Severity), CreateTime: timestamppb.New(f.CreatedAt),
-		})
+		}
+		if f.RevokedCascadeFromMeasureID != nil {
+			finding.RevokedCascadeFromMeasureId = f.RevokedCascadeFromMeasureID.String()
+		}
+		out.Findings = append(out.Findings, finding)
 	}
 	for _, c := range m.Contents {
 		out.Contents = append(out.Contents, toContentRef(c))

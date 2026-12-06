@@ -445,10 +445,9 @@
     "RevokeReason": {
       "REVOKE_REASON_ADMIN_CORRECTION": "平台更正",
       "REVOKE_REASON_APPEAL_ACCEPTED": "申覆成立",
+      "REVOKE_REASON_CASCADED": "依據的處分已撤銷",
       "REVOKE_REASON_EXTERNAL_DECISION": "主管機關或法院的決定",
-      "REVOKE_REASON_FINDING_REVOKED": "依據的認定已撤銷",
-      "REVOKE_REASON_OTHER": "其他",
-      "REVOKE_REASON_SOURCE_REVOKED": "關聯的終止已撤銷"
+      "REVOKE_REASON_OTHER": "其他"
     },
     "RiskGround": {
       "RISK_GROUND_EXTERNAL_ORDER": "主管機關或司法機關的要求",

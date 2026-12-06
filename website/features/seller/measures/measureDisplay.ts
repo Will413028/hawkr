@@ -302,15 +302,12 @@ export function requestNote(
 		: undefined;
 }
 
-/** 賣家端需要說明為什麼被撤銷的原因：認定被撤銷、關聯的終止被撤銷；接受申覆已由申覆狀態說明，管理員更正、外部決定與其他不另說明。 */
+/** 賣家端需要說明連帶撤銷的原因；接受申覆已由申覆狀態說明，管理員更正、外部決定與其他不另說明。 */
 function isRevokeNoteReason(reason: RevokeReason): boolean {
-	return (
-		reason === RevokeReason.FINDING_REVOKED ||
-		reason === RevokeReason.SOURCE_REVOKED
-	);
+	return reason === RevokeReason.CASCADED;
 }
 
-/** 撤銷原因的說明行；只有認定與關聯終止被撤銷的原因需要告訴賣家為什麼。 */
+/** 撤銷原因的說明行；只有連帶撤銷的原因需要告訴賣家為什麼。 */
 export function revokeNote(
 	ut: UiText,
 	m: Pick<SellerMeasure, "revokeReason" | "state">,

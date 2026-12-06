@@ -46,7 +46,7 @@ var trimmedColumns = []trimmedColumn{
 	{table: "seller.stores", column: "store_name", constraint: "stores_store_name_check"},
 	{table: "seller.stores", column: "contact_name", constraint: "stores_contact_name_check", extra: map[string]any{"store_name": "店"}},
 	{table: "seller.measures", column: "statement_to_seller", constraint: "measures_statement_check",
-		extra: map[string]any{"automated": false, "created_by_admin_id": int64(1)}},
+		extra: map[string]any{"automated_detection": false, "automated_decision": "NOT", "created_by_admin_id": int64(1)}},
 	{table: "seller.measure_revisions", column: "statement_to_seller", constraint: "measure_revisions_statement_check", extra: map[string]any{"admin_id": int64(1)}},
 	{table: "seller.measure_requests", column: "reason", constraint: "measure_requests_reason_check"},
 	{table: "seller.measure_requests", column: "decision_reason", constraint: "measure_requests_decision_reason_text_check",

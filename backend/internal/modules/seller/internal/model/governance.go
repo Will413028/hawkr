@@ -45,7 +45,7 @@ func ViolationStatusValues() []ViolationStatus {
 	return []ViolationStatus{ViolationStatusEnforced, ViolationStatusRevoked}
 }
 
-// RevokeReason 是撤銷措施或認定的原因。認定只會有前四個（連帶撤銷不撤銷認定）。
+// RevokeReason 是撤銷措施或認定的原因。
 type RevokeReason string
 
 const (
@@ -56,16 +56,13 @@ const (
 	// RevokeExternalDecision 主管機關或法院的決定。
 	RevokeExternalDecision RevokeReason = "EXTERNAL_DECISION"
 	// RevokeOther 其他。
-	RevokeOther RevokeReason = "OTHER"
-	// RevokeFindingRevoked 措施引用的認定被撤銷，措施連帶撤銷；只由連帶撤銷寫入。
-	RevokeFindingRevoked RevokeReason = "FINDING_REVOKED"
-	// RevokeSourceRevoked 關聯帳號的終止所依據的來源終止被撤銷，措施連帶撤銷；只由連帶撤銷寫入。
-	RevokeSourceRevoked RevokeReason = "SOURCE_REVOKED"
+	RevokeOther    RevokeReason = "OTHER"
+	RevokeCascaded RevokeReason = "CASCADED"
 )
 
 // RevokeReasonValues 回傳全部撤銷原因，與 DB 的 measures_revoked_reason_check 一致。
 func RevokeReasonValues() []RevokeReason {
-	return []RevokeReason{RevokeAppealAccepted, RevokeAdminCorrection, RevokeExternalDecision, RevokeOther, RevokeFindingRevoked, RevokeSourceRevoked}
+	return []RevokeReason{RevokeAppealAccepted, RevokeAdminCorrection, RevokeExternalDecision, RevokeOther, RevokeCascaded}
 }
 
 // ManualRevokeReasonValues 回傳管理員撤銷措施時可以選的原因：接受申覆只由裁定寫入，連帶撤銷只由認定或來源終止的撤銷寫入。
@@ -117,19 +114,20 @@ type ReadEvidenceInput struct {
 // Violation 是一筆認定（違規）：admin 對一次違規事實的認定，只讀，不帶處分（處分是措施）。Severity 是套用的嚴重度，
 // EscalatedFrom 是升級前的嚴重度（沒有升級時為 nil）。認定只由建立措施的 transaction 寫入，OriginMeasureID 是建立它的措施。
 type Violation struct {
-	ID                   uuid.UUID
-	StoreID, AccountID   int64
-	SourceReportIDs      []uuid.UUID
-	Category             policy.Category
-	Severity             Severity
-	EscalatedFrom        *Severity
-	Status               ViolationStatus
-	OriginMeasureID      uuid.UUID
-	CreatedByAdminID     int64
-	CreatedAt, UpdatedAt time.Time
-	RevokedReason        *RevokeReason
-	RevokedByAdminID     *int64
-	RevokedAt            *time.Time
+	ID                          uuid.UUID
+	StoreID, AccountID          int64
+	SourceReportIDs             []uuid.UUID
+	Category                    policy.Category
+	Severity                    Severity
+	EscalatedFrom               *Severity
+	Status                      ViolationStatus
+	OriginMeasureID             uuid.UUID
+	CreatedByAdminID            int64
+	CreatedAt, UpdatedAt        time.Time
+	RevokedReason               *RevokeReason
+	RevokedBy                   MeasureActor
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
 }
 
 // LeadFindingOf 回傳 cited 當中的主要依據（措施的 lead_finding_id）：最嚴重的認定（CRITICAL > HIGH > MEDIUM > LOW），同嚴重度取最新建立的

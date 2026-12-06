@@ -3,13 +3,21 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import {
+	MeasureActorSchema,
+	MeasureSchema,
+	ViolationSchema,
+} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
 	MeasureBasis,
 	MeasureKind,
 	MeasurePeriodSchema,
 	MeasureState,
+	RevokeReason,
 	RiskGround,
+	ViolationSeverity,
+	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
 /**
@@ -25,9 +33,9 @@ const { createElement } = requireFromTest("react") as {
 const { renderToStaticMarkup } = requireFromTest("react-dom/server") as {
 	renderToStaticMarkup: (element: unknown) => string;
 };
-const { MeasureContentSection } = requireFromTest(
+const { CitedFindingsSection, MeasureContentSection } = requireFromTest(
 	"../src/app/admin/measures/[id]/MeasureSections",
-) as { MeasureContentSection: unknown };
+) as { CitedFindingsSection: unknown; MeasureContentSection: unknown };
 
 const at = (iso: string) => timestampFromDate(new Date(iso));
 
@@ -107,4 +115,35 @@ test("沒有任何時間欄位：四列都不顯示；複審期限有值才顯�
 	const none = render({});
 	assert.doesNotMatch(none, /生效時間|結束時間|複審期限|申覆期限/u);
 	assert.match(render({ reviewBy: at("2026-10-08T00:00:00Z") }), /複審期限/u);
+});
+
+test("措施與認定撤銷後顯示型別化撤銷者", () => {
+	const revokedBy = create(MeasureActorSchema, {
+		actor: { case: "adminId", value: "9" },
+	});
+	const measure = render({
+		state: MeasureState.REVOKED,
+		revokeTime: at("2026-10-05T00:00:00Z"),
+		revokeReason: RevokeReason.CASCADED,
+		revokedBy,
+	});
+	assert.match(measure, /・操作者 ID：9/u);
+
+	const finding = create(ViolationSchema, {
+		id: "v1",
+		category: PolicyCategory.FRAUD,
+		severity: ViolationSeverity.LOW,
+		status: ViolationStatus.REVOKED,
+		revokeReason: RevokeReason.CASCADED,
+		revokeTime: at("2026-10-05T00:00:00Z"),
+		originMeasureId: "m1",
+		createTime: at("2026-10-01T00:00:00Z"),
+		revokedBy,
+	});
+	const findings = renderToStaticMarkup(
+		createElement(CitedFindingsSection, {
+			measure: create(MeasureSchema, { id: "m1", findings: [finding] }),
+		}),
+	);
+	assert.match(findings, /已撤銷：.*・9/u);
 });

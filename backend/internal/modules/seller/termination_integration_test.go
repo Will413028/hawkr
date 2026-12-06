@@ -76,12 +76,13 @@ func TestInsertMeasureReturnsLinkedSourceUniqueViolation(t *testing.T) {
 	sourceID := source.ID
 	adminID := int64(7)
 	ground := string(GroundLinkedAccount)
+	derivation := "LINKED_ACCOUNT"
 	insert := func() error {
 		_, err := store.New(f.db.Conn(context.Background())).InsertMeasure(context.Background(), store.InsertMeasureParams{
 			ID: uuid.NewV7(), AccountID: source.AccountID, StoreID: sourceStore.StoreID,
 			Kind: string(MeasureTermination), Basis: string(BasisContract), StatementToSeller: "終止合作",
-			StartsAt: f.now, TerminationGround: &ground, SourceMeasureID: &sourceID,
-			AdminID: &adminID, Now: f.now,
+			StartsAt: f.now, TerminationGround: &ground, DerivedFromMeasureID: &sourceID, Derivation: &derivation,
+			AdminID: &adminID, AutomatedDecision: "NOT", Now: f.now,
 		})
 		return err
 	}
@@ -113,7 +114,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	m := f.terminate(t, s.StoreID, GroundNotice)
 	starts := f.now.Add(720 * time.Hour)
 	if m.State != StateScheduled || !m.StartsAt.Equal(starts) || m.Basis != BasisContract || m.TerminationGround == nil || *m.TerminationGround != GroundNotice ||
-		m.EndsAt != nil || m.ReviewBy != nil || m.SourceMeasureID != nil {
+		m.EndsAt != nil || m.ReviewBy != nil || m.DerivedFromMeasureID != nil {
 		t.Fatalf("m=%+v", m)
 	}
 	if d := m.AppealDeadline(); d == nil || !d.Equal(starts.Add(4416*time.Hour)) {
@@ -192,9 +193,9 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 		tx, err := f.db.Pool().Begin(ctx)
 		must(t, err)
 		defer func() { _ = tx.Rollback(ctx) }()
-		if _, err = tx.Exec(ctx, `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, source_measure_id, statement_to_seller, ends_at,
+		if _, err = tx.Exec(ctx, `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, derived_from_measure_id, derivation, statement_to_seller, ends_at,
 				current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, 'x', $10, 1, 1, $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, CASE WHEN NULLIF($8, '') = 'LINKED_ACCOUNT' THEN 'LINKED_ACCOUNT' END, 'x', $10, 1, 1, $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
 			id, accountID, s.StoreID, kind, basis, riskGround, review, ground, source, ends, f.now, fmt.Sprintf("%d hours", int(startsOffset.Hours()))); err != nil {
 			return err
 		}
@@ -211,8 +212,8 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 		"預告終止的開始時間是建立加 336 小時":  {insert("TERMINATION", "CONTRACT", "NOTICE", 336*time.Hour, nil, nil, nil, nil), "measures_starts_check"},
 		"21.3 的開始時間不是建立時間":      {insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", time.Hour, nil, nil, nil, nil), "measures_starts_check"},
 		"停權的開始時間不是建立時間":         {insert("SUSPENSION", "RISK", "", time.Hour, "FRAUD", future, nil, nil), "measures_starts_check"},
-		"關聯帳號沒有來源措施":            {insert("TERMINATION", "CONTRACT", "LINKED_ACCOUNT", 0, nil, nil, nil, nil), "measures_source_check"},
-		"非關聯帳號卻有來源措施":           {insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", 0, nil, nil, source.ID, nil), "measures_source_check"},
+		"關聯帳號沒有來源措施":            {insert("TERMINATION", "CONTRACT", "LINKED_ACCOUNT", 0, nil, nil, nil, nil), "measures_derivation_check"},
+		"非關聯帳號卻有來源措施":           {insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", 0, nil, nil, source.ID, nil), "measures_derivation_check"},
 		"重大違約不是 VIOLATION":      {insert("TERMINATION", "CONTRACT", "MATERIAL_BREACH", 0, nil, nil, nil, nil), "measures_breach_check"},
 		"終止沒有事由":                {insert("TERMINATION", "CONTRACT", "", 0, nil, nil, nil, nil), "measures_termination_check"},
 		"停權卻有終止事由":              {insert("SUSPENSION", "RISK", "CEASED_BUSINESS", 0, "FRAUD", future, nil, nil), "measures_termination_check"},

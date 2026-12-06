@@ -70,6 +70,10 @@ type ContentKind = model.ContentKind
 // MeasureBasis 是措施的依據（認定、風險類型、契約條款）。
 type MeasureBasis = model.Basis
 
+type MeasureDerivation = model.MeasureDerivation
+
+type AutomatedDecision = model.AutomatedDecision
+
 // RiskGround 是 RISK 措施的風險類型。
 type RiskGround = model.RiskGround
 
@@ -175,8 +179,7 @@ const (
 	RevokeAdminCorrection            = model.RevokeAdminCorrection
 	RevokeExternalDecision           = model.RevokeExternalDecision
 	RevokeOther                      = model.RevokeOther
-	RevokeFindingRevoked             = model.RevokeFindingRevoked
-	RevokeSourceRevoked              = model.RevokeSourceRevoked
+	RevokeCascaded                   = model.RevokeCascaded
 	EvidenceReport                   = model.EvidenceReport
 	EvidenceRequest                  = model.EvidenceRequest
 	EvidenceInquiry                  = model.EvidenceInquiry
@@ -184,6 +187,11 @@ const (
 	MeasureSuspension                = model.MeasureSuspension
 	MeasureTermination               = model.MeasureTermination
 	MeasureContentTakedown           = model.MeasureContentTakedown
+	MeasureDerivationLinkedAccount   = model.MeasureDerivationLinkedAccount
+	MeasureDerivationContentMatch    = model.MeasureDerivationContentMatch
+	AutomatedDecisionFully           = model.AutomatedDecisionFully
+	AutomatedDecisionPartially       = model.AutomatedDecisionPartially
+	AutomatedDecisionNot             = model.AutomatedDecisionNot
 	// ExcerptRunes 是對外摘要的長度上限（Unicode 字元數）。
 	ExcerptRunes = model.ExcerptRunes
 	// MaxTakedownContents 是一個內容下架措施最多的對象數。
@@ -778,7 +786,7 @@ func (m *Module) EndMeasure(ctx context.Context, in EndMeasureInput) (Measure, e
 	return m.measure.End(ctx, in)
 }
 
-// RevokeMeasure admin 撤銷措施並解除它的效果；RevokeFindings 時一併撤銷自己建立的認定並連帶撤銷引用它們的其他措施。
+// RevokeMeasure 撤銷措施並解除它的效果；RevokeFindings 時一併撤銷自己建立的認定，連帶撤銷引用它們的措施與這些措施建立的認定。
 func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Measure, error) {
 	return m.measure.Revoke(ctx, in)
 }
