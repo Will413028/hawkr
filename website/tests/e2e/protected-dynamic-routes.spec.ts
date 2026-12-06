@@ -121,7 +121,6 @@ const ORDER_FIXTURE = {
 		receiverPhone: "0912345678",
 		address: "臺北市中正區測試路1號",
 		method: "3001",
-		storeName: "路由測試門市",
 	},
 };
 
@@ -489,8 +488,9 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await assertText(page, new RegExp(`#${ORDER_NO}`));
 			await assertHeading(page, "商品（1）");
 			await assertText(page, "路由測試青菜");
-			await assertText(page, "取貨門市");
-			await assertText(page, "路由測試門市");
+			await assertHeading(page, "配送資訊");
+			await assertText(page, "路由測試收件人 · 0912345678");
+			await assertText(page, "臺北市中正區測試路1號");
 		},
 	},
 	{

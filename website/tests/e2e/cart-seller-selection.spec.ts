@@ -282,6 +282,12 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 	});
 }
 
+async function expectSummaryTotals(page: Page, amount: string) {
+	const summary = page.locator("aside");
+	await expect(summary.locator(".cart-type-amount")).toHaveText(amount);
+	await expect(summary.locator(".cart-type-total")).toHaveText(amount);
+}
+
 test("依店家選取商品，切店等待物流更新且結帳只帶可購買商品 @ui", async ({
 	page,
 	baseURL,
@@ -310,9 +316,7 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 		0,
 	);
 	await expect(page.locator(".cart-page__checkout-seller")).toContainText(FARM);
-	await expect(
-		page.locator("aside").getByText("NT$ 320", { exact: true }),
-	).toBeVisible();
+	await expectSummaryTotals(page, "NT$ 320");
 	await expectNoAxeViolations(page, "/cart");
 	await capture(page, testInfo, "store-selection-farm");
 
@@ -329,9 +333,7 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 			.poll(() => fixture.validations.some((ids) => ids.includes(SKU.fish)))
 			.toBe(true);
 		await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
-		await expect(
-			page.locator("aside").getByText("NT$ 530", { exact: true }),
-		).toBeVisible();
+		await expectSummaryTotals(page, "NT$ 530");
 	} finally {
 		shipping.release();
 	}

@@ -15,6 +15,7 @@ import {
 } from "@/features/cart/cartSelection";
 import { useCartUiStore } from "@/features/cart/cartUiStore";
 import { AddressPickerSheet } from "@/features/cart/components/AddressPickerSheet";
+import { AddressTargetRow } from "@/features/cart/components/AddressTargetRow";
 import {
 	CartRowOperationContext,
 	type CartRowPendingAction,
@@ -911,24 +912,16 @@ export default function CartClient() {
 								</p>
 							) : null}
 							{signedIn && selectedPurchasableItems.length > 0 ? (
-								<div className="shipping-group__target">
-									<button
-										type="button"
-										className={`shipping-group__target-row${selectedAddress ? "" : " shipping-group__target-row--missing"}`}
-										onClick={() => setAddressPickerOpen(true)}
-									>
-										<AppIcon name="location" size={20} />
-										<div className="shipping-group__target-text">
-											<strong>收件地址</strong>
-											<span>
-												{selectedAddress
-													? addressText(selectedAddress)
-													: ADDRESS_PROMPT}
-											</span>
-										</div>
-										<AppIcon name="chevron-right" size={20} />
-									</button>
-								</div>
+								<AddressTargetRow
+									label="收件地址"
+									line={
+										selectedAddress
+											? addressText(selectedAddress)
+											: ADDRESS_PROMPT
+									}
+									missing={!selectedAddress}
+									onClick={() => setAddressPickerOpen(true)}
+								/>
 							) : null}
 						</section>
 
