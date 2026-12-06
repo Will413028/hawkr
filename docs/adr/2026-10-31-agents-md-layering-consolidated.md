@@ -79,4 +79,4 @@
 
 脈絡：`docs/modules/seller.md`（196 KB）與 `docs/modules/payment.md`（74.8 KB）超過 50 KB，單次讀取成本過高；依 2026-12-06 方法論簡報（Decision 1 Option A），依子領域拆成多個 ≤ 40 KB 的檔案，且保留既有引用零斷鏈。
 
-決策：超過 50 KB 的模組規格保留 `docs/modules/<模組>.md` 作為索引與路由表，各節內容搬進 `docs/modules/<模組>/*.md`，保留原本 `## N.` 節號讓既有的 `§N` 引用維持有效；子領域 `AGENTS.md` 直接指向對應子檔案。`.agentfile-lint.toml` 的 `R3c` 透過 `agentfile-lint` `v0.13.0` 支援的 `spec` glob（`docs/modules/<模組>/*.md`）跨子檔案驗證 `§N`。
+決策：超過 50 KB 的模組規格保留 `docs/modules/<模組>.md` 作為索引與路由表，各節內容搬進 `docs/modules/<模組>/*.md`，保留原本 `## N.` 節號讓既有的 `§N` 引用維持有效；子領域 `AGENTS.md` 直接指向對應子檔案。`.agentfile-lint.toml` 的 `R3c` 透過 `agentfile-lint` `v0.13.0` 支援的 `spec` glob（`docs/modules/<模組>/*.md`）跨子檔案驗證 `§N`。`repo-hygiene` CI 與本機 hook 另由 `agentfile-lint` `v0.14.0` 的 `docs` family（`[discover] docs_globs = ["backend/docs/modules/**/*.md"]`，`D1` ≤ 45,000 bytes、`D2` ≤ 800 行、`D3` 單行 ≤ 1,500 字元）守住規格不回膨、單行不被工具截斷。

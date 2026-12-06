@@ -6,7 +6,7 @@ default_install_hook_types: [pre-commit, commit-msg, pre-push]
 repos:
   # 規則與上限在 .agentfile-lint.toml；掃全部追蹤的 AGENTS.md，所以不傳檔名。CI 同一份：.github/workflows/repo-hygiene.yml。
   - repo: https://github.com/Will413028/agentfile-lint
-    rev: 4be6489646c3c6923ebfc1c03821658abf48e43c # v0.13.0
+    rev: b9a19e752bcbab003275d7b34f28877869f95019 # v0.14.0
     hooks:
       - id: agentfile-lint
         pass_filenames: false
