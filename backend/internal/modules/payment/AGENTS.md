@@ -42,4 +42,4 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 ## 決策紀錄
 
-沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-09-24-go-modular-monolith.md`（文末修訂：seller 依賴 payment，規則 5 的 inbox 由 platform 提供）、`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（收款帳戶的擁有者、port 與 Stripe；Dn 編號見「決定編號」表）。
+沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D2／D5：seller 依賴 payment，inbox 由 platform 提供）、`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（收款帳戶的擁有者、port 與 Stripe；Dn 編號見「決定編號」表）。

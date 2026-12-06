@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 133 份 ADR：現行有效 105 份、已取代 28 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 138 份 ADR：現行有效 105 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-06 | [後端改為 Go modular monolith：架構決策集（整合版）](2026-12-06-go-modular-monolith-consolidated.md) | accepted（整合並取代 `2026-09-24-go-modular-monolith.md` 的原決策與 11 則修訂；原檔保留歷史） |
 | 2026-11-15 | [跨專案文件放根目錄 `docs/`，文件裡的路徑一律從 repo 根目錄起算](2026-11-15-root-docs-and-repo-root-paths.md) |  |
 | 2026-11-14 | [後台動作的紀錄放在平台層：每個後台寫入在領域變更的同一個 transaction 內留一筆](2026-11-14-platform-admin-audit-log.md) |  |
 | 2026-10-31 | [AGENTS.md 分層、大小上限與子領域檔案（整合 2026-10-28-agents-md-layering 與它的三則修訂，加上 F＋B）](2026-10-31-agents-md-layering-consolidated.md) | accepted；取代 `2026-10-28-agents-md-layering.md`（該檔修訂已滿 3 段，依 `README.md` 慣例整合；它的脈… |
@@ -16,7 +17,6 @@
 | 2026-09-27 | [模組內部的結構：根套件只當門面，實作依子領域放進 internal/](2026-09-27-module-internal-structure.md) |  |
 | 2026-09-25 | [資料列的識別依資料性質決定：實體用 UUIDv7，值的集合與關聯表用複合鍵](2026-09-25-row-identity-by-data-kind.md) |  |
 | 2026-09-25 | [修改以 etag 做樂觀鎖，取代「最後寫入者獲勝」](2026-09-25-optimistic-concurrency-etag.md) |  |
-| 2026-09-24 | [後端改為 Go modular monolith：架構決策集](2026-09-24-go-modular-monolith.md) | accepted；D7 superseded by `2026-09-26-external-contract-protobuf-connect.md` |
 | 2026-09-18 | [代行營運與發票各自開新 exchange，而不是掛既有領域 exchange](2026-09-18-mq-dedicated-exchange-per-domain.md) |  |
 | 2026-09-18 | [微服務間內部授權採單一共享 HMAC 密鑰](2026-09-18-internal-auth-single-shared-hmac-secret.md) |  |
 
@@ -24,7 +24,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-10-17 | [多語系架構：買家與賣家介面 zh-TW／en，語系由各介面自己的來源決定，admin 只有 zh-TW](2026-10-17-multi-locale-architecture.md) |  |
+| 2026-12-06 | [多語系架構：買家與賣家介面 zh-TW／en、語系路由與共用文案目錄（整合版）](2026-12-06-multi-locale-architecture-consolidated.md) | accepted（整合並取代 `2026-10-17-multi-locale-architecture.md` 的原決策與 5 則修訂；原檔保留歷史） |
 | 2026-10-07 | [Connect 不使用視角，`X-Active-Role` 只留在舊 REST](2026-10-07-connect-without-perspective.md) |  |
 | 2026-10-04 | [台灣地址以內政部鄉鎮市區代碼表示，client 的對照表由同一份資料生成](2026-10-04-address-town-code.md) |  |
 | 2026-09-26 | [對外 API 契約：Protobuf＋Connect](2026-09-26-external-contract-protobuf-connect.md) |  |
@@ -36,8 +36,8 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-06 | [身分驗證自建：Google、LINE 聯合登入、opaque session 與後端 OAuth（整合版）](2026-12-06-identity-self-hosted-federated-login-consolidated.md) | accepted（整合並取代 `2026-10-30-identity-self-hosted-federated-login.md` 的原決策與 4 則修訂；… |
 | 2026-11-22 | [停用身分的事實與守門只在擁有者](2026-11-22-deactivated-identity-guard-at-owner.md) |  |
-| 2026-10-30 | [身分驗證自建：Google、LINE 聯合登入，憑證是 identity 的 opaque session，OAuth 由單體做](2026-10-30-identity-self-hosted-federated-login.md) |  |
 | 2026-10-29 | [帳號停權的單一入口、受限登入與檢舉案件粒度](2026-10-29-account-suspension-and-moderation.md) |  |
 | 2026-10-04 | [後台角色：單體保存角色，逐方法宣告權限，Access 只管進門](2026-10-04-admin-roles.md) |  |
 | 2026-09-30 | [刪除帳號是 accountdeletion 模組擁有的流程，不放在傳輸層](2026-09-30-account-deletion-module.md) |  |
@@ -67,15 +67,15 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-06 | [單體裡的賣家停權檢查、能力授權與業務身分傳遞（整合版）](2026-12-06-seller-suspension-and-business-identity-consolidated.md) | accepted（整合並取代… |
+| 2026-12-06 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-12-06-seller-governance-consolidated.md) | accepted（整合並取代 `2026-10-18-seller-governance-consolidated.md` 的原決策與 9 則修訂；原檔保留歷史… |
 | 2026-11-13 | [賣家平台審核、防詐身分比對、入駐同意、關店與個資保留（整合版）](2026-11-13-seller-platform-review-and-identity-matching.md) | accepted（整合並取代 `2026-10-19-seller-kyc-payuni-consolidated.md`；舊檔的核心決定一半被推翻（平台收身分… |
 | 2026-10-20 | [後台待辦：擁有者發布的 pub_* 組合，期限推導不另存](2026-10-20-admin-review-queue.md) |  |
-| 2026-10-18 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-10-18-seller-governance-consolidated.md) |  |
 | 2026-10-09 | [店家頁的 SEO 由平台從可見資料生成，不留手寫欄位](2026-10-09-store-seo-platform-generated.md) |  |
 | 2026-10-05 | [店家可曝光以事件傳給 Java，legacy 的店家能力拆成上架與接單](2026-10-05-store-exposure-to-legacy.md) |  |
 | 2026-10-04 | [商家名單：聯絡方式是可編輯的清單，撞到聯絡鍵是比對訊號而不是唯一鍵](2026-10-04-prospect-contact-points-and-matching.md) |  |
 | 2026-10-03 | [推薦賣家排行：資格門檻、品質分數與定期重算](2026-10-03-recommended-sellers-scoring.md) |  |
 | 2026-10-03 | [公開店家的識別與可見性](2026-10-03-public-store-identity-and-visibility.md) |  |
-| 2026-09-29 | [單體裡的賣家停權檢查與業務身分的傳遞](2026-09-29-seller-suspension-and-business-identity-in-monolith.md) |  |
 | 2026-09-18 | [商家治理與食安通報：資料表歸屬、約束形式與執行機制](2026-09-18-seller-governance-schema-and-enforcement.md) | accepted；決策二、三、七、八 superseded by `2026-10-18-seller-governance-consolidated.md`，… |
 | 2026-09-18 | [賣家能力權限層（Seller Capability Authorization）的設計裁決](2026-09-18-seller-capability-authorization.md) | accepted（D3、D4、D7 superseded by… |
 | 2026-09-18 | [商品瀏覽統計歸 seller-service，並以時間序列表而非累計計數器儲存](2026-09-18-product-view-stats-ownership-and-storage.md) |  |
@@ -173,13 +173,18 @@
 
 | 日期 | ADR | 狀態 |
 |---|---|---|
+| 2026-10-30 | [身分驗證自建：Google、LINE 聯合登入，憑證是 identity 的 opaque session，OAuth 由單體做](2026-10-30-identity-self-hosted-federated-login.md) | superseded by `2026-12-06-identity-self-hosted-federated-login-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷… |
 | 2026-10-28 | [AGENTS.md 分三層、各有上限；模組規格移到 `docs/modules/`](2026-10-28-agents-md-layering.md) | superseded by `2026-10-31-agents-md-layering-consolidated.md`（修訂已滿 3 段，整合並加上子領域檔案；本檔保留脈絡、方案與歷史） |
 | 2026-10-19 | [單體裡的賣家 KYC 與 PayUni（整合版）：身分比對、非同步綁定、登記資料快照、入駐同意、個資保留](2026-10-19-seller-kyc-payuni-consolidated.md) | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合… |
+| 2026-10-18 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-10-18-seller-governance-consolidated.md) | superseded by `2026-12-06-seller-governance-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
+| 2026-10-17 | [多語系架構：買家與賣家介面 zh-TW／en，語系由各介面自己的來源決定，admin 只有 zh-TW](2026-10-17-multi-locale-architecture.md) | superseded by `2026-12-06-multi-locale-architecture-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-10-03 | [單體裡的 vendor portal：以邀請為單位的存取、可重複兌換的連結](2026-10-03-vendor-portal-invite-scoped-access.md) | superseded by `2026-11-19-ai-service-monolith-scope.md`（A9-D1：刪站外業者路線與供應商入口，Will 2026-11-19） |
 | 2026-10-02 | [單體裡的賣家 KYC 與 PayUni：身分比對、非同步綁定、個資保留](2026-10-02-seller-kyc-payuni-in-monolith.md) | superseded by 2026-10-19-seller-kyc-payuni-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
 | 2026-10-02 | [單體裡的商家治理：統一通報、違規與處分分離、通知走事件](2026-10-02-seller-governance-in-monolith.md) | superseded by 2026-10-18-seller-governance-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
+| 2026-09-29 | [單體裡的賣家停權檢查與業務身分的傳遞](2026-09-29-seller-suspension-and-business-identity-in-monolith.md) | superseded by `2026-12-06-seller-suspension-and-business-identity-consolidated.md`（整合修訂超過 3 段；本檔保留原決… |
 | 2026-09-27 | [身分驗證改用 Clerk：顧客與後台各一個 application，帳號、角色與停權留在 identity](2026-09-27-identity-clerk.md) | superseded by `2026-10-30-identity-self-hosted-federated-login.md`（2026-10-30，Will；沿用與作廢見新 ADR） |
 | 2026-09-25 | [對外 HTTP 契約的生成工具](2026-09-25-openapi-toolchain.md) | superseded by `2026-09-26-external-contract-protobuf-connect.md` |
+| 2026-09-24 | [後端改為 Go modular monolith：架構決策集](2026-09-24-go-modular-monolith.md) | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（整合修訂超過 3 段；本檔保留原決策、D7 superseded 紀錄與歷… |
 | 2026-09-18 | [Web session 的 SSOT 與快取分層](2026-09-18-web-session-ssot-and-cache-layering.md) | superseded by `2026-09-27-identity-opaque-sessions.md`（單體裡驗證憑證與 session 的資料在同一個 process，三個決策的前提都不成立）… |
 | 2026-09-18 | [運費費率快取不做 warm-up、不做排程刷新](2026-09-18-shipping-fee-cache-no-warmup-no-scheduler.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
 | 2026-09-18 | [`payload_hash` 的 preimage 要涵蓋賣家實際看到的內容](2026-09-18-rfq-snapshot-hash-preimage.md) | superseded by `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`（原則「原像涵蓋賣家實際看到的內容」保留；載體由確認快… |

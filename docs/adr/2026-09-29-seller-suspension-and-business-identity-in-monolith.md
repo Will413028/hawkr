@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will 2026-09-29） |
+| 狀態 | superseded by `2026-12-06-seller-suspension-and-business-identity-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 領域 | seller |
 | 日期 | 2026-09-29 |
 | 影響範圍 | `internal/httpapi`（入口、`rpc` 的授權）、`internal/modules/seller`、`internal/modules/buyer`、`internal/legacy/gatewayproxy`、gateway 的 `authz`、`storeid`、`buyerid` |

@@ -33,6 +33,7 @@ def make_adr(title: str, status: str, domain: str, revisions: int = 0) -> str:
 
 
 ADR_DIR = "docs/" + "adr"
+PLAN_DIR = "backend/" + "docs/plans"
 
 
 class AdrIndexTest(unittest.TestCase):
@@ -78,7 +79,7 @@ class AdrIndexTest(unittest.TestCase):
         self.write(f"{ADR_DIR}/2026-12-01-consolidated.md", make_adr("Consolidated", "accepted", "architecture"))
         self.write(f"{ADR_DIR}/2026-12-01.md", make_adr("Base", "superseded by consolidated", "architecture"))
         self.assertEqual(ai.generate(self.root), 0)
-        self.write("AGENTS.md", f"See `{ADR_DIR}/2026-12-01-consolidated.md`.\n")
+        self.write("AGENTS.md", f"See `{ADR_DIR}/2026-12-01-consolidated.md` and `{PLAN_DIR}/2026-12-02-old.md`.\n")
         self.assertEqual(ai.check(self.root, revision_allowlist={}), [])
 
         self.write("AGENTS.md", f"See `{ADR_DIR}/2026-12-02-old.md`.\n")

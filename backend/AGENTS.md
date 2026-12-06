@@ -2,7 +2,7 @@
 
 後端正在從 `services/` 的微服務（Go 與 `services/java/`）加 gateway，遷移成 Go modular monolith。
 
-- 決策與理由：`docs/adr/2026-09-24-go-modular-monolith.md`（D1–D9）
+- 決策與理由：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D1–D9）
 - 步驟、驗收與進度：`backend/docs/plans/2026-09-24-go-modular-monolith.md`；搬遷清單在同名目錄
 
 遷移期間有兩套程式碼：
