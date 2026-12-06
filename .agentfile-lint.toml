@@ -1,14 +1,17 @@
 # AGENTS.md 的規則與上限（ADR docs/adr/2026-10-31-agents-md-layering-consolidated.md）。
 # 本機 hook（.pre-commit-config.yaml）與 CI（.github/workflows/repo-hygiene.yml）跑同一份。
 # 模組 AGENTS.md 的七節以 R2 shape 為唯一來源；CI 用 new-module 產生一個模組再跑檢查（repo-hygiene）。
-# preset:strict 保留 0.4.0 預設開著的啟發式規則（R3b、R4a、R5b、R6、C1 為 warn，重複比對任兩檔）；
-# 0.4.0 起新增、沿用 preset 等級的：R1b 每檔 200 行與 R1e（warn）、R1c 一條路徑上合計 32 KiB（error）、
-# SKILL.md（S）、settings hooks（H）、.mcp.json（M）。
+# preset:strict 開啟所有規則（全部只有 error / off 兩級）；
+# 涵蓋指令檔大小與重複、docs_globs（模組規格與沿用盤點）、SKILL.md（S）、hooks（H/G）、MCP（M/G）、Codex（X）。
 extends = ["preset:strict"]
 
 [discover]
 globs = ["AGENTS.md", "**/AGENTS.md"]
-docs_globs = ["backend/docs/modules/**/*.md"]
+docs_globs = [
+  "backend/docs/modules/**/*.md",
+  "backend/internal/modules/*/CARRYOVER.md",
+  "backend/internal/modules/*/carryover/*.md",
+]
 
 # `next dev` 會寫回這個區塊，不算進大小。
 [shared.size]
@@ -53,9 +56,20 @@ bullets_only = ["不變量"]
 level = "error"
 
 [rules.R3b]
+level = "error"
 base_dirs = ["backend", "website", "admin", "buyer-app", "seller-app", "packages/*", ".github/workflows"]
 source_roots = ["src"]
 resolve_extensions = [".ts", ".tsx"]
+ignore_patterns = [
+  '(^|/)node_modules(/|$)',
+  '(^|/)\.env(\.|$)',
+  '^\.git(/|$)',
+  '(^|/)\.(next|vercel|venv|cache)(/|$)',
+  '\.gitkeep$',
+  '^next/',
+  '^internal/(text|store)$',
+  '^db/pub\.sql$',
+]
 ignore_negated_words = ["沒有", "尚無", "不存在", "已移除"]
 
 [rules.R3c]
@@ -102,6 +116,17 @@ level = "error"
 level = "error"
 
 [rules.D3]
+level = "error"
+
+[[rules.D3.limits]]
+glob = "backend/internal/modules/*/CARRYOVER.md"
+max_chars = 2000
+
+[[rules.D3.limits]]
+glob = "backend/internal/modules/*/carryover/*.md"
+max_chars = 2000
+
+[rules.D4]
 level = "error"
 
 [allowlist]

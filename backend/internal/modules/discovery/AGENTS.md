@@ -35,7 +35,7 @@ schema `discovery`（`db/schema.sql`）：`seller_scores`（一家合格店家�
 ## 不負責
 
 - 店名、logo、粉絲數等顯示欄位：`internal/httpapi/discovery` 用 seller 的 `StoreCards`、buyer 的 `SubscriberCounts` 組裝；卡片的評分取本模組回傳的快照值，不另查 review。
-- Connect API 與 `max_results` 預設值（10，0 的語意）：傳輸層（`httpapi/discovery.DefaultMaxResults`）。
+- Connect API 與 `max_results` 預設值（10，0 的語意）：傳輸層（`internal/httpapi/discovery` 的 `DefaultMaxResults`）。
 - 「可公開曝光」的規則：seller 的 `ExposableStores`；「有公開商品」：catalog 的 `StoresWithPublicProducts(at)`；訂單統計的口徑：order 端。
 - 營運的置頂與排除、其他探索功能：目前沒有實作，不在本模組。
 - 新鮮度告警：單體對 River job 狀態的監控。
