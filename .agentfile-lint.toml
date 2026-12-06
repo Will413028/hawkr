@@ -8,6 +8,7 @@ extends = ["preset:strict"]
 
 [discover]
 globs = ["AGENTS.md", "**/AGENTS.md"]
+docs_globs = ["backend/docs/modules/**/*.md"]
 
 # `next dev` 會寫回這個區塊，不算進大小。
 [shared.size]
@@ -93,6 +94,15 @@ level = "error"
 [rules.C1]
 level = "error"
 mode = "forbid"
+
+[rules.D1]
+level = "error"
+
+[rules.D2]
+level = "error"
+
+[rules.D3]
+level = "error"
 
 [allowlist]
 max_days = 90
