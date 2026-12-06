@@ -25,6 +25,7 @@ import { renderWithIntl } from "@/tests/browser/render";
 import "@/styles/features/cart.css";
 import "@/styles/components/sheet.css";
 import { AddressPickerSheet } from "./AddressPickerSheet";
+import { AddressTargetRow } from "./AddressTargetRow";
 import { CartPageHeader } from "./CartPageHeader";
 import { CartProductTile } from "./CartProductTile";
 import { CouponSelectionSheet } from "./CouponSelectionSheet";
@@ -372,9 +373,12 @@ function AddressPreview() {
 	const address = addresses.find((value) => value.id === selectedAddress);
 	return (
 		<>
-			<Button size="lg" onClick={() => setOpen(true)}>
-				{`收件地址 ${address ? `${address.receiverName}・${addressText(address)}` : "請選擇收件地址"}`}
-			</Button>
+			<AddressTargetRow
+				label="收件地址"
+				line={address ? addressText(address) : "請選擇收件地址"}
+				missing={!address}
+				onClick={() => setOpen(true)}
+			/>
 			<AddressPickerSheet
 				open={open}
 				addresses={addresses}
