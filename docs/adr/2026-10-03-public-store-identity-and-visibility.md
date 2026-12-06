@@ -16,7 +16,7 @@
 
 約束：
 - 繼承：`store_id` 在過渡期是 `bigint IDENTITY`（Java 以 BIGINT 保存），連號、可以逐號列舉；最後一個 Java 消費者退場後換成 uuid（ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡規則）。仍成立，這是外部約束。
-- 繼承：`store_code` 是每個 stint 鑄一次的亂數（PayUni MerID＝`HAWK`＋code，只能綁一次；ADR `2026-07-11-identity-store-stint-symmetry.md`）。仍成立。
+- 歷史沿用：寫本 ADR 時，`store_code` 是每個 stint 鑄一次的亂數（PayUni MerID＝`HAWK`＋code，只能綁一次；ADR `2026-07-11-identity-store-stint-symmetry.md`）。修訂（2026-12-06）：賣家開通階段的 PayUni 註冊與 MerID 綁定已刪除，不再是店號格式的必要條件；`store_code` 仍是公開 URL 使用的穩定、不可逐號列舉的平台識別，格式的保留理由見 `backend/internal/modules/seller/CARRYOVER.md`。
 - 繼承：關店滿保留期後清除店名與說明（ADR `2026-10-19-seller-kyc-payuni-consolidated.md`「關店與個資保留」；寫這份 ADR 時保留期是 30 天）。仍成立。
 - 不再成立：「兩種鍵都要收」——它是為了公司時期已經發出去的 `store_id` 連結；系統從未上線。
 

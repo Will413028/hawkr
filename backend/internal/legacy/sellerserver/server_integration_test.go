@@ -353,30 +353,6 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 			t.Fatalf("%v %v", r, e)
 		}
 	})
-	t.Run("GetSellerShippingProfile", func(t *testing.T) {
-		r, e := s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: exposed.StoreID}))
-		d := r.Msg.GetData()
-		if e != nil || d.GetContactEmail() != "owner@example.com" || d.GetZipCode() != "100" || d.GetMerId() != "" || d.GetSenderPhone() != "0912345678" {
-			t.Fatalf("%v %v", r, e)
-		}
-		r, e = s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: closed.StoreID}))
-		if e != nil || r.Msg.GetCode() != 404 || r.Msg.GetData() != nil {
-			t.Fatalf("closed: %v %v", r, e)
-		}
-		r, e = s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: pending.StoreID}))
-		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetContactEmail() != "owner@example.com" {
-			t.Fatalf("%v %v", r, e)
-		}
-		noPhone, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: account(), StoreName: "沒填電話", TownCode: "63000050", AddressDetail: "測試路三號"})
-		must(err)
-		email := "nophone@example.com"
-		_, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: noPhone.StoreID, ExpectedVersion: noPhone.Version, SupportEmail: &email})
-		must(err)
-		r, e = s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: noPhone.StoreID}))
-		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetContactEmail() != email || r.Msg.GetData().GetSenderPhone() != "" || r.Msg.GetData().GetZipCode() != "100" {
-			t.Fatalf("no phone: %v %v", r, e)
-		}
-	})
 	t.Run("MatchCertificateHolder", func(t *testing.T) {
 		companyName, taxID, companyKind := "範例小農有限公司", "33330333", seller.KYCCompany
 		companyAccount, company := open("公司店")

@@ -1,8 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
-import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
 import { BackLink } from "@/components/shared/BackLink";
@@ -15,7 +15,6 @@ import {
 } from "@/features/invoices/checkout/InvoiceMethodSheet";
 import {
 	trackAddPaymentInfo,
-	trackAddShippingInfo,
 	trackBeginCheckout,
 } from "@/lib/analytics/events";
 import { setPendingPurchase } from "@/lib/analytics/purchase-store";
@@ -24,7 +23,6 @@ import type { CartItem } from "@/lib/cart";
 import {
 	CHECKOUT_DRAFT_STORAGE_KEY,
 	type CheckoutDraft,
-	type CheckoutDraftRecipient,
 	clearCheckoutDraft,
 	readCheckoutDraft,
 } from "@/lib/checkout/draft";
@@ -36,15 +34,7 @@ import {
 	confirmCheckout,
 	previewCheckout,
 } from "@/lib/checkout/repo";
-import {
-	isShippingDestinationReady,
-	shippingDestinationKind,
-} from "@/lib/checkout/shipping-requirements";
-import {
-	formatUnitLabel,
-	SHIPPING_METHOD_LABEL,
-	ShippingMethod as ShippingMethodCode,
-} from "@/lib/codemeta/enums";
+import { formatUnitLabel } from "@/lib/codemeta/enums";
 import { getEnv } from "@/lib/config/env";
 import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
 import { useCart } from "@/lib/hooks/useCart";
@@ -126,18 +116,6 @@ function money(value: number) {
 	return `NT$ ${Math.max(0, Math.round(value)).toLocaleString("zh-TW")}`;
 }
 
-function shippingMethodLabel(value: string, fallback?: string) {
-	return (
-		fallback ||
-		SHIPPING_METHOD_LABEL[value as keyof typeof SHIPPING_METHOD_LABEL] ||
-		value
-	);
-}
-
-function isStorePickupMethod(method: string) {
-	return method === ShippingMethodCode.SEVEN_ELEVEN_STORE_PICKUP;
-}
-
 function CheckoutNotice({
 	message,
 	link = true,
@@ -166,28 +144,8 @@ function CheckoutNotice({
 	);
 }
 
-/**
- * 這張草稿的收件／取貨資料齊不齊。
- *
- * 🔴 **未知配送方式一律回 `false`（fail-closed／§1.8）。** 舊寫法是
- * 三元的最後一支 `: true` —— 語意等於「沒見過的配送方式就不必收件資料」，
- * 於是 `3005` 商家自送可以一路結帳完成，
- * 後端拿到的訂單既無收件地址也無取貨門市，而畫面上沒有任何異常。
- */
 function hasRequiredRecipientFor(draft: CheckoutDraft): boolean {
-	return isShippingDestinationReady(draft.shipping.method, {
-		hasAddress: Boolean(draft.recipient?.name && draft.recipient?.phone),
-		hasStorePickup: Boolean(
-			draft.storePickup?.storeId &&
-				draft.storePickup?.receiverName &&
-				draft.storePickup?.receiverPhone,
-		),
-	});
-}
-
-function recipientZipCode(recipient: CheckoutDraftRecipient | undefined) {
-	const directZip = recipient?.zipCode?.trim() ?? "";
-	return directZip;
+	return Boolean(draft.recipient?.name && draft.recipient?.phone);
 }
 
 function validPreviewTotal(preview: CheckoutPreviewResult | null) {
@@ -206,6 +164,7 @@ function cartItemsToCheckoutItems(items: CartItem[]): CheckoutItemInput[] {
 }
 
 export default function CheckoutClient() {
+	const t = useTranslations("order.checkout");
 	const router = useObservedRouter("checkout");
 	useZoneIdentity();
 	const cart = useCart();
@@ -348,11 +307,6 @@ export default function CheckoutClient() {
 		() => selectedItems.some((it) => !it.skuId || it.productId == null),
 		[selectedItems],
 	);
-	const isStorePickup = draft
-		? isStorePickupMethod(draft.shipping.method)
-		: false;
-	const destinationKind = shippingDestinationKind(draft?.shipping.method);
-	const needsAddress = destinationKind === "address";
 	const hasRequiredRecipient = !draft || hasRequiredRecipientFor(draft);
 	const itemsSubtotal = React.useMemo(
 		() =>
@@ -371,8 +325,7 @@ export default function CheckoutClient() {
 		return [
 			draft.createdAt,
 			itemSig,
-			draft.shipping.method,
-			draft.shipping.deliveryTemp,
+			draft.deliveryTemp,
 			draft.coupon?.templateId ?? "",
 			previewNonce,
 		].join(":");
@@ -395,20 +348,9 @@ export default function CheckoutClient() {
 		previewRequestedRef.current = previewToken;
 		setPreview(null);
 		setPreviewLoading(true);
-		const resolvedZipCode = recipientZipCode(draft.recipient);
 		const previewBody = {
 			items: checkoutItems,
-			shippingMethod: draft.shipping.method,
-			deliveryTemp: draft.shipping.deliveryTemp,
-			...(needsAddress && resolvedZipCode
-				? { receiverZipCode: resolvedZipCode }
-				: {}),
-			...(isStorePickup && draft.storePickup
-				? {
-						storeId: draft.storePickup.storeId,
-						storeName: draft.storePickup.storeName,
-					}
-				: {}),
+			deliveryTemp: draft.deliveryTemp,
 			...(draft.coupon?.templateId
 				? { couponTemplateId: draft.coupon.templateId }
 				: {}),
@@ -444,29 +386,12 @@ export default function CheckoutClient() {
 		draft,
 		hasInvalidCartItems,
 		hasRequiredRecipient,
-		isStorePickup,
-		needsAddress,
 		previewToken,
 		selectedItems,
 		setPreview,
 		setPreviewError,
 		setPreviewLoading,
 	]);
-
-	const lastShippingTierRef = React.useRef<string | null>(null);
-	React.useEffect(() => {
-		const method = draft?.shipping.method;
-		if (!method || selectedItems.length === 0) return;
-		const value = Number(preview?.totalPayAmount) || 0;
-		if (value === 0) return;
-		if (lastShippingTierRef.current === method) return;
-		lastShippingTierRef.current = method;
-		trackAddShippingInfo(selectedItems, {
-			value,
-			shippingTier: method,
-			coupon: draft.coupon?.title,
-		});
-	}, [draft?.shipping.method, preview?.totalPayAmount, selectedItems, draft]);
 
 	if (!draftLoaded || (cart.loading && cart.items.length === 0)) {
 		return <CheckoutNotice message="正在讀取結帳資料…" link={false} busy />;
@@ -485,9 +410,7 @@ export default function CheckoutClient() {
 	}
 
 	if (!hasRequiredRecipient) {
-		return (
-			<CheckoutNotice message="配送資料不完整，請回購物車重新選擇收件地址或取貨門市。" />
-		);
+		return <CheckoutNotice message={t("incompleteDeliveryDetails")} />;
 	}
 
 	const previewTotal = validPreviewTotal(preview);
@@ -495,7 +418,7 @@ export default function CheckoutClient() {
 	const previewShippingFee =
 		preview?.shippingFee != null && preview.shippingFee >= 0
 			? preview.shippingFee
-			: draft.shipping.fee;
+			: 0;
 	const previewDiscount = preview?.discountAmount ?? 0;
 	const grandTotal = previewTotal;
 	const itemCount = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -527,28 +450,17 @@ export default function CheckoutClient() {
 		p: CheckoutPreviewResult,
 	): CheckoutConfirmRequest => {
 		const orderRemark = d.note.trim();
-		const resolvedZipCode = recipientZipCode(d.recipient);
 		const payload: CheckoutConfirmRequest = {
 			checkoutId: p.checkoutId,
 			items: checkoutItems,
-			shippingMethod: d.shipping.method,
-			deliveryTemp: d.shipping.deliveryTemp,
+			deliveryTemp: d.deliveryTemp,
 			shippingNote: orderRemark,
 			orderRemark,
-			...(needsAddress && d.recipient
+			...(d.recipient
 				? {
-						...(resolvedZipCode ? { receiverZipCode: resolvedZipCode } : {}),
 						recipientName: d.recipient.name,
 						recipientPhone: d.recipient.phone,
 						shippingAddress: d.recipient.line,
-					}
-				: {}),
-			...(isStorePickup && d.storePickup
-				? {
-						storeId: d.storePickup.storeId,
-						storeName: d.storePickup.storeName,
-						recipientName: d.storePickup.receiverName,
-						recipientPhone: d.storePickup.receiverPhone,
 					}
 				: {}),
 			...(d.coupon?.templateId
@@ -780,29 +692,12 @@ export default function CheckoutClient() {
 						<SectionTitle index={2} title="配送與優惠" />
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							<LockedCard
-								icon={<ShippingIcon />}
-								label="運送方式"
-								value={shippingMethodLabel(
-									draft.shipping.method,
-									draft.shipping.label,
-								)}
+								label="收件資料"
+								value={draft.recipient?.name ?? "已選擇地址"}
 								detail={
-									draft.shipping.fee === 0 ? "免運" : money(draft.shipping.fee)
-								}
-							/>
-							<LockedCard
-								label={isStorePickup ? "取貨門市" : "收件資料"}
-								value={
-									isStorePickup
-										? (draft.storePickup?.storeName ?? "已選擇門市")
-										: (draft.recipient?.name ?? "已選擇地址")
-								}
-								detail={
-									isStorePickup && draft.storePickup
-										? `${draft.storePickup.receiverName} · ${draft.storePickup.receiverPhone}`
-										: draft.recipient
-											? `${draft.recipient.phone} · ${draft.recipient.line}`
-											: "配送資料已在購物車確認"
+									draft.recipient
+										? `${draft.recipient.phone} · ${draft.recipient.line}`
+										: "配送資料已在購物車確認"
 								}
 							/>
 							<LockedCard
@@ -893,32 +788,15 @@ export default function CheckoutClient() {
 						))}
 					</ul>
 					<div className="p-3 bg-content2 border border-divider rounded-hkui-md text-xs flex flex-col gap-1">
-						<span className="font-bold text-foreground-soft">
-							{isStorePickup ? "取貨資料" : "收件資料"}
-						</span>
+						<span className="font-bold text-foreground-soft">收件資料</span>
 						<strong className="font-extrabold text-foreground">
-							{isStorePickup
-								? `${draft.storePickup?.storeName ?? "已選擇門市"} 取貨`
-								: draft.recipient?.name}
+							{draft.recipient?.name}
 						</strong>
 						<p className="m-0 text-foreground-soft leading-normal">
-							{isStorePickup && draft.storePickup
-								? `${draft.storePickup.receiverName} · ${draft.storePickup.receiverPhone}`
-								: draft.recipient
-									? `${draft.recipient.phone} · ${draft.recipient.line}`
-									: "配送資料已在購物車確認"}
+							{draft.recipient
+								? `${draft.recipient.phone} · ${draft.recipient.line}`
+								: "配送資料已在購物車確認"}
 						</p>
-					</div>
-					<div className="p-3 bg-content2 border border-divider rounded-hkui-md text-xs flex flex-row justify-between gap-4">
-						<div className="flex-1 flex flex-col gap-1">
-							<span className="font-bold text-foreground-soft">運送方式</span>
-							<strong className="font-extrabold text-foreground">
-								{shippingMethodLabel(
-									draft.shipping.method,
-									draft.shipping.label,
-								)}
-							</strong>
-						</div>
 					</div>
 					<ul
 						className="list-none m-0 p-0 flex flex-col gap-1.5 border-b border-dashed border-divider pb-4"
@@ -1158,25 +1036,12 @@ function CheckoutItemRow({ item }: { item: CartItem }) {
 	);
 }
 
-function ShippingIcon() {
-	return (
-		<span
-			className="w-[42px] h-[28px] rounded-hkui-md border border-divider bg-content2 inline-flex items-center justify-center overflow-hidden shrink-0"
-			aria-hidden="true"
-		>
-			<AppIcon name="truck" size={20} fill className="text-hk-primary" />
-		</span>
-	);
-}
-
 function LockedCard({
-	icon,
 	label,
 	value,
 	detail,
 	className,
 }: {
-	icon?: React.ReactNode;
 	label: string;
 	value: string;
 	detail?: string;
@@ -1186,7 +1051,6 @@ function LockedCard({
 		<div
 			className={`flex items-center gap-3 p-[12px_14px] bg-content2 border border-divider rounded-hkui-lg${className ? ` ${className}` : ""}`}
 		>
-			{icon}
 			<div className="flex-1 min-w-0 flex flex-col gap-[2px]">
 				<span className="text-[0.625rem] font-extrabold text-hk-accent tracking-[0.05em]">
 					{label}

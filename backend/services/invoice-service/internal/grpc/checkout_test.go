@@ -80,7 +80,7 @@ func newServer(profile domain.SellerTaxProfile, account domain.ProviderAccount) 
 		stubAccounts{account: account},
 		stubPrefs{},
 		nil,
-	), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 }
 
 func internalCtx() context.Context {

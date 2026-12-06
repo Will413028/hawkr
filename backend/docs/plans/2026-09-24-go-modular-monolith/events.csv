@@ -143,9 +143,9 @@ fulfillment.responsibility.finalized,hawkr.shipping,payment-service,order-servic
 fulfillment.responsibility.finalized,hawkr.shipping,payment-service,payment-service,payment.fulfillment.responsibility_finalized,settle seller receivable for logistics leg,yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
 logistics.cost.incurred,hawkr.shipping,shipping-service,payment-service,payment.logistics.cost_incurred,record logistics cost (finance durable join),yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
 shipment.anomaly.detected,hawkr.shipping,aftersales-service;shipping-service,notification-service,notification.shipping,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-shipment.created,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
+shipment.created,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 買賣家自行出貨通知由 B8 ordering 依出貨記錄重建（ADR 2026-11-15 修訂 2026-11-24）
 shipment.created,hawkr.shipping,shipping-service,order-service,order.shipping.created,copy shipment_no/label/shipping_status onto order,yes,PROJECTION,
-shipment.delivered,hawkr.shipping,shipping-service,notification-service,notification.shipping,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,
+shipment.delivered,hawkr.shipping,shipping-service,notification-service,notification.shipping,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,removed: 買賣家自行出貨通知由 B8 ordering 依出貨記錄重建（ADR 2026-11-15 修訂 2026-11-24）
 shipment.delivered,hawkr.shipping,shipping-service,order-service,order.shipping.delivered,mark order delivered (CAS) + emit order.delivered,yes,STATE,
 shipment.label.updated,hawkr.shipping,shipping-service,aftersales-service,aftersales.shipping.label,snapshot return-label codes onto aftersale case,yes,PROJECTION,
 shipment.label.updated,hawkr.shipping,shipping-service,order-service,order.shipping.label,copy CVS label codes onto order,yes,PROJECTION,
@@ -153,7 +153,7 @@ shipment.photo.updated,hawkr.shipping,shipping-service,order-service,order.shipp
 shipment.processing.cleared,hawkr.shipping,shipping-service,order-service,order.shipment.processing.cleared,clear order processing_deadline,yes,STATE,
 shipment.processing.timeout,hawkr.shipping,shipping-service,aftersales-service,aftersales.shipment.processing.timeout,system-cancel after seller processing timeout,yes,STATE,
 shipment.return.status_changed,hawkr.shipping,shipping-service,aftersales-service,aftersales.shipping.return.status,advance return case state,yes,STATE,
-shipment.status.changed,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
+shipment.status.changed,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 買賣家自行出貨通知由 B8 ordering 依出貨記錄重建（ADR 2026-11-15 修訂 2026-11-24）
 shipment.status.changed,hawkr.shipping,shipping-service,order-service,order.shipping.status,advance order status from shipping status,yes,STATE,
 payment.closed,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,
 payment.conflict,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,removed: 單體不保留 CONFLICT 狀態與 payment.conflict（B2 計畫前提）；遲到的成功由 payment 排自動全額退款 job（D5）
@@ -170,10 +170,10 @@ payuni.payment.recurring,payuni.events,payuni-webhook-service,payment-service,pa
 payuni.payment.uop,payuni.events,payuni-webhook-service,payment-service,payment.payuni.webhook,apply PayUni payment webhook to transaction,yes,STATE,removed: PayUni 付款通知由 Stripe webhook inbox 取代（B2 步驟 6）
 payuni.refund.accepted,payuni.events,payuni-webhook-service,payment-service,payment.payuni.refund.accepted,record PayUni ATM refund accepted,yes,STATE,removed: PayUni ATM 退款不做，Stripe 退款狀態走 webhook inbox（B2 步驟 6）
 payuni.refund.notify,payuni.events,payuni-webhook-service,payment-service,payment.payuni.refund.notify,apply PayUni ATM refund result,yes,STATE,removed: PayUni ATM 退款不做，Stripe 退款狀態走 webhook inbox（B2 步驟 6）
-payuni.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.payuni.webhook,apply PayUni logistics status webhook,yes,STATE,
+payuni.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.payuni.webhook,apply PayUni logistics status webhook,yes,STATE,removed: PayUni 物流 webhook 退場
 payuni.unknown.fallback,payuni.events,payuni-webhook-service,aftersales-service,aftersales.payuni.unknown.fallback,conservative fail on unknown webhook (refund side),yes,STATE,
 payuni.unknown.fallback,payuni.events,payuni-webhook-service,payment-service,payment.payuni.unknown.fallback,conservative fail on unknown webhook (payment side),yes,STATE,removed: PayUni webhook 不再進 payment，Stripe webhook inbox 依事件類型處理（B2 步驟 6）
-uber.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.uber.webhook,apply Uber Direct delivery status webhook,yes,STATE,
+uber.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.uber.webhook,apply Uber Direct delivery status webhook,yes,STATE,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
 procurement.rfq_publication_invite.created,procurement.events,ai-service,notification-service,notification.procurement,push+inbox notification (seller:visible),yes,SIDE_EFFECT,job: procurementrelay（internal/legacy/procurementrelay）在發布詢價的 transaction 內為每個邀請排 River job，worker 送出同一則事件（wire 形狀不變，inviteId 與 publicationId 值改為 UUID）；notification 的消費端到 A8-3
 procurement.rfq_publication_invite.external_created,procurement.events,ai-service,notification-service,notification.procurement,email invite to external vendor,yes,SIDE_EFFECT,removed: 站外業者路線隨 A9-D1 刪除，relay 不轉送
 seller.review.result,seller.events,payuni-webhook-service,seller-service,seller.review.result,apply PayUni merchant (agent) review result,yes,STATE,removed: 單體不再接 PayUni 的審核通知（收款開通 ADR D18，刪除 internal/legacy/sellerconsumer 與 seller 模組的 ReceivePayUniNotification）；收款帳戶的狀態改由 payment 模組收金流商的 account.updated webhook

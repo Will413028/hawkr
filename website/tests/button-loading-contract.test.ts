@@ -146,22 +146,6 @@ test("brand, Truck, and Upload indicators all stop under reduced motion", () => 
 	assert.match(upload, /motion-reduce:animate-none/);
 });
 
-test("seller order action column contains the stable shipment action group", () => {
-	const sellerCenterCss = readFileSync(
-		path.join(root, "styles/features/seller-center.css"),
-		"utf8",
-	);
-
-	assert.match(
-		sellerCenterCss,
-		/\.seller-orders__table--orders\s*\{[^}]*min-width:\s*1036px;/,
-	);
-	assert.match(
-		sellerCenterCss,
-		/\.seller-orders__table--orders thead th:nth-child\(9\)\s*\{[^}]*width:\s*196px;/,
-	);
-});
-
 test("navbar logout keeps its initiating menu action visible until settlement", () => {
 	const navbar = readFileSync(
 		path.join(root, "components/shared/Navbar.tsx"),

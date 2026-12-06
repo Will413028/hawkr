@@ -237,9 +237,11 @@ export default function OnboardingProgressCard({
 							<h2 className="seller-onboarding-progress__title">
 								{activeTask.panelTitle}
 							</h2>
-							<p className="seller-onboarding-progress__description">
-								{activeTask.panelDescription}
-							</p>
+							{activeTask.panelDescription ? (
+								<p className="seller-onboarding-progress__description">
+									{activeTask.panelDescription}
+								</p>
+							) : null}
 							{activeTask.next ? (
 								<Button
 									href={activeTask.next.href}

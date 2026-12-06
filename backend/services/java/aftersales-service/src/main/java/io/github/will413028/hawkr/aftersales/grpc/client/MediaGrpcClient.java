@@ -29,8 +29,6 @@ public class MediaGrpcClient {
      * （fail-closed）。本 deadline 只把「撥款被推遲多久」變成有界，是 defense-in-depth，
      * 不是 correctness 的依據——把它調大不會產生資損，只會讓賣家多等。
      *
-     * <p>取 20 秒，與 {@code shipping-service} 的
-     * {@code MediaGrpcClient.MEDIA_DEADLINE_SEC} 同值（同一個下游、同一種工作量）。
      */
     public static final long MEDIA_DEADLINE_SEC = 20L;
 

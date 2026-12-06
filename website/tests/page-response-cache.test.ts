@@ -107,7 +107,6 @@ const PRIVATE_PATHS = [
 	"/checkout/success",
 	"/cart",
 	"/payment/return",
-	"/store-map/return",
 	"/login",
 	"/search",
 	"/orders/HK123",

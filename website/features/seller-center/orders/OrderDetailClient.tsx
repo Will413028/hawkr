@@ -1,103 +1,30 @@
 "use client";
 
-/**
- * Seller-side order detail page — Phase 3 of the migration plan §6.2 Flow D.
- *
- * Renders order info + invokes the right shipping action via
- * `nextShipmentAction(...)`. The four flows are:
- *
- *   黑貓 / 預約出貨    TcatReservationDialog → generateHomeLabel()
- *   黑貓 / 呼叫司機    CallTcatDialog        → callTcat()
- *   黑貓 / 下載 PDF    open labelUrl
- *   7-11 / 預約取號   (no dialog)            → printCvsLabel()
- *   7-11 / 出貨確認   SevenElevenShipDialog → confirmShipment()
- *
- * 5046 / 5047 cooldown + odno override sit in `lib/seller/shipment.ts` and
- * are consulted before each network call. Errors flow through
- * `classifyShipmentError(...)` so the seller sees a friendly message
- * instead of `[5046] xxx`.
- */
-
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 import { BackLink } from "@/components/shared/BackLink";
 import { useDrawerMutated } from "@/components/shared/Drawer";
 import PaymentGlyph from "@/components/shared/PaymentGlyph";
-import { TruckSpinner } from "@/components/shared/TruckSpinner";
 import Button, { buttonClasses } from "@/components/ui/Button";
 import { DrawerSkeleton } from "@/components/ui/DrawerSkeleton";
 import OrderStatusTimeline from "@/features/orders/components/OrderStatusTimeline";
-import {
-	CallTcatDialog,
-	type CallTcatParams,
-	SevenElevenShipDialog,
-	type SevenElevenShipResult,
-	TcatReservationDialog,
-	type TcatReservationResult,
-	type TcatReservationSubmitResult,
-} from "@/features/seller/components/ShipmentDialogs";
 import { SellerOrderInvoiceCard } from "@/features/seller-center/invoices";
 import CancelOrderDialog, {
 	canCancelOrder,
 } from "@/features/seller-center/orders/CancelOrderDialog";
 import { SellerOrderAfterSaleCard } from "@/features/seller-center/orders/SellerOrderAfterSaleCard";
 import { afterSaleNeedsSeller } from "@/lib/after-sales/status";
-import {
-	formatShippingMethodLabel,
-	PAYMENT_METHOD_LABEL,
-} from "@/lib/codemeta/enums";
+import { PAYMENT_METHOD_LABEL } from "@/lib/codemeta/enums";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { useOrder } from "@/lib/hooks/useOrders";
-import { useResettableError } from "@/lib/hooks/useResettableError";
 import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
-import { useSellerShipmentAnomalies } from "@/lib/hooks/useSellerShipmentAnomalies";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { type OrderReview, STATUS_LABEL } from "@/lib/orders/types";
-import {
-	callTcat,
-	classifyShipmentError,
-	confirmShipment,
-	effectiveOdno,
-	effectiveValidationNo,
-	generateHomeLabel,
-	guardShipmentCooldown,
-	isErrorShipStatus,
-	isFinalShipStatus,
-	isLabelExpired,
-	type LogisticsInfo,
-	lgsTypeForShippingMethod,
-	markShipmentCreated,
-	nextShipmentAction,
-	printCvsLabel,
-	progressPercentFor,
-	queryLogistics,
-	resetShipmentRetryCount,
-	type ShipmentErrorGuidance,
-	type ShipmentErrorOutcome,
-	setLocalOdnoOverride,
-	shipmentErrorGuidance,
-	shipStatusLabel,
-} from "@/lib/seller/shipment";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
-import { formatDeadline, formatLabelExpire } from "./orderDisplay";
-import {
-	isShipmentOperationExpired,
-	SHIPMENT_FALLBACK_REFRESH_DELAY_MS,
-	shipmentOperationExpiresAt,
-	shipmentOperationLabel,
-	useSellerShipmentOperationStore,
-} from "./shipmentOperationStore";
-
-interface BannerState {
-	tone: "success" | "info" | "error" | "warning";
-	message: string;
-	/** 進階引導（如黑貓寄件地址不在收件範圍時的處理建議） */
-	guidance?: ShipmentErrorGuidance | null;
-}
+import { formatDeadline } from "./orderDisplay";
 
 const orderActionIcons = {
-	shipConfirm: "truck",
 	phoneContact: "call",
 	sendMessage: "send",
 	cancelOrder: "close",
@@ -142,249 +69,16 @@ export default function OrderDetailClient({
 	const { order, loading, error, refresh } = useOrder(orderNo, {
 		view: "seller",
 	});
-	const { active: drawerActive, notify: notifyDrawer } = useDrawerMutated();
+	const { notify: notifyDrawer } = useDrawerMutated();
 	const openChat = useChatDrawerStore((state) => state.openChat);
 	const { lookup: afterSaleLookup } = useSellerAfterSales();
 	const aftersaleCase = afterSaleLookup.get(orderNo);
 	const aftersaleNeedsAction = afterSaleNeedsSeller(aftersaleCase);
-	const { lookup: anomalyLookup } = useSellerShipmentAnomalies();
-	const anomaly = anomalyLookup.get(orderNo);
-
-	const [busy, setBusy] = React.useState(false);
-	const [banner, setBanner] = React.useState<BannerState | null>(null);
-	const [tcatReserveOpen, setTcatReserveOpen] = React.useState(false);
-	const [callTcatOpen, setCallTcatOpen] = React.useState(false);
-	const [sevenOpen, setSevenOpen] = React.useState(false);
 	const [cancelOpen, setCancelOpen] = React.useState(false);
-	const shipmentOperation = useSellerShipmentOperationStore(
-		(state) => state.operations[orderNo],
-	);
-	const startTcatReservation = useSellerShipmentOperationStore(
-		(state) => state.startTcatReservation,
-	);
-	const syncTcatReservation = useSellerShipmentOperationStore(
-		(state) => state.syncTcatReservation,
-	);
-	const clearShipmentOperation = useSellerShipmentOperationStore(
-		(state) => state.clearOperation,
-	);
-	const pruneExpiredShipmentOperations = useSellerShipmentOperationStore(
-		(state) => state.pruneExpired,
-	);
-
-	const showBanner = React.useCallback((b: BannerState) => {
-		setBanner(b);
-		if (b.guidance) return;
-		window.setTimeout(() => {
-			setBanner((prev) => (prev === b ? null : prev));
-		}, 6000);
-	}, []);
-
-	const showShipmentError = React.useCallback(
-		(o: ShipmentErrorOutcome, fallbackPrefix: string) => {
-			showBanner({
-				tone: o.tone === "info" ? "info" : o.tone,
-				message: o.handled ? o.message : `${fallbackPrefix}：${o.message}`,
-				guidance: shipmentErrorGuidance(o),
-			});
-		},
-		[showBanner],
-	);
-
 	const refreshAfterMutation = React.useCallback(async () => {
 		await refresh();
 		notifyDrawer();
 	}, [notifyDrawer, refresh]);
-
-	const action = React.useMemo(
-		() => nextShipmentAction(orderNo, order?.shipping, order?.status ?? ""),
-		[order?.shipping, order?.status, orderNo],
-	);
-	const tcatReservationProcessing =
-		shipmentOperation?.kind === "tcat-reserve" &&
-		!isShipmentOperationExpired(shipmentOperation) &&
-		action.kind === "tcat-reserve";
-	const tcatReservationSyncing =
-		tcatReservationProcessing && shipmentOperation?.phase === "syncing";
-
-	React.useEffect(() => {
-		pruneExpiredShipmentOperations();
-		if (!order || !shipmentOperation) return;
-		if (action.kind !== shipmentOperation.kind) {
-			clearShipmentOperation(orderNo);
-		}
-	}, [
-		action.kind,
-		clearShipmentOperation,
-		order,
-		orderNo,
-		pruneExpiredShipmentOperations,
-		shipmentOperation,
-	]);
-
-	const standaloneFallbackKey =
-		!drawerActive && tcatReservationSyncing && shipmentOperation
-			? `${orderNo}:${shipmentOperation.phase}:${shipmentOperation.updatedAt}`
-			: "";
-	const refreshOrderRef = React.useRef(refresh);
-	refreshOrderRef.current = refresh;
-	React.useEffect(() => {
-		if (!standaloneFallbackKey) return;
-		const timer = window.setTimeout(() => {
-			pruneExpiredShipmentOperations();
-			void refreshOrderRef.current();
-		}, SHIPMENT_FALLBACK_REFRESH_DELAY_MS);
-		return () => window.clearTimeout(timer);
-	}, [pruneExpiredShipmentOperations, standaloneFallbackKey]);
-
-	const shipmentOperationExpiryAt =
-		shipmentOperation && !isShipmentOperationExpired(shipmentOperation)
-			? shipmentOperationExpiresAt(shipmentOperation)
-			: null;
-	React.useEffect(() => {
-		if (shipmentOperationExpiryAt == null) return;
-		const delay = Math.max(0, shipmentOperationExpiryAt - Date.now() + 50);
-		const timer = window.setTimeout(
-			() => pruneExpiredShipmentOperations(),
-			delay,
-		);
-		return () => window.clearTimeout(timer);
-	}, [pruneExpiredShipmentOperations, shipmentOperationExpiryAt]);
-
-	const shippingMethod = order?.shipping?.method ?? "";
-
-	const handleTcatReserve = async (
-		result: TcatReservationResult,
-	): Promise<TcatReservationSubmitResult> => {
-		const existingOperation =
-			useSellerShipmentOperationStore.getState().operations[orderNo];
-		if (existingOperation && !isShipmentOperationExpired(existingOperation)) {
-			setTcatReserveOpen(false);
-			showBanner({
-				tone: "info",
-				message: "這筆訂單正在處理預約，完成後會自動更新",
-			});
-			return { ok: true };
-		}
-		const cooldownMsg = guardShipmentCooldown(orderNo);
-		if (cooldownMsg) {
-			syncTcatReservation(orderNo);
-			setTcatReserveOpen(false);
-			showBanner({ tone: "info", message: cooldownMsg });
-			return { ok: true };
-		}
-		startTcatReservation(orderNo);
-		setBusy(true);
-		try {
-			await generateHomeLabel(orderNo, {
-				shipDate: result.shipDate,
-				stagedTokens: result.stagedToken ? [result.stagedToken] : undefined,
-			});
-			markShipmentCreated(orderNo);
-			resetShipmentRetryCount(orderNo);
-			syncTcatReservation(orderNo);
-			setTcatReserveOpen(false);
-			showBanner({
-				tone: "success",
-				message: "已收到預約，完成後訂單狀態會自動更新",
-			});
-			await refreshAfterMutation();
-			return { ok: true };
-		} catch (e) {
-			const o = classifyShipmentError(e, orderNo);
-			if (o.shouldReload || o.bizCode === 5046 || o.bizCode === 5047) {
-				syncTcatReservation(orderNo);
-				setTcatReserveOpen(false);
-				showShipmentError(o, "預約出貨失敗");
-				if (o.shouldReload) await refreshAfterMutation();
-				return { ok: true };
-			} else {
-				clearShipmentOperation(orderNo);
-			}
-			showShipmentError(o, "預約出貨失敗");
-			return {
-				ok: false,
-				error: o.handled ? o.message : `預約出貨失敗：${o.message}`,
-			};
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const handleCallTcat = async (params: CallTcatParams) => {
-		setCallTcatOpen(false);
-		setBusy(true);
-		try {
-			await callTcat(orderNo, params);
-			showBanner({
-				tone: "success",
-				message: "已呼叫黑貓取件，司機將於兩日內到府收件",
-			});
-			await refreshAfterMutation();
-		} catch (e) {
-			const o = classifyShipmentError(e, orderNo);
-			showShipmentError(o, "呼叫黑貓取件失敗");
-			if (o.shouldReload) await refreshAfterMutation();
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const handleCvsPrint = async () => {
-		const cooldownMsg = guardShipmentCooldown(orderNo);
-		if (cooldownMsg) {
-			showBanner({ tone: "info", message: cooldownMsg });
-			return;
-		}
-		setBusy(true);
-		try {
-			const label = await printCvsLabel(orderNo);
-			markShipmentCreated(orderNo);
-			resetShipmentRetryCount(orderNo);
-			if (!label.webhookReceived) {
-				showBanner({
-					tone: "info",
-					message: "系統繁忙中，交貨便代碼即將生成，請稍後刷新",
-				});
-				await refreshAfterMutation();
-				return;
-			}
-			if (!label.odno) {
-				showBanner({ tone: "error", message: "無法取得交貨便代碼" });
-				return;
-			}
-			setLocalOdnoOverride(orderNo, label.odno, label.validationNo);
-			showBanner({
-				tone: "success",
-				message: `取號成功：${label.odno}${label.validationNo}`,
-			});
-			await refreshAfterMutation();
-		} catch (e) {
-			const o = classifyShipmentError(e, orderNo);
-			showShipmentError(o, "預約取號失敗");
-			if (o.shouldReload) await refreshAfterMutation();
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const handleSevenSubmit = async (result: SevenElevenShipResult) => {
-		setSevenOpen(false);
-		setBusy(true);
-		try {
-			await confirmShipment(orderNo, {
-				stagedTokens: result.stagedToken ? [result.stagedToken] : undefined,
-			});
-			showBanner({ tone: "success", message: "出貨確認成功" });
-			await refreshAfterMutation();
-		} catch (e) {
-			const o = classifyShipmentError(e, orderNo);
-			showShipmentError(o, "出貨確認失敗");
-			if (o.shouldReload) await refreshAfterMutation();
-		} finally {
-			setBusy(false);
-		}
-	};
 
 	if (loading && !order) {
 		return (
@@ -427,94 +121,6 @@ export default function OrderDetailClient({
 	const isShipDeadline =
 		order.status === "paid" || order.status === "preparing";
 	const deadlineLabel = formatDeadline(order.autoCancelAt);
-	const labelExpireLabel = formatLabelExpire(order.shipping?.labelExpireAt);
-	const labelExpired = isLabelExpired(order.shipping);
-	const shipmentPhotos = order.shipping?.shipmentPhotoUrls ?? [];
-	const receiptPhotos = order.shipping?.receiptPhotoUrls ?? [];
-
-	let primaryCta: React.ReactNode = null;
-	if (action.kind === "tcat-reserve") {
-		const reservationBusyLabel = shipmentOperation
-			? shipmentOperationLabel(shipmentOperation)
-			: "";
-		primaryCta = (
-			<Button
-				size="lg"
-				onClick={() => setTcatReserveOpen(true)}
-				disabled={busy || tcatReservationProcessing}
-				isLoading={tcatReservationProcessing}
-				loadingIndicator={
-					<TruckSpinner label={reservationBusyLabel} size={18} />
-				}
-				loadingLabel={reservationBusyLabel}
-			>
-				預約出貨
-			</Button>
-		);
-	} else if (action.kind === "tcat-call") {
-		primaryCta = (
-			<Button
-				size="lg"
-				onClick={() => setCallTcatOpen(true)}
-				disabled={busy}
-				isLoading={busy}
-				loadingIndicator={<TruckSpinner label="呼叫黑貓取件中" size={18} />}
-				loadingLabel="呼叫黑貓取件中…"
-			>
-				呼叫黑貓取件
-			</Button>
-		);
-	} else if (action.kind === "tcat-pdf") {
-		primaryCta = (
-			<a
-				href={action.labelUrl}
-				target="_blank"
-				rel="noreferrer noopener"
-				className={buttonClasses({ size: "lg" })}
-			>
-				下載寄件單 PDF
-			</a>
-		);
-	} else if (action.kind === "cvs-print") {
-		primaryCta = (
-			<Button
-				size="lg"
-				onClick={() => void handleCvsPrint()}
-				disabled={busy}
-				isLoading={busy}
-				loadingIndicator={<TruckSpinner label="預約取號中" size={18} />}
-				loadingLabel="預約取號中…"
-			>
-				預約取號
-			</Button>
-		);
-	} else if (action.kind === "cvs-confirm") {
-		primaryCta = (
-			<Button
-				size="lg"
-				onClick={() => setSevenOpen(true)}
-				disabled={busy}
-				isLoading={busy}
-				loadingIndicator={<TruckSpinner label="確認出貨中" size={18} />}
-				loadingLabel="確認出貨中…"
-			>
-				<OrderActionLabel icon="shipConfirm">出貨確認</OrderActionLabel>
-			</Button>
-		);
-	} else if (action.kind === "unsupported") {
-		primaryCta = (
-			<p className="seller-order-detail__tracking-error" role="alert">
-				此配送方式（{action.method || "未指定"}
-				）尚未支援平台出貨操作，請聯繫平台客服。
-			</p>
-		);
-	}
-
-	const cvsOdno = effectiveOdno(orderNo, order.shipping?.odno);
-	const cvsValidationNo = effectiveValidationNo(
-		orderNo,
-		order.shipping?.validationNo,
-	);
 
 	const paidStamp = order.paidAt ?? order.payment?.paidAt ?? null;
 	const timelineEvents: Partial<Record<string, number>> = {};
@@ -574,60 +180,7 @@ export default function OrderDetailClient({
 					cancelByRole={order.cancelByRole}
 					cancelRemark={order.cancelRemark}
 					aftersale={aftersaleCase}
-					shippingMethod={order.shipping?.method}
 				/>
-
-				{anomaly && (
-					<div className="seller-order-detail__banner is-warning" role="alert">
-						配送異常（{anomaly.severityLabel}）：{anomaly.anomalyTypeLabel}
-						{anomaly.detectedAt
-							? `，偵測於 ${formatTaipeiDateTime(anomaly.detectedAt)}`
-							: ""}
-						{anomaly.providerMessage && (
-							<div className="seller-order-detail__banner-note">
-								PayUni：{anomaly.providerMessage}
-							</div>
-						)}
-					</div>
-				)}
-
-				{banner && (
-					<div
-						className={`seller-order-detail__banner is-${banner.tone}`}
-						role={banner.tone === "error" ? "alert" : "status"}
-					>
-						<div className="seller-order-detail__banner-message">
-							{banner.message}
-						</div>
-						{banner.guidance && (
-							<div className="seller-order-detail__banner-guidance">
-								<p className="seller-order-detail__banner-note">
-									{banner.guidance.cause}
-								</p>
-								<ol className="seller-order-detail__banner-steps">
-									{banner.guidance.steps.map((step) => (
-										<li key={step}>{step}</li>
-									))}
-								</ol>
-								{banner.guidance.links.length > 0 && (
-									<div className="seller-order-detail__banner-links">
-										{banner.guidance.links.map((lnk) => (
-											<a
-												key={lnk.href}
-												href={lnk.href}
-												target="_blank"
-												rel="noopener noreferrer"
-												className="seller-order-detail__banner-link"
-											>
-												{lnk.label}
-											</a>
-										))}
-									</div>
-								)}
-							</div>
-						)}
-					</div>
-				)}
 
 				<div className="seller-order-detail__grid">
 					<section className="seller-card seller-order-detail__main">
@@ -714,11 +267,6 @@ export default function OrderDetailClient({
 								</>
 							)}
 						</dl>
-
-						<DeliveryPhotoComparison
-							sellerPhotos={shipmentPhotos}
-							buyerPhotos={receiptPhotos}
-						/>
 					</section>
 
 					<aside className="seller-order-detail__side">
@@ -769,17 +317,6 @@ export default function OrderDetailClient({
 										</dd>
 									</div>
 								)}
-								{order.shipping?.storeName && (
-									<div>
-										<dt>取件門市</dt>
-										<dd>
-											{order.shipping.storeName}
-											{order.shipping.storeCode && (
-												<small> ({order.shipping.storeCode})</small>
-											)}
-										</dd>
-									</div>
-								)}
 							</dl>
 							{(order.shipping?.receiverPhone ||
 								order.buyerId ||
@@ -821,7 +358,6 @@ export default function OrderDetailClient({
 											size="sm"
 											className="hover:!bg-[#ff5a1f]/10 dark:hover:!bg-[#ff8a5b]/10"
 											onClick={() => setCancelOpen(true)}
-											disabled={busy || tcatReservationProcessing}
 										>
 											<OrderActionLabel icon="cancelOrder">
 												取消訂單
@@ -833,79 +369,6 @@ export default function OrderDetailClient({
 						</section>
 
 						{order.review ? <SellerReviewCard review={order.review} /> : null}
-
-						<section className="seller-card">
-							<header className="seller-card__head">
-								<h2>出貨</h2>
-								{primaryCta}
-							</header>
-							{tcatReservationSyncing && (
-								<div
-									className="seller-order-detail__shipment-processing"
-									role="status"
-									aria-live="polite"
-								>
-									<TruckSpinner label="預約處理中" size={20} />
-									<span>
-										已收到預約，正在建立寄件單。完成後會自動更新，這段期間不需重複操作。
-									</span>
-								</div>
-							)}
-							<dl className="seller-order-detail__info">
-								<div>
-									<dt>配送方式</dt>
-									<dd>{formatShippingMethodLabel(shippingMethod)}</dd>
-								</div>
-								{order.shipping?.shipmentNo && (
-									<div>
-										<dt>物流單號</dt>
-										<dd>{order.shipping.shipmentNo}</dd>
-									</div>
-								)}
-								{labelExpireLabel && (
-									<div>
-										<dt>託運單到期</dt>
-										<dd>
-											{labelExpireLabel}
-											{labelExpired && "（已失效）"}
-										</dd>
-									</div>
-								)}
-								{cvsOdno && (
-									<div>
-										<dt>交貨便代碼</dt>
-										<dd>
-											<code>
-												{cvsOdno}
-												{cvsValidationNo}
-											</code>
-										</dd>
-									</div>
-								)}
-								{order.shipping?.labelUrl && !labelExpired && (
-									<div>
-										<dt>寄件單</dt>
-										<dd>
-											<a
-												href={order.shipping.labelUrl}
-												target="_blank"
-												rel="noreferrer noopener"
-											>
-												下載 PDF
-											</a>
-										</dd>
-									</div>
-								)}
-							</dl>
-
-							{order.shipping?.shipTradeNo && (
-								<LogisticsTracking
-									orderNo={orderNo}
-									shipTradeNo={order.shipping.shipTradeNo}
-									method={shippingMethod}
-								/>
-							)}
-						</section>
 
 						<section className="seller-card">
 							<header className="seller-card__head">
@@ -952,23 +415,6 @@ export default function OrderDetailClient({
 					</aside>
 				</div>
 
-				<TcatReservationDialog
-					open={tcatReserveOpen}
-					onClose={() => setTcatReserveOpen(false)}
-					onSubmit={handleTcatReserve}
-				/>
-				<CallTcatDialog
-					open={callTcatOpen}
-					onClose={() => setCallTcatOpen(false)}
-					onSubmit={handleCallTcat}
-				/>
-				<SevenElevenShipDialog
-					open={sevenOpen}
-					onClose={() => setSevenOpen(false)}
-					onSubmit={handleSevenSubmit}
-					odno={cvsOdno}
-					validationNo={cvsValidationNo}
-				/>
 				{cancelOpen && (
 					<CancelOrderDialog
 						order={order}
@@ -984,115 +430,6 @@ export default function OrderDetailClient({
 	);
 }
 
-function DeliveryPhotoComparison({
-	sellerPhotos,
-	buyerPhotos,
-}: {
-	sellerPhotos: string[];
-	buyerPhotos: string[];
-}) {
-	const hasSeller = sellerPhotos.length > 0;
-	const hasBuyer = buyerPhotos.length > 0;
-	if (!hasSeller && !hasBuyer) return null;
-
-	return (
-		<div className="seller-order-detail__delivery-photos">
-			<div className="seller-order-detail__delivery-photos-head">
-				<h3>買賣家上傳照片</h3>
-			</div>
-			{hasSeller && hasBuyer ? (
-				<div className="seller-order-detail__photo-comparison">
-					<DeliveryPhotoColumn label="賣家出貨照片" photos={sellerPhotos} />
-					<span className="seller-order-detail__photo-vs" aria-hidden>
-						VS
-					</span>
-					<DeliveryPhotoColumn label="買家收貨照片" photos={buyerPhotos} />
-				</div>
-			) : (
-				<DeliveryPhotoGroup
-					label={hasSeller ? "賣家出貨照片" : "買家收貨照片"}
-					photos={hasSeller ? sellerPhotos : buyerPhotos}
-				/>
-			)}
-		</div>
-	);
-}
-
-function DeliveryPhotoColumn({
-	label,
-	photos,
-}: {
-	label: string;
-	photos: string[];
-}) {
-	return (
-		<div className="seller-order-detail__photo-column">
-			<span className="seller-order-detail__photo-title">{label}</span>
-			<DeliveryPhotoThumb
-				url={photos[0] ?? ""}
-				overflowCount={photos.length - 1}
-			/>
-		</div>
-	);
-}
-
-function DeliveryPhotoGroup({
-	label,
-	photos,
-}: {
-	label: string;
-	photos: string[];
-}) {
-	return (
-		<div className="seller-order-detail__photo-group">
-			<span className="seller-order-detail__photo-title">{label}</span>
-			<div className="seller-order-detail__photo-strip">
-				{photos.map((url) => (
-					<DeliveryPhotoThumb key={url} url={url} />
-				))}
-			</div>
-		</div>
-	);
-}
-
-function DeliveryPhotoThumb({
-	url,
-	overflowCount = 0,
-}: {
-	url: string;
-	overflowCount?: number;
-}) {
-	const src = resolveCdnUrl(url) || url;
-	if (!src) return null;
-
-	return (
-		<a
-			href={src}
-			target="_blank"
-			rel="noopener noreferrer"
-			className="seller-order-detail__photo-thumb"
-		>
-			<AppImage
-				src={url}
-				alt="上傳照片"
-				width={82}
-				height={82}
-				sizes="82px"
-				preset="thumb"
-			/>
-			{overflowCount > 0 ? (
-				<span className="seller-order-detail__photo-overflow">
-					+{overflowCount}
-				</span>
-			) : null}
-		</a>
-	);
-}
-
-/**
- * 小型複製按鈕 — 點擊把 `value` 寫入剪貼簿，並短暫顯示「已複製」。剪貼簿被
- * 瀏覽器阻擋時靜默忽略（例如非 HTTPS 或權限被拒）。
- */
 function CopyButton({
 	value,
 	label = "複製",
@@ -1119,104 +456,6 @@ function CopyButton({
 	);
 }
 
-function LogisticsTracking({
-	orderNo,
-	shipTradeNo,
-	method,
-}: {
-	orderNo: string;
-	shipTradeNo: string;
-	/** 配送方式原碼（CodeMeta `ShippingMethod` value 或其歷史別名）。 */
-	method: string;
-}) {
-	const [info, setInfo] = React.useState<LogisticsInfo | null>(null);
-	const [loading, setLoading] = React.useState(false);
-	const [error, setError] = useResettableError(shipTradeNo);
-
-	const lgsType = lgsTypeForShippingMethod(method);
-
-	const fetchInfo = React.useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			const result = await queryLogistics(orderNo);
-			setInfo(result);
-			if (!result) setError("查無物流資料");
-		} catch (e) {
-			setError(e instanceof Error ? e.message : "查詢失敗");
-		} finally {
-			setLoading(false);
-		}
-	}, [orderNo]);
-
-	const percent =
-		info && lgsType
-			? info.progressPercent ||
-				(progressPercentFor(info.shipStatus, lgsType) ?? 0)
-			: null;
-	const statusText = info
-		? info.shipStatusDesc || shipStatusLabel(info.shipStatus)
-		: "";
-	const isError = info ? isErrorShipStatus(info.shipStatus) : false;
-	const isFinal = info ? isFinalShipStatus(info.shipStatus) : false;
-
-	return (
-		<div className="seller-order-detail__tracking">
-			<div className="seller-order-detail__tracking-head">
-				<strong>物流追蹤</strong>
-				<Button
-					variant="bordered"
-					color="default"
-					size="sm"
-					onClick={() => void fetchInfo()}
-					disabled={loading}
-					isLoading={loading}
-					loadingIndicator={<TruckSpinner label="查詢物流狀態中" size={16} />}
-					loadingLabel="查詢物流狀態中…"
-				>
-					{info ? "重新查詢" : "查詢狀態"}
-				</Button>
-			</div>
-			{error && (
-				<p className="seller-order-detail__tracking-error" role="alert">
-					{error}
-				</p>
-			)}
-			{info && (
-				<>
-					{percent == null ? (
-						<p className="seller-order-detail__tracking-error" role="status">
-							此配送方式（{method || "未指定"}
-							）的配送進度尚未支援，請以物流商查詢為準。
-						</p>
-					) : (
-						<div
-							className={`seller-order-detail__tracking-bar ${
-								isError ? "is-error" : isFinal ? "is-final" : ""
-							}`}
-						>
-							<div style={{ width: `${percent}%` }} />
-						</div>
-					)}
-					<dl className="seller-order-detail__info">
-						<div>
-							<dt>狀態</dt>
-							<dd>{statusText}</dd>
-						</div>
-						{info.shipStatusTime && (
-							<div>
-								<dt>更新時間</dt>
-								<dd>{info.shipStatusTime}</dd>
-							</div>
-						)}
-					</dl>
-				</>
-			)}
-		</div>
-	);
-}
-
-/** 商品評價：賣家檢視買家對此訂單的評分與評論（後端 orders.review 快照，取最近一筆商品評論）。 */
 function SellerReviewCard({ review }: { review: OrderReview }) {
 	const rating = Math.max(0, Math.min(5, Math.round(review.rating)));
 	return (

@@ -2,6 +2,7 @@
 
 import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
@@ -15,7 +16,6 @@ import { Input } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
 import { CartSheetPortal } from "@/features/cart/components/CartSheetPortal";
-import { StorePickupPickerSheet } from "@/features/cart/components/StorePickupPickerSheet";
 import {
 	type Address,
 	type AddressInput,
@@ -25,14 +25,12 @@ import {
 	type AddressFormValues,
 	addressFormSchema,
 } from "@/lib/addresses/schema";
-import type { StorePickup } from "@/lib/checkout/store-pickups";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
 	formActionFailure,
 	formActionSuccess,
 } from "@/lib/forms/action-result";
 import { useAddresses } from "@/lib/hooks/useAddresses";
-import { useStorePickups } from "@/lib/hooks/useStorePickups";
 import { TownFields } from "./TownFields";
 
 function normalizePhone(value: string): string {
@@ -40,6 +38,7 @@ function normalizePhone(value: string): string {
 }
 
 export default function AddressesClient() {
+	const t = useTranslations("account.addresses");
 	const {
 		addresses,
 		defaultAddress,
@@ -50,47 +49,14 @@ export default function AddressesClient() {
 		remove,
 		setDefault,
 	} = useAddresses();
-	const {
-		pickups,
-		defaultPickup,
-		loading: pickupsLoading,
-		error: pickupsError,
-		remove: removePickup,
-		create: createPickup,
-		update: updatePickup,
-	} = useStorePickups();
 	const [busyId, setBusyId] = React.useState<string | null>(null);
-	const [busyPickupId, setBusyPickupId] = React.useState<string | null>(null);
 	const [addressSheetOpen, setAddressSheetOpen] = React.useState(false);
 	const [addressEditTarget, setAddressEditTarget] =
 		React.useState<Address | null>(null);
-	const [pickupSheetOpen, setPickupSheetOpen] = React.useState(false);
-	const [pickupEditTarget, setPickupEditTarget] =
-		React.useState<StorePickup | null>(null);
 
 	const openAddressSheet = (target: Address | null) => {
 		setAddressEditTarget(target);
 		setAddressSheetOpen(true);
-	};
-
-	const openPickupSheet = (target: StorePickup | null) => {
-		setPickupEditTarget(target);
-		setPickupSheetOpen(true);
-	};
-
-	const setPickupDefault = (id: string) => {
-		const pickup = pickups.find((p) => p.id === id);
-		if (!pickup) return;
-		void wrapPickup(id, () =>
-			updatePickup(id, {
-				receiverName: pickup.receiverName,
-				receiverPhone: pickup.receiverPhone,
-				storeId: pickup.storeId,
-				storeName: pickup.storeName,
-				storeAddress: pickup.storeAddress,
-				isDefault: true,
-			}),
-		);
 	};
 
 	const wrap = async (id: string, op: () => Promise<void>) => {
@@ -102,29 +68,12 @@ export default function AddressesClient() {
 		}
 	};
 
-	const wrapPickup = async (id: string, op: () => Promise<void>) => {
-		setBusyPickupId(id);
-		try {
-			await op();
-		} finally {
-			setBusyPickupId(null);
-		}
-	};
-
 	return (
 		<div className="addresses-page">
-			<SellerPageShell
-				title="收件地址"
-				subtitle="這裡顯示你目前的預設宅配地址與 7-11 取貨門市，結帳時會自動帶入。點「管理」可切換預設或新增。"
-			>
+			<SellerPageShell title="收件地址" subtitle={t("defaultAddressSubtitle")}>
 				{error && (
 					<p className="text-danger-700 text-sm font-semibold" role="alert">
 						{error}
-					</p>
-				)}
-				{pickupsError && (
-					<p className="text-danger-700 text-sm font-semibold" role="alert">
-						{pickupsError}
 					</p>
 				)}
 
@@ -209,96 +158,6 @@ export default function AddressesClient() {
 						</div>
 					)}
 				</section>
-
-				<section className="flex flex-col gap-3 pt-3">
-					<AddressSectionHeading
-						icon="bag"
-						title="7-11 取貨門市"
-						desc="結帳選擇 7-11 取貨時，會自動帶入這個預設門市。"
-						action={
-							<Button
-								type="button"
-								size="sm"
-								radius="full"
-								onClick={() => openPickupSheet(null)}
-							>
-								管理取貨門市
-							</Button>
-						}
-					/>
-
-					{pickupsLoading && !defaultPickup ? (
-						<p>載入取貨門市中…</p>
-					) : !defaultPickup ? (
-						<ScEmpty>
-							<AccountEmptyStateIcon variant="sellers" />
-							<ScEmptyTitle>還沒有取貨門市</ScEmptyTitle>
-							<ScEmptyDesc>
-								先設定常用的 7-11 門市，結帳時就能一鍵帶入。
-							</ScEmptyDesc>
-							<Button
-								type="button"
-								size="lg"
-								radius="full"
-								onClick={() => openPickupSheet(null)}
-							>
-								新增取貨門市
-							</Button>
-						</ScEmpty>
-					) : (
-						<div className="flex justify-between gap-4 bg-content1 border border-divider rounded-hkui-lg p-4 flex-wrap">
-							<div className="flex flex-col gap-[2px] flex-1 min-w-[220px]">
-								<strong className="flex items-center gap-2 text-base font-semibold">
-									{defaultPickup.storeName || "7-11 取貨門市"}
-									{defaultPickup.isDefault && (
-										<span className="text-[0.6875rem] font-bold bg-hk-primary-strong text-[#fff9e8] px-1.5 py-0.5 rounded-full">
-											預設
-										</span>
-									)}
-								</strong>
-								<span className="text-sm text-foreground-muted">
-									{defaultPickup.receiverName} · {defaultPickup.receiverPhone}
-								</span>
-								<span className="text-sm text-foreground-muted">
-									7-11 店號 {defaultPickup.storeId || "—"}
-								</span>
-								{defaultPickup.storeAddress && (
-									<span className="text-sm text-foreground-muted">
-										{defaultPickup.storeAddress}
-									</span>
-								)}
-							</div>
-							<div className="flex gap-2 items-center flex-wrap">
-								<Button
-									type="button"
-									variant="bordered"
-									color="default"
-									size="sm"
-									onClick={() => openPickupSheet(defaultPickup)}
-								>
-									編輯
-								</Button>
-								<Button
-									variant="bordered"
-									color="danger"
-									size="sm"
-									disabled={busyPickupId === defaultPickup.id}
-									isLoading={busyPickupId === defaultPickup.id}
-									loadingLabel="刪除門市中…"
-									onClick={() => {
-										if (window.confirm("確定要刪除這個取貨門市？")) {
-											void wrapPickup(defaultPickup.id, () =>
-												removePickup(defaultPickup.id),
-											);
-										}
-									}}
-								>
-									刪除
-								</Button>
-							</div>
-						</div>
-					)}
-				</section>
 			</SellerPageShell>
 			<AddressPickerSheet
 				open={addressSheetOpen}
@@ -317,28 +176,6 @@ export default function AddressesClient() {
 				onClose={() => {
 					setAddressSheetOpen(false);
 					setAddressEditTarget(null);
-				}}
-			/>
-			<StorePickupPickerSheet
-				open={pickupSheetOpen}
-				pickups={pickups}
-				selectedId={defaultPickup?.id ?? null}
-				loading={pickupsLoading}
-				error={pickupsError}
-				editTarget={pickupEditTarget}
-				onSelect={(id) => {
-					setPickupDefault(id);
-					setPickupSheetOpen(false);
-				}}
-				onCreate={async (body) => {
-					await createPickup(body);
-				}}
-				onUpdate={async (id, body) => {
-					await updatePickup(id, body);
-				}}
-				onClose={() => {
-					setPickupSheetOpen(false);
-					setPickupEditTarget(null);
 				}}
 			/>
 		</div>

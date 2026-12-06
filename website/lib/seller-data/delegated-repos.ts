@@ -221,9 +221,6 @@ function toDelegatedSkuInput(sku: SkuWriteInput): Record<string, unknown> {
 		lengthCm: sku.lengthCm ?? "",
 		widthCm: sku.widthCm ?? "",
 		heightCm: sku.heightCm ?? "",
-		...(sku.shippingMethods === undefined
-			? {}
-			: { shippingMethods: sku.shippingMethods }),
 	};
 }
 

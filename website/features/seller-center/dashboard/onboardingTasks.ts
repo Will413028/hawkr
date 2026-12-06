@@ -29,7 +29,7 @@ export interface OnboardingTask {
 	title: string;
 	description: string;
 	panelTitle: string;
-	panelDescription: string;
+	panelDescription?: string;
 	/** Omitted when the task leaves nothing to do — the panel then shows
 	 * status only, with no action button. */
 	next?: OnboardingNext;
@@ -131,8 +131,6 @@ function buildRecommendedTasks({
 			title: "上架商品",
 			description: "建立第一個可購買商品。",
 			panelTitle: "上架第一個商品",
-			panelDescription:
-				"完成商品圖片、規格、售價、庫存與配送方式後，買家就能開始下單。",
 			next: {
 				kind: "link",
 				href: "/seller-center/products/new",

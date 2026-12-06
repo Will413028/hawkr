@@ -32,40 +32,6 @@ import {
 	useDelegatedOrdersReadable,
 } from "./useDelegatedOrders";
 
-/**
- * 代行工作區・訂單管理（mockup image8、§6.1.10）。
- *
- * ⚠️ **這一頁刻意不是 `features/seller-center/orders/SellerOrdersPage.tsx` 的一個
- * 分支。** 那支 2,700 行的頁面把出貨深深織進了自己：`nextShipmentAction`、
- * `ACTION_LABEL`／`ACTION_TONE` 批次動作表、`BulkKind`、`useSellerShipmentOperationStore`、
- * `useSellerShipmentAnomalies`、`confirmShipment`／`callTcat`／`generateHomeLabel`。
- * 設計書 §8.1.1 要求代行訂單頁**不渲染** row checkbox、批次列與任何出貨 CTA
- * （不是 `disabled`）—— 用一個 `if` 去關掉它們，等於把履約禁區的第一層降級成一個
- * 布林值：那個布林值算錯、或有人日後在別的分支多畫一顆按鈕，畫面就會出現一個
- * 打不到端點的出貨鍵，而沒有任何測試會轉紅。
- *
- * 這裡的機械保證是**整條 import 鏈上不存在出貨模組**：本目錄不 import
- * `lib/seller/shipment.ts`、不 import 任何 `useSellerShipment*`，由
- * `fulfilment-exclusion.unit.test.ts` 雙向斷言（代行側零命中 ＋ 賣家側必須全部命中，
- * 否則那支測試就是空過的）。賣家自己的 `/seller-center/orders` 一個字都沒動。
- *
- * ⚠️ **與 mockup 的兩處資料面差異**（都是「沒有來源就不畫」，不是漏做）：
- * 1. 表頭的「更新時間」欄與「訂單資訊」第三行的付款方式**不渲染** —— 列表 DTO 沒有
- *    `updatedAt`／`paymentMethod`（Gateway 明說：與其填一個看起來像資料的空字串，
- *    不如不宣告）。付款方式在**明細**有，那裡照渲染。
- * 2. 「商品」欄沒有縮圖 —— 列表 DTO 只帶 `firstProductName`（第一件品項名）與 `itemCount`，
- *    不含品項陣列，縮圖在明細裡。品名一度也不在列表 DTO，於是搜一個品名拿到四筆、四列
- *    全印「共 2 件」，畫面說不出是哪一件命中（#2547）。
- *
- * ⚠️ **篩選條件一律送到伺服器，不做 `.filter()`。** 這一頁是伺服端分頁，前端過濾只會
- * 篩掉「當前這 10 筆」裡不符的那幾列 —— 使用者搜一個真的存在但在第 4 頁的訂單編號，
- * 得到的是「查無資料」。那比沒有搜尋更糟：沒有搜尋只是麻煩，會騙人的搜尋會讓代行者
- * 據此回覆賣家「你這筆單不存在」。
- *
- * ⚠️ **KPI 卡與清單吃同一組條件**（`filters`）。少餵一個，卡片會停在「全部 81 筆」而
- * 清單只剩 3 筆，兩個數字在同一個畫面上互相矛盾。型別上是必填，漏接會編譯失敗。
- */
-
 const PAGE_QUERY_OPTIONS = {
 	history: "replace",
 	shallow: true,

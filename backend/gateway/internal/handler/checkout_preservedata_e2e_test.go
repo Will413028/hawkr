@@ -94,9 +94,8 @@ func postCheckout(t *testing.T, r http.Handler, path string, body map[string]any
 
 func previewBody() map[string]any {
 	return map[string]any{
-		"shippingMethod": "TAQBIN",
-		"deliveryTemp":   "CHILLED",
-		"items":          []map[string]string{{"skuId": "SKU001", "quantity": "2", "productId": "PROD001"}},
+		"deliveryTemp": "CHILLED",
+		"items":        []map[string]string{{"skuId": "SKU001", "quantity": "2", "productId": "PROD001"}},
 	}
 }
 

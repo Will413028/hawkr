@@ -190,17 +190,6 @@ function normalizeTimestamp(value: unknown): number | null | undefined {
 	return undefined;
 }
 
-/** Coerce a loosely-typed value into a clean `string[]` (drops nullish/empty
- * entries). Returns `undefined` when there's nothing usable so the field stays
- * absent rather than an empty array. */
-function normalizeStringArray(value: unknown): string[] | undefined {
-	if (!Array.isArray(value)) return undefined;
-	const out = value
-		.filter((v): v is string => typeof v === "string" && v.trim() !== "")
-		.map((v) => v.trim());
-	return out.length > 0 ? out : undefined;
-}
-
 function extractItemsList(raw: Record<string, unknown>): unknown[] {
 	for (const k of ITEMS_KEY_ALIASES) {
 		const v = raw[k];
@@ -313,13 +302,6 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 			"shipping_method",
 			"deliveryType",
 			"delivery_type",
-			"pickupStoreName",
-			"pickup_store_name",
-			"storeName",
-			"store_name",
-			"storeId",
-			"store_id",
-			"shipmentPhotoKeys",
 			"receiptPhotoKeys",
 		]) !== undefined;
 	const payment = pickFirstRecord(raw, [
@@ -743,19 +725,6 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 							"deliveryType",
 							"delivery_type",
 						]),
-					trackingNo:
-						pickFirst<string>(shipping, [
-							"trackingNo",
-							"tracking_no",
-							"shipmentNo",
-							"shipment_no",
-						]) ??
-						pickFirst<string>(raw, [
-							"trackingNo",
-							"tracking_no",
-							"shipmentNo",
-							"shipment_no",
-						]),
 					deliveredAt: normalizeTimestamp(
 						pickFirst(shipping, [
 							"deliveredAt",
@@ -770,18 +739,6 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 								"receipt_time",
 							]),
 					),
-					shipTradeNo:
-						pickFirst<string>(shipping, ["shipTradeNo", "ship_trade_no"]) ??
-						pickFirst<string>(raw, ["shipTradeNo", "ship_trade_no"]),
-					labelUrl:
-						pickFirst<string>(shipping, ["labelUrl", "label_url"]) ??
-						pickFirst<string>(raw, ["labelUrl", "label_url"]),
-					odno:
-						pickFirst<string>(shipping, ["odno", "ODNO"]) ??
-						pickFirst<string>(raw, ["odno", "ODNO"]),
-					validationNo:
-						pickFirst<string>(shipping, ["validationNo", "validation_no"]) ??
-						pickFirst<string>(raw, ["validationNo", "validation_no"]),
 					shipmentStatus:
 						pickFirst<string>(shipping, [
 							"shipmentStatus",
@@ -795,52 +752,6 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 							"shippingStatus",
 							"shipping_status",
 						]),
-					shipmentNo:
-						pickFirst<string>(shipping, ["shipmentNo", "shipment_no"]) ??
-						pickFirst<string>(raw, ["shipmentNo", "shipment_no"]),
-					senderName:
-						pickFirst<string>(shipping, ["senderName", "sender_name"]) ??
-						pickFirst<string>(raw, ["senderName", "sender_name"]),
-					senderPhone:
-						pickFirst<string>(shipping, ["senderPhone", "sender_phone"]) ??
-						pickFirst<string>(raw, ["senderPhone", "sender_phone"]),
-					storeCode:
-						pickFirst<string>(shipping, [
-							"storeCode",
-							"store_code",
-							"storeId",
-							"store_id",
-						]) ??
-						pickFirst<string>(raw, [
-							"storeCode",
-							"store_code",
-							"storeId",
-							"store_id",
-						]),
-					storeName:
-						pickFirst<string>(shipping, [
-							"storeName",
-							"store_name",
-							"pickupStoreName",
-							"pickup_store_name",
-						]) ??
-						pickFirst<string>(raw, [
-							"storeName",
-							"store_name",
-							"pickupStoreName",
-							"pickup_store_name",
-						]),
-					labelExpireAt:
-						pickFirst<string>(shipping, ["labelExpireAt", "label_expire_at"]) ??
-						pickFirst<string>(raw, ["labelExpireAt", "label_expire_at"]),
-					shipmentPhotoUrls: normalizeStringArray(
-						pickFirst(shipping, ["shipmentPhotoKeys"]) ??
-							pickFirst(raw, ["shipmentPhotoKeys"]),
-					),
-					receiptPhotoUrls: normalizeStringArray(
-						pickFirst(shipping, ["receiptPhotoKeys"]) ??
-							pickFirst(raw, ["receiptPhotoKeys"]),
-					),
 				}
 			: undefined,
 		payment: hasPayment

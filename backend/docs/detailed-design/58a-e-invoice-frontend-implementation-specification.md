@@ -946,7 +946,7 @@ repo 查無 PDF 內嵌預覽器（無 `<iframe>`／pdf.js）⇒ 只能開新分�
 | 路由 | 不是新路由，三個部分全部長在 B04 的發票卡上：入口在 `features/invoices/order/OrderInvoiceSection.tsx` 的動作列｜申訴表單 `features/invoices/screens/InvoiceComplaintDialog.tsx`（`Dialog size="md"`）｜案件狀態與歷程 `features/invoices/components/InvoiceComplaintSection.tsx`（發票卡底部） |
 | 為什麼不開獨立路由 | ① 既有先例就是內嵌（`OrderDetailClient.tsx:783-787` 的 `<OrderAfterSaleSummary>`）；② 9310 要「導向既有案件」，同一張卡上就是「關閉 Dialog ＋ scroll」零導航；③ 每條新路由都要付路由清冊 gate 的登記成本，而本畫面的資訊量（狀態 ＋ SLA 倒數 ＋ 3–5 筆事件）一張卡裝得下；④ 需求書要求「已解決案件保留歷程卡、不從訂單詳情消失」，內嵌天然滿足 |
 | 照抄對象 | 入口區塊 `AfterSaleDetailClient.tsx:353-372`（`<section className="rounded-hkui-lg border border-warning-200 bg-warning-50 p-4 text-warning-700">` ＋ `<strong className="block text-base">` ＋ `<Button color="warning">`）<br>申訴 Dialog 同檔 `:790-885` 的 `AppealDialog`（`Dialog size="md"` ＋ `<Select>` ＋ `<Textarea maxLength={300}>` ＋ 雙鈕；`open` 轉 true 時 `useEffect` 重置 state `:811-817`）<br>三種狀態橫幅 同檔 `:335-370`<br>案件歷程 `<ol>` `AfterSaleArbitrationCard.tsx:21-80`<br>已申訴的判定 `lib/seller/measures.ts:114-117` 的 `appealFailure`（`failed_precondition` 先重讀這一筆，`features/seller/measures/SellerMeasureRequestPage.tsx:260-267` 的 `closed` 分支提示並回這一筆措施頁；**行為要改**：既有是提示並回這一筆措施頁，發票版是導向既有案件） |
-| 需新增元件 | **N3 `SlaCountdown`**（既有 `OrderPaymentCountdown` 是自然時間，工作天要扣國定假日而假日表在後端的 `HolidayService`）。四條規則見 §0.3；**只在 `status ∈ {OPEN, OVERDUE, SELLER_RESPONDED}` 時渲染**，已結案顯示倒數是噪音 |
+| 需新增元件 | **N3 `SlaCountdown`**（既有 `OrderPaymentCountdown` 是自然時間，工作天要扣國定假日而行事曆由後端提供）。四條規則見 §0.3；**只在 `status ∈ {OPEN, OVERDUE, SELLER_RESPONDED}` 時渲染**，已結案顯示倒數是噪音 |
 | 對應 API | **端點 13** 建立申訴（Dialog 送出）｜**端點 15** 查單筆案件 ＝ `InvoiceComplaintSection` 的**唯一資料源**（`complaint_id` 直接取端點 8 的 `existingComplaintId`，不必先列表）｜**端點 14** 查該訂單案件清單 ＝ **只在 9310 的補救路徑用**（`data.complaintId` 因故缺席時），正常流程不呼叫｜**端點 63** 不接受賣家回覆｜**端點 64** 撤回申訴｜**端點 65** 重開申訴 |
 | Responsive | Dialog `size="md"`，手機自動近全寬；案件區塊跟隨發票卡的響應式（540px 以下 `<dl>` 塌單欄）；歷程 `<ol>` 所有寬度單欄；`SlaCountdown` 與案件編號同一行、窄螢幕 `flex-wrap` 折行 |
 | A11y | 入口按鈕文字「沒有收到？提出申訴」本身就是完整動作描述，不需額外 `aria-label`；Dialog 開啟／關閉的焦點由元件內建處理；**`open` 轉 true 時 `useEffect` 重置表單 state**（否則第二次開啟看到上次殘留）；`Textarea` 沒有 `aria-describedby`（既有 divergence）⇒ 手動給 `<Textarea aria-describedby={countId}>` 並在字數 `<span>` 掛 `id={countId}`；`SlaCountdown` 掛 `aria-live="polite"`，逾期時仍是 `role="status"` **不是** `alert`（逾期是賣家的問題，對買家是資訊不是警報）；案件橫幅 `role="status"`，標題 `<strong className="block text-base">`；歷程每筆時間用 `<time dateTime={ISO}>` |
@@ -1937,7 +1937,7 @@ SellerPageShell  title="收據代製授權"  eyebrow="發票與稅籍"
 
 ```
 SellerPageShell  title="發票與收據紀錄"  eyebrow="發票與稅籍"
-                 subtitle="每筆訂單的發票或收據狀態；出貨狀態與發票狀態是分開的兩件事。"
+                 subtitle="每筆訂單的發票或收據狀態。"
                  actions={<Input 搜尋訂單編號 /> <Button 重新整理 />}
                  toolbar={<ScFilters> 日期區間｜開票方式 mode｜文件狀態 status｜只看異常 </ScFilters>}
 ├─ ① 返回連結 → /seller-center/invoices
@@ -1946,27 +1946,14 @@ SellerPageShell  title="發票與收據紀錄"  eyebrow="發票與稅籍"
 └─ ④ Pagination
 ```
 
-**表格八欄**（欄序即需求書欄序）：
+**表格七欄**（欄序即需求書欄序）：
 
 | # | 欄 | 來源欄位 | 呈現 |
 |---|---|---|---|
 | 1–3 | 訂單編號／付款時間／買家類型 | `orderNo` / `paidAt` / `buyerKind` | `<code>` 可點 → 訂單詳情；`formatTaipeiDateTime`；CodeMeta label |
 | 4–5 | 開票方式／金額 | `invoiceMode` / `totalAmount` | `Chip variant="flat"`；`formatInvoiceAmount` 右對齊 |
 | 6 | **發票狀態** | `status` | `Chip`（顏色表見下） |
-| 7 | **出貨狀態** | `shipmentStatus` | `Chip`（**獨立的第二顆**） |
-| 8 | 更新時間 ＋ 操作 | `updatedAt` / `documentId` / `latestJobId` | 時間小字 ＋「查看訂單」text link；`latestJobId` 非空時追加「查看異常」→ `/seller-center/invoices/jobs/{latestJobId}`（空字串**整顆不渲染**，見 T06） |
-
-第 6、7 欄是兩個彼此獨立的狀態維度，**必須是兩顆 Chip、不可合併**：後端明令禁止合成「綜合狀態」，合成之後前端就無法履行「出貨不受影響」這句話。
-
-🔴 **第 7 欄是三態不是兩態**（#3019，2026-09-02）：分頁 `data` 多帶一個 `shipmentStatusDegraded`。
-
-| `shipmentStatusDegraded` | `shipmentStatus` | 畫面 |
-|---|---|---|
-| `false` | `""` | `—`（這張訂單還沒有物流單） |
-| `false` | `"210"` 等 | `codeLabel(SHIPPING_STATUS_LABEL, …)` —— 值域是 `ShippingStatus` 的 value（數字字串），**直接畫上去賣家看到的是「210」** |
-| `true` | 一律 `""` | 「暫時無法取得」——**不得畫成 `—`**，那等於把「我們不知道」說成「還沒出貨」 |
-
-判定必須集中在一支有測試守著的純函式（website `lib/invoices/display.ts` 的 `shipmentStatusDisplay`、ADM `features/invoices/documents.ts` 的同名函式），**不要在 `.tsx` 裡自己寫 `if`**：對 `.tsx` 做 source grep 的斷言在把 `if (degraded)` 整段刪掉之後照樣是綠的（實測過——那些字串還活在別處），零鑑別力的斷言比沒有斷言更糟。
+| 7 | 更新時間 ＋ 操作 | `updatedAt` / `documentId` / `latestJobId` | 時間小字 ＋「查看訂單」text link；`latestJobId` 非空時追加「查看異常」→ `/seller-center/invoices/jobs/{latestJobId}`（空字串**整顆不渲染**，見 T06） |
 
 **發票狀態 → Chip 顏色**（`invoiceDocumentDisplay.ts`，形狀照 `features/seller/measures/measureDisplay.ts:202-231` 的 `measureStatusDisplay`；label 取自 CodeMeta，前端只寫顏色）。`InvoiceDocumentStatus` 11 值窮盡：
 
@@ -2007,15 +1994,15 @@ Response 是 `response.Page` ＋ `records: SellerInvoiceDocumentItemResponse[]`�
 
 | 位置 | 文案（逐字） |
 |---|---|
-| 副標 | `每筆訂單的發票或收據狀態；出貨狀態與發票狀態是分開的兩件事。` |
+| 副標 | `每筆訂單的發票或收據狀態。` |
 | 搜尋框 placeholder／篩選 pill | `輸入訂單編號`；`全部`／`只看異常`（開票方式與狀態走 CodeMeta label） |
-| 表頭 | `訂單編號` `付款時間` `買家類型` `開票方式` `金額` `發票狀態` `出貨狀態` `更新時間` |
+| 表頭 | `訂單編號` `付款時間` `買家類型` `開票方式` `金額` `發票狀態` `更新時間` |
 | 日期格式錯 | `請輸入 YYYY-MM-DD 格式的日期` |
 
-**Responsive / A11y**：`<768px` 改成卡片，用「同一份資料渲染兩份 DOM ＋ Tailwind 斷點 `hidden`」——`<table className="hidden md:table seller-table">` ＋ `<ul className="md:hidden …">`。理由：repo 查無 table→card 的響應式先例、查無 `useMediaQuery`／`useIsMobile`（JS 版要自己寫且有 hydration 風險）、`scripts/check-architecture.ts:67-80` 擋 `app|components|features|lib` 底下的新 `.css`、而 `display:none` 讓被隱藏那份**不進 accessibility tree**（螢幕閱讀器不會讀到兩次）。成本是 markup 寫兩份，資料來源是同一個陣列。其他：`.seller-orders__table-wrap` 已有 `overflow-x: auto`；`ScFilters` 已是 tablist 語意；兩顆狀態 Chip 各自帶可讀文字；表格用 `<caption className="sr-only">發票與收據紀錄</caption>` ＋ `<th scope="col">`。
+**Responsive / A11y**：`<768px` 改成卡片，用「同一份資料渲染兩份 DOM ＋ Tailwind 斷點 `hidden`」——`<table className="hidden md:table seller-table">` ＋ `<ul className="md:hidden …">`。理由：repo 查無 table→card 的響應式先例、查無 `useMediaQuery`／`useIsMobile`（JS 版要自己寫且有 hydration 風險）、`scripts/check-architecture.ts:67-80` 擋 `app|components|features|lib` 底下的新 `.css`、而 `display:none` 讓被隱藏那份**不進 accessibility tree**（螢幕閱讀器不會讀到兩次）。成本是 markup 寫兩份，資料來源是同一個陣列。其他：`.seller-orders__table-wrap` 已有 `overflow-x: auto`；`ScFilters` 已是 tablist 語意；發票狀態 Chip 帶可讀文字；表格用 `<caption className="sr-only">發票與收據紀錄</caption>` ＋ `<th scope="col">`。
 
 **驗收**
-1. 造三筆：① 發票已開立 ＋ 已出貨 ② 發票失敗 ＋ 已出貨 ③ 發票已開立 ＋ 未出貨。第 6、7 欄顏色分別是 綠/綠、紅/綠、綠/灰——**確認第 2 筆的出貨欄是綠色**（驗兩維真的獨立）。
+1. 造三筆：① 發票已開立 ② 發票失敗 ③ 發票已開立；確認發票狀態顏色分別是綠、紅、綠。
 2. `date_from` 填成 `2026/08/01`（斜線）→ 前端就擋下、**不發請求**。
 3. 套一個查無結果的篩選 → 空狀態文案是「沒有符合條件的紀錄」且有「清除篩選」，清空後恢復；先翻到第 3 頁再改條件 → `page` 回到 1；視窗縮到 375px → 表格消失、卡片出現，用 VoiceOver rotor 確認**只讀到一組列表**。
 
@@ -3146,9 +3133,9 @@ Pagination
 | 重試 | `attemptCount`／`maxAttempts` ＋ `nextRetryAt` | `3 / 8`（上）／下一次重試時間（下，`.cell-sub`，空 → `—`） |
 | 操作 | — | 「查看詳情」→ A06 |
 
-- **需求書的四個欄位不畫**，因為 `InvoiceJobItemResponse` 沒有它們：付款時間（無 `paidAt`）／模式（無發票模式欄）／金額（無 `totalAmount`）／出貨狀態（`shipmentStatus` 只在端點 51 的**詳情** DTO 上）。
-- **不要從 `summary` 解析**——它是一個人類可讀的句子（不含 provider code），解析它是反契約的；為了補這四欄逐列打端點 51 就是 20 列 ＝ N+1（還會撞限流桶）。
-- **那四欄仍看得到，只是換畫面**：A12 的列表 DTO（`AdminInvoiceDocumentItemResponse`）四個都有 ⇒ 需要它們的稽核情境走 A12，不要在 A05 上補。
+- **需求書的三個欄位不畫**，因為 `InvoiceJobItemResponse` 沒有它們：付款時間（無 `paidAt`）／模式（無發票模式欄）／金額（無 `totalAmount`）。
+- **不要從 `summary` 解析**——它是一個人類可讀的句子（不含 provider code），解析它是反契約的；為了補這三欄逐列打端點 51 就是 20 列 ＝ N+1（還會撞限流桶）。
+- **那三欄仍看得到，只是換畫面**：A12 的列表 DTO（`AdminInvoiceDocumentItemResponse`）都有 ⇒ 需要它們的稽核情境走 A12，不要在 A05 上補。
 - 發票模式的 DTO 欄名全書一律是 **`invoiceMode`**（值域 `InvoiceFulfillmentMode`）——**不得另造 `fulfillmentMode`**（那會是同一個值的第三個名字，`codeLabel` 查不到表而只顯示空白）。
 
 - **`NEEDS_MANUAL` 分頁專用的 `manual_reason` 篩選**：`<select className="filter-select">` ＋ `toOptions(INVOICE_MANUAL_REASON_LABEL)`。要有它的理由：ADM 要能只看「平台出資券待判定」這一類，否則會被淹在 provider 結果不明的案件裡。
@@ -3167,7 +3154,7 @@ Pagination
 - [ ] 本節分頁表的**六個資料列**與 58 §6.1.14 同名表 **byte 比對相同**（表頭列除外——兩章表頭各帶自己的 SSOT 指標，逐字對拍會恆紅）。**必須 byte 比對不能人工複核**：全形空白 U+3000 誤植肉眼看不出來。變異驗證：在任一資料列多打一個空白 → 應轉紅
 - [ ] `SELLER_ACTION_REQUIRED` 在 `NEEDS_ATTENTION`，且其 variant 與 `FAILED_PERMANENT` **不同**
 - [ ] `WAITING_CONFIRMATION` 在 `NEEDS_MANUAL` 不在 `RETRYING`
-- [ ] 全頁沒有 `paidAt` / `invoiceMode` / `fulfillmentMode` / `totalAmount` / `shipmentStatus` 這五個欄名。**鑑別力驗證**：先在列渲染裡故意加一個 `job.totalAmount`，這條 gate 必須轉紅；還原後轉綠
+- [ ] 全頁沒有 `paidAt` / `invoiceMode` / `fulfillmentMode` / `totalAmount` 這四個欄名。**鑑別力驗證**：先在列渲染裡故意加一個 `job.totalAmount`，這條 gate 必須轉紅；還原後轉綠
 
 ---
 
@@ -3187,7 +3174,7 @@ Pagination
 | **A11y** | 六支 dialog 全掛三件套；`<form noValidate>`；送出中 Escape 失效。`<details>` 的 `<summary>` 要有明確文字（「AMEGO 送件歷程（N 筆）」），不要只放箭頭。24 小時解鎖倒數用 `aria-live="polite"` 且**每分鐘**更新一次（不要每秒 tick 一個 24 小時的倒數） |
 | **權限與邊界** | **不放任何發票號碼輸入框，除了步驟 ⑤**；**不提供「直接標記完成」「強制成功」之類的動作**。副標**不寫**「開啟本頁會記錄一筆存取紀錄」（見陷阱 T30） |
 
-**版面（七層，順序即資訊層級）**
+**版面（六層，順序即資訊層級）**
 
 ```
 .page-header ── 返回鍵 + h1 + 狀態 StatusBadge + manualReason badge + meta（orderNo · storeName · jobId）
@@ -3197,8 +3184,7 @@ Section 2「訂單與付款快照」   ── orderSnapshotJson（<details> 收�
 Section 3「發票計算明細」     ── amountBreakdown（CheckoutInvoiceAmountResponse）
 Section 4「AMEGO 送件歷程」   ── providerExchanges[]（<details> 收合，每筆一列 + 展開 JSON）
 Section 5「冪等鍵與重試」     ── idempotencyKey / attemptCount / nextRetryAt / retryPolicy
-Section 6「出貨狀態」        ── 獨立一列，附「不受影響」說明
-Section 7「操作稽核」        ── auditLogs[]（時間軸）
+Section 6「操作稽核」        ── auditLogs[]（時間軸）
 ──────────────────────────────────
 .header-actions 與頁尾操作區：安全重試 / 取消工作 / 重新寄送通知 / 人工解鎖三步 / 查看發票文件詳情
 ```
@@ -3210,8 +3196,7 @@ Section 7「操作稽核」        ── auditLogs[]（時間軸）
 | 3 | `amountBreakdown`（與結帳 preview 同一個 DTO） | `<dl>` 定義列表，金額 `formatAmount()`；`.info-grid`/`.info-item` |
 | 4 | `providerExchanges[]` | 每筆：`occurredAt`／`endpoint`／**`providerCode` ＋ `providerMessage`（成對）**／`requestId`（`<CopyableValue>`）／展開顯示 `maskedRequestBody`、`maskedResponseBody`（`<pre>` ＋ 複製鍵） |
 | 5 | `idempotencyKey`（`<CopyableValue>`）／`attemptCount / maxAttempts`／`lastAttemptAt`／`nextRetryAt`／`statutoryDeadlineAt` | `.info-grid` |
-| 6 | `shipmentStatus` | `StatusBadge` ＋ 固定說明「發票狀態不影響出貨」 |
-| 7 | `auditLogs[]` | `InvoiceTimeline`：時間／`operationType` 中文／`actorDisplayName`／`reason`／`result` |
+| 6 | `auditLogs[]` | `InvoiceTimeline`：時間／`operationType` 中文／`actorDisplayName`／`reason`／`result` |
 
 - **遮罩由後端完成，前端不做任何遮罩邏輯，也不做「顯示完整」切換**（沒有完整值可顯示）：`maskedRequestBody`／`maskedResponseBody` 在 invoice-service **寫入時**就已遮罩（查詢時遮罩表示 DB 裡存著明文，而這張表保存 5 年）。技術內容用原生 `<details>`（ADM 查無 Accordion primitive，原生元素是最小新增且天然可鍵盤操作，**不要為此引入折疊元件庫**）。
 
@@ -3717,7 +3702,7 @@ grid（桌面 minmax(0,1fr) 360px；<1024px 單欄）
 
 ### A12｜全平台發票文件查詢
 
-> A01 的下鑽、A13 的父頁，也是 A05 那四個「job 拿不到的欄位」（付款時間／模式／金額／出貨狀態）**唯一看得到的地方**。
+> A01 的下鑽、A13 的父頁，也是 A05 那三個「job 拿不到的欄位」（付款時間／模式／金額）**唯一看得到的地方**。
 
 | 項目 | 內容 |
 |---|---|
@@ -3727,8 +3712,8 @@ grid（桌面 minmax(0,1fr) 360px；<1024px 單欄）
 | **進入點／導覽** | Sidebar「發票文件查詢」；或 A01 頁尾「查詢全平台發票文件」。列尾「查看詳情」→ A13 |
 | **新增元件** | 無 |
 | **文案** | 副標含「資料為載入當下快照」；排序固定，UI 上明寫 |
-| **Responsive** | 8 欄橫捲 ⇒ `.table-container` 必用 |
-| **A11y** | 表格 `<caption className="sr-only">` ＋ 每個 `<th scope="col">`（同 A10）；狀態與出貨狀態兩欄的顏色分級必配文字（`StatusBadge` 天然滿足） |
+| **Responsive** | 9 欄橫捲 ⇒ `.table-container` 必用 |
+| **A11y** | 表格 `<caption className="sr-only">` ＋ 每個 `<th scope="col">`（同 A10）；狀態顏色分級必配文字（`StatusBadge` 天然滿足） |
 | **權限與邊界** | **完全唯讀**，沒有任何寫入動作（重寄通知在 A13 不在列表——避免逐列出現一顆會發信的鍵）。**不做跨賣家金額加總**（加總是對帳語意，而月結匯出已移出 Phase 1；給一個沒有匯出、也沒有對帳定義的總和只會被當成帳用）。不做表頭排序（端點 47 無 `sort` query）、不做自動輪詢。切換任何 filter 一律 `setPage(1)` |
 
 **版面**
@@ -3736,7 +3721,7 @@ grid（桌面 minmax(0,1fr) 360px；<1024px 單欄）
 ```
 .page-header      ── h1「發票文件查詢」+ p.page-subtitle + .header-actions（手動更新）
 .adm-audit-filters（<form onSubmit={applyFilters}>）── 六個篩選 + 「套用篩選」/「重設」
-.table-container  ── table.data-table（8 欄）
+.table-container  ── table.data-table（9 欄）
 Pagination
 ```
 
@@ -3753,7 +3738,6 @@ Pagination
 | 狀態 | `status` | `StatusBadge` ＋ `codeLabel(INVOICE_DOCUMENT_STATUS_LABEL, …)` |
 | 付款／開立 | `paidAt`（上）／`issuedAt`（下） | `formatDateTime()` |
 | 金額 | `totalAmount` | `formatAmount()` |
-| 出貨狀態 | `shipmentStatus` ＋ `shipmentStatusDegraded` | **獨立一欄、獨立 badge，禁止與發票狀態合成一個綜合狀態**——合成之後前端就無法履行「出貨不受影響」這句話。**三態**（見 §S06 的表）：降級時畫「暫時無法取得」，不得與「還沒出貨」的 `—` 塌成同一格 |
 
 - **`InvoiceDocumentStatus` badge 顏色表（A13 import 同一份，11 值一個都不能少）**
 
@@ -3771,7 +3755,7 @@ export const DOCUMENT_STATUS_BADGE_VARIANT: Record<string, BadgeVariant> = {
 - **本頁一律不畫下載鍵**（`fileAvailable` 為 true 也不畫）：列表 DTO 只有 `fileAvailable`／`fileUnavailableReason`，**沒有 `downloadPath`**（那一欄只在端點 48 的回應上），且不得自行拼接（陷阱 T22）⇒ 下載 PDF 一律走 **A13**；本頁只在 `fileAvailable === false` 時於 `.cell-sub` 顯示 `fileUnavailableReason` 的中文（`CARRIER_NOT_WON`／`EXPIRED`／`NOT_APPLICABLE`），讓人在列表就知道點進去也載不到。
 
 **四態**
-- **loading**：`<StateRow loading colSpan={8}>`
+- **loading**：`<StateRow loading colSpan={9}>`
 - **empty**：**兩句**：無篩選 → 「目前平台上還沒有任何發票文件」；有篩選 → 「沒有符合條件的發票文件」＋「清除篩選」鍵
 - **error**：`<StateRow error onRetry={refetch}>`
 - **disabled**：「重設」在無篩選時 disabled
@@ -3781,7 +3765,6 @@ export const DOCUMENT_STATUS_BADGE_VARIANT: Record<string, BadgeVariant> = {
 **驗收**
 
 - [ ] 顏色表 11 值全部有對應（塞 `VOIDING` 與 `RESOLVED_EXTERNALLY` 進 mock → 不得落 `gray`）
-- [ ] 出貨狀態是獨立一欄、獨立 badge
 - [ ] 全頁沒有金額加總列、沒有下載／匯出鍵、沒有任何寫入請求
 - [ ] `from > to` 時前端就擋下（不送出）
 - [ ] 空狀態兩句話真的不同

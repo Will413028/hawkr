@@ -167,7 +167,7 @@
 | **56 ADM 代行營運** | `invoice` 是它的 boot-time 禁字（`seller_route_assert.go:76-79`）；代行 storefront allow-list 明文排除發票（`gateway/internal/handler/admin_delegated_storefront.go:22-24`）；ADM actor 來自 `admin_accounts`（不在 `accounts` 表）、`admin_capability` 是封閉九值 | ① 「發票與稅籍」必須登記進 `hawkr-website/features/delegated-operations/nav-policy.ts:21-25` 的 `DELEGATED_HIDDEN_HREFS`（現有 3 條：`/seller-center/wallet`、`/seller-center/me/shipping`、`/seller-center/preview`）。那是**排除清單、其餘一律渲染**（判定式 `:75`），漏登記不會編譯錯、不會測試紅，後果是代行人員可進 AppKey 設定頁；② 禁止把 `ADMIN_INVOICE_*` 塞進封閉九值（會撞兩個 DB CHECK ＋ boot 斷言），禁止另蓋第二套授權層 |
 | **29 Admin 異常訂單** | ADM 唯讀查詢的欄位取捨、分頁與錯誤慣例；「不提供改寫業務狀態的動作端點」「手動重試／取消／強制成功 API 不實作」（`29:53`） | 本書的 ADM 發票工作台是**發票域的處置入口**（重試、取消、解鎖人工處理），與 29 號的訂單域唯讀聚合是不同的東西，路由、DTO 與稽核落點皆不同，不可互相取代 |
 | **32 商家治理** | 停權由 seller 模組的措施表示，管理員經 `CreateMeasure` 建立 | **發票模組不自建停權**。重複違規的停權一律由管理員經 seller 的 `CreateMeasure` 建立處分，發票模組只提建議與計數（90 天 3 次，D15）。疊加語意採多來源獨立 flag、AND 才放行 |
-| **24 節假日** | 既有 `HolidayService`（在 shipping-service）與 ADM 的 holiday-calendar 資料源 | 申訴 3 **工作天** SLA：**後端算 `due_at`、前端禁自算**。shipping-service 新增唯讀 internal RPC **`GetHolidaysInternal(from_date, to_date) → repeated date`**（52 號 HMAC，deadline 3s；既有 `ListBusinessDays` 是 App 面、request 無日期區間，不得直用）；invoice-service 建唯讀鏡像 `invoice_business_day_mirror`（每日整段覆蓋，DDL 見 §5.1.14），算式走 `pkg/bizcalendar.AddBusinessDays`。**禁止複製第二份假日邏輯**。行事曆耗盡時 fallback 方向必須偏晚：未涵蓋日期視為假日、以「起算日 + 14 自然日」為硬上限並告警 |
+| **24 節假日** | 單體 `internal/platform/bizcalendar` 是假日資料 owner | 申訴 3 **工作天** SLA：**後端算 `due_at`、前端禁自算**。單體在每次成功匯入與每日對帳時，經 invoice 服務的 `ReplaceBusinessDayMirror` RPC 推送區間與假日到唯讀鏡像（DDL 見 §5.1.14）；算式走 `pkg/bizcalendar.AddBusinessDays`。**禁止複製第二份假日邏輯**。行事曆鏡像未涵蓋時 fallback 方向偏晚：未涵蓋日期視為假日、以「起算日 + 14 自然日」為硬上限並告警 |
 | **20 結帳模組** | `CheckoutPreviewRequest.consolidated`（`api/proto/order/order.proto:716`）；`requireSupportedCollectionModel`（`.../order/checkout/CheckoutService.java`，平台代收不支援，結帳 fail-closed） | 新增 fail-closed：賣家已進 `AMEGO_AUTO` 模式時**拒絕 `consolidated=true`**（M4） |
 
 ### 1.5 已定案決策一覽
@@ -489,7 +489,7 @@ flowchart TD
 | **E22** | 交付路徑：`backend-payuni` 走 PR、base 一律 `dev`；`hawkr-admin` 直接 push `dev`；**`hawkr-website` 本案必須走 PR**（website 分級規則：動共用元件／路由／state 結構／跨多 feature／layout／UX 即走 PR `--base dev`，發票同時滿足四項） | website 另要求 push 前先呈現 commit list + diff stat 並取得明確確認，不可逕自 push | `docs/conventions/git-branch-and-delivery-path-guidelines.md` |
 | **E23** | 新 Go 服務的手寫登記散在很多處，漏加一律不會轉紅。**完整清單以 §12.2 為準**（§12.2.2 的 22 個位置 ＋ §12.2.5 的 10 項契約層 ＋ §12.2.6 的監控組） | 最容易漏的類型：五處服務清單（`go.work`、根 `Makefile`、`dev.sh`、`k8s/Makefile`、`scripts/init-databases.sh`）＋兩處 CI（`code-quality.yml`、`go-checks.yml`，若有 testcontainers 測試再加 `integration-tests.yml`）＋ k8s values／prod overlay／NetworkPolicy／secret 群組／compose／`.env.template`／Gateway 的 `INVOICE_SERVICE_HOST` ＋ `INVOICE_SERVICE_GRPC_PORT` ＋ **`INVOICE_SERVICE_FILE_PORT`** 三個設定／監控告警。另：`k8s/scripts/create-secrets.sh` 的 `SCRIPT_REVISION` 必須 +1（有 gate 守）；base values 絕不能寫 `<prod DB host>`／`DB_POOL_PORT`／`DB_SSLMODE`（`deploy-k8s.yml` 直接 fail）；**`AMEGO_BASE_URL`** 在 `.env.template` 留空不預填（預填 sandbox 值會讓 prod 靜默打到測試環境） | §12.2；`docs/dev-guidelines/new-microservice-guide.md` |
 | **E24** | 「誰消費它」是每個後端變更的必答題：拿路由字串或欄位名去**所有**前端 repo grep，零命中＝未交付。web 端 wire types 是手寫、無同步機制 | §6.1 每一條路由都必須指名消費者（哪個 repo 的哪個畫面）。若 notification 的 refType 新增 `INVOICE`，還要評估四個前端消費者（gateway fallback 表、seller App inbox switch + FCM router、buyer App `destination.dart`、website `lib/notifications/resolve.ts`），順序不可顛倒 | `docs/dev-guidelines/web-frontend-contract-synchronization-guidelines.md` |
-| **E25** | 重複實作防護：新增 formatter／validator／計算器／resolver／client 前先 grep `pkg/`、`services/java/shared/` 與同 domain 既有實作 | 本案特別容易踩三處：① AES-256-GCM 欄位級加密 → Go 有 `pkg/crypto`（`EncryptToBase64`／`DecryptFromBase64`），Java 側查無；② 工作天曆 → 既有 `HolidayService` 在 shipping-service，禁止複製第二份；③ 「售後是否還活著」→ 用既有 helper／RPC，禁止自造第二套終態集合（自造＝在撥款閘門與開票閘門之間製造靜默分歧） | `pkg/crypto/crypto.go:83-110`；24 號；`.../common-core/.../helper/AfterSaleCaseStatusRules.java` |
+| **E25** | 重複實作防護：新增 formatter／validator／計算器／resolver／client 前先 grep `pkg/`、`services/java/shared/` 與同 domain 既有實作 | 本案特別容易踩三處：① AES-256-GCM 欄位級加密 → Go 有 `pkg/crypto`（`EncryptToBase64`／`DecryptFromBase64`），Java 側查無；② 工作天曆 → 使用單體 `internal/platform/bizcalendar`，禁止複製第二份；③ 「售後是否還活著」→ 用既有 helper／RPC，禁止自造第二套終態集合（自造＝在撥款閘門與開票閘門之間製造靜默分歧） | `pkg/crypto/crypto.go:83-110`；24 號；`.../common-core/.../helper/AfterSaleCaseStatusRules.java` |
 | **E26** | 賣家中心的元件禁止直接 import 傳輸層：`hawkr-website/biome.json:54-66` 的 `noRestrictedImports` 明令 `features/seller-center/**` 不得從 `@/lib/api/client`（含相對路徑）import `authedFetch` 或 `apiClient`，必須經 `lib/seller-data/scope.tsx` 的 repo 工廠注入 fetcher | 同一個元件會被 `/seller-center` 與 `/adm/[storeId]` 兩條路徑渲染，自己 import 傳輸層等於寫死打 `/app/*` ⇒ 發票的賣家頁一寫 `apiClient` 就 lint 紅 | `hawkr-website/biome.json:54-66` |
 | **E27** | 新增 `/seller-center/*` 路由自動被登入守衛涵蓋，不必改 middleware（`SELLER_PREFIXES = ["/seller-center"]`） | 賣家發票頁的登入保護是免費的；**但停權導頁不是**（E15／D16 的 `suspensionWhitelist`），兩者是不同機制 | `hawkr-website/lib/auth/redirect.ts:5,59`；`hawkr-website/middleware.ts` |
 
@@ -1786,7 +1786,7 @@ hook 形狀照抄 PayUni（`PayUniRequestLogger` 介面 ＋ NOOP 預設 ＋ fina
 | 執行 | `invoice_operations` | TSID | 是（ADM） | 對 provider 的一次操作（＝排程 job 表） |
 | 執行 | `invoice_inbox_events` | BIGSERIAL | 否 | MQ 入向：去重 ＋ 亂序延後認領 ＋ 處置留證 |
 | 執行 | `invoice_outbox_events` | BIGSERIAL | 否 | 出向事件可靠投遞 |
-| 執行 | `invoice_business_day_mirror` | `holiday_date` | 否 | 台灣國定假日唯讀鏡像（owner ＝ shipping-service） |
+| 執行 | `invoice_business_day_mirror` | `holiday_date` | 否 | 台灣國定假日唯讀鏡像（owner ＝ `internal/platform/bizcalendar`） |
 | 稽核 | `invoice_provider_audit_logs` | BIGSERIAL | 否 | 遮罩後的 AMEGO request／response |
 | 稽核 | `invoice_status_history` | BIGSERIAL | 否（隨父資源） | 七個 aggregate 共用的 append-only 狀態歷程 |
 | 稽核 | `invoice_admin_audit_logs` | BIGSERIAL | 否 | ADM 操作稽核 |
@@ -2741,8 +2741,7 @@ CREATE INDEX "idx_invcomp_violation" ON "invoice_complaints" ("issuer_id", "reso
 
 `uq_invcomp_open_per_document` ＝ 重複申訴導向既有案件，由 DB 保證不靠前端。SLA 排程候選索引 `idx_invcomp_sla_overdue`／`idx_invcomp_overdue_escalate`／`idx_invcomp_buyer_review_due` 見 §5.2.1。
 
-**「3 個工作天」的曆法來源**：國定假日曆表已存在於 repo（shipping-service 的 `holidays`，行政院人事行政總處 CSV 匯入）⇒ **不建 `platform_holidays`、不引第三方曆法套件、不在 invoice-service 放 seed migration**，做法是 §5.1.14 的唯讀鏡像 ＋ `pkg/bizcalendar` 純函式。
-既有的 `ListBusinessDays` **不能直接用**：request 只有 `account_id`、沒有日期區間，且它是 App 面 RPC ⇒ 需在 shipping-service 新增內部 RPC `GetHolidaysInternal(from_date, to_date) → repeated date`（HMAC 內部授權四 header，deadline 3s）。**這是本案對既有服務的第二項變更**，與 §5.4.3 的 order-service `order_invoice_snapshots` migration 並列。
+**「3 個工作天」的曆法來源**：假日資料由單體 `internal/platform/bizcalendar` 擁有，invoice-service 不建立自己的 seed migration。單體在成功匯入與每日對帳時呼叫 `ReplaceBusinessDayMirror`，把涵蓋區間與假日整段推入 §5.1.14 的唯讀鏡像；計算使用 `pkg/bizcalendar` 純函式。這個鏡像讓同步的申訴建立路徑不依賴跨服務即時查詢。
 颱風假**不排除**（逐縣市即時公告、無可靠 API）。若需要，補法是「ADM 可對個案手動延長 `sla_due_at`」而不是改曆算法。
 
 ---
@@ -2828,7 +2827,7 @@ CREATE UNIQUE INDEX "uq_invadmaudit_client_request" ON "invoice_admin_audit_logs
 
 #### 5.1.14 `invoice_business_day_mirror`｜台灣國定假日唯讀鏡像
 
-**這張表不是行事曆的 owner，是本地快取**（owner ＝ shipping-service 的 `holidays`）。每日由 `INV.gov` 呼叫 `GetHolidaysInternal(from_date, to_date)` 同步「今天 −30 天 ～ +400 天」，**整段覆蓋**。
+**這張表不是行事曆的 owner，是本地快取**（owner ＝ 單體 `internal/platform/bizcalendar`）。平台在成功匯入與每日對帳時呼叫 `ReplaceBusinessDayMirror`，推送涵蓋區間及區間內的假日，**整段覆蓋**。
 
 ```sql
 CREATE TABLE "invoice_business_day_mirror" (
@@ -2837,8 +2836,6 @@ CREATE TABLE "invoice_business_day_mirror" (
   CONSTRAINT "invoice_business_day_mirror_pkey" PRIMARY KEY ("holiday_date")
 );
 
-COMMENT ON TABLE invoice_business_day_mirror IS
-  '台灣國定假日唯讀鏡像。owner 是 shipping-service 的 holidays 表；本表每日由 INV.gov 整段覆蓋。禁止人工寫入、禁止 ADM 編輯、禁止在本服務加 seed migration。';
 ```
 
 不建任何索引：唯一的查詢是 `WHERE holiday_date BETWEEN ? AND ?`，PK 的 btree 就是它。
@@ -5149,7 +5146,7 @@ func InjectStoreIDHeader(r *storeid.Resolver) gin.HandlerFunc // 失敗 → resp
 
 **端點 13 的三條定版**
 
-1. **`dueAt` 與 `remainingBusinessDays` 一律由後端計算，前端禁止自算。** 工作天曆的唯一來源是既有的 `HolidayService`（shipping-service），禁止複製第二份假日邏輯。起算點 ＝ 申訴建立時間的**次一個工作天 00:00**（UTC+8）。行事曆資料耗盡時 `dueAt` 與 `remainingBusinessDays` 回空字串、UI 顯示「處理期限計算中」，**不得退化成日曆天**（退化會讓賣家在連假期間被誤判違規 → 累積到 C1 的 3 次門檻 → 停權）。
+1. **`dueAt` 與 `remainingBusinessDays` 一律由後端計算，前端禁止自算。** 工作天曆使用單體 `internal/platform/bizcalendar` 的假日資料與 invoice-service 的唯讀鏡像，禁止複製第二份假日邏輯。起算點 ＝ 申訴建立時間的**次一個工作天 00:00**（UTC+8）。鏡像沒有涵蓋的日期視為假日，期限最多延至「起算日 + 14 自然日」並告警，**不得退化成日曆天**。
 2. **重複申訴回 9310 並帶既有 `complaintId`**（DB 層用 partial unique index `UNIQUE(order_no) WHERE status NOT IN (已結案狀態)` 兜底）。9310 必須進 `envelopeCodePreserveData`，否則 `data.complaintId` 在 gRPC 邊界被丟掉，前端導不了頁；它的 HTTP status 是 **200 不是 409**。
    **第二條守衛**：同一 document 已 `WITHDRAWN` 的案件數必須 < 2，否則 409 ＋ 9336。理由是機械的：`WITHDRAWN` 不在 `uq_invcomp_open_per_document` 的述詞內（撤回後可重新申訴），而那條路同時繞得過 `reopen_count ≤ 2` 上限——撤回→重提可以無限循環。**不要改成「把 `WITHDRAWN` 補進唯一索引」**：那會讓撤回等於永久封鎖該文件的申訴管道，而且唯一索引只回 `23505`，前端分不出「已有進行中案件」與「撤回額度用盡」。
 3. **`9311` 的時間閘**：申訴入口在「開票觸發時點 ＋ N」之後才開放，`N` 定版 **24 小時**（`INVOICE_COMPLAINT_OPEN_DELAY_HOURS`）。不設這個閘的後果是連鎖的：大量無效申訴 → 灌爆賣家 3 工作天 SLA → A07 誤判違規 → 觸發 C1 停權門檻。
@@ -5337,21 +5334,7 @@ func InjectStoreIDHeader(r *storeid.Resolver) gin.HandlerFunc // 失敗 → resp
 
 **`latestJobId`（可為空字串，不用 `omitempty`）**：這份文件最近一次 operation 的 id，是 S06／S07「查看異常 → S08」唯一的 href 來源；沒有它那條 CTA 就組不出連結，症狀是「看得到異常，點不進去」。不用 `omitempty` 是因為前端要靠「有這個 key 但值是空字串」與「後端還沒部署這一欄」區分開。它**不是**端點 62 的入口來源（那條走 `62R`）。
 
-**`shipmentStatus` 必須與發票狀態分開顯示**：禁止在後端合成一個「綜合狀態」——合成之後前端就無法履行「出貨不受影響」這句話。
-
-**`shipmentStatus` 的來源與降級**：invoice-service 逐頁向 shipping-service 打一次 `GetShipmentsByOrderNos`（批次，上限 100 ＝ 本端點的最大 `page_size`），取 `ShipmentDetailView.status`（`ShippingStatus` CodeMeta 的 value，數字字串）。位址走既有的 `SHIPPING_SERVICE_ADDR`、NetworkPolicy 的 `shipping-service-ingress` 早已列入 invoice-service ⇒ 無新 env、無新 netpol。per-call deadline **2 s**（比一般讀寫的 3 s 短：它掛在列表的請求路徑上而取的只是一個顯示欄位）。
-
-🔴 **空字串有兩個意思，必須由 `shipmentStatusDegraded` 分開**：
-
-| `shipmentStatusDegraded` | `shipmentStatus` | 意思 |
-|---|---|---|
-| `false` | `""` | 這張訂單**還沒有物流單**（合法且常見：付款後尚未出貨） |
-| `false` | `"210"` 等 | 實際物流狀態 |
-| `true` | 一律 `""` | **我們沒查到**（shipping-service 不可用／逾時）——不是「還沒出貨」 |
-
-降級訊號放在分頁 `data` 而不是逐列，因為它是**整批**的性質（一次 RPC 涵蓋整頁）；也因此不必往 `shipment_status` 的值域裡塞 `ShippingStatus` 以外的哨兵值（§8 禁止硬編碼）。**前端讀這一欄之前必須先看這個布林**——空白會被讀成「還沒出貨」，而那正是這個布林存在的理由（ADM 的 A12 頁面尤其不能畫）。
-
-⚠️ **失敗不中止列表**：shipping-service 抖動不該把整個發票紀錄頁打不開，而發票資料本身完全健康。降級留痕在 `invoice.query.shipment_status_unavailable`（WARN）。
+**發票查詢不回傳履約狀態**：`shipment_status` 與 `shipment_status_degraded` 欄位已從列表與工作詳情契約移除並保留欄號／名稱。發票異常不阻止履約；工作詳情仍回傳 `shipmentUnaffectedNotice` 說明兩者互不影響。
 
 **`paidAt` 的來源**：`invoice_documents.paid_at`（開票當下落下的收款時點，**不是** `issue_not_before`；兩者在自動開票路徑上同值，在 ADM 手動開票與作廢重開的新票上不同）。早期建立的列該欄可能為 NULL ⇒ 回空字串，那是誠實的「不知道」；回填屬一次性維運 SQL（§22），不進 application code。
 
@@ -5790,7 +5773,7 @@ env 同步四處（比照 aftersales）：`.env.template`、`docker-compose-loca
 
 ⚠️ **買家自己的視角（端點 13／14／15）刻意不補這一欄**：那是他自己的名字，58A 只在賣家面（S09／S10）與 ADM 面（A06／A07）消費它。
 
-⚠️ 失敗降級成空字串、不中止列表。與 `shipment_status` 不同的是，**這一欄的空字串沒有歧義**（就是「顯示不出名字」，不會被讀成別的意思）⇒ 不需要 degraded 旗標。留痕在 `invoice.query.buyer_names_unavailable`（WARN）。
+⚠️ 失敗降級成空字串、不中止列表。**這一欄的空字串沒有歧義**（就是「顯示不出名字」，不會被讀成別的意思）⇒ 不需要 degraded 旗標。留痕在 `invoice.query.buyer_names_unavailable`（WARN）。
 | → media（上傳發票 PDF、取稅務證明） | **`true`**（使用者面代打：稅務證明上傳是賣家的動作，media 端要看得到是誰） |
 
 **order-service（Java）作為 caller**：Java 側零手動 interceptor wiring（channel 由 `GrpcChannelRegistry` 統一建立、透過 `GrpcStubFactory` 取 stub 即自動加簽），但 **target 必須登記**（`application.yml` 的 `hawkr.obs.grpc.targets.invoice`），否則 `GrpcChannelRegistry` 啟動時直接拋例外；同步 `k8s/values/order-service.yaml` 的 `config`。
@@ -6638,7 +6621,7 @@ gate 斷言分兩組，**分組判準是「吃不吃 `if !tmpl.Enabled { t.Skip(
 | `PAY` | payment-service（Java） | 付款事實（`provider_paid_at`／`trade_no`）的權威 |
 | `AS` | aftersales-service（Java） | 售後案件與退款 |
 | `SEL` | seller 模組（單體） | 賣家 store-stint 事實；**同時是停權處分的唯一執行者**（M5「違規計數與停權」） |
-| `SHIP` | shipping-service（Java） | 台灣國定假日表 `holidays` 的 owner；申訴「3 個工作天」的曆制唯一資料源 |
+| `BCAL` | 單體 `internal/platform/bizcalendar` | 台灣國定假日資料 owner；invoice-service 透過 `ReplaceBusinessDayMirror` 接收本地鏡像 |
 | `BUY` | buyer 模組（單體） | 買家 profile 與手機 |
 | `MED` | media-service（Java） | PDF 落 R2，回 objectKey |
 | `NOTI` | notification-service（Go） | template-driven 通知；本案要新增 channel 維度（`services/notification-service/db/schema/schema.sql:49-74` 現無該欄） |
@@ -7566,9 +7549,9 @@ K09 命中門檻時**只做兩件事**（同一事務、全部只寫本地）：
 | 曆制 | 中華民國政府行政機關辦公日曆表：扣週六、週日與國定假日；**不扣颱風假**（颱風假逐縣市即時公告、無可靠 API，且會讓 SLA 在不同縣市的賣家之間不一致）。個案由 **ADM 手動延長 `sla_due_at`**，不改曆算法 |
 | 起算 | 申訴建立時刻的**次一個工作日 00:00（Asia/Taipei）** |
 | 產出 | 後端算出 `sla_due_at`（絕對 UTC 時刻）與 `remaining_business_days`，**一起回給前端；前端禁止自行推算**。`SlaCountdown` 是三個 repo 共用的元件：前端若自己算（扣週末）、後端用行事曆表（扣國定假日），同一張案件會在 Seller Web 顯示「剩 1 天」、在 ADM 顯示「已逾期」——而逾期會觸發違規計數，違規計數會導致停權 |
-| 資料源 owner | **shipping-service 的 `holidays`**（`services/java/shipping-service/src/main/resources/db/migration/V1__init_shipping_tables.sql:403-418`，表註解逐字「行政院人事行政總處 CSV 匯入」；程式 `HolidayEntity`／`HolidayMapper`／`HolidayService`），**不新建第二份行事曆**——兩份不一致的那一天就是上一列描述的事故 |
+| 資料源 owner | **單體 `internal/platform/bizcalendar`**，**不新建第二份行事曆**；invoice-service 的 `invoice_business_day_mirror` 是唯讀快取 |
 
-**接法三件，缺一不可**：① 資料源 owner 不搬，invoice-service 不建立自己的 seed migration；② 新增內部 RPC `GetHolidaysInternal(from_date, to_date) → repeated date`（既有的 `ListBusinessDays` 是 App 面的，`ListBusinessDaysRequest` 只有 `account_id`、**沒有日期區間**，`api/proto/shipping/shipping.proto:844-846`），走 52 號 HMAC 內部授權四 header、deadline 3s；③ 算式放共用純函式 `pkg/bizcalendar.AddBusinessDays(start, n, holidays)`（不碰 DB、不碰網路），資料放本地**唯讀鏡像** `invoice_business_day_mirror`（§5.1.14，兩欄 `holiday_date date PRIMARY KEY`／`synced_at timestamptz NOT NULL`），由 `INV.gov` 每日同步「今天 −30 天 ~ +400 天」、**同一交易內整段 `DELETE + INSERT`**、失敗即整段不覆蓋。要鏡像而不是每次現打的理由：K01 建案是買家的**同步 HTTP 路徑**，`sla_due_at` 必須當場算出來（§5 該欄 `NOT NULL`），掛在 shipping-service 的可用性上 ⇒ shipping 一抖買家就送不出申訴。
+**接法三件，缺一不可**：① 假日資料由 `internal/platform/bizcalendar` 擁有，invoice-service 不建立自己的 seed migration；② 單體成功匯入與每日對帳時呼叫 `ReplaceBusinessDayMirror`，由服務端在同一交易內整段覆蓋鏡像與涵蓋區間；③ 算式放共用純函式 `pkg/bizcalendar.AddBusinessDays(start, n, holidays)`（不碰 DB、不碰網路），讀本地**唯讀鏡像** `invoice_business_day_mirror`（§5.1.14）。要鏡像而不是每次現打的理由：K01 建案是買家的**同步 HTTP 路徑**，`sla_due_at` 必須當場算出來（§5 該欄 `NOT NULL`）；讀本地鏡像避免建案依賴 RPC 即時可用性。
 **鏡像缺口的方向必須是「偏晚」**：人事行政總處通常在前一年 8–9 月才公布次年行事曆 ⇒ 涵蓋不到的區間是常態不是例外。**未涵蓋的日期一律視為假日（不計入工作天）**，並以「起算日 + 14 自然日」為硬上限，同時發 `invoice_business_calendar_stale` 告警（來源 ＝ `max(synced_at)`）。已建案件的 `sla_due_at` **不因鏡像後續補齊而回頭改寫**，個案調整一律走 ADM 手動延長。
 
 #### 7.3.6 M6 付款後修改請求（`InvoiceCorrectionStatus`）
@@ -7780,7 +7763,7 @@ WHERE status IN ('BLOCKED_UNKNOWN_DOCUMENT', 'BLOCKED_PENDING_CORRECTION')
 | `AMG` `track_status` 字軌餘量 | **10s** | `INV.trk` | 唯讀 | 查不到 ⇒ 該 store 的字軌餘量指標記為 stale，**不影響開票**（`3040111` 才是權威訊號） |
 | `ORD` `GetOrderInvoiceSnapshotInternal` | **3s** | consumer 重試（MQ retry，最多 3 次） | 唯讀 | 三次皆失敗 ⇒ **NACK 進 DLQ ＋ 告警**。這是唯一「不建 document 就 ACK」會造成訂單靜默無發票的路徑，禁止吞例外 |
 | `PAY` `GetPaymentFactsInternal` | **3s** | 同上 | 唯讀 | 同上。`provider_paid_at` 為 NULL 時 fallback 到 `pay_time`（ATM webhook 通常無時間欄位） |
-| `SHIP` `GetHolidaysInternal(from_date, to_date)` | **3s** | `INV.gov`（每日鏡像同步；失敗即整段不覆蓋） | 唯讀（整段覆蓋，天然冪等） | **不影響任何同步路徑**——`sla_due_at` 一律讀本地鏡像。同步連續失敗 ⇒ 鏡像變舊 ⇒ 未涵蓋日期一律視為假日（偏晚）＋ `invoice_business_calendar_stale` 告警 |
+| 單體 `ReplaceBusinessDayMirror` | internal RPC | 單體每次匯入與每日對帳推送 | 唯讀（整段覆蓋，天然冪等） | **不影響任何同步路徑**——`sla_due_at` 一律讀本地鏡像。推送延遲 ⇒ 鏡像變舊 ⇒ 未涵蓋日期一律視為假日（偏晚）＋ `invoice_business_calendar_stale` 告警 |
 | `BUY` `GetBuyerProfileByBuyerID` | **3s** | 同上 | 唯讀 | email 取不到 ⇒ 開**無 email 通知**的發票（`BuyerEmailAddress` 留空），document 標 `notification_channel=NONE`，訂單詳情仍可查看 |
 | `MED` 上傳 PDF | **20s** | `INV.pdf` | media 側 objectKey 冪等 | 同 PDF 缺席 |
 | MQ publisher confirm | **10s**（`INVOICE_MQ_PUBLISH_TIMEOUT_SECONDS`） | `INV.ob` | outbox 列的 `status='done'` ＋ `completed_at` | 退避重試；達上限進 `FAILED` 並告警 |
@@ -8598,7 +8581,7 @@ K2 ∧ K3 ⇒ `file_url` 絕對不能是我方的儲存方式，開立成功後�
 
 ##### (b) 上傳：既有的「後端直傳」RPC 不能用，media 側必須新增機敏版
 
-shipping-service 的託運單 PDF 走 `mediaGrpcClient.serverUploadAndFinalize(...)`（`ShipmentLabelService.java:95-96`），但那支 RPC 的實作（`MediaAssetService.java:411-432`）硬寫三件事：
+舊 shipping-service 的託運單 PDF 曾走 `mediaGrpcClient.serverUploadAndFinalize(...)`（`ShipmentLabelService.java:95-96`）；該物流服務已刪除。此處引用其歷史實作（`MediaAssetService.java:411-432`）只作比較：
 
 | 它硬寫了什麼 | 對發票 PDF 的後果 |
 |---|---|
@@ -9426,7 +9409,7 @@ message AdminInvoiceOperationView {
 | **AMEGO** | 停在 `RETRY_SCHEDULED`／`WAITING_CONFIRMATION`，斷路器開路後不再嘗試 | 正常（讀本地 DB） | 連線測試失敗。首次設定 ⇒ 停在 `CREDENTIAL_VERIFYING`；輪替 ⇒ 三個 `pending_*` 清空、回 `ACTIVE`，**既有憑證一個位元都沒動**（T-C06 的落點是 §8.1.1(e) 的 `pending_*` 模型，不是「小心不要覆蓋」的紀律） | 正常，可見全部細節 | **完全不受影響** |
 | **order-service**（讀訂單快照） | operation 停在 `READY`，**不進 `SENDING`**（沒有品項就開不出正確的發票，寧可不開也不能開錯） | 正常 | 正常 | 正常 | 不受影響 |
 | **media-service** | 開票**照常成功**，PDF 抓檔失敗 → `pdf_object_key` 為空、M15 遞增、排入下一輪重抓。**不得因為 PDF 抓不到就把開票判成失敗**——發票已經開出去了 | 正常；PDF 下載端點回 **424**（invoice-service 向 media 取 bytes 失敗）。**不是 404**（那是 Tier A 的「不存在／不屬於你」，不可拿來表達暫時性故障）；**也不是 503**（503 保留給我方不可達，而這裡 invoice-service 是健康的、掛的是它的下游；且 origin 回 5xx 時 Cloudflare 會把 body 整個換掉，前端拿不到 envelope，`proxy_envelope_check_test.go:109-114` 逐字守住「client-facing 失敗一律 4xx」）。424 `Failed Dependency` 正是這個語意，且與反代層失敗時的 `proxy.FailClientFacing` 同碼 | 正常（稅務證明上傳失敗） | 正常 | 不受影響 |
-| **shipping-service**（`HolidayService` 算工作天，T-I09） | 不受影響 | 不受影響 | 不受影響 | **申訴 SLA 的 `sla_due_at` 算不出來** → fail-closed：不建立申訴案件並回明確業務碼，**不得**用「自然日」當替代（那會產生一個比實際寬鬆的期限，而 SLA 逾期會導致賣家違規計數） | 不受影響 |
+| 單體 `internal/platform/bizcalendar` 的鏡像推送延遲 | 不受影響 | 不受影響 | 不受影響 | 已有鏡像仍可計算 SLA；涵蓋區間到期後依保守上限計算並發出 `invoice_business_calendar_stale` 告警 | 不受影響 |
 | **MQ** | 收不到 `order.paid` ⇒ 開票不會啟動 ⇒ **M8 是唯一偵測手段** | 正常 | 正常 | 正常 | 不受影響 |
 | **notification-service** | 開票成功但通知未送達；outbox 列累積、M11 上升 | 正常 | 正常 | 正常 | 不受影響 |
 | **雲端 email 供應商（Phase 2；Phase 1 為 `LogMailSender` 不會失效）** | 開票**照常成功**；通知寄不出去 ⇒ `notification_email_sent_total{result!="sent"}` 上升、告警 ⑮⑯ 響。**不得因為寄信失敗把開票判成失敗** | 正常 | 正常 | 正常 | 不受影響 |
@@ -9518,7 +9501,7 @@ message AdminInvoiceOperationView {
 | W4 | recheck worker（lease） | 排程 | `WAITING_CONFIRMATION` 的對帳結果落庫（§8.3.2） |
 | W5 | 賣家憑證 upsert | HTTP | ciphertext／key_version／fingerprint／last4 四欄 ＋ `version` CAS ＋ 狀態重置為 `CREDENTIAL_VERIFYING`（I12） |
 | W6 | 稅務身分申請／審核 | HTTP | `seller_tax_profiles` 轉態 ＋ append-only 審核紀錄 ＋ 60 天時鐘 stamp（決策 C4） |
-| W7 | 申訴建立／回覆／裁決 | HTTP | `invoice_complaints` 轉態 ＋ `sla_due_at`（欄名以 §5.1.12 為準；由 shipping-service 的 `HolidayService` 算，**禁止複製第二份假日邏輯**，T-I09）＋ 違規計數 |
+| W7 | 申訴建立／回覆／裁決 | HTTP | `invoice_complaints` 轉態 ＋ `sla_due_at`（欄名以 §5.1.12 為準；由本地行事曆鏡像與 `pkg/bizcalendar` 算，**禁止複製第二份假日邏輯**）＋ 違規計數 |
 | W8 | ADM 手動操作 | HTTP | `invoice_admin_audit_logs` 一列（**它同時是冪等列**，I9）＋ 業務寫入，**同一事務** |
 | W9 | outbox dispatcher | 排程 | publish ＋ `event_published_at` stamp（checkpoint，I14） |
 
@@ -9630,7 +9613,7 @@ message AdminInvoiceOperationView {
 | `INVOICE_TAX_REVIEW_PENDING_MAX_ORDERS` | `50` | ≥1 | | 待審期間累計訂單數上限（決策 C5） |
 | `INVOICE_TAX_REVIEW_PENDING_MAX_AMOUNT` | `100000` | ≥1 | | 待審期間累計金額上限（新臺幣**元**，整數）。**先到者停接新單**；既有訂單仍可履約 |
 | `INVOICE_REAPPLY_COOLDOWN_DAYS` | `7` | 0–90 | | 資格駁回／逾期後重新申請的冷卻期（決策 C3） |
-| `INVOICE_COMPLAINT_SLA_WORKING_DAYS` | `3` | 1–10 | | 申訴回覆 SLA（**工作天**，由 shipping-service `HolidayService` 算，禁止自算，T-I09）。起算點＝申訴建立時間的**次一個工作天 00:00** |
+| `INVOICE_COMPLAINT_SLA_WORKING_DAYS` | `3` | 1–10 | | 申訴回覆 SLA（**工作天**，由本地行事曆鏡像與 `pkg/bizcalendar` 算，禁止自算）。起算點＝申訴建立時間的**次一個工作天 00:00** |
 | `INVOICE_VIOLATION_WINDOW_DAYS` | `90` | 30–365 | | 違規計數窗口（決策 C1，沿用申訴佇列既有的 90 天，不另造第二個時間窗） |
 | `INVOICE_VIOLATION_SUSPEND_THRESHOLD` | `3` | 1–10 | | 窗口內達此次數即建議停權。停權**由既有治理流程執行**，invoice-service 只提建議（T-I03） |
 | `INVOICE_SUSPENSION_DAYS` | `14` | 1–90 | | 停權自動恢復天數（決策 C2） |
@@ -9666,7 +9649,6 @@ message AdminInvoiceOperationView {
 | `SELLER_SERVICE_ADDR` | 無（**必填**） | | 讀店家狀態與 store incarnation。既有形狀 `k8s/values/im-service.yaml:63` |
 | `BUYER_SERVICE_ADDR` | 無（**必填**） | | 讀買家聯絡資料。既有形狀 `k8s/values/im-service.yaml:62` |
 | `MEDIA_SERVICE_HOST` ＋ `MEDIA_SERVICE_GRPC_PORT` | 無（**必填**）／`9937` | | PDF 與稅務證明。**media 是兩個變數不是一個 addr**，照抄 `k8s/values/review-service.yaml:26-27` |
-| `SHIPPING_SERVICE_ADDR` | 無（**必填**） | | `HolidayService` 算工作天（T-I09） |
 | `MEDIA_BASE_URL` | 無（**必填**） | | 既有共用（49 號 §8.5）；缺值 fail-fast |
 | `INTERNAL_AUTH_MODE` | `permissive` | | 52 號 rollout：`off → permissive → enforcing` |
 | `INTERNAL_SERVICE_HMAC_SECRET` ／ `INTERNAL_SERVICE_HMAC_SECRET_PREV` | — | ✅ | 既有 `hawkr-internal-auth`，兩 key 皆 optional。**不是** `INTERNAL_AUTH_SECRET`／`_PREV`——那個名字沒有建立來源，會被 `check-secret-declarations.sh` 規則 2 擋死（權威：`create-secrets.sh:318-322` 建立處、`review-service.yaml:44-45` 引用處） |
@@ -10948,7 +10930,7 @@ INVOICE_ISSUE_LEASE_SECONDS = 120 是唯一同時滿足兩章算式的值：
 
 | 環境變數 | 值 | 讀取位置 |
 |---|---|---|
-| `ORDER_SERVICE_ADDR` / `SELLER_SERVICE_ADDR` / `BUYER_SERVICE_ADDR` / `SHIPPING_SERVICE_ADDR` | `order-service:9915` / 單體 / 單體 / `shipping-service:9931` | `values.config` |
+| `ORDER_SERVICE_ADDR` / `SELLER_SERVICE_ADDR` / `BUYER_SERVICE_ADDR` | `order-service:9915` / 單體 / 單體 | `values.config` |
 | `MEDIA_SERVICE_HOST` ＋ `MEDIA_SERVICE_GRPC_PORT` | `media-service` ＋ `9937`（media 的既有例外形狀） | `values.config` |
 | `MEDIA_BASE_URL` | dev `https://test-media.example.com`；prod 由 `overlays/prod/common.yaml` 提供 | `values.config`（dev）／`overlays/prod` |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | `postgresql` / `5432` / `hawkr_invoice`（**只寫 dev 的 host/port**） | `values.config` |
@@ -11079,7 +11061,7 @@ echo "  hawkr-amego"
 | 15 | `k8s/values/gateway.yaml` 的 `config:` | **五個 key**（§12.1.2 F 全表） | 漏 host/grpc port ⇒ 所有發票端點 503；**漏 `_FILE_PORT` ⇒ 只有 PDF 下載壞掉**；漏 `_CREDENTIAL_TEST_MS` ⇒ 憑證測試在 AMEGO 稍慢時固定失敗 | ❌ |
 | 16 | `k8s/scripts/create-secrets.sh` | §12.1.3 ＋ `SCRIPT_REVISION` 7 → 8 | secret 不存在 ⇒ `Validate` fail-closed ⇒ CrashLoop（**這是刻意的**） | ✅ |
 | 17 | `k8s/external-services/networkpolicy.yaml` 新增 `invoice-service-ingress` | **四條 ingress 缺一不可**（§12.2.4） | 四種都不轉紅 | ❌ |
-| 18 | **上游五服務的 ingress caller 白名單加 `invoice-service`** | `order-service-ingress`／`media-service-ingress`／`shipping-service-ingress` 走 `k8s/external-services/networkpolicy.yaml`；**seller／buyer 兩支走 chart-level values** 的 `networkPolicy.grpcAllowedCallers`。**全 repo 只有這兩支是 chart 宣告** | peer 呼叫被 netpol 靜默擋成 gRPC `Unavailable` ⇒ 重試永遠不會成功。寫錯地方會撞單一來源 gate，症狀是**該服務每次部署都失敗、永遠卡舊版** | ✅（單一來源 gate 只擋「兩邊都宣告」，**擋不住「兩邊都沒加 caller」**） |
+| 18 | **上游四服務的 ingress caller 白名單加 `invoice-service`** | `order-service-ingress`／`media-service-ingress` 走 `k8s/external-services/networkpolicy.yaml`；**seller／buyer 兩支走 chart-level values** 的 `networkPolicy.grpcAllowedCallers`。**全 repo 只有這兩支是 chart 宣告** | peer 呼叫被 netpol 靜默擋成 gRPC `Unavailable` ⇒ 重試永遠不會成功。寫錯地方會撞單一來源 gate，症狀是**該服務每次部署都失敗、永遠卡舊版** | ✅（單一來源 gate 只擋「兩邊都宣告」，**擋不住「兩邊都沒加 caller」**） |
 | 19 | `go-checks.yml` 的 module 清單 | 加 `services/invoice-service` | `go mod tidy` 全模組檢查跳過它 ⇒ tidy drift 從不被偵測 | ❌ |
 | 20 | `code-quality.yml` 的 `for svc in` 清單 | 加一行 | golangci-lint 從不掃它 | ❌ |
 | 21 | `integration-tests.yml` paths filter ＋ 每服務一個 job | 只有做 testcontainers 整合測試才需要。該 workflow `on: pull_request: branches: [main]` ⇒ **base 是 `dev` 的 PR 不會跑**，要驗就本機跑 `make test-integration` | 整合測試從不執行 | ❌ |
@@ -11182,7 +11164,7 @@ CodeMeta 的四份 `.md` 是 `generate.sh` 的**輸入** ⇒ 碼值必須先落 
 | **G1** | **topology apply 必須先於 consumer 上線** | 服務端 passive declare：queue 不存在時**不 crash、不進 DLQ**，該訂閱靜默失效，唯一線索是連線／reconnect 當下一行 `skipping queue X (NOT consumed)` |
 | **G2** | **`hawkr-amego` secret 必須先於首次 rollout** | 缺 `INVOICE_ENCRYPTION_MASTER_KEY`／`INVOICE_LOOKUP_HMAC_KEY` ⇒ `Validate` fail-closed、CrashLoop。**這是刻意的**（不得降級成明文儲存）。⚠️ **`AMEGO_PLATFORM_APP_KEY` 是選填、空值合法**（§4.5.8 第一層）——它缺席不會 CrashLoop，而是讓手機條碼驗證靜默停用 ⇒ 靠 M34／㉙ 現形（只配一半則是 M35／㉘），**不要為了「讓它一定被填」而把它改回必填**（那正是 §4.3.2 `replicas: 0` 的成因） |
 | **G3** | **`Dockerfile` 與 `k8s/values/invoice-service.yaml` 必須同一個 PR** | 只有其中一個 ⇒ CI 全綠但服務從未部署 |
-| **G4** | **NetworkPolicy（本服務四條 ingress ＋ 上游五服務的 caller 白名單）必須與服務同批** | 失敗形狀是：本機 compose 一路會通，dev／prod 被 netpol 靜默擋死，而 code、CI、boot 斷言全綠 |
+| **G4** | **NetworkPolicy（本服務四條 ingress ＋ 上游四服務的 caller 白名單）必須與服務同批** | 失敗形狀是：本機 compose 一路會通，dev／prod 被 netpol 靜默擋死，而 code、CI、boot 斷言全綠 |
 | **G5** | **含 schema 變更的 release，rollback 必須是 roll-forward** | `helm --atomic` **只回滾 image，不回滾 schema**。PR body 必須明寫 roll-forward 步驟 |
 | **G6** | **migration 檔名的時間戳是全域排序的** | merge 進 `dev` 之前，拿自己的最大時間戳與**遠端已套用的**最大值比（不是與 repo 內的比）。`added out of order` 會擋掉**全部**服務的部署 |
 | **G7** | **改 queue `arguments` ＝ `must be replaced`（先刪後建）⇒ 未消費訊息全部消失** | 上線後才想改 `x-dead-letter-exchange` 會吃掉堆積中的發票事件 ⇒ topology 條目要在 Phase 1 一次寫對 |

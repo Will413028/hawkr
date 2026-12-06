@@ -106,7 +106,6 @@ export function useCartCoupons({
 			!selected ||
 			!getCartCouponAvailability(selected, {
 				orderAmount,
-				shippingFee: 0,
 			}).usable
 		) {
 			onUnusable();

@@ -104,11 +104,6 @@ export const INVOICE_COMPLAINT_REASON_NOT_RECEIVED = "NOT_RECEIVED";
 
 const BIZ_CODE_PREFIX = /^\[(\d+)\]/;
 
-/**
- * 取出 Gateway 塞在 `message` 前綴的 `[NNNN] ` 業務碼；沒有前綴時退回 envelope
- * 的 `code`。形狀照 `lib/seller/shipment.ts` 的 `shipmentBusinessCode`，不做
- * 全站對照表。
- */
 export function invoiceBizCode(err: unknown): number {
 	if (!(err instanceof Error)) return 0;
 	const matched = err.message.match(BIZ_CODE_PREFIX);

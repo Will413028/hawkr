@@ -29,15 +29,6 @@ export interface DisplayLengthOptions {
 	max: number;
 }
 
-/**
- * 純函式版本（非 zod）— 給以 useState 管理表單、未走 zod resolver 的元件
- * （如賣家物流設定、超商取貨 picker）在送出前自行檢查用；也供 zod
- * 物件層 `.superRefine` 內部複用，避免在欄位上包 refine 改變型別推導
- * （zod v4 包 refine 後物件型別會塌成 `never`，破壞 react-hook-form 的
- * `setValue` 型別）。
- *
- * @returns 通過回 `null`，否則回繁中錯誤訊息字串。
- */
 export function checkDisplayLength(
 	value: string,
 	{ label, min, max }: DisplayLengthOptions,

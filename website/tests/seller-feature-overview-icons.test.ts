@@ -16,7 +16,6 @@ const ICON_BY_FEATURE = {
 	products: "bag",
 	inventory: "stock",
 	orders: "document",
-	fulfillment: "location",
 	customers: "users",
 	content: "discount",
 	messages: "message",
@@ -28,7 +27,7 @@ test("every seller feature heading maps to its own semantic icon", () => {
 		SELLER_FEATURE_OVERVIEW.map(({ icon }) => icon).sort(),
 		Object.keys(ICON_BY_FEATURE).sort(),
 	);
-	assert.equal(new Set(Object.values(ICON_BY_FEATURE)).size, 9);
+	assert.equal(new Set(Object.values(ICON_BY_FEATURE)).size, 8);
 
 	const source = readFileSync(ICON_COMPONENT_PATH, "utf8");
 	for (const [feature, icon] of Object.entries(ICON_BY_FEATURE)) {
@@ -44,12 +43,12 @@ test("the heading icon is a static decorative AppIcon", () => {
 	assert.doesNotMatch(source, /import\(|<svg|tabIndex|role="button"/);
 });
 
-test("server markup exposes nine decorative icons beside intact headings", () => {
+test("server markup exposes eight decorative icons beside intact headings", () => {
 	const html = renderToStaticMarkup(React.createElement(SellerFeatureOverview));
 
-	assert.equal((html.match(/data-seller-feature-icon=/g) ?? []).length, 9);
-	assert.equal((html.match(/class="hk-app-icon/g) ?? []).length, 9);
-	assert.equal((html.match(/aria-hidden="true"/g) ?? []).length >= 9, true);
+	assert.equal((html.match(/data-seller-feature-icon=/g) ?? []).length, 8);
+	assert.equal((html.match(/class="hk-app-icon/g) ?? []).length, 8);
+	assert.equal((html.match(/aria-hidden="true"/g) ?? []).length >= 8, true);
 	for (const group of SELLER_FEATURE_OVERVIEW) {
 		assert.match(
 			html,

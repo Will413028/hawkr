@@ -44,7 +44,6 @@ groups:
       - alert: ProdServiceAbsent
         expr: |
           absent(up{job="gateway", env="prod"})
-          or absent(up{job="shipping-service", env="prod"})
           or absent(up{job="product-service", env="prod"})
           or absent(up{job="order-service", env="prod"})
           or absent(up{job="aftersales-service", env="prod"})
@@ -340,45 +339,3 @@ groups:
         annotations:
           summary: "網頁 SSR 限流軸用量達 {{ $value | humanizePercentage }} (env={{ $labels.env }})"
           description: "SSR 軸（RATE_LIMIT_MODERATE_SSR_PER_WINDOW）用量超過 40%。要嘛並發訪客真的長上來了（該調高上限並重算預算），要嘛網頁有失控的扇出迴圈。"
-
-  # ===========================================================================
-  # 選填功能的開通狀態（backend#3329）
-  #
-  # 🔴 這一組存在的唯一理由：#3329 把五個服務的「業務前置條件」從啟動必要條件改成
-  # graceful degradation，於是「這個環境沒開通 X」從一個**會 CrashLoop 的狀態**變成
-  # 一個**完全安靜的狀態**。沒有這一組，那次改動的淨效果只是把開機失敗換成靜默失能
-  # ——而靜默失能比 CrashLoop 貴得多（#3230：invoice-service 76 條路由消失三天無人察覺）。
-  #
-  # ⚠️ severity 一律 warning 不是 critical：**未開通是合法的部署狀態**，不是故障。
-  # 這些告警要回答的是「有沒有人忘了開通它」，不是「現在壞了」。開成 critical 會讓
-  # 每個刻意不開通的環境長期紅著，兩週後沒有人再看它——那等於沒有告警。
-  #
-  # ⚠️ for: 1h 不是 10m：憑證要靠人工建 secret ＋ 一次 rollout，分鐘級的窗口必然誤報。
-  #
-  # ⚠️ 每一條都 `by (env)` 並用 max：dev 有設不代表 prod 有設，不分 env 聚合會讓有設的
-  # 那個環境把沒設的蓋掉，而蓋掉的正好是要抓的東西（同 GatewayOriginAuthDisabled）。
-  #
-  # ⚠️ **_incomplete 那幾條與 _enabled 互斥**：enabled==0 且 incomplete==0 ＝ 尚未開通
-  # （可能是刻意的）；incomplete==1 ＝ 憑證只設了一半 ＝ 配置錯誤，一定有人打錯字。
-  # 兩者處置相反，所以分成兩條而不是一條。
-  # ===========================================================================
-  - name: feature-provisioning-alerts
-    rules:
-      - alert: ShippingPayuniProviderDisabled
-        expr: max by (env) (shipping_payuni_credentials_configured) == 0 and max by (env) (shipping_payuni_credentials_incomplete) == 0
-        for: 1h
-        labels:
-          severity: warning
-        annotations:
-          summary: "env={{ $labels.env }}：PayUni 物流尚未開通"
-          description: "shipping-service 所有 PayUni 呼叫（叫件／建單／標籤／門市地圖／建店）回 9705，一個位元組都不會送出去。⚠️ **運費計算不受影響**——它在結帳 hot path 上且完全不碰 PayUni，而在 #3329 之前 PAYUNI_AGENT_KEY 缺席會讓整個 Spring context 起不來、連運費計算一起死（實測坐實：Could not resolve placeholder 'payuni.agent.key'）。處置：補 hawkr-payuni secret 的 PAYUNI_AGENT_KEY 與 PAYUNI_AGENT_IV。"
-
-      - alert: ShippingPayuniProviderConfigIncomplete
-        expr: max by (env) (shipping_payuni_credentials_incomplete) == 1
-        for: 15m
-        labels:
-          severity: warning
-        annotations:
-          summary: "env={{ $labels.env }}：PayUni 物流憑證只設了一半"
-          description: "PAYUNI_AGENT_KEY 與 PAYUNI_AGENT_IV 必須成對。只有一個 ⇒ 配置錯誤，開機當下的 Error log 會指出來。"
-

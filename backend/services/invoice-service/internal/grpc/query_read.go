@@ -327,30 +327,16 @@ func (s *InvoiceServer) ListSellerInvoiceDocuments(
 		}
 		return nil, s.internal(ctx, "invoice.query.list_seller_documents.failed", err)
 	}
-	shipments, degraded := s.resolveShipmentStatuses(ctx, orderNosOf(out.Records))
 	return &pb.ListSellerInvoiceDocumentsResponse{
 		Code: 0, Message: msgSuccess,
 		Data: &pb.ListSellerInvoiceDocumentsData{
-			Records: s.toSellerDocumentItems(out.Records, shipments), Total: fmtInt32(out.Total),
+			Records: s.toSellerDocumentItems(out.Records), Total: fmtInt32(out.Total),
 			Page: fmtInt32(out.Page), PageSize: fmtInt32(out.PageSize),
-			ShipmentStatusDegraded: degraded,
 		},
 	}, nil
 }
 
-func orderNosOf(rows []usecase.DocumentListItem) []string {
-	out := make([]string, 0, len(rows))
-	for _, item := range rows {
-		if item.Document.SourceType == sourceTypeOrder {
-			out = append(out, str(item.Document.SourceRef))
-		}
-	}
-	return out
-}
-
-func (s *InvoiceServer) toSellerDocumentItems(
-	rows []usecase.DocumentListItem, shipments map[string]string,
-) []*pb.SellerInvoiceDocumentItem {
+func (s *InvoiceServer) toSellerDocumentItems(rows []usecase.DocumentListItem) []*pb.SellerInvoiceDocumentItem {
 	out := make([]*pb.SellerInvoiceDocumentItem, 0, len(rows))
 	for _, item := range rows {
 		doc := item.Document
@@ -359,14 +345,13 @@ func (s *InvoiceServer) toSellerDocumentItems(
 			orderNo = str(doc.SourceRef)
 		}
 		out = append(out, &pb.SellerInvoiceDocumentItem{
-			Summary:        s.toSummary(doc, ""),
-			OrderNo:        orderNo,
-			BuyerKind:      buyerKindOf(doc),
-			InvoiceMode:    doc.FulfillmentMode,
-			UpdatedAt:      fmtTimeValue(doc.UpdatedAt),
-			LatestJobId:    fmtID(item.LatestOperationID),
-			PaidAt:         fmtTime(doc.PaidAt),
-			ShipmentStatus: shipments[orderNo],
+			Summary:     s.toSummary(doc, ""),
+			OrderNo:     orderNo,
+			BuyerKind:   buyerKindOf(doc),
+			InvoiceMode: doc.FulfillmentMode,
+			UpdatedAt:   fmtTimeValue(doc.UpdatedAt),
+			LatestJobId: fmtID(item.LatestOperationID),
+			PaidAt:      fmtTime(doc.PaidAt),
 		})
 	}
 	return out
@@ -804,13 +789,11 @@ func (s *InvoiceServer) ListInvoiceDocumentsForAdmin(
 		}
 		return nil, s.internal(ctx, "invoice.query.list_documents_admin.failed", err)
 	}
-	shipments, degraded := s.resolveShipmentStatuses(ctx, orderNosOf(out.Records))
 	return &pb.ListInvoiceDocumentsForAdminResponse{
 		Code: 0, Message: msgSuccess,
 		Data: &pb.ListInvoiceDocumentsForAdminData{
-			Records: s.toSellerDocumentItems(out.Records, shipments), Total: fmtInt32(out.Total),
+			Records: s.toSellerDocumentItems(out.Records), Total: fmtInt32(out.Total),
 			Page: fmtInt32(out.Page), PageSize: fmtInt32(out.PageSize),
-			ShipmentStatusDegraded: degraded,
 		},
 	}, nil
 }

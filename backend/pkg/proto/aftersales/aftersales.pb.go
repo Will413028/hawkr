@@ -70,7 +70,7 @@ func (x CancelActiveCaseOnConfirmReceiptResponse_Result) Number() protoreflect.E
 
 // Deprecated: Use CancelActiveCaseOnConfirmReceiptResponse_Result.Descriptor instead.
 func (CancelActiveCaseOnConfirmReceiptResponse_Result) EnumDescriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{33, 0}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{31, 0}
 }
 
 type GetOrderPayoutHoldResponse_Reason int32
@@ -127,7 +127,7 @@ func (x GetOrderPayoutHoldResponse_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GetOrderPayoutHoldResponse_Reason.Descriptor instead.
 func (GetOrderPayoutHoldResponse_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{35, 0}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{33, 0}
 }
 
 type CreateAfterSaleCaseRequest struct {
@@ -976,8 +976,7 @@ type ResolveAfterSaleCaseRequest struct {
 	CaseNo         string                 `protobuf:"bytes,2,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
 	ResolutionType string                 `protobuf:"bytes,3,opt,name=resolution_type,json=resolutionType,proto3" json:"resolution_type,omitempty"` // AfterSaleResolutionType value（1=退貨退款, 2=部分退款, 3=全額退款免退貨, 4=補償券, 5=拒絕）
 	// 退款相關
-	RefundAmount         string `protobuf:"bytes,4,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
-	ReturnShippingMethod string `protobuf:"bytes,5,opt,name=return_shipping_method,json=returnShippingMethod,proto3" json:"return_shipping_method,omitempty"` // 3001 / 3002
+	RefundAmount string `protobuf:"bytes,4,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
 	// 優惠券相關
 	CouponAmount   string `protobuf:"bytes,6,opt,name=coupon_amount,json=couponAmount,proto3" json:"coupon_amount,omitempty"`
 	CouponMinSpend string `protobuf:"bytes,7,opt,name=coupon_min_spend,json=couponMinSpend,proto3" json:"coupon_min_spend,omitempty"`
@@ -1045,13 +1044,6 @@ func (x *ResolveAfterSaleCaseRequest) GetResolutionType() string {
 func (x *ResolveAfterSaleCaseRequest) GetRefundAmount() string {
 	if x != nil {
 		return x.RefundAmount
-	}
-	return ""
-}
-
-func (x *ResolveAfterSaleCaseRequest) GetReturnShippingMethod() string {
-	if x != nil {
-		return x.ReturnShippingMethod
 	}
 	return ""
 }
@@ -1355,111 +1347,6 @@ func (x *ConfirmReturnReceiptResponse) GetMessage() string {
 	return ""
 }
 
-// 人工介入重試 7-11 退貨列印（§5.3.6，ADMIN 權限）
-type RetryPrintReturnLabelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     int64                  `protobuf:"varint,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"` // Gateway 注入（admin）
-	CaseNo        string                 `protobuf:"bytes,2,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RetryPrintReturnLabelRequest) Reset() {
-	*x = RetryPrintReturnLabelRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RetryPrintReturnLabelRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RetryPrintReturnLabelRequest) ProtoMessage() {}
-
-func (x *RetryPrintReturnLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RetryPrintReturnLabelRequest.ProtoReflect.Descriptor instead.
-func (*RetryPrintReturnLabelRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *RetryPrintReturnLabelRequest) GetAccountId() int64 {
-	if x != nil {
-		return x.AccountId
-	}
-	return 0
-}
-
-func (x *RetryPrintReturnLabelRequest) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-type RetryPrintReturnLabelResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RetryPrintReturnLabelResponse) Reset() {
-	*x = RetryPrintReturnLabelResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RetryPrintReturnLabelResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RetryPrintReturnLabelResponse) ProtoMessage() {}
-
-func (x *RetryPrintReturnLabelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RetryPrintReturnLabelResponse.ProtoReflect.Descriptor instead.
-func (*RetryPrintReturnLabelResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *RetryPrintReturnLabelResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *RetryPrintReturnLabelResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
 type CancelShipmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StoreId       int64                  `protobuf:"varint,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
@@ -1472,7 +1359,7 @@ type CancelShipmentRequest struct {
 
 func (x *CancelShipmentRequest) Reset() {
 	*x = CancelShipmentRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[21]
+	mi := &file_aftersales_aftersales_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +1371,7 @@ func (x *CancelShipmentRequest) String() string {
 func (*CancelShipmentRequest) ProtoMessage() {}
 
 func (x *CancelShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[21]
+	mi := &file_aftersales_aftersales_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +1384,7 @@ func (x *CancelShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelShipmentRequest.ProtoReflect.Descriptor instead.
 func (*CancelShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{21}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CancelShipmentRequest) GetStoreId() int64 {
@@ -1539,7 +1426,7 @@ type CancelShipmentResponse struct {
 
 func (x *CancelShipmentResponse) Reset() {
 	*x = CancelShipmentResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[22]
+	mi := &file_aftersales_aftersales_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1551,7 +1438,7 @@ func (x *CancelShipmentResponse) String() string {
 func (*CancelShipmentResponse) ProtoMessage() {}
 
 func (x *CancelShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[22]
+	mi := &file_aftersales_aftersales_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1564,7 +1451,7 @@ func (x *CancelShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelShipmentResponse.ProtoReflect.Descriptor instead.
 func (*CancelShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{22}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CancelShipmentResponse) GetCode() int32 {
@@ -1598,7 +1485,7 @@ type CancelShipmentResultData struct {
 
 func (x *CancelShipmentResultData) Reset() {
 	*x = CancelShipmentResultData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[23]
+	mi := &file_aftersales_aftersales_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1610,7 +1497,7 @@ func (x *CancelShipmentResultData) String() string {
 func (*CancelShipmentResultData) ProtoMessage() {}
 
 func (x *CancelShipmentResultData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[23]
+	mi := &file_aftersales_aftersales_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1623,7 +1510,7 @@ func (x *CancelShipmentResultData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelShipmentResultData.ProtoReflect.Descriptor instead.
 func (*CancelShipmentResultData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{23}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CancelShipmentResultData) GetOrderNo() string {
@@ -1671,7 +1558,7 @@ type AfterSaleCaseSummary struct {
 
 func (x *AfterSaleCaseSummary) Reset() {
 	*x = AfterSaleCaseSummary{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[24]
+	mi := &file_aftersales_aftersales_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1683,7 +1570,7 @@ func (x *AfterSaleCaseSummary) String() string {
 func (*AfterSaleCaseSummary) ProtoMessage() {}
 
 func (x *AfterSaleCaseSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[24]
+	mi := &file_aftersales_aftersales_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1696,7 +1583,7 @@ func (x *AfterSaleCaseSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfterSaleCaseSummary.ProtoReflect.Descriptor instead.
 func (*AfterSaleCaseSummary) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{24}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AfterSaleCaseSummary) GetCaseNo() string {
@@ -1844,7 +1731,7 @@ type AfterSaleCaseListData struct {
 
 func (x *AfterSaleCaseListData) Reset() {
 	*x = AfterSaleCaseListData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[25]
+	mi := &file_aftersales_aftersales_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +1743,7 @@ func (x *AfterSaleCaseListData) String() string {
 func (*AfterSaleCaseListData) ProtoMessage() {}
 
 func (x *AfterSaleCaseListData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[25]
+	mi := &file_aftersales_aftersales_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1869,7 +1756,7 @@ func (x *AfterSaleCaseListData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfterSaleCaseListData.ProtoReflect.Descriptor instead.
 func (*AfterSaleCaseListData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{25}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AfterSaleCaseListData) GetRecords() []*AfterSaleCaseSummary {
@@ -1953,7 +1840,7 @@ type AfterSaleCaseDetailView struct {
 
 func (x *AfterSaleCaseDetailView) Reset() {
 	*x = AfterSaleCaseDetailView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[26]
+	mi := &file_aftersales_aftersales_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1965,7 +1852,7 @@ func (x *AfterSaleCaseDetailView) String() string {
 func (*AfterSaleCaseDetailView) ProtoMessage() {}
 
 func (x *AfterSaleCaseDetailView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[26]
+	mi := &file_aftersales_aftersales_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1978,7 +1865,7 @@ func (x *AfterSaleCaseDetailView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfterSaleCaseDetailView.ProtoReflect.Descriptor instead.
 func (*AfterSaleCaseDetailView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{26}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AfterSaleCaseDetailView) GetCaseNo() string {
@@ -2269,7 +2156,7 @@ type AfterSaleCaseItemView struct {
 
 func (x *AfterSaleCaseItemView) Reset() {
 	*x = AfterSaleCaseItemView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[27]
+	mi := &file_aftersales_aftersales_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2168,7 @@ func (x *AfterSaleCaseItemView) String() string {
 func (*AfterSaleCaseItemView) ProtoMessage() {}
 
 func (x *AfterSaleCaseItemView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[27]
+	mi := &file_aftersales_aftersales_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2181,7 @@ func (x *AfterSaleCaseItemView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfterSaleCaseItemView.ProtoReflect.Descriptor instead.
 func (*AfterSaleCaseItemView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{27}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AfterSaleCaseItemView) GetOrderItemId() string {
@@ -2358,7 +2245,7 @@ type EvidenceView struct {
 
 func (x *EvidenceView) Reset() {
 	*x = EvidenceView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[28]
+	mi := &file_aftersales_aftersales_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2370,7 +2257,7 @@ func (x *EvidenceView) String() string {
 func (*EvidenceView) ProtoMessage() {}
 
 func (x *EvidenceView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[28]
+	mi := &file_aftersales_aftersales_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2383,7 +2270,7 @@ func (x *EvidenceView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceView.ProtoReflect.Descriptor instead.
 func (*EvidenceView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{28}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *EvidenceView) GetAssetId() string {
@@ -2434,7 +2321,7 @@ type ResolutionView struct {
 
 func (x *ResolutionView) Reset() {
 	*x = ResolutionView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[29]
+	mi := &file_aftersales_aftersales_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2446,7 +2333,7 @@ func (x *ResolutionView) String() string {
 func (*ResolutionView) ProtoMessage() {}
 
 func (x *ResolutionView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[29]
+	mi := &file_aftersales_aftersales_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2459,7 +2346,7 @@ func (x *ResolutionView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionView.ProtoReflect.Descriptor instead.
 func (*ResolutionView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{29}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ResolutionView) GetResolutionType() string {
@@ -2548,7 +2435,7 @@ type HasActiveCaseRequest struct {
 
 func (x *HasActiveCaseRequest) Reset() {
 	*x = HasActiveCaseRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[30]
+	mi := &file_aftersales_aftersales_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2560,7 +2447,7 @@ func (x *HasActiveCaseRequest) String() string {
 func (*HasActiveCaseRequest) ProtoMessage() {}
 
 func (x *HasActiveCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[30]
+	mi := &file_aftersales_aftersales_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2573,7 +2460,7 @@ func (x *HasActiveCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HasActiveCaseRequest.ProtoReflect.Descriptor instead.
 func (*HasActiveCaseRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{30}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *HasActiveCaseRequest) GetOrderNo() string {
@@ -2595,7 +2482,7 @@ type HasActiveCaseResponse struct {
 
 func (x *HasActiveCaseResponse) Reset() {
 	*x = HasActiveCaseResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[31]
+	mi := &file_aftersales_aftersales_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2607,7 +2494,7 @@ func (x *HasActiveCaseResponse) String() string {
 func (*HasActiveCaseResponse) ProtoMessage() {}
 
 func (x *HasActiveCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[31]
+	mi := &file_aftersales_aftersales_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2620,7 +2507,7 @@ func (x *HasActiveCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HasActiveCaseResponse.ProtoReflect.Descriptor instead.
 func (*HasActiveCaseResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{31}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HasActiveCaseResponse) GetCode() int32 {
@@ -2661,7 +2548,7 @@ type CancelActiveCaseOnConfirmReceiptRequest struct {
 
 func (x *CancelActiveCaseOnConfirmReceiptRequest) Reset() {
 	*x = CancelActiveCaseOnConfirmReceiptRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[32]
+	mi := &file_aftersales_aftersales_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2673,7 +2560,7 @@ func (x *CancelActiveCaseOnConfirmReceiptRequest) String() string {
 func (*CancelActiveCaseOnConfirmReceiptRequest) ProtoMessage() {}
 
 func (x *CancelActiveCaseOnConfirmReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[32]
+	mi := &file_aftersales_aftersales_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2686,7 +2573,7 @@ func (x *CancelActiveCaseOnConfirmReceiptRequest) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use CancelActiveCaseOnConfirmReceiptRequest.ProtoReflect.Descriptor instead.
 func (*CancelActiveCaseOnConfirmReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{32}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CancelActiveCaseOnConfirmReceiptRequest) GetOrderNo() string {
@@ -2717,7 +2604,7 @@ type CancelActiveCaseOnConfirmReceiptResponse struct {
 
 func (x *CancelActiveCaseOnConfirmReceiptResponse) Reset() {
 	*x = CancelActiveCaseOnConfirmReceiptResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[33]
+	mi := &file_aftersales_aftersales_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2729,7 +2616,7 @@ func (x *CancelActiveCaseOnConfirmReceiptResponse) String() string {
 func (*CancelActiveCaseOnConfirmReceiptResponse) ProtoMessage() {}
 
 func (x *CancelActiveCaseOnConfirmReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[33]
+	mi := &file_aftersales_aftersales_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2742,7 +2629,7 @@ func (x *CancelActiveCaseOnConfirmReceiptResponse) ProtoReflect() protoreflect.M
 
 // Deprecated: Use CancelActiveCaseOnConfirmReceiptResponse.ProtoReflect.Descriptor instead.
 func (*CancelActiveCaseOnConfirmReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{33}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CancelActiveCaseOnConfirmReceiptResponse) GetCode() int32 {
@@ -2789,7 +2676,7 @@ type GetOrderPayoutHoldRequest struct {
 
 func (x *GetOrderPayoutHoldRequest) Reset() {
 	*x = GetOrderPayoutHoldRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[34]
+	mi := &file_aftersales_aftersales_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2801,7 +2688,7 @@ func (x *GetOrderPayoutHoldRequest) String() string {
 func (*GetOrderPayoutHoldRequest) ProtoMessage() {}
 
 func (x *GetOrderPayoutHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[34]
+	mi := &file_aftersales_aftersales_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2814,7 +2701,7 @@ func (x *GetOrderPayoutHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderPayoutHoldRequest.ProtoReflect.Descriptor instead.
 func (*GetOrderPayoutHoldRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{34}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetOrderPayoutHoldRequest) GetOrderNo() string {
@@ -2842,7 +2729,7 @@ type GetOrderPayoutHoldResponse struct {
 
 func (x *GetOrderPayoutHoldResponse) Reset() {
 	*x = GetOrderPayoutHoldResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[35]
+	mi := &file_aftersales_aftersales_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2854,7 +2741,7 @@ func (x *GetOrderPayoutHoldResponse) String() string {
 func (*GetOrderPayoutHoldResponse) ProtoMessage() {}
 
 func (x *GetOrderPayoutHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[35]
+	mi := &file_aftersales_aftersales_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2867,7 +2754,7 @@ func (x *GetOrderPayoutHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderPayoutHoldResponse.ProtoReflect.Descriptor instead.
 func (*GetOrderPayoutHoldResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{35}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetOrderPayoutHoldResponse) GetCode() int32 {
@@ -2921,7 +2808,7 @@ type GetSellerCaseClassificationRequest struct {
 
 func (x *GetSellerCaseClassificationRequest) Reset() {
 	*x = GetSellerCaseClassificationRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[36]
+	mi := &file_aftersales_aftersales_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2933,7 +2820,7 @@ func (x *GetSellerCaseClassificationRequest) String() string {
 func (*GetSellerCaseClassificationRequest) ProtoMessage() {}
 
 func (x *GetSellerCaseClassificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[36]
+	mi := &file_aftersales_aftersales_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2946,7 +2833,7 @@ func (x *GetSellerCaseClassificationRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use GetSellerCaseClassificationRequest.ProtoReflect.Descriptor instead.
 func (*GetSellerCaseClassificationRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{36}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetSellerCaseClassificationRequest) GetStoreId() int64 {
@@ -2969,7 +2856,7 @@ type GetSellerCaseClassificationResponse struct {
 
 func (x *GetSellerCaseClassificationResponse) Reset() {
 	*x = GetSellerCaseClassificationResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[37]
+	mi := &file_aftersales_aftersales_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2981,7 +2868,7 @@ func (x *GetSellerCaseClassificationResponse) String() string {
 func (*GetSellerCaseClassificationResponse) ProtoMessage() {}
 
 func (x *GetSellerCaseClassificationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[37]
+	mi := &file_aftersales_aftersales_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2994,7 +2881,7 @@ func (x *GetSellerCaseClassificationResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use GetSellerCaseClassificationResponse.ProtoReflect.Descriptor instead.
 func (*GetSellerCaseClassificationResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{37}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetSellerCaseClassificationResponse) GetCode() int32 {
@@ -3045,7 +2932,7 @@ type SubmitAppealRequest struct {
 
 func (x *SubmitAppealRequest) Reset() {
 	*x = SubmitAppealRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[38]
+	mi := &file_aftersales_aftersales_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3057,7 +2944,7 @@ func (x *SubmitAppealRequest) String() string {
 func (*SubmitAppealRequest) ProtoMessage() {}
 
 func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[38]
+	mi := &file_aftersales_aftersales_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3070,7 +2957,7 @@ func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealRequest.ProtoReflect.Descriptor instead.
 func (*SubmitAppealRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{38}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SubmitAppealRequest) GetBuyerId() int64 {
@@ -3119,7 +3006,7 @@ type SubmitAppealResponse struct {
 
 func (x *SubmitAppealResponse) Reset() {
 	*x = SubmitAppealResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[39]
+	mi := &file_aftersales_aftersales_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3131,7 +3018,7 @@ func (x *SubmitAppealResponse) String() string {
 func (*SubmitAppealResponse) ProtoMessage() {}
 
 func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[39]
+	mi := &file_aftersales_aftersales_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3144,7 +3031,7 @@ func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealResponse.ProtoReflect.Descriptor instead.
 func (*SubmitAppealResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{39}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SubmitAppealResponse) GetCode() int32 {
@@ -3178,7 +3065,7 @@ type SubmitAppealData struct {
 
 func (x *SubmitAppealData) Reset() {
 	*x = SubmitAppealData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[40]
+	mi := &file_aftersales_aftersales_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3190,7 +3077,7 @@ func (x *SubmitAppealData) String() string {
 func (*SubmitAppealData) ProtoMessage() {}
 
 func (x *SubmitAppealData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[40]
+	mi := &file_aftersales_aftersales_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3203,7 +3090,7 @@ func (x *SubmitAppealData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealData.ProtoReflect.Descriptor instead.
 func (*SubmitAppealData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{40}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SubmitAppealData) GetAppealId() string {
@@ -3230,7 +3117,7 @@ type GetArbitrationRequest struct {
 
 func (x *GetArbitrationRequest) Reset() {
 	*x = GetArbitrationRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[41]
+	mi := &file_aftersales_aftersales_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3129,7 @@ func (x *GetArbitrationRequest) String() string {
 func (*GetArbitrationRequest) ProtoMessage() {}
 
 func (x *GetArbitrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[41]
+	mi := &file_aftersales_aftersales_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3142,7 @@ func (x *GetArbitrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArbitrationRequest.ProtoReflect.Descriptor instead.
 func (*GetArbitrationRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{41}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetArbitrationRequest) GetBuyerId() int64 {
@@ -3282,7 +3169,7 @@ type GetSellerArbitrationRequest struct {
 
 func (x *GetSellerArbitrationRequest) Reset() {
 	*x = GetSellerArbitrationRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[42]
+	mi := &file_aftersales_aftersales_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3294,7 +3181,7 @@ func (x *GetSellerArbitrationRequest) String() string {
 func (*GetSellerArbitrationRequest) ProtoMessage() {}
 
 func (x *GetSellerArbitrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[42]
+	mi := &file_aftersales_aftersales_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3307,7 +3194,7 @@ func (x *GetSellerArbitrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSellerArbitrationRequest.ProtoReflect.Descriptor instead.
 func (*GetSellerArbitrationRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{42}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetSellerArbitrationRequest) GetStoreId() int64 {
@@ -3335,7 +3222,7 @@ type GetArbitrationResponse struct {
 
 func (x *GetArbitrationResponse) Reset() {
 	*x = GetArbitrationResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[43]
+	mi := &file_aftersales_aftersales_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3347,7 +3234,7 @@ func (x *GetArbitrationResponse) String() string {
 func (*GetArbitrationResponse) ProtoMessage() {}
 
 func (x *GetArbitrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[43]
+	mi := &file_aftersales_aftersales_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3360,7 +3247,7 @@ func (x *GetArbitrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArbitrationResponse.ProtoReflect.Descriptor instead.
 func (*GetArbitrationResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{43}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetArbitrationResponse) GetCode() int32 {
@@ -3395,7 +3282,7 @@ type ArbitrationData struct {
 
 func (x *ArbitrationData) Reset() {
 	*x = ArbitrationData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[44]
+	mi := &file_aftersales_aftersales_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3407,7 +3294,7 @@ func (x *ArbitrationData) String() string {
 func (*ArbitrationData) ProtoMessage() {}
 
 func (x *ArbitrationData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[44]
+	mi := &file_aftersales_aftersales_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3420,7 +3307,7 @@ func (x *ArbitrationData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArbitrationData.ProtoReflect.Descriptor instead.
 func (*ArbitrationData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{44}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ArbitrationData) GetState() string {
@@ -3456,7 +3343,7 @@ type AppealEventView struct {
 
 func (x *AppealEventView) Reset() {
 	*x = AppealEventView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[45]
+	mi := &file_aftersales_aftersales_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3468,7 +3355,7 @@ func (x *AppealEventView) String() string {
 func (*AppealEventView) ProtoMessage() {}
 
 func (x *AppealEventView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[45]
+	mi := &file_aftersales_aftersales_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3481,7 +3368,7 @@ func (x *AppealEventView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppealEventView.ProtoReflect.Descriptor instead.
 func (*AppealEventView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{45}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *AppealEventView) GetEventType() string {
@@ -3524,7 +3411,7 @@ type PlatformDecisionView struct {
 
 func (x *PlatformDecisionView) Reset() {
 	*x = PlatformDecisionView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[46]
+	mi := &file_aftersales_aftersales_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3536,7 +3423,7 @@ func (x *PlatformDecisionView) String() string {
 func (*PlatformDecisionView) ProtoMessage() {}
 
 func (x *PlatformDecisionView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[46]
+	mi := &file_aftersales_aftersales_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3549,7 +3436,7 @@ func (x *PlatformDecisionView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformDecisionView.ProtoReflect.Descriptor instead.
 func (*PlatformDecisionView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{46}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PlatformDecisionView) GetOutcome() string {
@@ -3592,7 +3479,7 @@ type ListAppealsForAdminRequest struct {
 
 func (x *ListAppealsForAdminRequest) Reset() {
 	*x = ListAppealsForAdminRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[47]
+	mi := &file_aftersales_aftersales_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3604,7 +3491,7 @@ func (x *ListAppealsForAdminRequest) String() string {
 func (*ListAppealsForAdminRequest) ProtoMessage() {}
 
 func (x *ListAppealsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[47]
+	mi := &file_aftersales_aftersales_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3617,7 +3504,7 @@ func (x *ListAppealsForAdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppealsForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListAppealsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{47}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListAppealsForAdminRequest) GetAccountId() int64 {
@@ -3659,7 +3546,7 @@ type ListAppealsForAdminResponse struct {
 
 func (x *ListAppealsForAdminResponse) Reset() {
 	*x = ListAppealsForAdminResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[48]
+	mi := &file_aftersales_aftersales_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3671,7 +3558,7 @@ func (x *ListAppealsForAdminResponse) String() string {
 func (*ListAppealsForAdminResponse) ProtoMessage() {}
 
 func (x *ListAppealsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[48]
+	mi := &file_aftersales_aftersales_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3684,7 +3571,7 @@ func (x *ListAppealsForAdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppealsForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListAppealsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{48}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListAppealsForAdminResponse) GetCode() int32 {
@@ -3720,7 +3607,7 @@ type ListAppealsForAdminData struct {
 
 func (x *ListAppealsForAdminData) Reset() {
 	*x = ListAppealsForAdminData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[49]
+	mi := &file_aftersales_aftersales_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3732,7 +3619,7 @@ func (x *ListAppealsForAdminData) String() string {
 func (*ListAppealsForAdminData) ProtoMessage() {}
 
 func (x *ListAppealsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[49]
+	mi := &file_aftersales_aftersales_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3745,7 +3632,7 @@ func (x *ListAppealsForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppealsForAdminData.ProtoReflect.Descriptor instead.
 func (*ListAppealsForAdminData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{49}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListAppealsForAdminData) GetRecords() []*AppealSummaryView {
@@ -3797,7 +3684,7 @@ type AppealSummaryView struct {
 
 func (x *AppealSummaryView) Reset() {
 	*x = AppealSummaryView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[50]
+	mi := &file_aftersales_aftersales_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3809,7 +3696,7 @@ func (x *AppealSummaryView) String() string {
 func (*AppealSummaryView) ProtoMessage() {}
 
 func (x *AppealSummaryView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[50]
+	mi := &file_aftersales_aftersales_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3822,7 +3709,7 @@ func (x *AppealSummaryView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppealSummaryView.ProtoReflect.Descriptor instead.
 func (*AppealSummaryView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{50}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AppealSummaryView) GetCaseNo() string {
@@ -3922,7 +3809,7 @@ type DecideAppealForAdminRequest struct {
 
 func (x *DecideAppealForAdminRequest) Reset() {
 	*x = DecideAppealForAdminRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[51]
+	mi := &file_aftersales_aftersales_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3934,7 +3821,7 @@ func (x *DecideAppealForAdminRequest) String() string {
 func (*DecideAppealForAdminRequest) ProtoMessage() {}
 
 func (x *DecideAppealForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[51]
+	mi := &file_aftersales_aftersales_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3947,7 +3834,7 @@ func (x *DecideAppealForAdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideAppealForAdminRequest.ProtoReflect.Descriptor instead.
 func (*DecideAppealForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{51}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DecideAppealForAdminRequest) GetAccountId() int64 {
@@ -3996,7 +3883,7 @@ type DecideAppealForAdminResponse struct {
 
 func (x *DecideAppealForAdminResponse) Reset() {
 	*x = DecideAppealForAdminResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[52]
+	mi := &file_aftersales_aftersales_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4008,7 +3895,7 @@ func (x *DecideAppealForAdminResponse) String() string {
 func (*DecideAppealForAdminResponse) ProtoMessage() {}
 
 func (x *DecideAppealForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[52]
+	mi := &file_aftersales_aftersales_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4021,7 +3908,7 @@ func (x *DecideAppealForAdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideAppealForAdminResponse.ProtoReflect.Descriptor instead.
 func (*DecideAppealForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{52}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DecideAppealForAdminResponse) GetCode() int32 {
@@ -4056,7 +3943,7 @@ type DecideAppealForAdminData struct {
 
 func (x *DecideAppealForAdminData) Reset() {
 	*x = DecideAppealForAdminData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[53]
+	mi := &file_aftersales_aftersales_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4068,7 +3955,7 @@ func (x *DecideAppealForAdminData) String() string {
 func (*DecideAppealForAdminData) ProtoMessage() {}
 
 func (x *DecideAppealForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[53]
+	mi := &file_aftersales_aftersales_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4081,7 +3968,7 @@ func (x *DecideAppealForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideAppealForAdminData.ProtoReflect.Descriptor instead.
 func (*DecideAppealForAdminData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{53}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *DecideAppealForAdminData) GetCaseNo() string {
@@ -4116,7 +4003,7 @@ type GetAppealDetailForAdminRequest struct {
 
 func (x *GetAppealDetailForAdminRequest) Reset() {
 	*x = GetAppealDetailForAdminRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[54]
+	mi := &file_aftersales_aftersales_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4128,7 +4015,7 @@ func (x *GetAppealDetailForAdminRequest) String() string {
 func (*GetAppealDetailForAdminRequest) ProtoMessage() {}
 
 func (x *GetAppealDetailForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[54]
+	mi := &file_aftersales_aftersales_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4141,7 +4028,7 @@ func (x *GetAppealDetailForAdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAppealDetailForAdminRequest.ProtoReflect.Descriptor instead.
 func (*GetAppealDetailForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{54}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetAppealDetailForAdminRequest) GetAccountId() int64 {
@@ -4169,7 +4056,7 @@ type GetAppealDetailForAdminResponse struct {
 
 func (x *GetAppealDetailForAdminResponse) Reset() {
 	*x = GetAppealDetailForAdminResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[55]
+	mi := &file_aftersales_aftersales_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4181,7 +4068,7 @@ func (x *GetAppealDetailForAdminResponse) String() string {
 func (*GetAppealDetailForAdminResponse) ProtoMessage() {}
 
 func (x *GetAppealDetailForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[55]
+	mi := &file_aftersales_aftersales_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4194,7 +4081,7 @@ func (x *GetAppealDetailForAdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAppealDetailForAdminResponse.ProtoReflect.Descriptor instead.
 func (*GetAppealDetailForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{55}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetAppealDetailForAdminResponse) GetCode() int32 {
@@ -4230,7 +4117,7 @@ type AppealDetailForAdminData struct {
 
 func (x *AppealDetailForAdminData) Reset() {
 	*x = AppealDetailForAdminData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[56]
+	mi := &file_aftersales_aftersales_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4242,7 +4129,7 @@ func (x *AppealDetailForAdminData) String() string {
 func (*AppealDetailForAdminData) ProtoMessage() {}
 
 func (x *AppealDetailForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[56]
+	mi := &file_aftersales_aftersales_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4255,7 +4142,7 @@ func (x *AppealDetailForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppealDetailForAdminData.ProtoReflect.Descriptor instead.
 func (*AppealDetailForAdminData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{56}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AppealDetailForAdminData) GetCaseDetail() *AfterSaleCaseDetailView {
@@ -4300,7 +4187,7 @@ type AdminProviderContext struct {
 
 func (x *AdminProviderContext) Reset() {
 	*x = AdminProviderContext{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[57]
+	mi := &file_aftersales_aftersales_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4312,7 +4199,7 @@ func (x *AdminProviderContext) String() string {
 func (*AdminProviderContext) ProtoMessage() {}
 
 func (x *AdminProviderContext) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[57]
+	mi := &file_aftersales_aftersales_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4325,7 +4212,7 @@ func (x *AdminProviderContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminProviderContext.ProtoReflect.Descriptor instead.
 func (*AdminProviderContext) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{57}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AdminProviderContext) GetProviderSource() string {
@@ -4380,7 +4267,7 @@ type AdminContextView struct {
 
 func (x *AdminContextView) Reset() {
 	*x = AdminContextView{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[58]
+	mi := &file_aftersales_aftersales_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4392,7 +4279,7 @@ func (x *AdminContextView) String() string {
 func (*AdminContextView) ProtoMessage() {}
 
 func (x *AdminContextView) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[58]
+	mi := &file_aftersales_aftersales_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4405,7 +4292,7 @@ func (x *AdminContextView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminContextView.ProtoReflect.Descriptor instead.
 func (*AdminContextView) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{58}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AdminContextView) GetDecidedByAdminId() string {
@@ -4491,7 +4378,7 @@ type ListAfterSaleCasesForAdminRequest struct {
 
 func (x *ListAfterSaleCasesForAdminRequest) Reset() {
 	*x = ListAfterSaleCasesForAdminRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[59]
+	mi := &file_aftersales_aftersales_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4503,7 +4390,7 @@ func (x *ListAfterSaleCasesForAdminRequest) String() string {
 func (*ListAfterSaleCasesForAdminRequest) ProtoMessage() {}
 
 func (x *ListAfterSaleCasesForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[59]
+	mi := &file_aftersales_aftersales_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4516,7 +4403,7 @@ func (x *ListAfterSaleCasesForAdminRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListAfterSaleCasesForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListAfterSaleCasesForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{59}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListAfterSaleCasesForAdminRequest) GetAccountId() int64 {
@@ -4614,7 +4501,7 @@ type ListAfterSaleCasesForAdminResponse struct {
 
 func (x *ListAfterSaleCasesForAdminResponse) Reset() {
 	*x = ListAfterSaleCasesForAdminResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[60]
+	mi := &file_aftersales_aftersales_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4626,7 +4513,7 @@ func (x *ListAfterSaleCasesForAdminResponse) String() string {
 func (*ListAfterSaleCasesForAdminResponse) ProtoMessage() {}
 
 func (x *ListAfterSaleCasesForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[60]
+	mi := &file_aftersales_aftersales_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4639,7 +4526,7 @@ func (x *ListAfterSaleCasesForAdminResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListAfterSaleCasesForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListAfterSaleCasesForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{60}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListAfterSaleCasesForAdminResponse) GetCode() int32 {
@@ -4675,7 +4562,7 @@ type ListAfterSaleCasesForAdminData struct {
 
 func (x *ListAfterSaleCasesForAdminData) Reset() {
 	*x = ListAfterSaleCasesForAdminData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[61]
+	mi := &file_aftersales_aftersales_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4687,7 +4574,7 @@ func (x *ListAfterSaleCasesForAdminData) String() string {
 func (*ListAfterSaleCasesForAdminData) ProtoMessage() {}
 
 func (x *ListAfterSaleCasesForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[61]
+	mi := &file_aftersales_aftersales_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4700,7 +4587,7 @@ func (x *ListAfterSaleCasesForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAfterSaleCasesForAdminData.ProtoReflect.Descriptor instead.
 func (*ListAfterSaleCasesForAdminData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{61}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListAfterSaleCasesForAdminData) GetRecords() []*AdminAfterSaleCaseSummary {
@@ -4750,7 +4637,7 @@ type AdminAfterSaleCaseSummary struct {
 
 func (x *AdminAfterSaleCaseSummary) Reset() {
 	*x = AdminAfterSaleCaseSummary{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[62]
+	mi := &file_aftersales_aftersales_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4762,7 +4649,7 @@ func (x *AdminAfterSaleCaseSummary) String() string {
 func (*AdminAfterSaleCaseSummary) ProtoMessage() {}
 
 func (x *AdminAfterSaleCaseSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[62]
+	mi := &file_aftersales_aftersales_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4775,7 +4662,7 @@ func (x *AdminAfterSaleCaseSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminAfterSaleCaseSummary.ProtoReflect.Descriptor instead.
 func (*AdminAfterSaleCaseSummary) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{62}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *AdminAfterSaleCaseSummary) GetCaseNo() string {
@@ -4868,7 +4755,7 @@ type ForceConfirmReceiptForAdminRequest struct {
 
 func (x *ForceConfirmReceiptForAdminRequest) Reset() {
 	*x = ForceConfirmReceiptForAdminRequest{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[63]
+	mi := &file_aftersales_aftersales_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4880,7 +4767,7 @@ func (x *ForceConfirmReceiptForAdminRequest) String() string {
 func (*ForceConfirmReceiptForAdminRequest) ProtoMessage() {}
 
 func (x *ForceConfirmReceiptForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[63]
+	mi := &file_aftersales_aftersales_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4893,7 +4780,7 @@ func (x *ForceConfirmReceiptForAdminRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ForceConfirmReceiptForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ForceConfirmReceiptForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{63}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ForceConfirmReceiptForAdminRequest) GetAccountId() int64 {
@@ -4942,7 +4829,7 @@ type ForceConfirmReceiptForAdminResponse struct {
 
 func (x *ForceConfirmReceiptForAdminResponse) Reset() {
 	*x = ForceConfirmReceiptForAdminResponse{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[64]
+	mi := &file_aftersales_aftersales_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4954,7 +4841,7 @@ func (x *ForceConfirmReceiptForAdminResponse) String() string {
 func (*ForceConfirmReceiptForAdminResponse) ProtoMessage() {}
 
 func (x *ForceConfirmReceiptForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[64]
+	mi := &file_aftersales_aftersales_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4967,7 +4854,7 @@ func (x *ForceConfirmReceiptForAdminResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ForceConfirmReceiptForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ForceConfirmReceiptForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{64}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ForceConfirmReceiptForAdminResponse) GetCode() int32 {
@@ -5003,7 +4890,7 @@ type ForceConfirmReceiptForAdminData struct {
 
 func (x *ForceConfirmReceiptForAdminData) Reset() {
 	*x = ForceConfirmReceiptForAdminData{}
-	mi := &file_aftersales_aftersales_proto_msgTypes[65]
+	mi := &file_aftersales_aftersales_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5015,7 +4902,7 @@ func (x *ForceConfirmReceiptForAdminData) String() string {
 func (*ForceConfirmReceiptForAdminData) ProtoMessage() {}
 
 func (x *ForceConfirmReceiptForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_aftersales_aftersales_proto_msgTypes[65]
+	mi := &file_aftersales_aftersales_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5028,7 +4915,7 @@ func (x *ForceConfirmReceiptForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForceConfirmReceiptForAdminData.ProtoReflect.Descriptor instead.
 func (*ForceConfirmReceiptForAdminData) Descriptor() ([]byte, []int) {
-	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{65}
+	return file_aftersales_aftersales_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ForceConfirmReceiptForAdminData) GetCaseNo() string {
@@ -5119,20 +5006,19 @@ const file_aftersales_aftersales_proto_rawDesc = "" +
 	"$GetSellerAfterSaleCaseDetailResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12=\n" +
-	"\x04data\x18\x03 \x01(\v2).hawkr.aftersales.AfterSaleCaseDetailViewR\x04data\"\xc6\x03\n" +
+	"\x04data\x18\x03 \x01(\v2).hawkr.aftersales.AfterSaleCaseDetailViewR\x04data\"\xae\x03\n" +
 	"\x1bResolveAfterSaleCaseRequest\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\x03R\astoreId\x12\x17\n" +
 	"\acase_no\x18\x02 \x01(\tR\x06caseNo\x12'\n" +
 	"\x0fresolution_type\x18\x03 \x01(\tR\x0eresolutionType\x12#\n" +
-	"\rrefund_amount\x18\x04 \x01(\tR\frefundAmount\x124\n" +
-	"\x16return_shipping_method\x18\x05 \x01(\tR\x14returnShippingMethod\x12#\n" +
+	"\rrefund_amount\x18\x04 \x01(\tR\frefundAmount\x12#\n" +
 	"\rcoupon_amount\x18\x06 \x01(\tR\fcouponAmount\x12(\n" +
 	"\x10coupon_min_spend\x18\a \x01(\tR\x0ecouponMinSpend\x12%\n" +
 	"\x0ecoupon_message\x18\b \x01(\tR\rcouponMessage\x12#\n" +
 	"\rreject_reason\x18\t \x01(\tR\frejectReason\x12%\n" +
 	"\x0ereject_message\x18\n" +
 	" \x01(\tR\rrejectMessage\x12-\n" +
-	"\x12negotiation_reason\x18\v \x01(\tR\x11negotiationReason\"\x85\x01\n" +
+	"\x12negotiation_reason\x18\v \x01(\tR\x11negotiationReasonJ\x04\b\x05\x10\x06R\x16return_shipping_method\"\x85\x01\n" +
 	"\x1cResolveAfterSaleCaseResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x127\n" +
@@ -5149,13 +5035,6 @@ const file_aftersales_aftersales_proto_rawDesc = "" +
 	"\x17inspection_photo_tokens\x18\x05 \x03(\tR\x15inspectionPhotoTokens\x12'\n" +
 	"\x0finspection_note\x18\x06 \x01(\tR\x0einspectionNote\"L\n" +
 	"\x1cConfirmReturnReceiptResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"V\n" +
-	"\x1cRetryPrintReturnLabelRequest\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x01 \x01(\x03R\taccountId\x12\x17\n" +
-	"\acase_no\x18\x02 \x01(\tR\x06caseNo\"M\n" +
-	"\x1dRetryPrintReturnLabelResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"}\n" +
 	"\x15CancelShipmentRequest\x12\x19\n" +
@@ -5490,7 +5369,7 @@ const file_aftersales_aftersales_proto_rawDesc = "" +
 	"\acase_no\x18\x01 \x01(\tR\x06caseNo\x12!\n" +
 	"\fprior_status\x18\x02 \x01(\tR\vpriorStatus\x12$\n" +
 	"\x0erefund_task_id\x18\x03 \x01(\tR\frefundTaskId\x12.\n" +
-	"\x13final_refund_amount\x18\x04 \x01(\tR\x11finalRefundAmount2\xed\x15\n" +
+	"\x13final_refund_amount\x18\x04 \x01(\tR\x11finalRefundAmount2\xf3\x14\n" +
 	"\x11AfterSalesService\x12r\n" +
 	"\x13CreateAfterSaleCase\x12,.hawkr.aftersales.CreateAfterSaleCaseRequest\x1a-.hawkr.aftersales.CreateAfterSaleCaseResponse\x12r\n" +
 	"\x13GetMyAfterSaleCases\x12,.hawkr.aftersales.GetMyAfterSaleCasesRequest\x1a-.hawkr.aftersales.GetMyAfterSaleCasesResponse\x12{\n" +
@@ -5501,8 +5380,7 @@ const file_aftersales_aftersales_proto_rawDesc = "" +
 	"\x1cGetSellerAfterSaleCaseDetail\x125.hawkr.aftersales.GetSellerAfterSaleCaseDetailRequest\x1a6.hawkr.aftersales.GetSellerAfterSaleCaseDetailResponse\x12u\n" +
 	"\x14ResolveAfterSaleCase\x12-.hawkr.aftersales.ResolveAfterSaleCaseRequest\x1a..hawkr.aftersales.ResolveAfterSaleCaseResponse\x12u\n" +
 	"\x14ConfirmReturnReceipt\x12-.hawkr.aftersales.ConfirmReturnReceiptRequest\x1a..hawkr.aftersales.ConfirmReturnReceiptResponse\x12c\n" +
-	"\x0eCancelShipment\x12'.hawkr.aftersales.CancelShipmentRequest\x1a(.hawkr.aftersales.CancelShipmentResponse\x12x\n" +
-	"\x15RetryPrintReturnLabel\x12..hawkr.aftersales.RetryPrintReturnLabelRequest\x1a/.hawkr.aftersales.RetryPrintReturnLabelResponse\x12]\n" +
+	"\x0eCancelShipment\x12'.hawkr.aftersales.CancelShipmentRequest\x1a(.hawkr.aftersales.CancelShipmentResponse\x12]\n" +
 	"\fSubmitAppeal\x12%.hawkr.aftersales.SubmitAppealRequest\x1a&.hawkr.aftersales.SubmitAppealResponse\x12c\n" +
 	"\x0eGetArbitration\x12'.hawkr.aftersales.GetArbitrationRequest\x1a(.hawkr.aftersales.GetArbitrationResponse\x12o\n" +
 	"\x14GetSellerArbitration\x12-.hawkr.aftersales.GetSellerArbitrationRequest\x1a(.hawkr.aftersales.GetArbitrationResponse\x12r\n" +
@@ -5530,7 +5408,7 @@ func file_aftersales_aftersales_proto_rawDescGZIP() []byte {
 }
 
 var file_aftersales_aftersales_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_aftersales_aftersales_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_aftersales_aftersales_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
 var file_aftersales_aftersales_proto_goTypes = []any{
 	(CancelActiveCaseOnConfirmReceiptResponse_Result)(0), // 0: hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse.Result
 	(GetOrderPayoutHoldResponse_Reason)(0),               // 1: hawkr.aftersales.GetOrderPayoutHoldResponse.Reason
@@ -5553,83 +5431,81 @@ var file_aftersales_aftersales_proto_goTypes = []any{
 	(*ResolveResultData)(nil),                            // 18: hawkr.aftersales.ResolveResultData
 	(*ConfirmReturnReceiptRequest)(nil),                  // 19: hawkr.aftersales.ConfirmReturnReceiptRequest
 	(*ConfirmReturnReceiptResponse)(nil),                 // 20: hawkr.aftersales.ConfirmReturnReceiptResponse
-	(*RetryPrintReturnLabelRequest)(nil),                 // 21: hawkr.aftersales.RetryPrintReturnLabelRequest
-	(*RetryPrintReturnLabelResponse)(nil),                // 22: hawkr.aftersales.RetryPrintReturnLabelResponse
-	(*CancelShipmentRequest)(nil),                        // 23: hawkr.aftersales.CancelShipmentRequest
-	(*CancelShipmentResponse)(nil),                       // 24: hawkr.aftersales.CancelShipmentResponse
-	(*CancelShipmentResultData)(nil),                     // 25: hawkr.aftersales.CancelShipmentResultData
-	(*AfterSaleCaseSummary)(nil),                         // 26: hawkr.aftersales.AfterSaleCaseSummary
-	(*AfterSaleCaseListData)(nil),                        // 27: hawkr.aftersales.AfterSaleCaseListData
-	(*AfterSaleCaseDetailView)(nil),                      // 28: hawkr.aftersales.AfterSaleCaseDetailView
-	(*AfterSaleCaseItemView)(nil),                        // 29: hawkr.aftersales.AfterSaleCaseItemView
-	(*EvidenceView)(nil),                                 // 30: hawkr.aftersales.EvidenceView
-	(*ResolutionView)(nil),                               // 31: hawkr.aftersales.ResolutionView
-	(*HasActiveCaseRequest)(nil),                         // 32: hawkr.aftersales.HasActiveCaseRequest
-	(*HasActiveCaseResponse)(nil),                        // 33: hawkr.aftersales.HasActiveCaseResponse
-	(*CancelActiveCaseOnConfirmReceiptRequest)(nil),      // 34: hawkr.aftersales.CancelActiveCaseOnConfirmReceiptRequest
-	(*CancelActiveCaseOnConfirmReceiptResponse)(nil),     // 35: hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse
-	(*GetOrderPayoutHoldRequest)(nil),                    // 36: hawkr.aftersales.GetOrderPayoutHoldRequest
-	(*GetOrderPayoutHoldResponse)(nil),                   // 37: hawkr.aftersales.GetOrderPayoutHoldResponse
-	(*GetSellerCaseClassificationRequest)(nil),           // 38: hawkr.aftersales.GetSellerCaseClassificationRequest
-	(*GetSellerCaseClassificationResponse)(nil),          // 39: hawkr.aftersales.GetSellerCaseClassificationResponse
-	(*SubmitAppealRequest)(nil),                          // 40: hawkr.aftersales.SubmitAppealRequest
-	(*SubmitAppealResponse)(nil),                         // 41: hawkr.aftersales.SubmitAppealResponse
-	(*SubmitAppealData)(nil),                             // 42: hawkr.aftersales.SubmitAppealData
-	(*GetArbitrationRequest)(nil),                        // 43: hawkr.aftersales.GetArbitrationRequest
-	(*GetSellerArbitrationRequest)(nil),                  // 44: hawkr.aftersales.GetSellerArbitrationRequest
-	(*GetArbitrationResponse)(nil),                       // 45: hawkr.aftersales.GetArbitrationResponse
-	(*ArbitrationData)(nil),                              // 46: hawkr.aftersales.ArbitrationData
-	(*AppealEventView)(nil),                              // 47: hawkr.aftersales.AppealEventView
-	(*PlatformDecisionView)(nil),                         // 48: hawkr.aftersales.PlatformDecisionView
-	(*ListAppealsForAdminRequest)(nil),                   // 49: hawkr.aftersales.ListAppealsForAdminRequest
-	(*ListAppealsForAdminResponse)(nil),                  // 50: hawkr.aftersales.ListAppealsForAdminResponse
-	(*ListAppealsForAdminData)(nil),                      // 51: hawkr.aftersales.ListAppealsForAdminData
-	(*AppealSummaryView)(nil),                            // 52: hawkr.aftersales.AppealSummaryView
-	(*DecideAppealForAdminRequest)(nil),                  // 53: hawkr.aftersales.DecideAppealForAdminRequest
-	(*DecideAppealForAdminResponse)(nil),                 // 54: hawkr.aftersales.DecideAppealForAdminResponse
-	(*DecideAppealForAdminData)(nil),                     // 55: hawkr.aftersales.DecideAppealForAdminData
-	(*GetAppealDetailForAdminRequest)(nil),               // 56: hawkr.aftersales.GetAppealDetailForAdminRequest
-	(*GetAppealDetailForAdminResponse)(nil),              // 57: hawkr.aftersales.GetAppealDetailForAdminResponse
-	(*AppealDetailForAdminData)(nil),                     // 58: hawkr.aftersales.AppealDetailForAdminData
-	(*AdminProviderContext)(nil),                         // 59: hawkr.aftersales.AdminProviderContext
-	(*AdminContextView)(nil),                             // 60: hawkr.aftersales.AdminContextView
-	(*ListAfterSaleCasesForAdminRequest)(nil),            // 61: hawkr.aftersales.ListAfterSaleCasesForAdminRequest
-	(*ListAfterSaleCasesForAdminResponse)(nil),           // 62: hawkr.aftersales.ListAfterSaleCasesForAdminResponse
-	(*ListAfterSaleCasesForAdminData)(nil),               // 63: hawkr.aftersales.ListAfterSaleCasesForAdminData
-	(*AdminAfterSaleCaseSummary)(nil),                    // 64: hawkr.aftersales.AdminAfterSaleCaseSummary
-	(*ForceConfirmReceiptForAdminRequest)(nil),           // 65: hawkr.aftersales.ForceConfirmReceiptForAdminRequest
-	(*ForceConfirmReceiptForAdminResponse)(nil),          // 66: hawkr.aftersales.ForceConfirmReceiptForAdminResponse
-	(*ForceConfirmReceiptForAdminData)(nil),              // 67: hawkr.aftersales.ForceConfirmReceiptForAdminData
+	(*CancelShipmentRequest)(nil),                        // 21: hawkr.aftersales.CancelShipmentRequest
+	(*CancelShipmentResponse)(nil),                       // 22: hawkr.aftersales.CancelShipmentResponse
+	(*CancelShipmentResultData)(nil),                     // 23: hawkr.aftersales.CancelShipmentResultData
+	(*AfterSaleCaseSummary)(nil),                         // 24: hawkr.aftersales.AfterSaleCaseSummary
+	(*AfterSaleCaseListData)(nil),                        // 25: hawkr.aftersales.AfterSaleCaseListData
+	(*AfterSaleCaseDetailView)(nil),                      // 26: hawkr.aftersales.AfterSaleCaseDetailView
+	(*AfterSaleCaseItemView)(nil),                        // 27: hawkr.aftersales.AfterSaleCaseItemView
+	(*EvidenceView)(nil),                                 // 28: hawkr.aftersales.EvidenceView
+	(*ResolutionView)(nil),                               // 29: hawkr.aftersales.ResolutionView
+	(*HasActiveCaseRequest)(nil),                         // 30: hawkr.aftersales.HasActiveCaseRequest
+	(*HasActiveCaseResponse)(nil),                        // 31: hawkr.aftersales.HasActiveCaseResponse
+	(*CancelActiveCaseOnConfirmReceiptRequest)(nil),      // 32: hawkr.aftersales.CancelActiveCaseOnConfirmReceiptRequest
+	(*CancelActiveCaseOnConfirmReceiptResponse)(nil),     // 33: hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse
+	(*GetOrderPayoutHoldRequest)(nil),                    // 34: hawkr.aftersales.GetOrderPayoutHoldRequest
+	(*GetOrderPayoutHoldResponse)(nil),                   // 35: hawkr.aftersales.GetOrderPayoutHoldResponse
+	(*GetSellerCaseClassificationRequest)(nil),           // 36: hawkr.aftersales.GetSellerCaseClassificationRequest
+	(*GetSellerCaseClassificationResponse)(nil),          // 37: hawkr.aftersales.GetSellerCaseClassificationResponse
+	(*SubmitAppealRequest)(nil),                          // 38: hawkr.aftersales.SubmitAppealRequest
+	(*SubmitAppealResponse)(nil),                         // 39: hawkr.aftersales.SubmitAppealResponse
+	(*SubmitAppealData)(nil),                             // 40: hawkr.aftersales.SubmitAppealData
+	(*GetArbitrationRequest)(nil),                        // 41: hawkr.aftersales.GetArbitrationRequest
+	(*GetSellerArbitrationRequest)(nil),                  // 42: hawkr.aftersales.GetSellerArbitrationRequest
+	(*GetArbitrationResponse)(nil),                       // 43: hawkr.aftersales.GetArbitrationResponse
+	(*ArbitrationData)(nil),                              // 44: hawkr.aftersales.ArbitrationData
+	(*AppealEventView)(nil),                              // 45: hawkr.aftersales.AppealEventView
+	(*PlatformDecisionView)(nil),                         // 46: hawkr.aftersales.PlatformDecisionView
+	(*ListAppealsForAdminRequest)(nil),                   // 47: hawkr.aftersales.ListAppealsForAdminRequest
+	(*ListAppealsForAdminResponse)(nil),                  // 48: hawkr.aftersales.ListAppealsForAdminResponse
+	(*ListAppealsForAdminData)(nil),                      // 49: hawkr.aftersales.ListAppealsForAdminData
+	(*AppealSummaryView)(nil),                            // 50: hawkr.aftersales.AppealSummaryView
+	(*DecideAppealForAdminRequest)(nil),                  // 51: hawkr.aftersales.DecideAppealForAdminRequest
+	(*DecideAppealForAdminResponse)(nil),                 // 52: hawkr.aftersales.DecideAppealForAdminResponse
+	(*DecideAppealForAdminData)(nil),                     // 53: hawkr.aftersales.DecideAppealForAdminData
+	(*GetAppealDetailForAdminRequest)(nil),               // 54: hawkr.aftersales.GetAppealDetailForAdminRequest
+	(*GetAppealDetailForAdminResponse)(nil),              // 55: hawkr.aftersales.GetAppealDetailForAdminResponse
+	(*AppealDetailForAdminData)(nil),                     // 56: hawkr.aftersales.AppealDetailForAdminData
+	(*AdminProviderContext)(nil),                         // 57: hawkr.aftersales.AdminProviderContext
+	(*AdminContextView)(nil),                             // 58: hawkr.aftersales.AdminContextView
+	(*ListAfterSaleCasesForAdminRequest)(nil),            // 59: hawkr.aftersales.ListAfterSaleCasesForAdminRequest
+	(*ListAfterSaleCasesForAdminResponse)(nil),           // 60: hawkr.aftersales.ListAfterSaleCasesForAdminResponse
+	(*ListAfterSaleCasesForAdminData)(nil),               // 61: hawkr.aftersales.ListAfterSaleCasesForAdminData
+	(*AdminAfterSaleCaseSummary)(nil),                    // 62: hawkr.aftersales.AdminAfterSaleCaseSummary
+	(*ForceConfirmReceiptForAdminRequest)(nil),           // 63: hawkr.aftersales.ForceConfirmReceiptForAdminRequest
+	(*ForceConfirmReceiptForAdminResponse)(nil),          // 64: hawkr.aftersales.ForceConfirmReceiptForAdminResponse
+	(*ForceConfirmReceiptForAdminData)(nil),              // 65: hawkr.aftersales.ForceConfirmReceiptForAdminData
 }
 var file_aftersales_aftersales_proto_depIdxs = []int32{
-	26, // 0: hawkr.aftersales.CreateAfterSaleCaseResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseSummary
-	27, // 1: hawkr.aftersales.GetMyAfterSaleCasesResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseListData
-	28, // 2: hawkr.aftersales.GetAfterSaleCaseDetailResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseDetailView
-	27, // 3: hawkr.aftersales.GetSellerAfterSaleCasesResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseListData
-	28, // 4: hawkr.aftersales.GetSellerAfterSaleCaseDetailResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseDetailView
+	24, // 0: hawkr.aftersales.CreateAfterSaleCaseResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseSummary
+	25, // 1: hawkr.aftersales.GetMyAfterSaleCasesResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseListData
+	26, // 2: hawkr.aftersales.GetAfterSaleCaseDetailResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseDetailView
+	25, // 3: hawkr.aftersales.GetSellerAfterSaleCasesResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseListData
+	26, // 4: hawkr.aftersales.GetSellerAfterSaleCaseDetailResponse.data:type_name -> hawkr.aftersales.AfterSaleCaseDetailView
 	18, // 5: hawkr.aftersales.ResolveAfterSaleCaseResponse.data:type_name -> hawkr.aftersales.ResolveResultData
-	25, // 6: hawkr.aftersales.CancelShipmentResponse.data:type_name -> hawkr.aftersales.CancelShipmentResultData
-	26, // 7: hawkr.aftersales.AfterSaleCaseListData.records:type_name -> hawkr.aftersales.AfterSaleCaseSummary
-	29, // 8: hawkr.aftersales.AfterSaleCaseDetailView.items:type_name -> hawkr.aftersales.AfterSaleCaseItemView
-	30, // 9: hawkr.aftersales.AfterSaleCaseDetailView.evidence:type_name -> hawkr.aftersales.EvidenceView
-	31, // 10: hawkr.aftersales.AfterSaleCaseDetailView.resolutions:type_name -> hawkr.aftersales.ResolutionView
+	23, // 6: hawkr.aftersales.CancelShipmentResponse.data:type_name -> hawkr.aftersales.CancelShipmentResultData
+	24, // 7: hawkr.aftersales.AfterSaleCaseListData.records:type_name -> hawkr.aftersales.AfterSaleCaseSummary
+	27, // 8: hawkr.aftersales.AfterSaleCaseDetailView.items:type_name -> hawkr.aftersales.AfterSaleCaseItemView
+	28, // 9: hawkr.aftersales.AfterSaleCaseDetailView.evidence:type_name -> hawkr.aftersales.EvidenceView
+	29, // 10: hawkr.aftersales.AfterSaleCaseDetailView.resolutions:type_name -> hawkr.aftersales.ResolutionView
 	0,  // 11: hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse.result:type_name -> hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse.Result
 	1,  // 12: hawkr.aftersales.GetOrderPayoutHoldResponse.reason:type_name -> hawkr.aftersales.GetOrderPayoutHoldResponse.Reason
-	42, // 13: hawkr.aftersales.SubmitAppealResponse.data:type_name -> hawkr.aftersales.SubmitAppealData
-	46, // 14: hawkr.aftersales.GetArbitrationResponse.data:type_name -> hawkr.aftersales.ArbitrationData
-	47, // 15: hawkr.aftersales.ArbitrationData.timeline:type_name -> hawkr.aftersales.AppealEventView
-	48, // 16: hawkr.aftersales.ArbitrationData.decision:type_name -> hawkr.aftersales.PlatformDecisionView
-	51, // 17: hawkr.aftersales.ListAppealsForAdminResponse.data:type_name -> hawkr.aftersales.ListAppealsForAdminData
-	52, // 18: hawkr.aftersales.ListAppealsForAdminData.records:type_name -> hawkr.aftersales.AppealSummaryView
-	55, // 19: hawkr.aftersales.DecideAppealForAdminResponse.data:type_name -> hawkr.aftersales.DecideAppealForAdminData
-	58, // 20: hawkr.aftersales.GetAppealDetailForAdminResponse.data:type_name -> hawkr.aftersales.AppealDetailForAdminData
-	28, // 21: hawkr.aftersales.AppealDetailForAdminData.case_detail:type_name -> hawkr.aftersales.AfterSaleCaseDetailView
-	46, // 22: hawkr.aftersales.AppealDetailForAdminData.arbitration:type_name -> hawkr.aftersales.ArbitrationData
-	60, // 23: hawkr.aftersales.AppealDetailForAdminData.admin_context:type_name -> hawkr.aftersales.AdminContextView
-	59, // 24: hawkr.aftersales.AppealDetailForAdminData.provider_context:type_name -> hawkr.aftersales.AdminProviderContext
-	63, // 25: hawkr.aftersales.ListAfterSaleCasesForAdminResponse.data:type_name -> hawkr.aftersales.ListAfterSaleCasesForAdminData
-	64, // 26: hawkr.aftersales.ListAfterSaleCasesForAdminData.records:type_name -> hawkr.aftersales.AdminAfterSaleCaseSummary
-	67, // 27: hawkr.aftersales.ForceConfirmReceiptForAdminResponse.data:type_name -> hawkr.aftersales.ForceConfirmReceiptForAdminData
+	40, // 13: hawkr.aftersales.SubmitAppealResponse.data:type_name -> hawkr.aftersales.SubmitAppealData
+	44, // 14: hawkr.aftersales.GetArbitrationResponse.data:type_name -> hawkr.aftersales.ArbitrationData
+	45, // 15: hawkr.aftersales.ArbitrationData.timeline:type_name -> hawkr.aftersales.AppealEventView
+	46, // 16: hawkr.aftersales.ArbitrationData.decision:type_name -> hawkr.aftersales.PlatformDecisionView
+	49, // 17: hawkr.aftersales.ListAppealsForAdminResponse.data:type_name -> hawkr.aftersales.ListAppealsForAdminData
+	50, // 18: hawkr.aftersales.ListAppealsForAdminData.records:type_name -> hawkr.aftersales.AppealSummaryView
+	53, // 19: hawkr.aftersales.DecideAppealForAdminResponse.data:type_name -> hawkr.aftersales.DecideAppealForAdminData
+	56, // 20: hawkr.aftersales.GetAppealDetailForAdminResponse.data:type_name -> hawkr.aftersales.AppealDetailForAdminData
+	26, // 21: hawkr.aftersales.AppealDetailForAdminData.case_detail:type_name -> hawkr.aftersales.AfterSaleCaseDetailView
+	44, // 22: hawkr.aftersales.AppealDetailForAdminData.arbitration:type_name -> hawkr.aftersales.ArbitrationData
+	58, // 23: hawkr.aftersales.AppealDetailForAdminData.admin_context:type_name -> hawkr.aftersales.AdminContextView
+	57, // 24: hawkr.aftersales.AppealDetailForAdminData.provider_context:type_name -> hawkr.aftersales.AdminProviderContext
+	61, // 25: hawkr.aftersales.ListAfterSaleCasesForAdminResponse.data:type_name -> hawkr.aftersales.ListAfterSaleCasesForAdminData
+	62, // 26: hawkr.aftersales.ListAfterSaleCasesForAdminData.records:type_name -> hawkr.aftersales.AdminAfterSaleCaseSummary
+	65, // 27: hawkr.aftersales.ForceConfirmReceiptForAdminResponse.data:type_name -> hawkr.aftersales.ForceConfirmReceiptForAdminData
 	2,  // 28: hawkr.aftersales.AfterSalesService.CreateAfterSaleCase:input_type -> hawkr.aftersales.CreateAfterSaleCaseRequest
 	4,  // 29: hawkr.aftersales.AfterSalesService.GetMyAfterSaleCases:input_type -> hawkr.aftersales.GetMyAfterSaleCasesRequest
 	6,  // 30: hawkr.aftersales.AfterSalesService.GetAfterSaleCaseDetail:input_type -> hawkr.aftersales.GetAfterSaleCaseDetailRequest
@@ -5639,45 +5515,43 @@ var file_aftersales_aftersales_proto_depIdxs = []int32{
 	14, // 34: hawkr.aftersales.AfterSalesService.GetSellerAfterSaleCaseDetail:input_type -> hawkr.aftersales.GetSellerAfterSaleCaseDetailRequest
 	16, // 35: hawkr.aftersales.AfterSalesService.ResolveAfterSaleCase:input_type -> hawkr.aftersales.ResolveAfterSaleCaseRequest
 	19, // 36: hawkr.aftersales.AfterSalesService.ConfirmReturnReceipt:input_type -> hawkr.aftersales.ConfirmReturnReceiptRequest
-	23, // 37: hawkr.aftersales.AfterSalesService.CancelShipment:input_type -> hawkr.aftersales.CancelShipmentRequest
-	21, // 38: hawkr.aftersales.AfterSalesService.RetryPrintReturnLabel:input_type -> hawkr.aftersales.RetryPrintReturnLabelRequest
-	40, // 39: hawkr.aftersales.AfterSalesService.SubmitAppeal:input_type -> hawkr.aftersales.SubmitAppealRequest
-	43, // 40: hawkr.aftersales.AfterSalesService.GetArbitration:input_type -> hawkr.aftersales.GetArbitrationRequest
-	44, // 41: hawkr.aftersales.AfterSalesService.GetSellerArbitration:input_type -> hawkr.aftersales.GetSellerArbitrationRequest
-	49, // 42: hawkr.aftersales.AfterSalesService.ListAppealsForAdmin:input_type -> hawkr.aftersales.ListAppealsForAdminRequest
-	53, // 43: hawkr.aftersales.AfterSalesService.DecideAppealForAdmin:input_type -> hawkr.aftersales.DecideAppealForAdminRequest
-	56, // 44: hawkr.aftersales.AfterSalesService.GetAppealDetailForAdmin:input_type -> hawkr.aftersales.GetAppealDetailForAdminRequest
-	32, // 45: hawkr.aftersales.AfterSalesService.HasActiveCase:input_type -> hawkr.aftersales.HasActiveCaseRequest
-	34, // 46: hawkr.aftersales.AfterSalesService.CancelActiveCaseOnConfirmReceipt:input_type -> hawkr.aftersales.CancelActiveCaseOnConfirmReceiptRequest
-	36, // 47: hawkr.aftersales.AfterSalesService.GetOrderPayoutHold:input_type -> hawkr.aftersales.GetOrderPayoutHoldRequest
-	38, // 48: hawkr.aftersales.AfterSalesService.GetSellerCaseClassification:input_type -> hawkr.aftersales.GetSellerCaseClassificationRequest
-	61, // 49: hawkr.aftersales.AfterSalesService.ListAfterSaleCasesForAdmin:input_type -> hawkr.aftersales.ListAfterSaleCasesForAdminRequest
-	65, // 50: hawkr.aftersales.AfterSalesService.ForceConfirmReceiptForAdmin:input_type -> hawkr.aftersales.ForceConfirmReceiptForAdminRequest
-	3,  // 51: hawkr.aftersales.AfterSalesService.CreateAfterSaleCase:output_type -> hawkr.aftersales.CreateAfterSaleCaseResponse
-	5,  // 52: hawkr.aftersales.AfterSalesService.GetMyAfterSaleCases:output_type -> hawkr.aftersales.GetMyAfterSaleCasesResponse
-	7,  // 53: hawkr.aftersales.AfterSalesService.GetAfterSaleCaseDetail:output_type -> hawkr.aftersales.GetAfterSaleCaseDetailResponse
-	9,  // 54: hawkr.aftersales.AfterSalesService.SupplementEvidence:output_type -> hawkr.aftersales.SupplementEvidenceResponse
-	11, // 55: hawkr.aftersales.AfterSalesService.CancelAfterSaleCase:output_type -> hawkr.aftersales.CancelAfterSaleCaseResponse
-	13, // 56: hawkr.aftersales.AfterSalesService.GetSellerAfterSaleCases:output_type -> hawkr.aftersales.GetSellerAfterSaleCasesResponse
-	15, // 57: hawkr.aftersales.AfterSalesService.GetSellerAfterSaleCaseDetail:output_type -> hawkr.aftersales.GetSellerAfterSaleCaseDetailResponse
-	17, // 58: hawkr.aftersales.AfterSalesService.ResolveAfterSaleCase:output_type -> hawkr.aftersales.ResolveAfterSaleCaseResponse
-	20, // 59: hawkr.aftersales.AfterSalesService.ConfirmReturnReceipt:output_type -> hawkr.aftersales.ConfirmReturnReceiptResponse
-	24, // 60: hawkr.aftersales.AfterSalesService.CancelShipment:output_type -> hawkr.aftersales.CancelShipmentResponse
-	22, // 61: hawkr.aftersales.AfterSalesService.RetryPrintReturnLabel:output_type -> hawkr.aftersales.RetryPrintReturnLabelResponse
-	41, // 62: hawkr.aftersales.AfterSalesService.SubmitAppeal:output_type -> hawkr.aftersales.SubmitAppealResponse
-	45, // 63: hawkr.aftersales.AfterSalesService.GetArbitration:output_type -> hawkr.aftersales.GetArbitrationResponse
-	45, // 64: hawkr.aftersales.AfterSalesService.GetSellerArbitration:output_type -> hawkr.aftersales.GetArbitrationResponse
-	50, // 65: hawkr.aftersales.AfterSalesService.ListAppealsForAdmin:output_type -> hawkr.aftersales.ListAppealsForAdminResponse
-	54, // 66: hawkr.aftersales.AfterSalesService.DecideAppealForAdmin:output_type -> hawkr.aftersales.DecideAppealForAdminResponse
-	57, // 67: hawkr.aftersales.AfterSalesService.GetAppealDetailForAdmin:output_type -> hawkr.aftersales.GetAppealDetailForAdminResponse
-	33, // 68: hawkr.aftersales.AfterSalesService.HasActiveCase:output_type -> hawkr.aftersales.HasActiveCaseResponse
-	35, // 69: hawkr.aftersales.AfterSalesService.CancelActiveCaseOnConfirmReceipt:output_type -> hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse
-	37, // 70: hawkr.aftersales.AfterSalesService.GetOrderPayoutHold:output_type -> hawkr.aftersales.GetOrderPayoutHoldResponse
-	39, // 71: hawkr.aftersales.AfterSalesService.GetSellerCaseClassification:output_type -> hawkr.aftersales.GetSellerCaseClassificationResponse
-	62, // 72: hawkr.aftersales.AfterSalesService.ListAfterSaleCasesForAdmin:output_type -> hawkr.aftersales.ListAfterSaleCasesForAdminResponse
-	66, // 73: hawkr.aftersales.AfterSalesService.ForceConfirmReceiptForAdmin:output_type -> hawkr.aftersales.ForceConfirmReceiptForAdminResponse
-	51, // [51:74] is the sub-list for method output_type
-	28, // [28:51] is the sub-list for method input_type
+	21, // 37: hawkr.aftersales.AfterSalesService.CancelShipment:input_type -> hawkr.aftersales.CancelShipmentRequest
+	38, // 38: hawkr.aftersales.AfterSalesService.SubmitAppeal:input_type -> hawkr.aftersales.SubmitAppealRequest
+	41, // 39: hawkr.aftersales.AfterSalesService.GetArbitration:input_type -> hawkr.aftersales.GetArbitrationRequest
+	42, // 40: hawkr.aftersales.AfterSalesService.GetSellerArbitration:input_type -> hawkr.aftersales.GetSellerArbitrationRequest
+	47, // 41: hawkr.aftersales.AfterSalesService.ListAppealsForAdmin:input_type -> hawkr.aftersales.ListAppealsForAdminRequest
+	51, // 42: hawkr.aftersales.AfterSalesService.DecideAppealForAdmin:input_type -> hawkr.aftersales.DecideAppealForAdminRequest
+	54, // 43: hawkr.aftersales.AfterSalesService.GetAppealDetailForAdmin:input_type -> hawkr.aftersales.GetAppealDetailForAdminRequest
+	30, // 44: hawkr.aftersales.AfterSalesService.HasActiveCase:input_type -> hawkr.aftersales.HasActiveCaseRequest
+	32, // 45: hawkr.aftersales.AfterSalesService.CancelActiveCaseOnConfirmReceipt:input_type -> hawkr.aftersales.CancelActiveCaseOnConfirmReceiptRequest
+	34, // 46: hawkr.aftersales.AfterSalesService.GetOrderPayoutHold:input_type -> hawkr.aftersales.GetOrderPayoutHoldRequest
+	36, // 47: hawkr.aftersales.AfterSalesService.GetSellerCaseClassification:input_type -> hawkr.aftersales.GetSellerCaseClassificationRequest
+	59, // 48: hawkr.aftersales.AfterSalesService.ListAfterSaleCasesForAdmin:input_type -> hawkr.aftersales.ListAfterSaleCasesForAdminRequest
+	63, // 49: hawkr.aftersales.AfterSalesService.ForceConfirmReceiptForAdmin:input_type -> hawkr.aftersales.ForceConfirmReceiptForAdminRequest
+	3,  // 50: hawkr.aftersales.AfterSalesService.CreateAfterSaleCase:output_type -> hawkr.aftersales.CreateAfterSaleCaseResponse
+	5,  // 51: hawkr.aftersales.AfterSalesService.GetMyAfterSaleCases:output_type -> hawkr.aftersales.GetMyAfterSaleCasesResponse
+	7,  // 52: hawkr.aftersales.AfterSalesService.GetAfterSaleCaseDetail:output_type -> hawkr.aftersales.GetAfterSaleCaseDetailResponse
+	9,  // 53: hawkr.aftersales.AfterSalesService.SupplementEvidence:output_type -> hawkr.aftersales.SupplementEvidenceResponse
+	11, // 54: hawkr.aftersales.AfterSalesService.CancelAfterSaleCase:output_type -> hawkr.aftersales.CancelAfterSaleCaseResponse
+	13, // 55: hawkr.aftersales.AfterSalesService.GetSellerAfterSaleCases:output_type -> hawkr.aftersales.GetSellerAfterSaleCasesResponse
+	15, // 56: hawkr.aftersales.AfterSalesService.GetSellerAfterSaleCaseDetail:output_type -> hawkr.aftersales.GetSellerAfterSaleCaseDetailResponse
+	17, // 57: hawkr.aftersales.AfterSalesService.ResolveAfterSaleCase:output_type -> hawkr.aftersales.ResolveAfterSaleCaseResponse
+	20, // 58: hawkr.aftersales.AfterSalesService.ConfirmReturnReceipt:output_type -> hawkr.aftersales.ConfirmReturnReceiptResponse
+	22, // 59: hawkr.aftersales.AfterSalesService.CancelShipment:output_type -> hawkr.aftersales.CancelShipmentResponse
+	39, // 60: hawkr.aftersales.AfterSalesService.SubmitAppeal:output_type -> hawkr.aftersales.SubmitAppealResponse
+	43, // 61: hawkr.aftersales.AfterSalesService.GetArbitration:output_type -> hawkr.aftersales.GetArbitrationResponse
+	43, // 62: hawkr.aftersales.AfterSalesService.GetSellerArbitration:output_type -> hawkr.aftersales.GetArbitrationResponse
+	48, // 63: hawkr.aftersales.AfterSalesService.ListAppealsForAdmin:output_type -> hawkr.aftersales.ListAppealsForAdminResponse
+	52, // 64: hawkr.aftersales.AfterSalesService.DecideAppealForAdmin:output_type -> hawkr.aftersales.DecideAppealForAdminResponse
+	55, // 65: hawkr.aftersales.AfterSalesService.GetAppealDetailForAdmin:output_type -> hawkr.aftersales.GetAppealDetailForAdminResponse
+	31, // 66: hawkr.aftersales.AfterSalesService.HasActiveCase:output_type -> hawkr.aftersales.HasActiveCaseResponse
+	33, // 67: hawkr.aftersales.AfterSalesService.CancelActiveCaseOnConfirmReceipt:output_type -> hawkr.aftersales.CancelActiveCaseOnConfirmReceiptResponse
+	35, // 68: hawkr.aftersales.AfterSalesService.GetOrderPayoutHold:output_type -> hawkr.aftersales.GetOrderPayoutHoldResponse
+	37, // 69: hawkr.aftersales.AfterSalesService.GetSellerCaseClassification:output_type -> hawkr.aftersales.GetSellerCaseClassificationResponse
+	60, // 70: hawkr.aftersales.AfterSalesService.ListAfterSaleCasesForAdmin:output_type -> hawkr.aftersales.ListAfterSaleCasesForAdminResponse
+	64, // 71: hawkr.aftersales.AfterSalesService.ForceConfirmReceiptForAdmin:output_type -> hawkr.aftersales.ForceConfirmReceiptForAdminResponse
+	50, // [50:72] is the sub-list for method output_type
+	28, // [28:50] is the sub-list for method input_type
 	28, // [28:28] is the sub-list for extension type_name
 	28, // [28:28] is the sub-list for extension extendee
 	0,  // [0:28] is the sub-list for field type_name
@@ -5694,7 +5568,7 @@ func file_aftersales_aftersales_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aftersales_aftersales_proto_rawDesc), len(file_aftersales_aftersales_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   66,
+			NumMessages:   64,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

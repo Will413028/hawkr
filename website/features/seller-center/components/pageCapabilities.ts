@@ -34,7 +34,6 @@ const PAGES: readonly PageRule[] = [
 	{ prefix: "/seller-center/notifications", capability: C.NOTIFICATION },
 	{ prefix: "/seller-center/preview", capability: C.STOREFRONT_WRITE },
 	{ prefix: "/seller-center/orders", capability: C.ORDER_FULFILL },
-	{ prefix: "/seller-center/shipments", capability: C.ORDER_FULFILL },
 	{ prefix: "/seller-center/products", capability: C.PRODUCT_MANAGE },
 	{ prefix: "/seller-center/inventory", capability: C.PRODUCT_MANAGE },
 	{
@@ -63,10 +62,13 @@ const PAGES: readonly PageRule[] = [
 	},
 	{ prefix: "/seller-center/me", exact: true, capability: C.ACCOUNT_CLOSE },
 	{
+		prefix: "/seller-center/me/shipping",
+		capability: C.STOREFRONT_WRITE,
+	},
+	{
 		prefix: "/seller-center/me/certifications",
 		capability: C.STOREFRONT_WRITE,
 	},
-	{ prefix: "/seller-center/me/shipping", capability: C.PRODUCT_MANAGE },
 ];
 
 function matchPage(pathname: string): PageRule | undefined {

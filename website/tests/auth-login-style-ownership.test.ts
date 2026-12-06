@@ -289,7 +289,6 @@ test("shared hints and the parent layout hook remain available outside auth", ()
 	assert.deepEqual(nonAuthConsumers.sort(), [
 		"features/account/screens/addresses/AddressesClient.tsx",
 		"features/cart/CartClient.tsx",
-		"features/cart/components/StorePickupPickerSheet.tsx",
 		"features/checkout/screens/CheckoutClient.tsx",
 	]);
 });

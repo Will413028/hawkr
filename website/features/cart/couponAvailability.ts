@@ -2,7 +2,6 @@ import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 
 export interface CartCouponAvailabilityContext {
 	orderAmount: number;
-	shippingFee: number;
 	now?: number;
 }
 

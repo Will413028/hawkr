@@ -11,17 +11,6 @@ const (
 )
 
 const (
-	StoreMapSessionsPath = "/store_map_sessions"
-	StoreMapRedirectPath = "/store_map/redirect"
-	StoreMapReturnPath   = "/store_map/return"
-)
-
-const (
-	StorePickupsPath = "/store_pickups"
-	StorePickupID    = "/:store_pickup_id"
-)
-
-const (
 	ProductsPath            = "/products"
 	HashtagsPath            = "/hashtags"              // 02 §5.12 hashtag auto-complete
 	OriginsSummaryPath      = "/origins/summary"       // 02 §5.13 公開產地聚合
@@ -66,40 +55,8 @@ const (
 	OrderNo                  = "/:order_no"
 	OrderCancellations       = "/:order_no/cancellations"
 	OrderConfirmReceipt      = "/:order_no/confirm_receipt"
-	OrderLogistics           = "/:order_no/logistics"
 	OrderSellerCancellations = "/:order_no/seller_cancellations"
 	OrderRetryGrant          = "/:order_no/retry_grant"
-)
-
-const (
-	ShipmentsPath                   = "/shipments"
-	ShipmentsPrintCvsLabel          = "/print_cvs_label"
-	ShipmentsBatchPrintCvsLabel     = "/batch_print_cvs_label"
-	ShipmentsGenerateHomeLabel      = "/generate_home_label"
-	ShipmentsBatchGenerateHomeLabel = "/batch_generate_home_label"
-	ShipmentsCallTcat               = "/call_tcat"
-
-	// §5.21 配送異常賣家通知
-	ShipmentsAnomaliesPath      = "/anomalies"
-	ShipmentsAnomaliesStats     = "/anomalies/stats"
-	ShipmentsAnomalyAcknowledge = "/anomalies/:shipment_id/:anomaly_type/acknowledge"
-	ShipmentsAnomalyIgnore      = "/anomalies/:shipment_id/:anomaly_type/ignore"
-)
-
-const (
-	ShippingOnboardingsPath         = "/shipping_onboardings"
-	ShippingOnboardingsCvs          = "/cvs"
-	ShippingOnboardingsHomeDelivery = "/home_delivery"
-	ShippingOnboardingID            = "/:onboarding_id"
-	ShippingOnboardingToggle        = "/:onboarding_id/toggle"
-)
-
-const (
-	ShippingMethodsPath = "/shipping_methods"
-)
-
-const (
-	ShippingBusinessDaysPath = "/shipping_business_days"
 )
 
 const (
@@ -111,15 +68,10 @@ const (
 )
 
 const (
-	CheckoutPath        = "/checkout"
-	CheckoutValidate    = "/validate"
-	CheckoutShippingFee = "/shipping_fee"
-	CheckoutPreview     = "/preview"
-	CheckoutConfirm     = "/confirm"
-)
-
-const (
-	ShippingQuotesPath = "/shipping_quotes"
+	CheckoutPath     = "/checkout"
+	CheckoutValidate = "/validate"
+	CheckoutPreview  = "/preview"
+	CheckoutConfirm  = "/confirm"
 )
 
 const (
@@ -146,16 +98,6 @@ const (
 )
 
 const (
-	AdminShipmentsPath              = "/shipments"
-	AdminShipmentDetail             = "/shipments/:id"
-	AdminSellerShipmentSettingsPath = "/seller_shipment_settings"
-	AdminShipmentsAnomaliesPath     = "/shipments/anomalies" // §5.21 Admin 配送異常監控
-	// issue #1327 Admin 配送異常處置（static prefix，必須在 /shipments/:id 之前註冊）
-	AdminShipmentsAnomalyAcknowledge = "/shipments/anomalies/:shipment_id/:anomaly_type/acknowledge"
-	AdminShipmentsAnomalyIgnore      = "/shipments/anomalies/:shipment_id/:anomaly_type/ignore"
-)
-
-const (
 	SearchPath     = "/search"
 	SearchProducts = "/products"
 	SearchSuggest  = "/suggest"
@@ -174,21 +116,20 @@ const (
 )
 
 const (
-	AfterSalesPath                       = "/after_sales"
-	AfterSalesCaseNo                     = "/:case_no"
-	AfterSalesSupplement                 = "/:case_no/supplement"
-	AfterSalesCancel                     = "/:case_no/cancel"
-	AfterSalesAppeal                     = "/:case_no/appeal"      // §10 買家提交申訴
-	AfterSalesArbitration                = "/:case_no/arbitration" // §10 買家 / 賣家查裁決
-	SellerAfterSalesPath                 = "/seller/after_sales"
-	SellerAfterSalesResolve              = "/:case_no/resolve"
-	SellerAfterSalesConfirm              = "/:case_no/confirm_receipt"
-	AdminAfterSalesPath                  = "/after_sales"
-	AdminAfterSalesAppeals               = "/appeals"                           // §10 Admin 待裁決列表
-	AdminAfterSalesDecide                = "/:case_no/decide"                   // §10 Admin 裁決
-	AdminAfterSalesDetail                = "/:case_no"                          // §10.6.6 Admin 單案詳情
-	AdminAfterSalesRetryPrintReturnLabel = "/:case_no/retry_print_return_label" // §5.3.6 admin/ops 人工重試 7-11 退貨列印
-	AdminAfterSalesForceConfirmReceipt   = "/:case_no/force_confirm_receipt"    // §5.3.12 Admin 強制確認收貨
+	AfterSalesPath                     = "/after_sales"
+	AfterSalesCaseNo                   = "/:case_no"
+	AfterSalesSupplement               = "/:case_no/supplement"
+	AfterSalesCancel                   = "/:case_no/cancel"
+	AfterSalesAppeal                   = "/:case_no/appeal"      // §10 買家提交申訴
+	AfterSalesArbitration              = "/:case_no/arbitration" // §10 買家 / 賣家查裁決
+	SellerAfterSalesPath               = "/seller/after_sales"
+	SellerAfterSalesResolve            = "/:case_no/resolve"
+	SellerAfterSalesConfirm            = "/:case_no/confirm_receipt"
+	AdminAfterSalesPath                = "/after_sales"
+	AdminAfterSalesAppeals             = "/appeals"                        // §10 Admin 待裁決列表
+	AdminAfterSalesDecide              = "/:case_no/decide"                // §10 Admin 裁決
+	AdminAfterSalesDetail              = "/:case_no"                       // §10.6.6 Admin 單案詳情
+	AdminAfterSalesForceConfirmReceipt = "/:case_no/force_confirm_receipt" // §5.3.12 Admin 強制確認收貨
 )
 
 const (
@@ -294,7 +235,6 @@ const (
 	// Service names
 	ServiceProduct    = "product"
 	ServiceOrder      = "order"
-	ServiceShipping   = "shipping"
 	ServiceAftersales = "aftersales"
 	ServiceCart       = "cart"
 	// ServiceInvoice 指向 invoice-service 的檔案串流面（INVOICE_SERVICE_FILE_PORT

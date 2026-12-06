@@ -18,7 +18,6 @@ function coupon(
 
 const context = {
 	orderAmount: 500,
-	shippingFee: 120,
 	now: Date.UTC(2026, 6, 11),
 };
 

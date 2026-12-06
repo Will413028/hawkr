@@ -552,6 +552,11 @@ export default function InvoiceJobDetailPage() {
 
 							<Section title="異常摘要">
 								<p className="invoice-field__value">{job.summary || "—"}</p>
+								{job.shipmentUnaffectedNotice ? (
+									<p role="status" className="invoice-field__value">
+										{job.shipmentUnaffectedNotice}
+									</p>
+								) : null}
 								<div className="invoice-fields invoice-fields--spaced">
 									<Field label="操作類型">
 										{codeLabel(INVOICE_OPERATION_TYPE_LABEL, job.operationType)}
@@ -667,21 +672,6 @@ export default function InvoiceJobDetailPage() {
 										</span>
 									</Field>
 									<Field label="資料版本">{job.version || "—"}</Field>
-								</div>
-							</Section>
-
-							<Section title="出貨狀態">
-								<div className="invoice-fields">
-									<Field
-										label="目前出貨狀態"
-										full
-										note={
-											job.shipmentUnaffectedNotice ||
-											"發票狀態不影響出貨；這一欄只是讓你知道這張訂單走到哪裡了。"
-										}
-									>
-										{detail.shipmentStatus || "—"}
-									</Field>
 								</div>
 							</Section>
 

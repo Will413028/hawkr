@@ -120,7 +120,11 @@
 			}
 		}
 	},
-	"order": {},
+	"order": {
+		"checkout": {
+			"incompleteDeliveryDetails": "Delivery details are incomplete. Return to your cart and select a shipping address again."
+		}
+	},
 	"home": {
 		"merchants": {
 			"localMerchants": "Local shop",
@@ -128,6 +132,9 @@
 		}
 	},
 	"account": {
+		"addresses": {
+			"defaultAddressSubtitle": "Your current default home delivery address appears here and is filled in automatically at checkout. Select “Manage” to change the default or add an address."
+		},
 		"signInMethods": {
 			"title": "Sign-in methods",
 			"linked": "Linked",
@@ -252,6 +259,11 @@
 		"latestUnconfigured": "Latest: no shipping fee is configured"
 	},
 	"sellerCenter": {
+		"products": {
+			"skuShipping": {
+				"unconfiguredCarrier": "(TA-Q-BIN, not configured)"
+			}
+		},
 		"customers": {
 			"loading": "Loading…",
 			"loadMore": "Load more",

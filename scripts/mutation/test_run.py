@@ -151,8 +151,6 @@ class ManifestTest(Base):
             {"mutants": []},
             [],
             {"mutants": [dict(self.good, stack="rust")]},
-            {"mutants": [dict(self.good, stack="flutter:buyer-app")]},
-            {"mutants": [dict(self.good, stack="dart-package:hawkr_api")]},
             {"mutants": [{k: v for k, v in self.good.items() if k != "why"}]},
             {"mutants": [dict(self.good, extra="x")]},
             {"mutants": [dict(self.good, old="same", new="same")]},

@@ -1,20 +1,6 @@
 "use client";
 
-/**
- * Per-SKU 可配送方案 picker — the web port of the seller app's product-spec
- * shipping section (product_setup_spec_screen.dart). The seller enters the
- * package 長/寬/高 + 重量; we debounce-call `POST /app/shipping_quotes`, which
- * returns the carriers that actually fit the package (黑貓 / 7-11, per-carrier
- * size & weight limits) with their fees.
- *
- * We always render every carrier so the seller sees every possible option
- * up-front; only the ones the quote says fit are enabled (with fee + ETA), the
- * rest stay greyed until the dimensions change.
- * Each selected option carries one coherent shipping rule: the buyer pays, or
- * the seller provides free shipping (optionally above a spending threshold).
- * That rule is persisted onto `sku.shipping_methods`.
- */
-
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Dropdown } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
@@ -27,17 +13,7 @@ import {
 	WEIGHT_UNIT_LABEL,
 	type WeightUnitValue,
 } from "@/lib/codemeta/enums";
-import { useShippingOnboardings } from "@/lib/hooks/useShippingOnboardings";
-import {
-	fetchShippingQuotes,
-	type ProductSku,
-	type ShippingQuoteOption,
-	type SkuShippingMethod,
-} from "@/lib/products/seller-repo";
-import {
-	type ShippingMethodOpenState,
-	shippingMethodOpenState,
-} from "@/lib/seller/shipping";
+import type { ProductSku, SkuShippingMethod } from "@/lib/products/seller-repo";
 
 interface Props {
 	sku: ProductSku;
@@ -45,96 +21,21 @@ interface Props {
 	onUpdate: (index: number, patch: Partial<ProductSku>) => void;
 }
 
-/** Carriers offered in the product form (mirrors the seller app: 黑貓 + 7-11). */
-const CARRIERS: string[] = [
-	ShippingMethod.TAQBIN,
-	ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP,
-];
+const CARRIERS: string[] = [ShippingMethod.TAQBIN];
 const WEIGHT_UNIT_ITEMS: ReadonlyArray<{ value: string; label: string }> = (
 	Object.keys(WEIGHT_UNIT_LABEL) as WeightUnitValue[]
 ).map((code) => ({ value: code, label: WEIGHT_UNIT_LABEL[code] }));
 
-function methodLabel(m: string, fallback?: string): string {
-	return (
-		fallback?.trim() || SHIPPING_METHOD_LABEL[m as ShippingMethodValue] || m
-	);
+function methodLabel(m: string): string {
+	return SHIPPING_METHOD_LABEL[m as ShippingMethodValue] || m;
 }
-
-/** 伺服器回哪些選項就列哪些；client 不再自己過濾。 */
-export function quoteOptionFor(
-	quotes: ShippingQuoteOption[],
-	type: string,
-): ShippingQuoteOption | undefined {
-	return quotes.find((o) => o.shippingMethod === type);
-}
-
-/** 量測欄齊全（長寬高+重量皆 > 0）才值得打試算 API。 */
-function dimsReady(sku: ProductSku): boolean {
-	const pos = (v?: string) => Number(v) > 0;
-	return (
-		pos(sku.length_cm) &&
-		pos(sku.width_cm) &&
-		pos(sku.height_cm) &&
-		pos(sku.weight)
-	);
-}
-
-type QuoteState = "idle" | "loading" | "ready" | "error";
 
 export default function SkuShippingEditor({ sku, index, onUpdate }: Props) {
+	const t = useTranslations("sellerCenter.products.skuShipping");
 	const selected = sku.shipping_methods ?? [];
 
 	const unitCode = coerceWeightUnitCode(sku.unit);
 	const unitLabel = WEIGHT_UNIT_LABEL[unitCode];
-
-	const { rows: onboardingRows, loaded: onboardingLoaded } =
-		useShippingOnboardings();
-
-	const [quotes, setQuotes] = React.useState<ShippingQuoteOption[]>([]);
-	const [state, setState] = React.useState<QuoteState>("idle");
-	const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-
-	const reqId = React.useRef(0);
-	const length = sku.length_cm ?? "";
-	const width = sku.width_cm ?? "";
-	const height = sku.height_cm ?? "";
-	const weight = sku.weight ?? "";
-	const ready = dimsReady(sku);
-
-	React.useEffect(() => {
-		if (!ready) {
-			setState("idle");
-			setQuotes([]);
-			setErrorMsg(null);
-			return;
-		}
-		const id = ++reqId.current;
-		setState("loading");
-		const timer = setTimeout(() => {
-			void fetchShippingQuotes({
-				length,
-				width,
-				height,
-				weight,
-				weightUnit: unitCode,
-			})
-				.then((res) => {
-					if (id !== reqId.current) return;
-					setQuotes(res.shippingOptions);
-					setState("ready");
-					setErrorMsg(null);
-				})
-				.catch((e) => {
-					if (id !== reqId.current) return;
-					setQuotes([]);
-					setState("error");
-					setErrorMsg(
-						e instanceof Error ? e.message : "運費試算失敗，請稍後再試",
-					);
-				});
-		}, 500);
-		return () => clearTimeout(timer);
-	}, [ready, length, width, height, weight, unitCode]);
 
 	const setShipping = (next: SkuShippingMethod[]) =>
 		onUpdate(index, { shipping_methods: next.length ? next : undefined });
@@ -182,7 +83,7 @@ export default function SkuShippingEditor({ sku, index, onUpdate }: Props) {
 					</span>
 				) : (
 					<span className="text-xs text-hk-muted font-normal">
-						（黑貓 / 7-11，未設定）
+						{t("unconfiguredCarrier")}
 					</span>
 				)}
 			</summary>
@@ -219,43 +120,14 @@ export default function SkuShippingEditor({ sku, index, onUpdate }: Props) {
 					/>
 				</div>
 
-				{state === "idle" && (
-					<p className="text-xs text-hk-muted m-0">
-						填寫包裝長寬高與重量（{unitLabel}
-						）後，下方可配送的方式會亮起、可勾選。
-					</p>
-				)}
-				{state === "loading" && (
-					<p className="text-xs text-hk-muted m-0 flex items-center gap-2">
-						<span className="inline-block w-3 h-3 rounded-full border-2 border-hkui-primary/30 border-t-hkui-primary animate-spin" />
-						計算可用的配送方式…
-					</p>
-				)}
-				{state === "error" && (
-					<p
-						className="text-xs text-hk-danger m-0 py-2 px-3 bg-hk-danger/8 rounded-md"
-						role="alert"
-					>
-						{errorMsg ?? "運費試算失敗"}
-					</p>
-				)}
-
 				<ul className="list-none m-0 p-0 flex flex-col gap-2">
 					{cards.map((type) => {
-						const option = quoteOptionFor(quotes, type);
 						const method = selected.find((m) => m.type === type);
-						const openState: ShippingMethodOpenState = onboardingLoaded
-							? shippingMethodOpenState(onboardingRows, type)
-							: "open";
 						return (
 							<ShippingOptionCard
 								key={type}
 								type={type}
-								option={option}
 								method={method}
-								available={!!option}
-								openState={openState}
-								status={state}
 								onToggle={() => toggle(type)}
 								onFundingChange={(sellerPays) =>
 									patchEntry(type, {
@@ -330,81 +202,41 @@ function UnitField({
 
 function ShippingOptionCard({
 	type,
-	option,
 	method,
-	available,
-	openState,
-	status,
 	onToggle,
 	onFundingChange,
 	onThreshold,
 }: {
 	type: string;
-	option?: ShippingQuoteOption;
 	method?: SkuShippingMethod;
-	available: boolean;
-	openState: ShippingMethodOpenState;
-	status: QuoteState;
 	onToggle: () => void;
 	onFundingChange: (sellerPays: boolean) => void;
 	onThreshold: (v: string) => void;
 }) {
 	const isSelected = !!method;
-	const blockedByOnboarding =
-		openState === "not_opened" || openState === "disabled";
-	const effectiveAvailable = available && !blockedByOnboarding;
-	const disabled = !effectiveAvailable && !isSelected;
 	const sellerPays = method?.fee_payer === ShippingFeePayer.SELLER;
 	const fundingName = React.useId();
 	const thresholdInputId = React.useId();
 
-	const onboardingMsg =
-		openState === "disabled" ? "此配送方式已停用" : "尚未開通此配送方式";
-	const subtext = blockedByOnboarding
-		? isSelected
-			? `${onboardingMsg}（已選，可取消）`
-			: onboardingMsg
-		: effectiveAvailable
-			? `運費 NT$${option?.fee}${option?.estimatedDays ? ` · 約 ${option.estimatedDays} 天` : ""}`
-			: isSelected
-				? "目前尺寸不可配送（已選，可取消）"
-				: status === "idle"
-					? "填寫包裝尺寸後試算"
-					: status === "loading"
-						? "計算中…"
-						: status === "error"
-							? "暫時無法試算"
-							: "此尺寸 / 重量不可配送";
-	const subtextTone =
-		!effectiveAvailable && isSelected ? "text-hk-danger" : "text-hk-muted";
-
 	const cardTone = isSelected
 		? "border-hkui-primary bg-hkui-primary/6 dark:border-hk-ink-200 dark:bg-hk-ink-200/12"
-		: disabled
-			? "border-hk-border-soft bg-hk-surface-muted/40 dark:border-[#f5dea5]/10 dark:bg-white/4"
-			: "border-hk-border-soft bg-hk-surface-card dark:border-[#f5dea5]/14 dark:bg-white/5";
+		: "border-hk-border-soft bg-hk-surface-card dark:border-[#f5dea5]/14 dark:bg-white/5";
 
 	return (
 		<li
 			className={`rounded-hkui-lg border p-3 flex flex-col gap-2 transition-colors ${cardTone}`}
 		>
-			<label
-				className={`flex items-center gap-2.5 select-none ${
-					disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer"
-				}`}
-			>
+			<label className="flex items-center gap-2.5 select-none cursor-pointer">
 				<input
 					type="checkbox"
 					checked={isSelected}
-					disabled={disabled}
 					onChange={onToggle}
 					className="w-[18px] h-[18px] accent-hkui-primary shrink-0"
 				/>
 				<span className="flex items-center gap-2 flex-wrap min-w-0">
 					<strong className="text-sm font-bold text-foreground">
-						{methodLabel(type, option?.displayName)}
+						{methodLabel(type)}
 					</strong>
-					<span className={`text-xs ${subtextTone}`}>{subtext}</span>
 				</span>
 			</label>
 

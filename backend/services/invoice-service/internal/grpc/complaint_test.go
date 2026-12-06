@@ -153,7 +153,7 @@ func newComplaintServer(rows ...domain.Complaint) *InvoiceServer {
 	uc := usecase.NewComplaint(xTx{}, repo, xDocs{owner: xBuyerA}, xIssuers{}, xOutbox{},
 		xBiz{synced: &synced}, nil, func() int64 { seq++; return seq }, nil).
 		WithClock(func() time.Time { return xNow })
-	return NewInvoiceServer(nil, nil, nil, uc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	return NewInvoiceServer(nil, nil, nil, uc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 }
 
 type xIssuers struct{ domain.IssuerRepository }

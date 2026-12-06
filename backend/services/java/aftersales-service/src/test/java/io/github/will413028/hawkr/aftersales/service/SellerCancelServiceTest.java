@@ -65,7 +65,7 @@ class SellerCancelServiceTest {
      * cancelShipment 走到建立 cancel/refund task 時會呼叫 {@code TsidUtil.generate()}，
      * 未初始化會拋 IllegalStateException。TsidUtil 是 JVM 靜態單例、重複 init 會拋，
      * 而 surefire 預設 reuseForks 讓整個 module 的測試共用同一個 JVM——所以吞掉
-     * 「已初始化」例外（比照 shipping-service BuyerStorePickupServiceTest 的作法）。
+     * 「已初始化」例外。
      * node-id-base 700 對齊 application.yml。
      */
     @BeforeAll

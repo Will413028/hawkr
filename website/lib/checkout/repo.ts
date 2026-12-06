@@ -3,16 +3,13 @@
  *
  *   POST /app/checkout/validate     — 結帳即時驗證
  *     Validates the buyer's current selection (skuId+productId+qty) and
- *     returns the cross-seller delivery-temp intersection plus the shipping
- *     options that are valid for the whole basket.
+ *     returns the cross-seller delivery-temp intersection.
  *
- *   POST /app/checkout/shipping_fee — 運費精算 (used on checkout page, not cart)
  *   POST /app/checkout/preview      — 結帳預覽，取得 checkoutId 與精算金額
  *   POST /app/checkout/confirm      — 以 checkoutId 確認下單
  *
- * The cart page calls `validateCheckoutItems()` so the shipping-method picker
- * mirrors what the buyer will actually see at /checkout — no UI surprise when
- * a method the cart showed turns out to be unavailable for cold-chain items.
+ * The cart page calls `validateCheckoutItems()` so the delivery temperature it
+ * hands to /checkout comes from the same validation the backend enforces.
  */
 
 import { authedFetch } from "../api/client";
@@ -25,11 +22,7 @@ export interface CheckoutItemInput {
 
 export interface CheckoutPreviewRequest {
 	items: CheckoutItemInput[];
-	shippingMethod: string;
 	deliveryTemp: string;
-	receiverZipCode?: string;
-	storeId?: string;
-	storeName?: string;
 	couponTemplateId?: string;
 	/**
 	 * 是否為和單（多賣家合併結帳）。default false=單賣家；
@@ -42,11 +35,8 @@ export interface CheckoutPreviewResult {
 	checkoutId: string;
 	subtotal: number;
 	/**
-	 * Null when the backend preview response omits every shipping-fee
-	 * field. The previous `number` default of 0 made "field missing"
-	 * indistinguishable from "free shipping", so the UI always showed
-	 * 「免運」even when it should have fallen back to the carrier estimate
-	 * from `/app/checkout/shipping_fee` or the option's `fee`.
+	 * Null when the backend preview response omits every shipping-fee field,
+	 * so a missing field stays distinguishable from a fee of 0.
 	 */
 	shippingFee: number | null;
 	discountAmount: number;
@@ -222,16 +212,6 @@ export interface CheckoutConfirmResult {
 	raw: Record<string, unknown>;
 }
 
-export interface AvailableShippingOption {
-	shippingMethod: string;
-	label: string;
-	fee: number;
-	feePayer?: string;
-	freeShippingEligible: boolean;
-	freeShippingThreshold?: number;
-	deliveryTemp?: string;
-}
-
 export interface CheckoutValidationError {
 	errorCode: string;
 	errorMessage: string;
@@ -253,19 +233,9 @@ export interface UnavailableItem {
 
 export interface CheckoutValidateResult {
 	valid: boolean;
-	availableShippingOptions: AvailableShippingOption[];
+	deliveryTempIntersection: string[];
 	errors: CheckoutValidationError[];
 	unavailableItems: UnavailableItem[];
-}
-
-interface AvailableShippingOptionWire {
-	deliveryTemp?: string;
-	fee?: string;
-	feePayer?: string;
-	freeShippingEligible?: boolean;
-	freeShippingThreshold?: string;
-	label?: string;
-	shippingMethod?: string;
 }
 
 interface UnavailableItemWire {
@@ -277,7 +247,7 @@ interface UnavailableItemWire {
 }
 
 interface ValidateWireData {
-	availableShippingOptions?: AvailableShippingOptionWire[];
+	deliveryTempIntersection?: string[];
 	errors?: Array<{ errorCode?: string; errorMessage?: string }>;
 	unavailableItems?: UnavailableItemWire[];
 	valid?: boolean;
@@ -350,63 +320,13 @@ function normalizeItems(items: CheckoutItemInput[]) {
 
 /** preview 與 confirm 共用的 body。 */
 function checkoutPayload(body: CheckoutPreviewRequest) {
-	const receiverZipCode = body.receiverZipCode?.trim();
 	return {
 		items: normalizeItems(body.items),
-		shippingMethod: body.shippingMethod,
 		deliveryTemp: body.deliveryTemp,
-		...(receiverZipCode ? { receiverZipCode } : {}),
-		...(body.storeId ? { storeId: body.storeId } : {}),
-		...(body.storeName ? { storeName: body.storeName } : {}),
 		...(body.couponTemplateId
 			? { couponTemplateId: body.couponTemplateId }
 			: {}),
 		...(body.consolidated ? { consolidated: true } : {}),
-	};
-}
-
-export interface ShippingFeeRequest {
-	items: CheckoutItemInput[];
-	shippingMethod: string;
-	deliveryTemp: string;
-	receiverZipCode: string;
-}
-
-export interface ShippingFeeResult {
-	shippingFee: number;
-	freeShippingEligible: boolean;
-}
-
-interface ShippingFeeWireData {
-	shippingFee?: string;
-	freeShippingEligible?: boolean;
-}
-
-/**
- * POST /app/checkout/shipping_fee — precise fee for home delivery once the
- * buyer has picked an address. The validate endpoint returns an estimate;
- * shipping_fee re-runs the carrier's weight/volume/zone math with the real
- * zip code so the buyer sees the actual amount before swiping to pay.
- */
-export async function calculateShippingFee(
-	body: ShippingFeeRequest,
-): Promise<ShippingFeeResult> {
-	const env = await authedFetch<ShippingFeeWireData>(
-		"/app/checkout/shipping_fee",
-		{
-			method: "POST",
-			json: {
-				items: normalizeItems(body.items),
-				shippingMethod: body.shippingMethod,
-				deliveryTemp: body.deliveryTemp,
-				receiverZipCode: body.receiverZipCode,
-			},
-		},
-	);
-	const data = env.data ?? {};
-	return {
-		shippingFee: toNum(data.shippingFee) ?? 0,
-		freeShippingEligible: Boolean(data.freeShippingEligible),
 	};
 }
 
@@ -422,17 +342,7 @@ export async function validateCheckoutItems(
 	const data = env.data ?? {};
 	return {
 		valid: Boolean(data.valid),
-		availableShippingOptions: (data.availableShippingOptions ?? []).map(
-			(o): AvailableShippingOption => ({
-				shippingMethod: String(o.shippingMethod ?? ""),
-				label: String(o.label ?? ""),
-				fee: toNum(o.fee) ?? 0,
-				feePayer: o.feePayer ? String(o.feePayer) : undefined,
-				freeShippingEligible: Boolean(o.freeShippingEligible),
-				freeShippingThreshold: toNum(o.freeShippingThreshold),
-				deliveryTemp: o.deliveryTemp ? String(o.deliveryTemp) : undefined,
-			}),
-		),
+		deliveryTempIntersection: (data.deliveryTempIntersection ?? []).map(String),
 		errors: (data.errors ?? []).map((e) => ({
 			errorCode: String(e.errorCode ?? ""),
 			errorMessage: String(e.errorMessage ?? ""),

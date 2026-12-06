@@ -2,7 +2,7 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { LOCAL_PRIVATE_KEYS } from "../../lib/auth/local-private-keys";
 import { CART_UPDATED_EVENT } from "../../lib/cart";
 import type { CartGroupWire, CartItemWire } from "../../lib/cart/types";
-import { ShippingMethod, ShippingTemperature } from "../../lib/codemeta/enums";
+import { ShippingTemperature } from "../../lib/codemeta/enums";
 import { expectNoAxeViolations } from "./helpers/axe";
 import {
 	mockBuyerAddresses,
@@ -111,7 +111,7 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 	let refreshGate: ReturnType<typeof deferred> | undefined;
 	let fisheryGate: ReturnType<typeof deferred> | undefined;
 	let cartReads = 0;
-	const READ_ONLY_CHECKOUT = ["/validate", "/shipping_fee"];
+	const READ_ONLY_CHECKOUT = ["/validate"];
 	await page.route("**/api/v1/app/checkout/**", (route) => {
 		const path = new URL(route.request().url()).pathname;
 		if (!READ_ONLY_CHECKOUT.some((suffix) => path.endsWith(suffix))) {
@@ -191,31 +191,7 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 				data: {
 					valid: true,
 					errors: [],
-					availableShippingOptions: [
-						{
-							shippingMethod: ShippingMethod.TAQBIN,
-							deliveryTemp: ShippingTemperature.CHILLED,
-							label: fishery ? "海味店冷藏宅配" : "農場冷藏宅配",
-							fee: fishery ? "160" : "90",
-							freeShippingEligible: false,
-						},
-					],
-				},
-			},
-		});
-	});
-	await page.route("**/api/v1/app/checkout/shipping_fee", (route) => {
-		const { items } = route.request().postDataJSON() as {
-			items: { skuId: string }[];
-		};
-		return route.fulfill({
-			json: {
-				code: 0,
-				data: {
-					shippingFee: items.some((row) => row.skuId === SKU.fish)
-						? "160"
-						: "90",
-					freeShippingEligible: false,
+					deliveryTempIntersection: [ShippingTemperature.CHILLED],
 				},
 			},
 		});
@@ -306,6 +282,16 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 	});
 }
 
+async function expectSummaryTotals(
+	page: Page,
+	subtotal: string,
+	total: string = subtotal,
+) {
+	const summary = page.locator("aside");
+	await expect(summary.locator(".cart-type-amount")).toHaveText(subtotal);
+	await expect(summary.locator(".cart-type-total")).toHaveText(total);
+}
+
 test("依店家選取商品，切店等待物流更新且結帳只帶可購買商品 @ui", async ({
 	page,
 	baseURL,
@@ -334,9 +320,7 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 		0,
 	);
 	await expect(page.locator(".cart-page__checkout-seller")).toContainText(FARM);
-	await expect(
-		page.locator("aside").getByText("NT$ 320", { exact: true }),
-	).toBeVisible();
+	await expectSummaryTotals(page, "NT$ 320");
 	await expectNoAxeViolations(page, "/cart");
 	await capture(page, testInfo, "store-selection-farm");
 
@@ -353,19 +337,11 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 			.poll(() => fixture.validations.some((ids) => ids.includes(SKU.fish)))
 			.toBe(true);
 		await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
-		await expect(
-			page.locator("aside").getByText("NT$ 530", { exact: true }),
-		).toBeVisible();
+		await expectSummaryTotals(page, "NT$ 530", "計算中…");
 	} finally {
 		shipping.release();
 	}
 	await expect(checkout(page)).toHaveAttribute("aria-disabled", "false");
-	await expect(
-		page
-			.locator("aside")
-			.getByRole("definition")
-			.filter({ hasText: /^NT\$ 160$/ }),
-	).toBeVisible();
 	await capture(page, testInfo, "store-selection-fishery");
 	await seller(page, FARM)
 		.getByRole("button", { name: "改選本店商品", exact: true })
@@ -394,7 +370,7 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 		.toMatchObject({
 			seller: { key: "901", name: FARM },
 			selectedSkuIds: [SKU.pear, SKU.pineapple],
-			shipping: { fee: 90 },
+			deliveryTemp: ShippingTemperature.CHILLED,
 		});
 	expect(
 		fixture.validations.every((ids) => !ids.includes(SKU.unavailable)),

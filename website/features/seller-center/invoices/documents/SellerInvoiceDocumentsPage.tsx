@@ -16,21 +16,6 @@
  * 🔴 **篩選狀態放 URL query 不放 React state**：讓 S01 與儀表板可深連結、瀏覽器上一頁
  * 回得到原篩選，也與 `SellerOrdersPage` 的 `?tab=` / `?focus=` 既有慣例一致。
  *
- * 🔴 **第 6、7 欄是兩個彼此獨立的狀態維度，必須是兩顆 Chip、不可合併**：後端明令
- * 禁止合成「綜合狀態」，合成之後前端就無法履行「出貨不受影響」這句話。
- *
- * ✅ **`paidAt` 與 `shipmentStatus` 已由後端填值**（backend#3019，2026-09-02）：
- * `paidAt` 取 `invoice_documents.paid_at`（開票當下落下的收款時點）；
- * `shipmentStatus` 由 invoice-service 逐頁向 shipping-service 批次查。
- *
- * 🔴 **`shipmentStatus` 的空字串只有在 `shipmentStatusDegraded === false` 時
- * 才等於「還沒出貨」。** 兩者塌在一起正是這一欄原本只敢畫 `—` 的理由：降級時每一列
- * 都會是空字串，而空白會被讀成「還沒出貨」——一句我們無從得知的話。
- * ⇒ 判定一律走 `shipmentStatusDisplay()`（`lib/invoices/display.ts`，有單元測試守著），
- * 不要在這個檔案裡自己寫 `if`。
- *
- * ⚠️ 值域是 `ShippingStatus` 的 value（數字字串）⇒ 直接畫上去賣家看到的是「210」。
- *
  * ⚠️ 2026-09-02 之前建立的文件 `paid_at` 是 NULL ⇒ 那些列的 `paidAt` 仍是 `—`。
  */
 
@@ -62,10 +47,7 @@ import {
 	useSellerInvoiceOverview,
 } from "@/lib/hooks/useSellerInvoices";
 import { usePathname } from "@/lib/intl/navigation";
-import {
-	formatInvoiceAmount,
-	shipmentStatusDisplay,
-} from "@/lib/invoices/display";
+import { formatInvoiceAmount } from "@/lib/invoices/display";
 import type { SellerInvoiceDocumentItem } from "@/lib/invoices/seller-types";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { SellerEmptyState } from "../../components/SellerEmptyState";
@@ -84,7 +66,7 @@ import { SellerReceivedInvoicesPanel } from "./SellerReceivedInvoicesPanel";
 
 const OVERVIEW_HREF = "/seller-center/invoices";
 const PAGE_SIZE = 20;
-const COLUMNS = 8;
+const COLUMNS = 7;
 
 /** `YYYY-MM-DD` 嚴格驗證。後端對帶斜線／空字串的日期會回全部歷史 ⇒ 格式驗證要在
  *  最上游一次做對，不合法就**不發請求**。 */
@@ -175,7 +157,6 @@ export function SellerInvoiceDocumentsPage() {
 	});
 
 	const records = result?.records ?? [];
-	const shipmentDegraded = result?.shipmentStatusDegraded ?? false;
 	const totalPages = result
 		? Math.max(1, Math.ceil(result.total / PAGE_SIZE))
 		: 1;
@@ -330,7 +311,6 @@ export function SellerInvoiceDocumentsPage() {
 										<th scope="col">開票方式</th>
 										<th scope="col">金額</th>
 										<th scope="col">發票狀態</th>
-										<th scope="col">出貨狀態</th>
 										<th scope="col">更新時間</th>
 									</tr>
 								</thead>
@@ -383,7 +363,6 @@ export function SellerInvoiceDocumentsPage() {
 												key={item.summary.documentId}
 												item={item}
 												highlight={focusDocumentId === item.summary.documentId}
-												shipmentDegraded={shipmentDegraded}
 											/>
 										))
 									)}
@@ -438,12 +417,7 @@ export function SellerInvoiceDocumentsPage() {
 										status: display.label,
 									};
 								}}
-								renderDetails={(item) => (
-									<DocumentMobileDetails
-										item={item}
-										shipmentDegraded={shipmentDegraded}
-									/>
-								)}
+								renderDetails={(item) => <DocumentMobileDetails item={item} />}
 							/>
 						) : null}
 					</section>
@@ -503,36 +477,6 @@ function EmptyBody({
 	);
 }
 
-/** 出貨狀態與付款時間目前後端恆為空字串（見檔頭）；空值一律 `—`，不猜。 */
-function ShipmentStatusChip({
-	code,
-	degraded,
-}: {
-	code: string;
-	degraded: boolean;
-}) {
-	const view = shipmentStatusDisplay(code, degraded);
-	if (view.kind === "degraded") {
-		return (
-			<Chip variant="flat" color="warning" size="sm">
-				暫時無法取得
-			</Chip>
-		);
-	}
-	if (view.kind === "none") {
-		return (
-			<Chip variant="flat" size="sm">
-				—
-			</Chip>
-		);
-	}
-	return (
-		<Chip variant="flat" size="sm">
-			{view.label}
-		</Chip>
-	);
-}
-
 function dash(value: string): string {
 	return value || "—";
 }
@@ -540,11 +484,9 @@ function dash(value: string): string {
 function DocumentRow({
 	item,
 	highlight,
-	shipmentDegraded,
 }: {
 	item: SellerInvoiceDocumentItem;
 	highlight: boolean;
-	shipmentDegraded: boolean;
 }) {
 	const display = invoiceDocumentDisplay(item.summary.status);
 	return (
@@ -578,12 +520,6 @@ function DocumentRow({
 				<Chip variant="flat" color={display.color} size="sm">
 					{display.label}
 				</Chip>
-			</td>
-			<td>
-				<ShipmentStatusChip
-					code={item.shipmentStatus}
-					degraded={shipmentDegraded}
-				/>
 			</td>
 			<td>
 				<span className="flex flex-col gap-1">
@@ -620,13 +556,7 @@ function DocumentRow({
 	);
 }
 
-function DocumentMobileDetails({
-	item,
-	shipmentDegraded,
-}: {
-	item: SellerInvoiceDocumentItem;
-	shipmentDegraded: boolean;
-}) {
+function DocumentMobileDetails({ item }: { item: SellerInvoiceDocumentItem }) {
 	const display = invoiceDocumentDisplay(item.summary.status);
 	return (
 		<>
@@ -646,10 +576,6 @@ function DocumentMobileDetails({
 					<Chip variant="flat" color={display.color} size="sm">
 						{display.label}
 					</Chip>
-					<ShipmentStatusChip
-						code={item.shipmentStatus}
-						degraded={shipmentDegraded}
-					/>
 					<Chip variant="flat" size="sm">
 						{INVOICE_FULFILLMENT_MODE_LABEL[item.invoiceMode] ??
 							dash(item.invoiceMode)}

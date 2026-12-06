@@ -4,10 +4,10 @@ import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
 
 export const CHECKOUT_DRAFT_STORAGE_KEY = LOCAL_PRIVATE_KEYS.checkoutDraft.key;
 /**
- * Recipient / store-pickup carry the buyer's name, phone and address (PII).
+ * Recipient carries the buyer's name, phone and address (PII).
  * They live in sessionStorage, not localStorage, so they survive a reload of
  * the checkout page but do NOT linger on a shared machine after the tab closes.
- * The non-PII selection (skus / shipping / coupon) stays in localStorage so the
+ * The non-PII selection (skus / delivery temperature / coupon) stays in localStorage so the
  * cross-tab `storage` double-submit guard keeps working.
  */
 const CHECKOUT_DRAFT_PII_KEY = LOCAL_PRIVATE_KEYS.checkoutDraftPii.key;
@@ -17,16 +17,6 @@ export interface CheckoutDraftRecipient {
 	name: string;
 	phone: string;
 	line: string;
-	zipCode?: string;
-}
-
-export interface CheckoutDraftStorePickup {
-	id?: string;
-	storeId: string;
-	storeName: string;
-	storeAddress?: string;
-	receiverName: string;
-	receiverPhone: string;
 }
 
 export interface CheckoutDraftCoupon {
@@ -48,7 +38,7 @@ export interface CheckoutDraftSeller {
  *
  * Items 來源在 checkout 頁 mount 時直接 await loadCart() 拿後端權威 cart,
  * 與 buyer-app 行為對齊(後端是唯一真實來源)。draft 只負責跨路由傳遞
- * 使用者在 /cart 頁的選擇:勾了哪些 sku、選哪家賣家、配送、優惠券、收件人。
+ * 使用者在 /cart 頁的選擇:勾了哪些 sku、選哪家賣家、配送溫層、優惠券、收件人。
  *
  * 不存 items 快照與 totals,避免 stale 資料被誤帶進 confirm payload。
  */
@@ -58,21 +48,14 @@ export interface CheckoutDraft {
 	validateAt: number;
 	seller: CheckoutDraftSeller;
 	selectedSkuIds: string[];
-	shipping: {
-		method: string;
-		deliveryTemp: string;
-		label: string;
-		fee: number;
-	};
+	deliveryTemp: string;
 	recipient?: CheckoutDraftRecipient;
-	storePickup?: CheckoutDraftStorePickup;
 	coupon?: CheckoutDraftCoupon;
 	note: string;
 }
 
 interface CheckoutDraftPii {
 	recipient?: CheckoutDraftRecipient;
-	storePickup?: CheckoutDraftStorePickup;
 }
 
 function isCheckoutDraft(value: unknown): value is CheckoutDraft {
@@ -85,8 +68,7 @@ function isCheckoutDraft(value: unknown): value is CheckoutDraft {
 		draft.selectedSkuIds.every(
 			(id) => typeof id === "string" && id.length > 0,
 		) &&
-		typeof draft.shipping?.method === "string" &&
-		typeof draft.shipping?.deliveryTemp === "string" &&
+		typeof draft.deliveryTemp === "string" &&
 		typeof draft.seller?.key === "string" &&
 		typeof draft.createdAt === "number"
 	);
@@ -116,7 +98,6 @@ export function readCheckoutDraft(): CheckoutDraft | null {
 		return {
 			...parsed,
 			recipient: pii.recipient ?? parsed.recipient,
-			storePickup: pii.storePickup ?? parsed.storePickup,
 		};
 	} catch {
 		return null;
@@ -125,13 +106,13 @@ export function readCheckoutDraft(): CheckoutDraft | null {
 
 export function writeCheckoutDraft(draft: CheckoutDraft) {
 	if (typeof window === "undefined") return;
-	const { recipient, storePickup, ...base } = draft;
+	const { recipient, ...base } = draft;
 	window.localStorage.setItem(CHECKOUT_DRAFT_STORAGE_KEY, JSON.stringify(base));
 	try {
-		if (recipient || storePickup) {
+		if (recipient) {
 			window.sessionStorage.setItem(
 				CHECKOUT_DRAFT_PII_KEY,
-				JSON.stringify({ recipient, storePickup }),
+				JSON.stringify({ recipient }),
 			);
 		} else {
 			window.sessionStorage.removeItem(CHECKOUT_DRAFT_PII_KEY);

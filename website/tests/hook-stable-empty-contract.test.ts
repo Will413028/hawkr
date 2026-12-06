@@ -26,7 +26,7 @@ const ALLOWED = new Map<string, string[]>([
 			"freshPages[index]?.products ?? [],",
 		],
 	],
-	["lib/hooks/useShippingOptions.ts", ["validationErrors: [],"]],
+	["lib/hooks/useCheckoutValidation.ts", ["validationErrors: [],"]],
 	[
 		"lib/hooks/useCart.ts",
 		["const snapshot = queryClient.getQueryData<CartItem[]>(cartKey) ?? [];"],

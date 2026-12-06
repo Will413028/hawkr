@@ -149,25 +149,6 @@
 
 ---
 
-## ShippingRoute
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 結帳預覽回應 `shippingRoute` 直接送 Value 給前端（`gateway/internal/handler/checkout.go:41`；值來源 `CheckoutService.java:279` 的 `route.value()`）
-- **使用服務**: shipping
-- **DB 儲存欄位**: shipping_fee_configs.route（存 Value）
-- **說明**: 運費計算路線（依寄送/收件區域組合）
-- **特殊方法**: 無（路線解析見 common-core `helper/ShippingRouteRules`，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| DOMESTIC | DOMESTIC | 3501 | 本島互寄 | 本島 → 本島（標準費率） |
-| TO_OFFSHORE | TO_OFFSHORE | 3502 | 寄離島 | 本島 → 離島（加價） |
-| FROM_OFFSHORE | FROM_OFFSHORE | 3503 | 離島寄出 | 離島 → 本島（加價） |
-| OFFSHORE_TO_OFFSHORE | OFFSHORE_TO_OFFSHORE | 3504 | 離島互寄 | 離島 → 離島（加價） |
-
----
-
 ## WeightUnit
 
 - **類別**: 業務類型碼
@@ -255,7 +236,6 @@
 | PRODUCT | PRODUCT | 7101 | PRODUCT | 商品展示圖片引用 |
 | PRODUCT_DESC | PRODUCT_DESC | 7102 | PRODUCT_DESC | 商品描述圖片引用 |
 | SELLER_LOGO | SELLER_LOGO | 7103 | SELLER_LOGO | 賣家 logo 引用 |
-| SHIPPING | SHIPPING | 7104 | SHIPPING | 物流相關圖片引用 |
 | SELLER_COVER | SELLER_COVER | 7105 | SELLER_COVER | 賣家封面圖片引用 |
 | IDENTITY_VERIFICATION | IDENTITY_VERIFICATION | 7106 | IDENTITY_VERIFICATION | 使用者實名驗證圖片引用 |
 | CHAT_MESSAGE | CHAT_MESSAGE | 7107 | CHAT_MESSAGE | 聊天訊息圖片引用 |
@@ -270,7 +250,6 @@
 | GOVERNANCE_EVIDENCE | GOVERNANCE_EVIDENCE | 7118 | GOVERNANCE_EVIDENCE | 商家治理檢舉/申訴佐證圖片引用（seller_violation_reports.evidence_asset_ids / seller_violations.appeal_evidence_asset_ids） |
 | RECIPE | RECIPE | 7119 | RECIPE | 食譜主圖引用 |
 | INVOICE_DOCUMENT | INVOICE_DOCUMENT | 7120 | INVOICE_DOCUMENT | 電子發票／折讓單 PDF 引用（invoice-service 經 media-service `ServerUploadSecureAndFinalize` 寫入 `secure/invoice_document/` 前綴，僅供三條 PDF 下載端點以 `GetSecureAssetInternal` 取用；58 §8.1） |
-| DELIVERY_POD | DELIVERY_POD | 7121 | DELIVERY_POD | 配送送達憑證（Uber POD 照片／簽名）；shipping-service 經 media-service `ServerUploadSecureAndFinalize` 寫入 `secure/delivery_pod/` 前綴，僅供授權端點以 `GetSecureAssetInternal` 取用（66 §7.8） |
 | SELLER_PROSPECT_LOGO | SELLER_PROSPECT_LOGO | 7122 | SELLER_PROSPECT_LOGO | 站外業者 logo 引用（seller_prospects.logo_key；與正式賣家的 SELLER_LOGO 分開，兩者的 owner 表與生命週期不同） |
 | SELLER_PROSPECT_COVER | SELLER_PROSPECT_COVER | 7123 | SELLER_PROSPECT_COVER | 站外業者封面圖片引用（seller_prospects.cover_key；同上，不與 SELLER_COVER 共用前綴） |
 | OTHER | OTHER | 7199 | OTHER | 未分類圖片引用 |
@@ -291,7 +270,7 @@
 >
 > **擁有者（B1-5 之後）**：單體的 Go media（`internal/modules/media`）不使用 `ref_type`——擁有者模組以資產 ID 直接擁有資產，Go 的 `ref_type.go` 已隨 B1-5 刪除。這組值只剩舊契約（`pkg/media`、Java media-service）使用，凍結到對應呼叫端搬遷、Java media 退場時刪除：
 >
-> - 擁有者是 Java media（只有 Java 服務呼叫，沒有任何 Go 呼叫端）：`PRODUCT`（7101）、`PRODUCT_DESC`（7102）、`SHIPPING`（7104）、`AFTERSALE`（7110）、`BUYER_AVATAR`（7112）、`ORDER_RECEIPT`（7113）、`DELIVERY_POD`（7121）、`OTHER`（7199）。
+> - 擁有者是 Java media（只有 Java 服務呼叫，沒有任何 Go 呼叫端）：`PRODUCT`（7101）、`PRODUCT_DESC`（7102）、`AFTERSALE`（7110）、`BUYER_AVATAR`（7112）、`ORDER_RECEIPT`（7113）、`OTHER`（7199）。
 > - 舊 Go 服務仍帶它呼叫 Java media：`SELLER_LOGO`、`SELLER_COVER`、`IDENTITY_VERIFICATION`、`CERTIFICATION`、`GOVERNANCE_EVIDENCE`、`SELLER_PROSPECT_LOGO`、`SELLER_PROSPECT_COVER`（seller-service）、`CHAT_MESSAGE`（im-service）、`AI_STYLE`（ai-service）、`ORDER_REVIEW`（review-service）、`INVOICE_DOCUMENT`（invoice-service）；各服務搬進單體或改寫時退場。
 > - 沒有任何呼叫端：`POST`（7108）、`BANNER`（7109）、`RECIPE`（7119），隨 Java media 退場時刪。
 
@@ -490,90 +469,6 @@
 
 ---
 
-## ShipmentAnomalyType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping, notification, gateway
-- **DB 儲存欄位**: shipment_anomaly_acknowledgments.anomaly_type（VARCHAR(40)，存 Value）
-- **說明**: 配送異常類型。由 shipping-service 之既有 scheduler 與 webhook consumer 偵測 shipments / seller_shipment_settings 既有狀態欄位（status / tcat_call_status / label_print_status / payuni_submit_status）異常時發布 `shipment.anomaly.detected` event 用。**異常本身的狀態仍以 shipments 既有欄位為唯一真實來源**，本 enum 僅標示「賣家收到通知時看到的異常分類」。詳見 [06 §5.21](../detailed-design/06-shipping-service-detailed-design.md#521-配送異常賣家通知)。
-- **特殊方法**: 無（severity 對應規則放在 `common-core/utils/code/helper/ShipmentAnomalyRules`，跨服務共用，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| TCAT_CALL_FAILED | TCAT_CALL_FAILED | TCAT_CALL_FAILED | 黑貓叫件未完成 | 賣家呼叫黑貓後 24h 內 tcat_call_status 仍為 REQUESTED（4202） |
-| CVS_LABEL_UNPRINTED | CVS_LABEL_UNPRINTED | CVS_LABEL_UNPRINTED | 超商標籤未列印 | 賣家列印超商標籤後 48h 仍未交件（label_print_status 卡 4102） |
-| PROVIDER_STATUS_ABNORMAL | PROVIDER_STATUS_ABNORMAL | PROVIDER_STATUS_ABNORMAL | 物流商回報異常 | shipments.status=33（異常）。41 CANCELLED 為賣家自取消（不算物流商異常），44 走 PACKAGE_LOST |
-| PACKAGE_LOST | PACKAGE_LOST | PACKAGE_LOST | 包裹遺失（卡待取貨） | shipments.status 卡 32 待取貨超過 7 天 |
-| DELIVERY_OVERDUE | DELIVERY_OVERDUE | DELIVERY_OVERDUE | 配送逾期 | 超過 expected_delivery_date 且物流商超過 3 天無狀態更新（軌跡近期仍活躍視為仍在正常移動，不打異常） |
-| PAYUNI_LGS_NO_CODE | PAYUNI_LGS_NO_CODE | PAYUNI_LGS_NO_CODE | PayUni 回 SUCCESS 但無三段碼 | PayUni 列印 Webhook SUCCESS 但 partnerId / odno / validationNo 為空（B-143 重現） |
-| RETURN_STUCK | RETURN_STUCK | RETURN_STUCK | 退貨流程卡住 | aftersale_case 退貨流程超過 14 天無狀態進展 |
-| UBER_COURIER_UNASSIGNED | UBER_COURIER_UNASSIGNED | UBER_COURIER_UNASSIGNED | Uber 外送員未指派 | 建單成功後停在 UNPROCESSED(91) 超過 30 分鐘仍未指派外送員（66 §5.1.11） |
-| UBER_PICKUP_STUCK | UBER_PICKUP_STUCK | UBER_PICKUP_STUCK | Uber 取件停滯 | 停在 COURIER_ASSIGNED(933) 超過 45 分鐘仍未取件（66 §5.1.11） |
-| UBER_CREATE_UNKNOWN_UNRESOLVED | UBER_CREATE_UNKNOWN_UNRESOLVED | UBER_CREATE_UNKNOWN_UNRESOLVED | Uber 建單結果未知且未收斂 | CREATE_UNKNOWN(991) 超過回查窗仍未知（66 §5.1.11） |
-| UBER_POD_MISSING | UBER_POD_MISSING | UBER_POD_MISSING | Uber 送達憑證缺漏 | delivered 後 7 天內未取得任何 POD（66 §5.1.11／INV-U5） |
-
-> 🔴 **擴充本 enum ≠ 賣家會收到推播，兩者是各自獨立的兩份清單**：
-> 賣家 Dashboard 的「目前有異常」候選由 `ShipmentAnomalyRules.abnormalShipmentStatusValues()`
-> 這份**獨立的硬編碼集合**決定，實讀逐字 `Set.of(ShippingStatus.ABNORMAL.value(), ShippingStatus.PACKAGE_LOST.value())`（＝`{33,44}`），
-> 它錨在 `shipments.status` 而不是錨在本 enum。
-> Uber 的四個新異常最終都會讓 `shipments.status` 落在 `33`（ABNORMAL）⇒ **恰好已被涵蓋，因此本波不改該集合**。
->
-> 🔴 **這是巧合不是設計**（66 §5.1.11 逐字）。日後若有任何 Uber／其他 provider 的異常**不落在 `33`／`44`**，
-> 這一格必須重判：新增一個 `ShipmentAnomalyType` 值**不會**讓它自動出現在 Dashboard 或推播裡，而且完全無聲。
-> 判準：新增值時問「它會讓 `shipments.status` 變成什麼？」答案不在 `{33,44}` 內 ⇒ 必須同時擴 `abnormalShipmentStatusValues()`。
->
-> ⚠️ **severity 的第二份拷貝**：`ShipmentAnomalyRules.severityOf()` 的對應規則同時硬編在
-> shipping-service `ShipmentAnomalyQueryMapper` 的 `SEVERITY_HIGH_TYPES`／`SEVERITY_MEDIUM_TYPES`／`SEVERITY_LOW_TYPES`
-> 三個具名常數（組成 `CASE_SEVERITY` 這一段 SQL）。
-> ⚠️ 本節原本寫「`CASE_SEVERITY`／`CASE_SEVERITY_A` 兩個 SQL 片段」——**後者從來不存在**，
-> 那是文件與 javadoc 的集體幽靈引用，2026-09-12 實查後清除（跟著它找的人會找一個永遠找不到的東西，
-> 並誤以為「兩份都改了」）。
-> 🔴 **新增值只改 helper 不改 SQL ⇒ Dashboard 與推播兩邊靜默脫節**。兩處必須同批改。
-> ✅ **這件事現在由測試守著**：`ShipmentAnomalySeverityMappingTest` 對本 enum 逐值斷言
-> 「恰好落在三組其中一組」，漏同步 ⇒ build 紅。`CASE_SEVERITY` 也已改以 `ELSE 'HIGH'` 收尾——
-> 未知值**吵**而不是靜默降級。
-> ⚠️ 那支測試是被**變異證明過需要**才寫的：在它存在之前，同時注入「拿掉一個 HIGH 值」＋
-> 「`ELSE` 改回 `LOW`」兩個變異，shipping-service 的 375 支測試**全綠**。
-
----
-
-## ShipmentAnomalySeverity
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping, notification, gateway
-- **DB 儲存欄位**: 無（推導值，不落地）
-- **說明**: 配送異常嚴重度。由 `ShipmentAnomalyRules.severityOf(ShipmentAnomalyType)` 從 anomaly type 推導；HIGH 觸發即時 FCM、MEDIUM 早晚摘要、LOW 僅寫 inbox 不推 push（推送節奏由 notification-service 端策略決定）。
-- **特殊方法**: 無（推導規則放 shipping-service helper）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| LOW | LOW | LOW | 低 | 流程慢但非急迫（如 RETURN_STUCK） |
-| MEDIUM | MEDIUM | MEDIUM | 中 | 賣家需注意，早晚摘要推送 |
-| HIGH | HIGH | HIGH | 高 | 賣家需立即處理，即時推送 |
-
----
-
-## ShipmentAnomalyAckAction
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping, gateway
-- **DB 儲存欄位**: shipment_anomaly_acknowledgments.action（VARCHAR(16)，存 Value）
-- **說明**: 賣家對單一配送異常的處置動作。**僅紀錄使用者操作**，不參與資料一致性 — 異常本身狀態仍以 shipments 表欄位為唯一真實來源（見[後端服務責任邊界規範](../dev-guidelines/backend-service-responsibility-boundaries.md) §六）。Dashboard 查詢時 LEFT JOIN ack 表，已 ack 的隱藏。shipment 狀態恢復後 dashboard 自動不顯示（無需動 ack 表）。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| ACKNOWLEDGED | ACKNOWLEDGED | ACKNOWLEDGED | 已處理 | 賣家確認已採取處理動作（聯絡客戶 / 重列印 / 重叫件等） |
-| IGNORED | IGNORED | IGNORED | 已忽略 | 賣家確認不需 dashboard 提示，但異常仍存在（如已透過其他管道處理） |
-
----
-
 ## ProviderSource
 
 - **類別**: 業務類型碼
@@ -583,7 +478,7 @@
 - **DB 儲存欄位**: 無（推導值，不落地；由 order-service `OrderGrpcService.resolveProviderSource(status)` 依訂單狀態推導，aftersales-service 依售後單所處階段直接指定）
 - **說明**: 訂單／售後單在「與第三方對帳」時，`providerStatus` / `providerMessage` 這組欄位究竟來自哪一個第三方環節（[09 §29 異常訂單](../detailed-design/09-aftersales-service-detailed-design.md)）。決定 ADM 異常訂單頁要把 provider 回應歸類到金流還是物流，以及要補哪些對帳細節欄位（`providerTradeNo` / `providerRefundNo` / `shipTradeNo`）。**空字串代表「該訂單目前沒有第三方環節可對帳」，不是本 enum 的成員**，前端不得為空字串準備標籤。
 - **特殊方法**: 無
-- **編碼選擇**: Value 採 UPPER_SNAKE 字串（同 `ShipmentAnomalyAckAction` / `AppType` 慣例），不佔數字值段。
+- **編碼選擇**: Value 採 UPPER_SNAKE 字串（同 `AppType` 慣例），不佔數字值段。
 - **為什麼是 `前端可見: Yes`**（會被拿來跟 `DelegationAuditAction` 比，所以寫清楚）：本值**真的會送到買賣家 App**——`gateway/internal/handler/order.go` 的訂單詳情與 `aftersales.go` 的售後詳情都在 `/app/*` 路徑下回傳 `providerContext.providerSource`。目前兩支 App 都還沒有消費點，但它已經在對外 wire 上，值域就該對前端公開。這與 `DelegationAuditAction`（標 `No`，只走 `--admin` allowlist）的差別是：後者**只存在於 ADM 治理路徑，從不出現在買賣家的任何回應裡**，把它翻成 `Yes` 等於平白外洩內部治理值域。判準是「這個值會不會出現在買賣家前端拿得到的回應中」，不是「哪個前端目前有在用」。
 
 | Name | Code | Value | Label | Description |
@@ -1394,41 +1289,6 @@
 
 ---
 
-## FulfillmentAction
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— `allowedActions[].action` 是跨 repo 契約，四份前端拷貝皆適用
-- **使用服務**: shipping, order, gateway
-- **DB 儲存欄位**: 無（API 回應欄位 `allowedActions[].action` 的值域）
-- **說明**: **配送／履約軸**的領域動作值域，19 值。🔴 **fail-closed**：表上沒列的 action 一律不可用，前端只准 fallback 到 `view_only`，**不得自行猜測或退化成其他動作**。🔴 **與 provider capability 是兩層**：capability 回答「這個 provider 的 API 有沒有這個能力」，本 enum 的動作回答「這顆按鈕現在能不能按」；銜接兩層的是每個 action 自己宣告的 `requiresProviderCall`（且逐 provider 可覆寫）——`requiresProviderCall=false` 的動作（如 handover，以及 3002／3005 的 cancel）**不因 capability 為 empty 而消失**。URL 一律走 `allowedActions[].href`，前端不得自行組路徑。
-- **特殊方法**: 無
-- **相關設計書**: [65 §4.4.1a／§4.4.1c](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| DISPATCH | DISPATCH | dispatch | 派車／叫件 | 配送推進群。3001 黑貓叫件、3003 Uber 建單即派車 |
-| HANDOVER | HANDOVER | handover | 回報交運 | 配送推進群。賣家確認出貨，`requiresProviderCall=false` |
-| CANCEL | CANCEL | cancel | 取消配送單 | 配送推進群。🔴 四個 provider 中只有 3003 的 `requiresProviderCall=true`；其餘寫 992 或本地終態。 |
-| RESUBMIT | RESUBMIT | resubmit | 重新建單 | 配送推進群。只有 990 建單失敗的配送單可重建 |
-| UPDATE | UPDATE | update | 修改配送資料 | 配送推進群。⚠️ 在 provider 的 update 契約到位前**恆 disabled** |
-| PRINT_LABEL | PRINT_LABEL | print_label | 列印標籤 | 標籤群 |
-| REPRINT_LABEL | REPRINT_LABEL | reprint_label | 重印標籤 | 標籤群。🔴 不得整批重印 |
-| TRACK | TRACK | track | 查詢物流狀態 | 追蹤與證明群 |
-| VIEW_POD | VIEW_POD | view_pod | 檢視送達證明 | 追蹤與證明群。⚠️ 全值域統一 snake_case，不使用 camelCase |
-| REQUERY | REQUERY | requery | 重新查詢 | 追蹤與證明群。主動向 provider 回查 |
-| ARRANGE_RETURN | ARRANGE_RETURN | arrange_return | 安排退貨物流 | 逆向與門市群 |
-| ACCEPT_RETURN | ACCEPT_RETURN | accept_return | 接受退貨 | 逆向與門市群。🔴 冷凍逆向（3203）一律移除本動作 |
-| SELLER_PICKUP | SELLER_PICKUP | seller_pickup | 賣家領回 | 逆向與門市群 |
-| RESELECT_STORE | RESELECT_STORE | reselect_store | 重選門市 | 逆向與門市群。門市關轉（81）時使用 |
-| OPEN_CASE | OPEN_CASE | open_case | 建立異常案件 | ADM 群 |
-| CLAIM | CLAIM | claim | 受理理賠 | ADM 群。🔴 是**理賠**（993 CLAIM_PENDING），**不是案件認領**——ADM 文案必須寫「受理理賠」，寫「認領」會與不存在的認領動作混淆 |
-| ADMIN_RESOLVE | ADMIN_RESOLVE | admin_resolve | 處置提案 | ADM 群 |
-| ADMIN_CLOSE_CASE | ADMIN_CLOSE_CASE | admin_close_case | 關閉案件 | ADM 群 |
-| VIEW_ONLY | VIEW_ONLY | view_only | 僅檢視 | 兜底群。🔴 **唯一允許的 fallback 值** |
-
----
-
 ## LedgerOwnerType
 
 - **類別**: 業務類型碼
@@ -1576,27 +1436,6 @@
 | SHIPMENT_CANCEL_CONFIRM | SHIPMENT_CANCEL_CONFIRM | SHIPMENT_CANCEL_CONFIRM | 確認取消 | 取消需二次確認的情境 |
 | SHIPMENT_CANCEL_AND_REFUND | SHIPMENT_CANCEL_AND_REFUND | SHIPMENT_CANCEL_AND_REFUND | 取消並退款 | 取消物流單並觸發退款鏈 |
 | ANOMALY_RESUME | ANOMALY_RESUME | ANOMALY_RESUME | 異常恢復 | ⚠️ 六值中唯一 `requires_review = false`（單人即可結案）⇒ 🔴 **絕不可用於責任判定案件**，那會繞過雙人程序要件 |
-
----
-
-## UberDeliveryOutcome
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 配送失敗原因需要在買賣家端顯示
-- **使用服務**: shipping, order
-- **DB 儲存欄位**: 無（事件 envelope 的 `outcome_reason` 欄值域）
-- **說明**: 即時配送未完成的結果原因，5 值。🔴 **值域由 65 定案**——原本 envelope 只寫欄位型別 `String` 而沒有值域，導致 payload 契約測試無值可對。⚠️ 本 enum 是 envelope 欄位的值域，**與 webhook inbox 的 `WebhookProvider` 分類無關**，兩者不得混用。
-- **特殊方法**: 無
-- **相關設計書**: [65 §4.6／附錄 C.2](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| PROVIDER_UNDELIVERABLE | PROVIDER_UNDELIVERABLE | PROVIDER_UNDELIVERABLE | 物流商無法送達 | provider 回報無法完成配送 |
-| PROVIDER_CANCELED | PROVIDER_CANCELED | PROVIDER_CANCELED | 物流商取消 | provider 側取消 |
-| SELLER_CANCELED | SELLER_CANCELED | SELLER_CANCELED | 賣家取消 | 賣家主動取消 |
-| ADMIN_CANCELED | ADMIN_CANCELED | ADMIN_CANCELED | 平台取消 | ADM 判定取消 |
-| CREATE_FAILED | CREATE_FAILED | CREATE_FAILED | 建單失敗 | 建單重試耗盡後確定失敗 |
 
 ---
 

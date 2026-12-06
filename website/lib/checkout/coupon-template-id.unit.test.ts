@@ -15,8 +15,7 @@ describe("previewCheckout", () => {
 
 		await previewCheckout({
 			items: [{ skuId: "sku-1", productId: "product-1", quantity: 1 }],
-			shippingMethod: "3001",
-			deliveryTemp: "3202",
+			deliveryTemp: "3201",
 			couponTemplateId: "campaign-1",
 		});
 

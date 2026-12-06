@@ -38,7 +38,6 @@ type InvoiceServer struct {
 	correctionIntake *usecase.CorrectionIntake
 	files            *usecase.DocumentFile
 	sellerNames      SellerNameResolver
-	shipmentStatuses ShipmentStatusResolver
 	buyerNames       BuyerNameResolver
 	evidenceMeta     EvidenceMetadataResolver
 	calendar         *usecase.BusinessCalendarMirror
@@ -62,7 +61,6 @@ func NewInvoiceServer(
 	correctionIntake *usecase.CorrectionIntake,
 	files *usecase.DocumentFile,
 	sellerNames SellerNameResolver,
-	shipmentStatuses ShipmentStatusResolver,
 	buyerNames BuyerNameResolver,
 	evidenceMeta EvidenceMetadataResolver,
 	log *zap.Logger,
@@ -73,7 +71,7 @@ func NewInvoiceServer(
 		adminComplaints: adminComplaints, providerAccounts: providerAccounts,
 		sellerComplaints: sellerComplaints, sellerJobs: sellerJobs, resends: resends,
 		correctionIntake: correctionIntake, files: files,
-		sellerNames: sellerNames, shipmentStatuses: shipmentStatuses,
+		sellerNames:  sellerNames,
 		buyerNames:   buyerNames,
 		evidenceMeta: evidenceMeta, log: log,
 	}
