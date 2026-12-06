@@ -1,5 +1,6 @@
 import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,7 @@ _spec = importlib.util.spec_from_file_location(
     "adr_index", Path(__file__).with_name("adr_index.py")
 )
 ai = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = ai
 _spec.loader.exec_module(ai)
 
 
