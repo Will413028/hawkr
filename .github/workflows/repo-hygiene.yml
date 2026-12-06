@@ -83,9 +83,13 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          sed -i 's/^var Dependencies = map\[string\]\[\]string{$/&\n\t"zzlintprobe": {},/' backend/internal/arch/modules.go
-          (cd backend && GOWORK=off go run ./cmd/new-module module zzlintprobe)
-          git add -N backend/internal/modules/zzlintprobe/AGENTS.md
+          mod=zzlintprobe
+          sed -i "s/^var Dependencies = map\[string\]\[\]string{$/&\n\t\"${mod}\": {},/" backend/internal/arch/modules.go
+          (cd backend && GOWORK=off go run ./cmd/new-module module "$mod")
+          git add -N "backend/internal/modules/${mod}"
+          spec="backend/docs/modules/${mod}.md"
+          touch "$spec"
+          git add -N "$spec"
           pipx run --spec git+https://github.com/Will413028/agentfile-lint@92a7e973f7ef8e42a1f62301a6051e89dfc06b55 agentfile-lint # v0.15.0
 
   gate:

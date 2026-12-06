@@ -64,13 +64,8 @@ func TestEveryMovedModuleHasACarryOverAudit(t *testing.T) {
 	}
 	for _, name := range names {
 		dir := filepath.Join("..", "..", "internal", "modules", name)
-		md, err := os.ReadFile(filepath.Join(dir, "CARRYOVER.md"))
-		if err != nil {
+		if err := checkCarryOverDir(dir); err != nil {
 			t.Errorf("模組 %s：%v", name, err)
-			continue
-		}
-		if err := checkCarryOverAudit(string(md)); err != nil {
-			t.Errorf("模組 %s 的 CARRYOVER.md：%v", name, err)
 		}
 		agents, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 		if err != nil {
@@ -80,6 +75,135 @@ func TestEveryMovedModuleHasACarryOverAudit(t *testing.T) {
 		if strings.Contains(string(agents), "\n## 沿用盤點\n") {
 			t.Errorf("模組 %s 的 AGENTS.md 有「沿用盤點」一節：盤點放在 CARRYOVER.md", name)
 		}
+	}
+}
+
+func checkCarryOverDir(dir string) error {
+	mainPath := filepath.Join(dir, "CARRYOVER.md")
+	mainBytes, err := os.ReadFile(mainPath)
+	if err != nil {
+		return err
+	}
+	candidates := []struct {
+		rel     string
+		content string
+	}{
+		{"CARRYOVER.md", string(mainBytes)},
+	}
+	splitPaths, err := filepath.Glob(filepath.Join(dir, "carryover", "*.md"))
+	if err != nil {
+		return err
+	}
+	slices.Sort(splitPaths)
+	for _, p := range splitPaths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		candidates = append(candidates, struct {
+			rel     string
+			content string
+		}{filepath.ToSlash(filepath.Join("carryover", filepath.Base(p))), string(b)})
+	}
+	foundSection := false
+	for _, c := range candidates {
+		if !hasSection(c.content, "## 沿用盤點") {
+			continue
+		}
+		foundSection = true
+		if err := checkCarryOverAudit(c.content); err != nil {
+			return fmt.Errorf("%s：%w", c.rel, err)
+		}
+	}
+	if !foundSection {
+		return errors.New("CARRYOVER.md：沒有「## 沿用盤點」一節")
+	}
+	return nil
+}
+
+func hasSection(md, heading string) bool {
+	for _, l := range strings.Split(md, "\n") {
+		if strings.TrimSpace(l) == heading {
+			return true
+		}
+	}
+	return false
+}
+
+func TestCarryOverDirSupportsSplitFiles(t *testing.T) {
+	const header = "| 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |\n|---|---|---|---|---|\n"
+	const validRow = "| TSID | node 編號 | 不成立 | UUIDv7 | 改 UUIDv7 |\n"
+	const emptyCellRow = "| TSID | node 編號 | 不成立 |  | 改 UUIDv7 |\n"
+
+	write := func(t *testing.T, root, rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cases := []struct {
+		name  string
+		files map[string]string
+		ok    bool
+	}{
+		{
+			name: "單檔有效",
+			files: map[string]string{
+				"CARRYOVER.md": "## 沿用盤點\n\n" + header + validRow,
+			},
+			ok: true,
+		},
+		{
+			name: "拆檔全部有效",
+			files: map[string]string{
+				"CARRYOVER.md":           "## 檔案索引\n\n- core-1\n",
+				"carryover/core-1.md":    "## 沿用盤點\n\n" + header + validRow,
+				"carryover/core-2.md":    "## 沿用盤點\n\n" + header + validRow,
+				"carryover/decisions.md": "## 與舊服務差異\n",
+			},
+			ok: true,
+		},
+		{
+			name: "拆檔續頁有空格失敗",
+			files: map[string]string{
+				"CARRYOVER.md":        "## 檔案索引\n",
+				"carryover/core-1.md": "## 沿用盤點\n\n" + header + validRow,
+				"carryover/core-2.md": "## 沿用盤點\n\n" + header + emptyCellRow,
+			},
+			ok: false,
+		},
+		{
+			name: "拆檔全部缺少沿用盤點失敗",
+			files: map[string]string{
+				"CARRYOVER.md":      "## 檔案索引\n",
+				"carryover/note.md": "## 不變量\n",
+			},
+			ok: false,
+		},
+		{
+			name: "單檔缺少沿用盤點失敗",
+			files: map[string]string{
+				"CARRYOVER.md": "## 檔案索引\n",
+			},
+			ok: false,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			for rel, content := range c.files {
+				write(t, root, rel, content)
+			}
+			err := checkCarryOverDir(root)
+			if (err == nil) != c.ok {
+				t.Errorf("%s：err = %v，預期 ok = %v", c.name, err, c.ok)
+			}
+		})
 	}
 }
 
