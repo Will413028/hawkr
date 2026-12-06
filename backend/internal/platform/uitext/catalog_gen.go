@@ -1918,10 +1918,8 @@ func (t Text) SellerRevokeReason(v string) (string, bool) {
 		return "主管機關或法院的決定", true
 	case "OTHER":
 		return "其他", true
-	case "FINDING_REVOKED":
-		return "依據的認定已撤銷", true
-	case "SOURCE_REVOKED":
-		return "關聯的終止已撤銷", true
+	case "CASCADED":
+		return "依據的處分已撤銷", true
 	}
 	return "", false
 }

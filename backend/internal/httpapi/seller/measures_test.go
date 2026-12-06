@@ -95,6 +95,17 @@ func TestMeasureResponseCarriesThePeriod(t *testing.T) {
 	}
 }
 
+func TestSellerMeasureOutputsCascadeRoots(t *testing.T) {
+	root := uuid.MustParse("0192f1c0-0000-7000-8000-000000000099")
+	m := measureFixture()
+	m.RevokedCascadeFromMeasureID = &root
+	m.Findings[0].RevokedCascadeFromMeasureID = &root
+	out := toMeasure(uitext.ZhTW, m)
+	if out.GetRevokedCascadeFromMeasureId() != root.String() || out.GetFindings()[0].GetRevokedCascadeFromMeasureId() != root.String() {
+		t.Fatalf("cascade roots not mapped: %v", out)
+	}
+}
+
 // 措施與申覆以登入的帳號為範圍：模組收到的是呼叫者的帳號 ID（不是店家的）；page token 只對同一個帳號與同一組篩選有效。
 func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := measureFixture()
@@ -247,7 +258,7 @@ func int64Ptr(v int64) *int64 { return &v }
 func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	m := terminationFixture(model.GroundNotice, model.BasisContract)
 	source := uuid.NewV7()
-	m.SourceMeasureID = &source
+	m.DerivedFromMeasureID = &source
 	out := toMeasure(uitext.ZhTW, m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT || out.GetState() != pb.MeasureState_MEASURE_STATE_SCHEDULED ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_NOTICE || !out.GetCanAppeal() || len(out.GetAppealUnavailabilities()) != 0 {

@@ -348,13 +348,13 @@ describe("三端共用的文字", () => {
 });
 
 describe("revokeNote", () => {
-	it("依據的認定被撤銷才說明；接受申覆等其他原因不重複說明", () => {
+	it("CASCADED 撤銷才顯示目錄說明；接受申覆等其他原因不重複說明", () => {
 		expect(
 			revokeNote(ut, {
 				state: MeasureState.REVOKED,
-				revokeReason: RevokeReason.FINDING_REVOKED,
+				revokeReason: RevokeReason.CASCADED,
 			}),
-		).toBe("依據的認定已撤銷");
+		).toBe("依據的處分已撤銷");
 		expect(
 			revokeNote(ut, {
 				state: MeasureState.REVOKED,
@@ -364,7 +364,7 @@ describe("revokeNote", () => {
 		expect(
 			revokeNote(ut, {
 				state: MeasureState.ACTIVE,
-				revokeReason: RevokeReason.FINDING_REVOKED,
+				revokeReason: RevokeReason.CASCADED,
 			}),
 		).toBeUndefined();
 	});
@@ -805,8 +805,7 @@ describe("目錄的完整性（列舉每個有效值都有文字，UNSPECIFIED �
 		);
 		const note = (revokeReason: RevokeReason) =>
 			revokeNote(ut, { state: MeasureState.REVOKED, revokeReason });
-		expect(note(RevokeReason.FINDING_REVOKED)).toBeTruthy();
-		expect(note(RevokeReason.SOURCE_REVOKED)).toBeTruthy();
+		expect(note(RevokeReason.CASCADED)).toBeTruthy();
 		expect(note(RevokeReason.UNSPECIFIED)).toBeUndefined();
 		expect(note(RevokeReason.APPEAL_ACCEPTED)).toBeUndefined();
 		expect(note(RevokeReason.ADMIN_CORRECTION)).toBeUndefined();
@@ -832,9 +831,9 @@ describe("目錄的完整性（列舉每個有效值都有文字，UNSPECIFIED �
 		expect(
 			revokeNote(ut, {
 				state: MeasureState.REVOKED,
-				revokeReason: RevokeReason.SOURCE_REVOKED,
+				revokeReason: RevokeReason.CASCADED,
 			}),
-		).toBe("關聯的終止已撤銷");
+		).toBe("依據的處分已撤銷");
 	});
 });
 

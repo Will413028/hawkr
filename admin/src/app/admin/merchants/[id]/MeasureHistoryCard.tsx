@@ -113,9 +113,14 @@ export default function MeasureHistoryCard({
 												{state.label}
 											</StatusBadge>
 											{revoked && (
-												<div className="adm-operation-field-note">
-													撤銷：{revoked}
-												</div>
+												<>
+													<div className="adm-operation-field-note">
+														撤銷：{revoked}
+													</div>
+													<div className="adm-operation-field-note">
+														{measureActorText(m.revokedBy, "table")}
+													</div>
+												</>
 											)}
 										</td>
 										<td>

@@ -2826,8 +2826,8 @@ export const CaseDecisionSchema: GenEnum<CaseDecision> = /*@__PURE__*/
 
 /**
  * AdminRevokeReason 是管理員撤銷措施時可以選的原因，是 hawkr.seller.v1alpha1.RevokeReason 的子集：
- * 接受申覆只由裁定申覆寫入，連帶撤銷（依據的認定已撤銷、關聯的終止已撤銷）只由撤銷認定或來源終止寫入，
- * 這三個值不在這裡，所以請求表示不出它們。值名去掉前綴就是模組的 RevokeReason 的值。
+ * 接受申覆與連帶撤銷只由系統流程寫入，不在這裡，所以請求表示不出這兩個值。
+ * 值名去掉前綴就是模組的 RevokeReason 的值。
  *
  * @generated from enum hawkr.admin.seller.v1alpha1.AdminRevokeReason
  */
@@ -3166,11 +3166,11 @@ export const SellerGovernanceAdminService: GenService<{
   /**
    * RevokeMeasure 撤銷措施並在同一個 transaction 解除它的效果。etag 必填。申覆待裁定時回 failed_precondition（先裁定申覆）；
    * 已撤銷的回 failed_precondition。revoke_findings 為 true 時撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施
-   * （原因 FINDING_REVOKED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
-   * FINDING_REVOKED 或 SOURCE_REVOKED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
+   * （原因 CASCADED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
+   * CASCADED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
    * 撤銷之後帳號沒有仍生效中的終止（預定生效的預告不算）、還沒到保留期（關店後 184 天，與帳號上未撤銷的終止的最晚申覆期限〔生效後 184 天〕，取較晚者）而且沒有被個資清理；
    * 帳號已另開新店則只撤銷。不符合時只撤銷紀錄與禁止入駐（例如先撤銷造成關店的那一筆、帳號另有生效中的終止時店家仍關閉，等最後一筆也撤銷才恢復）。撤銷來源終止時，以它為來源的關聯終止在同一個
-   * transaction 一併撤銷（SOURCE_REVOKED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
+   * transaction 一併撤銷（CASCADED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
    *
    * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RevokeMeasure
    */

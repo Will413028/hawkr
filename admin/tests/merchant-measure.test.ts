@@ -529,9 +529,9 @@ test("已撤銷的措施顯示撤銷時間與原因（含連帶撤銷）；沒�
 		revokeDetailText({
 			state: MeasureState.REVOKED,
 			revokeTime,
-			revokeReason: RevokeReason.FINDING_REVOKED,
+			revokeReason: RevokeReason.CASCADED,
 		}),
-		"2026/10/13 10:00・依據的認定已撤銷",
+		"2026/10/13 10:00・依據的處分已撤銷",
 	);
 	assert.equal(
 		revokeDetailText({

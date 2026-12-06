@@ -147,7 +147,7 @@
 - 管理員停權就是 RISK 措施（沒有固定結束時間、必須有複審期限、風險排除時結束）；`SuspendStore`／`LiftSuspension`／`ListSuspensions` 刪除。同一帳號可以有多個生效中的措施，不再有「每帳號一筆」的約束。
 - 兩個 etag：後台是 `measures.version`，賣家是 `current_revision`；註記不改任何 etag。
 - 升級規則以帳號計（`violations.account_id`），與效果以帳號為單位一致。
-- 撤銷帶 `revoke_findings` 時連帶撤銷引用同一批認定的其他措施（`FINDING_REVOKED`），待處理的申訴以 CLOSED 結案。
+- 撤銷帶 `revoke_findings` 時以 `CASCADED` 連帶撤銷引用同一批認定的其他措施，待處理的申訴以 CLOSED 結案。
 - 建立措施可帶 `request_id`（AIP-155）。
 - 沒有新增 `RiskGround` 的值（W2=(a)）。
 
@@ -191,7 +191,7 @@
 - **關店可逆**：生效中的終止在沒有未結訂單時由 job `seller.termination_effect`（以 measure_id 唯一、排在 `starts_at`）關店（`closed_by = TERMINATION`、`closed_by_measure_id`）；步驟是 transaction 內鎖帳號並以 `max(starts_at, now)` 重算停權期間、transaction 外問未結訂單（fail-closed）、關店 transaction 內先鎖 identity 帳號與帳號全部的 stint、重讀措施並重新判斷（未撤銷、生效中、stint 還是查過的那一個而且不在等待刪除）才關。「待關閉」不存（生效中的終止加 stint 未關閉）。`order.completed` 事件加速（經 `buyerconsumer`），每小時 `seller.reconcile_terminations` 保底；River 去重的狀態集合必含 running，執行中被去重的加速由掃描補，方向是「晚關」。關店不再釋放 logo、封面也不再讓 relay 發 `seller.deleted`：不可逆的點移到保留期滿的個資清理（`StoreRetired`）。撤銷終止（`RevokeMeasure`、接受申訴、連帶撤銷）時，店家在申覆期間內於同一個 transaction 恢復——條件是造成關店的那一筆（`store_closures.closed_by_measure_id`）已撤銷，而且撤銷之後帳號沒有生效中的終止（`closing.Reopen`：同一個 `store_id`，結束目前的關店紀錄、重新授予 SELLER、重新公告可曝光、發 `StoreReopened`、補排被放棄的 PayUni 綁定）；帳號已開新店、帳號在等待刪除或保留期已滿時只撤銷。恢復與否看撤銷之前的資料（`ReopenPlan` 在改動任何請求之前決定），所以期滿前提出、期滿後裁定的申覆仍能恢復。
 - **保留期與 legal hold**（修訂 ADR `2026-10-02-seller-kyc-payuni-in-monolith`「個資保留」）：`TERMINATION` 關閉的 stint 保留到 `greatest(關閉後 30 天, 帳號上未撤銷的終止中最晚的申覆期限)`（已撤銷的終止不延長），其他關閉 30 天；帳號上有終止的待處理申覆（或帳號上的關聯終止其來源措施有待處理申覆）時，帳號全部已關閉的 stint 都不清理。判斷式只有 `RetireDueStores` 一支查詢，清理與恢復共用，時數由 Go 常數給。
 - **第 21.2 條在單一關店路徑結束**：`closing.close()`（賣家自己、終止、刪帳）把帳號上尚未結束的預告終止寫一版 `ends_at = 關店時間`（作者是系統：`measure_revisions.admin_id` 可為 NULL，`system_cause = STORE_CLOSED`，比照 `close_cause`）、發 `MeasureEnded` 並重算停權，否則 `stint.Derive` 會永遠擋住 21.2 的重新申請。第 21.3 條措施永不結束（只能撤銷），以既有的 `stint.Derive` 擋同帳號開店、以措施的身分快照擋其他帳號以同一身分證號或統編送 KYC；快照逐措施在建立時取（停權與非預告的終止，不靠 `Recompute` 的轉換），保留到措施撤銷。
-- **關聯帳號（W9）**：措施詳情的 `linked_accounts` 反查身分快照命中的其他帳號；管理員對每個帳號另建一筆 `LINKED_ACCOUNT` 終止（`source_measure_id` 指向來源，來源必須是另一個帳號、未撤銷、事由不是預告或關聯帳號的終止，伺服器再驗證 KYC 身分確實命中來源的快照，同一來源對同一帳號只能一筆）；來源撤銷（三條路徑：`RevokeMeasure`、接受申訴、`FINDING_REVOKED`）時同一個 transaction 連帶撤銷（`SOURCE_REVOKED`），待處理請求以 `CLOSED` 結案、申覆期間內的關聯店家恢復；關聯措施自己的申訴成立只撤銷它。
+- **關聯帳號（W9）**：措施詳情的 `linked_accounts` 反查身分快照命中的其他帳號；管理員對每個帳號另建一筆 `LINKED_ACCOUNT` 終止（`source_measure_id` 指向來源，來源必須是另一個帳號、未撤銷、事由不是預告或關聯帳號的終止，伺服器再驗證 KYC 身分確實命中來源的快照，同一來源對同一帳號只能一筆）；來源撤銷（三條路徑：`RevokeMeasure`、接受申訴、`CASCADED`）時同一個 transaction 以 `CASCADED` 連帶撤銷，待處理請求以 `CLOSED` 結案、申覆期間內的關聯店家恢復；關聯措施自己的申訴成立只撤銷它。
 - **鎖順序**：identity 帳號鎖先於店家列（恢復營業要授予 SELLER），跨帳號一律依 account_id 升序；關店改成鎖帳號全部的 stint（取代 `LockStore(current)`），與措施寫入的升序鎖不再互鎖；撤銷涉及終止時先預讀要碰的帳號、依序鎖住、鎖後重讀，範圍變了就整個 transaction 重來。
 - **刪除**：管理員直接關店（`CloseStore`、`CloseByAdmin`、權限 `seller.stores.close`、`stores.closed_by = ADMIN` 與 `closed_by_admin_id`、`close_reason`）整組刪除，平台關店一律經終止措施（理由與作者在措施裡）。既有的 `ADMIN` 列只在本機：migration 遇到就失敗並列出 `store_id`（先例：`suspensions.source = 'ADMIN'`）。
 - **事件**：`MeasureCreated` 加 `StartsAt` 與事由，不新增 `TerminationScheduled`（沒有訂閱者，開始時間是所有措施的屬性）；新增 `StoreReopened`、`StoreRetired`；`StoreClosed` 在單體內只有 relay 訂閱，relay 改成 `StoreRetired` → `seller.deleted`。

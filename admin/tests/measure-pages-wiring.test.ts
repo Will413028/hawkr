@@ -99,6 +99,7 @@ test("商家詳情的措施卡連到 /admin/measures/[id]，歷史顯示全部�
 	);
 	assert.match(history, /href=\{`\/admin\/measures\/\$\{m\.id\}`\}/u);
 	assert.match(history, /m\.requests\.map\(requestStateText\)/u);
+	assert.match(history, /measureActorText\(m\.revokedBy, "table"\)/u);
 	assert.doesNotMatch(history, /MeasureRequestKind\.APPEAL/u);
 });
 

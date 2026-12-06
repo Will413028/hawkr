@@ -938,7 +938,9 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing.T) {
 	m := terminationFixture(model.GroundLinkedAccount, model.BasisContract)
 	source, linked := uuid.NewV7(), uuid.NewV7()
-	m.SourceMeasureID = &source
+	derivation := model.MeasureDerivationLinkedAccount
+	m.DerivedFromMeasureID = &source
+	m.Derivation = &derivation
 	m.LinkedAccounts = []model.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
 	cause := model.MeasureSystemCauseStoreClosed
 	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
@@ -976,12 +978,36 @@ func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
 	cause := model.MeasureSystemCauseContentMatch
 	m := riskMeasureFixture()
 	m.Creator = model.MeasureActor{SystemCause: &cause}
-	m.Automated = true
+	m.AutomatedDetection = true
+	m.AutomatedDecision = model.AutomatedDecisionFully
+	m.RevokedBy = model.MeasureActor{SystemCause: &cause}
+	root := uuid.NewV7()
+	m.RevokedCascadeFromMeasureID = &root
+	revokedAt := governanceNow
+	m.RevokedAt = &revokedAt
 	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := toAdminMeasure(m)
 	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
-		!m.Automated || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH {
+		!m.AutomatedDetection || m.AutomatedDecision != model.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
 		t.Fatalf("系統作者必須以 MeasureActor oneof 輸出：%v", out)
+	}
+}
+
+func TestAdminViolationOutputsRevokerActor(t *testing.T) {
+	cause := model.MeasureSystemCauseContentMatch
+	revokedAt := governanceNow
+	reason := model.RevokeCascaded
+	violation := model.Violation{
+		ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: model.SeverityHigh,
+		Status: model.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: 7, CreatedAt: governanceNow,
+		RevokedReason: &reason, RevokedBy: model.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
+	}
+	root := uuid.NewV7()
+	violation.RevokedCascadeFromMeasureID = &root
+	out := toAdminViolation(violation)
+	if out.GetRevokeReason() != pb.RevokeReason_REVOKE_REASON_CASCADED || out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
+		t.Fatalf("revoked violation=%v", out)
 	}
 }
 

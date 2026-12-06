@@ -253,8 +253,8 @@ func (CaseDecision) EnumDescriptor() ([]byte, []int) {
 }
 
 // AdminRevokeReason 是管理員撤銷措施時可以選的原因，是 hawkr.seller.v1alpha1.RevokeReason 的子集：
-// 接受申覆只由裁定申覆寫入，連帶撤銷（依據的認定已撤銷、關聯的終止已撤銷）只由撤銷認定或來源終止寫入，
-// 這三個值不在這裡，所以請求表示不出它們。值名去掉前綴就是模組的 RevokeReason 的值。
+// 接受申覆與連帶撤銷只由系統流程寫入，不在這裡，所以請求表示不出這兩個值。
+// 值名去掉前綴就是模組的 RevokeReason 的值。
 type AdminRevokeReason int32
 
 const (

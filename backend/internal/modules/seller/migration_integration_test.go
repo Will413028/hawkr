@@ -15,7 +15,143 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
+
+func TestMeasureCascadeMigrationBackfillsReachableRevocationHistory(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	must(t, migrate.InstallExtensions(ctx, d))
+	files, err := fs.Glob(Migrations(), "*.sql")
+	must(t, err)
+	target := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_b4_5g1c_1.sql") })
+	if target < 0 {
+		t.Fatalf("找不到 g1c1 migration：%v", files)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := d.Pool().Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range files[:target] {
+		body, err := fs.ReadFile(Migrations(), name)
+		must(t, err)
+		exec(string(body))
+	}
+	var storeID int64
+	must(t, d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
+		VALUES (2600000601, 8601, 'migration fixture', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z') RETURNING store_id`).Scan(&storeID))
+	conn, err := d.Pool().Acquire(ctx)
+	must(t, err)
+	defer conn.Release()
+	_, err = conn.Exec(ctx, "BEGIN")
+	must(t, err)
+	committed := false
+	defer func() {
+		if !committed {
+			if _, err := conn.Exec(context.Background(), "ROLLBACK"); err != nil {
+				t.Errorf("rollback migration fixture: %v", err)
+			}
+		}
+	}()
+	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	later := at.Add(time.Hour)
+	ids := make(map[string]uuid.UUID)
+	for _, name := range []string{"root", "linked1", "linked2", "origin1", "origin2", "findingCascade"} {
+		ids[name] = uuid.NewV7()
+	}
+	insertMeasure := `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller,
+		status, version, current_revision, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id,
+		revoked_at, starts_at, termination_ground, source_measure_id, automated)
+		VALUES ($1, 8601, $2, $3, $4, $5, 'migration fixture', $6, 1, 1, 7, $7, $7, $8, $9, $10, $7, $11, $12, false)`
+	insertRevision := `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'migration fixture', 7, $2)`
+	for _, row := range []struct {
+		name, kind, basis, status string
+		lead                      *uuid.UUID
+		reason                    *string
+		revokedAt                 *time.Time
+		ground                    *string
+		source                    *uuid.UUID
+	}{
+		{name: "root", kind: "TERMINATION", basis: "CONTRACT", status: "REVOKED", reason: strPtr("OTHER"), revokedAt: &at, ground: strPtr("FRAUD")},
+		{name: "linked1", kind: "TERMINATION", basis: "CONTRACT", status: "REVOKED", reason: strPtr("SOURCE_REVOKED"), revokedAt: &at, ground: strPtr("LINKED_ACCOUNT"), source: uuidPtr(ids, "root")},
+		{name: "linked2", kind: "TERMINATION", basis: "CONTRACT", status: "REVOKED", reason: strPtr("SOURCE_REVOKED"), revokedAt: &at, ground: strPtr("LINKED_ACCOUNT"), source: uuidPtr(ids, "linked1")},
+		{name: "origin1", kind: "WARNING", basis: "VIOLATION", status: "REVOKED", lead: uuidPtr(ids, "origin1"), reason: strPtr("OTHER"), revokedAt: &at},
+		{name: "origin2", kind: "WARNING", basis: "VIOLATION", status: "REVOKED", lead: uuidPtr(ids, "origin2"), reason: strPtr("OTHER"), revokedAt: &later},
+		{name: "findingCascade", kind: "WARNING", basis: "VIOLATION", status: "REVOKED", lead: uuidPtr(ids, "findingCascade"), reason: strPtr("FINDING_REVOKED"), revokedAt: &at},
+	} {
+		var lead any
+		if row.lead != nil {
+			lead = *row.lead
+		}
+		var revokedAt any
+		if row.revokedAt != nil {
+			revokedAt = *row.revokedAt
+		}
+		var reason any
+		if row.reason != nil {
+			reason = *row.reason
+		}
+		var ground any
+		if row.ground != nil {
+			ground = *row.ground
+		}
+		var source any
+		if row.source != nil {
+			source = *row.source
+		}
+		_, err = conn.Exec(ctx, insertMeasure, ids[row.name], storeID, row.kind, row.basis, lead, row.status, at, reason, int64(7), revokedAt, ground, source)
+		must(t, err)
+		_, err = conn.Exec(ctx, insertRevision, ids[row.name], at)
+		must(t, err)
+	}
+	for _, row := range []struct {
+		name, status, reason string
+		origin               string
+		revokedAt            time.Time
+	}{
+		{name: "origin1", status: "REVOKED", reason: "OTHER", origin: "origin1", revokedAt: at},
+		{name: "origin2", status: "REVOKED", reason: "OTHER", origin: "origin2", revokedAt: later},
+		{name: "findingCascade", status: "REVOKED", reason: "OTHER", origin: "findingCascade", revokedAt: at},
+	} {
+		_, err = conn.Exec(ctx, `INSERT INTO seller.violations (id, store_id, account_id, origin_measure_id, category, severity,
+			status, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at)
+			VALUES ($1, $2, 8601, $3, 'FRAUD', 'LOW', $4, 7, $5, $5, $6, 7, $7)`,
+			ids[row.name], storeID, ids[row.origin], row.status, at, row.reason, row.revokedAt)
+		must(t, err)
+	}
+	for _, pair := range [][2]string{{"origin1", "origin1"}, {"origin2", "origin2"}, {"findingCascade", "findingCascade"}, {"findingCascade", "origin1"}, {"findingCascade", "origin2"}} {
+		_, err = conn.Exec(ctx, "INSERT INTO seller.measure_findings (measure_id, violation_id) VALUES ($1, $2)", ids[pair[0]], ids[pair[1]])
+		must(t, err)
+	}
+	_, err = conn.Exec(ctx, "COMMIT")
+	must(t, err)
+	committed = true
+	body, err := fs.ReadFile(Migrations(), files[target])
+	must(t, err)
+	exec(string(body))
+	for _, name := range []string{"linked1", "linked2"} {
+		var got uuid.UUID
+		must(t, d.Pool().QueryRow(ctx, "SELECT revoked_cascade_from_measure_id FROM seller.measures WHERE id = $1", ids[name]).Scan(&got))
+		if got != ids["root"] {
+			t.Errorf("%s root = %s, want %s", name, got, ids["root"])
+		}
+	}
+	var got uuid.UUID
+	must(t, d.Pool().QueryRow(ctx, "SELECT revoked_cascade_from_measure_id FROM seller.measures WHERE id = $1", ids["findingCascade"]).Scan(&got))
+	if got != ids["origin1"] {
+		t.Fatalf("finding cascade root = %s, want timestamp-matched origin %s", got, ids["origin1"])
+	}
+}
+
+func strPtr(s string) *string { return &s }
+
+func uuidPtr(ids map[string]uuid.UUID, name string) *uuid.UUID {
+	id := ids[name]
+	return &id
+}
 
 // 在已經有申請的資料庫上套用 KYC 登記資料查詢的 migration：它先加 submission_seq、把已送件的申請（送出、核准、退回）回填成 1，
 // 才加「送件過的申請 ≥ 1」的 CHECK，所以套用成功；草稿與已取消的維持 0，之後重新查詢插入的查詢列（submission_seq 取申請的值）合法。

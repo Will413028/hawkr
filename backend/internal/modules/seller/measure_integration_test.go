@@ -213,21 +213,20 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	f.appeal(t, accountID, m, "誤判")
 	request := f.measureOf(t, m.ID).Appeal().ID
 	for name, sql := range map[string]string{
-		"接受不附理由":                "UPDATE seller.measure_requests SET state = 'ACCEPTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"駁回不附理由":                "UPDATE seller.measure_requests SET state = 'REJECTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"接受附空白理由":               "UPDATE seller.measure_requests SET state = 'ACCEPTED', decision_reason = '', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"結案帶理由":                 "UPDATE seller.measure_requests SET state = 'CLOSED', close_cause = 'REVOKED', decision_reason = 'x', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"待處理卻已有裁定者":             "UPDATE seller.measure_requests SET decided_by_admin_id = 1 WHERE id = $1",
-		"不認得的狀態":                "UPDATE seller.measure_requests SET state = 'WITHDRAWN' WHERE id = $1",
-		"第二筆待處理的請求":             "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis) SELECT uuidv7(), measure_id, kind, 'PENDING', 'x', revision, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
-		"第二次申訴":                 "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis) SELECT uuidv7(), measure_id, kind, 'REJECTED', 'x', revision, submitted_at, 'x', 1, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
-		"RISK 沒有複審期限":           "UPDATE seller.measures SET basis = 'RISK', risk_ground = 'FRAUD', lead_finding_id = NULL, review_by = NULL WHERE id = $1",
-		"撤銷沒有原因":                "UPDATE seller.measures SET status = 'REVOKED' WHERE id = $1",
-		"不認得的撤銷原因":              "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'WHATEVER', revoked_by_admin_id = 1, revoked_at = now() WHERE id = $1",
-		"認定不能用 FINDING_REVOKED": "UPDATE seller.violations SET status = 'REVOKED', revoked_reason = 'FINDING_REVOKED', revoked_by_admin_id = 1, revoked_at = now() WHERE origin_measure_id = $1",
+		"接受不附理由":      "UPDATE seller.measure_requests SET state = 'ACCEPTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"駁回不附理由":      "UPDATE seller.measure_requests SET state = 'REJECTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"接受附空白理由":     "UPDATE seller.measure_requests SET state = 'ACCEPTED', decision_reason = '', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"結案帶理由":       "UPDATE seller.measure_requests SET state = 'CLOSED', close_cause = 'REVOKED', decision_reason = 'x', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"待處理卻已有裁定者":   "UPDATE seller.measure_requests SET decided_by_admin_id = 1 WHERE id = $1",
+		"不認得的狀態":      "UPDATE seller.measure_requests SET state = 'WITHDRAWN' WHERE id = $1",
+		"第二筆待處理的請求":   "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis) SELECT uuidv7(), measure_id, kind, 'PENDING', 'x', revision, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
+		"第二次申訴":       "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis) SELECT uuidv7(), measure_id, kind, 'REJECTED', 'x', revision, submitted_at, 'x', 1, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
+		"RISK 沒有複審期限": "UPDATE seller.measures SET basis = 'RISK', risk_ground = 'FRAUD', lead_finding_id = NULL, review_by = NULL WHERE id = $1",
+		"撤銷沒有原因":      "UPDATE seller.measures SET status = 'REVOKED' WHERE id = $1",
+		"不認得的撤銷原因":    "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'WHATEVER', revoked_by_admin_id = 1, revoked_at = now() WHERE id = $1",
 	} {
 		id := any(request)
-		if name == "RISK 沒有複審期限" || name == "撤銷沒有原因" || name == "不認得的撤銷原因" || name == "認定不能用 FINDING_REVOKED" {
+		if name == "RISK 沒有複審期限" || name == "撤銷沒有原因" || name == "不認得的撤銷原因" {
 			id = m.ID
 		}
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, id); err == nil {
@@ -299,8 +298,8 @@ func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
 	defer func() { _ = tx.Rollback(ctx) }()
 	_, err = tx.Exec(ctx, `INSERT INTO seller.measures (
 		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
-		request_id, request_hash, created_by_admin_id, system_cause, automated, created_at, updated_at
-	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'VIOLATION', $4, 'x', $5, 1, $6, $7, NULL, 'CONTENT_MATCH', TRUE, $5, $5)`,
+		request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'VIOLATION', $4, 'x', $5, 1, $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $5, $5)`,
 		measureID, s.AccountID, s.StoreID, origin.Findings[0].ID, now, eventID, make([]byte, 32))
 	must(t, err)
 	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_findings (measure_id, violation_id) VALUES ($1, $2)`, measureID, origin.Findings[0].ID)
@@ -309,9 +308,62 @@ func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
 	must(t, err)
 	must(t, tx.Commit(ctx))
 	var valid bool
-	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT created_by_admin_id IS NULL AND system_cause = 'CONTENT_MATCH' AND automated FROM seller.measures WHERE id = $1`, measureID).Scan(&valid))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT created_by_admin_id IS NULL AND system_cause = 'CONTENT_MATCH' AND automated_detection AND automated_decision = 'FULLY' FROM seller.measures WHERE id = $1`, measureID).Scan(&valid))
 	if !valid {
-		t.Fatal("CONTENT_MATCH 系統措施必須是 automated 且沒有管理員作者")
+		t.Fatal("CONTENT_MATCH 系統措施必須是全自動決策且沒有管理員作者")
+	}
+}
+
+func TestSystemMeasureCannotUseAutomatedDecisionNot(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	finding := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	input := CreateContentMatchMeasureInput{
+		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
+		CitedFindingIDs: []uuid.UUID{finding.Findings[0].ID}, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+	}
+	var result CreateMeasureResult
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		result, err = f.module.CreateContentMatchMeasureInTx(ctx, input)
+		return err
+	}))
+	f.wantViolates(t, "系統措施不能標記為非自動決策", "measures_automated_check", "UPDATE seller.measures SET automated_decision = 'NOT' WHERE id = $1", result.Measure.ID)
+}
+
+func TestRevokerChecksRequireExactlyOneActor(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.open(t)
+	measure := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	f.wantViolates(t, "措施撤銷必須有一個撤銷者", "measures_revoked_check", "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_at = created_at, revoked_by_admin_id = NULL, revoked_by_system_cause = NULL WHERE id = $1", measure.ID)
+	f.wantViolates(t, "認定撤銷必須有一個撤銷者", "violations_revoked_check", "UPDATE seller.violations SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_at = created_at, revoked_by_admin_id = NULL, revoked_by_system_cause = NULL WHERE id = $1", measure.Findings[0].ID)
+}
+
+func TestSystemActorCanRevokeMeasureWithPendingRequest(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, s := f.open(t)
+	measure := f.riskMeasure(t, s.StoreID, nil)
+	var err error
+	measure, err = f.module.RequestRemediation(ctx, RequestRemediationInput{
+		AccountID: accountID, MeasureID: measure.ID, ExpectedVersion: measure.SellerVersion(), Reason: "已完成改善",
+	})
+	must(t, err)
+	actor := MeasureActor{SystemCause: ptr(MeasureSystemCauseContentMatch)}
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{
+		MeasureID: measure.ID, Revoker: actor, ExpectedVersion: measure.Version, Reason: RevokeOther,
+	})
+	must(t, err)
+	if revoked.RevokedBy.SystemCause == nil || *revoked.RevokedBy.SystemCause != MeasureSystemCauseContentMatch {
+		t.Fatalf("system revoke actor was not saved: %+v", revoked.RevokedBy)
+	}
+	if len(revoked.Requests) != 1 || revoked.Requests[0].CloseCause == nil || *revoked.Requests[0].CloseCause != model.CloseCauseRevoked ||
+		revoked.Requests[0].Decider == nil || revoked.Requests[0].Decider.SystemCause == nil || *revoked.Requests[0].Decider.SystemCause != MeasureSystemCauseContentMatch {
+		t.Fatalf("revoked request did not inherit its measure actor: %+v", revoked.Requests)
 	}
 }
 
@@ -684,8 +736,8 @@ func (f *fixture) assertMeasureInvariants(t *testing.T) {
 			WHERE EXISTS (SELECT 1 FROM seller.measure_requests r WHERE r.measure_id = m.id AND r.kind = 'APPEAL' AND r.state = 'ACCEPTED') <> (m.revoked_reason IS NOT DISTINCT FROM 'APPEAL_ACCEPTED')`,
 		"接受補正 ⇒ 措施未撤銷、已結束": `SELECT count(*) FROM seller.measures m WHERE EXISTS (SELECT 1 FROM seller.measure_requests r WHERE r.measure_id = m.id AND r.kind = 'REMEDIATION' AND r.state = 'ACCEPTED')
 			AND (m.status <> 'ENFORCED' OR m.ends_at IS NULL)`,
-		"FINDING_REVOKED ⇒ 依據裡有被撤銷的認定": `SELECT count(*) FROM seller.measures m WHERE m.revoked_reason = 'FINDING_REVOKED'
-			AND NOT EXISTS (SELECT 1 FROM seller.measure_findings mf JOIN seller.violations v ON v.id = mf.violation_id WHERE mf.measure_id = m.id AND v.status = 'REVOKED')`,
+		"CASCADED measures 帶根措施":   `SELECT count(*) FROM seller.measures WHERE revoked_reason = 'CASCADED' AND revoked_cascade_from_measure_id IS NULL`,
+		"CASCADED violations 帶根措施": `SELECT count(*) FROM seller.violations WHERE revoked_reason = 'CASCADED' AND revoked_cascade_from_measure_id IS NULL`,
 		"撤銷的措施沒有待處理的請求": `SELECT count(*) FROM seller.measures m WHERE m.status = 'REVOKED'
 			AND EXISTS (SELECT 1 FROM seller.measure_requests r WHERE r.measure_id = m.id AND r.state = 'PENDING')`,
 	} {
@@ -695,8 +747,7 @@ func (f *fixture) assertMeasureInvariants(t *testing.T) {
 	}
 }
 
-// 連帶撤銷：F 由 M1 建立、被 M2 引用（M2 另引用 G 是自己的）；接受 M1 的申覆且 revoke_findings=true → M2 以 FINDING_REVOKED 撤銷、
-// 效果解除，StoreUnsuspended 只發一次（M1、M2 都是停權時），M2 自己建立的認定 G 仍生效。
+// 連帶撤銷：F 由 M1 建立、被 M2 引用，M2 建立的 G 又被 M3 引用；接受 M1 的申覆且 revoke_findings=true 時，Measures、Findings 都連帶撤銷。
 func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -704,6 +755,11 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	unsuspended := record[StoreUnsuspended](f)
 	revokedEvents := record[MeasureRevoked](f)
 	accountID, s, m1, m2 := f.cascadeWorld(t)
+	m3Input := f.warningFrom(s.StoreID)
+	m3Input.Violation.CitedFindingIDs = []uuid.UUID{m2.Findings[0].ID}
+	m3Result, err := f.module.CreateMeasure(ctx, m3Input)
+	must(t, err)
+	m3 := m3Result.Measure
 	f.appeal(t, accountID, m1, "誤判")
 	admin := f.measureOf(t, m1.ID)
 	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{
@@ -714,15 +770,29 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 		t.Fatalf("accepted=%+v", accepted)
 	}
 	cascaded := f.measureOf(t, m2.ID)
-	if cascaded.Status != MeasureStatusRevoked || *cascaded.RevokedReason != RevokeFindingRevoked || *cascaded.RevokedByAdminID != 9 || cascaded.State != StateRevoked ||
+	if cascaded.Status != MeasureStatusRevoked || *cascaded.RevokedReason != RevokeCascaded || cascaded.RevokedBy.AdminID == nil || *cascaded.RevokedBy.AdminID != 9 || cascaded.State != StateRevoked ||
 		cascaded.Version != m2.Version+1 {
 		t.Fatalf("m2=%+v", cascaded)
+	}
+	if cascaded.RevokedCascadeFromMeasureID == nil || *cascaded.RevokedCascadeFromMeasureID != m1.ID {
+		t.Fatalf("m2 cascade root=%v want %s", cascaded.RevokedCascadeFromMeasureID, m1.ID)
 	}
 	if status, reason := f.findingStatus(t, m1.Findings[0].ID); status != ViolationStatusRevoked || *reason != RevokeAppealAccepted {
 		t.Fatalf("F=%s %v", status, reason)
 	}
-	if status, _ := f.findingStatus(t, m2.Findings[0].ID); status != ViolationStatusEnforced {
-		t.Fatalf("G 是 M2 自己建立的，不因為引用的 F 被撤銷而撤銷：%s", status)
+	for _, id := range []uuid.UUID{m2.Findings[0].ID, m3.Findings[0].ID} {
+		finding, err := f.module.Violation(ctx, id)
+		must(t, err)
+		if finding.Status != ViolationStatusRevoked || finding.RevokedReason == nil || *finding.RevokedReason != RevokeCascaded ||
+			finding.RevokedCascadeFromMeasureID == nil || *finding.RevokedCascadeFromMeasureID != m1.ID ||
+			finding.RevokedBy.AdminID == nil || *finding.RevokedBy.AdminID != 9 {
+			t.Fatalf("cascade finding=%+v root=%s", finding, m1.ID)
+		}
+	}
+	cascadedThird := f.measureOf(t, m3.ID)
+	if cascadedThird.Status != MeasureStatusRevoked || cascadedThird.RevokedReason == nil || *cascadedThird.RevokedReason != RevokeCascaded ||
+		cascadedThird.RevokedCascadeFromMeasureID == nil || *cascadedThird.RevokedCascadeFromMeasureID != m1.ID {
+		t.Fatalf("m3=%+v", cascadedThird)
 	}
 	if f.isSuspended(t, s.StoreID) {
 		t.Fatal("兩個措施都撤銷了，效果要解除")
@@ -734,7 +804,7 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	for _, e := range revokedEvents.all() {
 		reasons[e.MeasureID] = e.Reason
 	}
-	if len(revokedEvents.all()) != 2 || reasons[m1.ID] != RevokeAppealAccepted || reasons[m2.ID] != RevokeFindingRevoked {
+	if len(revokedEvents.all()) != 3 || reasons[m1.ID] != RevokeAppealAccepted || reasons[m2.ID] != RevokeCascaded || reasons[m3.ID] != RevokeCascaded {
 		t.Fatalf("MeasureRevoked=%+v", revokedEvents.all())
 	}
 	f.assertMeasureInvariants(t)
@@ -755,7 +825,7 @@ func TestCascadeClosesThePendingAppealOfTheRevokedMeasure(t *testing.T) {
 	}
 	got := f.measureOf(t, m2.ID)
 	appeal := got.Appeal()
-	if got.Status != MeasureStatusRevoked || *got.RevokedReason != RevokeFindingRevoked || appeal.State != RequestClosed || appeal.DecisionReason != nil ||
+	if got.Status != MeasureStatusRevoked || *got.RevokedReason != RevokeCascaded || appeal.State != RequestClosed || appeal.DecisionReason != nil ||
 		appeal.Decider == nil || appeal.Decider.AdminID == nil || *appeal.Decider.AdminID != 9 || appeal.DecidedAt == nil || got.CanDecideAppeal() || got.CanAppeal() {
 		t.Fatalf("m2=%+v appeal=%+v", got, appeal)
 	}
@@ -795,8 +865,7 @@ func TestRevokeInputRules(t *testing.T) {
 		"不認得的原因":        {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeReason("99")},
 		"沒有原因":          {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7},
 		"接受申訴只由裁定寫入":    {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeAppealAccepted},
-		"連帶撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeFindingRevoked},
-		"來源撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeSourceRevoked},
+		"連帶撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeCascaded},
 		"RISK 沒有可撤銷的認定": {MeasureID: risk.ID, ExpectedVersion: risk.Version, AdminID: 7, Reason: RevokeOther, RevokeFindings: true},
 	} {
 		if _, err := f.module.RevokeMeasure(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -1610,7 +1679,7 @@ func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 		t.Fatalf("one continuous suspension must carry one period id: suspended=%+v unsuspended=%+v", suspended.all(), got)
 	}
 	detail := f.measureOf(t, v.ID)
-	if detail.Status != MeasureStatusRevoked || detail.State != StateRevoked || *detail.RevokedByAdminID != 9 || f.isSuspended(t, s.StoreID) {
+	if detail.Status != MeasureStatusRevoked || detail.State != StateRevoked || detail.RevokedBy.AdminID == nil || *detail.RevokedBy.AdminID != 9 || f.isSuspended(t, s.StoreID) {
 		t.Fatalf("revoked measure=%+v", detail)
 	}
 }

@@ -181,7 +181,7 @@ test("文字窮舉 enum：種類、依據、終止事由、撤銷原因（共用
 	);
 });
 
-test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契約條款、事由、SOURCE_REVOKED", () => {
+test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契約條款、事由、CASCADED", () => {
 	assert.equal(measureKindLabel(MeasureKind.TERMINATION), "終止合作");
 	assert.equal(
 		measureStateBadge(MeasureState.SCHEDULED, MeasureKind.TERMINATION).label,
@@ -204,10 +204,7 @@ test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契�
 		terminationGroundLabel(TerminationGround.LINKED_ACCOUNT),
 		"關聯帳號",
 	);
-	assert.equal(
-		revokeReasonLabel(RevokeReason.SOURCE_REVOKED),
-		"關聯的終止已撤銷",
-	);
+	assert.equal(revokeReasonLabel(RevokeReason.CASCADED), "依據的處分已撤銷");
 	assert.deepEqual(
 		[LinkedIdentity.UBN, LinkedIdentity.BANK_ACCOUNT].map(linkedIdentityLabel),
 		["統編", "銀行帳號"],
@@ -264,13 +261,13 @@ test("依據文字：終止帶事由（契約依據與重大違約的違規依�
 	);
 });
 
-test("撤銷詳情：連帶撤銷顯示「關聯的終止已撤銷」", () => {
+test("撤銷詳情：連帶撤銷顯示「依據的處分已撤銷」", () => {
 	assert.equal(
 		revokeDetailText({
 			state: MeasureState.REVOKED,
 			revokeTime: timestampFromDate(NOW),
-			revokeReason: RevokeReason.SOURCE_REVOKED,
-		})?.endsWith("・關聯的終止已撤銷"),
+			revokeReason: RevokeReason.CASCADED,
+		})?.endsWith("・依據的處分已撤銷"),
 		true,
 	);
 });

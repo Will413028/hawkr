@@ -247,7 +247,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 			if in.RevokeFindings && !current.CanRevokeFindings() {
 				return apperr.InvalidInputOn([]string{"RevokeFindings"}, "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）")
 			}
-			plan, err := s.planRevoke(ctx, q, scope, row, in.RevokeFindings, now)
+			plan, err := s.planRevoke(ctx, q, scope, row, now)
 			if err != nil {
 				return err
 			}
@@ -261,7 +261,8 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 			}
 			var after store.SellerMeasure
 			if in.Outcome == model.RequestAccepted {
-				if after, err = s.revoke(ctx, q, plan, row, in.AdminID, model.RevokeAppealAccepted, now); err != nil {
+				adminID := in.AdminID
+				if after, err = s.revoke(ctx, q, plan, row, model.MeasureActor{AdminID: &adminID}, model.RevokeAppealAccepted, now); err != nil {
 					return err
 				}
 			} else {

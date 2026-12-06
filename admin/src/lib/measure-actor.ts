@@ -24,6 +24,8 @@ export function measureActorText(
 						: "操作者：系統（內容比對）";
 				case MeasureSystemCause.STORE_CLOSED:
 					return "店家關閉，預告終止隨之結束";
+				case MeasureSystemCause.MEASURE_ENDED:
+					return context === "measure" ? "操作者：系統" : "系統";
 				default:
 					return "-";
 			}

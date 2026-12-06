@@ -1046,10 +1046,9 @@ enum RevokeReason {
   REVOKE_REASON_EXTERNAL_DECISION = 3;
   // 其他原因。
   REVOKE_REASON_OTHER = 4;
-  // 措施引用的認定被撤銷，措施連帶撤銷；只由連帶撤銷寫入。
-  REVOKE_REASON_FINDING_REVOKED = 5;
-  // 關聯帳號的終止（TerminationGround.LINKED_ACCOUNT）所依據的來源終止被撤銷，連帶撤銷；只由連帶撤銷寫入。
-  REVOKE_REASON_SOURCE_REVOKED = 6;
+  reserved 5, 6;
+  reserved "REVOKE_REASON_FINDING_REVOKED", "REVOKE_REASON_SOURCE_REVOKED";
+  REVOKE_REASON_CASCADED = 7;
 }
 
 // ViolationStatus 是認定（違規）的狀態。
@@ -1243,8 +1242,7 @@ enum TerminationGround {
   TERMINATION_GROUND_PLATFORM_SECURITY = 9;
   // 第 21.3 條，立即生效。
   TERMINATION_GROUND_OTHER_SERIOUS = 10;
-  // 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷
-  // （RevokeReason.SOURCE_REVOKED）。賣家可對這筆單獨申覆。
+  // 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷。
   TERMINATION_GROUND_LINKED_ACCOUNT = 11;
 }
 
@@ -1287,6 +1285,7 @@ message MeasureFinding {
   hawkr.common.v1alpha1.PolicyCategory category = 2;
   ViolationSeverity severity = 3;
   google.protobuf.Timestamp create_time = 4;
+  string revoked_cascade_from_measure_id = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasurePeriod 是措施的期間。時間到了不改變這些時間欄位（也不改變措施的 etag），此刻是否仍生效看 Measure.state。
@@ -1336,7 +1335,7 @@ message Measure {
   // CLOSED）、終止合作還在申覆期限內。由伺服器判斷，與 SubmitAppeal 的前置檢查是同一個規則（appeal_unavailabilities 為空），client 不用自己從
   // state 與 requests 推導。已結束的措施也可以申覆；預定生效（SCHEDULED）的措施可以申覆。
   bool can_appeal = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 已撤銷時的原因；FINDING_REVOKED 表示依據的認定被撤銷。沒有撤銷時是 UNSPECIFIED。
+  // 已撤銷時的原因。沒有撤銷時是 UNSPECIFIED。
   RevokeReason revoke_reason = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 賣家此刻能不能請求解除：RISK 依據、措施生效中、沒有待處理的請求（申覆或解除請求）、不在冷卻期。由伺服器判斷，與
   // RequestRemediation 的前置檢查是同一個規則，client 不用自己推導；不能用時的原因看 remediation_unavailabilities（可以用時
@@ -1363,6 +1362,7 @@ message Measure {
   repeated AppealUnavailability appeal_unavailabilities = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序，賣家據此知道被下架的是哪些內容、申覆什麼；其他種類沒有。建立後不能改。
   repeated ContentRef contents = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revoked_cascade_from_measure_id = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListMyMeasuresRequest {

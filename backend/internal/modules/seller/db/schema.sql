@@ -309,7 +309,9 @@ CREATE TABLE seller.violations (
     updated_at          TIMESTAMPTZ NOT NULL,
     revoked_reason      TEXT,
     revoked_by_admin_id BIGINT,
+    revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
+    revoked_cascade_from_measure_id UUID,
     CONSTRAINT violations_store_account_fkey FOREIGN KEY (store_id, account_id) REFERENCES seller.stores (store_id, account_id),
     CONSTRAINT violations_category_check CHECK (category IN (
         'FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT',
@@ -317,13 +319,19 @@ CREATE TABLE seller.violations (
     )),
     CONSTRAINT violations_severity_check CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
     CONSTRAINT violations_status_check CHECK (status IN ('ENFORCED', 'REVOKED')),
-    CONSTRAINT violations_revoked_reason_check CHECK (revoked_reason IN ('APPEAL_ACCEPTED', 'ADMIN_CORRECTION', 'EXTERNAL_DECISION', 'OTHER')),
+    CONSTRAINT violations_revoked_reason_check CHECK (revoked_reason IN ('APPEAL_ACCEPTED', 'ADMIN_CORRECTION', 'EXTERNAL_DECISION', 'OTHER', 'CASCADED')),
     CONSTRAINT violations_escalation_check CHECK (escalated_from IS NULL OR (escalated_from = 'MEDIUM' AND severity = 'HIGH')),
     CONSTRAINT violations_revoked_check CHECK (
         (status = 'REVOKED') = (revoked_at IS NOT NULL) AND (revoked_at IS NULL) = (revoked_reason IS NULL) AND
-        (revoked_at IS NULL) = (revoked_by_admin_id IS NULL) AND (revoked_at IS NULL OR revoked_at >= created_at)
+        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR
+         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND
+        (revoked_reason IS NOT NULL AND revoked_reason = 'CASCADED') IS NOT DISTINCT FROM (revoked_cascade_from_measure_id IS NOT NULL) AND
+        (revoked_at IS NULL OR revoked_at >= created_at)
     ),
-    CONSTRAINT violations_admin_check CHECK (created_by_admin_id > 0 AND revoked_by_admin_id > 0)
+    CONSTRAINT violations_admin_check CHECK (
+        created_by_admin_id > 0 AND (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0) AND
+        revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
+    )
 );
 CREATE INDEX violations_created ON seller.violations (created_at DESC, id DESC);
 CREATE INDEX violations_store ON seller.violations (store_id, created_at DESC, id DESC);
@@ -474,7 +482,8 @@ CREATE TABLE seller.measures (
     starts_at           TIMESTAMPTZ NOT NULL,
     ends_at             TIMESTAMPTZ,
     termination_ground  TEXT,
-    source_measure_id   UUID REFERENCES seller.measures (id),
+    derived_from_measure_id UUID REFERENCES seller.measures (id),
+    derivation          TEXT,
     source_case_id      UUID,
     status              TEXT NOT NULL DEFAULT 'ENFORCED',
     version             BIGINT NOT NULL DEFAULT 1,
@@ -483,12 +492,15 @@ CREATE TABLE seller.measures (
     request_hash        BYTEA,
     created_by_admin_id BIGINT,
     system_cause        TEXT,
-    automated           BOOLEAN NOT NULL DEFAULT FALSE,
+    automated_detection BOOLEAN NOT NULL DEFAULT FALSE,
+    automated_decision  TEXT NOT NULL DEFAULT 'NOT',
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
     revoked_reason      TEXT,
     revoked_by_admin_id BIGINT,
+    revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
+    revoked_cascade_from_measure_id UUID REFERENCES seller.measures (id),
     source_authority_order_id UUID REFERENCES seller.authority_orders (id),
     CONSTRAINT measures_store_account_fkey FOREIGN KEY (store_id, account_id) REFERENCES seller.stores (store_id, account_id),
     CONSTRAINT measures_source_case_fkey FOREIGN KEY (source_case_id, store_id) REFERENCES seller.cases (id, store_id),
@@ -502,7 +514,12 @@ CREATE TABLE seller.measures (
     CONSTRAINT measures_contract_check CHECK (basis <> 'CONTRACT' OR kind = 'TERMINATION'),
     CONSTRAINT measures_ground_basis_check CHECK (termination_ground NOT IN ('NOTICE', 'LINKED_ACCOUNT') OR basis = 'CONTRACT'),
     CONSTRAINT measures_breach_check CHECK (termination_ground <> 'MATERIAL_BREACH' OR basis = 'VIOLATION'),
-    CONSTRAINT measures_source_check CHECK ((source_measure_id IS NOT NULL) = (termination_ground IS NOT DISTINCT FROM 'LINKED_ACCOUNT')),
+    CONSTRAINT measures_derivation_check CHECK (
+        (derived_from_measure_id IS NULL) = (derivation IS NULL) AND
+        derivation IN ('LINKED_ACCOUNT', 'CONTENT_MATCH') AND
+        (derivation IS NOT DISTINCT FROM 'LINKED_ACCOUNT') = (termination_ground IS NOT DISTINCT FROM 'LINKED_ACCOUNT') AND
+        (derivation IS DISTINCT FROM 'CONTENT_MATCH' OR kind = 'CONTENT_TAKEDOWN')
+    ),
     CONSTRAINT measures_starts_check CHECK (
         starts_at >= created_at AND
         (kind = 'TERMINATION' OR starts_at = created_at) AND
@@ -531,18 +548,25 @@ CREATE TABLE seller.measures (
     ),
     CONSTRAINT measures_system_cause_check CHECK (system_cause IN ('CONTENT_MATCH')),
     CONSTRAINT measures_system_request_check CHECK (system_cause IS NULL OR request_id IS NOT NULL),
+    CONSTRAINT measures_automated_check CHECK (
+        (system_cause IS NOT NULL AND automated_detection AND automated_decision IN ('FULLY', 'PARTIALLY')) OR
+        (system_cause IS NULL AND automated_decision = 'NOT')
+    ),
     CONSTRAINT measures_revoked_reason_check CHECK (revoked_reason IN (
-        'APPEAL_ACCEPTED', 'ADMIN_CORRECTION', 'EXTERNAL_DECISION', 'OTHER', 'FINDING_REVOKED', 'SOURCE_REVOKED'
+        'APPEAL_ACCEPTED', 'ADMIN_CORRECTION', 'EXTERNAL_DECISION', 'OTHER', 'CASCADED'
     )),
     CONSTRAINT measures_revoked_check CHECK (
         (status = 'REVOKED') = (revoked_at IS NOT NULL) AND (revoked_at IS NULL) = (revoked_reason IS NULL) AND
-        (revoked_at IS NULL) = (revoked_by_admin_id IS NULL) AND (revoked_at IS NULL OR revoked_at >= created_at)
+        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR
+         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND
+        (revoked_reason IS NOT NULL AND revoked_reason = 'CASCADED') IS NOT DISTINCT FROM (revoked_cascade_from_measure_id IS NOT NULL) AND
+        (revoked_at IS NULL OR revoked_at >= created_at)
     ),
     CONSTRAINT measures_admin_check CHECK (
         num_nonnulls(created_by_admin_id, system_cause) = 1 AND
-        (system_cause IS NOT NULL) = automated AND
         (created_by_admin_id IS NULL OR created_by_admin_id > 0) AND
-        (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0)
+        (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0) AND
+        revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
     CONSTRAINT measures_id_basis_key UNIQUE (id, basis)
 );
@@ -553,11 +577,11 @@ CREATE INDEX measures_created ON seller.measures (created_at DESC, id DESC);
 CREATE INDEX measures_enforced_suspension ON seller.measures (account_id, starts_at, ends_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION');
 CREATE INDEX measures_active_timed ON seller.measures (ends_at, starts_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION') AND ends_at IS NOT NULL;
 CREATE INDEX measures_active_open ON seller.measures (starts_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION') AND ends_at IS NULL;
-CREATE INDEX measures_source ON seller.measures (source_measure_id) WHERE source_measure_id IS NOT NULL;
+CREATE INDEX measures_source ON seller.measures (derived_from_measure_id) WHERE derived_from_measure_id IS NOT NULL;
 CREATE INDEX measures_source_case ON seller.measures (source_case_id) WHERE source_case_id IS NOT NULL;
 CREATE INDEX measures_source_authority_order ON seller.measures (source_authority_order_id) WHERE source_authority_order_id IS NOT NULL;
 CREATE UNIQUE INDEX measures_id_status ON seller.measures (id, status);
-CREATE UNIQUE INDEX measures_linked_source ON seller.measures (source_measure_id, account_id) WHERE source_measure_id IS NOT NULL AND status = 'ENFORCED';
+CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';
 CREATE INDEX measures_review ON seller.measures (review_by) WHERE status = 'ENFORCED' AND basis = 'RISK';
 CREATE INDEX measures_active_takedown ON seller.measures (id) WHERE status = 'ENFORCED' AND kind = 'CONTENT_TAKEDOWN';
 
@@ -614,6 +638,9 @@ ALTER TABLE seller.measures
 ALTER TABLE seller.violations
     ADD CONSTRAINT violations_origin_measure_fkey FOREIGN KEY (origin_measure_id, id)
         REFERENCES seller.measure_findings (measure_id, violation_id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE seller.violations
+    ADD CONSTRAINT violations_revoked_cascade_from_measure_fkey FOREIGN KEY (revoked_cascade_from_measure_id)
+        REFERENCES seller.measures (id);
 ALTER TABLE seller.store_closures
     ADD CONSTRAINT store_closures_measure_fkey FOREIGN KEY (closed_by_measure_id) REFERENCES seller.measures (id),
     ADD CONSTRAINT store_closures_current_fkey FOREIGN KEY (store_id, open_closed_at) REFERENCES seller.stores (store_id, current_closed_at) DEFERRABLE INITIALLY DEFERRED;
@@ -671,7 +698,7 @@ CREATE TABLE seller.measure_requests (
          decided_by_admin_id IS NOT NULL AND decided_by_admin_id > 0 AND decided_at IS NOT NULL AND decided_at >= submitted_at AND
          close_cause IS NULL) OR
         (state = 'CLOSED' AND decision_reason IS NULL AND close_cause IS NOT NULL AND (decided_by_admin_id IS NULL OR decided_by_admin_id > 0) AND
-         (close_cause <> 'REVOKED' OR decided_by_admin_id IS NOT NULL) AND decided_at IS NOT NULL AND decided_at >= submitted_at)
+         decided_at IS NOT NULL AND decided_at >= submitted_at)
     )
 );
 CREATE UNIQUE INDEX measure_requests_one_appeal ON seller.measure_requests (measure_id) WHERE kind = 'APPEAL';

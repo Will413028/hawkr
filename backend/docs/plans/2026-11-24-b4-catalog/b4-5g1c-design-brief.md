@@ -13,7 +13,7 @@
 | # | 發現 | 核對結果 |
 |---|---|---|
 | P1 | 自動措施只透過 `CitedFindingIDs` 連回原措施；原措施→自動措施的連結只存在 `match_reviews.bank_entry_id` | **成立**。`CreateContentMatchInTx` 只放 `Violation.CitedFindingIDs`（`seller/internal/measure/create.go:375-395`）；`match_reviews.bank_entry_id ... ON DELETE SET NULL`（`platform/contentmatch/db/schema.sql:30`），撤銷時刪條目（`contentmatch/AGENTS.md` 不變量第 1 條）。原措施撤銷後，連結就沒了 |
-| P2 | 撤銷原因不合用 | **成立**。`RevokeFindingRevoked`／`RevokeSourceRevoked`（`seller/internal/model/governance.go:61-63`）各自綁死一種關係，由 `revoke.go:239` 的兩組清單寫入；認定的撤銷原因沒有連帶值（`seller/db/schema.sql:320`） |
+| P2 | 撤銷原因不合用 | **成立**。原本的認定與來源連帶撤銷原因（`seller/internal/model/governance.go:61-63`）各自綁死一種關係，由 `revoke.go:239` 的兩組清單寫入；認定的撤銷原因沒有連帶值（`seller/db/schema.sql:320`） |
 | P3 | 確認時要把人工認定掛到系統作者的措施上；violations 需要 `origin_measure_id`、`created_by_admin_id` | **部分錯**。兩欄都已存在且 NOT NULL（`schema.sql:306-307`），確認的管理員本來就能當作者、自動措施當 origin（FK `violations_origin_measure_fkey` 指向 `measure_findings`，`schema.sql:614-616`）。真正缺的是「措施建立後追加認定」的入口與修訂紀錄，不是資料欄位 |
 | P4 | 跨內容種類命中與「沿用原認定類別」衝突 | **成立**。`findingAppliesToContents` 要求類別適用每個內容種類（`create.go:236-246`），測試 `TestTakedownFindingMustApplyToEveryContentKind`（`create_test.go:10`、`seller/takedown_integration_test.go:77`）守著；bank 不記原認定類別適用哪些種類 |
 | P5 | 貼文沒有上架狀態，「待審擋上架」只對商品成立 | **錯**。`social.posts.status IN ('DRAFT','PUBLISHED','UNPUBLISHED')`（`social/db/schema.sql:27`），貼文有「變成公開」的轉換，同一規則可套用 |
@@ -45,7 +45,7 @@
 ## 3. 現有機制為什麼存在
 
 - `source_measure_id` 限 `LINKED_ACCOUNT`：B4 前的關聯帳號終止要能「原終止撤銷就連帶撤銷」，當時只有這一種衍生，所以用 CHECK 綁死（`schema.sql:505`）。
-- `FINDING_REVOKED`：措施引用的認定被撤銷時，引用它的措施失去依據，必須連帶撤銷；`SOURCE_REVOKED` 是上面那種的對應原因。兩者分開是因為當時只有兩種連帶，且客戶端用它顯示不同文案（`website/features/seller/measures/measureDisplay.ts`）。
+- 認定連帶撤銷：措施引用的認定被撤銷時，引用它的措施失去依據，必須一併撤銷；來源連帶撤銷是關聯帳號終止的對應情境。兩者分開是因為當時只有兩種連帶，且客戶端用它顯示不同文案（`website/features/seller/measures/measureDisplay.ts`）。
 - `source_case_id`、`source_authority_order_id`：記錄「這個措施是從哪個檢舉案件／來函產生」的**輸入來源**，撤銷案件或來函不會撤銷措施——它們是追溯用，不是衍生。這個區分是對的，要保留。
 - `contentmatch.match_reviews` 放在平台：g1a 為了讓 `reviewqueue` 能讀到待辦而先建；當時判定流程尚未設計（`contentmatch/AGENTS.md`「不負責」：人工待審結案由後續步驟負責）。
 - 撤銷必須有管理員：建立時只有人會建措施；D54 改了建立，撤銷沿用舊假設。
@@ -63,11 +63,11 @@
 
 ### Q2 連帶撤銷的機制與原因值
 
-- A 再加一個原因 `MATCH_SOURCE_REVOKED`。失敗條件：每加一種衍生就加一個 enum 值、改 proto 與三端；原因值在編碼「關係種類」，那其實已經存在 `derivation`／`measure_findings` 裡，重複表示。
-- **B 統一（建議）**：措施與認定的撤銷原因都以單一 `CASCADED` 取代 `FINDING_REVOKED`、`SOURCE_REVOKED`；加 `revoked_cascade_from_measure_id`（觸發這次連帶的根措施）。撤銷作者改成型別化 `revoked_by`（D54 的 `MeasureActor` 延伸到撤銷：管理員 ID｜系統原因｜連帶時沿用根措施的作者，CHECK 與建立同形）；`measures_revoked_check`、`measures_admin_check`（`schema.sql:537-546`）與 `violations_revoked_check`、`violations_admin_check`（`:322-326`）一起改成 `num_nonnulls(revoked_by_admin_id, revoked_system_cause) = 1`（撤銷時）。連帶規則一條：撤銷措施 M 時，(1) 以 `derived_from_measure_id = M` 找衍生措施；(2) 若連同認定撤銷，以 `measure_findings` 找引用這些認定的措施；(3) 這些措施若自己建立過認定（含 Q3 確認新增的），認定也以 `CASCADED` 撤銷；遞迴到不動點，一個 transaction 內完成。顯示文案由 `revoked_cascade_from_measure_id` 與該邊的種類決定（join 得到），不靠原因值。
+- A 再加一個原因 `MATCH_DERIVATION_REVOKED`。失敗條件：每加一種衍生就加一個 enum 值、改 proto 與三端；原因值在編碼「關係種類」，那其實已經存在 `derivation`／`measure_findings` 裡，重複表示。
+- **B 統一（建議）**：措施與認定的撤銷原因都以單一 `CASCADED` 取代原本兩個連帶撤銷原因；加 `revoked_cascade_from_measure_id`（觸發這次連帶的根措施）。撤銷作者改成型別化 `revoked_by`（D54 的 `MeasureActor` 延伸到撤銷：管理員 ID｜系統原因｜連帶時沿用根措施的作者，CHECK 與建立同形）；`measures_revoked_check`、`measures_admin_check`（`schema.sql:537-546`）與 `violations_revoked_check`、`violations_admin_check`（`:322-326`）一起改成 `num_nonnulls(revoked_by_admin_id, revoked_system_cause) = 1`（撤銷時）。連帶規則一條：撤銷措施 M 時，(1) 以 `derived_from_measure_id = M` 找衍生措施；(2) 若連同認定撤銷，以 `measure_findings` 找引用這些認定的措施；(3) 這些措施若自己建立過認定（含 Q3 確認新增的），認定也以 `CASCADED` 撤銷；遞迴到不動點，一個 transaction 內完成。顯示文案由 `revoked_cascade_from_measure_id` 與該邊的種類決定（join 得到），不靠原因值。
 - 失敗條件：如果法規或客戶端要求「原因」欄位本身就要分辨連帶種類（例如 DSA 透明度資料庫的欄位是固定 enum），B 要在輸出時對映；〔記憶〕DSA 透明度資料庫的 statement 欄位是 decision ground 與 automated 旗標，不要求連帶種類，所以目前不成立。
 - 推翻條件：上述欄位要求被查證為真 → 保留 B 的結構，只在輸出層加對映，不回到 A。
-- 可逆性與成本：契約改動，`FINDING_REVOKED|SOURCE_REVOKED` 牽動 39 個檔（量測，repo 根目錄：`rg -l "FINDING_REVOKED|SOURCE_REVOKED|RevokeFindingRevoked|RevokeSourceRevoked" -g '!backend/docs/plans/**' | wc -l`；pattern 不同會得 37–42），含 `api/hawkr/admin/seller/v1alpha1/{governance,measure}.proto`、`api/hawkr/seller/v1alpha1/seller.proto`、admin、website；App 端照 proto 生成。上線前無相容性約束（repo AGENTS.md），一次換掉。
+- 可逆性與成本：契約改動，舊有兩種連帶撤銷原因牽動約 39 個檔（量測，repo 根目錄；pattern 不同會得 37–42），含 `api/hawkr/admin/seller/v1alpha1/{governance,measure}.proto`、`api/hawkr/seller/v1alpha1/seller.proto`、admin、website；App 端照 proto 生成。上線前無相容性約束（repo AGENTS.md），一次換掉。
 - 限制帳：既有兩個原因值與文案＝SELF-IMPOSED；「申覆不得完全自動決定」（DSA 20(6)）＝REAL，但連帶撤銷是撤回不利決定，不是申覆裁決，不受限。
 
 ### Q3 確認與放行：判定的動作落在哪裡
@@ -102,7 +102,7 @@
 
 **終態**：`contentmatch`＝bank＋比對＋不可變 match 事件；seller 的措施帶型別化衍生（`derivation`、`derived_from_measure_id`；比對事件經 `request_id` 或 `seller.match_reviews` 連結）與型別化撤銷者；連帶撤銷一條規則、一個原因 `CASCADED`（措施與認定共用）；待審與判定在 seller，經 `pub_review_items` 進 reviewqueue；catalog、social 在「變成公開」的轉換上問 seller。
 
-**修訂的決策**：D51 的 `automated` 拆兩欄；D47（contentmatch 不再擁有待審，只有 bank＋比對＋事件）；D51（確認在自動措施上追加認定；放行＝管理員撤銷）；D52（待審在 seller、加 `VOIDED`；bank 條目隨措施的規則不變）；D54（`MeasureActor` 延伸到撤銷與判定結案）；新 D55：型別化衍生與統一連帶撤銷（取代 `SOURCE_REVOKED`／`FINDING_REVOKED`）；新 D56：bank 條目存 `applicable_kinds`，比對依類別適用性過濾。D49、D50、D53 不變。
+**修訂的決策**：D51 的 `automated` 拆兩欄；D47（contentmatch 不再擁有待審，只有 bank＋比對＋事件）；D51（確認在自動措施上追加認定；放行＝管理員撤銷）；D52（待審在 seller、加 `VOIDED`；bank 條目隨措施的規則不變）；D54（`MeasureActor` 延伸到撤銷與判定結案）；新 D55：型別化衍生與統一連帶撤銷（統一所有措施衍生關係的連帶撤銷）；新 D56：bank 條目存 `applicable_kinds`，比對依類別適用性過濾。D49、D50、D53 不變。
 
 **子步驟**（每步 ≤ 3–4 模組；mutation 寫進 `mutation/b4-5.json`）：
 
@@ -120,7 +120,7 @@ g2（admin 待審頁、客戶端呈現新 `ErrorReason`）照原計畫接在 g1c
 ## 決定（Will 2026-12-06，全照建議）
 
 1. Q1：型別化衍生、單一 parent、指向根來源；`measures_linked_source` 限 `LINKED_ACCOUNT`；不另開 `match_event_id`。
-2. Q2：`CASCADED` 統一取代 `FINDING_REVOKED`、`SOURCE_REVOKED`，撤銷者型別化，改 proto 與三端；一律連帶是產品決定。
+2. Q2：`CASCADED` 統一取代原本兩個連帶撤銷原因，撤銷者型別化，改 proto 與三端；一律連帶是產品決定。
 3. Q3：確認在自動措施上追加認定、放行以 `ADMIN_CORRECTION` 撤銷；比對依 `applicable_kinds` 過濾；`automated` 拆兩欄（內部，D35 觸發才對外）。
 4. Q4：待審搬到 seller、contentmatch 存不可變 match 事件；放行中間措施 X 時重開命中 X 條目的 Y 的 review。
 5. Q5：先呼叫 seller、再鎖自己重檢；高信心仍套請求的變更；編輯先存、以存好的內容比對與快照、再下架。

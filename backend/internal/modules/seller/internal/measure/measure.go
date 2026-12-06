@@ -158,6 +158,9 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Se
 	for _, r := range requests {
 		i := index[r.MeasureID]
 		request := toRequest(r)
+		if request.CloseCause != nil && *request.CloseCause == model.CloseCauseRevoked && request.Decider == nil {
+			request.Decider = &out[i].RevokedBy
+		}
 		if level == detailAdmin {
 			request.Evidence = evidence[r.ID]
 			if request.Evidence == nil {
@@ -236,9 +239,15 @@ func toMeasure(row store.SellerMeasure, now time.Time) model.Measure {
 	m := model.Measure{
 		ID: row.ID, AccountID: row.AccountID, StoreID: row.StoreID, Kind: model.MeasureKind(row.Kind), Basis: model.Basis(row.Basis),
 		ReviewBy: row.ReviewBy, Status: model.MeasureStatus(row.Status), Version: row.Version, CurrentRevision: row.CurrentRevision,
-		Creator: measureActor(row.CreatedByAdminID, row.SystemCause), Automated: row.Automated, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		RevokedByAdminID: row.RevokedByAdminID, RevokedAt: row.RevokedAt,
-		StatementToSeller: row.StatementToSeller, StartsAt: row.StartsAt, EndsAt: row.EndsAt, SourceMeasureID: row.SourceMeasureID,
+		Creator: measureActor(row.CreatedByAdminID, row.SystemCause), AutomatedDetection: row.AutomatedDetection,
+		AutomatedDecision: model.AutomatedDecision(row.AutomatedDecision), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
+		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
+		StatementToSeller:           row.StatementToSeller, StartsAt: row.StartsAt, EndsAt: row.EndsAt, DerivedFromMeasureID: row.DerivedFromMeasureID,
+	}
+	if row.Derivation != nil {
+		derivation := model.MeasureDerivation(*row.Derivation)
+		m.Derivation = &derivation
 	}
 	if row.TerminationGround != nil {
 		ground := model.TerminationGround(*row.TerminationGround)
@@ -285,7 +294,8 @@ func toViolation(row store.SellerViolation, sourceReportIDs []uuid.UUID) model.V
 		ID: row.ID, StoreID: row.StoreID, AccountID: row.AccountID, SourceReportIDs: sourceReportIDs,
 		Category: policy.Category(row.Category), Severity: model.Severity(row.Severity), Status: model.ViolationStatus(row.Status),
 		OriginMeasureID: row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		RevokedByAdminID: row.RevokedByAdminID, RevokedAt: row.RevokedAt,
+		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
+		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 	}
 	if row.EscalatedFrom != nil {
 		from := model.Severity(*row.EscalatedFrom)

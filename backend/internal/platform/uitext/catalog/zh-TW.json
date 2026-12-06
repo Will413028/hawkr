@@ -1238,21 +1238,18 @@
       "message": "申覆成立",
       "description": "接受申覆；只由裁定申覆寫入。"
     },
+    "seller.RevokeReason.REVOKE_REASON_CASCADED": {
+      "message": "依據的處分已撤銷",
+      "description": "本措施衍生自另一筆措施或其認定（關聯帳號、內容比對、引用認定），根措施撤銷時一併撤銷；只由連帶撤銷寫入。",
+      "descriptionOverride": "本措施衍生自另一筆措施或其認定（關聯帳號、內容比對、引用認定），根措施撤銷時一併撤銷；只由連帶撤銷寫入。"
+    },
     "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": {
       "message": "主管機關或法院的決定",
       "description": "主管機關或法院的決定。"
     },
-    "seller.RevokeReason.REVOKE_REASON_FINDING_REVOKED": {
-      "message": "依據的認定已撤銷",
-      "description": "措施引用的認定被撤銷，措施連帶撤銷；只由連帶撤銷寫入。"
-    },
     "seller.RevokeReason.REVOKE_REASON_OTHER": {
       "message": "其他",
       "description": "其他原因。"
-    },
-    "seller.RevokeReason.REVOKE_REASON_SOURCE_REVOKED": {
-      "message": "關聯的終止已撤銷",
-      "description": "關聯帳號的終止（TerminationGround.LINKED_ACCOUNT）所依據的來源終止被撤銷，連帶撤銷；只由連帶撤銷寫入。"
     },
     "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER": {
       "message": "主管機關或司法機關的要求",
@@ -1364,7 +1361,8 @@
     },
     "seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": {
       "message": "關聯帳號",
-      "description": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷\n（RevokeReason.SOURCE_REVOKED）。賣家可對這筆單獨申覆。"
+      "description": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷（RevokeReason.CASCADED）。賣家可對這筆單獨申覆。",
+      "descriptionOverride": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷（RevokeReason.CASCADED）。賣家可對這筆單獨申覆。"
     },
     "seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": {
       "message": "重大違約未改善",

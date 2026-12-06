@@ -252,10 +252,10 @@ test("measureJson parses as a Measure with every field mapped", () => {
 			state: "REVOKED",
 			createTime: "2026-10-01T02:00:00Z",
 			canAppeal: false,
-			revokeReason: "FINDING_REVOKED",
+			revokeReason: "CASCADED",
 		}),
 	);
-	assert.equal(revoked.revokeReason, RevokeReason.FINDING_REVOKED);
+	assert.equal(revoked.revokeReason, RevokeReason.CASCADED);
 	assert.equal(revoked.findings[0]?.id, "f1");
 });
 
@@ -373,7 +373,7 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 					message: "這筆措施有待處理的解除請求，審核完成後才能申覆",
 				},
 			],
-			revokeReason: "SOURCE_REVOKED",
+			revokeReason: "CASCADED",
 		}),
 	);
 	assert.equal(parsed.kind, MeasureKind.TERMINATION);
@@ -394,7 +394,7 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 			],
 		],
 	);
-	assert.equal(parsed.revokeReason, RevokeReason.SOURCE_REVOKED);
+	assert.equal(parsed.revokeReason, RevokeReason.CASCADED);
 
 	const plain = measureJson({
 		id: "m5",

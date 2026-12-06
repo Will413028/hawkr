@@ -429,7 +429,11 @@ func measureByRequest(ctx context.Context, q *store.Queries, actor model.Measure
 }
 
 func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte, actor model.MeasureActor) (model.CreateMeasureResult, error) {
-	automated := actor.SystemCause != nil
+	automatedDetection := actor.SystemCause != nil
+	automatedDecision := model.AutomatedDecisionNot
+	if automatedDetection {
+		automatedDecision = model.AutomatedDecisionFully
+	}
 	now := s.now()
 	locked, err := s.lockStints(ctx, q, in)
 	if err != nil {
@@ -480,7 +484,8 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	adminID, systemCause := actorRequest(actor)
 	params := store.InsertMeasureParams{
 		ID: measureID, AccountID: locked.AccountID, StoreID: in.StoreID, Kind: string(in.Kind), Basis: string(model.BasisRisk),
-		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause, Automated: automated, Now: now,
+		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause,
+		AutomatedDetection: automatedDetection, AutomatedDecision: string(automatedDecision), Now: now,
 		SourceCaseID: in.SourceCaseID, SourceAuthorityOrderID: in.SourceAuthorityOrderID,
 	}
 	if in.RequestID != nil {
@@ -497,7 +502,11 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	}
 	if t := in.Termination; t != nil {
 		params.TerminationGround = (*string)(&t.Ground)
-		params.SourceMeasureID = t.SourceMeasureID
+		params.DerivedFromMeasureID = t.SourceMeasureID
+		if t.Ground == model.GroundLinkedAccount {
+			derivation := string(model.MeasureDerivationLinkedAccount)
+			params.Derivation = &derivation
+		}
 		params.StartsAt = model.TerminationStart(t.Ground, now)
 	}
 	var row store.SellerMeasure
@@ -741,7 +750,7 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	case model.LinkedSourceSameAccount:
 		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須在另一個帳號")
 	}
-	exists, err := q.LinkedMeasureExists(ctx, store.LinkedMeasureExistsParams{SourceMeasureID: &source.ID, AccountID: locked.AccountID})
+	exists, err := q.LinkedMeasureExists(ctx, store.LinkedMeasureExistsParams{DerivedFromMeasureID: &source.ID, AccountID: locked.AccountID})
 	if err != nil {
 		return err
 	}

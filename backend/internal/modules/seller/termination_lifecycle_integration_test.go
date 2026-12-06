@@ -448,7 +448,8 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	linked, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, source.ID))
 	must(t, err)
 	lm := linked.Measure
-	if lm.Basis != BasisContract || lm.SourceMeasureID == nil || *lm.SourceMeasureID != source.ID || lm.State != StateActive || *lm.TerminationGround != GroundLinkedAccount {
+	if lm.Basis != BasisContract || lm.DerivedFromMeasureID == nil || *lm.DerivedFromMeasureID != source.ID || lm.Derivation == nil || *lm.Derivation != "LINKED_ACCOUNT" ||
+		lm.State != StateActive || *lm.TerminationGround != GroundLinkedAccount {
 		t.Fatalf("lm=%+v", lm)
 	}
 	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", lm.ID) == 0 {
@@ -475,7 +476,7 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	_ = accountA
 }
 
-// 來源撤銷的三條路徑都在同一個 transaction 連帶撤銷關聯終止（SOURCE_REVOKED），待處理請求 CLOSED，申覆期間內的關聯店家重開。
+// 來源撤銷的三條路徑都在同一個 transaction 連帶撤銷關聯終止（CASCADED），待處理請求 CLOSED，申覆期間內的關聯店家重開。
 func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"revoke", "appeal", "finding"} {
@@ -522,8 +523,15 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			}
 			must(t, err)
 			after := f.measureOf(t, lm.ID)
-			if after.Status != MeasureStatusRevoked || after.RevokedReason == nil || *after.RevokedReason != RevokeSourceRevoked {
+			if after.Status != MeasureStatusRevoked || after.RevokedReason == nil || *after.RevokedReason != RevokeCascaded {
 				t.Fatalf("關聯終止要連帶撤銷：%+v", after)
+			}
+			cascadeRoot := source.ID
+			if path == "finding" {
+				cascadeRoot = finding.ID
+			}
+			if after.RevokedCascadeFromMeasureID == nil || *after.RevokedCascadeFromMeasureID != cascadeRoot {
+				t.Fatalf("關聯終止的連帶根措施：%v want %s", after.RevokedCascadeFromMeasureID, cascadeRoot)
 			}
 			if len(after.Requests) != 1 || after.Requests[0].State != RequestClosed || after.Requests[0].CloseCause == nil || *after.Requests[0].CloseCause != CloseCauseRevoked {
 				t.Fatalf("待處理請求以 CLOSED 結案：%+v", after.Requests)
@@ -540,7 +548,7 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			for _, e := range revoked.all() {
 				reasons[e.MeasureID] = e.Reason
 			}
-			if reasons[lm.ID] != RevokeSourceRevoked {
+			if reasons[lm.ID] != RevokeCascaded {
 				t.Fatalf("MeasureRevoked 帶原因：%+v", reasons)
 			}
 		})

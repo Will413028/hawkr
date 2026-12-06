@@ -23,8 +23,7 @@ message Evidence {
   string view_uri = 2;
 }
 
-// Violation 是措施依據的認定（違規）：只讀。認定只由 CreateMeasure 建立，撤銷認定只經 RevokeMeasure、DecideAppeal 的
-// revoke_findings，所以這裡沒有可修改的欄位。
+// Violation 是措施依據的認定（違規）：只讀。
 message Violation {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string store_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -45,6 +44,8 @@ message Violation {
   // 建立這個認定的措施。
   string origin_measure_id = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureActor revoked_by = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revoked_cascade_from_measure_id = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureRevision 是措施的一個版本：賣家看得到的完整內容，與誰、何時寫入。第 1 版在建立措施時寫入，之後每次實際改了
@@ -123,7 +124,8 @@ message Measure {
   hawkr.seller.v1alpha1.MeasureState state = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.seller.v1alpha1.RevokeReason revoke_reason = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 生效中時是空字串。
-  string revoked_by_admin_id = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  reserved 13;
+  reserved "revoked_by_admin_id";
   // 生效中時不設。
   google.protobuf.Timestamp revoke_time = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 期間；警告不設。
@@ -156,7 +158,7 @@ message Measure {
   repeated MeasureRequest requests = 31 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
   hawkr.seller.v1alpha1.TerminationGround termination_ground = 32 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 關聯帳號的終止（termination_ground 是 LINKED_ACCOUNT）的來源措施 id：來源撤銷時這筆一併撤銷（revoke_reason 是 SOURCE_REVOKED）；其他是空字串。
+  // 關聯帳號的終止（termination_ground 是 LINKED_ACCOUNT）的來源措施 id：來源撤銷時這筆一併撤銷（revoke_reason 是 CASCADED）；其他是空字串。
   string source_measure_id = 33 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 終止合作的申覆期限（生效後 184 天，見 hawkr.seller.v1alpha1.Measure.appeal_deadline_time）；其他種類不設。
   google.protobuf.Timestamp appeal_deadline_time = 34 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -186,6 +188,8 @@ message Measure {
   // contents 裡 snapshot_state 是 CAPTURED 的對象的快照全文與圖片張數（contents 的 excerpt 是截斷的摘要）；依種類、id 排序，只含有快照的對象。
   repeated MeasureContentBody content_bodies = 45 [(google.api.field_behavior) = OUTPUT_ONLY];
   MeasureActor creator = 46 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureActor revoked_by = 47 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revoked_cascade_from_measure_id = 48 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。

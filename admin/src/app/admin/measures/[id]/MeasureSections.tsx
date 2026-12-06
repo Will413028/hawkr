@@ -149,6 +149,7 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				<Field label="狀態">
 					<StatusBadge variant={state.variant}>{state.label}</StatusBadge>
 					{revoked && `（撤銷：${revoked}）`}
+					{revoked && `・${measureActorText(measure.revokedBy)}`}
 				</Field>
 				<Field label="給賣家的理由" fullWidth>
 					<span style={{ whiteSpace: "pre-wrap" }}>
@@ -223,7 +224,7 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 								<td>
 									{finding.status === ViolationStatus.REVOKED ? (
 										<StatusBadge variant="gray">
-											{`已撤銷：${timeText(finding.revokeTime)}・${revokeReasonLabel(finding.revokeReason)}`}
+											{`已撤銷：${timeText(finding.revokeTime)}・${revokeReasonLabel(finding.revokeReason)}・${measureActorText(finding.revokedBy, "table")}`}
 										</StatusBadge>
 									) : (
 										"-"
