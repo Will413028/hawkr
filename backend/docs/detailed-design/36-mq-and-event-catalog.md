@@ -2,6 +2,8 @@
 
 > 🔴 **B3 退場說明（ADR `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂）**：Java shipping-service 與 `payuni-webhook-service` 已刪除。`hawkr.shipping` exchange、`payuni.shipping.status` 與 shipping 的 consumer／queue 不再存在，order、aftersales、notification 中消費 `shipment.*` 的 consumer 隨各自模組搬進單體（B8、B9）時刪除或改寫；本書其餘提到它們的列描述 B3 之前的現況。
 
+> **B7 coupon 退場說明（2026-12-05）**：B7-5 後 Java `coupon-service`、`coupon.seller.*`／`coupon.buyer.deleted` queues 與 `coupon.issued`／`coupon.expiring` MQ publishers 已退場。本書其餘 coupon-service、MQ routing 與消費者列描述 B7-5 之前的現況；現況以 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`、`backend/infra/mq/topology/topology.yaml` 與 `backend/internal/legacy/couponconsumer/` 為準。到期提醒改由單體 in-process `VoucherExpiring` 事件交給 notification 模組。
+
 > **本文件為整個 hawkr 後端 MQ / Event 的唯一真實來源（Single Source of Truth）。**
 >
 > 所有 MQ Producer / Consumer / Exchange / Queue / Routing Key / Payload / DLQ / Idempotency 設計，皆以本文件為準。新增、修改、查詢 MQ 與事件時必須先參考本文件，並依 `docs/dev-guidelines/mq-and-event-management-guidelines.md` 同步更新。

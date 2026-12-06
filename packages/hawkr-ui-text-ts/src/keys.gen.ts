@@ -4,6 +4,7 @@ import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assi
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
@@ -68,6 +69,22 @@ export type UiTextKey =
 	| "common.error.UNIMPLEMENTED"
 	| "common.error.UNKNOWN"
 	| "common.unknown"
+	| "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE"
+	| "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT"
+	| "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED"
+	| "coupon.DiscountType.DISCOUNT_TYPE_CASH"
+	| "coupon.DiscountType.DISCOUNT_TYPE_PERCENT"
+	| "coupon.TargetType.TARGET_TYPE_ALL"
+	| "coupon.TargetType.TARGET_TYPE_COMPENSATION"
+	| "coupon.TargetType.TARGET_TYPE_DESIGNATED"
+	| "coupon.TargetType.TARGET_TYPE_MEMBER"
+	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM"
+	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION"
+	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED"
 	| "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME"
 	| "crm.CustomerSort.CUSTOMER_SORT_ORDER_COUNT"
 	| "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT"
@@ -268,17 +285,21 @@ export type UiTextKey =
 	| "seller.MeasureState.MEASURE_STATE_SCHEDULED"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION"
 	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
 	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
 	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
 	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
 	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.PaymentAccount.payouts_inactive_note"
 	| "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE"
 	| "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN"
@@ -478,6 +499,72 @@ export function commonError(code: Code): UiMessage | undefined {
 /** 不認得的值與 UNSPECIFIED 一律顯示的文字。 */
 export function commonUnknown(): UiMessage {
 	return { key: "common.unknown" };
+}
+
+const COUPON_CAMPAIGN_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT",
+	2: "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE",
+	3: "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED",
+};
+
+/** coupon.CampaignStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
+export function couponCampaignStatus(v: CampaignStatus): UiMessage | undefined {
+	const key = COUPON_CAMPAIGN_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_DISCOUNT_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.DiscountType.DISCOUNT_TYPE_CASH",
+	2: "coupon.DiscountType.DISCOUNT_TYPE_PERCENT",
+};
+
+/** coupon.DiscountType 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
+export function couponDiscountType(v: DiscountType): UiMessage | undefined {
+	const key = COUPON_DISCOUNT_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_TARGET_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.TargetType.TARGET_TYPE_ALL",
+	2: "coupon.TargetType.TARGET_TYPE_MEMBER",
+	3: "coupon.TargetType.TARGET_TYPE_DESIGNATED",
+	4: "coupon.TargetType.TARGET_TYPE_COMPENSATION",
+};
+
+/** coupon.TargetType 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
+export function couponTargetType(v: TargetType): UiMessage | undefined {
+	const key = COUPON_TARGET_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_VOUCHER_ORIGIN: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM",
+	2: "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT",
+	3: "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION",
+};
+
+/** coupon.VoucherOrigin 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
+export function couponVoucherOrigin(v: VoucherOrigin): UiMessage | undefined {
+	const key = COUPON_VOUCHER_ORIGIN[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_VOUCHER_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE",
+	2: "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED",
+	3: "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED",
+	4: "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED",
+};
+
+/** coupon.VoucherStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
+export function couponVoucherStatus(v: VoucherStatus): UiMessage | undefined {
+	const key = COUPON_VOUCHER_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const CRM_CUSTOMER_SORT: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -1158,6 +1245,7 @@ const SELLER_ONBOARDING_ACTION_BUTTON: Readonly<Partial<Record<number, UiTextKey
 	3: "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION",
 	4: "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING",
 	5: "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT",
+	6: "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE",
 };
 
 /** seller.OnboardingAction.button；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
@@ -1171,6 +1259,7 @@ const SELLER_ONBOARDING_TASK_ID_DESCRIPTION: Readonly<Partial<Record<number, UiT
 	1: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE",
 	2: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
 	3: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
 /** seller.OnboardingTaskId.description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
@@ -1184,6 +1273,7 @@ const SELLER_ONBOARDING_TASK_ID_PANEL_DESCRIPTION: Readonly<Partial<Record<numbe
 	1: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE",
 	2: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
 	3: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
 /** seller.OnboardingTaskId.panel_description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
@@ -1197,6 +1287,7 @@ const SELLER_ONBOARDING_TASK_ID_PANEL_TITLE: Readonly<Partial<Record<number, UiT
 	1: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE",
 	2: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
 	3: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
 /** seller.OnboardingTaskId.panel_title；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */

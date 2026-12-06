@@ -54,7 +54,7 @@ type RestockSku struct {
 	InStock   bool
 }
 
-// Skus 讀補貨訂閱用的規格現況；規格不存在、已刪除或商品還是草稿時 found 為假（catalog 的商品與規格在 buyer 之上，由 cmd/hawkr 組裝）。
+// Skus 讀補貨訂閱用的規格現況；規格不存在、已刪除或商品還是草稿時 found 為假（catalog 的商品與規格在 buyer 之上，由 internal/app 組裝）。
 type Skus interface {
 	RestockSku(ctx context.Context, skuID uuid.UUID) (sku RestockSku, found bool, err error)
 }

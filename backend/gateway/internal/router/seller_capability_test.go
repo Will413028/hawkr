@@ -18,9 +18,6 @@ type routeCap struct {
 
 var expectedSellerRoutes = []routeCap{
 	{"POST", "/api/v1/app/categories", authz.CapProductManage},
-	{"GET", "/api/v1/app/coupon_templates", authz.CapMarketing},
-	{"POST", "/api/v1/app/coupon_templates", authz.CapMarketing},
-	{"GET", "/api/v1/app/coupon_templates/:template_id", authz.CapMarketing},
 	{"GET", "/api/v1/app/categories/tree", authz.CapProductManage},
 	{"GET", "/api/v1/app/hashtags", authz.CapProductManage},
 	{"POST", "/api/v1/app/orders/:order_no/seller_cancellations", authz.CapOrderContract},
@@ -151,7 +148,6 @@ func TestViewGuardRoutesMountedButNotInRegistry(t *testing.T) {
 	viewRoutes := []string{
 		"GET /api/v1/app/orders",
 		"GET /api/v1/app/orders/:order_no",
-		"GET /api/v1/app/coupons",
 	}
 	mounted := map[string]bool{}
 	for _, ri := range r.Routes() {

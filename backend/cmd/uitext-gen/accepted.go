@@ -161,23 +161,3 @@ func EmitTSAccepted(fields []*AcceptedField) []byte {
 	}
 	return []byte(b.String())
 }
-
-// EmitDartAccepted 生成 hawkr_ui_text 的 accepted.g.dart：值是 hawkr_api 的 PolicyCategory 成員。
-func EmitDartAccepted(fields []*AcceptedField) []byte {
-	var b strings.Builder
-	b.WriteString("// dart format off\n// 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。\n\n")
-	b.WriteString("// ignore_for_file: unused_import, prefer_single_quotes\n")
-	if len(fields) > 0 {
-		e := fields[0].Enum
-		fmt.Fprintf(&b, "\nimport '%s' as %s;\n", dartLibrary(e), dartAlias(e))
-	}
-	for _, a := range fields {
-		g := &dartGen{}
-		fmt.Fprintf(&b, "\n/// %s 接受的類別（%s），順序同 proto。\nconst List<%s> %s = <%s>[\n", a.Path, acceptedOption, g.typeName(a.Enum), lowerFirst(pascal(a.Path)), g.typeName(a.Enum))
-		for _, v := range a.Values {
-			fmt.Fprintf(&b, "  %s.%s,\n", g.typeName(a.Enum), v.Name())
-		}
-		b.WriteString("];\n")
-	}
-	return []byte(b.String())
-}

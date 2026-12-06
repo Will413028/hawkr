@@ -1,0 +1,103 @@
+{
+  "mutants": [
+    {
+      "id": "void-selected-voucher-id",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "voucherId: voucher.id,",
+      "new": "voucherId: \"voucher-first\",",
+      "test": "tests/coupon-management.test.ts 作廢請求使用選取列的券 ID",
+      "why": "確保作廢請求使用操作者選取列的券 ID。"
+    },
+    {
+      "id": "unlimited-campaign-issue-limit",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "form.issueLimit.kind === \"limited\"\n\t\t\t\t? Number(form.issueLimit.amount)\n\t\t\t\t: undefined,",
+      "new": "form.issueLimit.kind === \"limited\"\n\t\t\t\t? Number(form.issueLimit.amount)\n\t\t\t\t: 0,",
+      "test": "tests/coupon-management.test.ts 建立平台活動把不限與數量分別映射，百分比帶最高折抵",
+      "why": "確保不限發行量維持 optional 未設定，不映射成 0。"
+    },
+    {
+      "id": "store-campaign-read-only",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "campaign.issuer.case === \"issuerAdminId\"",
+      "new": "campaign.issuer.case === \"issuerAdminId\" || campaign.issuer.case === \"issuerStoreId\"",
+      "test": "tests/coupon-management.test.ts 只有平台 ALL 與 DESIGNATED 活動有平台寫入操作，店家活動沒有",
+      "why": "確保店家活動不會出現平台的發布、提前結束或指定發放操作。"
+    },
+    {
+      "id": "admin-member-campaign-rejection",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
+      "old": "case model.TargetMember:\n\t\tif !seller {\n\t\t\treturn \"\", nil, false, model.Invalid(ctx, \"TargetType\", model.InvalidAdminMemberTarget)\n\t\t}",
+      "new": "case model.TargetMember:",
+      "test": "internal/modules/coupon/internal/campaign ^TestCreateRejectsAdminMemberTarget$",
+      "why": "確保平台活動拒絕 MEMBER 對象，而 MEMBER 只由賣家活動建立。"
+    },
+    {
+      "id": "seller-campaign-without-public-card",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "if c.StoreID != nil {\n\t\tout.StoreId = rpc.FormatID(*c.StoreID)",
+      "new": "if c.StoreID != nil && cards[*c.StoreID] != nil {\n\t\tout.StoreId = rpc.FormatID(*c.StoreID)",
+      "test": "internal/httpapi/coupon ^TestToCampaignDoesNotInventMissingStoreCard$",
+      "why": "確保賣家自己的活動讀取不依賴裝飾用的公開店家卡片。"
+    },
+    {
+      "id": "checkout-voucher-next-page",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "pageToken =\n\t\t\tcheckout && pagesFetched < MAX_CHECKOUT_PAGES\n\t\t\t\t? response.nextPageToken\n\t\t\t\t: \"\";",
+      "new": "pageToken = \"\";",
+      "test": "lib/coupons/repo.unit.test.ts follows checkout voucher pages to keep later coupons available",
+      "why": "確保 checkout 查詢沿著 nextPageToken 找到後續頁面的可用券。"
+    },
+    {
+      "id": "admin-end-writes-before-store-card-read",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/admin.go",
+      "old": "res, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})",
+      "new": "before, err := h.m.AdminGetCampaign(ctx, id)\n\tif err != nil {\n\t\treturn nil, h.failure(err, noFieldPaths)\n\t}\n\t_ = h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{before.Campaign}))\n\tres, err := h.m.AdminEndCampaign(ctx, actor, coupon.EndCampaignInput{CampaignID: id, Reason: req.Msg.GetReason()})",
+      "test": "internal/httpapi/coupon ^TestAdminPublishAndEndReturnSuccessAfterStoreCardReadFailure$",
+      "why": "確保後台結束活動先提交領域寫入，再讀取只供回應顯示的店卡。"
+    },
+    {
+      "id": "campaign-store-scope-from-card",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "hasStore: campaign.storeId !== \"\",\n\t\tapplicableStoreId: campaign.storeId || undefined,",
+      "new": "hasStore: campaign.store !== undefined,\n\t\tapplicableStoreId: campaign.store?.id,",
+      "test": "lib/coupons/repo.unit.test.ts uses storeId as scope when the optional store card is missing",
+      "why": "確保店家適用範圍只依 Campaign.storeId 判斷，卡片缺少時仍保留 scope。"
+    },
+    {
+      "id": "admin-end-card-read-failure-after-commit",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/admin.go",
+      "old": "return connect.NewResponse(&adminpb.EndCampaignResponse{",
+      "new": "if _, err := h.stores.StoreCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign})); err != nil {\n\t\treturn nil, connect.NewError(connect.CodeUnavailable, err)\n\t}\n\treturn connect.NewResponse(&adminpb.EndCampaignResponse{",
+      "test": "internal/httpapi/coupon ^TestAdminPublishAndEndReturnSuccessAfterStoreCardReadFailure$",
+      "why": "確保 admin End 已提交後，展示卡片讀取錯誤不能改成 RPC failure。"
+    },
+    {
+      "id": "my-coupons-follows-all-pages",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "pageToken =\n\t\t\tcheckout && pagesFetched < MAX_CHECKOUT_PAGES\n\t\t\t\t? response.nextPageToken\n\t\t\t\t: \"\";",
+      "new": "pageToken =\n\t\t\tpagesFetched < MAX_CHECKOUT_PAGES\n\t\t\t\t? response.nextPageToken\n\t\t\t\t: \"\";",
+      "test": "lib/coupons/repo.unit.test.ts fetchMyCoupons stays on a single page",
+      "why": "確保 My Coupons 不追蹤下一頁 token。"
+    },
+    {
+      "id": "seller-coupon-date-taipei-boundary",
+      "stack": "website",
+      "file": "website/lib/seller/repo.ts",
+      "old": "return timestampFromDate(new Date(boundary));",
+      "new": "return timestampFromDate(new Date(seconds * 1000));",
+      "test": "lib/coupons/repo.unit.test.ts uses Taipei calendar day boundaries for campaign timestamps",
+      "why": "確保建立賣家活動時依台北日曆日轉換開始與結束時間。"
+    }
+  ]
+}

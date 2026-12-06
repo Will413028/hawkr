@@ -102,6 +102,54 @@
     "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": {
       "message": "Temporarily closed"
     },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
+      "message": "Active"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT": {
+      "message": "Draft"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED": {
+      "message": "Ended"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_CASH": {
+      "message": "Fixed amount"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_PERCENT": {
+      "message": "Percentage"
+    },
+    "coupon.TargetType.TARGET_TYPE_ALL": {
+      "message": "All buyers"
+    },
+    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
+      "message": "Compensation"
+    },
+    "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
+      "message": "Designated list"
+    },
+    "coupon.TargetType.TARGET_TYPE_MEMBER": {
+      "message": "Members"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
+      "message": "Claimed"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
+      "message": "Compensation"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
+      "message": "Granted"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE": {
+      "message": "Available"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED": {
+      "message": "Locked"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED": {
+      "message": "Used"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED": {
+      "message": "Voided"
+    },
     "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME": {
       "message": "First order date"
     },
@@ -558,6 +606,9 @@
     "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE": {
       "message": "Go to settings"
     },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE": {
+      "message": "Set shipping fee"
+    },
     "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": {
       "message": "Go to payout account setup"
     },
@@ -573,6 +624,9 @@
     "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE": {
       "message": "Store name, logo and location."
     },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "Set a flat shipping fee and an optional free shipping threshold."
+    },
     "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
       "message": "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled."
     },
@@ -582,6 +636,9 @@
     "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE": {
       "message": "To be found by buyers, your store needs a name, a logo and a location."
     },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout."
+    },
     "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
       "message": "Set up your payout account"
     },
@@ -590,6 +647,9 @@
     },
     "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE": {
       "message": "Complete your store profile"
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "Set up shipping fees"
     },
     "seller.PaymentAccount.payouts_inactive_note": {
       "message": "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."

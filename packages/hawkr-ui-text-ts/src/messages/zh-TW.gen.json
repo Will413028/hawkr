@@ -81,6 +81,34 @@
     },
     "unknown": "未知"
   },
+  "coupon": {
+    "CampaignStatus": {
+      "CAMPAIGN_STATUS_ACTIVE": "進行中",
+      "CAMPAIGN_STATUS_DRAFT": "草稿",
+      "CAMPAIGN_STATUS_ENDED": "已結束"
+    },
+    "DiscountType": {
+      "DISCOUNT_TYPE_CASH": "現金",
+      "DISCOUNT_TYPE_PERCENT": "百分比"
+    },
+    "TargetType": {
+      "TARGET_TYPE_ALL": "全部",
+      "TARGET_TYPE_COMPENSATION": "系統補償",
+      "TARGET_TYPE_DESIGNATED": "指定名單",
+      "TARGET_TYPE_MEMBER": "會員"
+    },
+    "VoucherOrigin": {
+      "VOUCHER_ORIGIN_CLAIM": "買家領取",
+      "VOUCHER_ORIGIN_COMPENSATION": "系統補償",
+      "VOUCHER_ORIGIN_GRANT": "指定發放"
+    },
+    "VoucherStatus": {
+      "VOUCHER_STATUS_AVAILABLE": "可用",
+      "VOUCHER_STATUS_LOCKED": "鎖定",
+      "VOUCHER_STATUS_REDEEMED": "已用",
+      "VOUCHER_STATUS_VOIDED": "作廢"
+    }
+  },
   "crm": {
     "CustomerSort": {
       "CUSTOMER_SORT_FIRST_ORDER_TIME": "首購時間",
@@ -381,6 +409,7 @@
       "button": {
         "ONBOARDING_ACTION_CONTACT_SUPPORT": "聯絡客服",
         "ONBOARDING_ACTION_EDIT_PROFILE": "去設定",
+        "ONBOARDING_ACTION_EDIT_SHIPPING_FEE": "設定運費",
         "ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": "前往設定收款帳戶",
         "ONBOARDING_ACTION_SUBMIT_CERTIFICATION": "前往商家認證"
       }
@@ -389,17 +418,20 @@
       "description": {
         "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "向金流商設定身分與銀行資料。",
         "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "商家資料與統編的平台審核。",
-        "ONBOARDING_TASK_ID_PROFILE": "店名、logo 與所在地。"
+        "ONBOARDING_TASK_ID_PROFILE": "店名、logo 與所在地。",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "設定固定運費與免運門檻。"
       },
       "panel_description": {
         "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。",
         "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "平台審核通過後，店面才能公開，並開放設定收款帳戶。",
-        "ONBOARDING_TASK_ID_PROFILE": "買家要看得到你的店，需要有店名、logo 與所在地。"
+        "ONBOARDING_TASK_ID_PROFILE": "買家要看得到你的店，需要有店名、logo 與所在地。",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "設定固定運費與免運門檻，讓買家結帳前知道運費。"
       },
       "panel_title": {
         "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "設定收款帳戶",
         "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "完成平台審核",
-        "ONBOARDING_TASK_ID_PROFILE": "完成商店資料"
+        "ONBOARDING_TASK_ID_PROFILE": "完成商店資料",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "設定運費"
       }
     },
     "PaymentAccount": {

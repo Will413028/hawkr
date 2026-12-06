@@ -111,10 +111,10 @@
   {
    "id": "m13",
    "stack": "go",
-   "file": "backend/cmd/hawkr/procurement.go",
+   "file": "backend/internal/app/procurement.go",
    "old": "Next: encodeSearchCursor(pg.Next)",
    "new": "Next: \"\"",
-   "test": "cmd/hawkr ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
+   "test": "internal/app ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
    "why": "搜尋 adapter 永遠回「沒有下一頁」：只翻第一頁就停，少收後面的商品。"
   },
   {

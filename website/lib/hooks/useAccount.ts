@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import type {
 	Favorite,
 	Follow,
@@ -20,12 +21,13 @@ import { useAccountStatus } from "@/lib/auth/use-account-status";
 import {
 	type CouponItem,
 	claimCoupon,
-	fetchAvailableCoupons,
+	fetchClaimableCampaigns,
 	fetchMyCoupons,
 	type MyCouponItem,
 } from "@/lib/coupons/repo";
 import { fetchFavorites, removeFavorite } from "@/lib/favorites/repo";
 import { fetchFollowing, setSellerFollow } from "@/lib/follow/repo";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { fetchMemberCards } from "@/lib/member-cards/repo";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
@@ -89,10 +91,9 @@ interface CouponState {
 	available: CouponItem[];
 }
 
-const EMPTY_COUPONS: CouponState = { my: [], available: [] };
-
 export function useCoupons() {
 	const { identity, status, scope } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const queryClient = useQueryClient();
 	const queryKey = queryKeys.buyer.coupons(identity, scope);
@@ -101,15 +102,15 @@ export function useCoupons() {
 		queryFn: accountQueryFn(status, async (): Promise<CouponState> => {
 			const [my, available] = await Promise.all([
 				fetchMyCoupons({ pageSize: 50 }),
-				fetchAvailableCoupons({ pageSize: 50 })
-					.then((r) => r.records)
+				fetchClaimableCampaigns({ pageSize: 50 })
+					.then((campaigns) => campaigns)
 					.catch(() => []),
 			]);
 			return { my, available };
 		}),
 	});
 	const claimMutation = useMutation({
-		mutationFn: (id: number | string) => claimCoupon(id),
+		mutationFn: (id: string) => claimCoupon(id),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey });
 		},
@@ -128,11 +129,11 @@ export function useCoupons() {
 		my,
 		available,
 		loading: accountQueryPending(status, query.isPending),
-		error: errorMessage(query.error, "載入優惠券失敗"),
+		error: query.error ? errorText(query.error, defaults) : null,
 		refresh: async () => {
 			await query.refetch();
 		},
-		claim: async (id: number | string) => {
+		claim: async (id: string) => {
 			await claimMutation.mutateAsync(id);
 		},
 	};

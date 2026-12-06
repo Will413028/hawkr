@@ -3,8 +3,10 @@ package coupon
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -70,22 +72,69 @@ func campaignStoreIDs(cs []coupon.Campaign) []int64 {
 	return ids
 }
 
-func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	out := make(map[int64]*commonpb.StoreCard, len(ids))
-	for start := 0; start < len(ids); start += seller.MaxBatchSize {
-		cards, err := h.stores.StoreCards(ctx, ids[start:min(start+seller.MaxBatchSize, len(ids))])
-		if err != nil {
-			return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
-		}
-		for _, c := range cards {
-			card, err := httpseller.ToStoreCard(h.images, c)
-			if err != nil {
-				return nil, err
-			}
-			out[c.StoreID] = card
+type storeCardSource interface {
+	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+}
+
+func optionalStoreCard(images rpc.Images, storeID int64, card *seller.StoreCard, failed map[int64]string) *commonpb.StoreCard {
+	if card == nil {
+		failed[storeID] = "store card missing"
+		return nil
+	}
+	out, err := httpseller.ToStoreCard(images, *card)
+	if err != nil {
+		failed[storeID] = err.Error()
+		return nil
+	}
+	return out
+}
+
+func logStoreCardFailures(ctx context.Context, log *slog.Logger, ids []int64, failed map[int64]string) {
+	if len(failed) == 0 {
+		return
+	}
+	failedIDs := make([]int64, 0, len(failed))
+	reasons := make([]string, 0, len(failed))
+	for _, id := range ids {
+		if reason, ok := failed[id]; ok {
+			failedIDs = append(failedIDs, id)
+			reasons = append(reasons, reason)
 		}
 	}
-	return out, nil
+	log.WarnContext(ctx, "coupon store card display data unavailable", "store_ids", failedIDs, "error", strings.Join(reasons, "; "))
+}
+
+func loadStoreCards(ctx context.Context, log *slog.Logger, stores storeCardSource, images rpc.Images, ids []int64) map[int64]*commonpb.StoreCard {
+	out := make(map[int64]*commonpb.StoreCard, len(ids))
+	failed := make(map[int64]string)
+	for start := 0; start < len(ids); start += seller.MaxBatchSize {
+		batch := ids[start:min(start+seller.MaxBatchSize, len(ids))]
+		cards, err := stores.StoreCards(ctx, batch)
+		if err != nil {
+			for _, id := range batch {
+				failed[id] = err.Error()
+			}
+			continue
+		}
+		for _, c := range cards {
+			if card := optionalStoreCard(images, c.StoreID, &c, failed); card != nil {
+				out[c.StoreID] = card
+			}
+		}
+	}
+	for _, id := range ids {
+		if out[id] == nil {
+			if _, ok := failed[id]; !ok {
+				failed[id] = "store card missing"
+			}
+		}
+	}
+	logStoreCardFailures(ctx, log, ids, failed)
+	return out
+}
+
+func (h *App) storeCards(ctx context.Context, ids []int64) map[int64]*commonpb.StoreCard {
+	return loadStoreCards(ctx, h.log, h.stores, h.images, ids)
 }
 
 func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuyer, error) {
@@ -127,11 +176,17 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 		out.Discount = &pb.Campaign_Percent{Percent: &pb.PercentDiscount{Percent: c.DiscountPercent, MaxAmount: c.MaxDiscountAmount}}
 	}
 	if c.StoreID != nil {
-		id := rpc.FormatID(*c.StoreID)
-		out.StoreId = &id
-		out.Store = cards[*c.StoreID]
+		out.StoreId = rpc.FormatID(*c.StoreID)
+		card := cards[*c.StoreID]
+		if card != nil {
+			out.Store = card
+		}
 	}
 	return out
+}
+
+func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) *commonpb.StoreCard {
+	return h.storeCards(ctx, []int64{st.StoreID})[st.StoreID]
 }
 
 func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {
@@ -147,9 +202,13 @@ func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checko
 	return out
 }
 
-func toSellerCampaign(c coupon.Campaign, expired bool) *pb.SellerCampaign {
+func toSellerCampaign(c coupon.Campaign, expired bool, storeCard *commonpb.StoreCard) *pb.SellerCampaign {
+	cards := map[int64]*commonpb.StoreCard{}
+	if c.StoreID != nil && storeCard != nil {
+		cards[*c.StoreID] = storeCard
+	}
 	out := &pb.SellerCampaign{
-		Campaign: toCampaign(c, nil), Status: rpc.EnumToProto[pb.CampaignStatus](c.Status),
+		Campaign: toCampaign(c, cards), Status: rpc.EnumToProto[pb.CampaignStatus](c.Status),
 		Expired: expired, IssuedCount: c.IssuedCount, CreateTime: timestamppb.New(c.CreatedAt),
 	}
 	if c.TotalLimit != nil {

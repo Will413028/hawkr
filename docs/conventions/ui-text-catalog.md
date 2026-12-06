@@ -15,7 +15,6 @@
 | `backend/internal/platform/uitext/icu/` | ICU MF1 受限子集的 parser、AST 與參考格式器（golden 的期望值由它算） | platform |
 | `backend/cmd/uitext-gen/` | 生成器（`package main`，開發工具，不部署） | backend |
 | `packages/hawkr-ui-text-ts/`（`@hawkr/ui-text`） | TS 生成物＋少量手寫；website、admin 共用 | 共用套件 |
-| `packages/hawkr_ui_text/` | Dart 生成物＋手寫 `UiLocale`；兩支 App 共用；純 Dart | 共用套件 |
 | `backend/internal/modules/seller/internal/text/{zh-TW.json,en.json,text_gen.go}` | seller 模組自己的伺服器句子（ADR D3、I3）；L′ 只有 D-L2 的原因句 | 模組 |
 
 Go 的 package 叫 `uitext`，不叫 `copy`（L-brief Q6）。
@@ -86,9 +85,9 @@ next-intl 的 key 不能含 `.`（是巢狀分隔），生成的 messages 是巢
 - `message`：ICU MF1 受限子集（§1.4）。
 - `params`：只在來源語系宣告；其他語系的參數集合必須相同。型別：
   - `{"enum": "<型別路徑>"}`：只能用在 `select`，分支是該 enum 的值名＋`other`。
-  - `{"noun": "<enum 型別路徑>"}`：**名詞參數**，訊息裡寫 `{ground}`；各端生成碼以**同一語系、同一受眾**的目錄名詞填入。參數值是 UNSPECIFIED 或不認得時，整個建構函式回「沒有文字」（TS `undefined`、Dart `null`、Go `("", false)`），由呼叫端用自己的後備 key。這不是拼接：整句的模式是一則訊息，譯者可以調整語序；名詞是完整的名詞片語，用在標籤位置（「風險：{ground}」「措施：{kind}」）。句中需要依值改寫法的，用 `select`，不用名詞參數（審查 D4）。
+  - `{"noun": "<enum 型別路徑>"}`：**名詞參數**，訊息裡寫 `{ground}`；各端生成碼以**同一語系、同一受眾**的目錄名詞填入。參數值是 UNSPECIFIED 或不認得時，整個建構函式回「沒有文字」（TS `undefined`、Go `("", false)`），由呼叫端用自己的後備 key。這不是拼接：整句的模式是一則訊息，譯者可以調整語序；名詞是完整的名詞片語，用在標籤位置（「風險：{ground}」「措施：{kind}」）。句中需要依值改寫法的，用 `select`，不用名詞參數（審查 D4）。
   - `{"type": "string"}`：已格式化的字串（日期、時間、使用者或管理員輸入的文字、client 的動作名稱）。
-  - `{"type": "integer"}`：整數。plural 依它選分支；顯示一律寫 `{days}`，三端都輸出十進位 ASCII 數字、不分組（TS 的 `use-intl` 對簡單參數用 `String(value)`，由 golden 測試鎖住）。
+  - `{"type": "integer"}`：整數。plural 依它選分支；顯示一律寫 `{days}`，兩端都輸出十進位 ASCII 數字、不分組（TS 的 `use-intl` 對簡單參數用 `String(value)`，由 golden 測試鎖住）。
 - `description`：proto 有註解的 key（enum 值的名詞、變體、staff），`-write` 寫成 `descriptionOverride ?? proto 註解`，再接 `note`；`staff` 段附「受眾：後台員工」。沒有 proto 來源的 key（訊息句、`common.*`），`description` 手寫，`-write` 不動。`descriptionOverride` 與 `note` 都是手寫、不會被覆寫（ADR D2「說明從 proto 帶入，來源檔可覆寫」）。
 - `staff`：只在 zh-TW（ADR：staff 只有 zh-TW）；`en.json` 出現 `staff` 段是錯誤。一個 enum 或變體只要有一個 `staff` key，該受眾的每個值都要有（L-brief Q1：以 enum 為單位）。沒有 `staff` 的 enum，admin 用預設受眾；這是生成器在編譯期決定的分支，不是執行期覆寫。
 - `variants`：每個變體必須宣告；`omit` **依受眾**宣告（審查 D3）。完整性是「該受眾下，enum 所有非零值，扣掉該受眾的 `omit`」。`omit` 的值在生成的 API 回「沒有文字」。staff 沒有宣告 `omit` 時等於空集合。
@@ -98,7 +97,7 @@ next-intl 的 key 不能含 `.`（是巢狀分隔），生成的 messages 是巢
 ### 1.4 ICU 受限子集
 
 只允許：純文字、`{arg}`、`{arg, select, … other {…}}`、`{arg, plural, [one] {…} other {…}}`。巢狀最多兩層。
-禁止：`selectordinal`、`{arg, number}`、`{arg, date}`、`=N` 精確分支、`#`（任何位置；數字一律寫 `{arg}`）、`<` 與 `>`（`use-intl` 會把 `<tag>` 當 rich text，Go 與 Dart 不會）（審查 D10）、拼接。
+禁止：`selectordinal`、`{arg, number}`、`{arg, date}`、`=N` 精確分支、`#`（任何位置；數字一律寫 `{arg}`）、`<` 與 `>`（`use-intl` 會把 `<tag>` 當 rich text，Go 不會）（審查 D10）、拼接。
 撇號：單獨的 `'` 是字面值；`'` 緊接 `{`、`}` 時報錯（ICU 的 apostrophe 規則在這種位置會改變語意，直接禁止就不會兩邊解讀不同）。
 plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR）。帶數量一律寫 `plural`，中文也是（ADR D2）。L′ 的目錄有一句帶數量（`seller.Measure.rejection_cooldown_warning`），三個 emitter 都要實作並由 golden 測試覆蓋。
 
@@ -110,9 +109,9 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 - buf 版本檢查抽成 `api/check-buf-version.sh`（`api/generate.sh` 改成呼叫它，行為不變），Makefile 的 `uitext` 也呼叫它（審查 D13）：
 
   ```make
-  uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS、Dart，並把來源檔寫成正規形式
-  	../api/check-buf-version.sh
-  	buf build ../api -o - | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write
+  uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS，並把來源檔寫成正規形式
+	../api/check-buf-version.sh
+	buf build ../api -o - | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write
   ```
 
   `-write` 把兩份來源檔寫成正規形式（key 排序、`description` 依 §1.3 同步）；CI 跑同一條，再 `git diff --exit-code`。
@@ -143,18 +142,17 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 |---|---|
 | Go 目錄函式 | `backend/internal/platform/uitext/catalog_gen.go` |
 | Go 模組句子 | `backend/internal/modules/seller/internal/text/text_gen.go` |
-| 共用 golden | `backend/internal/platform/uitext/testdata/golden.gen.json`，同一份複製到 `packages/hawkr-ui-text-ts/tests/golden.gen.json`、`packages/hawkr_ui_text/test/golden.g.json` |
+| 共用 golden | `backend/internal/platform/uitext/testdata/golden.gen.json`，同一份複製到 `packages/hawkr-ui-text-ts/tests/golden.gen.json` |
 | next-intl messages（預設受眾，巢狀） | `packages/hawkr-ui-text-ts/src/messages/zh-TW.gen.json`、`en.gen.json`（**已與 zh-TW 合併**：en 缺的 key 填 zh-TW 文字） |
 | TS key 與 message 建構函式 | `packages/hawkr-ui-text-ts/src/keys.gen.ts` |
 | TS 的 zh-TW 編譯版（admin 用，含 staff） | `packages/hawkr-ui-text-ts/src/zh-tw.gen.ts` |
-| Dart | `packages/hawkr_ui_text/lib/src/ui_text.g.dart` |
-| 守門用 manifest | `packages/hawkr-ui-text-ts/src/enum-manifest.gen.json`、`packages/hawkr_ui_text/tool/enum_manifest.g.json`（每個 proto enum 的全名、TS 成員名、Dart 類別名、是否在目錄、是否伺服器擁有；Dart 版不含 `hawkr.admin.*`，對應 `packages/hawkr_api/buf.gen.yaml` 的 exclude） |
+| 守門用 manifest | `packages/hawkr-ui-text-ts/src/enum-manifest.gen.json`（每個 proto enum 的全名、TS 成員名、是否在目錄、是否伺服器擁有） |
 
 檔頭一律寫「由 backend/cmd/uitext-gen 生成，不得手改」與重新生成的指令。
 
-**缺字的行為（三端一致，審查 D5）**：非 required 語系缺 key 時，一律輸出 zh-TW 的文字——Go 與 Dart 在生成時把 zh-TW 文字寫進該語系的分支；TS 的 `en.gen.json` 已合併 zh-TW。協商只會選到已發佈的語系（ADR D1），所以這條只在開發與 pseudo-locale 用得到；golden 含一筆「en 缺字 → zh-TW 文字」，三端各自斷言。
+**缺字的行為（兩端一致，審查 D5）**：非 required 語系缺 key 時，一律輸出 zh-TW 的文字——Go 在生成時把 zh-TW 文字寫進該語系的分支；TS 的 `en.gen.json` 已合併 zh-TW。協商只會選到已發佈的語系（ADR D1），所以這條只在開發與 pseudo-locale 用得到；golden 含一筆「en 缺字 → zh-TW 文字」，兩端各自斷言。
 
-**golden（審查 D8）**：生成器用 `icu` 參考格式器，對每個 key 產生代表性參數的組合（每個 select 分支各一筆含 `other`、每個 plural 分支、noun 參數的每個值與不認得的值、受眾 default／staff、語系 zh-TW／en），寫成 `[{key, audience, locale, params, want}]`。四邊斷言同一份：Go 的 `catalog_gen.go`；Dart 的 `ui_text.g.dart`；TS 的 `use-intl` `createTranslator`（next-intl 用的同一個實作）與 `zh-tw.gen.ts` 的 `formatStaff`／預設受眾版。
+**golden（審查 D8）**：生成器用 `icu` 參考格式器，對每個 key 產生代表性參數的組合（每個 select 分支各一筆含 `other`、每個 plural 分支、noun 參數的每個值與不認得的值、受眾 default／staff、語系 zh-TW／en），寫成 `[{key, audience, locale, params, want}]`。三邊斷言同一份：Go 的 `catalog_gen.go`；TS 的 `use-intl` `createTranslator`（next-intl 用的同一個實作）與 `zh-tw.gen.ts` 的 `formatStaff`／預設受眾版。
 
 ### 2.6 模組句子（`text/`）的 Go 輸出
 
@@ -167,4 +165,3 @@ type RemediationUnavailableCooldownArgs struct{ Time string } // 已格式化的
 ```
 
 ---
-

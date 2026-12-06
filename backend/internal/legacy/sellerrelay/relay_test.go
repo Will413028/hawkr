@@ -89,8 +89,6 @@ func work(w *Worker, args river.JobArgs) error {
 		return w.storeRetired(ctx, a)
 	case StoreSuspendedArgs:
 		return w.storeSuspended(ctx, a)
-	case StoreUnsuspendedArgs:
-		return w.storeUnsuspended(ctx, a)
 	case StoreProfileChangedArgs:
 		return w.storeProfileChanged(ctx, a)
 	case StoreExposureChangedArgs:
@@ -169,14 +167,6 @@ func TestSellerSuspendedReadFailureIsRetriedNotPublishedWithoutAReason(t *testin
 	}
 }
 
-func TestSellerUnsuspendedWire(t *testing.T) {
-	a, got := run(t, &fakeStores{}, OnStoreUnsuspended, seller.StoreUnsuspended{OccurredAt: occurredAt, EventID: eventID, StoreID: 91, AccountID: 7, PeriodID: 55})
-	check(t, "seller.unsuspended", a, got, "hawkr.seller", "seller.unsuspended", map[string]any{
-		"event_id": eventID.String(), "event_type": "SELLER_UNSUSPENDED", "version": "1.0", "timestamp": wireTimestamp, "source": "seller-service",
-		"suspensionId": "55", "accountId": "7", "store_id": "91",
-	})
-}
-
 // 沒有 BaseEvent；store_id 是字串，occurred_at 是秒精度的 UTC。
 func TestSellerProfileChangedWire(t *testing.T) {
 	a, got := run(t, &fakeStores{}, OnStoreProfileChanged, seller.StoreProfileChanged{OccurredAt: occurredAt, EventID: eventID, StoreID: 91})
@@ -214,14 +204,14 @@ func (failingJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) er
 func TestKindsAreDistinct(t *testing.T) {
 	seen := map[string]bool{}
 	for _, a := range []river.JobArgs{
-		StoreRetiredArgs{}, StoreSuspendedArgs{}, StoreUnsuspendedArgs{}, StoreProfileChangedArgs{}, StoreExposureChangedArgs{},
+		StoreRetiredArgs{}, StoreSuspendedArgs{}, StoreProfileChangedArgs{}, StoreExposureChangedArgs{},
 	} {
 		if seen[a.Kind()] {
 			t.Errorf("duplicate kind %s", a.Kind())
 		}
 		seen[a.Kind()] = true
 	}
-	if len(seen) != 5 {
+	if len(seen) != 4 {
 		t.Fatalf("kinds=%d", len(seen))
 	}
 }

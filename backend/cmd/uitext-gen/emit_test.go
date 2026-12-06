@@ -38,7 +38,6 @@ func TestOutputPaths(t *testing.T) {
 		"backend/internal/platform/uitext/golden_calls_gen_test.go",
 		"backend/internal/platform/uitext/testdata/golden.gen.json",
 		"packages/hawkr-ui-text-ts/tests/golden.gen.json",
-		"packages/hawkr_ui_text/test/golden.g.json",
 		"packages/hawkr-ui-text-ts/src/messages/zh-TW.gen.json",
 		"packages/hawkr-ui-text-ts/src/messages/en.gen.json",
 		"packages/hawkr-ui-text-ts/src/keys.gen.ts",
@@ -46,20 +45,16 @@ func TestOutputPaths(t *testing.T) {
 		"packages/hawkr-ui-text-ts/src/enum-manifest.gen.json",
 		"backend/internal/platform/policy/applicability_gen.go",
 		"packages/hawkr-ui-text-ts/src/policy-applicability.gen.ts",
-		"packages/hawkr_ui_text/lib/src/policy_applicability.g.dart",
 		"packages/hawkr-ui-text-ts/tests/golden-calls.gen.ts",
-		"packages/hawkr_ui_text/lib/src/ui_text.g.dart",
-		"packages/hawkr_ui_text/tool/enum_manifest.g.json",
-		"packages/hawkr_ui_text/test/golden_calls.g.dart",
 	} {
 		if len(out[p]) == 0 {
 			t.Errorf("缺輸出 %s", p)
 		}
 	}
-	// 三份 golden 完全相同。
+	// 兩份 golden 完全相同。
 	g := string(out["backend/internal/platform/uitext/testdata/golden.gen.json"])
-	if g != string(out["packages/hawkr-ui-text-ts/tests/golden.gen.json"]) || g != string(out["packages/hawkr_ui_text/test/golden.g.json"]) {
-		t.Error("三份 golden 要逐位元組相同")
+	if g != string(out["packages/hawkr-ui-text-ts/tests/golden.gen.json"]) {
+		t.Error("兩份 golden 要逐位元組相同")
 	}
 }
 
@@ -101,8 +96,7 @@ func TestPolicyApplicabilityOutputsUseContractEnums(t *testing.T) {
 	_, out := outputs(t, nil)
 	goSrc := string(out["backend/internal/platform/policy/applicability_gen.go"])
 	tsSrc := string(out["packages/hawkr-ui-text-ts/src/policy-applicability.gen.ts"])
-	dartSrc := string(out["packages/hawkr_ui_text/lib/src/policy_applicability.g.dart"])
-	for name, src := range map[string]string{"go": goSrc, "ts": tsSrc, "dart": dartSrc} {
+	for name, src := range map[string]string{"go": goSrc, "ts": tsSrc} {
 		for _, want := range []string{"FOOD_SAFETY", "SPAM", "PRODUCT", "POST"} {
 			if !strings.Contains(src, want) {
 				t.Errorf("%s 適用表缺 %q", name, want)
@@ -113,9 +107,6 @@ func TestPolicyApplicabilityOutputsUseContractEnums(t *testing.T) {
 		!strings.Contains(tsSrc, "storeAssessableCategories") ||
 		!strings.Contains(tsSrc, "communityAssessableCategories") {
 		t.Errorf("TS 適用輸出缺公開清單或查詢函式：\n%s", tsSrc)
-	}
-	if !strings.Contains(dartSrc, "List<") || !strings.Contains(dartSrc, "assessableFor(") {
-		t.Errorf("Dart 適用輸出缺查詢函式：\n%s", dartSrc)
 	}
 }
 
@@ -165,7 +156,6 @@ func TestManifest(t *testing.T) {
 		Name        string `json:"name"`
 		TSName      string `json:"tsName"`
 		TSModule    string `json:"tsModule"`
-		DartClass   string `json:"dartClass"`
 		InCatalog   bool   `json:"inCatalog"`
 		ServerOwned bool   `json:"serverOwned"`
 	}
@@ -181,7 +171,6 @@ func TestManifest(t *testing.T) {
 		return res
 	}
 	ts := load("packages/hawkr-ui-text-ts/src/enum-manifest.gen.json")
-	dart := load("packages/hawkr_ui_text/tool/enum_manifest.g.json")
 	if e := ts["hawkr.fx.v1alpha1.Box.Size"]; e.TSName != "Box_Size" || e.TSModule != "@hawkr/api/gen/hawkr/fx/v1alpha1/fx_pb" || !e.InCatalog {
 		t.Errorf("巢狀 enum 的 TS 名稱：%+v", e)
 	}
@@ -193,12 +182,6 @@ func TestManifest(t *testing.T) {
 	}
 	if _, ok := ts["hawkr.admin.fx.v1alpha1.Level"]; !ok {
 		t.Error("TS manifest 含 admin")
-	}
-	if _, ok := dart["hawkr.admin.fx.v1alpha1.Level"]; ok {
-		t.Error("Dart manifest 不含 hawkr.admin.*")
-	}
-	if e := dart["hawkr.fx.v1alpha1.Box.Size"]; e.DartClass != "Box_Size" {
-		t.Errorf("Dart 類別名稱：%+v", e)
 	}
 }
 
@@ -273,17 +256,14 @@ func TestGolden(t *testing.T) {
 	want("fx.Note.count", "default", "en", map[string]any{"n": float64(1)}, "1 item", false)
 	want("fx.Note.count", "default", "en", map[string]any{"n": float64(2)}, "2 items", false)
 	want("fx.Note.count", "default", "en", map[string]any{"n": float64(1234)}, "1234 items", false)
-	// en 的 plural 有 one 分支：Go 與 Dart 的 emitter 要生成呼叫複數規則的程式碼。
+	// en 的 plural 有 one 分支：Go 的 emitter 要生成呼叫複數規則的程式碼。
 	if src := string(out["backend/internal/platform/uitext/catalog_gen.go"]); !strings.Contains(src, "PluralCategory(EN, n)") {
 		t.Error("Go：en 的 plural 要呼叫 PluralCategory")
-	}
-	if src := string(out["packages/hawkr_ui_text/lib/src/ui_text.g.dart"]); !strings.Contains(src, "Intl.pluralLogic(n, one: ") {
-		t.Error("Dart：en 的 plural 要呼叫 Intl.pluralLogic")
 	}
 	_ = cases
 }
 
-// 名詞對 UNSPECIFIED 與不認得的值三端一致地「沒有文字」（Go 的 (string, bool)、TS 的 undefined、Dart 的 null），
+// 名詞對 UNSPECIFIED 與不認得的值兩端一致地「沒有文字」（Go 的 (string, bool)、TS 的 undefined），
 // 「未知」由呼叫端明確用 common.unknown 的存取函式；生成碼不替呼叫端補「未知」。
 func TestNounsHaveNoTextForUnknownValuesInEveryRuntime(t *testing.T) {
 	_, out := outputs(t, nil)
@@ -298,10 +278,6 @@ func TestNounsHaveNoTextForUnknownValuesInEveryRuntime(t *testing.T) {
 	}
 	if strings.Count(ts, `return { key: "common.unknown" }`) != 1 {
 		t.Errorf("common.unknown 只能由 commonUnknown() 回，實際出現 %d 次", strings.Count(ts, `return { key: "common.unknown" }`))
-	}
-	dart := string(out["packages/hawkr_ui_text/lib/src/ui_text.g.dart"])
-	if !strings.Contains(dart, "String? uiText(UiLocale l) =>") || strings.Contains(dart, "?? commonUnknown(l)") {
-		t.Error("Dart 的名詞要回 String?，不在生成碼裡補 commonUnknown")
 	}
 	goSrc := string(out["backend/internal/platform/uitext/catalog_gen.go"])
 	if !strings.Contains(goSrc, "func (t Text) FxColor(v string) (string, bool)") {

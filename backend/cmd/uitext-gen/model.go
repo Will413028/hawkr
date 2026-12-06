@@ -77,7 +77,7 @@ const (
 	FuncError
 )
 
-// Func 是三端各生成一個 API 函式的單位。
+// Func 是兩端各生成一個 API 函式的單位。
 type Func struct {
 	ID      string
 	Kind    FuncKind

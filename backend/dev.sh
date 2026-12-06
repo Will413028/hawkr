@@ -8,7 +8,7 @@ INFRA_SERVICES=(postgres redis rabbitmq otel-collector)
 
 GO_SERVICES=(gateway invoice-service)
 
-JAVA_SERVICES=(product-service order-service cart-service coupon-service shipping-service aftersales-service payuni-webhook-service)
+JAVA_SERVICES=(product-service order-service cart-service shipping-service aftersales-service payuni-webhook-service)
 
 ALL_APP_SERVICES=("${GO_SERVICES[@]}" "${JAVA_SERVICES[@]}")
 
@@ -399,7 +399,7 @@ cmd_logs() {
   if [[ ${#services[@]} -gt 0 ]]; then
     cmd+=" ${services[*]}"
   else
-    cmd+=" gateway product-service order-service cart-service coupon-service shipping-service"
+    cmd+=" gateway product-service order-service cart-service shipping-service"
   fi
 
   title "查看日誌"
@@ -658,7 +658,7 @@ cmd_help() {
       gateway 以 Connect 代理給它（MONOLITH_HOST 預設 host.docker.internal）
 
     Java 服務（改完需 ./dev.sh rebuild）：
-      product, order, cart, coupon,
+      product, order, cart,
       shipping, aftersales, payuni-webhook
 
     基礎設施：

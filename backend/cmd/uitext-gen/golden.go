@@ -11,7 +11,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// GoldenCase 是共用 golden 的一筆：期望值由 icu 參考格式器算出，Go、TS、Dart 三個執行期各自斷言。
+// GoldenCase 是共用 golden 的一筆：期望值由 icu 參考格式器算出，Go、TS 兩個執行期各自斷言。
 // Want 是 null 表示「沒有文字」（omit 的值，或名詞參數不認得）。
 type GoldenCase struct {
 	Key      string         `json:"key"`

@@ -779,7 +779,7 @@ func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeI
 }
 
 // DeleteMapping 是管理員的「已在金流商處理，刪除對應」：只有終局的列可以做；同一個 transaction 寫一筆後台紀錄（platform adminaudit：誰、何時、哪家店，detail 帶 provider 與
-// 外部 ID 與終局原因代碼，D62）並刪列（外部帳戶在 inbox 的未處理事件標為已處理）。不呼叫 provider。重送（RetryPurge 的 Replay）排隊中或進行中時回 FailedPrecondition：重送取回的帳戶 ID 在列被刪之後無人關閉（K1）。紀錄比列活得久，由 cmd/hawkr 的營運子命令讀回。
+// 外部 ID 與終局原因代碼，D62）並刪列（外部帳戶在 inbox 的未處理事件標為已處理）。不呼叫 provider。重送（RetryPurge 的 Replay）排隊中或進行中時回 FailedPrecondition：重送取回的帳戶 ID 在列被刪之後無人關閉（K1）。紀錄比列活得久，由 internal/app 的營運子命令讀回。
 func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err

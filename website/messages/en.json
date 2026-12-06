@@ -231,6 +231,26 @@
 		"supplementSubmit": "Submit details",
 		"supplementReceived": "Additional details received"
 	},
+	"sellerShippingFee": {
+		"title": "Shipping fee settings",
+		"metadataTitle": "Shipping fee settings — Seller Center",
+		"loading": "Loading shipping fee settings…",
+		"loadFailed": "Could not load shipping fee settings",
+		"retry": "Reload",
+		"flatFee": "Flat fee per order (NT$)",
+		"threshold": "Free shipping threshold (optional, NT$)",
+		"thresholdHelp": "Shipping is free when the item subtotal reaches the threshold. Not available when the fee is 0.",
+		"handlingDays": "Handling time",
+		"handlingDaysHelp": "Ship within this many days after payment",
+		"days": "{days} days",
+		"save": "Save",
+		"saving": "Saving shipping fee settings…",
+		"configured": "Shipping fee configured",
+		"versionConflict": "Shipping fee settings were updated on another device. Compare the latest settings before saving again.",
+		"latestWithThreshold": "Latest: NT${flatFee} / free shipping at NT${threshold} / {days} days",
+		"latestWithoutThreshold": "Latest: NT${flatFee} / {days} days",
+		"latestUnconfigured": "Latest: no shipping fee is configured"
+	},
 	"sellerCenter": {
 		"customers": {
 			"loading": "Loading…",

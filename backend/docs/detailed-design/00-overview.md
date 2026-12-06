@@ -72,7 +72,7 @@
 
 ### 已存在的可部署服務
 
-目前實際可對上的服務共有 18 個，其中 `services/` 目錄下有 17 個微服務（Go 7 個 + Java 10 個），另加 `gateway/` 入口服務 1 個。帳號、買家、賣家、內容等能力由單體 `backend/cmd/hawkr` 的模組承接（`internal/modules/`，行為規格在 `docs/modules/`），不在下表：
+目前實際可對上的服務共有 18 個，其中 `services/` 目錄下有 17 個微服務（Go 7 個 + Java 10 個），另加 `gateway/` 入口服務 1 個。帳號、買家、賣家、內容等能力由單體 `backend/internal/modules/` 的模組承接（由 `backend/internal/app` 組裝、`backend/cmd/hawkr` 啟動；行為規格在 `docs/modules/`），不在下表：
 
 | 服務 | 技術棧 | HTTP | gRPC | 目前狀態 |
 |------|--------|------|------|----------|

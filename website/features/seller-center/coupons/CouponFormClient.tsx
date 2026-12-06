@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
@@ -8,6 +9,7 @@ import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
 import { useResettableError } from "@/lib/hooks/useResettableError";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import type { SellerCustomer } from "@/lib/seller/crm";
 import {
@@ -103,6 +105,7 @@ export default function CouponFormClient({
 	presetBuyer,
 }: Props) {
 	const router = useObservedRouter("seller_coupon_form");
+	const defaults = useDefaultErrorText();
 	const hydrationSafeClientRender = useHydrationSafeClientRender();
 	const [draft, setDraft] = React.useState<Partial<SellerCoupon>>(() => ({
 		name: "",
@@ -144,10 +147,10 @@ export default function CouponFormClient({
 				}
 			})
 			.catch((e) => {
-				setError(e instanceof Error ? e.message : "優惠券載入失敗");
+				setError(errorText(e, defaults));
 			})
 			.finally(() => setLoading(false));
-	}, [mode, couponId]);
+	}, [mode, couponId, defaults]);
 
 	const readOnly = mode === "edit";
 
@@ -199,6 +202,12 @@ export default function CouponFormClient({
 			setError(validationError);
 			return;
 		}
+		const startsAt = draft.starts_at;
+		const expiresAt = draft.expires_at;
+		if (startsAt === undefined || expiresAt === undefined) {
+			setError(validateDraft());
+			return;
+		}
 		setSubmitting(true);
 		setError(null);
 		try {
@@ -207,13 +216,11 @@ export default function CouponFormClient({
 				type: kind,
 				value: Number(draft.value) || 0,
 				maxDiscountAmount:
-					kind === "percent" && draft.maxDiscountAmount
-						? Number(draft.maxDiscountAmount)
-						: undefined,
+					kind === "percent" ? Number(draft.maxDiscountAmount) : undefined,
 				min_spend: draft.min_spend ? Number(draft.min_spend) : undefined,
 				usage_limit: draft.usage_limit ? Number(draft.usage_limit) : undefined,
-				starts_at: draft.starts_at,
-				expires_at: draft.expires_at,
+				starts_at: startsAt,
+				expires_at: expiresAt,
 				targetType: target,
 				buyerAccountIds:
 					target === "specific" ? draft.buyerAccountIds : undefined,
@@ -221,7 +228,7 @@ export default function CouponFormClient({
 			});
 			router.push("/seller-center/coupons");
 		} catch (e2) {
-			setError(e2 instanceof Error ? e2.message : "儲存失敗");
+			setError(errorText(e2, defaults));
 			setSubmitting(false);
 		}
 	};

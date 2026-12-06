@@ -267,6 +267,130 @@ func (t Text) CommonUnknown() string {
 	return "未知"
 }
 
+// CouponCampaignStatus 是 coupon.CampaignStatus 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponCampaignStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DRAFT":
+			return "Draft", true
+		case "ACTIVE":
+			return "Active", true
+		case "ENDED":
+			return "Ended", true
+		}
+	}
+	switch v {
+	case "DRAFT":
+		return "草稿", true
+	case "ACTIVE":
+		return "進行中", true
+	case "ENDED":
+		return "已結束", true
+	}
+	return "", false
+}
+
+// CouponDiscountType 是 coupon.DiscountType 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponDiscountType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CASH":
+			return "Fixed amount", true
+		case "PERCENT":
+			return "Percentage", true
+		}
+	}
+	switch v {
+	case "CASH":
+		return "現金", true
+	case "PERCENT":
+		return "百分比", true
+	}
+	return "", false
+}
+
+// CouponTargetType 是 coupon.TargetType 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponTargetType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ALL":
+			return "All buyers", true
+		case "MEMBER":
+			return "Members", true
+		case "DESIGNATED":
+			return "Designated list", true
+		case "COMPENSATION":
+			return "Compensation", true
+		}
+	}
+	switch v {
+	case "ALL":
+		return "全部", true
+	case "MEMBER":
+		return "會員", true
+	case "DESIGNATED":
+		return "指定名單", true
+	case "COMPENSATION":
+		return "系統補償", true
+	}
+	return "", false
+}
+
+// CouponVoucherOrigin 是 coupon.VoucherOrigin 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponVoucherOrigin(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CLAIM":
+			return "Claimed", true
+		case "GRANT":
+			return "Granted", true
+		case "COMPENSATION":
+			return "Compensation", true
+		}
+	}
+	switch v {
+	case "CLAIM":
+		return "買家領取", true
+	case "GRANT":
+		return "指定發放", true
+	case "COMPENSATION":
+		return "系統補償", true
+	}
+	return "", false
+}
+
+// CouponVoucherStatus 是 coupon.VoucherStatus 的文案。
+// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponVoucherStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "AVAILABLE":
+			return "Available", true
+		case "LOCKED":
+			return "Locked", true
+		case "REDEEMED":
+			return "Used", true
+		case "VOIDED":
+			return "Voided", true
+		}
+	}
+	switch v {
+	case "AVAILABLE":
+		return "可用", true
+	case "LOCKED":
+		return "鎖定", true
+	case "REDEEMED":
+		return "已用", true
+	case "VOIDED":
+		return "作廢", true
+	}
+	return "", false
+}
+
 // CrmCustomerSort 是 crm.CustomerSort 的文案。
 // 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CrmCustomerSort(v string) (string, bool) {
@@ -1632,6 +1756,8 @@ func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
 			return "Go to payout account setup", true
 		case "CONTACT_SUPPORT":
 			return "Contact support", true
+		case "EDIT_SHIPPING_FEE":
+			return "Set shipping fee", true
 		}
 	}
 	switch v {
@@ -1643,6 +1769,8 @@ func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
 		return "前往設定收款帳戶", true
 	case "CONTACT_SUPPORT":
 		return "聯絡客服", true
+	case "EDIT_SHIPPING_FEE":
+		return "設定運費", true
 	}
 	return "", false
 }
@@ -1658,6 +1786,8 @@ func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
 			return "Platform review of your business details and tax ID.", true
 		case "PAYMENT_ACCOUNT":
 			return "Set up your identity and bank details with the payment provider.", true
+		case "SHIPPING_FEE":
+			return "Set a flat shipping fee and an optional free shipping threshold.", true
 		}
 	}
 	switch v {
@@ -1667,6 +1797,8 @@ func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
 		return "商家資料與統編的平台審核。", true
 	case "PAYMENT_ACCOUNT":
 		return "向金流商設定身分與銀行資料。", true
+	case "SHIPPING_FEE":
+		return "設定固定運費與免運門檻。", true
 	}
 	return "", false
 }
@@ -1682,6 +1814,8 @@ func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
 			return "Once the platform review is approved, your store can go public and you can set up a payout account.", true
 		case "PAYMENT_ACCOUNT":
 			return "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.", true
+		case "SHIPPING_FEE":
+			return "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.", true
 		}
 	}
 	switch v {
@@ -1691,6 +1825,8 @@ func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
 		return "平台審核通過後，店面才能公開，並開放設定收款帳戶。", true
 	case "PAYMENT_ACCOUNT":
 		return "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。", true
+	case "SHIPPING_FEE":
+		return "設定固定運費與免運門檻，讓買家結帳前知道運費。", true
 	}
 	return "", false
 }
@@ -1706,6 +1842,8 @@ func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
 			return "Complete the platform review", true
 		case "PAYMENT_ACCOUNT":
 			return "Set up your payout account", true
+		case "SHIPPING_FEE":
+			return "Set up shipping fees", true
 		}
 	}
 	switch v {
@@ -1715,6 +1853,8 @@ func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
 		return "完成平台審核", true
 	case "PAYMENT_ACCOUNT":
 		return "設定收款帳戶", true
+	case "SHIPPING_FEE":
+		return "設定運費", true
 	}
 	return "", false
 }

@@ -140,13 +140,6 @@ public class OrderEntity {
     /** 優惠券折扣金額（新台幣元） */
     private Long discountAmount;
 
-    /**
-     * 賣家負擔的商品折扣（新台幣<b>元</b>的整數；禁止 BigDecimal / Double）。費基公式的減項。
-     * <p>{@link #discountAmount} 是單一總額、沒有 bearer 維度 ⇒ 沒有本欄就算不出 fee_base，
-     * 而症狀是「算出一個看起來合理但錯的數字」，不是報錯。
-     * <p>⚠️ 連帶契約：coupon-service 必須在核銷回應中回傳 bearer 拆分，否則 order-service 沒有值可寫
-     * （本波為 open item，存量與新單皆落 0；DB CHECK 只保證 &gt;= 0）。
-     */
     private Long sellerBorneDiscountAmount;
 
     /**

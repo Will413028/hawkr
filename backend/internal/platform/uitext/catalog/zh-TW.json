@@ -200,6 +200,70 @@
       "message": "未知",
       "description": "不認得的值與 UNSPECIFIED 一律顯示這個字。"
     },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
+      "message": "進行中",
+      "description": "CampaignStatus 是活動的狀態。到期不是狀態：看 Campaign 的 end_time。（值 CAMPAIGN_STATUS_ACTIVE）"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT": {
+      "message": "草稿",
+      "description": "CampaignStatus 是活動的狀態。到期不是狀態：看 Campaign 的 end_time。（值 CAMPAIGN_STATUS_DRAFT）"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED": {
+      "message": "已結束",
+      "description": "提前結束。"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_CASH": {
+      "message": "現金",
+      "description": "現金折抵固定金額。"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_PERCENT": {
+      "message": "百分比",
+      "description": "百分比折抵，有折抵上限。"
+    },
+    "coupon.TargetType.TARGET_TYPE_ALL": {
+      "message": "全部",
+      "description": "每一位買家。"
+    },
+    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
+      "message": "系統補償",
+      "description": "售後或營運補償：只有收補償的那位買家，由系統建立。"
+    },
+    "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
+      "message": "指定名單",
+      "description": "名單內的買家。"
+    },
+    "coupon.TargetType.TARGET_TYPE_MEMBER": {
+      "message": "會員",
+      "description": "在該店有消費紀錄的買家。"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
+      "message": "買家領取",
+      "description": "買家自己領取。"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
+      "message": "系統補償",
+      "description": "補償。"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
+      "message": "指定發放",
+      "description": "指定發放。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE": {
+      "message": "可用",
+      "description": "可使用。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED": {
+      "message": "鎖定",
+      "description": "已被一筆訂單鎖定。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED": {
+      "message": "已用",
+      "description": "已使用（訂單核銷）。"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED": {
+      "message": "作廢",
+      "description": "已作廢（活動被結束或營運作廢）。"
+    },
     "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME": {
       "message": "首購時間",
       "description": "首筆完成訂單的時間。"
@@ -1090,6 +1154,10 @@
       "message": "去設定",
       "description": "開通任務的按鈕文字，只由下一步（OnboardingAction）決定；沒有下一步（NONE）沒有按鈕。（值 ONBOARDING_ACTION_EDIT_PROFILE）"
     },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE": {
+      "message": "設定運費",
+      "description": "開通任務的按鈕文字，只由下一步（OnboardingAction）決定；沒有下一步（NONE）沒有按鈕。（值 ONBOARDING_ACTION_EDIT_SHIPPING_FEE）"
+    },
     "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": {
       "message": "前往設定收款帳戶",
       "description": "開通任務的按鈕文字，只由下一步（OnboardingAction）決定；沒有下一步（NONE）沒有按鈕。（值 ONBOARDING_ACTION_START_PAYMENT_ONBOARDING）"
@@ -1110,6 +1178,10 @@
       "message": "店名、logo 與所在地。",
       "description": "開通任務的說明句，只由任務種類（OnboardingTaskId）決定；兩個 client 共用。（值 ONBOARDING_TASK_ID_PROFILE）"
     },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "設定固定運費與免運門檻。",
+      "description": "開通任務的說明句，只由任務種類（OnboardingTaskId）決定；兩個 client 共用。（值 ONBOARDING_TASK_ID_SHIPPING_FEE）"
+    },
     "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
       "message": "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。",
       "description": "網頁開通任務面板的說明，只由任務種類決定。（值 ONBOARDING_TASK_ID_PAYMENT_ACCOUNT）"
@@ -1122,6 +1194,10 @@
       "message": "買家要看得到你的店，需要有店名、logo 與所在地。",
       "description": "網頁開通任務面板的說明，只由任務種類決定。（值 ONBOARDING_TASK_ID_PROFILE）"
     },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "設定固定運費與免運門檻，讓買家結帳前知道運費。",
+      "description": "網頁開通任務面板的說明，只由任務種類決定。（值 ONBOARDING_TASK_ID_SHIPPING_FEE）"
+    },
     "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
       "message": "設定收款帳戶",
       "description": "網頁開通任務面板的標題，只由任務種類決定。（值 ONBOARDING_TASK_ID_PAYMENT_ACCOUNT）"
@@ -1133,6 +1209,10 @@
     "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE": {
       "message": "完成商店資料",
       "description": "網頁開通任務面板的標題，只由任務種類決定。（值 ONBOARDING_TASK_ID_PROFILE）"
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "設定運費",
+      "description": "網頁開通任務面板的標題，只由任務種類決定。（值 ONBOARDING_TASK_ID_SHIPPING_FEE）"
     },
     "seller.PaymentAccount.payouts_inactive_note": {
       "message": "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。",

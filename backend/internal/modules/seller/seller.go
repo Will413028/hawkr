@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/profile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipfee"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -41,7 +42,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -93,6 +94,7 @@ type Module struct {
 	prospect   *prospect.Service
 	views      *views.Service
 	block      *block.Service
+	shipFee    *shipfee.Service
 	devSeed    *devseed.Service
 }
 
@@ -138,6 +140,7 @@ func New(d Deps) *Module {
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
 		block:   block.New(block.Deps{DB: d.DB, Now: d.Now}),
+		shipFee: shipfee.New(shipfee.Deps{DB: d.DB, Now: d.Now}),
 		views:   views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed: devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}
@@ -199,6 +202,8 @@ type CardStatus = model.CardStatus
 
 // StoreCard 是曾經公開過的店家的卡片資料：店名、logo、封面與營運狀態。
 type StoreCard = model.StoreCard
+
+type StoreFacts = model.StoreFacts
 
 const (
 	// CardOpen 營業中：此刻可以公開曝光。
@@ -324,14 +329,15 @@ func OpeningBlockerValues() []OpeningBlocker { return model.OpeningBlockerValues
 
 // Onboarding 是店家的開通任務清單與開通閘門；OnboardingTask 是其中一個任務。
 type (
-	Onboarding            = model.Onboarding
-	OnboardingTask        = model.OnboardingTask
-	OnboardingInput       = model.OnboardingInput
-	OnboardingKYCRead     = model.OnboardingKYCRead
-	OnboardingPaymentRead = model.OnboardingPaymentRead
-	OnboardingTaskID      = model.OnboardingTaskID
-	OnboardingTaskState   = model.OnboardingTaskState
-	OnboardingAction      = model.OnboardingAction
+	Onboarding                = model.Onboarding
+	OnboardingTask            = model.OnboardingTask
+	OnboardingInput           = model.OnboardingInput
+	OnboardingKYCRead         = model.OnboardingKYCRead
+	OnboardingPaymentRead     = model.OnboardingPaymentRead
+	OnboardingShippingFeeRead = model.OnboardingShippingFeeRead
+	OnboardingTaskID          = model.OnboardingTaskID
+	OnboardingTaskState       = model.OnboardingTaskState
+	OnboardingAction          = model.OnboardingAction
 )
 
 const (
@@ -340,13 +346,13 @@ const (
 	// OnboardingPlatformReview 平台審核。
 	OnboardingPlatformReview = model.OnboardingPlatformReview
 	// OnboardingPaymentAccount 收款帳戶。
-	OnboardingPaymentAccount = model.OnboardingPaymentAccount
+	OnboardingPaymentAccount        = model.OnboardingPaymentAccount
+	OnboardingShippingFee           = model.OnboardingShippingFee
+	OnboardingActionEditShippingFee = model.OnboardingActionEditShippingFee
 	// OnboardingCompleted 是任務狀態：已完成。
 	OnboardingCompleted = model.OnboardingCompleted
 )
 
-// OnboardingTasksOf 回報店家 s 的開通任務清單與開通閘門（語系 l，唯一的產生點）：完成與否由讀店家時帶上的條件決定（與 CapabilitiesOf 同一組欄位），
-// KYC 與收款帳戶的讀取結果只決定狀態句與下一步，讀取失敗只讓需要它的任務是 UNKNOWN。
 func OnboardingTasksOf(l uitext.Locale, in OnboardingInput) Onboarding {
 	return model.OnboardingTasksOf(l, in)
 }
@@ -496,6 +502,10 @@ func (m *Module) ListPublicStores(ctx context.Context, in ListPublicStoresInput)
 // （店名、logo、封面、營運狀態），依輸入順序；不存在與從沒公開過的略過。停權與關閉的店照樣回傳，個資清除之後店名是 nil。任何讀取失敗都回錯誤。
 func (m *Module) StoreCards(ctx context.Context, storeIDs []int64) ([]StoreCard, error) {
 	return m.profile.StoreCards(ctx, storeIDs)
+}
+
+func (m *Module) StoreFacts(ctx context.Context, storeID int64) (StoreFacts, error) {
+	return m.profile.StoreFacts(ctx, storeID)
 }
 
 // StoreExposure 是店家（含已關閉的 stint）與它此刻是否可以公開曝光。

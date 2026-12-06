@@ -57,10 +57,10 @@
   {
    "id": "procurement-search-ignores-the-cursor",
    "stack": "go",
-   "file": "backend/cmd/hawkr/procurement.go",
+   "file": "backend/internal/app/procurement.go",
    "old": "\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, cursor, searchPageSize)\n",
    "new": "\t_ = cursor\n\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, nil, searchPageSize)\n",
-   "test": "cmd/hawkr ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
+   "test": "internal/app ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
    "why": "採購的商品搜尋 adapter 忽略游標、永遠回第一頁：翻頁重複同一批商品，keyset 翻頁不重不漏測試要紅。"
   },
   {
@@ -75,19 +75,19 @@
   {
    "id": "procurement-search-cursor-encode-drops-the-key",
    "stack": "go",
-   "file": "backend/cmd/hawkr/procurement.go",
+   "file": "backend/internal/app/procurement.go",
    "old": "strconv.FormatInt(c.Key, 10) + \":\" + c.ID.String()",
    "new": "\"0:\" + c.ID.String()",
-   "test": "cmd/hawkr ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
+   "test": "internal/app ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
    "why": "搜尋游標編碼丟掉排序鍵：下一頁的位置只剩 ID，往返測試與依 (鍵, ID) 排序的翻頁測試要紅。"
   },
   {
    "id": "procurement-search-cursor-decode-drops-the-key",
    "stack": "go",
-   "file": "backend/cmd/hawkr/procurement.go",
+   "file": "backend/internal/app/procurement.go",
    "old": "return &catalog.ListCursor{Key: k, ID: u}, nil",
    "new": "_ = k\n\treturn &catalog.ListCursor{Key: 0, ID: u}, nil",
-   "test": "cmd/hawkr ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
+   "test": "internal/app ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
    "why": "搜尋游標解碼丟掉排序鍵：往返測試與翻頁測試要紅。"
   },
   {
@@ -102,19 +102,19 @@
   {
    "id": "favorite-count-subscriber-leaves-the-transaction",
    "stack": "go-integration",
-   "file": "backend/cmd/hawkr/catalog.go",
+   "file": "backend/internal/app/catalog.go",
    "old": "err := module.AddFavorite(ctx, e.ProductID)",
    "new": "err := module.AddFavorite(context.Background(), e.ProductID)",
-   "test": "cmd/hawkr ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
+   "test": "internal/app ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
    "why": "收藏數訂閱改用不帶 transaction 的 context：之後的訂閱者讓收藏回滾時收藏數仍然加一，同 transaction 的測試要紅。"
   },
   {
    "id": "favorite-count-subscription-removed",
    "stack": "go-integration",
-   "file": "backend/cmd/hawkr/catalog.go",
+   "file": "backend/internal/app/catalog.go",
    "old": "err := module.AddFavorite(ctx, e.ProductID)",
    "new": "var err error",
-   "test": "cmd/hawkr ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
+   "test": "internal/app ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
    "why": "收藏事件不更新 catalog 的收藏數：收藏後計數仍是 0，收藏數測試要紅。"
   },
   {
@@ -132,7 +132,7 @@
    "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
    "old": "    WHERE pending.sku_id = $1\n",
    "new": "    WHERE pending.product_id = (SELECT any_sub.product_id FROM buyer.restock_subscriptions AS any_sub WHERE any_sub.sku_id = $1 LIMIT 1)\n",
-   "test": "cmd/hawkr ^TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions$",
+   "test": "internal/app ^TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions$",
    "why": "同上，經 catalog 的 NotifyRestocked 接線：同商品另一個 SKU 的訂閱被通知或被刪，接線的 SKU 測試要紅。"
   },
   {
@@ -156,19 +156,19 @@
   {
    "id": "buyer-skus-reports-sold-out-as-in-stock",
    "stack": "go-integration",
-   "file": "backend/cmd/hawkr/buyer_ports.go",
+   "file": "backend/internal/app/buyer_ports.go",
    "old": "InStock: purchasable",
    "new": "InStock: purchasable && false || snapshot.Active",
-   "test": "cmd/hawkr ^TestBuyerSkusReportsStockFromTheCatalogSnapshot$",
+   "test": "internal/app ^TestBuyerSkusReportsStockFromTheCatalogSnapshot$",
    "why": "規格有貨的判斷不看 catalog 的可買（庫存與店家可曝光）：缺貨的規格被當成有貨，缺貨規格的測試要紅。"
   },
   {
    "id": "buyer-skus-ignores-viewability",
    "stack": "go-integration",
-   "file": "backend/cmd/hawkr/buyer_ports.go",
+   "file": "backend/internal/app/buyer_ports.go",
    "old": "!found || !card.Visible {",
    "new": "!found || card.ID == uuid.Nil() {",
-   "test": "cmd/hawkr ^TestBuyerSkusDoesNotFindTheSKUOfAnUnexposableStore$",
+   "test": "internal/app ^TestBuyerSkusDoesNotFindTheSKUOfAnUnexposableStore$",
    "why": "補貨訂閱不看商品對買家是否可瀏覽：不可曝光店家的規格仍被找到，該測試要紅。"
   },
   {
@@ -183,10 +183,10 @@
   {
    "id": "notify-restocked-spins-on-an-empty-batch",
    "stack": "go",
-   "file": "backend/cmd/hawkr/catalog.go",
+   "file": "backend/internal/app/catalog.go",
    "old": "\t\tif notified == 0 {",
    "new": "\t\tif notified < 0 {",
-   "test": "cmd/hawkr ^TestNotifyRestockedFailsWhenABatchMakesNoProgress$",
+   "test": "internal/app ^TestNotifyRestockedFailsWhenABatchMakesNoProgress$",
    "why": "一批處理 0 筆而 more 仍為真時不回錯誤：會空轉到鎖釋放，測試要紅。"
   },
   {
@@ -201,10 +201,10 @@
   {
    "id": "social-verify-product-skips-ownership",
    "stack": "go-integration",
-   "file": "backend/cmd/hawkr/social.go",
+   "file": "backend/internal/app/social.go",
    "old": "\tcase card.StoreID != storeID:\n\t\treturn social.ErrProductNotOwned\n",
    "new": "\tcase false && card.StoreID != storeID:\n\t\treturn social.ErrProductNotOwned\n",
-   "test": "cmd/hawkr ^TestSocialProductsVerifiesCatalogProductAndStoreOwnership$",
+   "test": "internal/app ^TestSocialProductsVerifiesCatalogProductAndStoreOwnership$",
    "why": "social 的商品驗證略過店家歸屬比對：他店上架商品被當成自家商品收下，他店商品被拒的測試要紅。"
   },
   {
@@ -249,7 +249,7 @@
    "file": "backend/internal/modules/review/internal/rating/rating.go",
    "old": "\tcur, err := s.d.Catalog.LockProduct(ctx, productID)\n\tif err != nil {\n\t\treturn err\n\t}\n",
    "new": "\tvar cur catalog.Rating\n",
-   "test": "cmd/hawkr ^TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner$",
+   "test": "internal/app ^TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner$",
    "why": "worker 不先鎖 catalog 商品列：租約逾期被接手時兩個 worker 並行，先讀統計的舊值在後寫入時覆蓋較新的評分，併發覆蓋測試（真的 catalog）要紅。"
   },
   {

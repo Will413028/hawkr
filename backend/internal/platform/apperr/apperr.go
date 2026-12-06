@@ -239,12 +239,18 @@ var ReasonCouponIssueLimitReached = newReason("COUPON_ISSUE_LIMIT_REACHED")
 // ReasonCouponQuotaExceeded 表示店家同時進行的優惠券活動數已達上限；搭配 FailedPrecondition。
 var ReasonCouponQuotaExceeded = newReason("COUPON_QUOTA_EXCEEDED")
 
+var ReasonCouponStoreNotFound = newReason("COUPON_STORE_NOT_FOUND")
+
+var ReasonCouponStoreNotPublic = newReason("COUPON_STORE_NOT_PUBLIC")
+
 // ReasonRestockSKUInStock 表示規格（SKU）目前有貨，不接受補貨訂閱；搭配 FailedPrecondition。
 var ReasonRestockSKUInStock = newReason("RESTOCK_SKU_IN_STOCK")
 
 var ReasonProductNotPublished = newReason("PRODUCT_NOT_PUBLISHED")
 
 var ReasonProductNotPurchasable = newReason("PRODUCT_NOT_PURCHASABLE")
+
+var ReasonShippingFeeNotConfigured = newReason("SHIPPING_FEE_NOT_CONFIGURED")
 
 var ReasonProductHasActiveMeasure = newReason("PRODUCT_HAS_ACTIVE_MEASURE")
 

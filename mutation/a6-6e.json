@@ -1,112 +1,112 @@
 {
- "mutants": [
-  {
-   "id": "review-relay-not-subscribed",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/review.go",
-   "old": "\tsubscribeReviewRelay(bus, jc)\n\treturn m\n",
-   "new": "\t_ = subscribeReviewRelay\n\treturn m\n",
-   "test": "cmd/hawkr ^TestReviewRelayIsSubscribedByNewReview$",
-   "why": "newReview 不再訂閱 review 事件：review.created、review.hidden 不會送出，舊 review 路由刪除後 Java 的評分與通知永遠收不到"
-  },
-  {
-   "id": "review-relay-worker-not-registered",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\treviewrelay.NewWorker(reviewModule, jc, log).AddWorkers(workers)\n",
-   "new": "\tvar _ *reviewrelay.Worker\n",
-   "test": "cmd/hawkr ^TestWorkerRunsTheRelaysAndTheCRMConsumer$",
-   "why": "worker 沒登記 reviewrelay 的 job worker：事件排了 job 但沒人執行"
-  },
-  {
-   "id": "review-relay-worker-referenced-not-called",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\treviewrelay.NewWorker(reviewModule, jc, log).AddWorkers(workers)\n",
-   "new": "\t_ = reviewrelay.NewWorker\n",
-   "test": "cmd/hawkr ^TestWorkerRunsTheRelaysAndTheCRMConsumer$",
-   "why": "worker 只參照 reviewrelay.NewWorker 而沒呼叫登記：測試不能把參照當成呼叫"
-  },
-  {
-   "id": "crm-consumer-not-run",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\t\tcrmConsumer.Run(consumerCtx, rabbitURL, log)\n",
-   "new": "\t\t_ = rabbitURL\n",
-   "test": "cmd/hawkr ^TestWorkerRunsTheRelaysAndTheCRMConsumer$",
-   "why": "crm 的 order.completed、aftersales.refund.completed consumer 沒有啟動：客戶消費統計不入帳"
-  },
-  {
-   "id": "crm-consumer-workers-not-registered",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\tcrmConsumer.AddWorkers(workers)\n",
-   "new": "\t_ = workers\n",
-   "test": "cmd/hawkr ^TestWorkerRunsTheRelaysAndTheCRMConsumer$",
-   "why": "consumer 排的投影 job 沒有 worker 執行"
-  },
-  {
-   "id": "crm-lifecycle-subscribers-removed",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/crm.go",
-   "old": "\tevents.Subscribe(bus, m.OnStoreRetired)\n",
-   "new": "",
-   "test": "cmd/hawkr ^TestCRMModuleSubscribesTheLifecycleEvents$",
-   "why": "店家退場不再清除 crm 資料與擋重放"
-  },
-  {
-   "id": "crm-module-workers-not-registered",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "\tcrmModule.AddWorkers(workers)\n",
-   "new": "",
-   "test": "cmd/hawkr ^TestWorkerRunsTheRelaysAndTheCRMConsumer$",
-   "why": "crm 的清除 job 沒有 worker 執行：刪帳與退場的資料不會被清掉"
-  },
-  {
-   "id": "seller-ratings-not-from-review",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "sellerRatings{reviewModule}",
-   "new": "sellerRatings{nil}",
-   "test": "cmd/hawkr ^TestRatingPortsAreBackedByTheReviewModule$",
-   "why": "店面頁的評分統計不再讀 review 模組"
-  },
-  {
-   "id": "rating-conversion-dropped",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/discovery.go",
-   "old": "\t\tout[id] = T(s)\n",
-   "new": "\t\t_ = s\n\t\tout[id] = T{}\n",
-   "test": "cmd/hawkr ^TestRatingStatsConvertsToTheConsumersOwnType$",
-   "why": "評分的筆數與平均沒有帶過去"
-  },
-  {
-   "id": "rating-empty-guard-removed",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/discovery.go",
-   "old": "\tif len(storeIDs) == 0 {\n\t\treturn map[int64]T{}, nil\n\t}\n",
-   "new": "",
-   "test": "cmd/hawkr ^TestRatingStatsSkipsTheSourceForAnEmptyList$",
-   "why": "空店家清單送進 review 會得到 InvalidInput，空頁的店家卡片整頁失敗"
-  },
-  {
-   "id": "buyer-vip-not-from-crm",
-   "stack": "go",
-   "file": "backend/cmd/hawkr/main.go",
-   "old": "Orders: buyerOrders{orders}, CRM: crmModule}",
-   "new": "Orders: buyerOrders{orders}, CRM: nil}",
-   "test": "cmd/hawkr ^TestBuyerPortsVIPComesFromTheCRMModule$",
-   "why": "會員卡的 VIP 狀態不再讀 crm 模組"
-  },
-  {
-   "id": "gateway-chat-route-resurrected",
-   "stack": "go:backend/gateway",
-   "file": "backend/gateway/internal/router/routes.go",
-   "old": "\tregisterShareRoutes(app, h)\n",
-   "new": "\tapp.GET(\"/chat/unread\", func(c *gin.Context) {})\n\tregisterShareRoutes(app, h)\n",
-   "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
-   "why": "gateway 又註冊一條 /app/chat 路由：聊天已在單體，清單沒有這條，路由與清單對照必須失敗"
-  }
- ]
+  "mutants": [
+    {
+      "id": "review-relay-not-subscribed",
+      "stack": "go-integration",
+      "file": "backend/internal/app/review.go",
+      "old": "subscribeReviewRelay(bus, jc)\n",
+      "new": "_ = reviewrelay.OnReviewCreated(jc)\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 ReviewCreated relay 訂閱後，constructed bus 行為測試應發現 handler 缺少。"
+    },
+    {
+      "id": "review-relay-worker-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
+      "new": "",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 review relay worker registry registration 後，registry 行為測試應發現 worker kind 缺少。"
+    },
+    {
+      "id": "review-relay-worker-referenced-not-called",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
+      "new": "_ = deps.Review\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "只建立 review relay worker 但未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
+    },
+    {
+      "id": "crm-consumer-not-run",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "\t\t{name: \"crm\", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},",
+      "new": "\t\t{name: \"coupon\", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},",
+      "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers$",
+      "why": "移除 CRM consumer registration 後以重複 coupon consumer 取代，constructed consumer list 與執行效果測試應失敗。"
+    },
+    {
+      "id": "crm-consumer-workers-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "registerCRMConsumer(registry, deps.CRMConsumer)\n",
+      "new": "_ = deps.CRMConsumer\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 CRM consumer River worker registration 後，registry 行為測試應發現 worker kind 缺少。"
+    },
+    {
+      "id": "crm-lifecycle-subscribers-removed",
+      "stack": "go-integration",
+      "file": "backend/internal/app/crm.go",
+      "old": "events.SubscribeNamed(bus, \"crm.store_retired\", m.OnStoreRetired)\n",
+      "new": "_ = m.OnStoreRetired\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 CRM StoreRetired subscriber 後，constructed bus 行為測試應發現 handler 缺少。"
+    },
+    {
+      "id": "crm-module-workers-not-registered",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "registry.addWorkers(deps.CRM.AddWorkers)\n",
+      "new": "_ = deps.CRM.AddWorkers\n",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "移除 CRM module workers 後，registry 行為測試應發現 CRM worker kind 缺少。"
+    },
+    {
+      "id": "seller-ratings-not-from-review",
+      "stack": "go",
+      "file": "backend/internal/app/discovery.go",
+      "old": "\tseller:    sellerRatings{client: reviews},\n",
+      "new": "\tseller:    sellerRatings{client: nil},\n",
+      "test": "internal/app ^TestRatingPortsShareTheReviewSource$",
+      "why": "seller ratings adapter 不再使用 review source 後，共用 review source 的行為測試應失敗。"
+    },
+    {
+      "id": "rating-conversion-dropped",
+      "stack": "go",
+      "file": "backend/internal/app/discovery.go",
+      "old": "\t\tout[id] = T(s)\n",
+      "new": "\t\t_ = s\n\t\tout[id] = T{}\n",
+      "test": "internal/app ^TestRatingStatsConvertsToTheConsumersOwnType$",
+      "why": "評分的筆數與平均沒有帶過去"
+    },
+    {
+      "id": "rating-empty-guard-removed",
+      "stack": "go",
+      "file": "backend/internal/app/discovery.go",
+      "old": "\tif len(storeIDs) == 0 {\n\t\treturn map[int64]T{}, nil\n\t}\n",
+      "new": "",
+      "test": "internal/app ^TestRatingStatsSkipsTheSourceForAnEmptyList$",
+      "why": "空店家清單送進 review 會得到 InvalidInput，空頁的店家卡片整頁失敗"
+    },
+    {
+      "id": "buyer-vip-not-from-crm",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "deps.HandlerDeps.BuyerPorts.CRM = deps.CRM\n",
+      "new": "deps.HandlerDeps.BuyerPorts.CRM = nil\n",
+      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "why": "會員卡的 VIP 狀態不再讀 crm 模組"
+    },
+    {
+      "id": "gateway-chat-route-resurrected",
+      "stack": "go:backend/gateway",
+      "file": "backend/gateway/internal/router/routes.go",
+      "old": "\tregisterShareRoutes(app, h)\n",
+      "new": "\tapp.GET(\"/chat/unread\", func(c *gin.Context) {})\n\tregisterShareRoutes(app, h)\n",
+      "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
+      "why": "gateway 又註冊一條 /app/chat 路由：聊天已在單體，清單沒有這條，路由與清單對照必須失敗"
+    }
+  ]
 }

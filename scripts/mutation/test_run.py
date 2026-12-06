@@ -59,7 +59,11 @@ class RunMutantTest(Base):
 
     def test_baseline_failed(self):
         (self.repo / "src.txt").write_text("MUTATED beta\n", encoding="utf-8")
-        self.assertEqual(self.go(self.mutant()), run.BASELINE_FAILED)
+        self.assertEqual(self.go(self.mutant()), run.ERROR)
+
+    def test_baseline_no_tests_is_error_before_mutating(self):
+        self.assertEqual(run.run_mutant(self.mutant(), self.repo, self.builder, lambda cmd: "NO_TESTS"), run.ERROR)
+        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
 
     def test_apply_failed_zero_occurrences(self):
         self.assertEqual(self.go(self.mutant(old="nope")), run.APPLY_FAILED)
@@ -142,15 +146,13 @@ class ManifestTest(Base):
     def test_valid(self):
         self.assertEqual(len(self.load({"mutants": [self.good]})), 1)
 
-    def test_flutter_stack_valid(self):
-        self.assertEqual(self.load({"mutants": [dict(self.good, stack="flutter:buyer-app")]})[0].stack, "flutter:buyer-app")
-
     def test_errors(self):
         bad = [
             {"mutants": []},
             [],
             {"mutants": [dict(self.good, stack="rust")]},
-            {"mutants": [dict(self.good, stack="flutter:")]},
+            {"mutants": [dict(self.good, stack="flutter:buyer-app")]},
+            {"mutants": [dict(self.good, stack="dart-package:hawkr_api")]},
             {"mutants": [{k: v for k, v in self.good.items() if k != "why"}]},
             {"mutants": [dict(self.good, extra="x")]},
             {"mutants": [dict(self.good, old="same", new="same")]},
@@ -181,10 +183,6 @@ class ManifestTest(Base):
         self.assertIn("go.mod", run.check_mutant(self.mutant(stack="go:svc/nomod", test="internal ^T$"), self.repo))
         self.assertIn("go.mod", run.check_mutant(self.mutant(stack="go:svc/missing", test="internal ^T$"), self.repo))
         self.assertIn("測試路徑不存在", run.check_mutant(self.mutant(stack="go:svc/inv", test="nope ^T$"), self.repo))
-
-    def test_flutter_stack_whitelist(self):
-        with self.assertRaises(run.ManifestError):
-            self.load({"mutants": [dict(self.good, stack="flutter:other")]})
 
     def test_validate_rejects_escaping_paths(self):
         with tempfile.TemporaryDirectory() as other:
@@ -241,16 +239,12 @@ class CommandTest(unittest.TestCase):
         c = run.build_command("go-integration", "internal/x ^TestA$", repo)
         t = f"{run.FRAMEWORK_TIMEOUT_SECONDS}s"
         self.assertGreater(run.FRAMEWORK_TIMEOUT_SECONDS, run.TIMEOUT_SECONDS)
-        self.assertEqual(c.argv, ["go", "test", "-count=1", "-vet=off", "-timeout", t, "-tags", "integration", "./internal/x/", "-run", "^TestA$"])
+        self.assertEqual(c.argv, ["go", "test", "-json", "-count=1", "-vet=off", "-timeout", t, "-tags", "integration", "./internal/x/", "-run", "^TestA$"])
         self.assertEqual((c.cwd, c.env["GOWORK"]), (repo / "backend", "off"))
         self.assertNotIn("integration", run.build_command("go", "p ^T$", repo).argv)
         w = run.build_command("website", "a/b.test.ts some name", run.REPO)
-        self.assertEqual(w.argv[-1:], ["-t=some name"])
-        self.assertEqual(run.build_command("website", "a.ts", run.REPO).argv[-1], "a.ts")
-        f = run.build_command("flutter:buyer-app", "test/a_test.dart my case", repo)
-        self.assertEqual(f.cwd, repo / "buyer-app")
-        self.assertEqual(f.argv[-2:], ["--plain-name", "my case"])
-        self.assertNotIn("--timeout", f.argv)
+        self.assertEqual(w.argv[-2:], ["--reporter=json", "-t=some name"])
+        self.assertEqual(run.build_command("website", "a.ts", run.REPO).argv[-2:], ["a.ts", "--reporter=json"])
         self.assertIn("-vet=off", c.argv)
 
     def test_package_stack_commands(self):
@@ -263,18 +257,10 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(gc.cwd, repo / "backend" / "gateway")
         t = run.build_command("ts-package:hawkr-api-ts", "tests/u.test.ts one two", repo)
         self.assertEqual(t.cwd, repo / "packages" / "hawkr-api-ts")
-        self.assertEqual(t.argv[-2:], ["tests/u.test.ts", "-t=one two"])
+        self.assertEqual(t.argv[-3:], ["tests/u.test.ts", "--reporter=json", "-t=one two"])
         self.assertEqual(run.test_file("ts-package:hawkr-api-ts", "tests/u.test.ts", repo), repo / "packages/hawkr-api-ts/tests/u.test.ts")
-        d = run.build_command("dart-package:hawkr_api", "test/u_test.dart one", repo)
-        self.assertEqual(d.cwd, repo / "packages" / "hawkr_api")
-        self.assertEqual(d.argv, ["dart", "test", "test/u_test.dart", "--plain-name", "one"])
-        self.assertEqual(run.test_file("dart-package:hawkr_api", "test/u_test.dart", repo), repo / "packages/hawkr_api/test/u_test.dart")
-        self.assertIsNone(run.build_check_command("dart-package:hawkr_api", "test/u.dart", "backend/x.dart", repo))
-        self.assertEqual(run.build_check_command("dart-package:hawkr_api", "test/u.dart", "packages/hawkr_api/lib/u.dart", repo).cwd, repo / "packages" / "hawkr_api")
         self.assertTrue(run.has_build_error("ts-package:hawkr-api-ts", "Transform failed with 1 error"))
-        self.assertTrue(run.has_build_error("dart-package:hawkr_api", "lib/a.dart:3:1: Error: Expected ';'."))
         self.assertTrue(run.valid_stack("ts-package:hawkr-api-ts"))
-        self.assertTrue(run.valid_stack("dart-package:hawkr_api"))
 
     def test_build_check_commands(self):
         repo = Path("/r")
@@ -282,10 +268,6 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(g.argv, ["go", "test", "-c", "-o", os.devnull, "-tags", "integration", "./internal/x/"])
         self.assertEqual((g.cwd, g.env["GOWORK"]), (repo / "backend", "off"))
         self.assertNotIn("integration", run.build_check_command("go", "p ^T$", "f", repo).argv)
-        self.assertIsNone(run.build_check_command("flutter:seller-app", "test/a.dart", "packages/hawkr_ui_text/lib/a.dart", repo))
-        d = run.build_check_command("flutter:seller-app", "test/a.dart", "seller-app/lib/a.dart", repo)
-        self.assertEqual(d.argv[:3], ["dart", "analyze", "--no-fatal-warnings"])
-        self.assertEqual(d.cwd, repo / "seller-app")
         self.assertIsNone(run.build_check_command("website", "a.ts", "website/a.ts", repo))
 
     def test_module_go_commands(self):
@@ -310,9 +292,10 @@ class CommandTest(unittest.TestCase):
         base = run.package_script(repo, "admin", "test:file")
         a = run.build_command("admin", "tests/x.test.ts my case", repo)
         self.assertEqual(a.cwd, repo / "admin")
+        self.assertEqual(base[-1], "--test")
+        base = base + ["--test-reporter=tap"]
         self.assertEqual(a.argv, base + ["--test-name-pattern", "my case", "tests/x.test.ts"])
         self.assertEqual(run.build_command("admin", "tests/x.test.ts", repo).argv, base + ["tests/x.test.ts"])
-        self.assertEqual(base[-1], "--test")
         self.assertIsNone(run.build_check_command("admin", "tests/x.test.ts", "admin/a.ts", repo))
         self.assertEqual(run.test_file("admin", "tests/x.test.ts", repo), repo / "admin" / "tests/x.test.ts")
 
@@ -328,9 +311,9 @@ class CommandTest(unittest.TestCase):
     def test_commands_follow_package_scripts(self):
         repo = self.fake_repo(website={"test:file": "vitest run --project=unit"})
         self.assertEqual(run.build_command("admin", "t.ts n", repo).argv,
-                         ["node", "--import", "./x.mjs", "--test", "--test-name-pattern", "n", "t.ts"])
+                         ["node", "--import", "./x.mjs", "--test", "--test-reporter=tap", "--test-name-pattern", "n", "t.ts"])
         self.assertEqual(run.build_command("website", "t.ts n", repo).argv,
-                         ["pnpm", "exec", "vitest", "run", "--project=unit", "t.ts", "-t=n"])
+                         ["pnpm", "exec", "vitest", "run", "--project=unit", "t.ts", "--reporter=json", "-t=n"])
         (repo / "admin" / "package.json").write_text("{}", encoding="utf-8")
         with self.assertRaises(run.ManifestError):
             run.build_command("admin", "t.ts", repo)
@@ -398,13 +381,13 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(website, ["vitest", "run", "--project", "unit"])
         self.assertEqual(run.build_command("admin", "a.test.ts N", repo).argv,
                          ["node", "--import", "tsx", "--import", "./tests/setup/env.mjs", "--test",
-                          "--test-name-pattern", "N", "a.test.ts"])
+                          "--test-reporter=tap", "--test-name-pattern", "N", "a.test.ts"])
         self.assertEqual(run.build_command("website", "a.test.ts N", repo).argv,
-                         ["pnpm", "exec", "vitest", "run", "--project", "unit", "a.test.ts", "-t=N"])
+                         ["pnpm", "exec", "vitest", "run", "--project", "unit", "a.test.ts", "--reporter=json", "-t=N"])
         self.assertEqual(run.build_command("admin", "tests/x.test.ts my case", repo).argv,
-                         [*admin, "--test-name-pattern", "my case", "tests/x.test.ts"])
+                         [*admin, "--test-reporter=tap", "--test-name-pattern", "my case", "tests/x.test.ts"])
         self.assertEqual(run.build_command("website", "a.test.ts my case", repo).argv,
-                         ["pnpm", "exec", *website, "a.test.ts", "-t=my case"])
+                         ["pnpm", "exec", *website, "a.test.ts", "--reporter=json", "-t=my case"])
         scripts = {a: json.loads((repo / a / "package.json").read_text(encoding="utf-8"))["scripts"]
                    for a in ("admin", "website")}
         self.assertEqual(scripts["website"]["test"], "pnpm run test:file")
@@ -421,10 +404,6 @@ class CommandTest(unittest.TestCase):
         self.assertTrue(run.has_build_error("website", "SyntaxError: Unexpected token"))
         self.assertFalse(run.has_build_error("website", "Error: connect ECONNREFUSED"))
         self.assertFalse(run.has_build_error("website", " Tests  1 failed | 3 passed (4)"))
-        self.assertTrue(run.has_build_error("flutter:buyer-app", "Failed to load \"t.dart\":\nCompilation failed for testPath=x"))
-        self.assertTrue(run.has_build_error("flutter:buyer-app", "lib/a.dart:3:1: Error: Expected ';'."))
-        self.assertFalse(run.has_build_error("flutter:buyer-app", "00:01 +0 -1: Some tests failed."))
-        self.assertFalse(run.has_build_error("flutter:buyer-app", "Failed to load \"t.dart\": timeout"))
         self.assertFalse(run.has_build_error("go", "FAIL"))
 
 
@@ -444,6 +423,52 @@ class ProcessTest(Base):
 
     def test_cannot_start_is_error(self):
         self.assertEqual(run.run_test(run.Command(["/nonexistent-bin"], self.repo, {})), run.ERROR)
+
+    def test_no_tests_after_mutation_is_error(self):
+        outcomes = iter([run.PASS, "NO_TESTS"])
+        self.assertEqual(run.run_mutant(self.mutant(), self.repo, self.builder, lambda cmd: next(outcomes)), run.ERROR)
+
+    def test_zero_test_detection_fixtures_for_each_stack(self):
+        fixtures = {
+            "go": ('{"Action":"pass","Package":"x"}\n', ["go", "test", "-json"]),
+            "go-integration": ('{"Action":"pass","Package":"x"}\n', ["go", "test", "-json"]),
+            "website": ('{"numTotalTests":0,"numPassedTests":0,"numFailedTests":0}', ["vitest", "--reporter=json"]),
+            "ts-package:hawkr-api-ts": ('{"numTotalTests":0,"numPassedTests":0,"numFailedTests":0}', ["vitest", "--reporter=json"]),
+            "admin": ("# tests 0\n# pass 0\n# fail 0\n", ["node", "--test"]),
+        }
+        for stack, (fixture, argv) in fixtures.items():
+            with self.subTest(stack=stack):
+                code = f"import sys;sys.stdout.write({fixture!r})"
+                cmd = run.Command([sys.executable, "-c", code, *argv], self.repo, dict(os.environ), stack)
+                self.assertEqual(run.run_test(cmd), "NO_TESTS")
+
+    def test_nonzero_test_count_fixtures_for_each_stack(self):
+        fixtures = {
+            "go": ('{"Action":"pass","Test":"TestOne"}\n', ["go", "test", "-json"]),
+            "go-integration": ('{"Action":"pass","Test":"TestOne"}\n', ["go", "test", "-json"]),
+            "website": ('{"numTotalTests":1,"numPassedTests":1,"numFailedTests":0}', ["vitest", "--reporter=json"]),
+            "ts-package:hawkr-api-ts": ('{"numTotalTests":1,"numPassedTests":1,"numFailedTests":0}', ["vitest", "--reporter=json"]),
+            "admin": ("# tests 1\n# pass 1\n# fail 0\n", ["node", "--test"]),
+        }
+        for stack, (fixture, argv) in fixtures.items():
+            with self.subTest(stack=stack):
+                code = f"import sys;sys.stdout.write({fixture!r})"
+                cmd = run.Command([sys.executable, "-c", code, *argv], self.repo, dict(os.environ), stack)
+                self.assertEqual(run.run_test(cmd), run.PASS)
+
+    def test_vitest_reads_fresh_json_report_file(self):
+        report = self.repo / ".vitest" / "json" / "output.json"
+        report.parent.mkdir(parents=True)
+        report.write_text('{"numTotalTests":1,"numPassedTests":1,"numFailedTests":0}', encoding="utf-8")
+        code = "import pathlib; p=pathlib.Path('.vitest/json/output.json'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('{\\\"numTotalTests\\\":0,\\\"numPassedTests\\\":0,\\\"numFailedTests\\\":0}')"
+        cmd = run.Command([sys.executable, "-c", code, "vitest", "--reporter=json"], self.repo, dict(os.environ), "website")
+        self.assertEqual(run.run_test(cmd), "NO_TESTS")
+        self.assertFalse(report.exists())
+
+    def test_nonzero_vitest_exit_with_zero_tests_is_no_tests(self):
+        code = "import pathlib,sys; p=pathlib.Path('.vitest/json/output.json'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('{\\\"numTotalTests\\\":0,\\\"numPassedTests\\\":0,\\\"numFailedTests\\\":0}'); sys.exit(1)"
+        cmd = run.Command([sys.executable, "-c", code, "vitest", "--reporter=json"], self.repo, dict(os.environ), "website")
+        self.assertEqual(run.run_test(cmd), "NO_TESTS")
 
 
 class BuildCheckOutcomeTest(Base):
@@ -532,6 +557,63 @@ class AtlasSumTest(Base):
         m = self.mutant(file="db/migrations/note.txt", old="beta", new="MUTATED")
         self.assertEqual(run.run_mutant(m, self.repo, cmd, run.run_test), run.SURVIVED)
         self.assertEqual((d / "atlas.sum").read_bytes(), before)
+
+
+class GoTestStackTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        self.pkg = self.repo / "backend" / "internal" / "x"
+        self.pkg.mkdir(parents=True)
+        (self.pkg / "a_integration_test.go").write_text(
+            "//go:build integration\n\npackage x\n\nfunc TestOnlyIntegration(t *testing.T) {}\n"
+        )
+        (self.pkg / "c_nonintegration_test.go").write_text(
+            "//go:build !integration\n\npackage x\n\nfunc TestOnlyNonIntegration(t *testing.T) {}\n"
+        )
+        (self.pkg / "d_complex_test.go").write_text(
+            "//go:build !integration && (linux || darwin)\n\npackage x\n\nfunc TestComplexConstraint(t *testing.T) {}\n"
+        )
+        (self.pkg / "e_other_tag_test.go").write_text(
+            "//go:build integration || windows\n\npackage x\n\nfunc TestOtherTag(t *testing.T) {}\n"
+        )
+        (self.pkg / "b_test.go").write_text("package x\n\nfunc TestPlainOne(t *testing.T) {}\nfunc TestPlainTwo(t *testing.T) {}\n")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def mutant(self, stack, test):
+        return run.Mutant("m", stack, "backend/internal/x/x.go", "a", "b", test, "why", "m.json")
+
+    def test_go_stack_rejects_integration_only_test(self):
+        problem = run.go_test_stack_problem(self.mutant("go", "internal/x ^TestOnlyIntegration$"), self.repo)
+        self.assertIsNotNone(problem)
+        self.assertIn("go-integration", problem)
+
+    def test_go_integration_stack_accepts_integration_test(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestOnlyIntegration$"), self.repo))
+
+    def test_go_stack_accepts_negated_integration_constraint(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestOnlyNonIntegration$"), self.repo))
+
+    def test_go_integration_stack_rejects_negated_integration_constraint(self):
+        problem = run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestOnlyNonIntegration$"), self.repo)
+        self.assertIsNotNone(problem)
+        self.assertIn("go-integration", problem)
+
+    def test_go_integration_stack_accepts_untagged_test(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestPlainOne$"), self.repo))
+
+    def test_alternation_selector_matches_any_named_test(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestPlain(One|Two)$"), self.repo))
+
+    def test_selector_matching_nothing_is_rejected(self):
+        self.assertIsNotNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestMissing$"), self.repo))
+
+    def test_build_constraint_parser_handles_operators_and_other_tags(self):
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestComplexConstraint$"), self.repo))
+        self.assertIsNotNone(run.go_test_stack_problem(self.mutant("go-integration", "internal/x ^TestComplexConstraint$"), self.repo))
+        self.assertIsNone(run.go_test_stack_problem(self.mutant("go", "internal/x ^TestOtherTag$"), self.repo))
 
 
 if __name__ == "__main__":

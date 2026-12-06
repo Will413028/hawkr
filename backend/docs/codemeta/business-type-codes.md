@@ -185,20 +185,6 @@
 
 ---
 
-## CouponType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: coupon, order, cart
-- **DB 儲存欄位**: coupon_templates.type（存 Value）
-- **說明**: 優惠券折扣方式
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| CASH | CASH | 1 | 現金折扣 | 固定金額折抵 |
-| PERCENT | PERCENT | 2 | 百分比折扣 | 按百分比折抵 |
-
 ---
 
 ## IssuerType
@@ -216,23 +202,6 @@
 | SELLER | SELLER | 2 | 賣家 | 賣家發行 |
 
 ---
-
-## CouponTargetType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: coupon
-- **DB 儲存欄位**: coupon_templates.target_type（存 Value）
-- **說明**: 優惠券發放目標類型
-- **特殊方法**: 無（原 isSellerAllowed/requiresTargetAccounts 為 0 caller 死碼，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 已刪除）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| ALL | ALL | 1 | 全體買家 | 發券時已註冊的所有買家 |
-| MEMBER | MEMBER | 2 | 賣家會員 | 與賣家有完成交易紀錄的買家 |
-| DESIGNATED | DESIGNATED | 3 | 指定買家 | 賣家手動指定的買家名單 |
-| COMPENSATION | COMPENSATION | 4 | 補償券 | 售後/退款補償發放 |
 
 ---
 

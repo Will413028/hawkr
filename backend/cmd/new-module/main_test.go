@@ -15,14 +15,14 @@ import (
 func scaffold(t *testing.T, legacy string) string {
 	t.Helper()
 	root := t.TempDir()
-	modules, err := os.ReadFile("../hawkr/modules.go")
+	modules, err := os.ReadFile("../../internal/app/modules.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "hawkr"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "internal", "app"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "cmd", "hawkr", "modules.go"), modules, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "internal", "app", "modules.go"), modules, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	archSource, err := os.ReadFile(filepath.Join("..", "..", "internal", "arch", "modules.go"))
@@ -192,11 +192,11 @@ func TestNewModulePreparesRegistrationsBeforeWriting(t *testing.T) {
 	if err := os.WriteFile(graphPath, graph, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	modulesPath := filepath.Join(root, "cmd", "hawkr", "modules.go")
+	modulesPath := filepath.Join(root, "internal", "app", "modules.go")
 	if err := os.MkdirAll(filepath.Dir(modulesPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(modulesPath, []byte("package main\n"), 0o644); err != nil {
+	if err := os.WriteFile(modulesPath, []byte("package app\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := newModule(root, data{Name: "invoice", Module: arch.ModulePath}); err == nil {
@@ -268,7 +268,7 @@ func TestGeneratedAgentsPointsToTheSpec(t *testing.T) {
 
 func TestRegisterAppendsTheModule(t *testing.T) {
 	root := scaffold(t, "")
-	src, err := os.ReadFile(filepath.Join(root, "cmd", "hawkr", "modules.go"))
+	src, err := os.ReadFile(filepath.Join(root, "internal", "app", "modules.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 func actor(action string) adminaudit.Actor { return adminaudit.Actor{AdminID: adminID, Action: action} }
@@ -128,8 +129,40 @@ func TestAdminReadsWriteNoAuditRow(t *testing.T) {
 	if _, err := f.m.ListVouchers(ctx, coupon.VoucherListInput{BuyerID: buyer1}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.m.AdminGetSellerQuota(ctx, storeA); err != nil {
+		t.Fatal(err)
+	}
 	if after := f.scalar("SELECT count(*) FROM adminaudit.records"); after != before {
 		t.Fatalf("唯讀方法留下了 %d 筆後台紀錄", after-before)
+	}
+}
+
+func TestAdminGetSellerQuotaIsScopedToStore(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for storeID, quota := range map[int64]int32{storeA: 8, storeB: 13} {
+		if err := f.m.AdminSetSellerQuota(ctx, actor("set-quota"), storeID, quota); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for storeID, want := range map[int64]int32{storeA: 8, storeB: 13} {
+		got, err := f.m.AdminGetSellerQuota(ctx, storeID)
+		if err != nil || got != want {
+			t.Errorf("店家 %d 配額 = %d，err=%v，預期 %d", storeID, got, err, want)
+		}
+	}
+	f.dir.missing[503] = true
+	if got, err := f.m.AdminGetSellerQuota(ctx, 503); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound || got != 0 {
+		t.Errorf("不存在的店家配額 = %d，err=%v，預期 not_found", got, err)
+	}
+	if err := f.m.AdminSetSellerQuota(ctx, actor("missing-quota"), 503, 8); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound {
+		t.Errorf("不存在的店家設定配額 err=%v，預期 not_found", err)
+	}
+	if n := f.auditRows("missing-quota"); n != 0 {
+		t.Errorf("不存在的店家設定配額留下 %d 筆稽核紀錄", n)
+	}
+	if got, err := f.m.AdminGetSellerQuota(ctx, 504); err != nil || got != coupon.DefaultSellerQuota {
+		t.Errorf("未設定配額的既有店家 = %d，err=%v，預期預設值 %d", got, err, coupon.DefaultSellerQuota)
 	}
 }
 
@@ -266,7 +299,7 @@ func TestAdminEndCampaignRejectsStoreAndCompensationCampaigns(t *testing.T) {
 	shop := f.sellerCampaign(storeA)
 	shopVoucher := f.claim(shop, buyer1)
 	comp, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAdminCompensation, SourceID: "ADM-1", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
+		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-ADM-1", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
 		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{AdminID: adminID},
 	})
 	if err != nil {
@@ -343,7 +376,7 @@ func TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	comp, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAdminCompensation, SourceID: "ADM-2", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
+		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-ADM-2", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
 		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{AdminID: adminID},
 	})
 	if err != nil {
@@ -391,26 +424,32 @@ func TestAdminPublishRejectsAStoreCampaign(t *testing.T) {
 	f.platformDesignated(buyer1)
 }
 
-// 限店的平台活動：店家不存在或已關閉回 InvalidInput 指出 StoreID 且不建活動；存在的（含停權的）照常建立。
-func TestAdminCreateCampaignChecksTheStoreBeforeWriting(t *testing.T) {
+func TestAdminCreateCampaignRejectsStoreScope(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	f.dir.missing[storeB+1] = true
-	f.dir.closed[storeB] = true
-	for name, store := range map[string]int64{"不存在": storeB + 1, "已關閉": storeB} {
-		_, err := f.m.AdminCreateCampaign(ctx, actor("create"), coupon.CreateCampaignInput{
-			CampaignSpec: coupon.CampaignSpec{Title: "限店", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
-			TargetType:   coupon.TargetAll, StoreID: store,
-		})
-		if err == nil || !strings.Contains(err.Error(), "店家") {
-			t.Fatalf("店家%s：err=%v，預期店家的欄位錯誤", name, err)
-		}
+	_, err := f.m.AdminCreateCampaign(ctx, actor("create"), coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "平台活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetAll, StoreID: storeA,
+	})
+	if err == nil {
+		t.Fatal("平台活動不接受店家範圍")
 	}
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns"); n != 0 {
 		t.Fatalf("被拒的建立不該寫入活動，有 %d 個", n)
 	}
-	f.stores.set(storeA, true)
-	f.adminDraft(func(in *coupon.CreateCampaignInput) { in.StoreID = storeA })
+}
+
+func TestAdminCreateDesignatedCampaignHasNoStoreScope(t *testing.T) {
+	f := setup(t)
+	f.dir.firstExposed[storeA] = true
+	in := coupon.CreateCampaignInput{
+		CampaignSpec: coupon.CampaignSpec{Title: "指定名單活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
+		TargetType:   coupon.TargetDesignated, TargetBuyers: []int64{buyer1},
+	}
+	c, err := f.m.AdminCreateCampaign(context.Background(), actor("create"), in)
+	if err != nil || c.StoreID != nil || c.TargetType != coupon.TargetDesignated {
+		t.Fatalf("平台指定名單活動：campaign=%+v err=%v", c, err)
+	}
 }
 
 // 非 DESIGNATED 的活動帶名單：不查買家，維持「名單只給 DESIGNATED」的錯誤。

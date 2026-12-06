@@ -101,7 +101,7 @@ test("confirmCheckout sends OpenAPI string quantities while preserving 64-bit id
 	assert.equal(body.orderRemark, "");
 });
 
-test("confirmCheckout always includes OpenAPI-required recipient fields", async () => {
+test("confirmCheckout includes couponTemplateId and OpenAPI-required recipient fields", async () => {
 	const { confirmCheckout } = await import("../lib/checkout/repo");
 
 	await confirmCheckout({
@@ -115,12 +115,14 @@ test("confirmCheckout always includes OpenAPI-required recipient fields", async 
 		],
 		shippingMethod: "3001",
 		deliveryTemp: "3202",
+		couponTemplateId: "campaign-123",
 	});
 
 	assert.equal(calls.length, 1);
 	const body = JSON.parse(String(calls[0].init.body));
 	assert.equal(body.recipientName, "");
 	assert.equal(body.recipientPhone, "");
+	assert.equal(body.couponTemplateId, "campaign-123");
 });
 
 test("previewCheckout keeps legacy string quantities for backend preview validation", async () => {

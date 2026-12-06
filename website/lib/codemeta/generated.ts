@@ -159,46 +159,6 @@ export const MEDIA_UPLOAD_SESSION_STATUS_LABEL: Record<string, string> = {
 	"7004": "EXPIRED",
 };
 
-/** 優惠券模板生命週期狀態 */
-export const CouponTemplateStatus = {
-	DRAFT: "0",
-	ACTIVE: "1",
-	INACTIVE: "2",
-	EXPIRED: "3",
-	REVOKED: "4",
-} as const;
-export type CouponTemplateStatusCode = keyof typeof CouponTemplateStatus;
-export type CouponTemplateStatusValue = (typeof CouponTemplateStatus)[CouponTemplateStatusCode];
-
-export const COUPON_TEMPLATE_STATUS_LABEL: Record<string, string> = {
-	"0": "草稿",
-	"1": "進行中",
-	"2": "已停用",
-	"3": "已過期",
-	"4": "已收回",
-};
-
-/** 優惠券實例使用狀態 */
-export const CouponInstanceStatus = {
-	UNUSED: "0",
-	RESERVED: "1",
-	USED: "2",
-	EXPIRED: "3",
-	REVOKED: "4",
-	ANNUL: "5",
-} as const;
-export type CouponInstanceStatusCode = keyof typeof CouponInstanceStatus;
-export type CouponInstanceStatusValue = (typeof CouponInstanceStatus)[CouponInstanceStatusCode];
-
-export const COUPON_INSTANCE_STATUS_LABEL: Record<string, string> = {
-	"0": "未使用",
-	"1": "已鎖定",
-	"2": "已使用",
-	"3": "已過期",
-	"4": "已收回",
-	"5": "已作廢",
-};
-
 /** 退款申請審核流程狀態 */
 export const RefundRequestStatus = {
 	PENDING_AUDIT: "0",
@@ -1281,19 +1241,6 @@ export const WEIGHT_UNIT_LABEL: Record<string, string> = {
 	"3303": "公克",
 };
 
-/** 優惠券折扣方式 */
-export const CouponType = {
-	CASH: "1",
-	PERCENT: "2",
-} as const;
-export type CouponTypeCode = keyof typeof CouponType;
-export type CouponTypeValue = (typeof CouponType)[CouponTypeCode];
-
-export const COUPON_TYPE_LABEL: Record<string, string> = {
-	"1": "現金折扣",
-	"2": "百分比折扣",
-};
-
 /** 優惠券發行者類型 */
 export const IssuerType = {
 	ADMIN: "1",
@@ -1305,23 +1252,6 @@ export type IssuerTypeValue = (typeof IssuerType)[IssuerTypeCode];
 export const ISSUER_TYPE_LABEL: Record<string, string> = {
 	"1": "平台管理員",
 	"2": "賣家",
-};
-
-/** 優惠券發放目標類型 */
-export const CouponTargetType = {
-	ALL: "1",
-	MEMBER: "2",
-	DESIGNATED: "3",
-	COMPENSATION: "4",
-} as const;
-export type CouponTargetTypeCode = keyof typeof CouponTargetType;
-export type CouponTargetTypeValue = (typeof CouponTargetType)[CouponTargetTypeCode];
-
-export const COUPON_TARGET_TYPE_LABEL: Record<string, string> = {
-	"1": "全體買家",
-	"2": "賣家會員",
-	"3": "指定買家",
-	"4": "補償券",
 };
 
 /** 退款/退貨原因 */

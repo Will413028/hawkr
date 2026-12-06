@@ -81,6 +81,34 @@
     },
     "unknown": "未知"
   },
+  "coupon": {
+    "CampaignStatus": {
+      "CAMPAIGN_STATUS_ACTIVE": "Active",
+      "CAMPAIGN_STATUS_DRAFT": "Draft",
+      "CAMPAIGN_STATUS_ENDED": "Ended"
+    },
+    "DiscountType": {
+      "DISCOUNT_TYPE_CASH": "Fixed amount",
+      "DISCOUNT_TYPE_PERCENT": "Percentage"
+    },
+    "TargetType": {
+      "TARGET_TYPE_ALL": "All buyers",
+      "TARGET_TYPE_COMPENSATION": "Compensation",
+      "TARGET_TYPE_DESIGNATED": "Designated list",
+      "TARGET_TYPE_MEMBER": "Members"
+    },
+    "VoucherOrigin": {
+      "VOUCHER_ORIGIN_CLAIM": "Claimed",
+      "VOUCHER_ORIGIN_COMPENSATION": "Compensation",
+      "VOUCHER_ORIGIN_GRANT": "Granted"
+    },
+    "VoucherStatus": {
+      "VOUCHER_STATUS_AVAILABLE": "Available",
+      "VOUCHER_STATUS_LOCKED": "Locked",
+      "VOUCHER_STATUS_REDEEMED": "Used",
+      "VOUCHER_STATUS_VOIDED": "Voided"
+    }
+  },
   "crm": {
     "CustomerSort": {
       "CUSTOMER_SORT_FIRST_ORDER_TIME": "First order date",
@@ -381,6 +409,7 @@
       "button": {
         "ONBOARDING_ACTION_CONTACT_SUPPORT": "Contact support",
         "ONBOARDING_ACTION_EDIT_PROFILE": "Go to settings",
+        "ONBOARDING_ACTION_EDIT_SHIPPING_FEE": "Set shipping fee",
         "ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": "Go to payout account setup",
         "ONBOARDING_ACTION_SUBMIT_CERTIFICATION": "Go to seller verification"
       }
@@ -389,17 +418,20 @@
       "description": {
         "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "Set up your identity and bank details with the payment provider.",
         "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "Platform review of your business details and tax ID.",
-        "ONBOARDING_TASK_ID_PROFILE": "Store name, logo and location."
+        "ONBOARDING_TASK_ID_PROFILE": "Store name, logo and location.",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "Set a flat shipping fee and an optional free shipping threshold."
       },
       "panel_description": {
         "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.",
         "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "Once the platform review is approved, your store can go public and you can set up a payout account.",
-        "ONBOARDING_TASK_ID_PROFILE": "To be found by buyers, your store needs a name, a logo and a location."
+        "ONBOARDING_TASK_ID_PROFILE": "To be found by buyers, your store needs a name, a logo and a location.",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout."
       },
       "panel_title": {
         "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "Set up your payout account",
         "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "Complete the platform review",
-        "ONBOARDING_TASK_ID_PROFILE": "Complete your store profile"
+        "ONBOARDING_TASK_ID_PROFILE": "Complete your store profile",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "Set up shipping fees"
       }
     },
     "PaymentAccount": {

@@ -16,7 +16,7 @@ schema `discovery`（`db/schema.sql`）：`seller_scores`（一家合格店家�
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、port 與型別別名；port（`Orders`、`Products`、`Reviews`、`Stores`）由 discovery 定義，在 `internal/ranking/ports.go`，根套件 `ports.go` 轉出。
 - `internal/model` 是公式與型別（純函式，沒有 I/O）；`internal/ranking` 是重算、讀取與 River job；`internal/store` 是 sqlc 的查詢套件。
-- 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。依賴的模組只有 seller；order 的 legacy client 與 catalog、review 模組由 `cmd/hawkr/discovery.go` 注入，模組不 import `internal/legacy`，也不 import catalog、review。
+- 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。依賴的模組只有 seller；order 的 legacy client 與 catalog、review 模組由 `internal/app/discovery.go` 注入，模組不 import `internal/legacy`，也不 import catalog、review。
 
 ## 不變量
 

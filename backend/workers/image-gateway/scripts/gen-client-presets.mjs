@@ -32,20 +32,9 @@ ${names.map((n) => `\t"${n}",`).join("\n")}
 export type ImagePreset = (typeof IMAGE_PRESETS)[number];
 `;
 
-const dart = `// ${header}
-
-// dart format off
-
-/// ${doc}
-enum ImagePreset {
-${names.map((n) => `  ${n},`).join("\n")}
-}
-`;
-
 const outputs = {
 	"website/lib/media/image-presets.generated.ts": ts,
 	"admin/src/utils/image-presets.generated.ts": ts,
-	"packages/hawkr_api/lib/image_presets.g.dart": dart,
 };
 for (const [path, content] of Object.entries(outputs)) {
 	writeFileSync(join(root, path), content);

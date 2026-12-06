@@ -218,7 +218,9 @@ func inInputOrder(storeIDs []int64, rows []store.SellerStore) []store.SellerStor
 type classified struct {
 	exposedStore
 	exposable     bool
+	firstExposed  bool
 	hasPublicCard bool
+	card          model.StoreCard
 }
 
 func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.SellerStore) ([]classified, error) {
@@ -236,10 +238,41 @@ func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.S
 		out = append(out, classified{
 			exposedStore:  exposedStore{store: verdicts[i].Store, publishedAt: published},
 			exposable:     verdicts[i].Exposable,
+			firstExposed:  model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
 			hasPublicCard: model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
+			card:          storeCard(row, verdicts[i].Exposable),
 		})
 	}
 	return out, nil
+}
+
+func storeCard(row store.SellerStore, exposable bool) model.StoreCard {
+	card := model.StoreCard{
+		StoreID: row.StoreID, StoreCode: row.StoreCode, LogoKey: row.LogoKey, CoverKey: row.CoverKey, TownCode: row.TownCode,
+		Status: model.CardStatusOf(model.Status(row.Status), exposable),
+	}
+	if card.Status == model.CardClosed {
+		card.LogoKey, card.CoverKey = nil, nil
+	}
+	if row.StoreName != nil && *row.StoreName != "" {
+		card.Name = row.StoreName
+	}
+	return card
+}
+
+func (s *Service) classifiedStores(ctx context.Context, storeIDs []int64) ([]classified, error) {
+	if err := model.BatchIDs(storeIDs); err != nil {
+		return nil, err
+	}
+	if len(storeIDs) == 0 {
+		return []classified{}, nil
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	rows, err := q.StoresByIDs(ctx, storeIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.classify(ctx, q, inInputOrder(storeIDs, rows))
 }
 
 func (s *Service) exposedRows(ctx context.Context, q *store.Queries, rows []store.SellerStore) ([]exposedStore, error) {
@@ -279,21 +312,11 @@ func (s *Service) StoreCards(ctx context.Context, storeIDs []int64) ([]model.Sto
 		return nil, err
 	}
 	out := make([]model.StoreCard, 0, len(ordered))
-	for i, row := range ordered {
+	for i := range ordered {
 		if !verdicts[i].hasPublicCard {
 			continue
 		}
-		card := model.StoreCard{
-			StoreID: row.StoreID, StoreCode: row.StoreCode, LogoKey: row.LogoKey, CoverKey: row.CoverKey, TownCode: row.TownCode,
-			Status: model.CardStatusOf(model.Status(row.Status), verdicts[i].exposable),
-		}
-		if card.Status == model.CardClosed {
-			card.LogoKey, card.CoverKey = nil, nil
-		}
-		if row.StoreName != nil && *row.StoreName != "" {
-			card.Name = row.StoreName
-		}
-		out = append(out, card)
+		out = append(out, verdicts[i].card)
 	}
 	return out, nil
 }
@@ -602,18 +625,7 @@ func (s *Service) loadMany(ctx context.Context, q *store.Queries, rows []store.S
 // StoresWithExposure 是 BatchStores 加上每個店家此刻是否可以公開曝光：與 ExposableStores 同一個 classify（規則只有
 // seller.pub_exposable_stores）。固定四次查詢（店家、處分、條件、pub_exposable_stores）。
 func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]model.StoreExposure, error) {
-	if err := model.BatchIDs(storeIDs); err != nil {
-		return nil, err
-	}
-	if len(storeIDs) == 0 {
-		return []model.StoreExposure{}, nil
-	}
-	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
-	if err != nil {
-		return nil, err
-	}
-	all, err := s.classify(ctx, q, inInputOrder(storeIDs, rows))
+	all, err := s.classifiedStores(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -622,6 +634,23 @@ func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]m
 		out[i] = model.StoreExposure{Store: c.store, Exposable: c.exposable, HasPublicCard: c.hasPublicCard}
 	}
 	return out, nil
+}
+
+func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFacts, error) {
+	all, err := s.classifiedStores(ctx, []int64{storeID})
+	if err != nil {
+		return model.StoreFacts{}, err
+	}
+	facts := model.StoreFacts{StoreID: storeID}
+	if len(all) == 1 {
+		c := all[0]
+		facts.Exists = true
+		facts.Closed = c.store.Status == model.Closed
+		facts.FirstExposed = c.firstExposed
+		facts.Suspended = c.store.Suspended()
+		facts.PendingDeletion = !c.store.Conditions.NotPendingDeletion
+	}
+	return facts, nil
 }
 
 // ResolvePrincipals 回傳存活（沒有關閉）的 stint 的 store_id 到所屬帳號的對照；已關閉與不存在的 ID 不在結果裡。一次查詢。

@@ -2,15 +2,15 @@
 
 ## 職責
 
-店家業務身分與 profile 的擁有者：開店、KYC、開通閘門（收款帳戶本身由 payment 模組擁有，seller 存轉帳能力的副本，`internal/payout`）、措施與停權、治理（通報、案件、申訴）、關店與清理、商家名單、商品瀏覽數、刪帳參與者。行為規格的唯一來源是 `backend/docs/modules/seller.md`。
+店家業務身分與 profile 的擁有者：開店、KYC、運費設定、開通閘門（收款帳戶本身由 payment 模組擁有，seller 存轉帳能力的副本，`internal/payout`）、措施與停權、治理（通報、案件、申訴）、關店與清理、商家名單、商品瀏覽數、刪帳參與者。行為規格的唯一來源是 `backend/docs/modules/seller.md`。
 
 ## 擁有的資料
 
-schema `seller`（`db/schema.sql`；view 與函式在 `db/objects.sql`），依子領域：店家、措施與停權、治理（通報、案件、申訴）、KYC、收款帳戶的閘門副本、商家名單、瀏覽與清理。圖片與證件的資產 ID 是 UUID，資產由 media 擁有（寫入的 transaction 內 `Confirm` 與 `MarkDeleted`）。表單見規格 §1。讀取模型：無。
+schema `seller`（`db/schema.sql`；view 與函式在 `db/objects.sql`），依子領域：店家、措施與停權、治理（通報、案件、申訴）、KYC、收款帳戶的閘門副本、商家名單、運費設定、瀏覽與清理。圖片與證件的資產 ID 是 UUID，資產由 media 擁有（寫入的 transaction 內 `Confirm` 與 `MarkDeleted`）。表單見規格 §1。讀取模型：無。
 
 ## 發布的讀取介面
 
-形狀在 `db/pub.sql`，定義在 `db/objects.sql`；消費端只能呼叫函式，改形狀要同一次變更更新 `pub.sql` 與消費端。守門：`TestPubContractsMatchMigrations`（cmd/hawkr）。語意與各函式的守門測試見規格 §21。`pub_retired_stores()`（已退場的店）與寫入守門 `LockNotRetired`（`FOR KEY SHARE`）給 im、crm、moderation（店家檢舉人的送出）。
+形狀在 `db/pub.sql`，定義在 `db/objects.sql`；消費端只能呼叫函式，改形狀要同一次變更更新 `pub.sql` 與消費端。守門：`TestPubContractsMatchMigrations`（internal/app）。語意與各函式的守門測試見規格 §21。`pub_retired_stores()`（已退場的店）與寫入守門 `LockNotRetired`（`FOR KEY SHARE`）給 im、crm、moderation（店家檢舉人的送出）。
 
 ## 模組內部結構
 

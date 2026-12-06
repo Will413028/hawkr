@@ -4,7 +4,7 @@
 // 才查人工同義詞，以同義詞指向的名稱比對。Resolution.BuyerTerm 永遠是買家的原詞（去頭尾空白），不論怎麼命中。
 // 同義詞放在本目錄的 synonyms.json（go:embed），空表起步，不沿用農產內容（A9-D19 S8）。
 //
-// 分類樹由 TaxonomyReader 提供（catalog 搬進單體前是 internal/legacy 的 client，經 cmd/hawkr 轉接），經單一 in-process 快取：TTL 過期後仍回舊樹並在背景更新，失敗退避（B8；catalog 搬進單體時整段刪除）。
+// 分類樹由 TaxonomyReader 提供（catalog 搬進單體前是 internal/legacy 的 client，經 internal/app 轉接），經單一 in-process 快取：TTL 過期後仍回舊樹並在背景更新，失敗退避（B8；catalog 搬進單體時整段刪除）。
 package resolver
 
 import (

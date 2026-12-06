@@ -485,6 +485,16 @@ type SellerReportSupplement struct {
 	CreatedAt   time.Time
 }
 
+type SellerShippingFeeSetting struct {
+	StoreID               int64
+	FlatFee               int64
+	FreeShippingThreshold *int64
+	HandlingDays          int32
+	Version               int64
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
 type SellerStore struct {
 	StoreID             int64
 	StoreCode           int64

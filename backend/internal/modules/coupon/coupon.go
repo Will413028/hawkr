@@ -30,7 +30,7 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳本模組的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -41,11 +41,9 @@ func Migrations() fs.FS {
 
 // Deps 是模組需要的外部依賴，全部在組裝點提供。
 type Deps struct {
-	DB     *db.DB
-	Stores Stores
-	// Buyers 與 StoreDirectory 是後台寫入前的存在檢查（admin 建立限店活動與指定發放）。
-	Buyers         Buyers
-	StoreDirectory StoreDirectory
+	DB         *db.DB
+	StoreFacts StoreFacts
+	Buyers     Buyers
 	// Events 是 VoucherExpiring 的發布點；只有到期提醒需要，沒給時 AddWorkers 與 PeriodicJobs 會 panic。
 	Events *events.Bus
 	// ExpiryBatchSize 是到期提醒每批的券數；0 用預設值。
@@ -68,7 +66,6 @@ type (
 	Issuer         = model.Issuer
 	CampaignSpec   = model.CampaignSpec
 	Reason         = model.Reason
-	StoreState     = admin.StoreState
 
 	CreateCampaignInput = campaign.CreateInput
 	EndCampaignInput    = campaign.EndInput
@@ -122,8 +119,7 @@ const (
 	OriginGrant        = model.OriginGrant
 	OriginCompensation = model.OriginCompensation
 
-	SourceAftersalesCase    = model.SourceAftersalesCase
-	SourceAdminCompensation = model.SourceAdminCompensation
+	SourceAftersalesCase = model.SourceAftersalesCase
 
 	DefaultPageSize = read.DefaultPageSize
 	MaxPageSize     = read.MaxPageSize
@@ -136,6 +132,8 @@ const (
 	DefaultSellerQuota    = model.DefaultSellerQuota
 
 	ReasonCampaignNotFound          = model.ReasonCampaignNotFound
+	ReasonStoreNotFound             = model.ReasonStoreNotFound
+	ReasonStoreNotPublic            = model.ReasonStoreNotPublic
 	ReasonVoucherNotFound           = model.ReasonVoucherNotFound
 	ReasonCampaignNotActive         = model.ReasonCampaignNotActive
 	ReasonOutsideWindow             = model.ReasonOutsideWindow
@@ -163,6 +161,7 @@ type Module struct {
 	campaign    *campaign.Service
 	voucher     *voucher.Service
 	read        *read.Service
+	storeFacts  qualify.StoreFacts
 	expiry      *expiry.Service
 	expiryReady bool
 	member      *membership.Service
@@ -171,17 +170,21 @@ type Module struct {
 
 // New 建立模組。
 func New(d Deps) *Module {
-	if d.DB == nil || d.Stores == nil || d.Buyers == nil || d.StoreDirectory == nil || d.NewID == nil || d.Now == nil {
-		panic("coupon：DB、Stores、Buyers、StoreDirectory、NewID 與 Now 是必要的")
+	if d.DB == nil || d.StoreFacts == nil || d.Buyers == nil || d.NewID == nil || d.Now == nil {
+		panic("coupon：DB、StoreFacts、Buyers、NewID 與 Now 是必要的")
 	}
-	q := qualify.New(qualify.Deps{DB: d.DB, Stores: d.Stores})
+	q := qualify.New(qualify.Deps{DB: d.DB, StoreFacts: d.StoreFacts})
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
-	vouch := voucher.New(voucher.Deps{DB: d.DB, Qualify: q, Buyers: d.Buyers, NewID: d.NewID, Now: d.Now})
+	vouch := voucher.New(voucher.Deps{
+		DB: d.DB, Qualify: q, Buyers: d.Buyers, StoreFacts: d.StoreFacts,
+		NewID: d.NewID, Now: d.Now,
+	})
 	return &Module{
-		admin:       admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers, Directory: d.StoreDirectory}),
+		admin:       admin.New(admin.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Campaign: camp, Voucher: vouch, Buyers: d.Buyers}),
 		campaign:    camp,
 		voucher:     vouch,
-		read:        read.New(read.Deps{DB: d.DB, Qualify: q, Now: d.Now}),
+		storeFacts:  d.StoreFacts,
+		read:        read.New(read.Deps{DB: d.DB, Qualify: q, StoreFacts: d.StoreFacts, Now: d.Now}),
 		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
 		expiryReady: d.Events != nil,
 		member:      membership.New(membership.Deps{DB: d.DB, Buyers: d.Buyers, Now: d.Now}),
@@ -191,7 +194,13 @@ func New(d Deps) *Module {
 
 // CreateCampaign 建立活動：賣家的直接 ACTIVE 並檢查配額，admin 的是 DRAFT。
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
-	return m.campaign.Create(ctx, in)
+	if in.Issuer.StoreID > 0 {
+		if err := qualify.RequireCampaignStore(ctx, m.storeFacts, in.Issuer.StoreID, true); err != nil {
+			return Campaign{}, err
+		}
+	}
+	c, err := m.campaign.Create(ctx, in)
+	return c, err
 }
 
 // PublishCampaign 把 DRAFT 的活動發布成 ACTIVE。

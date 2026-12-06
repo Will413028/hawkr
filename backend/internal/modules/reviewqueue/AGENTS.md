@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-無 schema，沒有 `db/schema.sql` 與 migration：待辦由各模組的領域狀態推導，不另存。登記在 `cmd/hawkr/modules.go` 的 `withoutData`，不在 `modules()`。讀取模型：無。
+無 schema，沒有 `db/schema.sql` 與 migration：待辦由各模組的領域狀態推導，不另存。登記在 `internal/app/modules.go` 的 `withoutData`，不在 `modules()`。讀取模型：無。
 
 ## 發布的讀取介面
 

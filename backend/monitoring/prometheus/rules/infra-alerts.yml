@@ -6,7 +6,7 @@ groups:
     interval: 60s
     rules:
       # 2026-07-13：dev cluster 有人手動 kubectl/helm 誤植 prod-only DB 設定，
-      # coupon-service Helm release 卡 pending-rollback、im-service/cart-service
+      # im-service/cart-service Helm releases 卡 pending-rollback
       # CrashLoopBackOff 長達數小時無人發現（當時無此告警）。
       - alert: KubePodCrashLooping
         expr: kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"} == 1

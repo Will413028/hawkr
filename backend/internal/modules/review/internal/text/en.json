@@ -15,6 +15,9 @@
     "review.filter_rating_invalid": {
       "message": "The rating filter must be 0 to 5"
     },
+    "review.item_has_no_product": {
+      "message": "This order item has no product and cannot be reviewed"
+    },
     "review.item_not_in_order": {
       "message": "This item is not part of the order"
     },

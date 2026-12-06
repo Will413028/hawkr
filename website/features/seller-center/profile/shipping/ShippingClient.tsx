@@ -1,705 +1,211 @@
 "use client";
 
+import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
-import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
-import { TruckSpinner } from "@/components/shared/TruckSpinner";
 import Button from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Input } from "@/components/ui/Input";
-import Switch from "@/components/ui/Switch";
-import { SellerCertGate } from "@/features/seller-center";
+import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { queryKeys } from "@/lib/query/keys";
 import {
-	createStoreMapSession,
-	openStoreMapPopup,
-} from "@/lib/checkout/store-pickups";
-import { SHIPPING_TYPE_LABEL } from "@/lib/codemeta/enums";
-import { useResettableError } from "@/lib/hooks/useResettableError";
-import { useShippingOnboardings } from "@/lib/hooks/useShippingOnboardings";
-import { useCertGate } from "@/lib/seller/cert-gate";
-import {
-	getDistrictOptions,
-	getKnownCity,
-	getKnownDistrict,
-	TAIWAN_CITY_OPTIONS,
-} from "@/lib/seller/certification-options";
-import {
-	findOnboarding,
-	isApproved,
-	isFailed,
-	isLocked,
-	isProcessing,
-	PAYUNI_SUBMIT_STATUS,
-	SHIPPING_TYPE,
-	type ShippingOnboarding,
-	statusLabel,
-	submitCvsOnboarding,
-	submitHomeDeliveryOnboarding,
-	toggleOnboarding,
-	unsupportedOnboardingTypes,
-} from "@/lib/seller/shipping";
-import { type MyStore, STORE_STATE_UNKNOWN_MESSAGE } from "@/lib/seller/store";
-import { checkDisplayLength } from "@/lib/validation/display-length";
-import {
-	cvsSenderInitial,
-	type HomeForm,
-	homeFormInitial,
-	senderPostalCodeOf,
-} from "./prefill";
-
-/**
- * 物流與退貨設定頁。對應 mobile shipping_settings_screen.dart。
- * 三件事一頁完成：
- *   1) 物流 gate — 伺服器的 `SHIPPING_SETUP` 能力沒有啟用時擋住：缺 ONBOARDING_COMPLETE 引導到
- *      /seller-center/me/certifications 完成認證；缺停權、等待刪除顯示對應說明。
- *   2) 黑貓宅配 — 一個 onboarding row。
- *   3) 7-11 店到店 — 一個 onboarding row。
- *
- * 訂單實際出貨在訂單頁（per-row 預約 / 下載託運單 / 取號）— 此頁只
- * 處理「我這個賣家能不能用哪些配送方式」。
- *
- * 視覺上沿用商家認證頁（seller-cert）的 `seller-card` + Dropdown/Input
- * UI 一致，縣市/區域改為下拉選單。
- */
-
-/**
- * 地址驗證沒過時給賣家看的訊息。
- *
- * 驗證失敗有兩種：自己填錯（縣市／區域與門牌對不上）與地址真的存在、
- * 但地址資料庫查不到（新社區、村里改編、特殊門牌）。後者賣家再怎麼改
- * 也不會過，所以直接把客服指出來，不要讓人卡在這裡反覆重送。
- */
-
-function withCurrentOption(
-	options: readonly string[],
-	current: string | undefined,
-): string[] {
-	const value = (current ?? "").trim();
-	if (!value || options.includes(value)) return [...options];
-	return [value, ...options];
-}
+	fetchMyShippingFee,
+	saveMyShippingFee,
+} from "@/lib/seller/shipping-fee";
 
 export default function ShippingClient() {
-	const certGate = useCertGate();
-	const { rows, loaded, loading, error, refresh } = useShippingOnboardings();
-	const [settled, setSettled] = React.useState(false);
-	if (!settled && (loaded || error) && !loading) setSettled(true);
+	const t = useTranslations("sellerShippingFee");
+	const defaults = useDefaultErrorText();
+	const identity = useQueryIdentity();
+	const queryClient = useQueryClient();
+	const query = useQuery({
+		queryKey: queryKeys.seller.shippingFee(identity),
+		queryFn: fetchMyShippingFee,
+		staleTime: 30_000,
+	});
+	const settings = query.data;
+	const [flatFee, setFlatFee] = React.useState("");
+	const [threshold, setThreshold] = React.useState("");
+	const [handlingDays, setHandlingDays] = React.useState("3");
+	const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
+		{},
+	);
+	const [submitFailure, setSubmitFailure] = React.useState<string | null>(null);
+	const [latestComparison, setLatestComparison] = React.useState<string | null>(
+		null,
+	);
+	const [saving, setSaving] = React.useState(false);
+	const [etag, setEtag] = React.useState<string | undefined>();
 
-	const gate = certGate.shippingGate;
+	React.useEffect(() => {
+		if (query.data === undefined) return;
+		setFlatFee(query.data?.flatFee?.toString() ?? "");
+		setThreshold(query.data?.freeShippingThreshold?.toString() ?? "");
+		setHandlingDays(query.data?.handlingDays.toString() ?? "3");
+		setEtag(query.data?.etag);
+	}, [query.data]);
 
-	if (!settled || certGate.loading) {
-		return (
-			<SellerPageShell
-				className="shipping-client"
-				title="物流與退貨"
-				subtitle="設定要開通的配送方式。每張訂單實際出貨流程在「訂單管理」內處理。"
-			>
-				<p className="shipping-client__loading">載入中…</p>
-			</SellerPageShell>
-		);
-	}
+	const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		setFieldErrors({});
+		setSubmitFailure(null);
+		setLatestComparison(null);
+		setSaving(true);
+		try {
+			const saved = await saveMyShippingFee({
+				flatFee: BigInt(flatFee),
+				freeShippingThreshold: threshold === "" ? undefined : BigInt(threshold),
+				handlingDays: Number(handlingDays),
+				etag: etag ?? "",
+			});
+			setEtag(saved.etag);
+			queryClient.setQueryData(queryKeys.seller.shippingFee(identity), saved);
+			void queryClient.invalidateQueries({
+				queryKey: queryKeys.seller.onboarding(identity),
+			});
+		} catch (error) {
+			const failure = submitError(
+				error,
+				defaults,
+				SellerAppService.method.saveMyShippingFee,
+			);
+			if (failure.kind === "fields") {
+				setFieldErrors(failure.fields);
+				setSubmitFailure(failure.message ?? null);
+			} else if (failure.kind === "message") setSubmitFailure(failure.message);
+			else {
+				try {
+					const latest = await fetchMyShippingFee();
+					const comparison = latest
+						? latest.freeShippingThreshold !== undefined
+							? t("latestWithThreshold", {
+									flatFee: latest.flatFee?.toLocaleString("en-US") ?? "0",
+									threshold:
+										latest.freeShippingThreshold.toLocaleString("en-US"),
+									days: latest.handlingDays,
+								})
+							: t("latestWithoutThreshold", {
+									flatFee: latest.flatFee?.toLocaleString("en-US") ?? "0",
+									days: latest.handlingDays,
+								})
+						: t("latestUnconfigured");
+					setLatestComparison(comparison);
+					setEtag(latest?.etag);
+					setSubmitFailure(t("versionConflict"));
+				} catch {
+					setLatestComparison(null);
+					setSubmitFailure(t("loadFailed"));
+				}
+			}
+		} finally {
+			setSaving(false);
+		}
+	};
 
 	return (
-		<SellerPageShell
-			className="shipping-client"
-			title="物流與退貨"
-			subtitle="設定要開通的配送方式。每張訂單實際出貨流程在「訂單管理」內處理。"
-		>
-			{gate === "certification" ? (
-				<SellerCertGate
-					application={certGate.application}
-					platformReviewCompleted={certGate.platformReviewCompleted}
-					paymentAccount={certGate.paymentAccount}
-					onboarding={certGate.onboarding}
-					subject="設定物流與退貨"
-				/>
-			) : gate !== "open" ? (
-				<p role="status">
-					{gate === "pending_deletion"
-						? "帳號刪除處理中"
-						: gate === "suspended"
-							? "商店已暫停營業"
-							: STORE_STATE_UNKNOWN_MESSAGE}
-				</p>
-			) : !loaded ? (
-				<Button onClick={() => void refresh()}>重新載入</Button>
-			) : (
-				<>
-					<HomeDeliverySection
-						rows={rows}
-						store={certGate.seller}
-						onChange={refresh}
-					/>
-					<CvsSection rows={rows} store={certGate.seller} onChange={refresh} />
-					<UnsupportedOnboardingNotice rows={rows} />
-				</>
-			)}
-
-			{error && (
-				<p className="shipping-client__error" role="alert">
-					{error}
-				</p>
-			)}
+		<SellerPageShell title={t("title")}>
+			{query.isLoading ? <p role="status">{t("loading")}</p> : null}
+			{query.error ? (
+				<div role="alert">
+					<p>{t("loadFailed")}</p>
+					<Button onClick={() => void query.refetch()}>{t("retry")}</Button>
+				</div>
+			) : null}
+			{!query.isLoading && !query.error ? (
+				<form className="seller-card space-y-5" onSubmit={submit}>
+					<div>
+						<Input
+							id="shipping-flat-fee"
+							label={t("flatFee")}
+							type="number"
+							inputMode="numeric"
+							min="0"
+							step="1"
+							required
+							value={flatFee}
+							onChange={(event) => setFlatFee(event.target.value)}
+							isInvalid={Boolean(
+								fieldMessage(fieldErrors, "settings.flat_fee", "flat_fee"),
+							)}
+							errorMessage={fieldMessage(
+								fieldErrors,
+								"settings.flat_fee",
+								"flat_fee",
+							)}
+						/>
+					</div>
+					<div>
+						<Input
+							id="shipping-threshold"
+							label={t("threshold")}
+							description={t("thresholdHelp")}
+							type="number"
+							inputMode="numeric"
+							min="1"
+							step="1"
+							value={threshold}
+							onChange={(event) => setThreshold(event.target.value)}
+							isInvalid={Boolean(
+								fieldMessage(
+									fieldErrors,
+									"settings.free_shipping_threshold",
+									"free_shipping_threshold",
+								),
+							)}
+							errorMessage={fieldMessage(
+								fieldErrors,
+								"settings.free_shipping_threshold",
+								"free_shipping_threshold",
+							)}
+						/>
+					</div>
+					<div>
+						<Dropdown
+							id="shipping-handling-days"
+							label={t("handlingDays")}
+							value={handlingDays}
+							onChange={setHandlingDays}
+							items={Array.from({ length: 7 }, (_, index) => {
+								const days = index + 1;
+								return { value: String(days), label: t("days", { days }) };
+							})}
+							description={t("handlingDaysHelp")}
+							isInvalid={Boolean(
+								fieldMessage(
+									fieldErrors,
+									"settings.handling_days",
+									"handling_days",
+								),
+							)}
+							errorMessage={fieldMessage(
+								fieldErrors,
+								"settings.handling_days",
+								"handling_days",
+							)}
+						/>
+					</div>
+					{latestComparison ? <p role="status">{latestComparison}</p> : null}
+					{submitFailure ? <p role="alert">{submitFailure}</p> : null}
+					<Button
+						type="submit"
+						disabled={
+							saving ||
+							!/^\d+$/.test(flatFee) ||
+							(threshold !== "" &&
+								(!/^[1-9]\d*$/.test(threshold) || Number(flatFee) === 0))
+						}
+						isLoading={saving}
+						loadingLabel={t("saving")}
+					>
+						{t("save")}
+					</Button>
+					{settings ? <span className="sr-only">{t("configured")}</span> : null}
+				</form>
+			) : null}
 		</SellerPageShell>
 	);
-}
-
-/**
- * 🔴 本頁只畫得出黑貓（3652）與 7-11 店到店（3651）兩張卡。後端回了第三種
- * `shippingType`（`3654` 商家自送／未來任何新值）時，那筆
- * onboarding 原本會在 UI 上**完全不存在** —— 賣家看不到、關不掉、也不知道
- * 它開著。不可用要說明、不得憑空消失，所以這裡至少要說出來。
- *
- * ⚠️ 這不是最終形狀。正解是 provider slot registry：
- * 新增一個 provider ＝ 加一列 registry ＋ 一個 slot 元件，本檔 diff 為空。
- * 在那之前，這段是「靜默丟棄」與「有東西告訴你」之間的差別。
- */
-function UnsupportedOnboardingNotice({ rows }: { rows: ShippingOnboarding[] }) {
-	const unsupported = unsupportedOnboardingTypes(rows);
-	if (unsupported.length === 0) return null;
-	return (
-		<p className="shipping-client__error" role="alert">
-			你的帳號還有 {unsupported.length} 種配送方式（
-			{unsupported
-				.map((code) => `${SHIPPING_TYPE_LABEL[code] ?? "未知"}（${code}）`)
-				.join("、")}
-			）尚未支援在本頁設定，請聯繫平台客服調整。
-		</p>
-	);
-}
-
-function HomeDeliverySection({
-	rows,
-	store,
-	onChange,
-}: {
-	rows: ShippingOnboarding[];
-	store: MyStore | null;
-	onChange: () => void | Promise<void>;
-}) {
-	const row = findOnboarding(rows, SHIPPING_TYPE.HOME_DELIVERY);
-	const locked = isLocked(row);
-	const processing = isProcessing(row);
-	const failed = isFailed(row);
-	const approved = isApproved(row);
-
-	const [form, setForm] = React.useState<HomeForm>(() =>
-		homeFormInitial(row, store),
-	);
-	const [submitting, setSubmitting] = React.useState(false);
-	const [submitError, setSubmitError] = useResettableError();
-
-	const update = (patch: Partial<HomeForm>) =>
-		setForm((prev) => ({ ...prev, ...patch }));
-
-	const senderNameError =
-		form.senderName.trim().length > 0
-			? checkDisplayLength(form.senderName, {
-					label: "寄件人姓名",
-					min: 1,
-					max: 30,
-				})
-			: null;
-
-	const submit = async () => {
-		setSubmitError(null);
-
-		if (
-			!form.senderName.trim() ||
-			!form.senderPhone.trim() ||
-			!form.senderCity.trim() ||
-			!form.senderDistrict.trim() ||
-			!form.senderAddressDetail.trim()
-		) {
-			setSubmitError("請填寫所有寄件人資料");
-			return;
-		}
-
-		const nameLengthError = checkDisplayLength(form.senderName, {
-			label: "寄件人姓名",
-			min: 1,
-			max: 30,
-		});
-		if (nameLengthError) {
-			setSubmitError(nameLengthError);
-			return;
-		}
-
-		const postalCode = senderPostalCodeOf(form.senderCity, form.senderDistrict);
-		if (!postalCode) {
-			setSubmitError("請重新選擇行政區");
-			return;
-		}
-
-		setSubmitting(true);
-		try {
-			await submitHomeDeliveryOnboarding({
-				...form,
-				senderPostalCode: postalCode,
-			});
-			await onChange();
-		} catch (e) {
-			setSubmitError(e instanceof Error ? e.message : "送出失敗，請稍後再試");
-		} finally {
-			setSubmitting(false);
-		}
-	};
-
-	const cityValue = getKnownCity(form.senderCity) || form.senderCity.trim();
-	const districtOptions = getDistrictOptions(cityValue);
-	const districtValue =
-		getKnownDistrict(cityValue, form.senderDistrict) ||
-		form.senderDistrict.trim();
-	const canPickDistrict = Boolean(cityValue) && districtOptions.length > 0;
-
-	return (
-		<section className="seller-card shipping-card">
-			<header className="shipping-card__head">
-				<div className="shipping-card__title">
-					<span
-						className="shipping-card__icon shipping-card__icon--home"
-						aria-hidden="true"
-					>
-						<HomeDeliveryIcon />
-					</span>
-					<div>
-						<h2>黑貓宅急便</h2>
-						<p>地址審核後即可使用</p>
-					</div>
-				</div>
-				<StatusPill row={row} />
-			</header>
-
-			{processing && (
-				<p className="shipping-card__hint">
-					PayUni 正在審核中，通常 1–3 個工作天完成。完成後會自動啟用。
-				</p>
-			)}
-			{approved && (
-				<p className="shipping-card__hint">
-					地址已鎖定。如需變更請聯繫 PayUni 客服。
-				</p>
-			)}
-			{failed && row?.providerMessage && (
-				<p className="shipping-card__error" role="alert">
-					{row.providerMessage}
-				</p>
-			)}
-			<p className="shipping-card__notice">
-				<strong>請填寫正確寄件地址。</strong>
-			</p>
-
-			<div className="seller-cert__grid">
-				<TextField
-					label="寄件人姓名"
-					value={form.senderName}
-					onChange={(v) => update({ senderName: v })}
-					disabled={locked}
-					required
-					maxLength={30}
-					errorMessage={senderNameError ?? undefined}
-				/>
-				<TextField
-					label="聯絡電話"
-					value={form.senderPhone}
-					onChange={(v) => update({ senderPhone: v })}
-					disabled={locked}
-					placeholder="0912345678"
-					required
-				/>
-				<Dropdown
-					label="縣市"
-					placeholder="選擇縣市"
-					variant="bordered"
-					size="lg"
-					floatingLabel
-					isRequired
-					disabled={locked}
-					value={cityValue || undefined}
-					onChange={(nextCity) => {
-						const nextDistrict = getKnownDistrict(
-							nextCity,
-							form.senderDistrict,
-						);
-						update({
-							senderCity: nextCity,
-							senderDistrict: nextDistrict,
-						});
-					}}
-					items={withCurrentOption(TAIWAN_CITY_OPTIONS, cityValue)}
-					searchable
-					noResultsLabel="找不到符合的縣市"
-				/>
-				<Dropdown
-					label="區域"
-					placeholder={canPickDistrict ? "選擇鄉鎮市區" : "請先選擇縣市"}
-					variant="bordered"
-					size="lg"
-					floatingLabel
-					isRequired
-					disabled={locked || !canPickDistrict}
-					value={districtValue || undefined}
-					onChange={(nextDistrict) => {
-						update({ senderDistrict: nextDistrict });
-					}}
-					items={withCurrentOption(districtOptions, districtValue)}
-					searchable
-					noResultsLabel="找不到符合的鄉鎮市區"
-				/>
-				<div className="shipping-form__full">
-					<TextField
-						label="路名門牌"
-						value={form.senderAddressDetail}
-						onChange={(v) => update({ senderAddressDetail: v })}
-						disabled={locked}
-						placeholder="例：松仁路 100 號"
-						required
-					/>
-				</div>
-			</div>
-
-			{submitError && (
-				<p className="shipping-card__error" role="alert">
-					{submitError}
-				</p>
-			)}
-
-			<footer className="shipping-card__foot">
-				<small className="shipping-card__layers">
-					可配送：常溫、冷藏、冷凍
-				</small>
-				{!locked && (
-					<Button
-						onClick={submit}
-						disabled={submitting}
-						isLoading={submitting}
-						loadingLabel="送出黑貓開通申請中…"
-						loadingIndicator={
-							<TruckSpinner size={18} label="送出黑貓開通申請中" />
-						}
-					>
-						{failed ? "重新嘗試開通" : "送出開通申請"}
-					</Button>
-				)}
-			</footer>
-		</section>
-	);
-}
-
-interface CvsForm {
-	senderName: string;
-	senderPhone: string;
-	returnStoreCode: string;
-	returnStoreName: string;
-}
-
-function CvsSection({
-	rows,
-	store,
-	onChange,
-}: {
-	rows: ShippingOnboarding[];
-	store: MyStore | null;
-	onChange: () => void | Promise<void>;
-}) {
-	const reference = findOnboarding(rows, SHIPPING_TYPE.CVS);
-	const locked = isLocked(reference);
-	const approved = isApproved(reference);
-	const processing = isProcessing(reference);
-
-	const [form, setForm] = React.useState<CvsForm>(() => ({
-		...cvsSenderInitial(reference, store),
-		returnStoreCode: reference?.returnStoreCode ?? "",
-		returnStoreName: reference?.returnStoreName ?? "",
-	}));
-	const [openingMap, setOpeningMap] = React.useState(false);
-	const [submitting, setSubmitting] = React.useState(false);
-	const [toggling, setToggling] = React.useState(false);
-	const [submitError, setSubmitError] = useResettableError();
-
-	const update = (patch: Partial<CvsForm>) =>
-		setForm((prev) => ({ ...prev, ...patch }));
-
-	const openStoreMap = async () => {
-		setOpeningMap(true);
-		setSubmitError(null);
-		try {
-			const session = await createStoreMapSession("web");
-			if (!session.redirectUrl) {
-				setSubmitError("無法開啟 7-11 電子地圖");
-				return;
-			}
-			const result = await openStoreMapPopup(session.redirectUrl);
-			update({
-				returnStoreCode: result.storeId,
-				returnStoreName: result.storeName,
-			});
-		} catch (e) {
-			setSubmitError(
-				e instanceof Error ? e.message : "建立 7-11 地圖工作階段失敗",
-			);
-		} finally {
-			setOpeningMap(false);
-		}
-	};
-
-	const senderNameError =
-		form.senderName.trim().length > 0
-			? checkDisplayLength(form.senderName, {
-					label: "寄件人姓名",
-					min: 1,
-					max: 10,
-				})
-			: null;
-
-	const submit = async () => {
-		setSubmitError(null);
-		if (
-			!form.senderName.trim() ||
-			!form.senderPhone.trim() ||
-			!form.returnStoreCode.trim()
-		) {
-			setSubmitError("請填寫寄件人姓名、電話，並選擇退貨門市");
-			return;
-		}
-
-		const nameLengthError = checkDisplayLength(form.senderName, {
-			label: "寄件人姓名",
-			min: 1,
-			max: 10,
-		});
-		if (nameLengthError) {
-			setSubmitError(nameLengthError);
-			return;
-		}
-		setSubmitting(true);
-		try {
-			await submitCvsOnboarding({
-				senderName: form.senderName,
-				senderPhone: form.senderPhone,
-				returnStoreCode: form.returnStoreCode,
-				returnStoreName: form.returnStoreName || undefined,
-			});
-			await onChange();
-		} catch (e) {
-			setSubmitError(e instanceof Error ? e.message : "送出失敗");
-		} finally {
-			setSubmitting(false);
-		}
-	};
-
-	const toggle = async (row: ShippingOnboarding, enabled: boolean) => {
-		if (!row.onboardingId) return;
-		setToggling(true);
-		setSubmitError(null);
-		try {
-			await toggleOnboarding(row.onboardingId, enabled);
-			await onChange();
-		} catch (e) {
-			setSubmitError(e instanceof Error ? e.message : "切換失敗");
-		} finally {
-			setToggling(false);
-		}
-	};
-
-	const storeDisplay = form.returnStoreName || form.returnStoreCode || "";
-
-	return (
-		<section className="seller-card shipping-card">
-			<header className="shipping-card__head">
-				<div className="shipping-card__title">
-					<span
-						className="shipping-card__icon shipping-card__icon--cvs"
-						aria-hidden="true"
-					>
-						<CvsStoreIcon />
-					</span>
-					<div>
-						<h2>7-11 店到店</h2>
-						<p>買家可從超商取貨</p>
-					</div>
-				</div>
-			</header>
-
-			<div className="seller-cert__grid">
-				<TextField
-					label="寄件人姓名"
-					value={form.senderName}
-					onChange={(v) => update({ senderName: v })}
-					disabled={locked}
-					required
-					maxLength={10}
-					errorMessage={senderNameError ?? undefined}
-				/>
-				<TextField
-					label="聯絡電話"
-					value={form.senderPhone}
-					onChange={(v) => update({ senderPhone: v })}
-					disabled={locked}
-					placeholder="0912345678"
-					required
-				/>
-				<div className="shipping-form__full shipping-form__store">
-					<div className="shipping-form__store-row">
-						<Input
-							floatingLabel
-							variant="bordered"
-							size="lg"
-							label="退貨門市"
-							value={storeDisplay}
-							readOnly
-							placeholder="點右側選擇 7-11 門市"
-						/>
-						<Button
-							variant="bordered"
-							color="default"
-							className="shrink-0 mb-0"
-							onClick={openStoreMap}
-							disabled={locked || openingMap}
-							isLoading={openingMap}
-							loadingLabel="開啟門市地圖中…"
-						>
-							選擇門市
-						</Button>
-					</div>
-					{!locked && (
-						<>
-							<small className="seller-cert__hint">
-								選完門市後會自動帶入代碼與名稱，也可於下方欄位手動修改。
-							</small>
-							<div className="shipping-form__store-manual">
-								<TextField
-									label="門市代碼"
-									value={form.returnStoreCode}
-									onChange={(v) => update({ returnStoreCode: v })}
-									placeholder="必填"
-									required
-								/>
-								<TextField
-									label="門市名稱"
-									value={form.returnStoreName}
-									onChange={(v) => update({ returnStoreName: v })}
-									placeholder="選填"
-								/>
-							</div>
-						</>
-					)}
-				</div>
-			</div>
-
-			{submitError && (
-				<p className="shipping-card__error" role="alert">
-					{submitError}
-				</p>
-			)}
-
-			<div className="shipping-cvs__rows">
-				<div className="shipping-cvs__row">
-					<div className="shipping-cvs__row-label">
-						<small aria-live="polite">
-							{toggling ? "更新中…" : statusLabel(reference)}
-						</small>
-					</div>
-					<div className="shipping-cvs__row-action">
-						{!reference ||
-						(!approved &&
-							!processing &&
-							reference.payuniSubmitStatus !==
-								PAYUNI_SUBMIT_STATUS.SUCCEEDED) ? (
-							<Button
-								size="sm"
-								onClick={() => void submit()}
-								disabled={submitting}
-								isLoading={submitting}
-								loadingLabel="開通店到店中…"
-								loadingIndicator={
-									<TruckSpinner size={16} label="開通店到店中" />
-								}
-							>
-								開通
-							</Button>
-						) : approved ? (
-							<Switch
-								checked={reference.enabled === "true"}
-								onCheckedChange={(enabled) => void toggle(reference, enabled)}
-								disabled={toggling}
-								busy={toggling}
-								ariaLabel={`配送${reference.enabled === "true" ? "已啟用" : "已停用"}`}
-							/>
-						) : (
-							<span className="shipping-cvs__pending">處理中</span>
-						)}
-					</div>
-				</div>
-			</div>
-		</section>
-	);
-}
-
-function StatusPill({ row }: { row: ShippingOnboarding | undefined }) {
-	if (!row?.payuniSubmitStatus) {
-		return <span className="shipping-pill shipping-pill--idle">尚未開通</span>;
-	}
-	const cls = isApproved(row)
-		? "shipping-pill--ok"
-		: isProcessing(row)
-			? "shipping-pill--pending"
-			: isFailed(row)
-				? "shipping-pill--alert"
-				: "shipping-pill--idle";
-	return <span className={`shipping-pill ${cls}`}>{statusLabel(row)}</span>;
-}
-
-function TextField({
-	label,
-	value,
-	onChange,
-	disabled,
-	placeholder,
-	required,
-	maxLength,
-	errorMessage,
-}: {
-	label: string;
-	value: string;
-	onChange: (v: string) => void;
-	disabled?: boolean;
-	placeholder?: string;
-	required?: boolean;
-	maxLength?: number;
-	errorMessage?: string;
-}) {
-	return (
-		<Input
-			floatingLabel
-			variant="bordered"
-			size="lg"
-			label={label}
-			value={value}
-			onChange={(e) => onChange(e.target.value)}
-			disabled={disabled}
-			placeholder={placeholder}
-			isRequired={required}
-			maxLength={maxLength}
-			errorMessage={errorMessage}
-			isInvalid={Boolean(errorMessage)}
-		/>
-	);
-}
-
-/** Square carrier glyph card (36px, bordered, white background). */
-function CarrierIconBox({ name }: { name: AppIconName }) {
-	return (
-		<span className="shipping-client__carrier-icon" aria-hidden="true">
-			<AppIcon name={name} size={22} />
-		</span>
-	);
-}
-
-function HomeDeliveryIcon() {
-	return <CarrierIconBox name="truck" />;
-}
-
-function CvsStoreIcon() {
-	return <CarrierIconBox name="bag" />;
 }

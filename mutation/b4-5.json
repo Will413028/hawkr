@@ -78,7 +78,7 @@
    "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
    "old": "\t\t\t\tif _, ok := set[row.ID]; !ok {",
    "new": "\t\t\t\tif _, ok := set[row.ID]; ok && false {",
-   "test": "cmd/hawkr ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
+   "test": "internal/app ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
    "why": "清理略過 active preservation hold，會刪除仍在保全的快照"
   },
   {
@@ -105,7 +105,7 @@
    "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
    "old": "if err := s.media.MarkDeleted(ctx, assets); err != nil {",
    "new": "if err := error(nil); len(assets) < 0 && err != nil {",
-   "test": "cmd/hawkr ^TestSecureCopyDeletedOnlyBySnapshotPurge$",
+   "test": "internal/app ^TestSecureCopyDeletedOnlyBySnapshotPurge$",
    "why": "owner cleanup 刪除 evidence snapshot 時必須在同一 transaction 對其 SECURE 副本呼叫 MarkDeleted；省略後複本不會進入 DELETING。"
   },
   {
@@ -159,7 +159,7 @@
    "file": "backend/internal/modules/seller/internal/governance/authority.go",
    "old": "if len(t.ProductIDs) > 0 {",
    "new": "if false && len(t.ProductIDs) > 0 {",
-   "test": "cmd/hawkr ^TestUnknownProductInTargetsFailsRegistration$",
+   "test": "internal/app ^TestUnknownProductInTargetsFailsRegistration$",
    "why": "略過商品目標事件後，未知商品不再使來函登記 transaction 回滾。"
   },
   {
@@ -168,7 +168,7 @@
    "file": "backend/internal/modules/seller/internal/governance/authority.go",
    "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "cmd/hawkr ^TestHoldExtendsWithAuthorityHoldUntil$",
+   "test": "internal/app ^TestHoldExtendsWithAuthorityHoldUntil$",
    "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
   },
   {
@@ -177,7 +177,7 @@
    "file": "backend/internal/modules/seller/internal/governance/authority.go",
    "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "cmd/hawkr ^TestCompletingProviderOrderExtendsHold$",
+   "test": "internal/app ^TestCompletingProviderOrderExtendsHold$",
    "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"
   },
   {
@@ -186,7 +186,7 @@
    "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
    "old": "return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})",
    "new": "return nil",
-   "test": "cmd/hawkr ^TestRevokedAuthorityOrderReleasesHold$",
+   "test": "internal/app ^TestRevokedAuthorityOrderReleasesHold$",
    "why": "撤銷來函後沒有釋放商品快照的 AUTHORITY_ORDER holder。"
   },
   {
@@ -267,7 +267,7 @@
    "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
    "old": "if err := s.registerFingerprints(ctx, event, p); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "cmd/hawkr ^TestMeasureCreatedRegistersEligibleImageFingerprint$",
+   "test": "internal/app ^TestMeasureCreatedRegistersEligibleImageFingerprint$",
    "why": "商品下架措施建立時要在同一 transaction 登記符合品質門檻的商品圖片指紋。"
   },
   {
@@ -276,7 +276,7 @@
    "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
    "old": "if !ok || fingerprint.Quality <= 49 {",
    "new": "if !ok {",
-   "test": "cmd/hawkr ^TestMeasureCreatedSkipsLowQualityImageFingerprint$",
+   "test": "internal/app ^TestMeasureCreatedSkipsLowQualityImageFingerprint$",
    "why": "品質 49 不登記、品質 50 登記。"
   },
   {
@@ -300,7 +300,7 @@
   {
    "id": "seller-measure-hits-pushdown-preserves-hash-index",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/db/migrations/20261205100000_seller_identity_hash_hit_reuse.sql",
+   "file": "backend/internal/modules/seller/db/migrations/20261206000000_seller_identity_hash_hit_reuse.sql",
    "old": "    SELECT s.measure_id, f.account_id, f.field, GREATEST(f.created_at, s.created_at)\n    FROM seller.measure_identity_sources(at) s\n    JOIN seller.account_identity_hashes f ON f.hash = s.hash AND f.key_id = s.key_id\n    WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;",
    "new": "    SELECT h.*\n    FROM seller.identity_hash_hits(ARRAY(\n        SELECT ROW(s.measure_id, s.account_id, s.kind, s.key_id, s.hash, s.created_at)::seller.measure_identity_source\n        FROM seller.measure_identity_sources(at) s\n    )) h;",
    "test": "internal/modules/seller ^TestLinkedAccountLookupUsesTheFingerprintHashIndex$",

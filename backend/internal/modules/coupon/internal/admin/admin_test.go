@@ -35,18 +35,8 @@ func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
 	return out, nil
 }
 
-type fakeDirectory struct {
-	state map[int64]StoreState
-	asked []int64
-}
-
-func (f *fakeDirectory) StoreState(_ context.Context, id int64) (StoreState, error) {
-	f.asked = append(f.asked, id)
-	return f.state[id], nil
-}
-
-func newService(b *fakeBuyers, d *fakeDirectory) *Service {
-	return New(Deps{Campaign: campaign.New(campaign.Deps{}), Voucher: voucher.New(voucher.Deps{}), Buyers: b, Directory: d})
+func newService(b *fakeBuyers) *Service {
+	return New(Deps{Campaign: campaign.New(campaign.Deps{}), Voucher: voucher.New(voucher.Deps{}), Buyers: b})
 }
 
 func fields(t *testing.T, err error) []string {
@@ -75,7 +65,7 @@ var actor = adminaudit.Actor{AdminID: 7, Action: "test"}
 // 原始名單長度超過上限立即拒絕，不查買家；上限內先去重再算 1 到 MaxIssueBatch：500 個不重複加重複的通過、501 個不重複被拒。
 func TestIssueBoundsTheRawListAndDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	b := &fakeBuyers{stop: true}
-	s := newService(b, &fakeDirectory{})
+	s := newService(b)
 
 	_, err := s.Issue(context.Background(), actor, voucher.IssueInput{BuyerIDs: slices.Repeat([]int64{1}, model.MaxIssueRequestBuyers+1)})
 	if apperr.KindOf(err) != apperr.KindInvalidInput || len(b.calls) != 0 {
@@ -99,7 +89,7 @@ func TestIssueBoundsTheRawListAndDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 // 買家不存在：指出第一個在請求陣列的位置（重複的不影響位置），不碰資料庫。
 func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true, 13: true}}
-	s := newService(b, &fakeDirectory{})
+	s := newService(b)
 	_, err := s.Issue(context.Background(), actor, voucher.IssueInput{BuyerIDs: []int64{9, 9, 13, 12}})
 	if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(fields(t, err), []string{"BuyerIDs[2]"}) {
 		t.Fatalf("err=%v 欄位=%v，預期 invalid_input 指出 BuyerIDs[2]", err, fields(t, err))
@@ -107,27 +97,13 @@ func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 }
 
 // DESIGNATED 的名單與限店的店家在寫入前檢查：名單指出第一個不存在的位置；店家不存在或已關閉指出 StoreID，停權不擋。
-func TestCreateCampaignChecksTheTargetListAndTheStoreBeforeWriting(t *testing.T) {
+func TestCreateCampaignChecksTheTargetListBeforeWriting(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true}}
-	d := &fakeDirectory{state: map[int64]StoreState{11: {Exists: true}, 12: {Exists: true, Closed: true}}}
-	s := newService(b, d)
+	s := newService(b)
 	spec := model.CampaignSpec{Title: "t"}
 
 	_, err := s.CreateCampaign(context.Background(), actor, campaign.CreateInput{CampaignSpec: spec, TargetType: model.TargetDesignated, TargetBuyers: []int64{9, 10, 12}})
 	if !slices.Equal(fields(t, err), []string{"TargetBuyers[2]"}) {
 		t.Fatalf("名單：err=%v 欄位=%v", err, fields(t, err))
-	}
-	for _, c := range []struct {
-		name  string
-		store int64
-	}{{"不存在", 99}, {"已關閉", 12}} {
-		name := c.name
-		_, err = s.CreateCampaign(context.Background(), actor, campaign.CreateInput{CampaignSpec: spec, TargetType: model.TargetAll, StoreID: c.store})
-		if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(fields(t, err), []string{"StoreID"}) {
-			t.Fatalf("店家%s：err=%v 欄位=%v，預期 invalid_input 指出 StoreID", name, err, fields(t, err))
-		}
-	}
-	if !slices.Equal(d.asked, []int64{99, 12}) {
-		t.Fatalf("店家查詢：%v", d.asked)
 	}
 }

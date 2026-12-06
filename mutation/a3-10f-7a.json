@@ -46,24 +46,6 @@
    "why": "SPAM is added to the reporter-selectable list the admin triage filter uses."
   },
   {
-   "id": "buyer-store-list-gains-spam",
-   "stack": "flutter:buyer-app",
-   "file": "packages/hawkr_ui_text/lib/src/accepted.g.dart",
-   "old": "const List<hawkr_common_v1alpha1_policy_category.PolicyCategory> sellerCreateReportRequestCategory = <hawkr_common_v1alpha1_policy_category.PolicyCategory>[\n",
-   "new": "const List<hawkr_common_v1alpha1_policy_category.PolicyCategory> sellerCreateReportRequestCategory = <hawkr_common_v1alpha1_policy_category.PolicyCategory>[\n  hawkr_common_v1alpha1_policy_category.PolicyCategory.POLICY_CATEGORY_SPAM,\n",
-   "test": "test/features/moderation/store_report_test.dart 社群的四個類別不在店家檢舉的清單與畫面選項",
-   "why": "SPAM is added to the store-report category list consumed by buyer-app."
-  },
-  {
-   "id": "buyer-community-list-loses-hate",
-   "stack": "flutter:buyer-app",
-   "file": "packages/hawkr_ui_text/lib/src/accepted.g.dart",
-   "old": "  hawkr_common_v1alpha1_policy_category.PolicyCategory.POLICY_CATEGORY_HATE,\n",
-   "new": "",
-   "test": "test/features/moderation/store_report_test.dart 社群的四個類別不在店家檢舉的清單與畫面選項",
-   "why": "HATE is dropped from the community-report category list consumed by buyer-app."
-  },
-  {
    "id": "can-supplement-always-true-model",
    "stack": "go",
    "file": "backend/internal/modules/seller/internal/model/report_case.go",
@@ -115,33 +97,6 @@
    "old": "supplementMax: latest.supplementMax,",
    "new": "supplementMax: 10,",
    "test": "features/report/my-reports.unit.test.ts uses can_supplement and supplement_max of the AddReportSupplement response afterwards",
-   "why": "After a supplement the state ignores the response's supplement_max."
-  },
-  {
-   "id": "buyer-detail-ignores-can-supplement",
-   "stack": "flutter:buyer-app",
-   "file": "buyer-app/lib/features/moderation/presentation/store_report_detail_screen.dart",
-   "old": "        if (d.canSupplement)\n",
-   "new": "        if (d.canSupplement || true)\n",
-   "test": "test/features/moderation/store_report_detail_test.dart 詳情：有結果時隱藏補充按鈕並顯示平台說明",
-   "why": "The detail screen shows the supplement button even when can_supplement is false."
-  },
-  {
-   "id": "buyer-apply-supplement-drops-can-supplement",
-   "stack": "flutter:buyer-app",
-   "file": "buyer-app/lib/features/moderation/presentation/store_report_detail_provider.dart",
-   "old": "canSupplement: response.canSupplement,",
-   "new": "canSupplement: true,",
-   "test": "test/features/moderation/store_report_detail_test.dart 補充成功後以回應的 can_supplement 與 supplement_max 取代狀態",
-   "why": "After a supplement the state ignores the response's can_supplement."
-  },
-  {
-   "id": "buyer-apply-supplement-drops-supplement-max",
-   "stack": "flutter:buyer-app",
-   "file": "buyer-app/lib/features/moderation/presentation/store_report_detail_provider.dart",
-   "old": "supplementMax: response.supplementMax,",
-   "new": "supplementMax: 10,",
-   "test": "test/features/moderation/store_report_detail_test.dart 補充成功後以回應的 can_supplement 與 supplement_max 取代狀態",
    "why": "After a supplement the state ignores the response's supplement_max."
   }
  ]

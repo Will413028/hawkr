@@ -277,7 +277,7 @@ flowchart TB
 
 ### 4.2 微服務清單與職責
 
-**Gateway（Go）+ 6 個 Go 服務 + 9 個 Java 服務 + 單體**。帳號、買家、賣家、內容等能力在單體 `backend/cmd/hawkr` 的模組（`internal/modules/`），不在下表。
+**Gateway（Go）+ 6 個 Go 服務 + 9 個 Java 服務 + 單體**。帳號、買家、賣家、內容等能力由單體 `backend/internal/modules/` 的模組提供，由 `backend/internal/app` 組裝並透過 `backend/cmd/hawkr` 啟動，不在下表。
 
 | 服務 | 語言 | 職責 |
 |---|---|---|

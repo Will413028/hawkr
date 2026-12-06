@@ -8,7 +8,7 @@
 
 ## 擁有的資料
 
-schema `assistant`（`db/schema.sql`），登記在 `cmd/hawkr/modules.go` 的 `modules()`。四張表是 ADK v2 `session.Service` 的儲存（A9-D5）：`sessions`（session 層 state）、`events`（整個 `session.Event` 的 JSON，partial 不寫、`temp:` key 寫前剝除）、`app_states`、`user_states`；鍵是 ADK 的字串，`user_id` 是買家 ID 的十進位字串（外部鍵、不建 FK）。助理輪次事件不建表，放記憶體的每輪緩衝（只增不減、有事件數上限，A9-D12、A9-D15）。讀取模型：無。
+schema `assistant`（`db/schema.sql`），登記在 `internal/app/modules.go` 的 `modules()`。四張表是 ADK v2 `session.Service` 的儲存（A9-D5）：`sessions`（session 層 state）、`events`（整個 `session.Event` 的 JSON，partial 不寫、`temp:` key 寫前剝除）、`app_states`、`user_states`；鍵是 ADK 的字串，`user_id` 是買家 ID 的十進位字串（外部鍵、不建 FK）。助理輪次事件不建表，放記憶體的每輪緩衝（只增不減、有事件數上限，A9-D12、A9-D15）。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -19,7 +19,7 @@ schema `assistant`（`db/schema.sql`），登記在 `cmd/hawkr/modules.go` 的 `
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名、事件與錯誤。
 - `internal/model` 放對外型別；`internal/feature` 是第一個子領域，實作時改成業務名稱；本模組沒有 sqlc 查詢（沒有 `internal/store`）；ADK 的 `session.Service` 由 `internal/adksession` 以 pgx 實作（A9-D27），schema 寫死 `assistant`，四張表在本模組的 `db/schema.sql`。
 - `internal/history`：最近一次對話的歷史（只讀）。
-- `internal/buyeragent`：ADK agent 與 3 支 tool，為每一輪建構；`OrderReader` port 由 `cmd/hawkr` 以訂單服務 client 實作。`internal/turn`：輪次執行器、每輪事件緩衝、同對話單一輪次。`internal/text`：模組句子（`make uitext`，zh-TW、en）。
+- `internal/buyeragent`：ADK agent 與 3 支 tool，為每一輪建構；`OrderReader` port 由 `internal/app` 以訂單服務 client 實作。`internal/turn`：輪次執行器、每輪事件緩衝、同對話單一輪次。`internal/text`：模組句子（`make uitext`，zh-TW、en）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；增加 use case 或子領域時同步修改圖。各子領域在自己套件宣告最小的 `Deps`，由根套件逐欄組裝。
 
 ## 不變量

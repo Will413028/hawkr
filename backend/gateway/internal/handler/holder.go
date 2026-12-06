@@ -17,7 +17,6 @@ type Holder struct {
 	Order        *grpcclient.OrderClient
 	Cart         *grpcclient.CartClient
 	Shipping     *grpcclient.ShippingClient
-	Coupon       *grpcclient.CouponClient
 	Category     *grpcclient.CategoryClient
 	Aftersales   *grpcclient.AftersalesClient
 	Invoice      *grpcclient.InvoiceServiceClient

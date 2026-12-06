@@ -13,13 +13,8 @@ on:
       - 'packages/hawkr-ui-text-ts/**'
       # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
       # contrast.py 掃這些目錄的使用處。
       - 'admin/src/**'
-      - 'buyer-app/lib/**'
-      - 'seller-app/lib/**'
       # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
       # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
@@ -42,13 +37,8 @@ on:
       - 'packages/hawkr-ui-text-ts/**'
       # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
       # contrast.py 掃這些目錄的使用處。
       - 'admin/src/**'
-      - 'buyer-app/lib/**'
-      - 'seller-app/lib/**'
       # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
       # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
@@ -91,7 +81,7 @@ jobs:
       - uses: ./.github/actions/pnpm-install
       - run: pnpm run lint
       - name: 三端 design token 與契約一致
-        run: pnpm run design:check --apps-root ..
+        run: pnpm run design:check
       - name: 色彩對比（contrast.py）
         run: pnpm run contrast:check
       - run: pnpm run test:unit

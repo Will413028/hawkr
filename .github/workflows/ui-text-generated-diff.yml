@@ -3,9 +3,9 @@ name: ui-text generated diff
 # 守住共用文案目錄的單一來源與各端生成物同步：
 #   來源：backend/internal/platform/uitext/catalog/{config,zh-TW,en}.json、各模組的 internal/text/*.json、api/ 的 proto（key 與說明）
 #   生成：backend/cmd/uitext-gen 一次輸出 Go（catalog_gen.go、模組的 text_gen.go、platform/policy 的 accepted_gen.go、applicability_gen.go、模組 internal/model 的 limits_gen.go）、TS（messages、keys、zh-TW 編譯版、accepted.gen.ts、policy-applicability.gen.ts）、
-#         Dart（ui_text.g.dart、accepted.g.dart、policy_applicability.g.dart、limits.g.dart）、三端共用的 golden 與守門用的 manifest（設計 docs/conventions/ui-text-catalog.md §2）。
+#         兩端共用的 golden 與守門用的 manifest（設計 docs/conventions/ui-text-catalog.md §2）。
 # 重新生成（`make -C backend uitext`，同時把兩份來源檔寫成正規形式）後與工作樹比對，有差異就失敗；不得手改生成檔。
-# 生成器與 Go 執行期的單元測試在 backend-monolith.yml（go test ./...）；TS 套件在 ts-packages.yml、Dart 套件在 dart-packages.yml。
+# 生成器與 Go 執行期的單元測試在 backend-monolith.yml（go test ./...）；TS 套件在 ts-packages.yml。
 
 on:
   pull_request:
@@ -18,9 +18,6 @@ on:
       - 'backend/internal/modules/*/internal/model/limits_gen.go'
       - 'packages/hawkr-ui-text-ts/src/**'
       - 'packages/hawkr-ui-text-ts/tests/**'
-      - 'packages/hawkr_ui_text/lib/**'
-      - 'packages/hawkr_ui_text/tool/**'
-      - 'packages/hawkr_ui_text/test/**'
       - 'backend/Makefile'
       - '.github/workflows/ui-text-generated-diff.yml'
   push:
@@ -71,9 +68,6 @@ jobs:
             'backend/internal/modules/*/internal/model/limits_gen.go'
             packages/hawkr-ui-text-ts/src
             packages/hawkr-ui-text-ts/tests
-            packages/hawkr_ui_text/lib
-            packages/hawkr_ui_text/tool
-            packages/hawkr_ui_text/test
           )
           status=0
           if ! git diff --exit-code -- "${paths[@]}"; then

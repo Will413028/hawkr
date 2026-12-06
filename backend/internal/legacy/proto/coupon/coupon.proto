@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package hawkr.coupon;
+
+option go_package = "github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon";
+option java_multiple_files = true;
+option java_package = "io.github.will413028.hawkr.coupon.grpc";
+option java_outer_classname = "CouponProto";
+
+service CouponService {
+    rpc ValidateCoupon (ValidateCouponRequest) returns (ValidateCouponResponse);
+    rpc ReserveCoupon (ReserveCouponRequest) returns (ReserveCouponResponse);
+    rpc ConsumeCoupon (ConsumeCouponRequest) returns (ConsumeCouponResponse);
+    rpc ReleaseCoupon (ReleaseCouponRequest) returns (ReleaseCouponResponse);
+    rpc GrantSellerCompensationCoupon (GrantSellerCompensationCouponRequest) returns (GrantSellerCompensationCouponResponse);
+}
+
+message ValidateCouponRequest {
+    string template_id = 1;
+    int64 buyer_id = 2;
+    string store_id = 3;
+    string order_amount = 4;
+}
+
+message ValidateCouponResponse {
+    int32 code = 1;
+    string message = 2;
+    CouponValidateResult data = 3;
+}
+
+message CouponValidateResult {
+    bool valid = 1;
+    string discount_amount = 2;
+    string discount_type = 3;
+    string description = 4;
+    string template_id = 5;
+}
+
+message ReserveCouponRequest {
+    string template_id = 1;
+    int64 buyer_id = 2;
+    string order_no = 3;
+    string store_id = 4;
+    string order_amount = 5;
+}
+
+message ReserveCouponResponse {
+    int32 code = 1;
+    string message = 2;
+    bool success = 3;
+    string instance_id = 4;
+}
+
+message ConsumeCouponRequest {
+    string instance_id = 1;
+    int64 buyer_id = 2;
+    string order_no = 3;
+}
+
+message ConsumeCouponResponse {
+    int32 code = 1;
+    string message = 2;
+    bool success = 3;
+}
+
+message ReleaseCouponRequest {
+    string instance_id = 1;
+    string order_no = 2;
+}
+
+message ReleaseCouponResponse {
+    int32 code = 1;
+    string message = 2;
+    bool success = 3;
+}
+
+message GrantSellerCompensationCouponRequest {
+    string store_id = 1;
+    string buyer_id = 2;
+    string amount = 3;
+    string min_order_amount = 4;
+    string message = 5;
+    string ref_case_no = 6;
+    string source_id = 7;
+}
+
+message GrantSellerCompensationCouponResponse {
+    int32 code = 1;
+    string message = 2;
+    SellerCompensationCouponData data = 3;
+}
+
+message SellerCompensationCouponData {
+    string template_id = 1;
+    string amount = 2;
+    string min_order_amount = 3;
+}

@@ -23,20 +23,28 @@ import (
 
 type onboardingModule struct {
 	Module
-	kyc    model.KYCApplication
-	kycErr error
+	kyc                   model.KYCApplication
+	kycErr                error
+	shippingFeeConfigured bool
+	shippingFeeErr        error
 }
 
 func (m *onboardingModule) MyKYC(context.Context, int64) (model.KYCApplication, error) {
 	return m.kyc, m.kycErr
 }
 
+func (m *onboardingModule) ShippingFeeConfigured(context.Context, int64) (bool, error) {
+	return m.shippingFeeConfigured, m.shippingFeeErr
+}
+
 type onboardingAdminModule struct {
 	AdminModule
-	store  model.Store
-	kyc    model.KYCApplication
-	found  bool
-	kycErr error
+	store                 model.Store
+	kyc                   model.KYCApplication
+	found                 bool
+	kycErr                error
+	shippingFeeConfigured bool
+	shippingFeeErr        error
 }
 
 func (m *onboardingAdminModule) Store(context.Context, int64) (model.Store, error) {
@@ -45,6 +53,10 @@ func (m *onboardingAdminModule) Store(context.Context, int64) (model.Store, erro
 
 func (m *onboardingAdminModule) StoreKYC(context.Context, int64) (model.KYCApplication, bool, error) {
 	return m.kyc, m.found, m.kycErr
+}
+
+func (m *onboardingAdminModule) ShippingFeeConfigured(context.Context, int64) (bool, error) {
+	return m.shippingFeeConfigured, m.shippingFeeErr
 }
 
 var quietLog = slog.New(slog.DiscardHandler)
@@ -92,7 +104,7 @@ func TestGetMyOnboardingReturnsOrderedTasksAndTheGate(t *testing.T) {
 			t.Errorf("任務有沒設的欄位：%v", task)
 		}
 	}
-	want := []pb.OnboardingTaskId{pb.OnboardingTaskId_ONBOARDING_TASK_ID_PROFILE, pb.OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW, pb.OnboardingTaskId_ONBOARDING_TASK_ID_PAYMENT_ACCOUNT}
+	want := []pb.OnboardingTaskId{pb.OnboardingTaskId_ONBOARDING_TASK_ID_PROFILE, pb.OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW, pb.OnboardingTaskId_ONBOARDING_TASK_ID_PAYMENT_ACCOUNT, pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE}
 	if !slices.Equal(ids, want) || got.Msg.GetComplete() {
 		t.Fatalf("ids=%v complete=%v", ids, got.Msg.GetComplete())
 	}
@@ -111,28 +123,31 @@ func TestGetMyOnboardingReturnsOrderedTasksAndTheGate(t *testing.T) {
 // mutation：KYC 讀取失敗時回錯誤 → 這個測試的 err 不是 nil，失敗。
 func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 	const (
-		review  = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW
-		payment = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PAYMENT_ACCOUNT
-		profile = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PROFILE
+		review      = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW
+		payment     = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PAYMENT_ACCOUNT
+		profile     = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PROFILE
+		shippingFee = pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE
 	)
 	unknown, locked, done, progress := pb.OnboardingTaskState_ONBOARDING_TASK_STATE_UNKNOWN, pb.OnboardingTaskState_ONBOARDING_TASK_STATE_LOCKED,
 		pb.OnboardingTaskState_ONBOARDING_TASK_STATE_COMPLETED, pb.OnboardingTaskState_ONBOARDING_TASK_STATE_IN_PROGRESS
 	boom := errors.New("來源壞了")
 	cases := []struct {
-		name   string
-		store  model.Store
-		kycErr error
-		payErr error
-		want   map[pb.OnboardingTaskId]pb.OnboardingTaskState
+		name           string
+		store          model.Store
+		kycErr         error
+		payErr         error
+		shippingFeeErr error
+		want           map[pb.OnboardingTaskId]pb.OnboardingTaskState
 	}{
-		{"KYC 讀不到", storeWithGate(false, false), boom, nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: unknown, payment: locked}},
-		{"收款帳戶讀不到", storeWithGate(true, false), nil, boom, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: unknown}},
-		{"收款帳戶沒有列不是失敗", storeWithGate(true, false), nil, apperr.NotFound("沒有"), map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: progress}},
-		{"兩個來源都讀不到、閘門已通過：完成的任務不需要讀取結果", storeWithGate(true, true), boom, boom, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: done}},
+		{"KYC 讀不到", storeWithGate(false, false), boom, nil, nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: unknown, payment: locked}},
+		{"收款帳戶讀不到", storeWithGate(true, false), nil, boom, nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: unknown}},
+		{"運費設定讀不到", storeWithGate(true, false), nil, nil, boom, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: progress, shippingFee: unknown}},
+		{"收款帳戶沒有列不是失敗", storeWithGate(true, false), nil, apperr.NotFound("沒有"), nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: progress}},
+		{"兩個來源都讀不到、閘門已通過：完成的任務不需要讀取結果", storeWithGate(true, true), boom, boom, boom, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: done, shippingFee: unknown}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			m := &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}, kycErr: tc.kycErr}
+			m := &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}, kycErr: tc.kycErr, shippingFeeErr: tc.shippingFeeErr}
 			h := &App{m: m, payments: &paymentModule{err: tc.payErr}, log: quietLog}
 			got, err := h.GetMyOnboarding(ctxWithStore(tc.store), connect.NewRequest(&pb.GetMyOnboardingRequest{}))
 			if err != nil {
@@ -224,24 +239,27 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Msg.GetComplete() || len(got.Msg.GetTasks()) != 3 {
+	if !got.Msg.GetComplete() || len(got.Msg.GetTasks()) != 4 {
 		t.Fatalf("complete=%v tasks=%v", got.Msg.GetComplete(), got.Msg.GetTasks())
 	}
 
-	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了")}
+	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了"), shippingFeeErr: errors.New("壞了")}
 	h = NewAdmin(m, rpc.Images{}, nil, fakeLinks{}, nil)
 	got, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatalf("讀取失敗讓方法失敗：%v", err)
 	}
-	var review pb.OnboardingTaskState
+	var review, shippingFee pb.OnboardingTaskState
 	for _, task := range got.Msg.GetTasks() {
 		if task.GetId() == pb.OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW {
 			review = task.GetState()
 		}
+		if task.GetId() == pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE {
+			shippingFee = task.GetState()
+		}
 	}
-	if review != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_UNKNOWN || got.Msg.GetComplete() {
-		t.Fatalf("review=%v complete=%v", review, got.Msg.GetComplete())
+	if review != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_UNKNOWN || shippingFee != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_UNKNOWN || got.Msg.GetComplete() {
+		t.Fatalf("review=%v shipping_fee=%v complete=%v", review, shippingFee, got.Msg.GetComplete())
 	}
 
 	_, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "x"}))

@@ -104,7 +104,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		return model.Review{}, apperr.InvalidInputOn([]string{"OrderItemID"}, "%s", text.ReviewItemNotInOrder(l))
 	}
 	if item.ProductID == uuid.Nil() {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("%s", text.ReviewOrderNotReviewable(l)), model.ReasonOrderNotReviewable)
+		return model.Review{}, model.WithReason(apperr.FailedPrecondition("%s", text.ReviewItemHasNoProduct(l)), model.ReasonItemHasNoProduct)
 	}
 
 	var uploader media.Uploader

@@ -34,7 +34,7 @@ var migrationFiles embed.FS
 // Schema 是 inbox 的 schema 名稱。
 const Schema = "inbox"
 
-// Migrations 回傳 inbox schema 的 migration，給 cmd/hawkr 登記。
+// Migrations 回傳 inbox schema 的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {

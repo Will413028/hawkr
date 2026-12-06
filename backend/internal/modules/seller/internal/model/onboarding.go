@@ -18,11 +18,12 @@ const (
 	OnboardingPlatformReview OnboardingTaskID = "PLATFORM_REVIEW"
 	// OnboardingPaymentAccount 收款帳戶：轉帳能力啟用（seller 自存的副本）。
 	OnboardingPaymentAccount OnboardingTaskID = "PAYMENT_ACCOUNT"
+	OnboardingShippingFee    OnboardingTaskID = "SHIPPING_FEE"
 )
 
 // OnboardingTaskIDValues 回傳全部任務種類，依顯示順序。
 func OnboardingTaskIDValues() []OnboardingTaskID {
-	return []OnboardingTaskID{OnboardingProfile, OnboardingPlatformReview, OnboardingPaymentAccount}
+	return []OnboardingTaskID{OnboardingProfile, OnboardingPlatformReview, OnboardingPaymentAccount, OnboardingShippingFee}
 }
 
 // OnboardingTaskState 是開通任務的狀態（只供 client 分支），值＝proto OnboardingTaskState 的值名去掉型別前綴。
@@ -59,14 +60,15 @@ const (
 	// OnboardingActionStartPaymentOnboarding 開始或繼續金流商的收款帳戶設定。
 	OnboardingActionStartPaymentOnboarding OnboardingAction = "START_PAYMENT_ONBOARDING"
 	// OnboardingActionContactSupport 聯絡客服。
-	OnboardingActionContactSupport OnboardingAction = "CONTACT_SUPPORT"
+	OnboardingActionContactSupport  OnboardingAction = "CONTACT_SUPPORT"
+	OnboardingActionEditShippingFee OnboardingAction = "EDIT_SHIPPING_FEE"
 )
 
 // OnboardingActionValues 回傳全部下一步。
 func OnboardingActionValues() []OnboardingAction {
 	return []OnboardingAction{
 		OnboardingActionNone, OnboardingActionEditProfile, OnboardingActionSubmitCertification, OnboardingActionStartPaymentOnboarding,
-		OnboardingActionContactSupport,
+		OnboardingActionContactSupport, OnboardingActionEditShippingFee,
 	}
 }
 
@@ -89,12 +91,16 @@ type OnboardingPaymentRead struct {
 	CreateFailed bool
 }
 
-// OnboardingInput 是開通任務清單的輸入：讀店家時的條件（Store.Conditions，閘門的兩個來源欄在其中）、停權（Store.Sanctions）、KYC 與收款帳戶的讀取結果。
-// KYC 與收款帳戶的讀取只決定狀態句與下一步，完成與否只看 Store.Conditions。
+type OnboardingShippingFeeRead struct {
+	Err        error
+	Configured bool
+}
+
 type OnboardingInput struct {
-	Store   Store
-	KYC     OnboardingKYCRead
-	Payment OnboardingPaymentRead
+	Store       Store
+	KYC         OnboardingKYCRead
+	Payment     OnboardingPaymentRead
+	ShippingFee OnboardingShippingFeeRead
 }
 
 // OnboardingTask 是一個開通任務；Title 與 Status 是給賣家看的句子。
@@ -114,15 +120,12 @@ type Onboarding struct {
 	Complete bool
 }
 
-// OnboardingTasksOf 是開通任務清單的唯一產生點（語系 l）：任務的完成由 in.Store.Conditions 決定（與能力推導讀同一組欄位，D31 Q2、Q3）：
-// PROFILE 看店名、logo 與鄉鎮市區代碼；PLATFORM_REVIEW 看 KYCApproved；PAYMENT_ACCOUNT 看 TransfersActive 副本（收款帳戶本身的讀取只決定狀態句與下一步），還沒完成而且平台審核也沒完成時是 LOCKED。
-// 停權、關店與等待刪除不是任務（由公告頁處理）；店家沒有 CapStorefrontWrite 時（停權、等待刪除，與能力推導同一個 Store.Can），後續 RPC 會被擋下的下一步改為 NONE，狀態與句子不變，聯絡客服照舊。讀取失敗（in.KYC.Err、in.Payment.Err）只讓需要那個讀取來決定狀態句與下一步的任務是 UNKNOWN：
-// 已經完成的任務不需要讀取結果，仍是 COMPLETED。
 func OnboardingTasksOf(l uitext.Locale, in OnboardingInput) Onboarding {
 	tasks := []OnboardingTask{
 		profileTask(l, in.Store),
 		platformReviewTask(l, in.Store.Conditions, in.KYC),
 		paymentAccountTask(l, in.Store.Conditions, in.Payment),
+		shippingFeeTask(l, in.ShippingFee),
 	}
 	if !in.Store.Can(CapStorefrontWrite) {
 		for i := range tasks {
@@ -132,6 +135,20 @@ func OnboardingTasksOf(l uitext.Locale, in OnboardingInput) Onboarding {
 		}
 	}
 	return Onboarding{Tasks: tasks, Complete: in.Store.Conditions.OnboardingComplete()}
+}
+
+func shippingFeeTask(l uitext.Locale, read OnboardingShippingFeeRead) OnboardingTask {
+	t := OnboardingTask{ID: OnboardingShippingFee, Title: text.OnboardingTitleShippingFee(l)}
+	if read.Err != nil {
+		t.State, t.Action, t.Status = OnboardingUnknown, OnboardingActionNone, text.OnboardingShippingFeeUnknown(l)
+		return t
+	}
+	if read.Configured {
+		t.State, t.Action, t.Status = OnboardingCompleted, OnboardingActionNone, text.OnboardingShippingFeeCompleted(l)
+		return t
+	}
+	t.State, t.Action, t.Status = OnboardingActionRequired, OnboardingActionEditShippingFee, text.OnboardingShippingFeeActionRequired(l)
+	return t
 }
 
 func actionNeedsStorefrontWrite(a OnboardingAction) bool {

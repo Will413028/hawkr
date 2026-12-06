@@ -66,6 +66,12 @@
 
 **後果**：`store_id` 換成 uuid 時（觸發條件：ADR `2026-09-25-row-identity-by-data-kind.md` 的最後一個 Java 消費者改寫），只刪掉卡片的這個過濾，卡片依基準不論是否公開過都回傳；`first_exposed_at` 是發布時間，保留。兩次 job 之間短暫公開又下架的店家不會被記為公開過，漏的方向是不顯示。
 
+## 修訂：首次公開時間也由寫入路徑公告（2026-12-01，Will 決定）
+
+**脈絡**：D11 的優惠券准入以 `first_exposed_at` 已設定為準，原決策只提到 job 寫入，與 seller 寫入路徑的實作不符。
+
+**決策**：`exposure.Announce` 在寫入路徑令店家首次可曝光時，於同一 transaction 記下 `first_exposed_at` 且不覆寫（`backend/internal/modules/seller/internal/exposure/exposure.go:86,148`）；`seller.reconcile_exposure`（`backend/internal/modules/seller/internal/profile/reconcile.go`）由 job 補記時間觸發的可曝光轉換。
+
 ## 修訂：店家卡片帶所在地與評分摘要（2026-10-07，Will 決定）
 
 **脈絡**：`StoreCard` 只有 ID、`store_code`、店名、logo、封面與狀態；client 的追蹤、收藏、推薦卡片讀所在地與評分，舊 client 逐卡讀整筆 profile 取得（A3a 第 4 輪 N8），逐卡改呼叫 `GetStore` 是本 ADR 否決的 N+1。業界基準（Etsy、蝦皮）的店家卡片顯示所在地、星等與評論數，由伺服器組裝。評分屬於 review（主計畫 A6），legacy 已有批次讀取 `ListStoreRatingStats`（discovery 的排行在用），所以多出的讀取是既有的。
