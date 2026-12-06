@@ -68,10 +68,10 @@ jobs:
           python3 scripts/mutation/run.py --validate "${manifests[@]}"
       - name: AGENTS.md 規則
         if: always()
-        uses: Will413028/agentfile-lint@b9a19e752bcbab003275d7b34f28877869f95019 # v0.14.0
+        uses: Will413028/agentfile-lint@92a7e973f7ef8e42a1f62301a6051e89dfc06b55 # v0.15.0
       - name: agentfile-lint 引用的 SHA 一致
         if: always()
-        run: pipx run --spec git+https://github.com/Will413028/agentfile-lint@b9a19e752bcbab003275d7b34f28877869f95019 agentfile-lint check-pins # v0.14.0
+        run: pipx run --spec git+https://github.com/Will413028/agentfile-lint@92a7e973f7ef8e42a1f62301a6051e89dfc06b55 agentfile-lint check-pins # v0.15.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: always()
         with:
@@ -83,10 +83,14 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          sed -i 's/^var Dependencies = map\[string\]\[\]string{$/&\n\t"zzlintprobe": {},/' backend/internal/arch/modules.go
-          (cd backend && GOWORK=off go run ./cmd/new-module module zzlintprobe)
-          git add -N backend/internal/modules/zzlintprobe/AGENTS.md
-          pipx run --spec git+https://github.com/Will413028/agentfile-lint@b9a19e752bcbab003275d7b34f28877869f95019 agentfile-lint # v0.14.0
+          mod=zzlintprobe
+          sed -i "s/^var Dependencies = map\[string\]\[\]string{$/&\n\t\"${mod}\": {},/" backend/internal/arch/modules.go
+          (cd backend && GOWORK=off go run ./cmd/new-module module "$mod")
+          git add -N "backend/internal/modules/${mod}"
+          spec="backend/docs/modules/${mod}.md"
+          touch "$spec"
+          git add -N "$spec"
+          pipx run --spec git+https://github.com/Will413028/agentfile-lint@92a7e973f7ef8e42a1f62301a6051e89dfc06b55 agentfile-lint # v0.15.0
 
   gate:
     # The only required check on main: it passes when every other job in this workflow succeeded or was skipped.
