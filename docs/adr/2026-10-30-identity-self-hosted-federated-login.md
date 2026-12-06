@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | identity |
 | 日期 | 2026-10-30 |
 | 決定者 | Will（A7-D19；D1–D6 依方法簡報與 fresh subagent 批判拍板，2026-10-30） |
 | 修訂 | 2026-10-31：D2 的 Google nonce 處理定案（見文末〈修訂：Google 原生登入的 nonce〉）；2026-11-01：web 端登入狀態改由伺服器決定、website 改部署在 Vercel（見文末〈修訂：web 登入狀態由伺服器決定〉） |

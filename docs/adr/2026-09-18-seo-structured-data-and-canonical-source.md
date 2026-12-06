@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | frontend |
 | 日期 | 2026-09-18 |
 | 影響範圍 | `hawkr-website` `lib/seo/jsonld.ts`、`lib/seo/urls.ts` |
 | 路徑基準 | `backend/` |

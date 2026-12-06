@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | contract |
 | 日期 | 2026-09-25 |
 | 修訂 | 2026-09-26：D10 賣家停權（Will 同意；Connect 試點步驟 8） |
 | 影響範圍 | `api/`（刪除自訂的 `ErrorInfo`，改用 `google.rpc`，新增 `ErrorReason`）、單體的 `platform/apperr` 與 `internal/httpapi/rpc`、gateway 的 Connect 錯誤處理、四個 client 的錯誤處理；〈API 設計規範（Connect）〉§八 |

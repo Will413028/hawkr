@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | architecture |
 | 日期 | 2026-09-18 |
 | 影響範圍 | `hawkr.delegation`（56 號）、`hawkr.invoice`（58 號） |
 

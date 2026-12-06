@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | ai-agent |
 | 日期 | 2026-08-22 |
 | 影響範圍 | ai-service procurement runtime、gateway SSE、hawkr-website |
 

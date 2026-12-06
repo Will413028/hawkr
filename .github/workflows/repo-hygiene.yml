@@ -47,6 +47,11 @@ jobs:
         run: |
           python3 -m unittest scripts/test_check_doc_paths.py
           python3 scripts/check-doc-paths.py
+      - name: ADR 索引與格式衛生
+        if: always()
+        run: |
+          python3 -m unittest scripts/test_adr_index.py
+          python3 scripts/adr_index.py --check
       - name: mutation runner 的單元測試
         if: always()
         run: |

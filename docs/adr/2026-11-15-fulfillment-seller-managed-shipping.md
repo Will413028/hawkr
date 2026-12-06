@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | fulfillment |
 | 日期 | 2026-11-15（Will 決定） |
 | 影響範圍 | 單體計畫 B3 fulfillment（Java shipping-service 改寫）、`payuni-webhook-service` 的物流部分、website、兩支 App 的出貨與結帳流程 |
 | 執行計畫 | `backend/docs/plans/2026-09-24-go-modular-monolith.md` 的 B3 |

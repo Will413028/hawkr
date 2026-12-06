@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | identity |
 | 日期 | 2026-09-30 |
 | 影響範圍 | 單體新增 `accountdeletion` 模組、`internal/arch` 的依賴表、buyer 模組的刪除 API 與 `deletion_audits`、`internal/httpapi/identity` 的 `DeleteAccount`、遷移計畫 A3 步驟 4 的 `order.completed` consumer 與步驟 8 的後台刪帳號 |
 | 取代 | 遷移計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 決定 4a「刪帳號是 `internal/httpapi` 的一個 use case」的放置；`2026-09-24-go-modular-monolith.md` D2「反方向的需要」第 3 點中「buyer／seller 刪除帳號需要確認沒有未結訂單，由 ordering 實作」的 port 擁有者 |

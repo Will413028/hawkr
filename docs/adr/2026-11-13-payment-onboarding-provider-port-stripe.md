@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-10-29 至 2026-11-14 分次決定；各決定的日期在決策段） |
+| 領域 | payment |
 | 日期 | 2026-11-13 |
 | 影響範圍 | `internal/modules/payment`（port、adapter、`payment.accounts`）、`internal/platform/stripe`、`internal/platform/inbox`、`internal/modules/seller`（開通閘門、`GetMyOnboarding`）、`internal/modules/reviewqueue`、`api/hawkr/payment`、`api/hawkr/seller`、`api/hawkr/admin/payment`、`api/hawkr/identity`、website、admin、seller-app |
 | 相關 | 收款帳戶歸 payment、webhook inbox 由 platform 提供，已寫在 `2026-09-24-go-modular-monolith.md` 文末 2026-11-06 修訂，本檔只指過去；平台審核、防詐身分比對、入駐同意與個資保留見 `2026-11-13-seller-platform-review-and-identity-matching.md`；文案分界見 `2026-10-17-multi-locale-architecture.md` |

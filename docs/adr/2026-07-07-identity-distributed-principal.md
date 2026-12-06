@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；遷移計畫 A2 起 account 那一側在單體的 identity 模組（principal 與角色集合），buyer、seller 的 aggregate 在 A3 搬遷，決策本身不變 |
+| 領域 | identity |
 | 日期 | 2026-07-07 |
 | 影響範圍 | account-service、buyer-service、seller-service、所有跨角色守衛 |
 

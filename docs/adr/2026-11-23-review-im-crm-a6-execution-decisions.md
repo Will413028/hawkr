@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-11-19 至 2026-11-23 分次決定） |
+| 領域 | engagement |
 | 日期 | 2026-11-23 |
 | 影響範圍 | `backend/internal/modules/{review,im,crm,moderation,media}`、`api/hawkr/{review,chat,crm}`、website、admin、buyer-app、seller-app |
 | 相關 | A6-D1–D9、D11、D14、D18、D21、D22、D23 W2、W5、W6 在 `2026-11-22-review-chat-crm-policy-in-monolith.md`；A6-D3、D5、D14 W6、D15–D17、D23 W1、W3、W4 在 `2026-11-22-im-realtime-delivery-connect-streaming.md`；A6-D19、D20 在 `2026-11-22-deactivated-identity-guard-at-owner.md`。本檔不重複。行為規格在 `backend/docs/modules/`，沿用盤點在三個模組的 `CARRYOVER.md` |

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（2026-10-23；Will 要求「業界怎麼做、治本」，由沒看過計畫與草稿的 subagent 從零查業界基準後定案，見 `counts-brief.md` v4；回覆跟著頂層留言的去向是 Will 選的（佔位符）；「是否計入」的單一定義先由 trigger 與重算的 query 各表達一次，後於同日改為 Go 述詞加旗標，再改為買家刪帳的事實在 social 有複本、「計入」只依 social 自己的表，見文末兩則修訂） |
+| 領域 | social-content |
 | 日期 | 2026-10-23 |
 | 影響範圍 | `internal/modules/social`（stats 表、`db/objects.sql` 的 trigger 與生成的 `reevaluate_*`（原為 `social.comment_counted`，見文末修訂）、`internal/visibility` 與 `internal/reads` 的重算語句、`internal/stats`、清除 job）、`cmd/hawkr` 的 `social-recount`、`buyer.BuyerDeletionRequested`；舊 social-service 的 `counter.delta` 與 10 分鐘對帳隨它退場 |
 | 取代 | `2026-09-18-mq-social-counter-async-delta.md`（本檔取代它，它標 `superseded by` 本檔） |

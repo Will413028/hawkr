@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；遷移計畫 A2（2026-09-27）不影響：stint 在 seller、buyer 的 aggregate，A3 盤點（2026-09-29）核對：PayUni 的 MerID 一次性綁定仍成立，沿用；resolver 改為入口解析（`2026-09-29-seller-suspension-and-business-identity-in-monolith.md`）。identity 的角色表以 `source_id` 記下授予角色的 stint（store_id、buyer_id），舊 stint 遲到的撤銷不會移除新 stint 的角色（#3189） |
+| 領域 | identity |
 | 日期 | 2026-07-11（買家對稱化 2026-07-15） |
 | 影響範圍 | seller-service、buyer-service、gateway resolver、8 個下游服務的歸屬鍵 |
 

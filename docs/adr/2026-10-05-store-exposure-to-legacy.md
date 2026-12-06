@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-05） |
+| 領域 | seller |
 | 日期 | 2026-10-05 |
 | 影響範圍 | `internal/modules/seller`（事件與對帳 job）、`internal/legacy`（SellerService 的 `BatchGetSellerMeta`、事件 relay）、`api/proto/seller`、Java product-service、order-service |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 9（9a、9c） |

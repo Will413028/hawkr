@@ -142,21 +142,15 @@ backend/docs/basic-design/58-invoice-service-basic-design.md
 |---|---|---|
 | 56 | [ADM 代行營運（Delegated Operations）](56-delegated-operations-basic-design.md) | [56 詳細設計書](../detailed-design/56-delegated-operations-detailed-design.md) |
 | 58 | [電子發票服務（Invoice Service）](58-invoice-service-basic-design.md) | [58 電子發票服務（Invoice Service）](../detailed-design/58-invoice-service-detailed-design.md)、[58A 前端實作規格](../detailed-design/58a-e-invoice-frontend-implementation-specification.md) |
-| **06** | [物流微服務（Shipping Service）](06-shipping-service-basic-design.md) | [06 詳細設計書](../detailed-design/06-shipping-service-detailed-design.md) |
 | **65** | [物流履約平台（Fulfillment Platform）](65-fulfillment-platform-basic-design.md)（**共用骨架**） | [65 詳細設計書](../detailed-design/65-fulfillment-platform-detailed-design.md) |
 
 ### 🔴 物流領域：編號一一對應
 
-物流有三本詳細設計書，每一本都有自己的基本設計書，編號一一對應：
-06 對 06、65 對 65、**70 對 70**。
-
-⚠️ **70 裝的是物流的錢**（平台向賣家收物流成本、平台與物流商月結），不是配送方式。
-擁有者是**結算**而非物流履約，所以不併進 65。65 只裝已實作的共用骨架（訂單政策快照、收貨確認軸、
-provider adapter 與動作可用性、異常案件與帳本）。
+65 裝已實作的共用骨架（訂單政策快照、收貨確認軸、provider adapter 與動作可用性、異常案件與帳本），與「賣家向平台收／付物流成本」的結算分開。
 
 ## 新增一份基本設計書時
 
 1. 確認它裝的是**外部設計**（上面那張表的前三列），不是詳細設計的摘要
 2. **編號與檔名**都比照對應的詳細設計書，結尾換成「基本設計書」；沒有對應者用 `A` 系列
-3. 更新本檔的表格與 `backend/docs/_sidebar.md`
+3. 更新本檔的表格
 4. 在對應的詳細設計書加一行指標（不要加總覽內容）

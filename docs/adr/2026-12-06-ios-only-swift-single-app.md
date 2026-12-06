@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-12-06） |
+| 領域 | frontend |
 | 日期 | 2026-12-06 |
 | 影響範圍 | `buyer-app/`、`seller-app/`、`packages/hawkr_*`（Dart）、`api/` 生成端、`backend/cmd/uitext-gen`、twaddr 生成、`.github/workflows/`、`backend/docs/plans/2026-09-24-go-modular-monolith.md`「模組完成的定義」 |
 | 相關 | ADR `2026-09-26-external-contract-protobuf-connect.md`、`2026-10-30-identity-self-hosted-federated-login.md`、`2026-10-17-multi-locale-architecture.md`、`2026-09-27-app-version-gate-shared-package.md` |

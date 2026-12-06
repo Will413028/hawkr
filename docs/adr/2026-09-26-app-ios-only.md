@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | social-content |
 | 日期 | 2026-09-26 |
 | 影響範圍 | content 模組（版本門檻）／`api/` content v1alpha1／CodeMeta／舊 gateway 的 access log／account-service 的 Google audience／buyer-app、seller-app（含 UI 的平台分支與測試）／admin 版本管理頁 |
 

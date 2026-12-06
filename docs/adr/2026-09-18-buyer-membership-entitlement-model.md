@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | buyer |
 | 日期 | 2026-08-27 ~ 2026-08-29 |
 | 影響範圍 | `buyer-service`（membership 模組）、`ai-service`（procurement quota）、`api/proto/buyer/buyer.proto` |
 | 規格 | [59-買家會員分級與 Agent 額度方案](../../backend/docs/detailed-design/59-buyer-membership-and-entitlement-detailed-design.md) |

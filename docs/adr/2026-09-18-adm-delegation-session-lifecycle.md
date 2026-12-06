@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；§6 superseded（遷移計畫 A2，2026-09-27）：它的前提是 `display_code` 由 TSID 的 `id` 推導，而 session ID 改成 IDENTITY（row-identity ADR 的過渡規則），給人看的編號也不再由 ID 推導（同一份 ADR 的 D1）。`display_code` 改由 CSPRNG 產生 13 碼，靠 UNIQUE 與 `ON CONFLICT DO NOTHING` 的重試保證不撞號（同一個 transaction 內不會觸發 25P02），對外格式與 `{13}` 的 CHECK 不變。§1–§5 仍有效，期限改成單體的常數（值同原本的預設） |
+| 領域 | identity |
 | 日期 | 2026-09-18（到期機制定版於 2026-08-10，取代 2026-08-09 的兩個前版） |
 | 影響範圍 | account-service `delegated_operation_sessions`、Gateway 授權鏈、hawkr-admin 常數、hawkr-website 工作區 |
 | 路徑基準 | `backend/` |

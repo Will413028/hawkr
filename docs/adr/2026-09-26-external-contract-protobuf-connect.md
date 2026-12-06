@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | contract |
 | 日期 | 2026-09-26 |
 | 影響範圍 | 根目錄 `api/`、單體的 `internal/httpapi`、gateway 的 Connect 代理、website、admin、`packages/hawkr_api` 與兩支 App；`backend/api/openapi/openapi.yaml`（改為現有 API 清單）、`internal/httpapi/openapi`（刪除） |
 | 取代 | `2026-09-24-go-modular-monolith.md` 的 D7、`2026-09-25-openapi-toolchain.md`；修訂 D8 的「階段 A 把 gateway 併進單體」（本檔 D6） |

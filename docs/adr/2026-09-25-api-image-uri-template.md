@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | contract |
 | 日期 | 2026-09-25 |
 | 影響範圍 | `api/`（新增 `hawkr.common.v1alpha1.Image`；content 前後台的圖片欄位）、單體 `internal/httpapi`、四個 client 的圖片 helper、image gateway 的 preset 清單；〈API 設計規範（Connect）〉§四、〈多媒體與圖片 URL 規範〉§2、§4 |
 | 上層決策 | `2026-09-18-media-storage-r2-image-gateway.md`（本檔取代其 ADR-08）；`2026-09-24-go-modular-monolith.md` D9 |

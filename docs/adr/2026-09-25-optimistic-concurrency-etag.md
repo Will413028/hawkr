@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | architecture |
 | 日期 | 2026-09-25 |
 | 影響範圍 | 單體所有模組中，client 讀取後修改的資源；對外契約的 Update 與 Delete |
 | 上層決策 | `2026-09-24-go-modular-monolith.md` D7；Connect 試點計畫步驟 3 引用本 ADR |

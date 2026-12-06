@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-07） |
+| 領域 | contract |
 | 日期 | 2026-10-07 |
 | 影響範圍 | identity（`PerspectiveOf` 移出公開 API）、`internal/httpapi`（session、`rpc.Principal`）、`internal/legacy/gatewayproxy`、`api/` 的 identity 契約、website、admin、`packages/hawkr_api`、兩支 App |
 | 取代 | `2026-09-30-account-created-provisions-buyer.md` W5 修訂的 `Account.perspective`；計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 第 67 行的 `X-Perspective` 改名 |

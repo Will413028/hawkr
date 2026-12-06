@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；遷移計畫 A2 起在單體的 identity 模組：撤銷的 outbox 改成 River job（單體 ADR D5），token 交換移到登入的 transaction 之前；刪除帳號時撤銷在此之前其實沒有實作（只在解綁時撤銷），A2 補上。「尚未採用」的 web 登入已經存在，Services ID 換 token 要帶 redirect URI（identity 的 `AppleConfig.RedirectURIs`） |
+| 領域 | identity |
 | 修訂 | 2026-10-08：刪帳號撤銷的保存與觸發在單體重做，見 `2026-09-27-identity-clerk.md` 文末〈修訂：Apple 授權由伺服器保存並在刪帳時撤銷〉 |
 | 日期 | 2026-06-25 |
 | 影響範圍 | `account-service`（`internal/client/apple/`、`internal/applerevoke/`）、Gateway `auth` handler |

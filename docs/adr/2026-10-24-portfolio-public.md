@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-23、2026-10-24） |
+| 領域 | architecture |
 | 日期 | 2026-10-24 |
 | 影響範圍 | 整個 monorepo：四個 client、單體、legacy 服務、`api/`、`packages/`、`.github/workflows/`、`scripts/`、文件 |
 | 詳細論證 | `2026-10-24-portfolio-public`（計畫已刪除，見文末修訂） |

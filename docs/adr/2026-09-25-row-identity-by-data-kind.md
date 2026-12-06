@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | architecture |
 | 日期 | 2026-09-25 |
 | 影響範圍 | 單體所有模組的主鍵與對外 ID；PostgreSQL 設計規範 §一、§二 |
 | 上層決策 | `2026-09-24-go-modular-monolith.md` D1、D3、D8 |

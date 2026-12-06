@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 |
+| 領域 | ai-agent |
 | 日期 | 2026-09-18（決策作成於 2026-09-06） |
 | 影響範圍 | ai-service（Go/Atlas）、order-service（Java/Flyway） |
 | 路徑基準 | `backend/` |

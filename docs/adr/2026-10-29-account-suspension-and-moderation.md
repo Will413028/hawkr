@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | identity |
 | 日期 | 2026-10-29（Will 決定） |
 | 影響範圍 | `identity`（停權紀錄與解除入口）、新模組 `accountsuspension`、之後的 `moderation`、`internal/httpapi/rpc` 的認證與允許清單、`internal/legacy/accountservice` |
 | 取代 | `2026-09-18-content-moderation-consolidation.md` 的 D1（沿用 `reports`／`moderation_actions` 的 schema）與 D3（`account-service` 新增 `SuspendAccount`、借 Clerk 停用使用者）；D2、D4 不變 |

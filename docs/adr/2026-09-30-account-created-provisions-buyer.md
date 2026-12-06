@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（2026-09-30、2026-10-01 修訂，見文末；部分取代見下列） |
+| 領域 | identity |
 | 日期 | 2026-09-30 |
 | 影響範圍 | identity、buyer、accountdeletion、HTTP 入口、gateway proxy 與 `api/` 的 identity 契約 |
 | 部分取代 | W5 修訂的 `Account.perspective` 由 `2026-10-07-connect-without-perspective.md` 取代 |

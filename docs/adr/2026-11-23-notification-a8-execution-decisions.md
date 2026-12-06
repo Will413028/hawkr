@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-11-23 至 2026-11-26 分次決定） |
+| 領域 | engagement |
 | 日期 | 2026-11-23 |
 | 影響範圍 | `backend/internal/modules/notification`、`api/hawkr/notification`、social、review、im、moderation、seller、payment、coupon 的通知事件，website 與兩支 App 的收件匣與推播 |
 | 相關 | 通知的整體設計與 A8 計畫 D0、D0b、D2、D5、D7–D13、D17–D19、D21、D22、D26、D30 在 `docs/adr/2026-10-05-notification-module.md`（原決策與三次修訂），本檔不重複；本檔是 A8 執行計畫其餘決定的壓縮。行為規格在 `backend/docs/modules/notification.md` |

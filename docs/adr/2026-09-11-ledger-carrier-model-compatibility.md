@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（賣家自行出貨，平台不收也不負擔運費，物流財務結算已整體刪除）；原為 accepted |
+| 領域 | payment |
 | 日期 | 2026-09-11 |
 | 影響範圍 | payment-service 帳本 schema |
 | 路徑基準 | `backend/` |

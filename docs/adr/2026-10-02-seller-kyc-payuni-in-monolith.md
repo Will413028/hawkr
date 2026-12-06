@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by 2026-10-19-seller-kyc-payuni-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
+| 領域 | seller |
 | 日期 | 2026-10-02 |
 | 影響範圍 | `internal/modules/seller`（KYC、PayUni、刪店清理）、`internal/platform/seal`、`internal/legacy`（PayUni webhook 的 consumer、`merchant.verification.*` 的 relay）、admin、website、seller-app |
 | 修訂 | `2026-07-20-seller-kyc-pii-encryption-scope.md` 的加密實作（範圍不變） |

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-09-29-seller-suspension-and-business-identity-in-monolith.md`（A3，2026-09-29）：入口解析 `store_id` 後以 header 帶給 gateway；「目前店家」只以型別明確的模組 API 回答、不解析業務碼的原則沿用 |
+| 領域 | identity |
 | 日期 | 2026-08-19 |
 | 影響範圍 | gateway `storeid.Resolver`、seller-service gRPC |
 

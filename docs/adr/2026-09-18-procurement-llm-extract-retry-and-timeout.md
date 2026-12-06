@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | ai-agent |
 | 日期 | 2026-09-18（決策過程 2026-08-15 ～ 2026-09-16） |
 | 影響範圍 | ai-service `internal/procurement/usecase/extractor_provider.go`、`extract.go` |
 | 相關 issue | #2412 |

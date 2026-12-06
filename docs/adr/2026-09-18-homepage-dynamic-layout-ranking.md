@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | social-content |
 | 日期 | 2026-07-12 |
 | 影響範圍 | `services/content-service`、`hawkr-website/features/home`、`hawkr-admin` 首頁配置頁 |
 | 對應規格 | `docs/detailed-design/45-首頁區塊動態排序與營運干預（Homepage Dynamic Layout & Merchandising）詳細設計書.md` |

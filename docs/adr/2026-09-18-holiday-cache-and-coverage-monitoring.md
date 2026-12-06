@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | fulfillment |
 | 日期 | 2026-06-30 |
 | 影響範圍 | `shipping-service`（`HolidayService`）、`monitoring/sql-exporter`、`monitoring/prometheus/rules` |
 | 規格 | [24-節假日管理](../../backend/docs/detailed-design/24-holiday-management-detailed-design.md) |

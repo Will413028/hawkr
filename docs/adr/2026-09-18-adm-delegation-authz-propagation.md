@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；遷移計畫 A2（2026-09-27）起，代行的 session 與授權資料在單體的 identity 模組，gateway 經 legacy 的 DelegationService 取得；代行身分的傳遞、授權牆與 target store 的取得照舊，A10 代行編排搬進單體時重新核對 |
+| 領域 | identity |
 | 日期 | 2026-09-18（決策內容成形於 2026-08-09） |
 | 影響範圍 | `api/proto/**`、Gateway authz、product／seller／social／order 四面的寫入 RPC、hawkr-admin |
 | 路徑基準 | `backend/` |

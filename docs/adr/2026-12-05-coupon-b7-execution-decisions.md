@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-11-23 至 2026-12-05 分次決定） |
+| 領域 | engagement |
 | 日期 | 2026-12-05 |
 | 影響範圍 | `backend/internal/modules/coupon`、`backend/internal/legacy/couponserver`、`backend/internal/legacy/couponconsumer`、`api/` 的 coupon 契約、website、admin、buyer-app、seller-app 的券畫面 |
 | 相關 | 單體 ADR `2026-09-24-go-modular-monolith.md`；通知 A8 ADR（到期提醒 D27）；店家公開身分 ADR `2026-10-03-public-store-identity-and-visibility.md`（D11 的放行條件）；沿用盤點 `backend/internal/modules/coupon/CARRYOVER.md` |

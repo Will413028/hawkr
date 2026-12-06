@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-05） |
+| 領域 | engagement |
 | 日期 | 2026-10-05 |
 | 影響範圍 | 新的 `internal/modules/notification`（取代 notification-service）、各模組的通知事件、`internal/legacy`（舊服務事件的明確訂閱）、website、兩支 App 的推播註冊與收件匣、`pkg/mail` |
 | 計畫 | `docs/plans/2026-09-24-go-modular-monolith.md` A8 |

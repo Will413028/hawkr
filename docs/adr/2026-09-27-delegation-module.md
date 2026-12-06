@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | identity |
 | 日期 | 2026-09-27 |
 | 影響範圍 | 單體的 identity 與 delegation 模組、`internal/arch` 的依賴表、`internal/legacy/delegationservice`；設計書 56 |
 | 取代 | `2026-09-24-go-modular-monolith.md` 的「delegation 整包留在 identity」與其「受影響的既有 ADR」中對 `2026-09-18-adm-delegation-service-ownership.md` §1 的沿用 |

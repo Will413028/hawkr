@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔保留歷史）；原為 accepted |
+| 領域 | fulfillment |
 | 日期 | 2026-09-06 |
 | 影響範圍 | payuni-webhook-service／gateway 路由 |
 

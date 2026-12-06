@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；遷移計畫 A2 起：單體呼叫舊服務時照這份簽章（`internal/legacy/grpcclient`）；單體替舊服務提供的 legacy gRPC（account-service 的 AccountService、DelegationService）不驗簽章，因為它只存在於本機與 CI（gateway 與舊服務不會部署）。隨舊服務一起退場 |
+| 領域 | architecture |
 | 日期 | 2026-09-18 |
 | 影響範圍 | 全體 Java / Go 微服務的 gRPC 傳輸層信任；`k8s/external-services/networkpolicy.yaml` |
 | 路徑基準 | `backend/` |

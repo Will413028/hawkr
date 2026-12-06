@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | frontend |
 | 日期 | 2026-09-27 |
 | 影響範圍 | `buyer-app`、`seller-app`、`packages/hawkr_app_update` |
 | 路徑基準 | `backend/` |

@@ -243,10 +243,10 @@
 - `05-支付服務（Payment Service）詳細設計書`（已刪除）——撥款、退款、發票（未實作）
 - `backend/docs/detailed-design/09-aftersales-service-detailed-design.md`——出貨期限、售後全時效、退款金流
 - `backend/docs/detailed-design/20-checkout-module-detailed-design.md`——運費收款主體、fee_payer、免運
-- `backend/docs/detailed-design/21-shipping-fee-module-detailed-design.md`——三維運費費率、代收手續費
-- `backend/docs/detailed-design/24-holiday-management-detailed-design.md`——宅配出貨期限工作日順延
+- `21-shipping-fee-module-detailed-design.md`（已刪除）——三維運費費率、代收手續費
+- `24-holiday-management-detailed-design.md`（已刪除）——宅配出貨期限工作日順延
 - `backend/docs/detailed-design/36-mq-and-event-catalog.md`——結算/撥款完成事件（待規劃）
-- `backend/docs/third-party-integrations/payuni-fees.md`——金流手續費、撥款入帳天期
+- `payuni-fees.md`（已刪除）——金流手續費、撥款入帳天期
 
 **程式碼 / 設定**
 - `services/java/order-service/.../config/OrderConfig.java`、`application.yml`——付款 24h、自動完成 60h、建單兜底
