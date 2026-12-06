@@ -139,6 +139,41 @@ func TestCreateContentTakedownStoresTargetsAndDoesNotRestrictTheAccount(t *testi
 	}
 }
 
+func TestContentTakedownEventCarriesPrimaryCategoryFromLeadFinding(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name     string
+		cited    bool
+		category policy.Category
+	}{
+		{name: "new finding", category: policy.Spam},
+		{name: "cited finding", cited: true, category: policy.Harassment},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			_, s := f.open(t)
+			content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+			var in CreateMeasureInput
+			if test.cited {
+				source := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{content}), test.category)
+				in = f.takedownFrom(s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
+				in.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{source.Findings[0].ID}}
+			} else {
+				in = f.takedownWithCategory(s.StoreID, targetsOf([]ContentRef{content}), test.category)
+			}
+			created := record[MeasureCreated](f)
+			result, err := f.module.CreateMeasure(context.Background(), in)
+			must(t, err)
+			events := created.all()
+			findings := result.Measure.Findings
+			if len(events) != 1 || len(findings) == 0 || events[0].MeasureID != result.Measure.ID || events[0].PrimaryCategory != findings[0].Category {
+				t.Fatalf("MeasureCreated category must match lead finding: events=%+v findings=%+v", events, findings)
+			}
+		})
+	}
+}
+
 func TestCreateContentTakedownValidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

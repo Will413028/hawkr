@@ -40,6 +40,8 @@ type Module struct {
 type Registration struct {
 	ID               uuid.UUID
 	MeasureID        uuid.UUID
+	RootMeasureID    uuid.UUID
+	ApplicableKinds  []contentkind.Kind
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
 	OwnerAccountID   int64
@@ -54,6 +56,7 @@ type Registration struct {
 type Candidate struct {
 	ID             uuid.UUID
 	MeasureID      uuid.UUID
+	RootMeasureID  uuid.UUID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
 	OwnerAccountID int64
@@ -61,6 +64,31 @@ type Candidate struct {
 	Quality        int16
 	Title          string
 	EndsAt         *time.Time
+}
+
+type MatchEventInput struct {
+	ContentKind    contentkind.Kind
+	ContentID      uuid.UUID
+	OwnerAccountID int64
+	Entry          Candidate
+	PDQDistance    int16
+	TitleJaccard   float64
+	CreatedAt      time.Time
+}
+
+type MatchEvent struct {
+	ID               uuid.UUID
+	CreatedAt        time.Time
+	ContentKind      contentkind.Kind
+	ContentID        uuid.UUID
+	OwnerAccountID   int64
+	BankEntryID      uuid.UUID
+	EntryMeasureID   uuid.UUID
+	RootMeasureID    uuid.UUID
+	EntryContentKind contentkind.Kind
+	EntryContentID   uuid.UUID
+	PDQDistance      int16
+	TitleJaccard     float64
 }
 
 type ReviewInput struct {
@@ -120,9 +148,18 @@ func (m *Module) Register(ctx context.Context, q db.DBTX, in Registration) error
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("contentmatch: registration requires the caller's transaction")
 	}
-	if q == nil || in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || !validContentKind(in.ContentKind) || in.Quality < 50 || in.Quality > 100 || in.CreatedAt.IsZero() {
+	if q == nil || in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || !validContentKind(in.ContentKind) || in.Quality < 50 || in.Quality > 100 || in.CreatedAt.IsZero() {
 		return errors.New("contentmatch: invalid bank registration")
 	}
+	applicableKinds := slices.Clone(in.ApplicableKinds)
+	for _, kind := range applicableKinds {
+		if !validContentKind(kind) {
+			return errors.New("contentmatch: invalid applicable content kind")
+		}
+	}
+	applicableKinds = append(applicableKinds, in.ContentKind)
+	slices.Sort(applicableKinds)
+	applicableKinds = slices.Compact(applicableKinds)
 	linkedIDs := slices.Clone(in.LinkedAccountIDs)
 	if linkedIDs == nil {
 		linkedIDs = []int64{}
@@ -135,13 +172,17 @@ func (m *Module) Register(ctx context.Context, q db.DBTX, in Registration) error
 	linkedIDs = slices.DeleteFunc(linkedIDs, func(id int64) bool { return id == in.OwnerAccountID })
 	slices.Sort(linkedIDs)
 	linkedIDs = slices.Compact(linkedIDs)
+	applicableValues := make([]string, len(applicableKinds))
+	for i, kind := range applicableKinds {
+		applicableValues[i] = string(kind)
+	}
 	createdAt := in.CreatedAt.UTC()
 	if in.EndsAt != nil {
 		endsAt := in.EndsAt.UTC()
 		in.EndsAt = &endsAt
 	}
 	return store.RegisterBankEntry(ctx, q, store.RegisterBankEntryParams{
-		ID: in.ID, MeasureID: in.MeasureID, ContentKind: string(in.ContentKind), ContentID: in.ContentID,
+		ID: in.ID, MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID, ApplicableKinds: applicableValues, ContentKind: string(in.ContentKind), ContentID: in.ContentID,
 		OwnerAccountID: in.OwnerAccountID, LinkedAccountIDs: linkedIDs, PDQHash: in.Fingerprint[:],
 		PDQQuality: in.Quality, Title: in.Title, EndsAt: in.EndsAt, CreatedAt: createdAt,
 	})
@@ -181,11 +222,11 @@ func (m *Module) RevokeMeasure(ctx context.Context, q db.DBTX, measureID uuid.UU
 	return store.RevokeMeasureEntries(ctx, q, measureID, occurredAt.UTC())
 }
 
-func (m *Module) Candidates(ctx context.Context, q db.DBTX, at time.Time, accountID int64) ([]Candidate, error) {
-	if q == nil || at.IsZero() || accountID <= 0 {
+func (m *Module) Candidates(ctx context.Context, q db.DBTX, at time.Time, accountID int64, kind contentkind.Kind) ([]Candidate, error) {
+	if q == nil || at.IsZero() || accountID <= 0 || !validContentKind(kind) {
 		return nil, errors.New("contentmatch: invalid candidate query")
 	}
-	rows, err := store.CandidateBankEntries(ctx, q, at.UTC(), accountID)
+	rows, err := store.CandidateBankEntries(ctx, q, at.UTC(), accountID, string(kind))
 	if err != nil {
 		return nil, err
 	}
@@ -197,8 +238,55 @@ func (m *Module) Candidates(ctx context.Context, q db.DBTX, at time.Time, accoun
 		var hash pdq.Hash
 		copy(hash[:], row.PDQHash)
 		result[i] = Candidate{
-			ID: row.ID, MeasureID: row.MeasureID, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+			ID: row.ID, MeasureID: row.MeasureID, RootMeasureID: row.RootMeasureID, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
 			OwnerAccountID: row.OwnerAccountID, Fingerprint: hash, Quality: row.PDQQuality, Title: row.Title, EndsAt: row.EndsAt,
+		}
+	}
+	return result, nil
+}
+
+func (m *Module) RecordMatchEvent(ctx context.Context, q db.DBTX, in MatchEventInput) (MatchEvent, error) {
+	if err := requireWrite(ctx, q); err != nil {
+		return MatchEvent{}, err
+	}
+	if !validContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !validContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.CreatedAt.IsZero() {
+		return MatchEvent{}, errors.New("contentmatch: invalid match event")
+	}
+	event := MatchEvent{
+		ID: m.newID(), CreatedAt: in.CreatedAt.UTC(), ContentKind: in.ContentKind, ContentID: in.ContentID,
+		OwnerAccountID: in.OwnerAccountID, BankEntryID: in.Entry.ID, EntryMeasureID: in.Entry.MeasureID,
+		RootMeasureID: in.Entry.RootMeasureID, EntryContentKind: in.Entry.ContentKind, EntryContentID: in.Entry.ContentID,
+		PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard,
+	}
+	if event.ID == uuid.Nil() {
+		return MatchEvent{}, errors.New("contentmatch: match event ID is required")
+	}
+	if err := store.InsertMatchEvent(ctx, q, store.InsertMatchEventParams{
+		ID: event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID,
+		OwnerAccountID: event.OwnerAccountID, BankEntryID: event.BankEntryID, EntryMeasureID: event.EntryMeasureID,
+		RootMeasureID: event.RootMeasureID, EntryContentKind: string(event.EntryContentKind), EntryContentID: event.EntryContentID,
+		PDQDistance: event.PDQDistance, TitleJaccard: event.TitleJaccard,
+	}); err != nil {
+		return MatchEvent{}, err
+	}
+	return event, nil
+}
+
+func (m *Module) MatchEventsByEntryMeasure(ctx context.Context, q db.DBTX, measureID uuid.UUID) ([]MatchEvent, error) {
+	if q == nil || measureID == uuid.Nil() {
+		return nil, errors.New("contentmatch: invalid match event query")
+	}
+	rows, err := store.MatchEventsByEntryMeasure(ctx, q, measureID)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]MatchEvent, len(rows))
+	for i, row := range rows {
+		result[i] = MatchEvent{
+			ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+			OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
+			RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
+			PDQDistance: row.PDQDistance, TitleJaccard: row.TitleJaccard,
 		}
 	}
 	return result, nil

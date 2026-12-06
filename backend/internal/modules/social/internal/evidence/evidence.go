@@ -134,6 +134,11 @@ func (s *Service) RegisterFingerprints(ctx context.Context, event seller.Measure
 	if event.Kind != seller.MeasureContentTakedown {
 		return nil
 	}
+	rootMeasureID := event.MeasureID
+	if event.DerivedFromMeasureID != nil {
+		rootMeasureID = *event.DerivedFromMeasureID
+	}
+	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
 	postIDs := make([]uuid.UUID, 0, len(event.Contents))
 	seen := make(map[uuid.UUID]struct{}, len(event.Contents))
 	for _, ref := range event.Contents {
@@ -191,7 +196,7 @@ func (s *Service) RegisterFingerprints(ctx context.Context, event seller.Measure
 				linkedIDsLoaded = true
 			}
 			if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
-				ID: s.newID(), MeasureID: event.MeasureID, ContentKind: contentkind.Post, ContentID: postID,
+				ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Post, ContentID: postID,
 				OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
 				Quality: fingerprint.Quality, Title: current.Body, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
 			}); err != nil {

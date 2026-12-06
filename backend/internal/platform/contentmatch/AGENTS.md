@@ -6,11 +6,11 @@
 
 ## 擁有的資料
 
-schema `contentmatch`。`bank_entries` 保存每個受處分內容圖片的 PDQ、標題、處分當下的帳號範圍與措施期限；`match_reviews` 保存待審命中及其結案狀態。這不是證據保全，證據仍由內容 owner 保存。
+schema `contentmatch`。`bank_entries` 保存每個受處分內容圖片的 PDQ、標題、根措施、適用內容種類、處分當下的帳號範圍與措施期限；`match_events` 保存不可變命中快照；`match_reviews` 保存待審命中及其結案狀態。這不是證據保全，證據仍由內容 owner 保存。
 
 ## 發布的讀取介面
 
-`contentmatch.pub_review_items(at)` 只發布 OPEN 待審列。`Candidates` 以查詢時間區分措施未結束、結束後 180 天及超過保留期；查詢不仰賴清理 job 已執行。行為細節見 `backend/docs/modules/contentmatch.md`。
+`contentmatch.pub_review_items(at)` 只發布 OPEN 待審列。`Candidates` 只回傳適用新內容種類的條目，並以查詢時間區分措施未結束、結束後 180 天及超過保留期；查詢不仰賴清理 job 已執行。行為細節見 `backend/docs/modules/contentmatch.md`。
 
 ## 模組內部結構
 
