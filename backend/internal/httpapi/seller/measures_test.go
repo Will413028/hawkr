@@ -28,14 +28,14 @@ func measureFixture() model.Measure {
 	ground := model.RiskFraud
 	return model.Measure{
 		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: 7, StoreID: 11, Kind: model.MeasureSuspension, Basis: model.BasisRisk,
-		RiskGround: &ground, ReviewBy: &end, Status: model.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, CreatedByAdminID: 7771, CreatedAt: at, StartsAt: at,
+		RiskGround: &ground, ReviewBy: &end, Status: model.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: model.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
 		StatementToSeller: "商品說明不實", EndsAt: &end, State: model.StateActive,
 		Findings: []model.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: model.SeverityMedium, CreatedByAdminID: 7772, CreatedAt: at}},
 		Requests: []model.MeasureRequest{{
 			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: model.RequestKindAppeal, State: model.RequestRejected, Reason: "我沒有",
-			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, DecidedByAdminID: int64Ptr(7773),
+			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &model.MeasureActor{AdminID: int64Ptr(7773)},
 		}},
-		Revisions: []model.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", AdminID: int64Ptr(7774), CreatedAt: at}},
+		Revisions: []model.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", Author: model.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
 	}
 }
 
@@ -138,7 +138,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	read := v.CreatedAt.Add(time.Hour)
 	rejected := func(n int, at time.Time, kind model.RequestKind) model.MeasureRequest {
 		reason := "不足"
-		return model.MeasureRequest{ID: measureTestID(n), Kind: kind, State: model.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, DecidedByAdminID: int64Ptr(7775)}
+		return model.MeasureRequest{ID: measureTestID(n), Kind: kind, State: model.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, Decider: &model.MeasureActor{AdminID: int64Ptr(7775)}}
 	}
 	closeCause := model.CloseCauseEnded
 	v.ReadAt = read

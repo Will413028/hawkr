@@ -88,8 +88,12 @@ func validateSourceModerationReports(field string, ids []uuid.UUID) error {
 	return nil
 }
 
-func validateCreate(in *model.CreateMeasureInput) error {
-	if err := model.Positive(in.StoreID, in.AdminID); err != nil {
+func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
+	if requireAdmin {
+		if err := model.Positive(in.StoreID, in.AdminID); err != nil {
+			return err
+		}
+	} else if err := model.Positive(in.StoreID); err != nil {
 		return err
 	}
 	if err := model.OneOf(in.Kind, model.MeasureKindValues(), "Kind", "措施種類不合法"); err != nil {
@@ -99,8 +103,10 @@ func validateCreate(in *model.CreateMeasureInput) error {
 	if in.StatementToSeller, err = model.Required(in.StatementToSeller, 2000, "StatementToSeller", "給賣家的理由"); err != nil {
 		return err
 	}
-	if in.Note, err = model.Required(in.Note, 2000, "Note", "內部註記"); err != nil {
-		return err
+	if requireAdmin {
+		if in.Note, err = model.Required(in.Note, 2000, "Note", "內部註記"); err != nil {
+			return err
+		}
 	}
 	in.EndsAt, in.ReviewBy = atMicrosecond(in.EndsAt), atMicrosecond(in.ReviewBy)
 	bases := 0
@@ -332,7 +338,7 @@ func requestHash(in model.CreateMeasureInput) []byte {
 // 來源通報在店家列之後鎖住（鎖順序：店家列先於通報列）再檢查：必須是同一個店家、不能是不成立的。限制效果的措施（停權、終止合作）的副作用見 takeEffect
 // （身分快照、結束或生效的 job、重算停權期間）；發出 MeasureCreated。
 func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
-	if err := validateCreate(&in); err != nil {
+	if err := validateCreate(&in, true); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
 	var hash []byte
@@ -342,7 +348,8 @@ func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (mode
 	var result model.CreateMeasureResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash)
+		adminID := in.AdminID
+		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, model.MeasureActor{AdminID: &adminID})
 		return err
 	})
 	return result, err
@@ -358,14 +365,48 @@ func (s *Service) CreateInTx(ctx context.Context, in model.CreateMeasureInput) (
 	if _, ok := db.TxFrom(ctx); !ok {
 		return model.CreateMeasureResult{}, errors.New("seller：CreateInTx 必須在呼叫方的 transaction 內呼叫")
 	}
-	if err := validateCreate(&in); err != nil {
+	if err := validateCreate(&in, true); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
-	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil)
+	adminID := in.AdminID
+	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, model.MeasureActor{AdminID: &adminID})
 }
 
-func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte) (model.CreateMeasureResult, bool, error) {
-	row, err := q.MeasureByRequest(ctx, store.MeasureByRequestParams{AdminID: in.AdminID, RequestID: in.RequestID})
+func (s *Service) CreateContentMatchInTx(ctx context.Context, input model.CreateContentMatchMeasureInput) (model.CreateMeasureResult, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return model.CreateMeasureResult{}, errors.New("seller：CreateContentMatchInTx 必須在呼叫方的 transaction 內呼叫")
+	}
+	if input.MatchEventID == uuid.Nil() {
+		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"MatchEventID"}, "比對事件 ID 不可為空")
+	}
+	requestID := input.MatchEventID
+	in := model.CreateMeasureInput{
+		RequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,
+		StatementToSeller: input.StatementToSeller,
+		Violation:         &model.ViolationBasis{CitedFindingIDs: input.CitedFindingIDs},
+		Takedown:          &input.Takedown,
+	}
+	if err := validateCreate(&in, false); err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	hash := requestHash(in)
+	cause := model.MeasureSystemCauseContentMatch
+	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, model.MeasureActor{SystemCause: &cause})
+}
+
+func actorRequest(in model.MeasureActor) (adminID *int64, systemCause *string) {
+	if in.AdminID != nil {
+		adminID = in.AdminID
+	}
+	if in.SystemCause != nil {
+		value := string(*in.SystemCause)
+		systemCause = &value
+	}
+	return adminID, systemCause
+}
+
+func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, actor model.MeasureActor, hash []byte) (model.CreateMeasureResult, bool, error) {
+	row, err := measureByRequest(ctx, q, actor, in.RequestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.CreateMeasureResult{}, false, nil
 	}
@@ -379,14 +420,23 @@ func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.Creat
 	return model.CreateMeasureResult{Measure: measure, Replayed: true}, true, err
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte) (model.CreateMeasureResult, error) {
+func measureByRequest(ctx context.Context, q *store.Queries, actor model.MeasureActor, requestID *uuid.UUID) (store.SellerMeasure, error) {
+	if actor.AdminID != nil {
+		return q.MeasureByAdminRequest(ctx, store.MeasureByAdminRequestParams{AdminID: actor.AdminID, RequestID: requestID})
+	}
+	cause := string(*actor.SystemCause)
+	return q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: requestID})
+}
+
+func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte, actor model.MeasureActor) (model.CreateMeasureResult, error) {
+	automated := actor.SystemCause != nil
 	now := s.now()
 	locked, err := s.lockStints(ctx, q, in)
 	if err != nil {
 		return model.CreateMeasureResult{}, err
 	}
 	if in.RequestID != nil {
-		if result, ok, err := s.replayOf(ctx, q, in, hash); err != nil || ok {
+		if result, ok, err := s.replayOf(ctx, q, in, actor, hash); err != nil || ok {
 			return result, err
 		}
 	}
@@ -423,13 +473,14 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	var lead uuid.UUID
 	var findingIDs []uuid.UUID
 	if violation != nil {
-		if lead, findingIDs, err = s.findings(ctx, q, locked, measureID, in, violation, field, now); err != nil {
+		if lead, findingIDs, err = s.findings(ctx, q, locked, measureID, in, violation, field, now, actor); err != nil {
 			return model.CreateMeasureResult{}, err
 		}
 	}
+	adminID, systemCause := actorRequest(actor)
 	params := store.InsertMeasureParams{
 		ID: measureID, AccountID: locked.AccountID, StoreID: in.StoreID, Kind: string(in.Kind), Basis: string(model.BasisRisk),
-		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: in.AdminID, Now: now,
+		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause, Automated: automated, Now: now,
 		SourceCaseID: in.SourceCaseID, SourceAuthorityOrderID: in.SourceAuthorityOrderID,
 	}
 	if in.RequestID != nil {
@@ -449,9 +500,23 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		params.SourceMeasureID = t.SourceMeasureID
 		params.StartsAt = model.TerminationStart(t.Ground, now)
 	}
-	row, err := q.InsertMeasure(ctx, params)
+	var row store.SellerMeasure
+	switch {
+	case in.RequestID == nil:
+		created, insertErr := q.InsertMeasure(ctx, params)
+		err = insertErr
+		row = store.SellerMeasure(created)
+	case actor.AdminID != nil:
+		created, insertErr := q.InsertMeasureWithAdminRequest(ctx, store.InsertMeasureWithAdminRequestParams(params))
+		err = insertErr
+		row = store.SellerMeasure(created)
+	default:
+		created, insertErr := q.InsertMeasureWithSystemRequest(ctx, store.InsertMeasureWithSystemRequestParams(params))
+		err = insertErr
+		row = store.SellerMeasure(created)
+	}
 	if errors.Is(err, pgx.ErrNoRows) && in.RequestID != nil {
-		return model.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, hash)
+		return model.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, actor, hash)
 	}
 	if err != nil {
 		return model.CreateMeasureResult{}, err
@@ -471,10 +536,12 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 			}
 		}
 	}
-	if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
-		NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: in.AdminID, Body: in.Note, Now: now,
-	}); err != nil {
-		return model.CreateMeasureResult{}, err
+	if actor.AdminID != nil {
+		if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
+			NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: *actor.AdminID, Body: in.Note, Now: now,
+		}); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
 	}
 	created := model.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
@@ -486,7 +553,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	if in.Termination != nil {
 		created.TerminationGround = &in.Termination.Ground
 	}
-	if err := s.takeEffect(ctx, q, in, store.SellerMeasure(row), locked, now); err != nil {
+	if err := s.takeEffect(ctx, q, in, row, locked, now); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
 	if err := events.Publish(ctx, s.d.Events, created); err != nil {
@@ -504,7 +571,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 			return model.CreateMeasureResult{}, err
 		}
 	}
-	measure, err := s.readRow(ctx, q, store.SellerMeasure(row), detailAdmin, now)
+	measure, err := s.readRow(ctx, q, row, detailAdmin, now)
 	return model.CreateMeasureResult{Measure: measure}, err
 }
 
@@ -553,8 +620,8 @@ func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref model.Content
 	return &id, nil
 }
 
-func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte) error {
-	existing, err := q.MeasureByRequest(ctx, store.MeasureByRequestParams{AdminID: in.AdminID, RequestID: in.RequestID})
+func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, actor model.MeasureActor, hash []byte) error {
+	existing, err := measureByRequest(ctx, q, actor, in.RequestID)
 	if err != nil {
 		return err
 	}
@@ -691,7 +758,7 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	return nil
 }
 
-func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time) (uuid.UUID, []uuid.UUID, error) {
+func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time, actor model.MeasureActor) (uuid.UUID, []uuid.UUID, error) {
 	var lead uuid.UUID
 	var ids []uuid.UUID
 	hasLead := false
@@ -750,6 +817,9 @@ func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.S
 			row, ok := byID[id]
 			if !ok || row.AccountID != locked.AccountID || row.Status != string(model.ViolationStatusEnforced) {
 				return uuid.Nil(), nil, apperr.InvalidInputOn([]string{apperr.IndexedField(citedFindingsField(field), i)}, "引用的認定不存在、不屬於這個帳號或已撤銷")
+			}
+			if actor.SystemCause != nil && in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {
+				return uuid.Nil(), nil, apperr.InvalidInputOn([]string{apperr.IndexedField(citedFindingsField(field), i)}, "引用的認定類別不適用於下架內容")
 			}
 			cited = append(cited, toViolation(row, nil))
 		}

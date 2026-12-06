@@ -239,7 +239,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 	got := f.measureOf(t, v.ID)
 	if len(got.Revisions) != 3 || got.Revisions[0].StatementToSeller != v.StatementToSeller || got.Revisions[2].StatementToSeller != statement ||
-		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].AdminID == nil || *got.Revisions[1].AdminID != 8 {
+		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].Author.AdminID == nil || *got.Revisions[1].Author.AdminID != 8 {
 		t.Fatalf("revisions=%+v", got.Revisions)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE id = $1 AND statement_to_seller = $2 AND ends_at = $3 AND current_revision = 3", v.ID, statement, longer); n != 1 {
@@ -431,7 +431,7 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 		t.Fatalf("revisions created=%+v read=%+v", created.Revisions, read.Revisions)
 	}
 	cr, rr := created.Revisions[0], read.Revisions[0]
-	if cr.Revision != rr.Revision || cr.StatementToSeller != rr.StatementToSeller || !sameAdmin(cr.AdminID, rr.AdminID) ||
+	if cr.Revision != rr.Revision || cr.StatementToSeller != rr.StatementToSeller || !sameAdmin(cr.Author.AdminID, rr.Author.AdminID) ||
 		!cr.CreatedAt.Equal(rr.CreatedAt) || (cr.EndsAt == nil) != (rr.EndsAt == nil) || (cr.EndsAt != nil && !cr.EndsAt.Equal(*rr.EndsAt)) {
 		t.Fatalf("建立的第 1 版與之後讀到的不同：\n created %+v\n read    %+v", cr, rr)
 	}

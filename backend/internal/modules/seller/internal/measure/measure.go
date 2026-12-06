@@ -178,11 +178,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Se
 			out[i].Revisions = make([]model.MeasureRevision, len(revisions))
 			for j, r := range revisions {
 				out[i].Revisions[j] = model.MeasureRevision{
-					Revision: r.Revision, StatementToSeller: r.StatementToSeller, EndsAt: r.EndsAt, AdminID: r.AdminID, CreatedAt: r.CreatedAt,
-				}
-				if r.SystemCause != nil {
-					cause := model.RevisionSystemCause(*r.SystemCause)
-					out[i].Revisions[j].SystemCause = &cause
+					Revision: r.Revision, StatementToSeller: r.StatementToSeller, EndsAt: r.EndsAt, Author: measureActor(r.AdminID, r.SystemCause), CreatedAt: r.CreatedAt,
 				}
 			}
 		}
@@ -240,7 +236,7 @@ func toMeasure(row store.SellerMeasure, now time.Time) model.Measure {
 	m := model.Measure{
 		ID: row.ID, AccountID: row.AccountID, StoreID: row.StoreID, Kind: model.MeasureKind(row.Kind), Basis: model.Basis(row.Basis),
 		ReviewBy: row.ReviewBy, Status: model.MeasureStatus(row.Status), Version: row.Version, CurrentRevision: row.CurrentRevision,
-		CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		Creator: measureActor(row.CreatedByAdminID, row.SystemCause), Automated: row.Automated, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		RevokedByAdminID: row.RevokedByAdminID, RevokedAt: row.RevokedAt,
 		StatementToSeller: row.StatementToSeller, StartsAt: row.StartsAt, EndsAt: row.EndsAt, SourceMeasureID: row.SourceMeasureID,
 	}
@@ -305,13 +301,31 @@ func toViolation(row store.SellerViolation, sourceReportIDs []uuid.UUID) model.V
 func toRequest(row store.SellerMeasureRequest) model.MeasureRequest {
 	r := model.MeasureRequest{
 		ID: row.ID, Kind: model.RequestKind(row.Kind), State: model.RequestState(row.State), Reason: row.Reason, Revision: row.Revision,
-		SubmittedAt: row.SubmittedAt, DecisionReason: row.DecisionReason, DecidedByAdminID: row.DecidedByAdminID, DecidedAt: row.DecidedAt,
+		SubmittedAt: row.SubmittedAt, DecisionReason: row.DecisionReason, DecidedAt: row.DecidedAt,
+	}
+	if row.DecidedByAdminID != nil {
+		r.Decider = &model.MeasureActor{AdminID: row.DecidedByAdminID}
 	}
 	if row.CloseCause != nil {
 		cause := model.RequestCloseCause(*row.CloseCause)
 		r.CloseCause = &cause
+		if cause == model.CloseCauseEnded && row.DecidedByAdminID == nil {
+			systemCause := model.MeasureSystemCauseMeasureEnded
+			r.Decider = &model.MeasureActor{SystemCause: &systemCause}
+		}
 	}
 	return r
+}
+
+func measureActor(adminID *int64, systemCause *string) model.MeasureActor {
+	if adminID != nil {
+		return model.MeasureActor{AdminID: adminID}
+	}
+	if systemCause != nil {
+		cause := model.MeasureSystemCause(*systemCause)
+		return model.MeasureActor{SystemCause: &cause}
+	}
+	return model.MeasureActor{}
 }
 
 // Measure 讀取一筆措施（admin）：含依據的認定、請求與佐證、全部版本，以及相同身分的其他帳號（LinkedAccounts）。

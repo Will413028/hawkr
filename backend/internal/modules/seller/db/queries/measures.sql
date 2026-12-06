@@ -73,19 +73,61 @@ LIMIT sqlc.arg(page_size);
 WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
-        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at
+        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated, created_at, updated_at
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(source_measure_id), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.arg(admin_id), sqlc.arg(now), sqlc.arg(now)
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated), sqlc.arg(now), sqlc.arg(now)
     )
-    ON CONFLICT (created_by_admin_id, request_id) WHERE request_id IS NOT NULL DO NOTHING
     RETURNING *
 ), history AS (
-    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, created_at FROM created
+    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+)
+SELECT * FROM created;
+
+-- name: InsertMeasureWithAdminRequest :one
+WITH created AS (
+    INSERT INTO seller.measures (
+        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated, created_at, updated_at
+    )
+    VALUES (
+        sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
+        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
+        sqlc.narg(termination_ground), sqlc.narg(source_measure_id), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated), sqlc.arg(now), sqlc.arg(now)
+    )
+    ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
+    RETURNING *
+), history AS (
+    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+)
+SELECT * FROM created;
+
+-- name: InsertMeasureWithSystemRequest :one
+WITH created AS (
+    INSERT INTO seller.measures (
+        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated, created_at, updated_at
+    )
+    VALUES (
+        sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
+        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
+        sqlc.narg(termination_ground), sqlc.narg(source_measure_id), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated), sqlc.arg(now), sqlc.arg(now)
+    )
+    ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
+    RETURNING *
+), history AS (
+    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
 SELECT * FROM created;
 
@@ -177,10 +219,18 @@ SELECT store_id, store_name
 FROM seller.stores
 WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]);
 
--- name: MeasureByRequest :one
+-- name: MeasureByAdminRequest :one
 SELECT *
 FROM seller.measures
-WHERE created_by_admin_id = sqlc.arg(admin_id) AND request_id = sqlc.arg(request_id);
+WHERE created_by_admin_id = sqlc.arg(admin_id)
+  AND system_cause IS NULL
+  AND request_id = sqlc.arg(request_id);
+
+-- name: MeasureBySystemRequest :one
+SELECT *
+FROM seller.measures
+WHERE system_cause = sqlc.arg(system_cause)
+  AND request_id = sqlc.arg(request_id);
 
 -- name: MeasureRevisions :many
 SELECT *

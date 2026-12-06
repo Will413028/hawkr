@@ -285,6 +285,36 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	}
 }
 
+func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	origin := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	measureID := uuid.NewV7()
+	eventID := uuid.NewV7()
+	now := f.now
+	tx, err := f.db.Pool().Begin(ctx)
+	must(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measures (
+		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
+		request_id, request_hash, created_by_admin_id, system_cause, automated, created_at, updated_at
+	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'VIOLATION', $4, 'x', $5, 1, $6, $7, NULL, 'CONTENT_MATCH', TRUE, $5, $5)`,
+		measureID, s.AccountID, s.StoreID, origin.Findings[0].ID, now, eventID, make([]byte, 32))
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_findings (measure_id, violation_id) VALUES ($1, $2)`, measureID, origin.Findings[0].ID)
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, measureID, now)
+	must(t, err)
+	must(t, tx.Commit(ctx))
+	var valid bool
+	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT created_by_admin_id IS NULL AND system_cause = 'CONTENT_MATCH' AND automated FROM seller.measures WHERE id = $1`, measureID).Scan(&valid))
+	if !valid {
+		t.Fatal("CONTENT_MATCH 系統措施必須是 automated 且沒有管理員作者")
+	}
+}
+
 // 措施只能建在還沒關閉的 stint（盤點：舊的不檢查）。
 func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 	t.Parallel()
@@ -726,7 +756,7 @@ func TestCascadeClosesThePendingAppealOfTheRevokedMeasure(t *testing.T) {
 	got := f.measureOf(t, m2.ID)
 	appeal := got.Appeal()
 	if got.Status != MeasureStatusRevoked || *got.RevokedReason != RevokeFindingRevoked || appeal.State != RequestClosed || appeal.DecisionReason != nil ||
-		appeal.DecidedByAdminID == nil || *appeal.DecidedByAdminID != 9 || appeal.DecidedAt == nil || got.CanDecideAppeal() || got.CanAppeal() {
+		appeal.Decider == nil || appeal.Decider.AdminID == nil || *appeal.Decider.AdminID != 9 || appeal.DecidedAt == nil || got.CanDecideAppeal() || got.CanAppeal() {
 		t.Fatalf("m2=%+v appeal=%+v", got, appeal)
 	}
 	if events := closed.all(); len(events) != 1 || events[0].MeasureID != m2.ID || events[0].RequestID != appeal.ID {

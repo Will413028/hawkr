@@ -236,12 +236,12 @@ func riskMeasureFixture() model.Measure {
 	id := uuid.NewV7()
 	return model.Measure{
 		ID: id, AccountID: 3, StoreID: 12, Kind: model.MeasureSuspension, Basis: model.BasisRisk, RiskGround: &ground, ReviewBy: &review,
-		Status: model.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, CreatedByAdminID: 7, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
+		Status: model.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
 		StatementToSeller: "給賣家", EndsAt: &ends, State: model.StateActive,
 		Findings: []model.Violation{{ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: model.SeverityHigh, Status: model.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
 		Revisions: []model.MeasureRevision{
-			{Revision: 1, StatementToSeller: "原本的理由", AdminID: adminIDOf(7), CreatedAt: governanceNow},
-			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, AdminID: adminIDOf(8), CreatedAt: governanceNow},
+			{Revision: 1, StatementToSeller: "原本的理由", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
+			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, Author: model.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
 		},
 		Requests: []model.MeasureRequest{{
 			ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
@@ -272,7 +272,7 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 		"AdminRevokeReason":              rpc.EnumMismatches[adminpb.AdminRevokeReason](model.ManualRevokeReasonValues()),
 		"LinkedIdentity":                 rpc.EnumMismatches[adminpb.LinkedIdentity](model.LinkedIdentityValues()),
 		"MeasureActionUnavailableReason": rpc.EnumMismatches[adminpb.MeasureActionUnavailableReason](model.MeasureActionUnavailableReasonValues()),
-		"MeasureRevisionSystemCause":     rpc.EnumMismatches[adminpb.MeasureRevisionSystemCause](model.RevisionSystemCauseValues()),
+		"MeasureSystemCause":             rpc.EnumMismatches[adminpb.MeasureSystemCause](model.MeasureSystemCauseValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -311,7 +311,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 		t.Fatalf("measure=%v", pm)
 	}
 	if pm.GetCurrentRevision() != 2 || len(pm.GetRevisions()) != 2 || pm.GetRevisions()[0].GetStatement() != "原本的理由" ||
-		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetCreatedByAdminId() != "8" ||
+		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetAuthor().GetAdminId() != "8" ||
 		pm.GetRequests()[0].GetRevision() != 1 || pm.GetRequests()[0].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || len(pm.GetFindings()) != 1 || pm.GetFindings()[0].GetOriginMeasureId() != measure.ID.String() {
 		t.Fatalf("revisions=%v", pm)
 	}
@@ -399,19 +399,20 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	m.ReadAt = governanceNow
 	ended, revoked := model.CloseCauseEnded, model.CloseCauseRevoked
 	admin := int64(9)
+	endedBySystem := model.MeasureSystemCauseMeasureEnded
 	rejectedAt := governanceNow.Add(-time.Hour)
 	reason := "佐證不足"
 	m.Requests = []model.MeasureRequest{
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestPending, Reason: "第四次", SubmittedAt: governanceNow, Revision: 2,
 			Evidence: []model.Evidence{{AssetID: secretAssets[3], ObjectKey: "secure/governance/k4"}}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "第三次", SubmittedAt: governanceNow.Add(-2 * time.Hour), CloseCause: &ended,
-			DecidedAt: &rejectedAt},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{SystemCause: &endedBySystem}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "第二次", SubmittedAt: governanceNow.Add(-3 * time.Hour), CloseCause: &revoked,
-			DecidedAt: &rejectedAt, DecidedByAdminID: &admin},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestRejected, Reason: "第一次", SubmittedAt: governanceNow.Add(-4 * time.Hour), DecisionReason: &reason,
-			DecidedAt: &rejectedAt, DecidedByAdminID: &admin},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
-			DecidedAt: &rejectedAt, DecidedByAdminID: &admin},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
 	}
 	out := toAdminMeasure(m)
 	got := out.GetRequests()
@@ -422,8 +423,8 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	if e := got[0].GetEvidence(); len(e) != 1 || e[0].GetViewUri() != "/api/files/admin/seller/measure_requests/"+m.Requests[0].ID.String()+"/evidence/0" || got[0].GetRevision() != 2 {
 		t.Fatalf("pending=%v", got[0])
 	}
-	if got[1].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecidedByAdminId() != "" ||
-		got[2].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecidedByAdminId() != "9" ||
+	if got[1].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecider().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_MEASURE_ENDED ||
+		got[2].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecider().GetAdminId() != "9" ||
 		got[3].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED || got[3].GetDecisionReason() != "佐證不足" {
 		t.Fatalf("close causes=%v", got)
 	}
@@ -939,8 +940,8 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	source, linked := uuid.NewV7(), uuid.NewV7()
 	m.SourceMeasureID = &source
 	m.LinkedAccounts = []model.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
-	cause := model.RevisionStoreClosed
-	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "s", AdminID: adminIDOf(7), CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", SystemCause: &cause, CreatedAt: governanceNow}}
+	cause := model.MeasureSystemCauseStoreClosed
+	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := toAdminMeasure(m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || out.GetSourceMeasureId() != source.String() ||
@@ -958,8 +959,8 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	if l.GetAccountId() != "5" || l.GetStoreId() != "21" || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != adminpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
 		t.Fatalf("linked=%v", l)
 	}
-	if r := out.GetRevisions(); r[0].GetCreatedByAdminId() != "7" || r[0].GetSystemCause() != adminpb.MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED ||
-		r[1].GetCreatedByAdminId() != "" || r[1].GetSystemCause() != adminpb.MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED {
+	if r := out.GetRevisions(); r[0].GetAuthor().GetAdminId() != "7" || r[0].GetAuthor().GetActor() == nil ||
+		r[1].GetAuthor().GetAdminId() != "" || r[1].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_STORE_CLOSED {
 		t.Fatalf("revisions=%v", r)
 	}
 	if out.GetCanExtend() || out.GetCanShorten() || out.GetCanEnd() || out.GetCanScheduleReview() || !out.GetCanRevoke() || !out.GetCanUpdateStatement() {
@@ -968,6 +969,19 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	if plain := toAdminMeasure(riskMeasureFixture()); plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED || plain.GetAppealDeadlineTime() != nil ||
 		plain.GetSourceMeasureId() != "" || len(plain.GetLinkedAccounts()) != 0 {
 		t.Fatalf("停權沒有終止的欄位：%v", plain)
+	}
+}
+
+func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
+	cause := model.MeasureSystemCauseContentMatch
+	m := riskMeasureFixture()
+	m.Creator = model.MeasureActor{SystemCause: &cause}
+	m.Automated = true
+	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
+	out := toAdminMeasure(m)
+	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		!m.Automated || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH {
+		t.Fatalf("系統作者必須以 MeasureActor oneof 輸出：%v", out)
 	}
 }
 

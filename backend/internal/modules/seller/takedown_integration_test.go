@@ -506,7 +506,7 @@ func TestCreateMeasureInTxJoinsTheCallersTransaction(t *testing.T) {
 		return err
 	})
 	must(t, err)
-	if got := f.measureOf(t, kept.ID); got.CreatedByAdminID != 7 || got.Kind != MeasureContentTakedown {
+	if got := f.measureOf(t, kept.ID); got.Creator.AdminID == nil || *got.Creator.AdminID != 7 || got.Kind != MeasureContentTakedown {
 		t.Fatalf("呼叫方 commit 後措施存在，建立者是傳入的管理員：%+v", got)
 	}
 }

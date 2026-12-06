@@ -292,7 +292,9 @@ type SellerMeasure struct {
 	CurrentRevision        int32
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	CreatedByAdminID       int64
+	CreatedByAdminID       *int64
+	SystemCause            *string
+	Automated              bool
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 	RevokedReason          *string

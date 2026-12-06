@@ -456,41 +456,52 @@ const MaxSourceReports = 20
 // MeasureRequest 是措施上賣家的請求（申覆與解除請求）。CloseCause 只在 CLOSED 時有值。Revision 是提出時措施的那一版（measure_revisions），之後措施再被修改
 // 也不變。Evidence 只在讀取單筆時載入。
 type MeasureRequest struct {
-	ID               uuid.UUID
-	Kind             RequestKind
-	State            RequestState
-	Reason           string
-	Revision         int32
-	SubmittedAt      time.Time
-	DecisionReason   *string
-	DecidedByAdminID *int64
-	DecidedAt        *time.Time
-	CloseCause       *RequestCloseCause
-	Evidence         []Evidence
+	ID             uuid.UUID
+	Kind           RequestKind
+	State          RequestState
+	Reason         string
+	Revision       int32
+	SubmittedAt    time.Time
+	DecisionReason *string
+	Decider        *MeasureActor
+	DecidedAt      *time.Time
+	CloseCause     *RequestCloseCause
+	Evidence       []Evidence
 	// DecideDeadline 是裁定的期限（seller.review_measure_appeal、seller.review_measure_lift_request）；請求不是待處理時 nil。
 	DecideDeadline *Deadline
 }
 
-// MeasureRevision 是措施的一個版本：賣家看得到的完整內容與誰、何時寫入。EndsAt 為 nil 是沒有固定期間（與警告）。作者是管理員（AdminID），
-// 或系統（SystemCause，沒有管理員：店家關閉時結束預告終止），兩者剛好一個。
 type MeasureRevision struct {
 	Revision          int32
 	StatementToSeller string
 	EndsAt            *time.Time
-	AdminID           *int64
-	SystemCause       *RevisionSystemCause
+	Author            MeasureActor
 	CreatedAt         time.Time
 }
 
-// RevisionSystemCause 是系統寫入措施版本的原因。
-type RevisionSystemCause string
+type MeasureSystemCause string
 
-// RevisionStoreClosed 店家關閉，預告終止（條款第 21.2 條）隨之結束。
-const RevisionStoreClosed RevisionSystemCause = "STORE_CLOSED"
+const (
+	MeasureSystemCauseStoreClosed  MeasureSystemCause = "STORE_CLOSED"
+	MeasureSystemCauseContentMatch MeasureSystemCause = "CONTENT_MATCH"
+	MeasureSystemCauseMeasureEnded MeasureSystemCause = "MEASURE_ENDED"
+)
 
-// RevisionSystemCauseValues 回傳全部系統寫入版本的原因，與 DB 的 measure_revisions_system_cause_check 一致。
-func RevisionSystemCauseValues() []RevisionSystemCause {
-	return []RevisionSystemCause{RevisionStoreClosed}
+type MeasureActor struct {
+	AdminID     *int64
+	SystemCause *MeasureSystemCause
+}
+
+func MeasureSystemCauseValues() []MeasureSystemCause {
+	return []MeasureSystemCause{MeasureSystemCauseStoreClosed, MeasureSystemCauseContentMatch, MeasureSystemCauseMeasureEnded}
+}
+
+func MeasureCreatorSystemCauseValues() []MeasureSystemCause {
+	return []MeasureSystemCause{MeasureSystemCauseContentMatch}
+}
+
+func MeasureRevisionSystemCauseValues() []MeasureSystemCause {
+	return []MeasureSystemCause{MeasureSystemCauseStoreClosed, MeasureSystemCauseContentMatch}
 }
 
 // GovernanceNote 是措施或案件的一則內部註記：平台人員之間的說明，賣家看不到；只新增，不能改也不能刪。SeverityChange 是改案件嚴重度時寫的那則註記帶的改前與改後，
@@ -529,7 +540,8 @@ type Measure struct {
 	Status               MeasureStatus
 	Version              int64
 	CurrentRevision      int32
-	CreatedByAdminID     int64
+	Creator              MeasureActor
+	Automated            bool
 	CreatedAt, UpdatedAt time.Time
 	RevokedReason        *RevokeReason
 	RevokedByAdminID     *int64
@@ -737,7 +749,9 @@ func (m Measure) EffectiveRequest(r MeasureRequest) MeasureRequest {
 		at = *m.EndsAt
 	}
 	r.State, r.CloseCause, r.DecidedAt = RequestClosed, &cause, &at
-	r.DecisionReason, r.DecidedByAdminID = nil, nil
+	r.DecisionReason = nil
+	systemCause := MeasureSystemCauseMeasureEnded
+	r.Decider = &MeasureActor{SystemCause: &systemCause}
 	return r
 }
 
@@ -1206,6 +1220,14 @@ type CreateMeasureInput struct {
 	Termination *TerminationBasis
 	// Takedown 是內容下架（Kind 是 MeasureContentTakedown）的對象；其他種類不可以設。依據一定是 Violation。
 	Takedown *ContentTakedown
+}
+
+type CreateContentMatchMeasureInput struct {
+	MatchEventID      uuid.UUID
+	StoreID           int64
+	StatementToSeller string
+	CitedFindingIDs   []uuid.UUID
+	Takedown          ContentTakedown
 }
 
 // ContentTakedown 是內容下架措施的對象。

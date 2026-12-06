@@ -183,8 +183,8 @@
       "serverOwned": true
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.MeasureRevisionSystemCause",
-      "tsName": "MeasureRevisionSystemCause",
+      "name": "hawkr.admin.seller.v1alpha1.MeasureSystemCause",
+      "tsName": "MeasureSystemCause",
       "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
       "inCatalog": false,
       "serverOwned": false

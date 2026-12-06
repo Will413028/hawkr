@@ -350,6 +350,96 @@
       "new": "",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker 沒註冊指紋庫清理 job，週期 job 會以未註冊 kind 失敗"
+    },
+    {
+      "id": "seller-contentmatch-measure-must-be-automated",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "automated := actor.SystemCause != nil",
+      "new": "automated := false",
+      "test": "internal/modules/seller ^TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding$",
+      "why": "內容比對建立的系統措施必須標記為 automated。"
+    },
+    {
+      "id": "seller-contentmatch-measure-does-not-create-finding",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "\t\tRequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation:         &model.ViolationBasis{CitedFindingIDs: input.CitedFindingIDs},",
+      "new": "\t\tRequestID: &requestID, StoreID: input.StoreID, AdminID: 1, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation:         &model.ViolationBasis{Finding: &model.NewFinding{Category: \"SPAM\", Severity: \"LOW\"}, CitedFindingIDs: input.CitedFindingIDs},",
+      "test": "internal/modules/seller ^TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding$",
+      "why": "內容比對自動下架只能引用既有認定，不得在建立時新增認定。"
+    },
+    {
+      "id": "seller-contentmatch-measure-uses-match-event-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "requestID := input.MatchEventID",
+      "new": "requestID := uuid.NewV7()",
+      "test": "internal/modules/seller ^TestConcurrentContentMatchMeasureUsesMatchEventIDAsGlobalIdempotencyKey$",
+      "why": "比對事件 ID 必須是全域冪等鍵，並行重送只能建立一筆措施。"
+    },
+    {
+      "id": "seller-contentmatch-system-actor-is-output-as-system",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/governance_measures.go",
+      "old": "return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[adminpb.MeasureSystemCause](*actor.SystemCause)}}",
+      "new": "return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_AdminId{AdminId: \"\"}}",
+      "test": "internal/httpapi/seller ^TestAdminMeasureOutputsContentMatchSystemActors$",
+      "why": "讀取系統建立的措施必須輸出 systemCause oneof，不能輸出管理員作者或空作者。"
+    },
+    {
+      "id": "admin-contentmatch-system-actor-has-label",
+      "stack": "admin",
+      "file": "admin/src/lib/measure-actor.ts",
+      "old": ": \"操作者：系統（內容比對）\";",
+      "new": ": \"-\";",
+      "test": "tests/measure-actor.test.ts 措施家族作者依 actor 型別共用顯示",
+      "why": "共用作者顯示函式必須為系統作者顯示內容比對原因與自動下架文案。"
+    },
+    {
+      "id": "seller-measure-request-admin-query-requires-partial-index-predicate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/measures.sql.go",
+      "old": "WHERE created_by_admin_id = $1\n  AND system_cause IS NULL\n  AND request_id = $2",
+      "new": "WHERE created_by_admin_id IS NOT DISTINCT FROM $1::bigint\n  AND request_id = $2",
+      "test": "internal/modules/seller ^TestMeasureRequestReadsUseAuthorPartialIndexes$",
+      "why": "管理員冪等查詢須帶 partial index 的 system_cause IS NULL 條件。"
+    },
+    {
+      "id": "seller-contentmatch-cited-finding-must-apply-to-content-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "if actor.SystemCause != nil && in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
+      "new": "if false {",
+      "test": "internal/modules/seller ^TestContentMatchRejectsCitedFindingInapplicableToContentKind$",
+      "why": "引用認定類別不適用於系統下架的內容種類時必須拒絕建立。"
+    },
+    {
+      "id": "seller-contentmatch-replay-always-accepts-different-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "!bytes.Equal(row.RequestHash, hash)",
+      "new": "false",
+      "test": "internal/modules/seller ^TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput$",
+      "why": "同事件同店家重送不同內容時必須依 request hash 拒絕並回報 RequestID。"
+    },
+    {
+      "id": "seller-measure-request-system-query-requires-partial-index-predicate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/measures.sql.go",
+      "old": "WHERE system_cause = $1\n  AND request_id = $2",
+      "new": "WHERE system_cause IS NOT DISTINCT FROM $1::text\n  AND request_id = $2",
+      "test": "internal/modules/seller ^TestMeasureRequestReadsUseAuthorPartialIndexes$",
+      "why": "系統冪等查詢須讓 planner 能使用 system_cause IS NOT NULL partial index。"
+    },
+    {
+      "id": "seller-admin-takedown-cited-finding-kind-is-not-filtered",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "if actor.SystemCause != nil && in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
+      "new": "if in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
+      "test": "internal/modules/seller ^TestAdminTakedownAllowsCitedFindingOfInapplicableContentKind$",
+      "why": "管理員引用既有認定時依 D35 不按下架內容種類過濾。"
     }
   ]
 }

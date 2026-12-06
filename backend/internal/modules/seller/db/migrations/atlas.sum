@@ -1,4 +1,4 @@
-h1:eP7d8P2L5QAN8xK52aXChKILOfqVgC3IrQ6gMJFcgbo=
+h1:hSOJzDRQoMp0S7v9/41q+GFnmZT9lKm3OiZ7p33edh4=
 20261001160141_seller_core.sql h1:hVkQ8Wo6S5BLgzr4nFSGS/1EZpRX9mHqRwpxmIP3Yeg=
 20261002120004_seller_governance.sql h1:Dj/zGg4clK5U8YBsKn+TWnE5ZizigjU9/s7EXXHuc+g=
 20261002133159_seller_kyc.sql h1:QiN6KkqvCU/lwdw0B66YQniBEGnAhojvTYHQJ8lOqlc=
@@ -86,3 +86,4 @@ h1:eP7d8P2L5QAN8xK52aXChKILOfqVgC3IrQ6gMJFcgbo=
 20261204092117_authority_target_product_uuid.sql h1:/fPdsQw1FuDqrah+MaK/8jUViFH+aZ09CaOEireZEvQ=
 20261205110123_seller_shipping_fee_settings.sql h1:kavVbGcGgfzPnsKotmWvbWNhrozlYbyEfsRUGlYEQvs=
 20261206000000_seller_identity_hash_hit_reuse.sql h1:cuJLlv4m+BK5czqiFp4Z84ituH3Zx9KAULEOkoe/t+A=
+20261206130000_seller_content_match_system_author.sql h1:u+zr2SCDKIYgDL5gNvqAnzWHPKkskqzDvR9P0wfRYaM=
