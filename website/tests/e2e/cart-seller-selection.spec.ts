@@ -282,10 +282,14 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 	});
 }
 
-async function expectSummaryTotals(page: Page, amount: string) {
+async function expectSummaryTotals(
+	page: Page,
+	subtotal: string,
+	total: string = subtotal,
+) {
 	const summary = page.locator("aside");
-	await expect(summary.locator(".cart-type-amount")).toHaveText(amount);
-	await expect(summary.locator(".cart-type-total")).toHaveText(amount);
+	await expect(summary.locator(".cart-type-amount")).toHaveText(subtotal);
+	await expect(summary.locator(".cart-type-total")).toHaveText(total);
 }
 
 test("依店家選取商品，切店等待物流更新且結帳只帶可購買商品 @ui", async ({
@@ -333,7 +337,7 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 			.poll(() => fixture.validations.some((ids) => ids.includes(SKU.fish)))
 			.toBe(true);
 		await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
-		await expectSummaryTotals(page, "NT$ 530");
+		await expectSummaryTotals(page, "NT$ 530", "計算中…");
 	} finally {
 		shipping.release();
 	}
