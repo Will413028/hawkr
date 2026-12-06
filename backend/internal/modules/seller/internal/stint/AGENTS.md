@@ -1,6 +1,6 @@
 # seller/internal/stint
 
-stint（一個帳號的一段店家身分）的狀態推導。
+stint（一個帳號的一段店家身分）的狀態推導。規格：`backend/docs/modules/seller/measures.md`。
 
 ## 不變量
 

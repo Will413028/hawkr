@@ -1,6 +1,6 @@
 # seller/internal/measure
 
-措施（處分）的建立與版本。
+措施（處分）的建立與版本。規格：`backend/docs/modules/seller/measures.md`、`backend/docs/modules/seller/internals.md`。
 
 ## 不變量
 

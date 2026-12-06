@@ -1,6 +1,6 @@
 # payment/internal/account
 
-收款帳戶：provider 中立的 port、帳戶快取、建立／同步／輪詢／清理 job 與收款事件 handler。
+收款帳戶：provider 中立的 port、帳戶快取、建立／同步／輪詢／清理 job 與收款事件 handler。規格：`backend/docs/modules/payment/accounts.md`。
 
 ## 不變量
 
