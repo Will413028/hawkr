@@ -594,6 +594,8 @@ func TestMeasureCreatedRegistersEligibleImageFingerprint(t *testing.T) {
 	measure := f.takedown(storeID, p.ID)
 	var kind string
 	var contentID uuid.UUID
+	var rootMeasureID uuid.UUID
+	var applicableKinds []string
 	var ownerID int64
 	var linked []int64
 	var storedHash []byte
@@ -601,13 +603,13 @@ func TestMeasureCreatedRegistersEligibleImageFingerprint(t *testing.T) {
 	var title string
 	var endsAt *time.Time
 	err := f.d.Conn(context.Background()).QueryRow(context.Background(), `
-SELECT content_kind, content_id, owner_account_id, linked_account_ids, pdq_hash, pdq_quality, title, ends_at
-FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&kind, &contentID, &ownerID, &linked, &storedHash, &quality, &title, &endsAt)
+		SELECT content_kind, content_id, root_measure_id, applicable_kinds, owner_account_id, linked_account_ids, pdq_hash, pdq_quality, title, ends_at
+FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&kind, &contentID, &rootMeasureID, &applicableKinds, &ownerID, &linked, &storedHash, &quality, &title, &endsAt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kind != "PRODUCT" || contentID != p.ID || ownerID != accountID || len(linked) != 0 || !slices.Equal(storedHash, hash[:]) || quality != 80 || title != p.Title || endsAt != nil {
-		t.Fatalf("registered bank row = %s %s %d %v %x %d %q %v", kind, contentID, ownerID, linked, storedHash, quality, title, endsAt)
+	if kind != "PRODUCT" || contentID != p.ID || rootMeasureID != measure.ID || !slices.Equal(applicableKinds, []string{"PRODUCT"}) || ownerID != accountID || len(linked) != 0 || !slices.Equal(storedHash, hash[:]) || quality != 80 || title != p.Title || endsAt != nil {
+		t.Fatalf("registered bank row = %s %s root:%s applicable:%v %d %v %x %d %q %v", kind, contentID, rootMeasureID, applicableKinds, ownerID, linked, storedHash, quality, title, endsAt)
 	}
 	f.revoke(measure)
 	var count int

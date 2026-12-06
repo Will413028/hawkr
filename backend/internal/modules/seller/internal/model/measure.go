@@ -1434,16 +1434,18 @@ type MeasurePage struct {
 // seller.termination_effect 發出，沒有獨立的「終止預告」事件。
 type MeasureCreated struct {
 	// OccurredAt 也是措施的建立時間（seller.measures.created_at 同一個值）。
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	MeasureID          uuid.UUID
-	StoreID, AccountID int64
-	Kind               MeasureKind
-	Basis              Basis
-	RiskGround         *RiskGround
-	TerminationGround  *TerminationGround
-	StartsAt           time.Time
-	EndsAt             *time.Time
+	OccurredAt           time.Time
+	EventID              uuid.UUID
+	MeasureID            uuid.UUID
+	DerivedFromMeasureID *uuid.UUID
+	StoreID, AccountID   int64
+	Kind                 MeasureKind
+	Basis                Basis
+	PrimaryCategory      policy.Category
+	RiskGround           *RiskGround
+	TerminationGround    *TerminationGround
+	StartsAt             time.Time
+	EndsAt               *time.Time
 	// Contents 是內容下架的對象（其他種類是空）。
 	Contents          []ContentRef
 	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef

@@ -115,6 +115,11 @@ func (c Category) AppliesTo(kind contentkind.Kind) bool {
 	return slices.Contains(applicableCategoriesByKind[kind], c)
 }
 
+func (c Category) ApplicableContentKinds() []contentkind.Kind {
+	kinds := []contentkind.Kind{contentkind.Product, contentkind.Post}
+	return slices.DeleteFunc(kinds, func(kind contentkind.Kind) bool { return !c.AppliesTo(kind) })
+}
+
 // CommunityReporterSelectable 說明社群檢舉入口的檢舉人可不可以選這個類別。
 func (c Category) CommunityReporterSelectable() bool {
 	return slices.Contains(acceptedModerationSubmitReportRequestCategory, c)

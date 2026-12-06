@@ -11,6 +11,8 @@ import (
 type RegisterBankEntryParams struct {
 	ID               uuid.UUID
 	MeasureID        uuid.UUID
+	RootMeasureID    uuid.UUID
+	ApplicableKinds  []string
 	ContentKind      string
 	ContentID        uuid.UUID
 	OwnerAccountID   int64
@@ -24,12 +26,12 @@ type RegisterBankEntryParams struct {
 
 func RegisterBankEntry(ctx context.Context, q db.DBTX, arg RegisterBankEntryParams) error {
 	_, err := q.Exec(ctx, `INSERT INTO contentmatch.bank_entries (
-    id, measure_id, content_kind, content_id, owner_account_id, linked_account_ids,
+    id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, owner_account_id, linked_account_ids,
     pdq_hash, pdq_quality, title, ends_at, created_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (measure_id, content_kind, content_id, pdq_hash) DO NOTHING`,
-		arg.ID, arg.MeasureID, arg.ContentKind, arg.ContentID, arg.OwnerAccountID, arg.LinkedAccountIDs,
+		arg.ID, arg.MeasureID, arg.RootMeasureID, arg.ApplicableKinds, arg.ContentKind, arg.ContentID, arg.OwnerAccountID, arg.LinkedAccountIDs,
 		arg.PDQHash, arg.PDQQuality, arg.Title, arg.EndsAt, arg.CreatedAt,
 	)
 	return err
@@ -73,6 +75,7 @@ WHERE r.bank_entry_id = b.id AND b.measure_id = $2 AND r.status = 'OPEN'`, occur
 type Candidate struct {
 	ID             uuid.UUID
 	MeasureID      uuid.UUID
+	RootMeasureID  uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
 	OwnerAccountID int64
@@ -82,20 +85,22 @@ type Candidate struct {
 	EndsAt         *time.Time
 }
 
-func CandidateBankEntries(ctx context.Context, q db.DBTX, at time.Time, accountID int64) ([]Candidate, error) {
-	rows, err := q.Query(ctx, `SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+func CandidateBankEntries(ctx context.Context, q db.DBTX, at time.Time, accountID int64, kind string) ([]Candidate, error) {
+	rows, err := q.Query(ctx, `SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
 FROM (
-    SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
     FROM contentmatch.bank_entries
     WHERE owner_account_id = $2
+      AND $3 = ANY(applicable_kinds)
       AND (ends_at IS NULL OR ends_at > $1::timestamptz - INTERVAL '180 days')
     UNION ALL
-    SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[$2::bigint]
+      AND $3 = ANY(applicable_kinds)
       AND (ends_at IS NULL OR ends_at > $1)
 ) candidates
-ORDER BY id`, at, accountID)
+ORDER BY id`, at, accountID, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -103,10 +108,74 @@ ORDER BY id`, at, accountID)
 	result := make([]Candidate, 0)
 	for rows.Next() {
 		var candidate Candidate
-		if err := rows.Scan(&candidate.ID, &candidate.MeasureID, &candidate.ContentKind, &candidate.ContentID, &candidate.OwnerAccountID, &candidate.PDQHash, &candidate.PDQQuality, &candidate.Title, &candidate.EndsAt); err != nil {
+		if err := rows.Scan(&candidate.ID, &candidate.MeasureID, &candidate.RootMeasureID, &candidate.ContentKind, &candidate.ContentID, &candidate.OwnerAccountID, &candidate.PDQHash, &candidate.PDQQuality, &candidate.Title, &candidate.EndsAt); err != nil {
 			return nil, err
 		}
 		result = append(result, candidate)
+	}
+	return result, rows.Err()
+}
+
+type InsertMatchEventParams struct {
+	ID               uuid.UUID
+	CreatedAt        time.Time
+	ContentKind      string
+	ContentID        uuid.UUID
+	OwnerAccountID   int64
+	BankEntryID      uuid.UUID
+	EntryMeasureID   uuid.UUID
+	RootMeasureID    uuid.UUID
+	EntryContentKind string
+	EntryContentID   uuid.UUID
+	PDQDistance      int16
+	TitleJaccard     float64
+}
+
+func InsertMatchEvent(ctx context.Context, q db.DBTX, arg InsertMatchEventParams) error {
+	_, err := q.Exec(ctx, `INSERT INTO contentmatch.match_events (
+	 id, created_at, content_kind, content_id, owner_account_id, bank_entry_id,
+	 entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		arg.ID, arg.CreatedAt, arg.ContentKind, arg.ContentID, arg.OwnerAccountID, arg.BankEntryID,
+		arg.EntryMeasureID, arg.RootMeasureID, arg.EntryContentKind, arg.EntryContentID, arg.PDQDistance, arg.TitleJaccard,
+	)
+	return err
+}
+
+type MatchEvent struct {
+	ID               uuid.UUID
+	CreatedAt        time.Time
+	ContentKind      string
+	ContentID        uuid.UUID
+	OwnerAccountID   int64
+	BankEntryID      uuid.UUID
+	EntryMeasureID   uuid.UUID
+	RootMeasureID    uuid.UUID
+	EntryContentKind string
+	EntryContentID   uuid.UUID
+	PDQDistance      int16
+	TitleJaccard     float64
+}
+
+func MatchEventsByEntryMeasure(ctx context.Context, q db.DBTX, measureID uuid.UUID) ([]MatchEvent, error) {
+	rows, err := q.Query(ctx, `SELECT id, created_at, content_kind, content_id, owner_account_id, bank_entry_id,
+       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
+FROM contentmatch.match_events
+WHERE entry_measure_id = $1
+ORDER BY created_at, id`, measureID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]MatchEvent, 0)
+	for rows.Next() {
+		var event MatchEvent
+		if err := rows.Scan(&event.ID, &event.CreatedAt, &event.ContentKind, &event.ContentID, &event.OwnerAccountID, &event.BankEntryID,
+			&event.EntryMeasureID, &event.RootMeasureID, &event.EntryContentKind, &event.EntryContentID, &event.PDQDistance, &event.TitleJaccard); err != nil {
+			return nil, err
+		}
+		result = append(result, event)
 	}
 	return result, rows.Err()
 }

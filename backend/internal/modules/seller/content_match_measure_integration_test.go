@@ -48,7 +48,7 @@ func TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding(t *testing.T)
 	if n := f.count(t, "SELECT count(*) FROM seller.governance_notes WHERE measure_id = $1", first.Measure.ID); n != 0 {
 		t.Fatalf("系統措施不能建立管理員內部註記：%d", n)
 	}
-	if got := created.all(); len(got) != 1 || got[0].MeasureID != first.Measure.ID || len(got[0].Contents) != 1 || got[0].Contents[0] != content {
+	if got := created.all(); len(got) != 1 || got[0].MeasureID != first.Measure.ID || got[0].PrimaryCategory != findingMeasure.Findings[0].Category || len(got[0].Contents) != 1 || got[0].Contents[0] != content {
 		t.Fatalf("MeasureCreated：%+v", got)
 	}
 	var replay CreateMeasureResult

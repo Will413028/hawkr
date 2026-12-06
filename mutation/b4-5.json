@@ -202,8 +202,8 @@
       "id": "contentmatch-ended-linked-account-filter",
       "stack": "go-integration",
       "file": "backend/internal/platform/contentmatch/internal/store/store.go",
-      "old": "    WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND (ends_at IS NULL OR ends_at > $1)",
-      "new": "    WHERE linked_account_ids @> ARRAY[$2::bigint]",
+      "old": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND $3 = ANY(applicable_kinds)\n      AND (ends_at IS NULL OR ends_at > $1)",
+      "new": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND $3 = ANY(applicable_kinds)",
       "test": "internal/platform/contentmatch ^TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup$",
       "why": "措施結束後的保留期不可再把關聯帳號當候選；時間條件必須在清理 job 執行前也生效。"
     },
@@ -424,15 +424,6 @@
       "why": "同事件同店家重送不同內容時必須依 request hash 拒絕並回報 RequestID。"
     },
     {
-      "id": "seller-measure-request-system-query-requires-partial-index-predicate",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/store/measures.sql.go",
-      "old": "WHERE system_cause = $1\n  AND request_id = $2",
-      "new": "WHERE system_cause IS NOT DISTINCT FROM $1::text\n  AND request_id = $2",
-      "test": "internal/modules/seller ^TestMeasureRequestReadsUseAuthorPartialIndexes$",
-      "why": "系統冪等查詢須讓 planner 能使用 system_cause IS NOT NULL partial index。"
-    },
-    {
       "id": "seller-admin-takedown-cited-finding-kind-is-not-filtered",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/create.go",
@@ -440,6 +431,15 @@
       "new": "if in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
       "test": "internal/modules/seller ^TestAdminTakedownAllowsCitedFindingOfInapplicableContentKind$",
       "why": "管理員引用既有認定時依 D35 不按下架內容種類過濾。"
+    },
+    {
+      "id": "seller-measure-request-system-query-requires-partial-index-predicate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/measures.sql.go",
+      "old": "WHERE system_cause = $1\n  AND request_id = $2",
+      "new": "WHERE system_cause IS NOT DISTINCT FROM $1::text\n  AND request_id = $2",
+      "test": "internal/modules/seller ^TestMeasureRequestReadsUseAuthorPartialIndexes$",
+      "why": "系統冪等查詢須讓 planner 能使用 system_cause IS NOT NULL partial index。"
     },
     {
       "id": "seller-cascade-walks-derived-measures",
@@ -503,6 +503,78 @@
       "new": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
       "test": "internal/modules/seller ^TestRevokerChecksRequireExactlyOneActor$",
       "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
+    },
+    {
+      "id": "b4-5g1c2-candidates-ignore-applicable-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE owner_account_id = $2\n      AND $3 = ANY(applicable_kinds)",
+      "new": "WHERE owner_account_id = $2\n      AND true",
+      "test": "internal/platform/contentmatch ^TestCandidatesFilterByApplicableContentKind$",
+      "why": "候選查詢忽略來源認定適用的內容種類。"
+    },
+    {
+      "id": "b4-5g1c2-linked-candidate-ignores-applicable-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND $3 = ANY(applicable_kinds)",
+      "new": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND true",
+      "test": "internal/platform/contentmatch ^TestCandidatesFilterLinkedAccountByApplicableContentKind$",
+      "why": "關聯帳號的候選查詢必須依新內容種類過濾適用類別。"
+    },
+    {
+      "id": "b4-5g1c2-bank-delete-cascades-match-event",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/db/migrations/20261206150000_contentmatch_match_events.sql",
+      "old": "bank_entry_id       UUID NOT NULL,",
+      "new": "bank_entry_id       UUID NOT NULL REFERENCES contentmatch.bank_entries (id) ON DELETE CASCADE,",
+      "test": "internal/platform/contentmatch ^TestMatchEventRetainedAfterEntryMeasureRevocation$",
+      "why": "bank 條目刪除時不應刪除不可變命中事件。"
+    },
+    {
+      "id": "b4-5g1c2-derived-entry-root-is-parent",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "rootMeasureID = *event.DerivedFromMeasureID",
+      "new": "rootMeasureID = event.MeasureID",
+      "test": "internal/modules/catalog/internal/evidence ^TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds$",
+      "why": "衍生措施的 bank 條目必須記錄根措施，而非自身 ID。"
+    },
+    {
+      "id": "b4-5g1c2-derived-measure-event-drops-source-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "DerivedFromMeasureID: row.DerivedFromMeasureID,",
+      "new": "DerivedFromMeasureID: nil,",
+      "test": "internal/modules/seller ^TestLinkedAccountsListCreateAndCascade$",
+      "why": "MeasureCreated 必須保留衍生措施的來源 ID。"
+    },
+    {
+      "id": "b4-5g1c2-measure-event-drops-primary-category",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "PrimaryCategory: primaryCategory,",
+      "new": "PrimaryCategory: primaryCategory[:0],",
+      "test": "internal/modules/seller ^TestContentTakedownEventCarriesPrimaryCategoryFromLeadFinding$",
+      "why": "內容下架事件的主認定類別必須等於 lead finding 的類別。"
+    },
+    {
+      "id": "b4-5g1c2-social-derived-entry-root-is-parent",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "rootMeasureID = *event.DerivedFromMeasureID",
+      "new": "rootMeasureID = event.MeasureID",
+      "test": "internal/modules/social/internal/evidence ^TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds$",
+      "why": "社群衍生措施的 bank 條目必須記錄根措施，而非自身 ID。"
+    },
+    {
+      "id": "b4-5g1c2-register-unions-entry-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/contentmatch.go",
+      "old": "applicableKinds = append(applicableKinds, in.ContentKind)",
+      "new": "applicableKinds = append(applicableKinds, applicableKinds...)",
+      "test": "internal/platform/contentmatch ^TestRegisterUnionsEntryKindIntoApplicableKinds$",
+      "why": "bank entry 的自身內容種類必須納入可比對種類，即使 lead category 不適用該種類。"
     }
   ]
 }

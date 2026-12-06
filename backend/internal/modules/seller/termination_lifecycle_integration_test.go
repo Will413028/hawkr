@@ -445,12 +445,17 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	if _, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, notice.ID)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("預告終止不能當來源：%v", err)
 	}
+	created := record[MeasureCreated](f)
 	linked, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, source.ID))
 	must(t, err)
 	lm := linked.Measure
 	if lm.Basis != BasisContract || lm.DerivedFromMeasureID == nil || *lm.DerivedFromMeasureID != source.ID || lm.Derivation == nil || *lm.Derivation != "LINKED_ACCOUNT" ||
 		lm.State != StateActive || *lm.TerminationGround != GroundLinkedAccount {
 		t.Fatalf("lm=%+v", lm)
+	}
+	createdEvents := created.all()
+	if len(createdEvents) != 1 || createdEvents[0].MeasureID != lm.ID || createdEvents[0].DerivedFromMeasureID == nil || *createdEvents[0].DerivedFromMeasureID != source.ID {
+		t.Fatalf("衍生措施事件必須包含來源措施：%+v", createdEvents)
 	}
 	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", lm.ID) == 0 {
 		t.Fatal("關聯終止取身分快照")

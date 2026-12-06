@@ -245,6 +245,11 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 }
 
 func (s *Service) registerFingerprints(ctx context.Context, event seller.MeasureCreated, product model.Product) error {
+	rootMeasureID := event.MeasureID
+	if event.DerivedFromMeasureID != nil {
+		rootMeasureID = *event.DerivedFromMeasureID
+	}
+	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
 	assetIDs := imageIDs(product)
 	if len(assetIDs) == 0 {
 		return nil
@@ -276,7 +281,7 @@ func (s *Service) registerFingerprints(ctx context.Context, event seller.Measure
 			linkedIDsLoaded = true
 		}
 		if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
-			ID: s.newID(), MeasureID: event.MeasureID, ContentKind: contentkind.Product, ContentID: product.ID,
+			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Product, ContentID: product.ID,
 			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
 			Quality: fingerprint.Quality, Title: product.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
 		}); err != nil {
