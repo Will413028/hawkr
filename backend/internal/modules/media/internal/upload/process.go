@@ -30,6 +30,8 @@ type ProcessInput struct {
 type ProcessResult struct {
 	SizeBytes   int64
 	ContentType string
+	PDQHash     []byte
+	PDQQuality  *int16
 }
 
 // ProcessFunc 讀暫存物件、驗證、剝除或加密後寫入 in.FinalKey。永久失敗回 model.Permanent，其餘錯誤視為暫時失敗由 River 重試。
@@ -122,7 +124,8 @@ func (s *Service) finish(ctx context.Context, row store.MediaStagedUpload, res P
 		now := s.d.Now()
 		q := s.q(ctx)
 		if err := q.InsertAsset(ctx, store.InsertAssetParams{
-			ID: assetID, Visibility: row.Visibility, ObjectKey: *row.FinalKey, ContentType: res.ContentType, SizeBytes: res.SizeBytes, Now: now,
+			ID: assetID, Visibility: row.Visibility, ObjectKey: *row.FinalKey, ContentType: res.ContentType, SizeBytes: res.SizeBytes,
+			PdqHash: res.PDQHash, PdqQuality: res.PDQQuality, Now: now,
 		}); err != nil {
 			return fmt.Errorf("media：建立資產：%w", err)
 		}

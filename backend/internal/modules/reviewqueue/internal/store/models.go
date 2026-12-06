@@ -10,6 +10,20 @@ import (
 	"uuid"
 )
 
+type ContentmatchPubReviewItem struct {
+	Kind           string
+	ItemID         string
+	MatchReviewID  uuid.UUID
+	BankEntryID    *uuid.UUID
+	ContentKind    string
+	ContentID      uuid.UUID
+	OwnerAccountID int64
+	PdqDistance    int16
+	TitleJaccard   float64
+	StartAt        time.Time
+	DueAt          time.Time
+}
+
 type ModerationPubReviewItem struct {
 	Kind    string
 	ItemID  string

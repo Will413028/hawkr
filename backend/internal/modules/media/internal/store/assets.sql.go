@@ -119,7 +119,7 @@ func (q *Queries) FailCopyRequest(ctx context.Context, arg FailCopyRequestParams
 }
 
 const getAssetView = `-- name: GetAssetView :one
-SELECT a.id, a.visibility, a.object_key, a.content_type, a.size_bytes, a.state, a.kek_id, a.wrapped_dek, a.chunk_count, a.created_at, a.updated_at,
+SELECT a.id, a.visibility, a.object_key, a.content_type, a.size_bytes, a.pdq_hash, a.pdq_quality, a.state, a.kek_id, a.wrapped_dek, a.chunk_count, a.created_at, a.updated_at,
     EXISTS (SELECT 1 FROM media.upload_claims AS c WHERE c.asset_id = a.id AND c.kind = 'CONFIRMED') AS confirmed,
     EXISTS (SELECT 1 FROM media.asset_deletion_requests AS r WHERE r.asset_id = a.id) AS delete_requested
 FROM media.assets AS a WHERE a.id = $1
@@ -131,6 +131,8 @@ type GetAssetViewRow struct {
 	ObjectKey       string
 	ContentType     string
 	SizeBytes       int64
+	PdqHash         []byte
+	PdqQuality      *int16
 	State           string
 	KekID           *string
 	WrappedDek      []byte
@@ -150,6 +152,8 @@ func (q *Queries) GetAssetView(ctx context.Context, id uuid.UUID) (GetAssetViewR
 		&i.ObjectKey,
 		&i.ContentType,
 		&i.SizeBytes,
+		&i.PdqHash,
+		&i.PdqQuality,
 		&i.State,
 		&i.KekID,
 		&i.WrappedDek,
@@ -179,11 +183,49 @@ func (q *Queries) GetCopyRequest(ctx context.Context, assetID uuid.UUID) (MediaA
 	return i, err
 }
 
+const imageFingerprints = `-- name: ImageFingerprints :many
+SELECT a.id, a.pdq_hash, a.pdq_quality
+FROM media.assets AS a
+WHERE a.id = ANY($1::uuid[])
+  AND a.visibility = 'PUBLIC'
+  AND a.pdq_hash IS NOT NULL
+  AND a.pdq_quality IS NOT NULL
+  AND a.state <> 'DELETED'
+  AND EXISTS (SELECT 1 FROM media.upload_claims AS c WHERE c.asset_id = a.id AND c.kind = 'CONFIRMED')
+  AND NOT EXISTS (SELECT 1 FROM media.asset_deletion_requests AS r WHERE r.asset_id = a.id)
+`
+
+type ImageFingerprintsRow struct {
+	ID         uuid.UUID
+	PdqHash    []byte
+	PdqQuality *int16
+}
+
+func (q *Queries) ImageFingerprints(ctx context.Context, ids []uuid.UUID) ([]ImageFingerprintsRow, error) {
+	rows, err := q.db.Query(ctx, imageFingerprints, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImageFingerprintsRow{}
+	for rows.Next() {
+		var i ImageFingerprintsRow
+		if err := rows.Scan(&i.ID, &i.PdqHash, &i.PdqQuality); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertAsset = `-- name: InsertAsset :exec
-INSERT INTO media.assets (id, visibility, object_key, content_type, size_bytes, state, kek_id, wrapped_dek, created_at, updated_at)
+INSERT INTO media.assets (id, visibility, object_key, content_type, size_bytes, pdq_hash, pdq_quality, state, kek_id, wrapped_dek, created_at, updated_at)
 VALUES (
-    $1, $2, $3, $4, $5,
-    'STAGED', $6, $7, $8, $8)
+    $1, $2, $3, $4, $5, $6, $7,
+    'STAGED', $8, $9, $10, $10)
 `
 
 type InsertAssetParams struct {
@@ -192,6 +234,8 @@ type InsertAssetParams struct {
 	ObjectKey   string
 	ContentType string
 	SizeBytes   int64
+	PdqHash     []byte
+	PdqQuality  *int16
 	KekID       *string
 	WrappedDek  []byte
 	Now         time.Time
@@ -204,6 +248,8 @@ func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) error 
 		arg.ObjectKey,
 		arg.ContentType,
 		arg.SizeBytes,
+		arg.PdqHash,
+		arg.PdqQuality,
 		arg.KekID,
 		arg.WrappedDek,
 		arg.Now,

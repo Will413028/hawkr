@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/cshum/vipsgen/vips"
 )
 
@@ -25,6 +26,8 @@ const (
 	WebP Format = "webp"
 	GIF  Format = "gif"
 )
+
+const pdqMaxWorkingDimension = 512
 
 // ContentType 回傳格式對應的 MIME 型別。
 func (f Format) ContentType() string {
@@ -82,8 +85,10 @@ func Detect(d []byte) (Format, error) {
 
 // Result 是 Sanitize 的輸出：重新編碼後的位元組與實際輸出格式。
 type Result struct {
-	Data   []byte
-	Format Format
+	Data       []byte
+	Format     Format
+	PDQHash    *pdq.Hash
+	PDQQuality *int
 }
 
 // Limits 是解碼前的像素上限，值由呼叫方從 model 的單一定義傳入；三個欄位都必須為正，否則 Sanitize 回錯誤、不處理任何輸入。
@@ -156,10 +161,19 @@ func sanitize(ctx context.Context, d []byte, lim Limits, fail func(stage string)
 		return Result{}, err
 	}
 	s := stages{ctx: ctx, fail: fail}
-	if animated {
-		return s.encodeAnimated(img, f)
+	hash, quality, err := s.fingerprint(img, animated, pageHeight(img, pages))
+	if err != nil {
+		return Result{}, err
 	}
-	return s.encodeStill(img)
+	var result Result
+	if animated {
+		result, err = s.encodeAnimated(img, f)
+	} else {
+		result, err = s.encodeStill(img)
+	}
+	result.PDQHash = hash
+	result.PDQQuality = quality
+	return result, err
 }
 
 func live(ctx context.Context) error {
@@ -180,6 +194,66 @@ const (
 type stages struct {
 	ctx  context.Context
 	fail func(stage string) error
+}
+
+func (s stages) fingerprint(img *vips.Image, animated bool, frameHeight int) (*pdq.Hash, *int, error) {
+	if err := live(s.ctx); err != nil {
+		return nil, nil, err
+	}
+	pixels, err := img.Copy(nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("image: fingerprint copy: %w", err)
+	}
+	defer pixels.Close()
+	if animated {
+		if err := pixels.ExtractArea(0, 0, pixels.Width(), frameHeight); err != nil {
+			return nil, nil, fmt.Errorf("image: fingerprint first frame: %w", err)
+		}
+	} else if err := pixels.Autorot(nil); err != nil {
+		return nil, nil, fmt.Errorf("image: fingerprint autorot: %w", err)
+	}
+	if err := s.toSRGB(pixels); err != nil {
+		return nil, nil, fmt.Errorf("image: fingerprint colour: %w", err)
+	}
+	if pixels.Width() < 5 || pixels.Height() < 5 {
+		return nil, nil, nil
+	}
+	if pixels.HasAlpha() {
+		maxAlpha, err := alphaOpaque(pixels)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := pixels.Flatten(&vips.FlattenOptions{Background: []float64{255, 255, 255}, MaxAlpha: maxAlpha}); err != nil {
+			return nil, nil, fmt.Errorf("image: fingerprint flatten: %w", err)
+		}
+	}
+	if err := pixels.Cast(vips.BandFormatUchar, &vips.CastOptions{Shift: pixels.BandFormat() == vips.BandFormatUshort}); err != nil {
+		return nil, nil, fmt.Errorf("image: fingerprint cast: %w", err)
+	}
+	if pixels.Bands() != 3 {
+		return nil, nil, fmt.Errorf("%w: fingerprint expected RGB, got %d bands", ErrProcessing, pixels.Bands())
+	}
+	longEdge := pixels.Width()
+	if pixels.Height() > longEdge {
+		longEdge = pixels.Height()
+	}
+	if longEdge > pdqMaxWorkingDimension {
+		if err := pixels.Resize(float64(pdqMaxWorkingDimension)/float64(longEdge), nil); err != nil {
+			return nil, nil, fmt.Errorf("image: fingerprint resize: %w", err)
+		}
+	}
+	if pixels.Width() < 5 || pixels.Height() < 5 {
+		return nil, nil, nil
+	}
+	data, err := pixels.WriteToMemory()
+	if err != nil {
+		return nil, nil, fmt.Errorf("image: fingerprint pixels: %w", err)
+	}
+	hash, quality, err := pdq.HashRGB(data, pixels.Width(), pixels.Height(), pixels.Width()*3)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: fingerprint: %w", ErrProcessing, err)
+	}
+	return &hash, &quality, nil
 }
 
 func (s stages) step(stage string, fn func() error) error {

@@ -197,6 +197,159 @@
       "new": "return ContentKind.POST;",
       "test": "tests/product-takedown-dialog.test.ts 商品下架送出 CONTENT_TAKEDOWN",
       "why": "商品下架 request 的內容種類被換成 POST；request-shape 測試必須失敗。"
+    },
+    {
+      "id": "contentmatch-ended-linked-account-filter",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "    WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND (ends_at IS NULL OR ends_at > $1)",
+      "new": "    WHERE linked_account_ids @> ARRAY[$2::bigint]",
+      "test": "internal/platform/contentmatch ^TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup$",
+      "why": "措施結束後的保留期不可再把關聯帳號當候選；時間條件必須在清理 job 執行前也生效。"
+    },
+    {
+      "id": "contentmatch-cleanup-clears-linked-accounts",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "SET linked_account_ids = '{}'::bigint[]",
+      "new": "SET linked_account_ids = linked_account_ids",
+      "test": "internal/platform/contentmatch ^TestCleanupClearsExpiredLinkedAccountsAndDeletesExpiredEntries$",
+      "why": "措施結束後清理 job 必須實際刪除關聯帳號 ID，且重跑收斂。"
+    },
+    {
+      "id": "contentmatch-revoked-measure-deletes-bank-entry",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "DELETE FROM contentmatch.bank_entries WHERE measure_id = $1",
+      "new": "DELETE FROM contentmatch.bank_entries WHERE false AND measure_id = $1",
+      "test": "internal/platform/contentmatch ^TestMeasureEventsUpdateAndRevokeBankEntries$",
+      "why": "撤銷及申覆成立會發 MeasureRevoked，必須刪除該措施 bank 條目。"
+    },
+    {
+      "id": "contentmatch-revoke-leaves-open-review-open",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE r.bank_entry_id = b.id AND b.measure_id = $2 AND r.status = 'OPEN'",
+      "new": "WHERE r.bank_entry_id = b.id AND b.measure_id = $2 AND r.status <> 'OPEN'",
+      "test": "internal/platform/contentmatch ^TestRevokeClosesOpenReviewsAndPreservesClosedHistory$",
+      "why": "撤銷措施時 OPEN review 必須先以 BANK_ENTRY_REVOKED 結案；已確認 review 保留原結案欄位。"
+    },
+    {
+      "id": "media-sanitize-stores-pdq",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/image/image.go",
+      "old": "return &hash, &quality, nil",
+      "new": "hash = pdq.Hash{}\n\tquality = 0\n\treturn &hash, &quality, nil",
+      "test": "internal/modules/media/internal/image ^TestSanitizeReturnsPDQFromWhiteFlattenedPixels$",
+      "why": "sanitize 必須帶回透明合成白底後的 PDQ hash 與 quality。"
+    },
+    {
+      "id": "media-animated-pdq-uses-first-frame",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/image/image.go",
+      "old": "if err := pixels.ExtractArea(0, 0, pixels.Width(), frameHeight); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/media/internal/image ^TestAnimatedPDQUsesTheFirstFrame$",
+      "why": "動畫影像的 PDQ 必須只取第一格。"
+    },
+    {
+      "id": "media-copy-public-preserves-pdq",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/upload/copy_public.go",
+      "old": "return s.stagePublic(ctx, uploader, data, src.ContentType, src.PdqHash, src.PdqQuality)",
+      "new": "return s.stagePublic(ctx, uploader, data, src.ContentType, nil, nil)",
+      "test": "internal/modules/media ^TestPutPublicStoresFingerprintAndCopyPublicPreservesIt$",
+      "why": "CopyPublic 必須複製來源 PUBLIC 資產的 PDQ 指紋與品質。"
+    },
+    {
+      "id": "catalog-takedown-registers-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "if err := s.registerFingerprints(ctx, event, p); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestMeasureCreatedRegistersEligibleImageFingerprint$",
+      "why": "商品下架措施建立時要在同一 transaction 登記符合品質門檻的商品圖片指紋。"
+    },
+    {
+      "id": "catalog-takedown-skips-low-quality-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "if !ok || fingerprint.Quality <= 49 {",
+      "new": "if !ok {",
+      "test": "internal/app ^TestMeasureCreatedSkipsLowQualityImageFingerprint$",
+      "why": "品質 49 不登記、品質 50 登記。"
+    },
+    {
+      "id": "social-takedown-registers-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/social.go",
+      "old": "if err := m.evidence.RegisterFingerprints(ctx, e); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/social ^TestSocialTakedownRegistersEligiblePostFingerprint$",
+      "why": "貼文下架措施建立時要在同一 transaction 登記符合品質門檻的圖片指紋與標題。"
+    },
+    {
+      "id": "social-takedown-skips-low-quality-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "if !ok || fingerprint.Quality <= 49 {",
+      "new": "if !ok {",
+      "test": "internal/modules/social ^TestSocialTakedownSkipsLowQualityPostFingerprint$",
+      "why": "品質 49 不登記、品質 50 登記。"
+    },
+    {
+      "id": "seller-measure-hits-pushdown-preserves-hash-index",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206000000_seller_identity_hash_hit_reuse.sql",
+      "old": "    SELECT s.measure_id, f.account_id, f.field, GREATEST(f.created_at, s.created_at)\n    FROM seller.measure_identity_sources(at) s\n    JOIN seller.account_identity_hashes f ON f.hash = s.hash AND f.key_id = s.key_id\n    WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;",
+      "new": "    SELECT h.*\n    FROM seller.identity_hash_hits(ARRAY(\n        SELECT ROW(s.measure_id, s.account_id, s.kind, s.key_id, s.hash, s.created_at)::seller.measure_identity_source\n        FROM seller.measure_identity_sources(at) s\n    )) h;",
+      "test": "internal/modules/seller ^TestLinkedAccountLookupUsesTheFingerprintHashIndex$",
+      "why": "把實際 migration 載入的身分措施命中函式改回先物化來源陣列的寫法，LinkedAccountHits 計畫不得丟失 account_identity_hashes_hash 索引。"
+    },
+    {
+      "id": "contentmatch-candidates-uses-linked-accounts-gin-index",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE linked_account_ids @> ARRAY[$2::bigint]",
+      "new": "WHERE $2 = ANY(linked_account_ids)",
+      "test": "internal/platform/contentmatch ^TestCandidatesUseLinkedAccountsGINIndex$",
+      "why": "候選查詢要以 linked_account_ids @> ARRAY[...] 走 bank_entries_linked GIN 索引。"
+    },
+    {
+      "id": "contentmatch-cleanup-clears-ended-with-index-range",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "AND ends_at > $1::timestamptz - INTERVAL '180 days'",
+      "new": "AND ends_at + INTERVAL '180 days' > $1",
+      "test": "internal/platform/contentmatch ^TestCleanupQueriesUseEndedEntriesIndexRanges$",
+      "why": "清除到期關聯帳號的下界必須保留在 bank_entries_ended 的 ends_at 索引條件。"
+    },
+    {
+      "id": "contentmatch-cleanup-deletes-expired-with-index-range",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE ends_at <= $1::timestamptz - INTERVAL '180 days'",
+      "new": "WHERE ends_at + INTERVAL '180 days' <= $1",
+      "test": "internal/platform/contentmatch ^TestCleanupQueriesUseEndedEntriesIndexRanges$",
+      "why": "刪除超過保留期的條件必須保留在 bank_entries_ended 的 ends_at 索引條件。"
+    },
+    {
+      "id": "app-drops-contentmatch-measure-subscribers",
+      "stack": "go-integration",
+      "file": "backend/internal/app/module_events.go",
+      "old": "\tsubscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)\n",
+      "new": "",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "組裝不再訂閱措施事件，撤銷或結束的措施不會關閉指紋庫條目"
+    },
+    {
+      "id": "app-drops-contentmatch-workers",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "\tregistry.addWorkers(deps.ContentMatch.AddWorkers)\n",
+      "new": "",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "worker 沒註冊指紋庫清理 job，週期 job 會以未註冊 kind 失敗"
     }
   ]
 }

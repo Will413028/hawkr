@@ -9,6 +9,8 @@ CREATE TABLE media.assets (
     object_key   TEXT        NOT NULL,
     content_type TEXT        NOT NULL,
     size_bytes   BIGINT      NOT NULL,
+    pdq_hash     BYTEA,
+    pdq_quality  SMALLINT,
     state        TEXT        NOT NULL,
     kek_id       TEXT,
     wrapped_dek  BYTEA,
@@ -17,6 +19,10 @@ CREATE TABLE media.assets (
     updated_at   TIMESTAMPTZ NOT NULL,
     CONSTRAINT assets_object_key_key UNIQUE (object_key),
     CONSTRAINT assets_visibility_check CHECK (visibility IN ('PUBLIC', 'SECURE')),
+    CONSTRAINT assets_pdq_fields_check CHECK ((pdq_hash IS NULL) = (pdq_quality IS NULL)),
+    CONSTRAINT assets_pdq_fingerprint_check CHECK (
+        pdq_hash IS NULL OR (visibility = 'PUBLIC' AND octet_length(pdq_hash) = 32 AND pdq_quality BETWEEN 0 AND 100)
+    ),
     CONSTRAINT assets_state_check CHECK (state IN ('STAGED', 'DELETING', 'DELETED')),
     CONSTRAINT assets_content_type_check CHECK (content_type <> ''),
     CONSTRAINT assets_size_check CHECK (size_bytes >= 0),

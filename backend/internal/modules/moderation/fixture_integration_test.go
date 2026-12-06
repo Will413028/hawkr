@@ -198,7 +198,7 @@ func setup(t *testing.T) *fixture {
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{
-		DB: d, Events: bus, Media: owner, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, StoreBlocks: storeBlocksFromTable{d}, Products: noProductVerifier{},
+		DB: d, Events: bus, Media: owner, Fingerprints: fm, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, StoreBlocks: storeBlocksFromTable{d}, Products: noProductVerifier{},
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
 		NewID:               uuid.NewV7, Now: f.clock, Logger: log,
 	})

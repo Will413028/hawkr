@@ -11,7 +11,6 @@ import (
 // 空字串與不在 Kinds 裡的值都不是有效的種類。
 type Kind string
 
-// seller 發布的 10 種（pub_review_items）、payment 發布的 2 種與 moderation 發布的 1 種。
 const (
 	ReportTriage          Kind = "REPORT_TRIAGE"
 	CaseDecision          Kind = "CASE_DECISION"
@@ -30,12 +29,13 @@ const (
 	SharedBankAccount Kind = "SHARED_BANK_ACCOUNT"
 	// ModerationCase 是等待決定的檢舉案件（subject 是 moderation 的案件，CaseID 欄），由 moderation 發布。
 	ModerationCase Kind = "MODERATION_CASE"
+	ContentMatch   Kind = "CONTENT_MATCH"
 )
 
 // Kinds 是全部有效的種類。
 var Kinds = []Kind{
 	ReportTriage, CaseDecision, CaseInquiryOverdue, AuthorityOrder, AuthorityTargetNotice,
-	MeasureAppeal, MeasureLiftRequest, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase,
+	MeasureAppeal, MeasureLiftRequest, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase, ContentMatch,
 }
 
 // Valid 回傳 k 是不是有效的種類。
@@ -55,6 +55,7 @@ type Item struct {
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KYCApplicationID *uuid.UUID
+	MatchReviewID    *uuid.UUID
 	StoreID          *int64
 	StoreName        string
 	Start            time.Time

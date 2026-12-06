@@ -1,4 +1,5 @@
-h1:Sym657j3X0KKSX14B/PTGtFrGAnASTjvu8ZwDFVpzl8=
+h1:D3wsvIgNmJ8cAX5dw+epBreUxtrqsxucT9pVw9rkCmU=
 20261123080046_media_baseline.sql h1:sELGUkzowRiZQKCVjnJx9tEP55d94Xf1H0JFpzKiLws=
 20261128044959_media_asset_holds.sql h1:CKcHgIr5gEmVjpGsfysI+C/uw/71FCBOoo+LdIBq624=
 20261201134900_remove_holds.sql h1:cWoEXwpwC7Z07u7fpiJUps9O/xnUbQrgxESkGYiDlro=
+20261204120000_media_pdq_fingerprints.sql h1:JFnq1hcyPJD269ZsKedXyGfyDoeMCvN45ua3aQlk0cM=

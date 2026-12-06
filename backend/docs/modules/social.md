@@ -9,9 +9,10 @@
 - migration 是兩支基線：`social_baseline`（Atlas 從 `schema.sql` 生成，含 `CREATE SCHEMA`）與手寫的 `social_objects`（`objects.sql` 的函式與 trigger）；部署後不得改已套用的 migration。
 - 模組事件 `PostPublished`（帶 `origin`：`DIRECT` 或 `SCHEDULED`，排程的另帶排程 ID 與發起者）、`PostScheduleCanceled{schedule_id, post_id, reason}`、貼文寫入事件 `PostCreated`、`PostUpdated`、`PostUnpublished`、`PostScheduled`（冪等 no-op 發 `PostPublishRepeated`、`PostUnpublishRepeated`；每個成功的寫入一次，店主與代行都發，選用的 Actor 是代行者，A7-D27）、`CommentCreated`、`CommentReplied`、`PostLiked`、`CommentLiked`（留言被按讚，帶按讚者與留言作者的 (kind, id)；只在真的新增一列時發）只帶領域鍵。A7-3 的 legacy relay 另經 `Module.CommentForRelay`（不帶觀看者、按 ID 讀留言此刻的內容與計數）補通知的留言快照，隨 relay 在 A8 刪除。
 - 買家的社群處分（`sanctions`）與隱藏紀錄（`hides`）對 moderation 提供 `Hide`、`Restore`、`Warn`、`ContentOwner`；證據以 owner freeze、snapshot ID 讀取與 `platform/preservation` holder API 管理。seller 讀取依 owner 公開 API 取摘要或完整快照。對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對作者提供 `MySanctions`、`MyHiddenContent`，對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
+- `MeasureCreated` 的 `CONTENT_TAKEDOWN` 訂閱者登記公開貼文圖片指紋與貼文本文；只登記 media 已存且品質大於 49 的指紋。seller 的 `MeasureLinkedAccountIDs` 回傳處分 owner 當下的關聯帳號 ID，登記時快照到 contentmatch bank。撤銷刪除 bank 條目，正常結束後 180 天只供原 owner 比對，清除 job 會刪除關聯帳號 ID。
 - 後台貼文列表 `ListAdminPosts`（A7-2f-5）：不含草稿與已刪除的貼文，建立時間新到舊（keyset `(created_at, id)`，預設 20、上限 50），`AdminPostFilter.TakenDown` 為真只列有內容下架複本的貼文，每篇帶 `TakedownMeasureID`（同 `ListOwnPosts` 的規則）；授權在 `httpapi` 的後台 interceptor。貼文是店家的內容，沒有平台隱藏（A7-D5′）：解除下架走 seller 的措施撤銷。對外是 `httpapi/social` 的 `SocialAdminService.ListPosts`（權限 `social.posts.list`），handler 組合本方法與 moderation 的 `OpenReportCounts`。
 - 買家刪帳與店家退場各有實體清除 job；social 的 `StoreRetired` 訂閱者保留內容 purge 排程，purge 略過 active-held evidence snapshot，週期 sweep 為 backstop。此訂閱只處理內容 purge，不再更新 evidence holds；貼文的快取失效經 `platform/revalidate` 的 tag。
-- 依賴：`buyer`、`seller`、`media`；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
+- 依賴：`buyer`、`seller`、`media` 與 `platform/contentmatch`；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 2. 貼文與 hashtag
 

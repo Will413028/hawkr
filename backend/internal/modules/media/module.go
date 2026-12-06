@@ -74,6 +74,8 @@ type (
 	ObjectStore = storage.Store
 )
 
+type ImageFingerprint = upload.ImageFingerprint
+
 const (
 	VisibilityPublic = model.VisibilityPublic
 	VisibilitySecure = model.VisibilitySecure
@@ -269,6 +271,10 @@ func (m *Module) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
 // 不改狀態；來源不存在、不是已確認或是機敏資產回 NotFound。media 不認識呼叫方為什麼要複製。不得在 transaction 內呼叫。
 func (m *Module) CopyPublic(ctx context.Context, uploader Uploader, sourceID uuid.UUID) (PutPublicResult, error) {
 	return m.upload.CopyPublic(ctx, uploader, sourceID)
+}
+
+func (m *Module) ImageFingerprints(ctx context.Context, q db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]ImageFingerprint, error) {
+	return m.upload.ImageFingerprints(ctx, q, assetIDs)
 }
 
 func (m *Module) CopyToSecure(ctx context.Context, uploader Uploader, sourceID uuid.UUID) (uuid.UUID, error) {

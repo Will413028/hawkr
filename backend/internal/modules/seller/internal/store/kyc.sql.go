@@ -952,6 +952,47 @@ func (q *Queries) MeasureIdentityMatches(ctx context.Context, arg MeasureIdentit
 	return items, nil
 }
 
+const measureLinkedAccountIDs = `-- name: MeasureLinkedAccountIDs :many
+SELECT DISTINCT h.account_id::bigint AS account_id
+FROM seller.identity_hash_hits(ARRAY(
+    SELECT ROW($1::uuid,
+               $2::bigint,
+               CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
+               o.key_id,
+               o.hash,
+               o.created_at)::seller.measure_identity_source
+    FROM seller.account_identity_hashes o
+    WHERE o.account_id = $2::bigint
+)) h
+WHERE h.account_id <> $2::bigint
+ORDER BY 1
+`
+
+type MeasureLinkedAccountIDsParams struct {
+	MeasureID uuid.UUID
+	AccountID int64
+}
+
+func (q *Queries) MeasureLinkedAccountIDs(ctx context.Context, arg MeasureLinkedAccountIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, measureLinkedAccountIDs, arg.MeasureID, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var account_id int64
+		if err := rows.Scan(&account_id); err != nil {
+			return nil, err
+		}
+		items = append(items, account_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const measureLinkedReviews = `-- name: MeasureLinkedReviews :many
 SELECT account_id, reviewed_at
 FROM seller.measure_linked_reviews

@@ -6,7 +6,7 @@
 
 - 實作在 `internal/modules/media`，自己的 `media` schema 與 migration，登記在 `internal/app/modules.go` 的 `modules()`。組裝點（`internal/app/media.go`）提供物件儲存（`MEDIA_STORAGE`）與 KEK 金鑰環（`MEDIA_KEKS`），把 `media.Queues()`、`AddWorkers`、`PeriodicJobs` 接進 worker；缺設定或 KEK 格式錯誤時啟動失敗，不退回 fake。
 - 擁有媒體的模組（buyer、seller、content、social、review、im、moderation）直接依賴 `*media.Module` 的方法子集，不經轉接層。Java media-service 已刪除（B1-10）；`pkg/media` 只剩還沒搬進單體的舊 Go 服務（invoice、ai）使用。
-- 根套件公開 `Uploader`、`ConfirmedAsset`、`PutPublicResult` 等別名與 `ErrNotSecure`、`ErrNoTransaction`、`ErrInTransaction`、`ErrNoKeyring`；`ConfirmFields`、`ConfirmField` 是擁有者確認 token 時把不合格的 token 指到欄位錯誤的共用函式；`RetiredAssets`、`AssetIDs` 是擁有者算「寫入前的資產減寫入後的資產」交給 `MarkDeleted` 的共用 helper（B1-D23）。
+- 根套件公開 `Uploader`、`ConfirmedAsset`、`PutPublicResult` 等別名與 `ErrNotSecure`、`ErrNoTransaction`、`ErrInTransaction`、`ErrNoKeyring`；`ConfirmFields`、`ConfirmField` 是擁有者確認 token 時把不合格的 token 指到欄位錯誤的共用函式；`RetiredAssets`、`AssetIDs` 是擁有者算「寫入前的資產減寫入後的資產」交給 `MarkDeleted` 的共用 helper（B1-D23）。`ImageFingerprints(ctx, q, assetIDs)` 用呼叫端的 `db.DBTX` 唯讀取已確認且未刪除的 PUBLIC 指紋，可在呼叫端 transaction 內使用。
 - 測試用的記憶體內替身：`Fake`（`media.NewFake`，擁有者模組的 `Confirm`、`MarkDeleted`、`ReadSecure`、`CopyPublic`）與 `MemoryStore`（物件儲存）。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
@@ -35,6 +35,7 @@
 - 流程是「請求 → 套用 job → 物理刪除」：`media.apply_deletions`（River 週期 job，`ApplyInterval` = 30 秒）在 media 自己的 transaction 內把請求所指的資產標為 `DELETING`（冪等，`FOR UPDATE SKIP LOCKED`），同一個 job 隨後做三段式實體刪除（commit → 刪物件 → 標 `DELETED`），並 settle 已確認的暫存列。擁有者 commit 到物件被刪最多 `ApplyInterval` 加一輪刪除；期間推導狀態已是 `DELETING`，`ReadSecure`、`CopyPublic` 已拒絕。
 - 認領列與刪除請求列與它們的暫存／資產同生命週期：物理刪除完成的同一個 transaction 一併刪掉（沒有獨立保留期），暫存與資產列保留作墓碑。
 - 治理佐證只 `Confirm`，從不 `MarkDeleted`；moderation 的證據快照以 `CopyPublic` 複製成自己確認的新資產，來源被刪也不影響快照。
+- `PublicProcess` 與 `PutPublic` 在 libvips 解碼時以 sRGB 像素計算 PDQ；透明像素先合成白底，動圖使用第一格。品質即使低於比對門檻仍保存；PDQ 不接受小於 5×5 的影像，因此此類資產的 `pdq_hash`、`pdq_quality` 為 NULL。`CopyPublic` 複製這兩欄。既有與 SECURE 資產欄位為 NULL。
 
 ## 4. 讀取機敏資產
 

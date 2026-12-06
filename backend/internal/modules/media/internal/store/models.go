@@ -17,6 +17,8 @@ type MediaAsset struct {
 	ObjectKey   string
 	ContentType string
 	SizeBytes   int64
+	PdqHash     []byte
+	PdqQuality  *int16
 	State       string
 	KekID       *string
 	WrappedDek  []byte

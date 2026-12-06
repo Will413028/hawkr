@@ -66,11 +66,15 @@ func PublicProcess(ctx context.Context, store storage.Store, in ProcessInput) (P
 		}
 		return ProcessResult{}, err
 	}
+	hash, quality, err := fingerprintColumns(res.PDQHash, res.PDQQuality)
+	if err != nil {
+		return ProcessResult{}, err
+	}
 	ct := res.Format.ContentType()
 	if err := store.Put(ctx, storage.PutInput{Key: in.FinalKey, Body: bytes.NewReader(res.Data), Size: int64(len(res.Data)), ContentType: ct}); err != nil {
 		return ProcessResult{}, err
 	}
-	return ProcessResult{SizeBytes: int64(len(res.Data)), ContentType: ct}, nil
+	return ProcessResult{SizeBytes: int64(len(res.Data)), ContentType: ct, PDQHash: hash, PDQQuality: quality}, nil
 }
 
 func sanitizePublic(ctx context.Context, data []byte) (image.Result, error) {

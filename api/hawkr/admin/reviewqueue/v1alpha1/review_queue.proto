@@ -49,6 +49,7 @@ enum ReviewQueueItemKind {
   REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 12;
   // 等待決定的社群檢舉案件（subject 是 moderation_case_id）。
   REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 13;
+  REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 14;
 }
 
 message ListReviewQueueRequest {
@@ -84,6 +85,7 @@ message ReviewQueueItem {
     SharedBankAccountRef shared_bank_account = 11;
     // moderation 的案件 ID（與 case_id 不同：case_id 是 seller 的案件）。
     string moderation_case_id = 15;
+    string match_review_id = 16;
   }
 
 

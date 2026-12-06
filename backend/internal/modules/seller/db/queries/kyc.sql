@@ -185,6 +185,21 @@ WHERE h.measure_id = sqlc.arg(measure_id)::uuid
   AND (sqlc.narg(account_id)::bigint IS NULL OR h.account_id = sqlc.narg(account_id)::bigint)
 ORDER BY 1, 2;
 
+-- name: MeasureLinkedAccountIDs :many
+SELECT DISTINCT h.account_id::bigint AS account_id
+FROM seller.identity_hash_hits(ARRAY(
+    SELECT ROW(sqlc.arg(measure_id)::uuid,
+               sqlc.arg(account_id)::bigint,
+               CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
+               o.key_id,
+               o.hash,
+               o.created_at)::seller.measure_identity_source
+    FROM seller.account_identity_hashes o
+    WHERE o.account_id = sqlc.arg(account_id)::bigint
+)) h
+WHERE h.account_id <> sqlc.arg(account_id)::bigint
+ORDER BY 1;
+
 -- name: SharedBankAccountPendingAccounts :many
 SELECT h.account_id
 FROM (SELECT DISTINCT x.account_id::bigint AS account_id FROM seller.measure_identity_hits(sqlc.arg(at)::timestamptz) x WHERE x.measure_id = sqlc.arg(measure_id)::uuid) h

@@ -93,6 +93,9 @@ func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "coupon.buyer_deleted") {
 		t.Fatal("serve app is missing coupon BuyerDeleted subscriber")
 	}
+	if !events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
+		t.Fatal("serve app is missing the content match measure subscriber")
+	}
 	if !events.HasNamed[bizcalendar.CalendarImported](options.bus, "bizcalendar.relay_imported") {
 		t.Fatal("serve app is missing the calendar import relay subscriber")
 	}
@@ -125,13 +128,18 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[review.ReviewCreated](options.bus, "review.relay_created") {
 		t.Fatal("worker app is missing the review relay subscriber")
 	}
-	if got := len(app.graph.periodic); got != 40 {
-		t.Fatalf("worker app periodic jobs = %d, want 40", got)
+	if !events.HasNamed[seller.MeasureRevised](options.bus, "contentmatch.measure_revised") ||
+		!events.HasNamed[seller.MeasureEnded](options.bus, "contentmatch.measure_ended") ||
+		!events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
+		t.Fatal("worker app is missing the content match measure subscribers")
+	}
+	if got := len(app.graph.periodic); got != 41 {
+		t.Fatalf("worker app periodic jobs = %d, want 41", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.order_provisioning", "crm.erase_party", "crm.erase_sweep",
 		"review.purge_author", "legacy.review_created", "legacy.bizcalendar_push", "legacy.buyer_order_completed",
-		"legacy.crm_order_completed", "legacy.crm_refund_completed",
+		"legacy.crm_order_completed", "legacy.crm_refund_completed", "contentmatch.cleanup_expired_bank_entries",
 	}
 	for _, kind := range wantKinds {
 		if err := app.client.Enqueue(t.Context(), assemblyJobArgs{name: kind}, &river.InsertOpts{Queue: river.QueueDefault}); err != nil {

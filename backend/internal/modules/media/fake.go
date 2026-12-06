@@ -31,7 +31,8 @@ type Fake struct {
 	// FailConfirm、FailMarkDeleted、FailReadSecure 非 nil 時，對應的呼叫回這個錯誤、不生效。
 	FailConfirm, FailMarkDeleted, FailReadSecure error
 	// Staged 是 token 上傳時的可見性；Confirm 的 want 與它不同時回與 *Module 相同的 InvalidInput（可見性不符）。不在表裡的 token 不檢查。
-	Staged map[string]Visibility
+	Staged       map[string]Visibility
+	Fingerprints map[uuid.UUID]ImageFingerprint
 
 	confirmed map[uuid.UUID]ConfirmedAsset
 	deleted   map[uuid.UUID]bool
@@ -43,7 +44,7 @@ type Fake struct {
 
 // NewFake 建立空的 Fake。
 func NewFake() *Fake {
-	return &Fake{confirmed: map[uuid.UUID]ConfirmedAsset{}, deleted: map[uuid.UUID]bool{}, secure: map[uuid.UUID][]byte{}, copied: map[uuid.UUID]bool{}}
+	return &Fake{confirmed: map[uuid.UUID]ConfirmedAsset{}, deleted: map[uuid.UUID]bool{}, secure: map[uuid.UUID][]byte{}, copied: map[uuid.UUID]bool{}, Fingerprints: map[uuid.UUID]ImageFingerprint{}}
 }
 
 // AssetFor 是 token 確認後的資產 ID。
@@ -105,7 +106,23 @@ func (f *Fake) CopyPublic(ctx context.Context, u Uploader, sourceID uuid.UUID) (
 		return PutPublicResult{}, apperr.NotFound("找不到圖片")
 	}
 	f.copies++
-	return PutPublicResult{Token: fmt.Sprintf("copy-%d-%s", f.copies, sourceID), ContentType: "image/jpeg", SizeBytes: 1}, nil
+	token := fmt.Sprintf("copy-%d-%s", f.copies, sourceID)
+	if fingerprint, ok := f.Fingerprints[sourceID]; ok {
+		f.Fingerprints[AssetFor(token)] = fingerprint
+	}
+	return PutPublicResult{Token: token, ContentType: "image/jpeg", SizeBytes: 1}, nil
+}
+
+func (f *Fake) ImageFingerprints(_ context.Context, _ db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]ImageFingerprint, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make(map[uuid.UUID]ImageFingerprint, len(assetIDs))
+	for _, id := range assetIDs {
+		if fingerprint, ok := f.Fingerprints[id]; ok && !f.deleted[id] {
+			out[id] = fingerprint
+		}
+	}
+	return out, nil
 }
 
 // MarkDeleted 是 *Module.MarkDeleted 的替身。

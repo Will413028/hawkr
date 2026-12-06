@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
@@ -14,7 +15,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -69,11 +73,14 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	}
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
+	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalog(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), measureLookup.hasActive)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now)
 	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, nil, log)
 	module := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
 	measureLookup.bind(module)
+	subscribeContentMatchMeasures(bus, d, contentMatch)
 	owners.bind(module)
 	subscribeSellerPayout(bus, module)
 	subscribeSellerRelay(bus, jc)

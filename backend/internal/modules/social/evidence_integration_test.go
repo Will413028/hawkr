@@ -3,6 +3,7 @@
 package social_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -92,6 +94,54 @@ func TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", id); n != 3 {
 		t.Fatalf("措施要存目標與 owner 快照參照：%d", n)
+	}
+}
+
+func TestSocialTakedownRegistersEligiblePostFingerprint(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	td := f.takedowns(t)
+	w := f.takedownWorld(t)
+	var hash pdq.Hash
+	hash[0] = 12
+	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 80 WHERE id = $1`, f.postAsset(t, w.post.ID), hash[:])
+	measureID := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	ownerID := f.store(t, w.storeID).AccountID
+	var kind string
+	var contentID uuid.UUID
+	var gotOwner int64
+	var linked []int64
+	var gotHash []byte
+	var quality int16
+	var title string
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), `
+SELECT content_kind, content_id, owner_account_id, linked_account_ids, pdq_hash, pdq_quality, title
+FROM contentmatch.bank_entries WHERE measure_id = $1`, measureID).Scan(&kind, &contentID, &gotOwner, &linked, &gotHash, &quality, &title); err != nil {
+		t.Fatal(err)
+	}
+	if kind != "POST" || contentID != w.post.ID || gotOwner != ownerID || len(linked) != 0 || !bytes.Equal(gotHash, hash[:]) || quality != 80 || title != "會被下架的貼文" {
+		t.Fatalf("registered bank row = %s %s %d %v %x %d %q", kind, contentID, gotOwner, linked, gotHash, quality, title)
+	}
+}
+
+func TestSocialTakedownSkipsLowQualityPostFingerprint(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	td := f.takedowns(t)
+	w := f.takedownWorld(t)
+	var lowHash, eligibleHash pdq.Hash
+	lowHash[0], eligibleHash[0] = 13, 14
+	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 49 WHERE id = $1`, f.postAsset(t, w.post.ID), lowHash[:])
+	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 50 WHERE id = $1`, f.postAsset(t, w.other.ID), eligibleHash[:])
+	measureID := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID), ref(seller.ContentPost, w.other.ID))
+	var contentID uuid.UUID
+	var quality int16
+	var hash []byte
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), `SELECT content_id, pdq_quality, pdq_hash FROM contentmatch.bank_entries WHERE measure_id = $1`, measureID).Scan(&contentID, &quality, &hash); err != nil {
+		t.Fatal(err)
+	}
+	if count := f.scalar(t, `SELECT count(*) FROM contentmatch.bank_entries WHERE measure_id = $1`, measureID); count != 1 || contentID != w.other.ID || quality != 50 || !bytes.Equal(hash, eligibleHash[:]) {
+		t.Fatalf("quality 49 must be skipped and quality 50 registered once: count=%d content=%s quality=%d hash=%x", count, contentID, quality, hash)
 	}
 }
 

@@ -125,6 +125,28 @@ func TestFingerprintSyncedByTheSanctionedAccountAfterTheSanctionIsAHit(t *testin
 	}
 }
 
+func TestMeasureLinkedAccountIDsUsesCurrentIdentityHashes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	accountS, _ := f.approvedWithFingerprints(t, fpShared)
+	accountO, _ := f.approvedWithFingerprints(t, fpShared)
+	measureID := uuid.NewV7()
+	var got []int64
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		got, err = f.module.MeasureLinkedAccountIDs(ctx, f.db.Conn(ctx), measureID, accountS)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []int64{accountO}) {
+		t.Fatalf("linked accounts = %v, want [%d]", got, accountO)
+	}
+	if count := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", measureID); count != 0 {
+		t.Fatalf("content takedown wrote measure_identities: %d", count)
+	}
+}
+
 // 受處分帳號在處分之後新增的統編 hash：別的帳號 O（已送出）與 R（草稿）有同一個統編，兩者都列為關聯帳號；R 送出與 O 核准都被擋，擋的集合與列出的相同；
 // 處分撤銷之後不再擋（證明前面是身分比對擋的）。
 // mutation：measure_identity_sources 拿掉目前 hash 那一半 → 關聯帳號為空、R 的送出通過；MeasureIdentityMatches 改回只讀 measure_identities → R 送出通過、O 核准通過；

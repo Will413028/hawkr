@@ -59,6 +59,7 @@ var Modules = []string{
 	"reviewqueue",
 	"accountdeletion",
 	"notification",
+	"contentmatch",
 	"preservation",
 }
 

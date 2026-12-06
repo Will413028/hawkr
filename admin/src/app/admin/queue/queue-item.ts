@@ -24,6 +24,7 @@ export const QUEUE_KIND_TEXT: Record<
 	[ReviewQueueItemKind.SHARED_BANK_ACCOUNT]: "共用銀行帳號",
 	[ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK]: "處理無法關閉的收款帳戶",
 	[ReviewQueueItemKind.MODERATION_CASE]: "決定社群檢舉案件",
+	[ReviewQueueItemKind.CONTENT_MATCH]: "審核疑似重刊內容",
 };
 
 /** 篩選下拉的選項順序：enum 的順序，不含 UNSPECIFIED。 */
@@ -73,6 +74,8 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 			return `/admin/measures/${subject.value.measureId}#linked-account-${subject.value.accountId}`;
 		case "moderationCaseId":
 			return `/admin/moderation/cases/${subject.value}`;
+		case "matchReviewId":
+			return undefined;
 		default:
 			return undefined;
 	}

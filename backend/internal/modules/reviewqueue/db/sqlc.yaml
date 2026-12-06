@@ -5,7 +5,7 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: ["../../seller/db/pub.sql", "../../payment/db/pub.sql", "../../moderation/db/pub.sql"]
+    schema: ["../../seller/db/pub.sql", "../../payment/db/pub.sql", "../../moderation/db/pub.sql", "../../platform/contentmatch/db/pub.sql"]
     queries: "queries/"
     gen:
       go:

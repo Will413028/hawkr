@@ -14,8 +14,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-func newCatalog(d *db.DB, bus *events.Bus, med catalog.Media, buyers *buyer.Module, hasActiveMeasure func(context.Context, uuid.UUID) (bool, error), storeAccount ...func(context.Context, int64) (int64, error)) *catalog.Module {
-	deps := catalog.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: med, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: hasActiveMeasure}
+func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
+	catalog.Media
+	catalog.FingerprintReader
+}, buyers *buyer.Module, hasActiveMeasure func(context.Context, uuid.UUID) (bool, error), matcher catalog.ContentMatcher, linkedIDs catalog.MeasureLinkedAccountIDs, now func() time.Time, storeAccount ...func(context.Context, int64) (int64, error)) *catalog.Module {
+	deps := catalog.Deps{
+		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med,
+		ContentMatch: matcher, MeasureLinkedAccountIDs: linkedIDs, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: hasActiveMeasure,
+	}
 	if len(storeAccount) > 0 {
 		deps.StoreAccount = storeAccount[0]
 	}
@@ -32,6 +38,13 @@ func (l *sellerMeasureLookup) hasActive(ctx context.Context, productID uuid.UUID
 	}
 	measureID, err := l.module.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: productID})
 	return measureID != nil, err
+}
+
+func (l *sellerMeasureLookup) linkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
+	if l.module == nil {
+		return nil, errors.New("catalog: seller identity lookup is not bound")
+	}
+	return l.module.MeasureLinkedAccountIDs(ctx, q, measureID, accountID)
 }
 
 type sellerStoreAccountLookup struct{ module *seller.Module }

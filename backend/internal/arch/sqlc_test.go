@@ -157,6 +157,25 @@ func TestCheckSQLCConfigFlagsForbiddenSchemas(t *testing.T) {
 	}
 }
 
+func TestReviewQueueCanReadOnlyContentMatchPlatformPub(t *testing.T) {
+	deps := map[string][]string{"reviewqueue": {"seller", "payment", "moderation"}}
+	allowed := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/contentmatch/db/pub.sql\"\n")
+	if got := CheckSQLCConfig("reviewqueue", allowed, deps, false, false); len(got) != 0 {
+		t.Fatalf("contentmatch platform pub was rejected: %v", got)
+	}
+	forbidden := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/seller/db/pub.sql\"\n")
+	if got := CheckSQLCConfig("reviewqueue", forbidden, deps, false, false); len(got) == 0 {
+		t.Fatal("unexpected platform pub was allowed")
+	}
+}
+
+func TestSQLCPlatformPubRequiresDependencyRegistration(t *testing.T) {
+	config := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/contentmatch/db/pub.sql\"\n")
+	if got := CheckSQLCConfig("social", config, Dependencies, false, false); !anyContains(got, "沒有允許的發布契約") {
+		t.Fatalf("unregistered platform pub was allowed: %v", got)
+	}
+}
+
 func TestCheckPubSQLFlagsAnythingButOwnPubShapes(t *testing.T) {
 	cases := []struct {
 		name, content, want string

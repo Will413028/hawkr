@@ -29,6 +29,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
@@ -83,7 +86,8 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	med := media.NewFake()
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalog(d, bus, med, buyers, measureLookup.hasActive)
+	contentMatch := contentmatch.New(d, bizcalendar.New(d, adminaudit.New(d, clock), bus), clock, uuid.NewV7)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, clock)
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true
@@ -99,7 +103,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	measureLookup.bind(sellers)
 	owners.bind(sellers)
 	orders := &lifecycleReviewOrders{}
-	socialModule := newSocial(d, bus, queue, buyers, sellers, med, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
+	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
@@ -123,7 +127,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule,
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch,
 	}); err != nil {
 		t.Fatal(err)
 	}

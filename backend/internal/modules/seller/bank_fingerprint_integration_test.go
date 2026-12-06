@@ -187,11 +187,11 @@ func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 	}
 	plan := f.explain(t, rec)
 	t.Logf("LinkedAccountHits：\n%s", plan)
-	if !regexp.MustCompile(`Index (Only )?Scan using account_identity_hashes_hash on account_identity_hashes`).MatchString(plan) {
-		t.Errorf("要以 account_identity_hashes_hash 索引查找：\n%s", plan)
+	if !strings.Contains(plan, "Index Scan using account_identity_hashes_hash on account_identity_hashes") && !strings.Contains(plan, "Index Only Scan using account_identity_hashes_hash on account_identity_hashes") {
+		t.Errorf("LinkedAccountHits 實際查詢要以 account_identity_hashes_hash 索引查找：\n%s", plan)
 	}
 	if strings.Contains(plan, "Seq Scan on account_identity_hashes") {
-		t.Errorf("不得掃描整張表：\n%s", plan)
+		t.Errorf("LinkedAccountHits 實際查詢不得掃描整張 account_identity_hashes：\n%s", plan)
 	}
 }
 

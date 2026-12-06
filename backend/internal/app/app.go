@@ -64,6 +64,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -376,6 +377,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	bus := options.bus
 	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
+	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
 	if err != nil {
@@ -391,7 +393,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
@@ -408,7 +410,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
@@ -425,7 +427,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
 	}
 	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
@@ -619,6 +621,7 @@ type workerAssemblyDeps struct {
 	Deletion          *accountdeletion.Module
 	Publisher         *rabbitmq.Worker
 	Identity          *identity.Module
+	ContentMatch      *contentmatch.Module
 }
 
 func (deps workerAssemblyDeps) validate() error {
@@ -633,6 +636,9 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.Catalog == nil {
 		return errors.New("app: missing required worker dependency Catalog")
+	}
+	if deps.ContentMatch == nil {
+		return errors.New("app: missing required worker dependency ContentMatch")
 	}
 	if deps.Sellers == nil {
 		return errors.New("app: missing required worker dependency Sellers")
@@ -756,6 +762,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry := newWorkerRegistry()
 	river.AddWorker(registry.workers, deps.Revalidate)
 	registry.addWorkers(deps.Media.AddWorkers)
+	registry.addWorkers(deps.ContentMatch.AddWorkers)
 	registry.addWorkers(deps.Catalog.AddEvidenceWorkers)
 	registry.addWorkers(deps.Buyer.AddWorkers)
 	registry.addWorkers(deps.Seller.AddWorkers)
@@ -792,6 +799,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Discovery.PeriodicJobs())
 	registry.addPeriodic(deps.Media.PeriodicJobs())
 	registry.addPeriodic(deps.Catalog.EvidencePeriodicJobs())
+	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{
 		workers: registry.workers, periodic: registry.periodic,
 		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.RabbitURL, deps.Logger),
@@ -924,6 +932,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	bus := options.bus
 	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
+	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	mediaStore, err := options.openMediaStore(mediaCfg.store)
 	if err != nil {
@@ -939,7 +948,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalog(d, bus, med, buyerModule, measureLookup.hasActive, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
@@ -956,7 +965,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
@@ -987,7 +996,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule, Notification: notificationModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
 	}
 	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
 	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
@@ -1003,7 +1012,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
-		Deletion: deletion, Publisher: publisher, Identity: id,
+		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch,
 	})
 	if err != nil {
 		return nil, err
