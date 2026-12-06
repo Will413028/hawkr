@@ -281,7 +281,7 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID in
 	if err != nil {
 		return 0, err
 	}
-	cause := string(model.RevisionStoreClosed)
+	cause := string(model.MeasureSystemCauseStoreClosed)
 	for _, m := range notices {
 		if _, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
 			ID: m.ID, ExpectedVersion: m.Version, StatementToSeller: m.StatementToSeller, EndsAt: &now, SystemCause: &cause, Now: now,

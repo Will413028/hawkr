@@ -35,6 +35,7 @@ func (r *recorder) Query(ctx context.Context, sql string, args ...any) (pgx.Rows
 }
 
 func (r *recorder) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	r.sql, r.args = sql, args
 	return r.inner.QueryRow(ctx, sql, args...)
 }
 
@@ -52,6 +53,33 @@ func (f *fixture) explain(t *testing.T, r *recorder) string {
 	}
 	must(t, rows.Err())
 	return strings.Join(lines, "\n")
+}
+
+func TestMeasureRequestReadsUseAuthorPartialIndexes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	adminID := int64(7)
+	cause := "CONTENT_MATCH"
+	requestID := uuid.NewV7()
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		if _, err := f.db.Conn(ctx).Exec(ctx, "SET LOCAL enable_seqscan = off"); err != nil {
+			return err
+		}
+		rec := &recorder{inner: f.db.Conn(ctx)}
+		q := store.New(rec)
+		_, _ = q.MeasureByAdminRequest(ctx, store.MeasureByAdminRequestParams{AdminID: &adminID, RequestID: &requestID})
+		adminPlan := f.explain(t, rec)
+		if !strings.Contains(adminPlan, "measures_request_admin") {
+			return fmt.Errorf("管理員查詢未使用 measures_request_admin：%s", adminPlan)
+		}
+		_, _ = q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: &requestID})
+		systemPlan := f.explain(t, rec)
+		if !strings.Contains(systemPlan, "measures_request_system") {
+			return fmt.Errorf("系統查詢未使用 measures_request_system：%s", systemPlan)
+		}
+		return nil
+	}))
 }
 
 func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, expiredRisk, revokedRisk int) {

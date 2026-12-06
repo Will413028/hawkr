@@ -38,15 +38,22 @@ func toNote(n model.GovernanceNote) *adminpb.GovernanceNote {
 
 func toRevision(r model.MeasureRevision) *adminpb.MeasureRevision {
 	out := &adminpb.MeasureRevision{
-		Revision: r.Revision, Statement: r.StatementToSeller, CreatedByAdminId: formatAdminID(r.AdminID), CreateTime: timestamppb.New(r.CreatedAt),
-	}
-	if r.SystemCause != nil {
-		out.SystemCause = rpc.EnumToProto[adminpb.MeasureRevisionSystemCause](*r.SystemCause)
+		Revision: r.Revision, Statement: r.StatementToSeller, Author: toMeasureActor(r.Author), CreateTime: timestamppb.New(r.CreatedAt),
 	}
 	if r.EndsAt != nil {
 		out.EndTime = timestamppb.New(*r.EndsAt)
 	}
 	return out
+}
+
+func toMeasureActor(actor model.MeasureActor) *adminpb.MeasureActor {
+	if actor.AdminID != nil {
+		return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_AdminId{AdminId: rpc.FormatID(*actor.AdminID)}}
+	}
+	if actor.SystemCause != nil {
+		return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[adminpb.MeasureSystemCause](*actor.SystemCause)}}
+	}
+	return nil
 }
 
 func toAdminViolation(v model.Violation) *adminpb.Violation {
@@ -86,7 +93,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 		Id: m.ID.String(), StoreId: rpc.FormatID(m.StoreID), AccountId: rpc.FormatID(m.AccountID),
 		Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
 		Statement: m.StatementToSeller, State: rpc.EnumToProto[pb.MeasureState](m.State),
-		RevokedByAdminId: formatAdminID(m.RevokedByAdminID), CreatedByAdminId: rpc.FormatID(m.CreatedByAdminID),
+		RevokedByAdminId: formatAdminID(m.RevokedByAdminID), Creator: toMeasureActor(m.Creator),
 		CreateTime: timestamppb.New(m.CreatedAt), UpdateTime: timestamppb.New(m.UpdatedAt),
 		Etag: rpc.Etag(m.Version), CurrentRevision: m.CurrentRevision,
 		CanUpdateStatement: m.CanUpdateStatement(), CanExtend: m.CanExtend(), CanShorten: m.CanShorten(), CanEnd: m.CanEnd(),
@@ -184,7 +191,7 @@ func toAdminRequest(r model.MeasureRequest) *adminpb.MeasureRequest {
 	out := &adminpb.MeasureRequest{
 		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),
-		DecidedByAdminId: formatAdminID(r.DecidedByAdminID), Revision: r.Revision,
+		Decider: toMeasureActor(valueMeasureActor(r.Decider)), Revision: r.Revision,
 		Evidence:       toEvidence(len(r.Evidence), func(i int) string { return requestEvidenceURI(r.ID, i) }),
 		DecideDeadline: toDeadline(r.DecideDeadline),
 	}
@@ -195,6 +202,13 @@ func toAdminRequest(r model.MeasureRequest) *adminpb.MeasureRequest {
 		out.CloseCause = rpc.EnumToProto[pb.MeasureRequestCloseCause](*r.CloseCause)
 	}
 	return out
+}
+
+func valueMeasureActor(actor *model.MeasureActor) model.MeasureActor {
+	if actor == nil {
+		return model.MeasureActor{}
+	}
+	return *actor
 }
 
 func toAdminMeasures(items []model.Measure) []*adminpb.Measure {

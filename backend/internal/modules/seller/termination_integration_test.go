@@ -17,8 +17,10 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/jackc/pgx/v5"
 )
 
 func (f *fixture) terminate(t *testing.T, storeID int64, ground TerminationGround) Measure {
@@ -64,6 +66,30 @@ func (f *fixture) terminationJobs(measureID uuid.UUID) (scheduled []time.Time) {
 		}
 	}
 	return scheduled
+}
+
+func TestInsertMeasureReturnsLinkedSourceUniqueViolation(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, sourceStore := f.open(t)
+	source := f.terminate(t, sourceStore.StoreID, GroundFraud)
+	sourceID := source.ID
+	adminID := int64(7)
+	ground := string(GroundLinkedAccount)
+	insert := func() error {
+		_, err := store.New(f.db.Conn(context.Background())).InsertMeasure(context.Background(), store.InsertMeasureParams{
+			ID: uuid.NewV7(), AccountID: source.AccountID, StoreID: sourceStore.StoreID,
+			Kind: string(MeasureTermination), Basis: string(BasisContract), StatementToSeller: "終止合作",
+			StartsAt: f.now, TerminationGround: &ground, SourceMeasureID: &sourceID,
+			AdminID: &adminID, Now: f.now,
+		})
+		return err
+	}
+	must(t, insert())
+	err := insert()
+	if err == nil || errors.Is(err, pgx.ErrNoRows) || constraintOf(err) != "measures_linked_source" {
+		t.Fatalf("linked source 衝突須傳回唯一鍵錯誤而非 ErrNoRows：%v", err)
+	}
 }
 
 func constraintOf(err error) string {
@@ -140,7 +166,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		t.Fatalf("after=%+v", after)
 	}
 	last := after.Revisions[1]
-	if last.AdminID != nil || last.SystemCause == nil || *last.SystemCause != RevisionStoreClosed || last.StatementToSeller != "終止合作" {
+	if last.Author.AdminID != nil || last.Author.SystemCause == nil || *last.Author.SystemCause != MeasureSystemCauseStoreClosed || last.StatementToSeller != "終止合作" {
 		t.Fatalf("系統版本：%+v", last)
 	}
 	if got := ended.all(); len(got) != 1 || got[0].MeasureID != m.ID {
@@ -431,7 +457,7 @@ func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 			if got.State != StateEnded || got.EndsAt == nil || !got.EndsAt.Equal(f.now) || len(got.Revisions) != 2 {
 				t.Fatalf("got=%+v", got)
 			}
-			if r := got.Revisions[1]; r.AdminID != nil || r.SystemCause == nil || *r.SystemCause != RevisionStoreClosed {
+			if r := got.Revisions[1]; r.Author.AdminID != nil || r.Author.SystemCause == nil || *r.Author.SystemCause != MeasureSystemCauseStoreClosed {
 				t.Fatalf("revision=%+v", r)
 			}
 			if len(ended.all()) != 1 {

@@ -55,22 +55,27 @@ message MeasureRevision {
   string statement = 2;
   // 這一版的結束時間；沒有固定期間（與警告）時不設。預告終止在預告期間內因店家關閉而結束的那一版，結束時間（關店的時間）早於措施的開始時間。
   google.protobuf.Timestamp end_time = 3;
-  // 寫入這一版的管理員；系統寫入的版本（system_cause 不是 UNSPECIFIED）是空字串。
-  string created_by_admin_id = 4;
+  reserved 4, 6;
+  reserved "created_by_admin_id", "system_cause";
   google.protobuf.Timestamp create_time = 5;
-  // 系統寫入這一版的原因；管理員寫入的是 UNSPECIFIED。
-  MeasureRevisionSystemCause system_cause = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureActor author = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// MeasureRevisionSystemCause 是系統（不是管理員）寫入措施版本的原因。
-enum MeasureRevisionSystemCause {
-  MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED = 0;
-  // 預告終止（TerminationGround.NOTICE）的店家在預告期間內或生效後關閉，措施隨之結束（條款第 21.2 條）。
-  MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED = 1;
+enum MeasureSystemCause {
+  MEASURE_SYSTEM_CAUSE_UNSPECIFIED = 0;
+  MEASURE_SYSTEM_CAUSE_STORE_CLOSED = 1;
+  MEASURE_SYSTEM_CAUSE_CONTENT_MATCH = 2;
+  MEASURE_SYSTEM_CAUSE_MEASURE_ENDED = 3;
 }
 
-// MeasureRequest 是後台看到的賣家請求（申覆或解除請求，看 kind）。state 由伺服器推導：措施已不在生效中而仍待處理的解除請求，
-// state 是 CLOSED、close_cause 是 ENDED、decide_time 是措施的結束時間、decided_by_admin_id 是空字串，與系統結案之後的值相同。
+message MeasureActor {
+  oneof actor {
+    string admin_id = 1;
+    MeasureSystemCause system_cause = 2;
+  }
+}
+
+// 措施已不在生效中而仍待處理的解除請求，state 推導為 CLOSED、close_cause 為 ENDED、decide_time 為措施結束時間；decider 為系統（MEASURE_SYSTEM_CAUSE_MEASURE_ENDED）。
 message MeasureRequest {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   hawkr.seller.v1alpha1.MeasureRequestState state = 2;
@@ -78,8 +83,8 @@ message MeasureRequest {
   google.protobuf.Timestamp submit_time = 4;
   // 裁定的理由（接受與駁回都有）；待處理或結案時是空字串。
   string decision_reason = 5;
-  // 待處理時是空字串；因措施撤銷而結案時記執行撤銷的管理員；因措施已結束由系統結案時是空字串。
-  string decided_by_admin_id = 6;
+  reserved 6;
+  reserved "decided_by_admin_id";
   // 裁定或結案的時間；待處理時不設。
   google.protobuf.Timestamp decide_time = 7;
   // 佐證。
@@ -92,6 +97,8 @@ message MeasureRequest {
   hawkr.seller.v1alpha1.MeasureRequestKind kind = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 裁定的期限，只在待處理時設（解除請求還要措施在生效中；已不在生效中的解除請求推導為 CLOSED，沒有期限）：開始時間是 submit_time，期限 7 天（申覆與解除請求相同）。
   hawkr.common.v1alpha1.Deadline decide_deadline = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 待處理時不設；系統結案時由 close_cause 推導為 MEASURE_SYSTEM_CAUSE_MEASURE_ENDED。
+  MeasureActor decider = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Measure 是後台看到的措施。只有 statement、end_time 與 etag 可以經 UpdateMeasure 修改；其他欄位都是 OUTPUT_ONLY。
@@ -121,7 +128,8 @@ message Measure {
   google.protobuf.Timestamp revoke_time = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 期間；警告不設。
   hawkr.seller.v1alpha1.MeasurePeriod period = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string created_by_admin_id = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  reserved 16;
+  reserved "created_by_admin_id";
   google.protobuf.Timestamp create_time = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 由 version 產生：版本、狀態、複審期限、請求狀態改變時變；寫內部註記不變。
@@ -177,6 +185,7 @@ message Measure {
   repeated hawkr.seller.v1alpha1.ContentRef contents = 44 [(google.api.field_behavior) = OUTPUT_ONLY];
   // contents 裡 snapshot_state 是 CAPTURED 的對象的快照全文與圖片張數（contents 的 excerpt 是截斷的摘要）；依種類、id 排序，只含有快照的對象。
   repeated MeasureContentBody content_bodies = 45 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureActor creator = 46 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。

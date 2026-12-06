@@ -481,7 +481,9 @@ CREATE TABLE seller.measures (
     current_revision    INTEGER NOT NULL,
     request_id          UUID,
     request_hash        BYTEA,
-    created_by_admin_id BIGINT NOT NULL,
+    created_by_admin_id BIGINT,
+    system_cause        TEXT,
+    automated           BOOLEAN NOT NULL DEFAULT FALSE,
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
     revoked_reason      TEXT,
@@ -527,6 +529,8 @@ CREATE TABLE seller.measures (
     CONSTRAINT measures_request_check CHECK (
         (request_id IS NULL) = (request_hash IS NULL) AND (request_hash IS NULL OR octet_length(request_hash) = 32)
     ),
+    CONSTRAINT measures_system_cause_check CHECK (system_cause IN ('CONTENT_MATCH')),
+    CONSTRAINT measures_system_request_check CHECK (system_cause IS NULL OR request_id IS NOT NULL),
     CONSTRAINT measures_revoked_reason_check CHECK (revoked_reason IN (
         'APPEAL_ACCEPTED', 'ADMIN_CORRECTION', 'EXTERNAL_DECISION', 'OTHER', 'FINDING_REVOKED', 'SOURCE_REVOKED'
     )),
@@ -534,10 +538,16 @@ CREATE TABLE seller.measures (
         (status = 'REVOKED') = (revoked_at IS NOT NULL) AND (revoked_at IS NULL) = (revoked_reason IS NULL) AND
         (revoked_at IS NULL) = (revoked_by_admin_id IS NULL) AND (revoked_at IS NULL OR revoked_at >= created_at)
     ),
-    CONSTRAINT measures_admin_check CHECK (created_by_admin_id > 0 AND revoked_by_admin_id > 0),
+    CONSTRAINT measures_admin_check CHECK (
+        num_nonnulls(created_by_admin_id, system_cause) = 1 AND
+        (system_cause IS NOT NULL) = automated AND
+        (created_by_admin_id IS NULL OR created_by_admin_id > 0) AND
+        (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0)
+    ),
     CONSTRAINT measures_id_basis_key UNIQUE (id, basis)
 );
-CREATE UNIQUE INDEX measures_request ON seller.measures (created_by_admin_id, request_id) WHERE request_id IS NOT NULL;
+CREATE UNIQUE INDEX measures_request_admin ON seller.measures (created_by_admin_id, request_id) WHERE system_cause IS NULL;
+CREATE UNIQUE INDEX measures_request_system ON seller.measures (system_cause, request_id) WHERE system_cause IS NOT NULL;
 CREATE INDEX measures_account ON seller.measures (account_id, created_at DESC, id DESC);
 CREATE INDEX measures_created ON seller.measures (created_at DESC, id DESC);
 CREATE INDEX measures_enforced_suspension ON seller.measures (account_id, starts_at, ends_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION');
@@ -593,7 +603,7 @@ CREATE TABLE seller.measure_revisions (
     CONSTRAINT measure_revisions_revision_check CHECK (revision >= 1),
     CONSTRAINT measure_revisions_statement_check CHECK (char_length(statement_to_seller) >= 1 AND char_length(statement_to_seller) <= 2000 AND statement_to_seller !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT measure_revisions_admin_check CHECK (admin_id > 0),
-    CONSTRAINT measure_revisions_system_cause_check CHECK (system_cause IN ('STORE_CLOSED')),
+    CONSTRAINT measure_revisions_system_cause_check CHECK (system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH')),
     CONSTRAINT measure_revisions_author_check CHECK ((system_cause IS NULL) = (admin_id IS NOT NULL))
 );
 ALTER TABLE seller.measures

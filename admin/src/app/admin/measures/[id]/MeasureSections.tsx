@@ -1,14 +1,12 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import {
-	type Measure,
-	MeasureRevisionSystemCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
 import { ViolationStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import Link from "next/link";
 import { DeadlineLine, StatusBadge } from "@/components/UI";
 import { formatDateTimeShort } from "@/lib/format";
+import { measureActorText } from "@/lib/measure-actor";
 import { policyCategoryText } from "@/lib/policy-category";
 import { Field, Section } from "../../governance/DetailBits";
 import {
@@ -159,7 +157,8 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				</Field>
 				<Field label="建立時間">
 					{timeText(measure.createTime)}
-					{" · "}操作者 ID：{measure.createdByAdminId || "-"}
+					{" · "}
+					{measureActorText(measure.creator)}
 				</Field>
 				{measure.period?.startTime && (
 					<Field label="生效時間">{timeText(measure.period.startTime)}</Field>
@@ -249,13 +248,6 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 	);
 }
 
-const SYSTEM_CAUSE_LABEL: Record<
-	Exclude<MeasureRevisionSystemCause, MeasureRevisionSystemCause.UNSPECIFIED>,
-	string
-> = {
-	[MeasureRevisionSystemCause.STORE_CLOSED]: "店家關閉，預告終止隨之結束",
-};
-
 /** 版本紀錄（舊到新）：每一版賣家看得到的理由與結束時間，以及誰、何時寫入（系統寫入的版本顯示原因）。 */
 export function RevisionsSection({ measure }: { measure: Measure }) {
 	if (measure.revisions.length === 0) return null;
@@ -268,7 +260,7 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 							<th>版本</th>
 							<th>給賣家的理由</th>
 							<th>結束時間</th>
-							<th>操作者 ID</th>
+							<th>操作者</th>
 							<th>建立時間</th>
 						</tr>
 					</thead>
@@ -280,15 +272,7 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 									{revision.statement || "-"}
 								</td>
 								<td>{timeText(revision.endTime)}</td>
-								<td>
-									{revision.createdByAdminId ||
-										(
-											SYSTEM_CAUSE_LABEL as Partial<
-												Record<MeasureRevisionSystemCause, string>
-											>
-										)[revision.systemCause] ||
-										"-"}
-								</td>
+								<td>{measureActorText(revision.author, "revision")}</td>
 								<td>{timeText(revision.createTime)}</td>
 							</tr>
 						))}

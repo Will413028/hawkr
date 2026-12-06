@@ -30,51 +30,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// MeasureRevisionSystemCause 是系統（不是管理員）寫入措施版本的原因。
-type MeasureRevisionSystemCause int32
+type MeasureSystemCause int32
 
 const (
-	MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED MeasureRevisionSystemCause = 0
-	// 預告終止（TerminationGround.NOTICE）的店家在預告期間內或生效後關閉，措施隨之結束（條款第 21.2 條）。
-	MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED MeasureRevisionSystemCause = 1
+	MeasureSystemCause_MEASURE_SYSTEM_CAUSE_UNSPECIFIED   MeasureSystemCause = 0
+	MeasureSystemCause_MEASURE_SYSTEM_CAUSE_STORE_CLOSED  MeasureSystemCause = 1
+	MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH MeasureSystemCause = 2
+	MeasureSystemCause_MEASURE_SYSTEM_CAUSE_MEASURE_ENDED MeasureSystemCause = 3
 )
 
-// Enum value maps for MeasureRevisionSystemCause.
+// Enum value maps for MeasureSystemCause.
 var (
-	MeasureRevisionSystemCause_name = map[int32]string{
-		0: "MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED",
-		1: "MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED",
+	MeasureSystemCause_name = map[int32]string{
+		0: "MEASURE_SYSTEM_CAUSE_UNSPECIFIED",
+		1: "MEASURE_SYSTEM_CAUSE_STORE_CLOSED",
+		2: "MEASURE_SYSTEM_CAUSE_CONTENT_MATCH",
+		3: "MEASURE_SYSTEM_CAUSE_MEASURE_ENDED",
 	}
-	MeasureRevisionSystemCause_value = map[string]int32{
-		"MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED":  0,
-		"MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED": 1,
+	MeasureSystemCause_value = map[string]int32{
+		"MEASURE_SYSTEM_CAUSE_UNSPECIFIED":   0,
+		"MEASURE_SYSTEM_CAUSE_STORE_CLOSED":  1,
+		"MEASURE_SYSTEM_CAUSE_CONTENT_MATCH": 2,
+		"MEASURE_SYSTEM_CAUSE_MEASURE_ENDED": 3,
 	}
 )
 
-func (x MeasureRevisionSystemCause) Enum() *MeasureRevisionSystemCause {
-	p := new(MeasureRevisionSystemCause)
+func (x MeasureSystemCause) Enum() *MeasureSystemCause {
+	p := new(MeasureSystemCause)
 	*p = x
 	return p
 }
 
-func (x MeasureRevisionSystemCause) String() string {
+func (x MeasureSystemCause) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (MeasureRevisionSystemCause) Descriptor() protoreflect.EnumDescriptor {
+func (MeasureSystemCause) Descriptor() protoreflect.EnumDescriptor {
 	return file_hawkr_admin_seller_v1alpha1_measure_proto_enumTypes[0].Descriptor()
 }
 
-func (MeasureRevisionSystemCause) Type() protoreflect.EnumType {
+func (MeasureSystemCause) Type() protoreflect.EnumType {
 	return &file_hawkr_admin_seller_v1alpha1_measure_proto_enumTypes[0]
 }
 
-func (x MeasureRevisionSystemCause) Number() protoreflect.EnumNumber {
+func (x MeasureSystemCause) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use MeasureRevisionSystemCause.Descriptor instead.
-func (MeasureRevisionSystemCause) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use MeasureSystemCause.Descriptor instead.
+func (MeasureSystemCause) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{0}
 }
 
@@ -474,12 +478,9 @@ type MeasureRevision struct {
 	Revision  int32  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
 	Statement string `protobuf:"bytes,2,opt,name=statement,proto3" json:"statement,omitempty"`
 	// 這一版的結束時間；沒有固定期間（與警告）時不設。預告終止在預告期間內因店家關閉而結束的那一版，結束時間（關店的時間）早於措施的開始時間。
-	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	// 寫入這一版的管理員；系統寫入的版本（system_cause 不是 UNSPECIFIED）是空字串。
-	CreatedByAdminId string                 `protobuf:"bytes,4,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
-	CreateTime       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// 系統寫入這一版的原因；管理員寫入的是 UNSPECIFIED。
-	SystemCause   MeasureRevisionSystemCause `protobuf:"varint,6,opt,name=system_cause,json=systemCause,proto3,enum=hawkr.admin.seller.v1alpha1.MeasureRevisionSystemCause" json:"system_cause,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	Author        *MeasureActor          `protobuf:"bytes,7,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -535,13 +536,6 @@ func (x *MeasureRevision) GetEndTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *MeasureRevision) GetCreatedByAdminId() string {
-	if x != nil {
-		return x.CreatedByAdminId
-	}
-	return ""
-}
-
 func (x *MeasureRevision) GetCreateTime() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreateTime
@@ -549,15 +543,96 @@ func (x *MeasureRevision) GetCreateTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *MeasureRevision) GetSystemCause() MeasureRevisionSystemCause {
+func (x *MeasureRevision) GetAuthor() *MeasureActor {
 	if x != nil {
-		return x.SystemCause
+		return x.Author
 	}
-	return MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED
+	return nil
 }
 
-// MeasureRequest 是後台看到的賣家請求（申覆或解除請求，看 kind）。state 由伺服器推導：措施已不在生效中而仍待處理的解除請求，
-// state 是 CLOSED、close_cause 是 ENDED、decide_time 是措施的結束時間、decided_by_admin_id 是空字串，與系統結案之後的值相同。
+type MeasureActor struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Actor:
+	//
+	//	*MeasureActor_AdminId
+	//	*MeasureActor_SystemCause
+	Actor         isMeasureActor_Actor `protobuf_oneof:"actor"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MeasureActor) Reset() {
+	*x = MeasureActor{}
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MeasureActor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MeasureActor) ProtoMessage() {}
+
+func (x *MeasureActor) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MeasureActor.ProtoReflect.Descriptor instead.
+func (*MeasureActor) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MeasureActor) GetActor() isMeasureActor_Actor {
+	if x != nil {
+		return x.Actor
+	}
+	return nil
+}
+
+func (x *MeasureActor) GetAdminId() string {
+	if x != nil {
+		if x, ok := x.Actor.(*MeasureActor_AdminId); ok {
+			return x.AdminId
+		}
+	}
+	return ""
+}
+
+func (x *MeasureActor) GetSystemCause() MeasureSystemCause {
+	if x != nil {
+		if x, ok := x.Actor.(*MeasureActor_SystemCause); ok {
+			return x.SystemCause
+		}
+	}
+	return MeasureSystemCause_MEASURE_SYSTEM_CAUSE_UNSPECIFIED
+}
+
+type isMeasureActor_Actor interface {
+	isMeasureActor_Actor()
+}
+
+type MeasureActor_AdminId struct {
+	AdminId string `protobuf:"bytes,1,opt,name=admin_id,json=adminId,proto3,oneof"`
+}
+
+type MeasureActor_SystemCause struct {
+	SystemCause MeasureSystemCause `protobuf:"varint,2,opt,name=system_cause,json=systemCause,proto3,enum=hawkr.admin.seller.v1alpha1.MeasureSystemCause,oneof"`
+}
+
+func (*MeasureActor_AdminId) isMeasureActor_Actor() {}
+
+func (*MeasureActor_SystemCause) isMeasureActor_Actor() {}
+
+// 措施已不在生效中而仍待處理的解除請求，state 推導為 CLOSED、close_cause 為 ENDED、decide_time 為措施結束時間；decider 為系統（MEASURE_SYSTEM_CAUSE_MEASURE_ENDED）。
 type MeasureRequest struct {
 	state      protoimpl.MessageState        `protogen:"open.v1"`
 	Id         string                        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -566,8 +641,6 @@ type MeasureRequest struct {
 	SubmitTime *timestamppb.Timestamp        `protobuf:"bytes,4,opt,name=submit_time,json=submitTime,proto3" json:"submit_time,omitempty"`
 	// 裁定的理由（接受與駁回都有）；待處理或結案時是空字串。
 	DecisionReason string `protobuf:"bytes,5,opt,name=decision_reason,json=decisionReason,proto3" json:"decision_reason,omitempty"`
-	// 待處理時是空字串；因措施撤銷而結案時記執行撤銷的管理員；因措施已結束由系統結案時是空字串。
-	DecidedByAdminId string `protobuf:"bytes,6,opt,name=decided_by_admin_id,json=decidedByAdminId,proto3" json:"decided_by_admin_id,omitempty"`
 	// 裁定或結案的時間；待處理時不設。
 	DecideTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=decide_time,json=decideTime,proto3" json:"decide_time,omitempty"`
 	// 佐證。
@@ -580,13 +653,15 @@ type MeasureRequest struct {
 	Kind v1alpha11.MeasureRequestKind `protobuf:"varint,11,opt,name=kind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"kind,omitempty"`
 	// 裁定的期限，只在待處理時設（解除請求還要措施在生效中；已不在生效中的解除請求推導為 CLOSED，沒有期限）：開始時間是 submit_time，期限 7 天（申覆與解除請求相同）。
 	DecideDeadline *v1alpha1.Deadline `protobuf:"bytes,12,opt,name=decide_deadline,json=decideDeadline,proto3" json:"decide_deadline,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 待處理時不設；系統結案時由 close_cause 推導為 MEASURE_SYSTEM_CAUSE_MEASURE_ENDED。
+	Decider       *MeasureActor `protobuf:"bytes,13,opt,name=decider,proto3" json:"decider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MeasureRequest) Reset() {
 	*x = MeasureRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[3]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -598,7 +673,7 @@ func (x *MeasureRequest) String() string {
 func (*MeasureRequest) ProtoMessage() {}
 
 func (x *MeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[3]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -611,7 +686,7 @@ func (x *MeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureRequest.ProtoReflect.Descriptor instead.
 func (*MeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{3}
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MeasureRequest) GetId() string {
@@ -645,13 +720,6 @@ func (x *MeasureRequest) GetSubmitTime() *timestamppb.Timestamp {
 func (x *MeasureRequest) GetDecisionReason() string {
 	if x != nil {
 		return x.DecisionReason
-	}
-	return ""
-}
-
-func (x *MeasureRequest) GetDecidedByAdminId() string {
-	if x != nil {
-		return x.DecidedByAdminId
 	}
 	return ""
 }
@@ -698,6 +766,13 @@ func (x *MeasureRequest) GetDecideDeadline() *v1alpha1.Deadline {
 	return nil
 }
 
+func (x *MeasureRequest) GetDecider() *MeasureActor {
+	if x != nil {
+		return x.Decider
+	}
+	return nil
+}
+
 // Measure 是後台看到的措施。只有 statement、end_time 與 etag 可以經 UpdateMeasure 修改；其他欄位都是 OUTPUT_ONLY。
 // 內部註記是另外的只新增時間軸（CreateMeasureNote、ListMeasureNotes），不經 etag。不輸出 request_id。
 type Measure struct {
@@ -725,10 +800,9 @@ type Measure struct {
 	// 生效中時不設。
 	RevokeTime *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
 	// 期間；警告不設。
-	Period           *v1alpha11.MeasurePeriod `protobuf:"bytes,15,opt,name=period,proto3" json:"period,omitempty"`
-	CreatedByAdminId string                   `protobuf:"bytes,16,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
-	CreateTime       *timestamppb.Timestamp   `protobuf:"bytes,17,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime       *timestamppb.Timestamp   `protobuf:"bytes,18,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	Period     *v1alpha11.MeasurePeriod `protobuf:"bytes,15,opt,name=period,proto3" json:"period,omitempty"`
+	CreateTime *timestamppb.Timestamp   `protobuf:"bytes,17,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime *timestamppb.Timestamp   `protobuf:"bytes,18,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	// 由 version 產生：版本、狀態、複審期限、請求狀態改變時變；寫內部註記不變。
 	Etag string `protobuf:"bytes,19,opt,name=etag,proto3" json:"etag,omitempty"`
 	// 目前的版本，是 revisions 裡最後一版的 revision。
@@ -782,13 +856,14 @@ type Measure struct {
 	Contents []*v1alpha11.ContentRef `protobuf:"bytes,44,rep,name=contents,proto3" json:"contents,omitempty"`
 	// contents 裡 snapshot_state 是 CAPTURED 的對象的快照全文與圖片張數（contents 的 excerpt 是截斷的摘要）；依種類、id 排序，只含有快照的對象。
 	ContentBodies []*MeasureContentBody `protobuf:"bytes,45,rep,name=content_bodies,json=contentBodies,proto3" json:"content_bodies,omitempty"`
+	Creator       *MeasureActor         `protobuf:"bytes,46,opt,name=creator,proto3" json:"creator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Measure) Reset() {
 	*x = Measure{}
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[4]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +875,7 @@ func (x *Measure) String() string {
 func (*Measure) ProtoMessage() {}
 
 func (x *Measure) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[4]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +888,7 @@ func (x *Measure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Measure.ProtoReflect.Descriptor instead.
 func (*Measure) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{4}
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Measure) GetId() string {
@@ -919,13 +994,6 @@ func (x *Measure) GetPeriod() *v1alpha11.MeasurePeriod {
 		return x.Period
 	}
 	return nil
-}
-
-func (x *Measure) GetCreatedByAdminId() string {
-	if x != nil {
-		return x.CreatedByAdminId
-	}
-	return ""
 }
 
 func (x *Measure) GetCreateTime() *timestamppb.Timestamp {
@@ -1131,6 +1199,13 @@ func (x *Measure) GetContentBodies() []*MeasureContentBody {
 	return nil
 }
 
+func (x *Measure) GetCreator() *MeasureActor {
+	if x != nil {
+		return x.Creator
+	}
+	return nil
+}
+
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。
 type MeasureContentBody struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1146,7 +1221,7 @@ type MeasureContentBody struct {
 
 func (x *MeasureContentBody) Reset() {
 	*x = MeasureContentBody{}
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[5]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +1233,7 @@ func (x *MeasureContentBody) String() string {
 func (*MeasureContentBody) ProtoMessage() {}
 
 func (x *MeasureContentBody) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[5]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1171,7 +1246,7 @@ func (x *MeasureContentBody) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureContentBody.ProtoReflect.Descriptor instead.
 func (*MeasureContentBody) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MeasureContentBody) GetKind() v1alpha11.ContentKind {
@@ -1216,7 +1291,7 @@ type MeasureActionUnavailability struct {
 
 func (x *MeasureActionUnavailability) Reset() {
 	*x = MeasureActionUnavailability{}
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[6]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1228,7 +1303,7 @@ func (x *MeasureActionUnavailability) String() string {
 func (*MeasureActionUnavailability) ProtoMessage() {}
 
 func (x *MeasureActionUnavailability) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[6]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1241,7 +1316,7 @@ func (x *MeasureActionUnavailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureActionUnavailability.ProtoReflect.Descriptor instead.
 func (*MeasureActionUnavailability) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{6}
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MeasureActionUnavailability) GetReason() MeasureActionUnavailableReason {
@@ -1286,7 +1361,7 @@ type LinkedAccount struct {
 
 func (x *LinkedAccount) Reset() {
 	*x = LinkedAccount{}
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[7]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1298,7 +1373,7 @@ func (x *LinkedAccount) String() string {
 func (*LinkedAccount) ProtoMessage() {}
 
 func (x *LinkedAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[7]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1311,7 +1386,7 @@ func (x *LinkedAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkedAccount.ProtoReflect.Descriptor instead.
 func (*LinkedAccount) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{7}
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *LinkedAccount) GetAccountId() string {
@@ -1395,7 +1470,7 @@ type TerminationOption struct {
 
 func (x *TerminationOption) Reset() {
 	*x = TerminationOption{}
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[8]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1407,7 +1482,7 @@ func (x *TerminationOption) String() string {
 func (*TerminationOption) ProtoMessage() {}
 
 func (x *TerminationOption) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[8]
+	mi := &file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1420,7 +1495,7 @@ func (x *TerminationOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminationOption.ProtoReflect.Descriptor instead.
 func (*TerminationOption) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TerminationOption) GetGround() v1alpha11.TerminationGround {
@@ -1475,23 +1550,25 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"revokeTime\x12/\n" +
 	"\x11origin_measure_id\x18\v \x01(\tB\x03\xe0A\x03R\x0foriginMeasureId\x12@\n" +
 	"\vcreate_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTime\"\xcf\x02\n" +
+	"createTime\"\xb6\x02\n" +
 	"\x0fMeasureRevision\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x12\x1c\n" +
 	"\tstatement\x18\x02 \x01(\tR\tstatement\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12-\n" +
-	"\x13created_by_admin_id\x18\x04 \x01(\tR\x10createdByAdminId\x12;\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12;\n" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\x12_\n" +
-	"\fsystem_cause\x18\x06 \x01(\x0e27.hawkr.admin.seller.v1alpha1.MeasureRevisionSystemCauseB\x03\xe0A\x03R\vsystemCause\"\x9a\x05\n" +
+	"createTime\x12F\n" +
+	"\x06author\x18\a \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\x06authorJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aR\x13created_by_admin_idR\fsystem_cause\"\x8a\x01\n" +
+	"\fMeasureActor\x12\x1b\n" +
+	"\badmin_id\x18\x01 \x01(\tH\x00R\aadminId\x12T\n" +
+	"\fsystem_cause\x18\x02 \x01(\x0e2/.hawkr.admin.seller.v1alpha1.MeasureSystemCauseH\x00R\vsystemCauseB\a\n" +
+	"\x05actor\"\xd0\x05\n" +
 	"\x0eMeasureRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12@\n" +
 	"\x05state\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\x05state\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12;\n" +
 	"\vsubmit_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"submitTime\x12'\n" +
-	"\x0fdecision_reason\x18\x05 \x01(\tR\x0edecisionReason\x12-\n" +
-	"\x13decided_by_admin_id\x18\x06 \x01(\tR\x10decidedByAdminId\x12;\n" +
+	"\x0fdecision_reason\x18\x05 \x01(\tR\x0edecisionReason\x12;\n" +
 	"\vdecide_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"decideTime\x12A\n" +
 	"\bevidence\x18\b \x03(\v2%.hawkr.admin.seller.v1alpha1.EvidenceR\bevidence\x12\x1a\n" +
@@ -1500,7 +1577,8 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	" \x01(\x0e2/.hawkr.seller.v1alpha1.MeasureRequestCloseCauseB\x03\xe0A\x03R\n" +
 	"closeCause\x12B\n" +
 	"\x04kind\x18\v \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\x12M\n" +
-	"\x0fdecide_deadline\x18\f \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0edecideDeadline\"\x8d\x17\n" +
+	"\x0fdecide_deadline\x18\f \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0edecideDeadline\x12H\n" +
+	"\adecider\x18\r \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\adeciderJ\x04\b\x06\x10\aR\x13decided_by_admin_id\"\xbe\x17\n" +
 	"\aMeasure\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
@@ -1520,8 +1598,7 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"\x13revoked_by_admin_id\x18\r \x01(\tB\x03\xe0A\x03R\x10revokedByAdminId\x12@\n" +
 	"\vrevoke_time\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"revokeTime\x12A\n" +
-	"\x06period\x18\x0f \x01(\v2$.hawkr.seller.v1alpha1.MeasurePeriodB\x03\xe0A\x03R\x06period\x122\n" +
-	"\x13created_by_admin_id\x18\x10 \x01(\tB\x03\xe0A\x03R\x10createdByAdminId\x12@\n" +
+	"\x06period\x18\x0f \x01(\v2$.hawkr.seller.v1alpha1.MeasurePeriodB\x03\xe0A\x03R\x06period\x12@\n" +
 	"\vcreate_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
@@ -1556,7 +1633,8 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"\x13can_revoke_findings\x18* \x01(\bB\x03\xe0A\x03R\x11canRevokeFindings\x12M\n" +
 	"\x0freview_deadline\x18+ \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0ereviewDeadline\x12B\n" +
 	"\bcontents\x18, \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x03R\bcontents\x12[\n" +
-	"\x0econtent_bodies\x18- \x03(\v2/.hawkr.admin.seller.v1alpha1.MeasureContentBodyB\x03\xe0A\x03R\rcontentBodies\"\xa5\x01\n" +
+	"\x0econtent_bodies\x18- \x03(\v2/.hawkr.admin.seller.v1alpha1.MeasureContentBodyB\x03\xe0A\x03R\rcontentBodies\x12H\n" +
+	"\acreator\x18. \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\acreatorJ\x04\b\x10\x10\x11R\x13created_by_admin_id\"\xa5\x01\n" +
 	"\x12MeasureContentBody\x12;\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".hawkr.seller.v1alpha1.ContentKindB\x03\xe0A\x03R\x04kind\x12\x13\n" +
 	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x03R\x02id\x12\x17\n" +
@@ -1582,10 +1660,12 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"\x06ground\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x06ground\x12F\n" +
 	"\x0eeffective_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\reffectiveTime\x12C\n" +
 	"\vexplanation\x18\x03 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\vexplanation\x12v\n" +
-	"\x15violation_requirement\x18\x04 \x01(\x0e2<.hawkr.admin.seller.v1alpha1.TerminationViolationRequirementB\x03\xe0A\x03R\x14violationRequirement*{\n" +
-	"\x1aMeasureRevisionSystemCause\x12-\n" +
-	")MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED\x10\x00\x12.\n" +
-	"*MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED\x10\x01*\xd6\x04\n" +
+	"\x15violation_requirement\x18\x04 \x01(\x0e2<.hawkr.admin.seller.v1alpha1.TerminationViolationRequirementB\x03\xe0A\x03R\x14violationRequirement*\xb1\x01\n" +
+	"\x12MeasureSystemCause\x12$\n" +
+	" MEASURE_SYSTEM_CAUSE_UNSPECIFIED\x10\x00\x12%\n" +
+	"!MEASURE_SYSTEM_CAUSE_STORE_CLOSED\x10\x01\x12&\n" +
+	"\"MEASURE_SYSTEM_CAUSE_CONTENT_MATCH\x10\x02\x12&\n" +
+	"\"MEASURE_SYSTEM_CAUSE_MEASURE_ENDED\x10\x03*\xd6\x04\n" +
 	"\x1eMeasureActionUnavailableReason\x121\n" +
 	"-MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")MEASURE_ACTION_UNAVAILABLE_REASON_REVOKED\x10\x01\x120\n" +
@@ -1621,99 +1701,103 @@ func file_hawkr_admin_seller_v1alpha1_measure_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_admin_seller_v1alpha1_measure_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_hawkr_admin_seller_v1alpha1_measure_proto_goTypes = []any{
-	(MeasureRevisionSystemCause)(0),         // 0: hawkr.admin.seller.v1alpha1.MeasureRevisionSystemCause
+	(MeasureSystemCause)(0),                 // 0: hawkr.admin.seller.v1alpha1.MeasureSystemCause
 	(MeasureActionUnavailableReason)(0),     // 1: hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason
 	(LinkedIdentity)(0),                     // 2: hawkr.admin.seller.v1alpha1.LinkedIdentity
 	(TerminationViolationRequirement)(0),    // 3: hawkr.admin.seller.v1alpha1.TerminationViolationRequirement
 	(*Evidence)(nil),                        // 4: hawkr.admin.seller.v1alpha1.Evidence
 	(*Violation)(nil),                       // 5: hawkr.admin.seller.v1alpha1.Violation
 	(*MeasureRevision)(nil),                 // 6: hawkr.admin.seller.v1alpha1.MeasureRevision
-	(*MeasureRequest)(nil),                  // 7: hawkr.admin.seller.v1alpha1.MeasureRequest
-	(*Measure)(nil),                         // 8: hawkr.admin.seller.v1alpha1.Measure
-	(*MeasureContentBody)(nil),              // 9: hawkr.admin.seller.v1alpha1.MeasureContentBody
-	(*MeasureActionUnavailability)(nil),     // 10: hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
-	(*LinkedAccount)(nil),                   // 11: hawkr.admin.seller.v1alpha1.LinkedAccount
-	(*TerminationOption)(nil),               // 12: hawkr.admin.seller.v1alpha1.TerminationOption
-	(v1alpha1.PolicyCategory)(0),            // 13: hawkr.common.v1alpha1.PolicyCategory
-	(v1alpha11.ViolationSeverity)(0),        // 14: hawkr.seller.v1alpha1.ViolationSeverity
-	(v1alpha11.ViolationStatus)(0),          // 15: hawkr.seller.v1alpha1.ViolationStatus
-	(v1alpha11.RevokeReason)(0),             // 16: hawkr.seller.v1alpha1.RevokeReason
-	(*timestamppb.Timestamp)(nil),           // 17: google.protobuf.Timestamp
-	(v1alpha11.MeasureRequestState)(0),      // 18: hawkr.seller.v1alpha1.MeasureRequestState
-	(v1alpha11.MeasureRequestCloseCause)(0), // 19: hawkr.seller.v1alpha1.MeasureRequestCloseCause
-	(v1alpha11.MeasureRequestKind)(0),       // 20: hawkr.seller.v1alpha1.MeasureRequestKind
-	(*v1alpha1.Deadline)(nil),               // 21: hawkr.common.v1alpha1.Deadline
-	(v1alpha11.MeasureKind)(0),              // 22: hawkr.seller.v1alpha1.MeasureKind
-	(v1alpha11.MeasureBasis)(0),             // 23: hawkr.seller.v1alpha1.MeasureBasis
-	(v1alpha11.RiskGround)(0),               // 24: hawkr.seller.v1alpha1.RiskGround
-	(v1alpha11.MeasureState)(0),             // 25: hawkr.seller.v1alpha1.MeasureState
-	(*v1alpha11.MeasurePeriod)(nil),         // 26: hawkr.seller.v1alpha1.MeasurePeriod
-	(v1alpha11.TerminationGround)(0),        // 27: hawkr.seller.v1alpha1.TerminationGround
-	(*v1alpha11.ContentRef)(nil),            // 28: hawkr.seller.v1alpha1.ContentRef
-	(v1alpha11.ContentKind)(0),              // 29: hawkr.seller.v1alpha1.ContentKind
-	(*errdetails.LocalizedMessage)(nil),     // 30: google.rpc.LocalizedMessage
+	(*MeasureActor)(nil),                    // 7: hawkr.admin.seller.v1alpha1.MeasureActor
+	(*MeasureRequest)(nil),                  // 8: hawkr.admin.seller.v1alpha1.MeasureRequest
+	(*Measure)(nil),                         // 9: hawkr.admin.seller.v1alpha1.Measure
+	(*MeasureContentBody)(nil),              // 10: hawkr.admin.seller.v1alpha1.MeasureContentBody
+	(*MeasureActionUnavailability)(nil),     // 11: hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
+	(*LinkedAccount)(nil),                   // 12: hawkr.admin.seller.v1alpha1.LinkedAccount
+	(*TerminationOption)(nil),               // 13: hawkr.admin.seller.v1alpha1.TerminationOption
+	(v1alpha1.PolicyCategory)(0),            // 14: hawkr.common.v1alpha1.PolicyCategory
+	(v1alpha11.ViolationSeverity)(0),        // 15: hawkr.seller.v1alpha1.ViolationSeverity
+	(v1alpha11.ViolationStatus)(0),          // 16: hawkr.seller.v1alpha1.ViolationStatus
+	(v1alpha11.RevokeReason)(0),             // 17: hawkr.seller.v1alpha1.RevokeReason
+	(*timestamppb.Timestamp)(nil),           // 18: google.protobuf.Timestamp
+	(v1alpha11.MeasureRequestState)(0),      // 19: hawkr.seller.v1alpha1.MeasureRequestState
+	(v1alpha11.MeasureRequestCloseCause)(0), // 20: hawkr.seller.v1alpha1.MeasureRequestCloseCause
+	(v1alpha11.MeasureRequestKind)(0),       // 21: hawkr.seller.v1alpha1.MeasureRequestKind
+	(*v1alpha1.Deadline)(nil),               // 22: hawkr.common.v1alpha1.Deadline
+	(v1alpha11.MeasureKind)(0),              // 23: hawkr.seller.v1alpha1.MeasureKind
+	(v1alpha11.MeasureBasis)(0),             // 24: hawkr.seller.v1alpha1.MeasureBasis
+	(v1alpha11.RiskGround)(0),               // 25: hawkr.seller.v1alpha1.RiskGround
+	(v1alpha11.MeasureState)(0),             // 26: hawkr.seller.v1alpha1.MeasureState
+	(*v1alpha11.MeasurePeriod)(nil),         // 27: hawkr.seller.v1alpha1.MeasurePeriod
+	(v1alpha11.TerminationGround)(0),        // 28: hawkr.seller.v1alpha1.TerminationGround
+	(*v1alpha11.ContentRef)(nil),            // 29: hawkr.seller.v1alpha1.ContentRef
+	(v1alpha11.ContentKind)(0),              // 30: hawkr.seller.v1alpha1.ContentKind
+	(*errdetails.LocalizedMessage)(nil),     // 31: google.rpc.LocalizedMessage
 }
 var file_hawkr_admin_seller_v1alpha1_measure_proto_depIdxs = []int32{
-	13, // 0: hawkr.admin.seller.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	14, // 1: hawkr.admin.seller.v1alpha1.Violation.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	14, // 2: hawkr.admin.seller.v1alpha1.Violation.escalated_from:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	15, // 3: hawkr.admin.seller.v1alpha1.Violation.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
-	16, // 4: hawkr.admin.seller.v1alpha1.Violation.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
-	17, // 5: hawkr.admin.seller.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
-	17, // 6: hawkr.admin.seller.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
-	17, // 7: hawkr.admin.seller.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
-	17, // 8: hawkr.admin.seller.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
-	0,  // 9: hawkr.admin.seller.v1alpha1.MeasureRevision.system_cause:type_name -> hawkr.admin.seller.v1alpha1.MeasureRevisionSystemCause
-	18, // 10: hawkr.admin.seller.v1alpha1.MeasureRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	17, // 11: hawkr.admin.seller.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
-	17, // 12: hawkr.admin.seller.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
-	4,  // 13: hawkr.admin.seller.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.seller.v1alpha1.Evidence
-	19, // 14: hawkr.admin.seller.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.seller.v1alpha1.MeasureRequestCloseCause
-	20, // 15: hawkr.admin.seller.v1alpha1.MeasureRequest.kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
-	21, // 16: hawkr.admin.seller.v1alpha1.MeasureRequest.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	22, // 17: hawkr.admin.seller.v1alpha1.Measure.kind:type_name -> hawkr.seller.v1alpha1.MeasureKind
-	23, // 18: hawkr.admin.seller.v1alpha1.Measure.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
-	5,  // 19: hawkr.admin.seller.v1alpha1.Measure.findings:type_name -> hawkr.admin.seller.v1alpha1.Violation
-	24, // 20: hawkr.admin.seller.v1alpha1.Measure.risk_ground:type_name -> hawkr.seller.v1alpha1.RiskGround
-	17, // 21: hawkr.admin.seller.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
-	17, // 22: hawkr.admin.seller.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
-	25, // 23: hawkr.admin.seller.v1alpha1.Measure.state:type_name -> hawkr.seller.v1alpha1.MeasureState
-	16, // 24: hawkr.admin.seller.v1alpha1.Measure.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
-	17, // 25: hawkr.admin.seller.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
-	26, // 26: hawkr.admin.seller.v1alpha1.Measure.period:type_name -> hawkr.seller.v1alpha1.MeasurePeriod
-	17, // 27: hawkr.admin.seller.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
-	17, // 28: hawkr.admin.seller.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
-	6,  // 29: hawkr.admin.seller.v1alpha1.Measure.revisions:type_name -> hawkr.admin.seller.v1alpha1.MeasureRevision
-	17, // 30: hawkr.admin.seller.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
-	7,  // 31: hawkr.admin.seller.v1alpha1.Measure.requests:type_name -> hawkr.admin.seller.v1alpha1.MeasureRequest
-	27, // 32: hawkr.admin.seller.v1alpha1.Measure.termination_ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
-	17, // 33: hawkr.admin.seller.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
-	11, // 34: hawkr.admin.seller.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.seller.v1alpha1.LinkedAccount
-	10, // 35: hawkr.admin.seller.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
-	10, // 36: hawkr.admin.seller.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
-	10, // 37: hawkr.admin.seller.v1alpha1.Measure.shorten_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
-	10, // 38: hawkr.admin.seller.v1alpha1.Measure.revoke_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
-	10, // 39: hawkr.admin.seller.v1alpha1.Measure.end_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
-	21, // 40: hawkr.admin.seller.v1alpha1.Measure.review_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	28, // 41: hawkr.admin.seller.v1alpha1.Measure.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
-	9,  // 42: hawkr.admin.seller.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.seller.v1alpha1.MeasureContentBody
-	29, // 43: hawkr.admin.seller.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.seller.v1alpha1.ContentKind
-	1,  // 44: hawkr.admin.seller.v1alpha1.MeasureActionUnavailability.reason:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason
-	30, // 45: hawkr.admin.seller.v1alpha1.MeasureActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	2,  // 46: hawkr.admin.seller.v1alpha1.LinkedAccount.matched_identity:type_name -> hawkr.admin.seller.v1alpha1.LinkedIdentity
-	12, // 47: hawkr.admin.seller.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.seller.v1alpha1.TerminationOption
-	17, // 48: hawkr.admin.seller.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
-	27, // 49: hawkr.admin.seller.v1alpha1.TerminationOption.ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
-	17, // 50: hawkr.admin.seller.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
-	30, // 51: hawkr.admin.seller.v1alpha1.TerminationOption.explanation:type_name -> google.rpc.LocalizedMessage
-	3,  // 52: hawkr.admin.seller.v1alpha1.TerminationOption.violation_requirement:type_name -> hawkr.admin.seller.v1alpha1.TerminationViolationRequirement
-	53, // [53:53] is the sub-list for method output_type
-	53, // [53:53] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	14, // 0: hawkr.admin.seller.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	15, // 1: hawkr.admin.seller.v1alpha1.Violation.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	15, // 2: hawkr.admin.seller.v1alpha1.Violation.escalated_from:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	16, // 3: hawkr.admin.seller.v1alpha1.Violation.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
+	17, // 4: hawkr.admin.seller.v1alpha1.Violation.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
+	18, // 5: hawkr.admin.seller.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
+	18, // 6: hawkr.admin.seller.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
+	18, // 7: hawkr.admin.seller.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
+	18, // 8: hawkr.admin.seller.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
+	7,  // 9: hawkr.admin.seller.v1alpha1.MeasureRevision.author:type_name -> hawkr.admin.seller.v1alpha1.MeasureActor
+	0,  // 10: hawkr.admin.seller.v1alpha1.MeasureActor.system_cause:type_name -> hawkr.admin.seller.v1alpha1.MeasureSystemCause
+	19, // 11: hawkr.admin.seller.v1alpha1.MeasureRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
+	18, // 12: hawkr.admin.seller.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
+	18, // 13: hawkr.admin.seller.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
+	4,  // 14: hawkr.admin.seller.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.seller.v1alpha1.Evidence
+	20, // 15: hawkr.admin.seller.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.seller.v1alpha1.MeasureRequestCloseCause
+	21, // 16: hawkr.admin.seller.v1alpha1.MeasureRequest.kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
+	22, // 17: hawkr.admin.seller.v1alpha1.MeasureRequest.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	7,  // 18: hawkr.admin.seller.v1alpha1.MeasureRequest.decider:type_name -> hawkr.admin.seller.v1alpha1.MeasureActor
+	23, // 19: hawkr.admin.seller.v1alpha1.Measure.kind:type_name -> hawkr.seller.v1alpha1.MeasureKind
+	24, // 20: hawkr.admin.seller.v1alpha1.Measure.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
+	5,  // 21: hawkr.admin.seller.v1alpha1.Measure.findings:type_name -> hawkr.admin.seller.v1alpha1.Violation
+	25, // 22: hawkr.admin.seller.v1alpha1.Measure.risk_ground:type_name -> hawkr.seller.v1alpha1.RiskGround
+	18, // 23: hawkr.admin.seller.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
+	18, // 24: hawkr.admin.seller.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
+	26, // 25: hawkr.admin.seller.v1alpha1.Measure.state:type_name -> hawkr.seller.v1alpha1.MeasureState
+	17, // 26: hawkr.admin.seller.v1alpha1.Measure.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
+	18, // 27: hawkr.admin.seller.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
+	27, // 28: hawkr.admin.seller.v1alpha1.Measure.period:type_name -> hawkr.seller.v1alpha1.MeasurePeriod
+	18, // 29: hawkr.admin.seller.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
+	18, // 30: hawkr.admin.seller.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
+	6,  // 31: hawkr.admin.seller.v1alpha1.Measure.revisions:type_name -> hawkr.admin.seller.v1alpha1.MeasureRevision
+	18, // 32: hawkr.admin.seller.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
+	8,  // 33: hawkr.admin.seller.v1alpha1.Measure.requests:type_name -> hawkr.admin.seller.v1alpha1.MeasureRequest
+	28, // 34: hawkr.admin.seller.v1alpha1.Measure.termination_ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
+	18, // 35: hawkr.admin.seller.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
+	12, // 36: hawkr.admin.seller.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.seller.v1alpha1.LinkedAccount
+	11, // 37: hawkr.admin.seller.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
+	11, // 38: hawkr.admin.seller.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
+	11, // 39: hawkr.admin.seller.v1alpha1.Measure.shorten_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
+	11, // 40: hawkr.admin.seller.v1alpha1.Measure.revoke_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
+	11, // 41: hawkr.admin.seller.v1alpha1.Measure.end_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
+	22, // 42: hawkr.admin.seller.v1alpha1.Measure.review_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	29, // 43: hawkr.admin.seller.v1alpha1.Measure.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
+	10, // 44: hawkr.admin.seller.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.seller.v1alpha1.MeasureContentBody
+	7,  // 45: hawkr.admin.seller.v1alpha1.Measure.creator:type_name -> hawkr.admin.seller.v1alpha1.MeasureActor
+	30, // 46: hawkr.admin.seller.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.seller.v1alpha1.ContentKind
+	1,  // 47: hawkr.admin.seller.v1alpha1.MeasureActionUnavailability.reason:type_name -> hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason
+	31, // 48: hawkr.admin.seller.v1alpha1.MeasureActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	2,  // 49: hawkr.admin.seller.v1alpha1.LinkedAccount.matched_identity:type_name -> hawkr.admin.seller.v1alpha1.LinkedIdentity
+	13, // 50: hawkr.admin.seller.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.seller.v1alpha1.TerminationOption
+	18, // 51: hawkr.admin.seller.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
+	28, // 52: hawkr.admin.seller.v1alpha1.TerminationOption.ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
+	18, // 53: hawkr.admin.seller.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
+	31, // 54: hawkr.admin.seller.v1alpha1.TerminationOption.explanation:type_name -> google.rpc.LocalizedMessage
+	3,  // 55: hawkr.admin.seller.v1alpha1.TerminationOption.violation_requirement:type_name -> hawkr.admin.seller.v1alpha1.TerminationViolationRequirement
+	56, // [56:56] is the sub-list for method output_type
+	56, // [56:56] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_seller_v1alpha1_measure_proto_init() }
@@ -1721,13 +1805,17 @@ func file_hawkr_admin_seller_v1alpha1_measure_proto_init() {
 	if File_hawkr_admin_seller_v1alpha1_measure_proto != nil {
 		return
 	}
+	file_hawkr_admin_seller_v1alpha1_measure_proto_msgTypes[3].OneofWrappers = []any{
+		(*MeasureActor_AdminId)(nil),
+		(*MeasureActor_SystemCause)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

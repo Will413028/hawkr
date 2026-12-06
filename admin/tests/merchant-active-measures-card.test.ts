@@ -7,6 +7,7 @@ import {
 	type Measure,
 	MeasureActionUnavailabilitySchema,
 	MeasureActionUnavailableReason,
+	MeasureActorSchema,
 	MeasureSchema,
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
@@ -80,7 +81,9 @@ function risk(patch: MessageInitShape<typeof MeasureSchema> = {}): Measure {
 		riskGround: RiskGround.FRAUD,
 		statement: "疑似詐欺，先行停權",
 		state: MeasureState.ACTIVE,
-		createdByAdminId: "9",
+		creator: create(MeasureActorSchema, {
+			actor: { case: "adminId", value: "9" },
+		}),
 		createTime: timestampFromDate(new Date("2026-10-01T00:00:00Z")),
 		reviewBy: timestampFromDate(new Date("2026-10-08T00:00:00Z")),
 		etag: "v1",

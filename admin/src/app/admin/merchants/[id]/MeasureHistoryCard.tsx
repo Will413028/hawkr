@@ -17,6 +17,7 @@ import {
 	type PageTokens,
 	previousPage,
 } from "@/lib/keyset-pages";
+import { measureActorText } from "@/lib/measure-actor";
 import { requestStateText } from "../../measures/measure-inbox";
 import {
 	measureBasisText,
@@ -82,7 +83,7 @@ export default function MeasureHistoryCard({
 								<th>給賣家的理由</th>
 								<th>結束時間</th>
 
-								<th>操作者 ID</th>
+								<th>操作者</th>
 								<th>狀態</th>
 								<th>請求</th>
 								<th>詳情</th>
@@ -106,7 +107,7 @@ export default function MeasureHistoryCard({
 												? formatDateTimeShort(timestampDate(m.endTime))
 												: "-"}
 										</td>
-										<td>{m.createdByAdminId || "-"}</td>
+										<td>{measureActorText(m.creator, "table")}</td>
 										<td>
 											<StatusBadge variant={state.variant}>
 												{state.label}

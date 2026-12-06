@@ -325,11 +325,11 @@ func TestAcceptingARemediationEndsTheMeasureWithoutRevokingIt(t *testing.T) {
 		t.Fatalf("accepted=%+v", accepted)
 	}
 	r := remediationsOf(accepted)[0]
-	if r.State != RequestAccepted || *r.DecisionReason != "已確認改善" || *r.DecidedByAdminID != 11 || r.CloseCause != nil || r.Revision != 1 {
+	if r.State != RequestAccepted || *r.DecisionReason != "已確認改善" || r.Decider == nil || *r.Decider.AdminID != 11 || r.CloseCause != nil || r.Revision != 1 {
 		t.Fatalf("request=%+v", r)
 	}
 	last := accepted.Revisions[len(accepted.Revisions)-1]
-	if last.AdminID == nil || *last.AdminID != 11 || last.StatementToSeller != pending.StatementToSeller || last.EndsAt == nil || !last.EndsAt.Equal(f.now) || last.Revision != accepted.CurrentRevision {
+	if last.Author.AdminID == nil || *last.Author.AdminID != 11 || last.StatementToSeller != pending.StatementToSeller || last.EndsAt == nil || !last.EndsAt.Equal(f.now) || last.Revision != accepted.CurrentRevision {
 		t.Fatalf("revision=%+v", last)
 	}
 	sellerAfter := f.sellerView(t, accountID, m.ID)
@@ -431,7 +431,7 @@ func TestRevokingAMeasureClosesAPendingRemediationAsRevoked(t *testing.T) {
 	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 12, Reason: RevokeAdminCorrection})
 	must(t, err)
 	r := remediationsOf(revoked)[0]
-	if r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseRevoked || r.DecidedByAdminID == nil || *r.DecidedByAdminID != 12 || r.DecisionReason != nil {
+	if r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseRevoked || r.Decider == nil || r.Decider.AdminID == nil || *r.Decider.AdminID != 12 || r.DecisionReason != nil {
 		t.Fatalf("request=%+v", r)
 	}
 	if got := closed.all(); len(got) != 1 || got[0].Kind != RequestKindRemediation || got[0].Cause != CloseCauseRevoked || got[0].RequestID != r.ID || got[0].AccountID != accountID {
@@ -466,7 +466,7 @@ func TestPendingRemediationFreezesAggravationButNotShortening(t *testing.T) {
 	must(t, f.module.ExpireMeasure(ctx, m.ID, short))
 	got := f.measureOf(t, m.ID)
 	r := remediationsOf(got)[0]
-	if got.State != StateEnded || r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.DecidedByAdminID != nil || r.DecidedAt == nil ||
+	if got.State != StateEnded || r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.Decider == nil || r.Decider.SystemCause == nil || *r.Decider.SystemCause != MeasureSystemCauseMeasureEnded || r.DecidedAt == nil ||
 		!r.DecidedAt.Equal(short) || got.Version != shortened.Version || len(closed.all()) != 0 {
 		t.Fatalf("got=%+v", got)
 	}
@@ -516,7 +516,7 @@ func TestCloseEndedSweepClosesAPendingRemediationOfAnEndedMeasure(t *testing.T) 
 		t.Fatalf("n=%d after=%+v closed=%+v", n, after.Requests, closed.all())
 	}
 	if got := remediationsOf(after)[0]; got.State != closedBefore.State || !got.DecidedAt.Equal(*closedBefore.DecidedAt) || *got.CloseCause != *closedBefore.CloseCause ||
-		got.DecidedByAdminID != nil || got.DecisionReason != nil {
+		got.Decider == nil || got.Decider.SystemCause == nil || *got.Decider.SystemCause != MeasureSystemCauseMeasureEnded || got.DecisionReason != nil {
 		t.Fatalf("收斂前後的輸出要相同：before=%+v after=%+v", closedBefore, got)
 	}
 	if !slices.Equal(sellerAfter.RemediationUnavailableReasons(), sellerBefore.RemediationUnavailableReasons()) || sellerAfter.CanAppeal() != sellerBefore.CanAppeal() {
@@ -556,7 +556,7 @@ func TestAnEndedMeasureWithAStaleRemediationStillAllowsAnAppeal(t *testing.T) {
 		t.Fatalf("appealed=%+v", appealed)
 	}
 	r := remediationsOf(f.measureOf(t, m.ID))[0]
-	if r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.DecidedByAdminID != nil {
+	if r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.Decider == nil || r.Decider.SystemCause == nil || *r.Decider.SystemCause != MeasureSystemCauseMeasureEnded {
 		t.Fatalf("補正要以 CLOSED（ENDED）結案：%+v", r)
 	}
 	if got := closed.all(); len(got) != 1 || got[0].Kind != RequestKindRemediation || got[0].Cause != CloseCauseEnded {
@@ -934,7 +934,7 @@ func TestCloseEndedSweepClosesAStaleRemediationAfterAnInterveningRecompute(t *te
 	n, err := f.module.CloseEndedMeasureRequests(ctx)
 	must(t, err)
 	r := f.measureOf(t, m.ID).Requests[0]
-	if n != 1 || r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.DecidedByAdminID != nil {
+	if n != 1 || r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.Decider == nil || r.Decider.SystemCause == nil || *r.Decider.SystemCause != MeasureSystemCauseMeasureEnded {
 		t.Fatalf("n=%d request=%+v", n, r)
 	}
 	if evs := closed.all(); len(evs) != 1 || evs[0].MeasureID != m.ID || evs[0].Cause != CloseCauseEnded {

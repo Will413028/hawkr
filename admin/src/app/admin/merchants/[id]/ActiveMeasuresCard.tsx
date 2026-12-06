@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
+import { measureActorText } from "@/lib/measure-actor";
 import { unavailableLabels } from "@/lib/unavailability";
 import {
 	appealDeadlineText,
@@ -58,7 +59,8 @@ function ActiveMeasureCard({
 					給賣家的理由：{measure.statement || "-"}
 					<br />
 					建立時間：{timeText(measure.createTime)}
-					{" · "}操作者 ID：{measure.createdByAdminId || "-"}
+					{" · "}
+					{measureActorText(measure.creator)}
 					{measure.period?.startTime && (
 						<>
 							<br />

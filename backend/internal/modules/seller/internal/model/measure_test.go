@@ -284,18 +284,18 @@ func TestEffectiveRequestClosesAMootRemediationAtTheMeasureEnd(t *testing.T) {
 	ends := read.Add(-time.Hour)
 	submitted := read.Add(-48 * time.Hour)
 	admin, reason := int64(9), "舊的"
-	pendingRemediation := MeasureRequest{Kind: RequestKindRemediation, State: RequestPending, SubmittedAt: submitted, DecidedByAdminID: &admin, DecisionReason: &reason}
+	pendingRemediation := MeasureRequest{Kind: RequestKindRemediation, State: RequestPending, SubmittedAt: submitted, Decider: &MeasureActor{AdminID: &admin}, DecisionReason: &reason}
 	pendingAppeal := MeasureRequest{Kind: RequestKindAppeal, State: RequestPending, SubmittedAt: submitted}
-	rejected := MeasureRequest{Kind: RequestKindRemediation, State: RequestRejected, SubmittedAt: submitted, DecidedAt: &ends, DecidedByAdminID: &admin, DecisionReason: &reason}
+	rejected := MeasureRequest{Kind: RequestKindRemediation, State: RequestRejected, SubmittedAt: submitted, DecidedAt: &ends, Decider: &MeasureActor{AdminID: &admin}, DecisionReason: &reason}
 
 	ended := Measure{Status: MeasureStatusEnforced, State: StateEnded, Basis: BasisRisk, EndsAt: &ends, ReadAt: read,
 		Requests: []MeasureRequest{pendingRemediation, rejected}}
 	got := ended.EffectiveRequests()
 	if g := got[0]; g.State != RequestClosed || g.CloseCause == nil || *g.CloseCause != CloseCauseEnded || g.DecidedAt == nil || !g.DecidedAt.Equal(ends) ||
-		g.DecidedByAdminID != nil || g.DecisionReason != nil || g.Kind != RequestKindRemediation {
+		g.Decider == nil || g.Decider.SystemCause == nil || *g.Decider.SystemCause != MeasureSystemCauseMeasureEnded || g.DecisionReason != nil || g.Kind != RequestKindRemediation {
 		t.Errorf("已結束措施上待處理的補正：%+v", g)
 	}
-	if g := got[1]; g.State != RequestRejected || g.DecidedByAdminID == nil || g.CloseCause != nil {
+	if g := got[1]; g.State != RequestRejected || g.Decider == nil || g.Decider.AdminID == nil || g.CloseCause != nil {
 		t.Errorf("已裁定的請求照儲存值：%+v", g)
 	}
 	if ended.Requests[0].State != RequestPending || ended.Requests[0].CloseCause != nil || ended.Requests[0].DecidedAt != nil {

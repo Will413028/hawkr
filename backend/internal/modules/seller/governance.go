@@ -112,9 +112,6 @@ type TerminationGround = model.TerminationGround
 // TerminationViolationRequirement 是建立某個事由的終止合作時，依據的需求（TerminationGround.ViolationRequirement）。
 type TerminationViolationRequirement = model.TerminationViolationRequirement
 
-// RevisionSystemCause 是系統寫入措施版本的原因。
-type RevisionSystemCause = model.RevisionSystemCause
-
 // LinkedIdentity 是兩個帳號相同的身分類別。
 type LinkedIdentity = model.LinkedIdentity
 
@@ -190,68 +187,70 @@ const (
 	// ExcerptRunes 是對外摘要的長度上限（Unicode 字元數）。
 	ExcerptRunes = model.ExcerptRunes
 	// MaxTakedownContents 是一個內容下架措施最多的對象數。
-	MaxTakedownContents          = model.MaxTakedownContents
-	SnapshotCaptured             = model.SnapshotCaptured
-	SnapshotCleared              = model.SnapshotCleared
-	SnapshotOwnerHeld            = model.SnapshotOwnerHeld
-	ContentPost                  = model.ContentPost
-	ContentComment               = model.ContentComment
-	ContentForumEntry            = model.ContentForumEntry
-	ContentProduct               = model.ContentProduct
-	BasisViolation               = model.BasisViolation
-	BasisRisk                    = model.BasisRisk
-	BasisContract                = model.BasisContract
-	GroundNotice                 = model.GroundNotice
-	GroundMaterialBreach         = model.GroundMaterialBreach
-	GroundCeasedBusiness         = model.GroundCeasedBusiness
-	GroundDissolution            = model.GroundDissolution
-	GroundBankruptcy             = model.GroundBankruptcy
-	GroundLicenseRevoked         = model.GroundLicenseRevoked
-	GroundFoodSafetyIncident     = model.GroundFoodSafetyIncident
-	GroundFraud                  = model.GroundFraud
-	GroundPlatformSecurity       = model.GroundPlatformSecurity
-	GroundOtherSerious           = model.GroundOtherSerious
-	GroundLinkedAccount          = model.GroundLinkedAccount
-	AppealReasonRevoked          = model.AppealReasonRevoked
-	AppealReasonAlreadyAppealed  = model.AppealReasonAlreadyAppealed
-	AppealReasonWindowEnded      = model.AppealReasonWindowEnded
-	AppealReasonRequestPending   = model.AppealReasonRequestPending
-	RevisionStoreClosed          = model.RevisionStoreClosed
-	LinkedUBN                    = model.LinkedUBN
-	LinkedBankAccount            = model.LinkedBankAccount
-	RiskTransaction              = model.RiskTransaction
-	RiskFoodSafety               = model.RiskFoodSafety
-	RiskFraud                    = model.RiskFraud
-	RiskPersonalData             = model.RiskPersonalData
-	RiskInfringement             = model.RiskInfringement
-	RiskSecurity                 = model.RiskSecurity
-	RiskFulfillment              = model.RiskFulfillment
-	RiskExternalOrder            = model.RiskExternalOrder
-	MeasureStatusEnforced        = model.MeasureStatusEnforced
-	MeasureStatusRevoked         = model.MeasureStatusRevoked
-	StateIssued                  = model.StateIssued
-	StateActive                  = model.StateActive
-	StateEnded                   = model.StateEnded
-	StateRevoked                 = model.StateRevoked
-	StateScheduled               = model.StateScheduled
-	RequestKindAppeal            = model.RequestKindAppeal
-	RequestKindRemediation       = model.RequestKindRemediation
-	CloseCauseRevoked            = model.CloseCauseRevoked
-	CloseCauseEnded              = model.CloseCauseEnded
-	RequestPending               = model.RequestPending
-	RequestAccepted              = model.RequestAccepted
-	RequestRejected              = model.RequestRejected
-	RequestClosed                = model.RequestClosed
-	ReasonRemediationPending     = model.ReasonRemediationPending
-	ReasonAppealPending          = model.ReasonAppealPending
-	ReasonCooldown               = model.ReasonCooldown
-	ReasonNotRisk                = model.ReasonNotRisk
-	ReasonNotActive              = model.ReasonNotActive
-	MeasureActionUpdateStatement = model.MeasureActionUpdateStatement
-	MeasureActionExtend          = model.MeasureActionExtend
-	MeasureActionShorten         = model.MeasureActionShorten
-	MeasureActionRevoke          = model.MeasureActionRevoke
-	MeasureActionEnd             = model.MeasureActionEnd
+	MaxTakedownContents            = model.MaxTakedownContents
+	SnapshotCaptured               = model.SnapshotCaptured
+	SnapshotCleared                = model.SnapshotCleared
+	SnapshotOwnerHeld              = model.SnapshotOwnerHeld
+	ContentPost                    = model.ContentPost
+	ContentComment                 = model.ContentComment
+	ContentForumEntry              = model.ContentForumEntry
+	ContentProduct                 = model.ContentProduct
+	BasisViolation                 = model.BasisViolation
+	BasisRisk                      = model.BasisRisk
+	BasisContract                  = model.BasisContract
+	GroundNotice                   = model.GroundNotice
+	GroundMaterialBreach           = model.GroundMaterialBreach
+	GroundCeasedBusiness           = model.GroundCeasedBusiness
+	GroundDissolution              = model.GroundDissolution
+	GroundBankruptcy               = model.GroundBankruptcy
+	GroundLicenseRevoked           = model.GroundLicenseRevoked
+	GroundFoodSafetyIncident       = model.GroundFoodSafetyIncident
+	GroundFraud                    = model.GroundFraud
+	GroundPlatformSecurity         = model.GroundPlatformSecurity
+	GroundOtherSerious             = model.GroundOtherSerious
+	GroundLinkedAccount            = model.GroundLinkedAccount
+	AppealReasonRevoked            = model.AppealReasonRevoked
+	AppealReasonAlreadyAppealed    = model.AppealReasonAlreadyAppealed
+	AppealReasonWindowEnded        = model.AppealReasonWindowEnded
+	AppealReasonRequestPending     = model.AppealReasonRequestPending
+	MeasureSystemCauseStoreClosed  = model.MeasureSystemCauseStoreClosed
+	MeasureSystemCauseContentMatch = model.MeasureSystemCauseContentMatch
+	MeasureSystemCauseMeasureEnded = model.MeasureSystemCauseMeasureEnded
+	LinkedUBN                      = model.LinkedUBN
+	LinkedBankAccount              = model.LinkedBankAccount
+	RiskTransaction                = model.RiskTransaction
+	RiskFoodSafety                 = model.RiskFoodSafety
+	RiskFraud                      = model.RiskFraud
+	RiskPersonalData               = model.RiskPersonalData
+	RiskInfringement               = model.RiskInfringement
+	RiskSecurity                   = model.RiskSecurity
+	RiskFulfillment                = model.RiskFulfillment
+	RiskExternalOrder              = model.RiskExternalOrder
+	MeasureStatusEnforced          = model.MeasureStatusEnforced
+	MeasureStatusRevoked           = model.MeasureStatusRevoked
+	StateIssued                    = model.StateIssued
+	StateActive                    = model.StateActive
+	StateEnded                     = model.StateEnded
+	StateRevoked                   = model.StateRevoked
+	StateScheduled                 = model.StateScheduled
+	RequestKindAppeal              = model.RequestKindAppeal
+	RequestKindRemediation         = model.RequestKindRemediation
+	CloseCauseRevoked              = model.CloseCauseRevoked
+	CloseCauseEnded                = model.CloseCauseEnded
+	RequestPending                 = model.RequestPending
+	RequestAccepted                = model.RequestAccepted
+	RequestRejected                = model.RequestRejected
+	RequestClosed                  = model.RequestClosed
+	ReasonRemediationPending       = model.ReasonRemediationPending
+	ReasonAppealPending            = model.ReasonAppealPending
+	ReasonCooldown                 = model.ReasonCooldown
+	ReasonNotRisk                  = model.ReasonNotRisk
+	ReasonNotActive                = model.ReasonNotActive
+	MeasureActionUpdateStatement   = model.MeasureActionUpdateStatement
+	MeasureActionExtend            = model.MeasureActionExtend
+	MeasureActionShorten           = model.MeasureActionShorten
+	MeasureActionRevoke            = model.MeasureActionRevoke
+	MeasureActionEnd               = model.MeasureActionEnd
 	// ReportMaxPageSize 是通報清單每頁筆數的上限。
 	ReportMaxPageSize = model.ReportMaxPageSize
 	// MaxSupplements 是一筆通報最多的補充則數。
@@ -375,8 +374,15 @@ func ActionUnavailableText(reason MeasureActionUnavailableReason, action Measure
 	return model.ActionUnavailableText(reason, action)
 }
 
-// RevisionSystemCauseValues 回傳全部系統寫入措施版本的原因。
-func RevisionSystemCauseValues() []RevisionSystemCause { return model.RevisionSystemCauseValues() }
+func MeasureSystemCauseValues() []MeasureSystemCause { return model.MeasureSystemCauseValues() }
+
+func MeasureCreatorSystemCauseValues() []MeasureSystemCause {
+	return model.MeasureCreatorSystemCauseValues()
+}
+
+func MeasureRevisionSystemCauseValues() []MeasureSystemCause {
+	return model.MeasureRevisionSystemCauseValues()
+}
 
 // LinkedIdentityValues 回傳全部命中的身分類別。
 func LinkedIdentityValues() []LinkedIdentity { return model.LinkedIdentityValues() }
@@ -509,7 +515,9 @@ type (
 	// Measure 是一個措施。
 	Measure = model.Measure
 	// MeasureRevision 是措施的一個版本（賣家看得到的完整內容）。
-	MeasureRevision = model.MeasureRevision
+	MeasureRevision    = model.MeasureRevision
+	MeasureActor       = model.MeasureActor
+	MeasureSystemCause = model.MeasureSystemCause
 	// GovernanceNote 是措施或案件的一則內部註記。
 	GovernanceNote = model.GovernanceNote
 	// SeverityChange 是案件嚴重度的一次修改（改前與改後），記在修改時寫的那則註記上。
@@ -527,7 +535,8 @@ type (
 	// CreateCaseNoteInput 是新增案件內部註記的輸入。
 	CreateCaseNoteInput = model.CreateCaseNoteInput
 	// CreateMeasureInput 是建立措施的輸入。
-	CreateMeasureInput = model.CreateMeasureInput
+	CreateMeasureInput             = model.CreateMeasureInput
+	CreateContentMatchMeasureInput = model.CreateContentMatchMeasureInput
 	// CreateMeasureResult 是建立措施的結果。
 	CreateMeasureResult = model.CreateMeasureResult
 	// ViolationBasis 是 VIOLATION 依據：新的認定與引用的既有認定。
@@ -728,6 +737,10 @@ func (m *Module) CreateMeasure(ctx context.Context, in CreateMeasureInput) (Crea
 // （冪等由呼叫方的狀態轉移擁有），建立者是 in.AdminID。ctx 沒有 transaction 回錯誤。
 func (m *Module) CreateMeasureInTx(ctx context.Context, in CreateMeasureInput) (CreateMeasureResult, error) {
 	return m.measure.CreateInTx(ctx, in)
+}
+
+func (m *Module) CreateContentMatchMeasureInTx(ctx context.Context, in CreateContentMatchMeasureInput) (CreateMeasureResult, error) {
+	return m.measure.CreateContentMatchInTx(ctx, in)
 }
 
 // ActiveTakedownOfContent 回傳內容目前生效中的內容下架措施 ID，沒有回 nil；在 ctx 的 transaction 內讀（沒有就用連線）。
