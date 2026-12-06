@@ -68,10 +68,10 @@ jobs:
           python3 scripts/mutation/run.py --validate "${manifests[@]}"
       - name: AGENTS.md 規則
         if: always()
-        uses: Will413028/agentfile-lint@fd57c35873a34e320f871477c0532e5333ab45cf # v0.16.0
+        uses: Will413028/agentfile-lint@c43d985cf02d1134c31d11e755d0e12c2990b442 # v0.17.0
       - name: agentfile-lint 引用的 SHA 一致
         if: always()
-        run: pipx run --spec git+https://github.com/Will413028/agentfile-lint@fd57c35873a34e320f871477c0532e5333ab45cf agentfile-lint check-pins # v0.16.0
+        run: pipx run --spec git+https://github.com/Will413028/agentfile-lint@c43d985cf02d1134c31d11e755d0e12c2990b442 agentfile-lint check-pins # v0.17.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: always()
         with:
@@ -90,7 +90,7 @@ jobs:
           spec="backend/docs/modules/${mod}.md"
           touch "$spec"
           git add -N "$spec"
-          pipx run --spec git+https://github.com/Will413028/agentfile-lint@fd57c35873a34e320f871477c0532e5333ab45cf agentfile-lint # v0.16.0
+          pipx run --spec git+https://github.com/Will413028/agentfile-lint@c43d985cf02d1134c31d11e755d0e12c2990b442 agentfile-lint # v0.17.0
 
   gate:
     # The only required check on main: it passes when every other job in this workflow succeeded or was skipped.
