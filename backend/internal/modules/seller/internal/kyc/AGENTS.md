@@ -1,6 +1,6 @@
 # seller/internal/kyc
 
-賣家身分認證（KYC）與防詐身分雜湊。
+賣家身分認證（KYC）與防詐身分雜湊。規格：`backend/docs/modules/seller/kyc.md`。
 
 ## 不變量
 

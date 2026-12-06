@@ -1,6 +1,6 @@
 # seller/internal/exposure
 
-店家可曝光狀態的計算與公告。
+店家可曝光狀態的計算與公告。規格：`backend/docs/modules/seller/lifecycle.md`。
 
 ## 不變量
 

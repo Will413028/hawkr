@@ -74,3 +74,9 @@
 ## 修訂：執行計畫已刪除（2026-11-15）
 
 執行計畫 `2026-10-28-agents-md-layering` 依「完成的計畫不留在 repo」的決定在 2026-11-15 分流後刪除，git 歷史是紀錄。它的決定 D1（大小上限）、D2（各層內容界線）、D3（模組規格放 `docs/modules/`）、D4（seller 例外，後備沒有用上）、D5（兄弟子專案共用規則）、D6（子領域檔案與 pre-commit）都在 `2026-10-28-agents-md-layering.md` 與 `2026-10-31-agents-md-layering-consolidated.md`；檢查改由 instruction-lint 執行（見 `2026-10-31-agents-md-layering-consolidated.md` 的「修訂：檢查改由 instruction-lint 執行」），模板是 `backend/cmd/new-module/templates/module/AGENTS.md.tmpl`；沒有未結的延後項。
+
+## 修訂：超過 50 KB 的模組規格依子領域拆成目錄（2026-12-06，Will 決定）
+
+脈絡：`docs/modules/seller.md`（196 KB）與 `docs/modules/payment.md`（74.8 KB）超過 50 KB，單次讀取成本過高；依 2026-12-06 方法論簡報（Decision 1 Option A），依子領域拆成多個 ≤ 40 KB 的檔案，且保留既有引用零斷鏈。
+
+決策：超過 50 KB 的模組規格保留 `docs/modules/<模組>.md` 作為索引與路由表，各節內容搬進 `docs/modules/<模組>/*.md`，保留原本 `## N.` 節號讓既有的 `§N` 引用維持有效；子領域 `AGENTS.md` 直接指向對應子檔案。`.agentfile-lint.toml` 的 `R3c` 透過 `agentfile-lint` `v0.13.0` 支援的 `spec` glob（`docs/modules/<模組>/*.md`）跨子檔案驗證 `§N`。

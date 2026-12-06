@@ -61,6 +61,22 @@ ignore_negated_words = ["沒有", "尚無", "不存在", "已移除"]
 ignore_before = ['設計書\s*$']
 
 [[rules.R3c.specs]]
+glob = "backend/internal/modules/seller/AGENTS.md"
+spec = "backend/docs/modules/seller/*.md"
+
+[[rules.R3c.specs]]
+glob = "backend/internal/modules/seller/internal/*/AGENTS.md"
+spec = "backend/docs/modules/seller/*.md"
+
+[[rules.R3c.specs]]
+glob = "backend/internal/modules/payment/AGENTS.md"
+spec = "backend/docs/modules/payment/*.md"
+
+[[rules.R3c.specs]]
+glob = "backend/internal/modules/payment/internal/*/AGENTS.md"
+spec = "backend/docs/modules/payment/*.md"
+
+[[rules.R3c.specs]]
 glob = "backend/internal/modules/*/AGENTS.md"
 spec = "backend/docs/modules/{1}.md"
 

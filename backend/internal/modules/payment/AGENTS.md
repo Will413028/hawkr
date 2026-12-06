@@ -4,7 +4,7 @@
 
 ## 職責
 
-收款與付款。收款帳戶（ADR D28）：外部帳戶快取、建立與同步 job、輪詢、port 與 adapter、事件 handler、後台的讀取與重試，給 seller 與後台用。付款：PaymentIntent、同步與補掃、事件 handler、轉帳與撤回、退款。行為規格的唯一來源是 `backend/docs/modules/payment.md`。
+收款與付款。收款帳戶（ADR D28）：外部帳戶快取、建立與同步 job、輪詢、port 與 adapter、事件 handler、後台的讀取與重試，給 seller 與後台用。付款：PaymentIntent、同步與補掃、事件 handler、轉帳與撤回、退款。行為規格索引在 `backend/docs/modules/payment.md`，各節拆在 `backend/docs/modules/payment/`。
 
 ## 擁有的資料
 
