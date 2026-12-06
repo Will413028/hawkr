@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | payment |
 | 日期 | 2026-09-18 |
 | 影響範圍 | `payuni-webhook-service` 接收流程事務邊界；下游 payment-service／aftersales-service 的冪等分工 |
 

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（D2／D4 已 superseded，見各節） |
+| 領域 | ai-agent |
 | 日期 | 2026-08-22（D2／D4 於 2026-08-26 推翻） |
 | 影響範圍 | ai-service procurement runtime、proto `Step`、hawkr-website renderer |
 

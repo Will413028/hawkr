@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；§2 由 `2026-10-05-notification-module.md` 修訂（見文末〈修訂：賣家通知加上 email〉）；遷移計畫 A2（2026-09-27）不改變決策：session 的資料在單體的 identity 模組，每次請求重驗店家狀態仍由 gateway 的代行編排做，到 A10 |
+| 領域 | identity |
 | 日期 | 2026-09-18（決策內容成形於 2026-08-09） |
 | 影響範圍 | Gateway 授權鏈第 8 項、account-service、seller-service、social-service 排程 worker、notification-service |
 | 路徑基準 | `backend/` |

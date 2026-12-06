@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | engagement |
 | 日期 | 2026-11-19 至 2026-11-21（Will 決定） |
 | 影響範圍 | 單體 `im` 模組、`ChatService`（Connect）、gateway 的 `/app/chat/*` 與 WebSocket、website、buyer-app、seller-app |
 | 取代 | `2026-09-18-im-websocket-delivery-architecture.md` |

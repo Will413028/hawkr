@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-11-23 至 2026-11-25 分次決定） |
+| 領域 | payment |
 | 日期 | 2026-11-23 |
 | 影響範圍 | `backend/internal/modules/payment`、`backend/internal/platform/inbox`、`backend/internal/legacy/paymentserver`、`paymentrelay`、`api/hawkr/payment`、`api/hawkr/admin/payment`、website、buyer-app、seller-app、admin 的付款頁 |
 | 相關 | 收款模式、付款介面、`CreatePayment`、幣別、結果不明、退款與收回順序在 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（D20、D64–D69），本檔不重複；本檔是 B2 執行計畫其餘決定的壓縮 |

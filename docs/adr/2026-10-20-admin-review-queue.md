@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-20） |
+| 領域 | seller |
 | 日期 | 2026-10-20 |
 | 影響範圍 | `internal/modules/seller`（審閱政策函式、`pub_review_items`）、`internal/modules/reviewqueue`（新）、`internal/httpapi/reviewqueue`、`api/hawkr/admin/reviewqueue/v1alpha1`、`api/hawkr/common/v1alpha1/deadline.proto`、admin |
 | 取代 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-3cd-brief.md` D′1 (c)「各模組推導＋httpapi 的全域 keyset 合併」、A7-D8 (c) 與 A7 計畫 A7-1e 的「接進 10e 3d 的合併層」 |

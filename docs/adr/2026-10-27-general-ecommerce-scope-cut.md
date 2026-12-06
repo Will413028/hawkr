@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | architecture |
 | 日期 | 2026-10-27（Will 決定） |
 | 影響範圍 | pricebook-service、ai-service（採購的價格依據）、seller 模組（食品業者登錄、FDA 轉報）、content 模組（食譜）、Java shipping 的 Uber、website、admin、兩支 App |
 | 執行計畫 | `2026-10-27-ecommerce-scope-cut`（計畫已刪除，見文末修訂） |

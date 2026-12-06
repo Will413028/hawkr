@@ -2,6 +2,10 @@
 
 | 項目 | 值 |
 |---|---|
+| 狀態 | accepted（決策 1、5 的 Pricebook 部分已由 `2026-10-27-general-ecommerce-scope-cut.md` 取代） |
+| 領域 | ai-agent |
+| 日期 | 2026-09-13 |
+| 影響範圍 | procurement |
 | 路徑基準 | `backend/` |
 
 日期：2026-09-13。依使用者本輪確認的「檢索用盡才用 LLM、大品項 → 小品項、各層無法匹配則手填價格」實作；沿用既有採購 interrupt / resume。

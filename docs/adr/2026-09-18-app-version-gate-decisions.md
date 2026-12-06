@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（D8 與 D11 的 `X-App-Platform` 已 superseded by `2026-09-26-app-ios-only.md`；D10 superseded by `2026-09-27-app-version-gate-shared-package.md`） |
+| 領域 | social-content |
 | 日期 | 2026-09-18 |
 | 影響範圍 | `content-service`（2026-09-26 起是單體的 content 模組）／Gateway／`hawkr_buyer`／`hawkr_seller`／`hawkr-admin` |
 | 路徑基準 | `backend/` |

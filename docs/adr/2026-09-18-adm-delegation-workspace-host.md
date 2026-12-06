@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；遷移計畫 A2（2026-09-27）不影響：工作區與 handoff 的流程照舊，只有兌換 handoff 的實作搬進單體的 identity 模組 |
+| 領域 | identity |
 | 日期 | 2026-09-18（決策內容成形於 2026-08-10） |
 | 影響範圍 | `hawkr-website`、`hawkr-admin`、Gateway 路由與 boot 斷言、account-service `delegated_operation_sessions` |
 

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（2026-09-13；2026-10-09 由 spec 與 plan 壓縮而成，見文末來源） |
+| 領域 | ai-agent |
 | 日期 | 2026-09-13 |
 | 影響範圍 | ai-service `internal/cache`（`CanonicalCategoryName`、`generatedCategoryAliases`）、`cmd/category-alias-gen`、採購品項解析（`internal/procurement/cropidentity`） |
 | 路徑基準 | `backend/` |

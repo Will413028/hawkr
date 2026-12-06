@@ -31,7 +31,8 @@ ADR，只是把雜訊搬到另一個資料夾。
 ## 慣例
 
 - 檔名：`YYYY-MM-DD-<kebab-slug>.md`
-- 位置：全部 ADR 放在根目錄 `docs/adr/`，不依影響範圍分到子專案（分界見 `docs/README.md`）。
+- 位置：全部 ADR 放在根目錄 `docs/adr/`，不依影響範圍分到子專案（分界見 `docs/README.md`）；索引在 `docs/adr/index.md`（由 `python3 scripts/adr_index.py --generate` 產生，CI 以 `--check` 驗證同步與衛生，不得手改）。
+- 領域標籤（`領域` 欄必填，受控清單）：`architecture`、`contract`、`identity`、`buyer`、`seller`、`catalog`、`payment`、`fulfillment`、`social-content`、`engagement`、`ai-agent`、`frontend`。
 - 路徑：ADR 裡的路徑一律從 repo 根目錄起算（`backend/internal/…`、`docs/adr/…`）。從 backend 搬來的舊 ADR 表頭有「路徑基準｜`backend/`」一列時，該份的路徑以 `backend/` 起算；新 ADR 不加這列。
 - 依狀態決定怎麼改（Nygard 的 ADR 原文、adr-tools、MADR 的 status 流程）：
   - **proposed**（還沒經決定）：直接改，不留修訂段。
@@ -49,6 +50,7 @@ ADR，只是把雜訊搬到另一個資料夾。
 | 項目 | 值 |
 |---|---|
 | 狀態 | proposed / accepted / superseded by <檔名> |
+| 領域 | <允許清單之一> |
 | 日期 | YYYY-MM-DD |
 | 影響範圍 | <服務 / 契約> |
 

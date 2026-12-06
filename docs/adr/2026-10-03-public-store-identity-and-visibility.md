@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-03；同日與 2026-10-07 修訂，見文末） |
+| 領域 | seller |
 | 日期 | 2026-10-03 |
 | 影響範圍 | `api/hawkr/seller`（Public service）、`internal/httpapi/seller`、`internal/modules/seller`（以 `store_code` 讀取、批次讀取）、`internal/httpapi/buyer` 與 discovery 的店家卡片、website 與 buyer-app 的店面頁與店家卡片 |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8（8c） |

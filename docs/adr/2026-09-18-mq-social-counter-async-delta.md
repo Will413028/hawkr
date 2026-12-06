@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by 2026-10-23-social-counts-in-stats-tables.md（social 搬進單體，計數改存 stats 表、trigger 同 transaction 維護；本檔保留歷史，現況讀新檔） |
+| 領域 | social-content |
 | 日期 | 2026-09-18 |
 | 影響範圍 | social-service 貼文／留言計數器、`hawkr.content` 的 `counter.delta` |
 

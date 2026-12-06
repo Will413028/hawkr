@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-09-29） |
+| 領域 | seller |
 | 日期 | 2026-09-29 |
 | 影響範圍 | `internal/httpapi`（入口、`rpc` 的授權）、`internal/modules/seller`、`internal/modules/buyer`、`internal/legacy/gatewayproxy`、gateway 的 `authz`、`storeid`、`buyerid` |
 | 取代 | `2026-09-18-seller-capability-authorization.md` 的 D3、D4；`2026-08-19-identity-current-store-id-rpc.md` |

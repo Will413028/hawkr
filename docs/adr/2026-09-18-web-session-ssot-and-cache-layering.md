@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-09-27-identity-opaque-sessions.md`（單體裡驗證憑證與 session 的資料在同一個 process，三個決策的前提都不成立）。遷移計畫 A2 落地前，現行程式仍依本檔運作 |
+| 領域 | identity |
 | 日期 | 2026-09-18 |
 | 影響範圍 | gateway（`JWTAuth` / `resolveIdentity`）、account-service（`web_sessions`）、Redis |
 | 路徑基準 | `backend/` |

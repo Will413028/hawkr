@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；決策二、三、七、八 superseded by `2026-10-18-seller-governance-consolidated.md`，決策四改以處分列計算 |
+| 領域 | seller |
 | 日期 | 2026-09-18（決策作成於 2026-05） |
 | 影響範圍 | seller-service（治理三表 ＋ cron）、gateway（公開食安端點）、hawkr-admin |
 | 路徑基準 | `backend/` |

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | social-content |
 | 日期 | 2026-07-08 ~ 2026-07-10 |
 | 影響範圍 | `social-service`、`account-service`（`SuspendAccount`）、`hawkr-admin` |
 | 被取代 | D1、D3 由 `2026-10-29-account-suspension-and-moderation.md` 取代（處分紀錄歸執行效果的模組、停權單一入口與受限登入）；D2、D4 不變 |

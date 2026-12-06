@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by 2026-10-18-seller-governance-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
+| 領域 | seller |
 | 日期 | 2026-10-02 |
 | 影響範圍 | `internal/modules/seller`（治理子套件、停權推導）、`internal/httpapi`（步驟 8 的 Connect）、admin、website、seller-app |
 | 取代 | `2026-09-18-seller-governance-schema-and-enforcement.md` 的決策二、三、七、八；決策四改成以處分列計算（見下） |

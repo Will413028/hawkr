@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | architecture |
 | 日期 | 2026-09-27 |
 | 影響範圍 | 單體的每個模組（`internal/modules/<名稱>`）、`cmd/new-module` 的模板、`internal/arch` |
 | 上層決策 | `2026-09-24-go-modular-monolith.md` D2（模組只能 import 對方的根套件） |

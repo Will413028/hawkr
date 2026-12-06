@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-03） |
+| 領域 | catalog |
 | 日期 | 2026-10-03 |
 | 影響範圍 | `internal/modules/media`（公開 API 與共用的同步演算法）、`internal/legacy/mediaservice`、`internal/modules/buyer`、`internal/modules/seller`、`internal/modules/content`、設計書 08 §4.5–§4.6.2 |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8b 審查的 CR2-4；遷移計畫 B1（本 ADR 取代 B1 的「其他模組的圖片轉正與釋放引用，移進業務列的 transaction，取代 media.Media 的順序契約」一行） |

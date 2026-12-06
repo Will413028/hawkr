@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | fulfillment |
 | 日期 | 2026-09-12 |
 | 影響範圍 | common-core 逆向 leg 分類器 |
 

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-09-26-external-contract-protobuf-connect.md` |
+| 領域 | contract |
 | 日期 | 2026-09-25 |
 | 影響範圍 | `api/openapi/openapi.yaml`、`internal/httpapi/openapi`，以及 website、admin、buyer-app、seller-app 的 API client |
 | 上層決策 | `2026-09-24-go-modular-monolith.md` D7 |

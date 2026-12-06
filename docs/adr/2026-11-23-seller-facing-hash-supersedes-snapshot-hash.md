@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
+| 領域 | ai-agent |
 | 日期 | 2026-11-23（Will 決定，A9 計畫 A9-D35，已刪除，取回：`git show a5af6fb77:./backend/docs/plans/2026-11-19-a9-agent.md`） |
 | 影響範圍 | `api/hawkr/procurement/v1alpha1` 的 `AcceptSellerQuoteRequest`、`PublishedRfq`；`backend/internal/modules/procurement/internal/rfq`、`internal/rfqhash`；3b-3d 的 `AcceptSellerQuote` |
 

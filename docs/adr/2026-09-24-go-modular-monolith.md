@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；D7 superseded by `2026-09-26-external-contract-protobuf-connect.md` |
+| 領域 | architecture |
 | 修訂 | 2026-09-29：A3 盤點更正 seller 往上呼叫的描述；vendor portal 改屬 agent（Will 決定，計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md`）；2026-11-23：D9 的 CI denylist gate 不建，改寫現行做法（Will）；2026-11-25：B2 完成，payment 來源描述與外部呼叫清單由 PayUni 改為 Stripe（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`） |
 | 日期 | 2026-09-24 |
 | 影響範圍 | 整個 `backend/`（22 個 deployable ＋ gateway）、`api/proto`、`infra/mq`、`k8s`、前端的 API client |

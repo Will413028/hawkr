@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | catalog |
 | 日期 | 2026-11-21（Will 決定） |
 | 影響範圍 | website、admin、buyer-app、seller-app 的上傳；gateway 的 media 路由與 `openapi.yaml`；Java product、shipping、order、aftersales；舊 Go review、im、invoice、ai 服務 |
 | 執行計畫 | `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D7、B1-D11；步驟 B1-4、B1-5） |

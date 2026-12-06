@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（整合 `2026-10-02-seller-governance-in-monolith.md` 的原決策與 11 次修訂；整合不改任何決策，2026-10-18） |
+| 領域 | seller |
 | 日期 | 2026-10-18 |
 | 影響範圍 | `internal/modules/seller`（治理子套件、停權推導）、`internal/httpapi`、`internal/platform/policy`、admin、website、seller-app |
 | 取代 | `2026-10-02-seller-governance-in-monolith.md`（本檔取代它，它標 `superseded by` 本檔）；原 ADR 取代 `2026-09-18-seller-governance-schema-and-enforcement.md` 的決策二、三、七、八，決策四（停權推導）現在由措施推導；該舊 ADR 的決策一（治理與內容檢舉分開）、五（partial UNIQUE 去重）、六（公開端點的 IP 限流）仍有效 |

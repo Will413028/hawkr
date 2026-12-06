@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-17） |
+| 領域 | contract |
 | 日期 | 2026-10-17 |
 | 影響範圍 | website（買家頁、賣家中心）、buyer-app、seller-app、`packages/hawkr-api-ts`、`packages/hawkr_api`、`packages/hawkr_auth`、單體的 `internal/httpapi/rpc` 與各模組的伺服器文字、identity（`preferred_locale`）、notification（A8）、`website/docs/legal`、共用文案目錄（刀 L′） |
 | 詳細論證 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-i18n-brief.md`（調查、業界基準、約束帳、未查證項；本 ADR 不複製） |

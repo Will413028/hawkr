@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-11-19 至 2026-11-25 分次決定） |
+| 領域 | ai-agent |
 | 日期 | 2026-11-20 |
 | 影響範圍 | `backend/internal/modules/{assistant,procurement,imageai}`、`internal/platform/llm`、`api/hawkr/{assistant,procurement,imageai}`、website、admin、buyer-app、seller-app |
 | 相關 | A9 計畫 D1–D5、D7 與實作期 D12、D14、D22、D24、D26–D29 在 `docs/adr/2026-11-19-ai-service-monolith-scope.md`（原決定、D5 修訂、E1–E10）；D35 在 `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`；依賴表在 `2026-09-24-go-modular-monolith.md` 的 A9 修訂段。本檔不重複。行為規格在 `backend/docs/modules/{assistant,procurement,imageai}.md`，沿用盤點在三個模組的 `CARRYOVER.md` |

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（ADR-08 superseded by `2026-09-25-api-image-uri-template.md`） |
+| 領域 | catalog |
 | 日期 | 2026-07-13（D8 於 2026-07-20 追加） |
 | 影響範圍 | `services/java/media-service`、`workers/image-gateway`、`pkg/mediaurl`、全平台圖片欄位與四個前端 repo |
 | 對應規格 | `docs/detailed-design/49-cloudflare-r2-and-image-gateway-detailed-design.md` |

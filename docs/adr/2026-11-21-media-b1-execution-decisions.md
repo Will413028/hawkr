@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-11-21 至 2026-11-24 分次決定） |
+| 領域 | catalog |
 | 日期 | 2026-11-21 |
 | 影響範圍 | `backend/internal/modules/media` 與七個擁有者模組（buyer、content、im、moderation、review、seller、social）、`api/hawkr/media`、delegation、`backend-characterization` CI、website、admin、兩支 App 的上傳 |
 | 相關 | B1 計畫的其餘決定已在：D1、D3、D8、D9、D25 → `docs/adr/2026-10-03-media-references-owner-side.md` 文末兩次修訂；D2、D5、D17 → `2026-11-22-media-upload-channels.md`；D4、D17 → `2026-11-22-media-secure-stream-aead.md`；D7、D11 → `2026-11-22-media-cutover-without-legacy-path.md`（D7 的 2026-11-24 修訂寫在該檔文末）；D13 → `2026-11-22-media-public-image-reencode.md`。本檔不重複。行為規格在 `backend/docs/modules/media.md`，沿用盤點在 `backend/internal/modules/media/CARRYOVER.md` |

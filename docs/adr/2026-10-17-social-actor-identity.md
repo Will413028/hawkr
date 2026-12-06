@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-17，全照建議） |
+| 領域 | social-content |
 | 日期 | 2026-10-17 |
 | 影響範圍 | 舊 social-service（`cms_comment`、`cms_seller_forum`、`cms_post_like`、`cms_comment_like`、兩份 `social.proto`）、gateway 的 social handler 與留言 SSE、公開留言與討論區的輸出、website、buyer-app、seller-app；A7 social 模組照本 ADR 設計 |
 | 取代 | 決策簡報 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10d-3a-owner-surface-brief.md` 的 O2 (b)（貼文讚的 403）與 O2 文末「留言讚的撞號等 A7」；`step10d-decision-brief.md` D2 的寫入規則「不可曝光的店不能在別家貼文、別家討論區留言」與讀取端「店家身分的留言」過濾；`step10d-3a-decision-brief.md` 決定題的 `storeID != 0`（有店就以店家身分）與「留在別家的店名快照照舊顯示」（店家身分不再出現在別家內容）；遷移計畫 A7 的「讚的身分沒有角色欄，A7 重新設計」 |

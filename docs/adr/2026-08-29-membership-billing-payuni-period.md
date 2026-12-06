@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | payment |
 | 日期 | 2026-08-29 |
 | 影響範圍 | payment-service、buyer-service、payuni-webhook-service、PCI 稽核範圍 |
 

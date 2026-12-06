@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | catalog |
 | 日期 | 2026-11-22（Will 決定） |
 | 影響範圍 | `backend/internal/modules/media/internal/image`、`internal/upload/public_process.go`、backend CI 與本機建置（libvips） |
 | 執行計畫 | `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D13、步驟 B1-2c1、不變量第 1 條） |

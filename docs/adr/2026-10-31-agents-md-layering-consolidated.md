@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；取代 `2026-10-28-agents-md-layering.md`（該檔修訂已滿 3 段，依 `README.md` 慣例整合；它的脈絡、方案與歷史保留在原檔） |
+| 領域 | architecture |
 | 日期 | 2026-10-31（Will 決定 F＋B）；其餘決定日期見各條 |
 | 影響範圍 | repo 內所有 `AGENTS.md`、`cmd/new-module` 的模板、`.instruction-lint.toml`、`.pre-commit-config.yaml`、`docs/conventions/design-document-governance-guidelines.md` 的文件 taxonomy、單體 ADR `2026-09-24-go-modular-monolith.md` 對模組 `AGENTS.md` 的定義 |
 | 執行計畫 | `2026-10-28-agents-md-layering`（已刪除，見文末修訂） |

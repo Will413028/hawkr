@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | superseded by `2026-09-27-identity-opaque-sessions.md`（單體沒有 `account:blocked:*`：停權在同一個 transaction 內刪掉帳號的 session，解析 session 時也檢查帳號狀態）。遷移計畫 A2 落地前，現行程式仍依本檔運作 |
+| 領域 | identity |
 | 日期 | 2026-09-18 |
 | 影響範圍 | account-service（`SuspendAccountUseCase`）、social-service（moderation dispatcher）、gateway |
 | 路徑基準 | `backend/` |

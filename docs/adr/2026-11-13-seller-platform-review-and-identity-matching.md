@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（整合並取代 `2026-10-19-seller-kyc-payuni-consolidated.md`；舊檔的核心決定一半被推翻（平台收身分與銀行資料、金流商綁定、流程狀態），一半仍成立（登記資料快照、退回逐項問題、入駐同意、兩段清理），並已有 6 段修訂） |
+| 領域 | seller |
 | 日期 | 2026-11-13 |
 | 影響範圍 | `internal/modules/seller`（KYC 申請與審核、登記資料查詢、防詐身分雜湊、入駐同意、關店與個資清理）、`internal/platform/seal`、`internal/legacy`（`seller.deleted` 的 relay）、admin、website、seller-app |
 | 取代 | `2026-10-19-seller-kyc-payuni-consolidated.md`（它標 `superseded by` 本檔；它取代的 `2026-10-02-seller-kyc-payuni-in-monolith.md` 與修訂的 `2026-07-20-seller-kyc-pii-encryption-scope.md` 一併被本檔承接，加密範圍不再存在） |

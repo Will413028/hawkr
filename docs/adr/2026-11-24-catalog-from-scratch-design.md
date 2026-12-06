@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | catalog |
 | 日期 | 2026-11-24（Will 決定，全部照建議） |
 | 影響範圍 | 單體 `catalog`（新）、`seller`、`buyer`、`review`、`content`、`social`、`discovery`、`procurement`；`internal/legacy`；gateway 商品路由；website、admin、buyer-app、seller-app 的商品畫面 |
 | 執行計畫 | `backend/docs/plans/2026-11-24-b4-catalog.md`；選項全文與業界來源在 `backend/docs/plans/2026-11-24-b4-catalog/decision-brief.md`（D1–D20） |

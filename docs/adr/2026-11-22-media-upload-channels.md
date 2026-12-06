@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | catalog |
 | 日期 | 2026-11-21（Will 決定方向）；2026-11-22（Will 決定機敏檔改經單體串流）；2026-11-23（Will 決定機敏檔分段上傳） |
 | 影響範圍 | `backend/internal/modules/media`、`api/` 的 media 契約、website、admin、buyer-app、seller-app 的上傳 |
 | 執行計畫 | `git show 9298c8054:./backend/docs/plans/2026-11-21-b1-media.md`（決定 B1-D2、B1-D5；B1-2 共用段的狀態機） |

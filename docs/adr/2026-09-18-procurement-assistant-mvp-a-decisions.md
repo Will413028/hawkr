@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | ai-agent |
 | 日期 | 2026-09-18（決策本身作成於 2026-08-07） |
 | 影響範圍 | ai-service `internal/procurement/`、gateway 的 procurement 端點 |
 | 路徑基準 | `backend/` |

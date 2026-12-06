@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | fulfillment |
 | 日期 | 2026-09-18 |
 | 影響範圍 | order-service 的全部 domain 事件發布路徑 |
 

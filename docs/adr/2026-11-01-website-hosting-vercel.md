@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | frontend |
 | 日期 | 2026-11-01 |
 | 決定者 | Will（2026-11-01；兩份獨立草稿都建議自架，比對後維持 Vercel） |
 | 影響範圍 | website 的部署設定、OpenNext／wrangler 與 Cloudflare 綁定的程式、`next.config.ts` 的渲染模型、website 的登入狀態；單體的部署位置 |

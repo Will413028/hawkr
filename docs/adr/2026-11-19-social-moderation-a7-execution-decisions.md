@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-10-18 至 2026-11-19 分次決定） |
+| 領域 | social-content |
 | 日期 | 2026-11-19 |
 | 影響範圍 | `backend/internal/modules/{social,moderation,buyer,seller,accountsuspension,content}`、`backend/internal/httpapi`、`api/hawkr/{social,moderation,seller}`、website、admin、buyer-app、seller-app |
 | 相關 | A7-D6、D22、D24–D27 在 `2026-09-27-delegation-module.md`（另見 `2026-09-18-adm-delegation-*`）；A7-D7、D13（社群類別）在 `2026-10-18-seller-governance-consolidated.md`；A7-D8 在 `2026-10-20-admin-review-queue.md`；A7-D9、D14–D18、D20 在 `2026-10-29-account-suspension-and-moderation.md`；A7-D10 在 `2026-09-18-sse-push-platform-architecture.md`；A7-D11 與 D-sync 在 `2026-10-23-social-counts-in-stats-tables.md`；A7-D19 在 `2026-10-30-identity-self-hosted-federated-login.md`；跨模組讀寫（`pub_*`、D4 收窄）在 `2026-09-24-go-modular-monolith.md` 2026-10-18 修訂段；A7-D23 O5、A7-D28 第 7 點在同檔的依賴表；A7-D1–D5′ 在 A3 計畫的 `step10d-a7-social-brief.md`。本檔不重複 |

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-04） |
+| 領域 | seller |
 | 日期 | 2026-10-04 |
 | 影響範圍 | `internal/modules/seller`（prospect）、`internal/modules/agent`（vendor portal 取 email）、`internal/legacy`（ai-service 的 prospect 搜尋與網站）、admin 的商家名單（步驟 10） |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8h-1；取代 seller `CARRYOVER.md`「比對鍵存成 4 個單值欄位」與「`status <> 'ARCHIVED'` 的 T2 述詞」兩列的 7c 決定（Will 2026-10-02） |

@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | frontend |
 | 日期 | 2026-07-12 |
 | 影響範圍 | `hawkr-website/lib/analytics`、`hawkr_buyer`／`hawkr_seller` 的 analytics 層、`services/java/order-service`（MP backstop） |
 | 對應規格 | `docs/detailed-design/47-ga4-cross-platform-analytics-detailed-design.md` |

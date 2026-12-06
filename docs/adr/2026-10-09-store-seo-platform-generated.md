@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will 2026-10-09，選項 C） |
+| 領域 | seller |
 | 日期 | 2026-10-09 |
 | 影響範圍 | seller 模組（`stores.seo_title`、`seo_description`、`UpdateSEO`）、`api/` 的 `SellerAdminService.UpdateStore`（刪除）與 `PublicStore`、`Store` 的 SEO 欄位（reserved）、`internal/legacy/sellerserver`、gateway 的賣家 DTO、website 的店家頁 metadata、admin（SEO 頁已於 10e 第 1 刀刪除） |
 | 取代 | 設計書 48 的「賣家 SEO override 全鏈路」（admin → gateway → seller-service → revalidate）；`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10-decision-brief.md` 的 B7（SEO 維持只有 admin） |

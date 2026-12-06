@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | fulfillment |
 | 日期 | 2026-09-11 |
 | 影響範圍 | payment-service 物流成本結算 |
 

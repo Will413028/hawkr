@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted；§1 superseded by `2026-09-27-delegation-module.md`（代行整個成為 delegation 模組）；§2 superseded by `2026-09-24-go-modular-monolith.md`（D4：intent、寫入、稽核同一個 transaction）。遷移計畫 A2（2026-09-27）起：§1 的 Operation Session 與稽核落在單體的 identity 模組，舊的 DelegationService 由單體的 legacy listener 提供；§4 的 exchange 照舊，事件在確認的 transaction 內排入 River job 送出，不再經 outbox；§3、§5 仍有效 |
+| 領域 | identity |
 | 日期 | 2026-09-18（決策內容成形於 2026-08-09） |
 | 影響範圍 | account-service、seller-service、Gateway、MQ topology |
 | 路徑基準 | `backend/` |

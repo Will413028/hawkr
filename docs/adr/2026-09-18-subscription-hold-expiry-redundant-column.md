@@ -3,6 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted |
+| 領域 | catalog |
 | 日期 | 2026-09-18 |
 | 影響範圍 | 67 號 `recurring_inventory_hold`／`recurring_capacity_hold`／`recurring_cycle` |
 
