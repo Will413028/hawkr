@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will 2026-10-17） |
+| 狀態 | superseded by `2026-12-06-multi-locale-architecture-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 領域 | contract |
 | 日期 | 2026-10-17 |
 | 影響範圍 | website（買家頁、賣家中心）、buyer-app、seller-app、`packages/hawkr-api-ts`、`packages/hawkr_api`、`packages/hawkr_auth`、單體的 `internal/httpapi/rpc` 與各模組的伺服器文字、identity（`preferred_locale`）、notification（A8）、`website/docs/legal`、共用文案目錄（刀 L′） |
