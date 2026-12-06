@@ -456,7 +456,6 @@ export interface AdminInvoiceJobDetail {
 	amountBreakdown: InvoiceAmountBreakdown;
 	providerExchanges: ProviderExchangeItem[];
 	idempotencyKey: string;
-	shipmentStatus: string;
 	auditLogs: InvoiceAuditLogItem[];
 	manualUnlock: ManualUnlockInfo;
 }
@@ -553,43 +552,22 @@ export interface InvoiceDocumentSummary {
  * `[]SellerInvoiceDocumentItem` 本身，沒有那個 admin 專屬型別。
  * ⇒ 「訂單／賣家」那一欄畫不出賣家；賣家維度只剩 `store_id` 篩選框。
  *
- * ✅ **`paidAt` 與 `shipmentStatus` 已由後端填值**（backend#3019，2026-09-02）：
- * `paidAt` 取 `invoice_documents.paid_at`（開票當下落下的收款時點）；
- * `shipmentStatus` 由 invoice-service 逐頁向 shipping-service 批次查。
- *
- * 🔴 **`shipmentStatus` 的空字串只有在 `shipmentStatusDegraded === false` 時
- * 才等於「還沒出貨」。** 兩者塌在一起正是本欄原本不敢畫的理由——降級時每一列都是
- * 空字串，而空白會被讀成「還沒出貨」，那是一句我們無從得知的話。
- * ⇒ 讀這一欄之前**必須**先看 `InvoiceDocumentsPagedData.shipmentStatusDegraded`。
- *
- * 🔴 值域是 `ShippingStatus` 的 value（數字字串，例 `"210"`），不是人類可讀文案 ⇒
- * 一律走 `codeLabel(SHIPPING_STATUS_LABEL, …)`，前端不得手寫中文。
- *
  * ⚠️ 2026-09-02 之前建立的文件 `paid_at` 是 NULL ⇒ 那些列的 `paidAt` 仍是空字串。
  * 那是誠實的「不知道」，不是本頁的 bug。
  */
-/**
- * 端點 30／47 的分頁 data：標準四欄 ＋ 一個布林。
- *
- * `shipmentStatusDegraded === true` ＝ 這一頁的 `shipmentStatus` 沒有取到
- * （shipping-service 不可用／逾時），**不是**「這些訂單都還沒出貨」。
- * 降級是**整批**的性質（後端一次 RPC 涵蓋整頁），所以它在 data 層而不是逐列。
- */
-export interface InvoiceDocumentsPagedData
-	extends InvoicePagedData<AdminInvoiceDocumentItem> {
-	shipmentStatusDegraded: boolean;
-}
-
 export interface AdminInvoiceDocumentItem {
 	summary: InvoiceDocumentSummary;
 	orderNo: string;
 	paidAt: string;
 	buyerKind: string;
 	invoiceMode: string;
-	shipmentStatus: string;
 	updatedAt: string;
 	latestJobId: string;
 }
+
+/** 端點 30／47 的分頁 data。 */
+export type InvoiceDocumentsPagedData =
+	InvoicePagedData<AdminInvoiceDocumentItem>;
 
 /** 一行發票品項。⚠️ `DISCOUNT` 行的 `netAmount` 是**負數**，顯示為 `-NT$ 120`，不取絕對值。 */
 export interface InvoiceLine {

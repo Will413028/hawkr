@@ -174,7 +174,6 @@ test("staff and infrastructure paths never reach next-intl: no rewrite, no redir
 		"/adm/2685914682/products",
 		"/adm/unavailable",
 		"/sentinel",
-		"/store-map/return",
 		"/api",
 		"/api/health",
 		"/.well-known/apple-developer-merchantid-domain-association",
@@ -190,11 +189,7 @@ test("staff and infrastructure paths never reach next-intl: no rewrite, no redir
 });
 
 test("a subpath of a single non-localized path is an ordinary unknown path: next-intl's twin, which has no route", async () => {
-	for (const path of [
-		"/sentinel/account/orders",
-		"/apple-icon/products/1",
-		"/store-map/return/x",
-	]) {
+	for (const path of ["/sentinel/account/orders", "/apple-icon/products/1"]) {
 		const response = await siteMiddleware(request(path));
 		assert.equal(rewrittenTo(response), `/zh-TW${path}`, path);
 	}

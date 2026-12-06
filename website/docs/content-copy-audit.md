@@ -77,7 +77,6 @@ Last updated: 2026-05-12
 | `/account` | Stub：我的帳戶 | 如果保留 hub，應列出訂單、收藏、優惠券、地址、通知、設定 |
 | `/account/orders` | H1 `我的訂單` | 訂單列表要強化狀態文案：待付款、待出貨、配送中、已完成、售後中 |
 | `/account/orders/[orderNo]` | 訂單詳情；區塊：商品、收件地址、付款資訊、金額 | 每個狀態給使用者下一步，例如「等待賣家出貨」「可申請退換貨」 |
-| `/account/orders/[orderNo]/tracking` | H1 `物流追蹤`；收件資訊、運送進度 | 物流文案要有時間軸、最新狀態、異常處理 |
 | `/account/orders/[orderNo]/return` | H1 `申請退換貨`；選商品、退款原因、退貨方式、送出成功 | 生鮮售後文案要要求照片、描述問題、時限、退款方式 |
 | `/account/orders/[orderNo]/review` | H1 `評價商品` | 評價表單要提示：品質、包裝、配送、是否回購 |
 | `/account/addresses` | H1 `收件地址` | 地址空狀態要引導新增；表單 hint 要標示手機/地址格式 |
@@ -117,7 +116,6 @@ Last updated: 2026-05-12
 | `/seller-center/coupons/new`, `/edit` | 建立/編輯優惠券；名稱、類型、金額/百分比、最低消費、上限、起訖時間 | 表單 hint 要防止誤設：百分比 1-99、時間、發行上限 |
 | `/seller-center/me` | H1 `商店設定`；商店資訊、進階設定 | 商店文案要變成公開商家頁的資料來源，欄位提示要說明會顯示在哪 |
 | `/seller-center/me/certifications` | H1 `商家認證`；公司資訊、商家營運資訊、補充文件、收款帳戶 | 認證頁文案要降低焦慮：為何需要、會如何保護、審核多久、哪裡會公開 |
-| `/seller-center/me/shipping` | H1 `物流與退貨`；黑貓宅急便、7-11 店到店、認證 gate | 物流設定要清楚說明每種溫層、費用、適用商品、何時可用 |
 | `/seller-center/ai` | H1 `AI 工具`；即將推出；AI 商品文案、圖片美化、客服建議、行銷文案 | AI 頁目前是 roadmap，可保留但應標示 beta/可用功能入口 |
 
 ## Recommended Copy System

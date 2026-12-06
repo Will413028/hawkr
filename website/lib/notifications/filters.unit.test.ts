@@ -20,12 +20,12 @@ describe("buildNotificationFilters", () => {
 		const out = buildNotificationFilters(ut, [
 			entry(NotificationCategory.ORDER, NotificationChannel.INBOX),
 			entry(NotificationCategory.ORDER, NotificationChannel.PUSH),
-			entry(NotificationCategory.SHIPMENT_ANOMALY, NotificationChannel.PUSH),
+			entry(NotificationCategory.COMMENT, NotificationChannel.PUSH),
 		]);
 		expect(out).toEqual([
 			{ value: 0, label: "全部" },
 			{ value: NotificationCategory.ORDER, label: "訂單" },
-			{ value: NotificationCategory.SHIPMENT_ANOMALY, label: "配送異常" },
+			{ value: NotificationCategory.COMMENT, label: "留言" },
 		]);
 	});
 

@@ -31,15 +31,13 @@ function captureConfirmBody() {
 }
 
 describe("confirm 的 wire body", () => {
-	it("3001 的 confirm body 逐鍵固定", async () => {
+	it("confirm body 逐鍵固定", async () => {
 		const seen = captureConfirmBody();
 
 		await confirmCheckout({
 			checkoutId: "chk-1",
 			items: ITEMS,
-			shippingMethod: "3001",
 			deliveryTemp: "3202",
-			receiverZipCode: "330",
 			recipientName: "王小明",
 			recipientPhone: "0912345678",
 			shippingAddress: "桃園市",
@@ -50,11 +48,9 @@ describe("confirm 的 wire body", () => {
 			"deliveryTemp",
 			"items",
 			"orderRemark",
-			"receiverZipCode",
 			"recipientName",
 			"recipientPhone",
 			"shippingAddress",
-			"shippingMethod",
 			"shippingNote",
 		]);
 	});

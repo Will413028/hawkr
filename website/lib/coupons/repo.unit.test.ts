@@ -71,7 +71,6 @@ describe("fetchAvailableCoupons", () => {
 		expect(
 			getCartCouponAvailability(coupon, {
 				orderAmount: 500,
-				shippingFee: 0,
 				now: Date.parse("2026-07-11T00:00:00.000Z"),
 			}),
 		).toEqual({ usable: true, reason: null });

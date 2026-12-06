@@ -118,11 +118,7 @@ describe("PreferencesClient", () => {
 
 	it("不可關閉的項目鎖住且不呼叫更新", async () => {
 		mocks.entries = [
-			entry(
-				NotificationCategory.SHIPMENT_ANOMALY,
-				NotificationChannel.PUSH,
-				false,
-			),
+			entry(NotificationCategory.COMMENT, NotificationChannel.PUSH, false),
 		];
 		const view = mount();
 		const box = view.container.querySelector(
@@ -159,11 +155,7 @@ describe("PreferencesClient", () => {
 				false,
 			),
 			entry(NotificationCategory.ANNOUNCEMENT, NotificationChannel.PUSH, true),
-			entry(
-				NotificationCategory.SHIPMENT_ANOMALY,
-				NotificationChannel.PUSH,
-				false,
-			),
+			entry(NotificationCategory.COMMENT, NotificationChannel.PUSH, false),
 		];
 		const view = mount();
 		const rows = view.container.querySelectorAll("li");

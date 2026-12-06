@@ -15,7 +15,7 @@ export default function CardDetails({
 	hrefLabel = "前往這個頁面",
 }: {
 	id: string;
-	body: string;
+	body?: string;
 	notes?: string[];
 	steps?: string[];
 	stepsLabel?: string;
@@ -25,9 +25,11 @@ export default function CardDetails({
 	const allNotes = notes ?? [];
 	return (
 		<>
-			<p className="font-[var(--font-chinese)] text-[length:var(--text-base)] font-normal leading-[26px] text-[var(--ink-body)] m-0">
-				{body}
-			</p>
+			{body ? (
+				<p className="font-[var(--font-chinese)] text-[length:var(--text-base)] font-normal leading-[26px] text-[var(--ink-body)] m-0">
+					{body}
+				</p>
+			) : null}
 			{allNotes.map((n) => (
 				<div
 					key={`${id}-note-${n}`}

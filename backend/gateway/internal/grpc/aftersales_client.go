@@ -114,13 +114,6 @@ func (c *AftersalesClient) CancelShipment(ctx context.Context, req *pb.CancelShi
 	return c.client.CancelShipment(ctx, req)
 }
 
-// RetryPrintReturnLabel 7-11 退貨出貨便代碼人工重試列印（§5.3.7）
-func (c *AftersalesClient) RetryPrintReturnLabel(ctx context.Context, req *pb.RetryPrintReturnLabelRequest) (*pb.RetryPrintReturnLabelResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	return c.client.RetryPrintReturnLabel(ctx, req)
-}
-
 // SubmitAppeal 買家提交申訴
 func (c *AftersalesClient) SubmitAppeal(ctx context.Context, req *pb.SubmitAppealRequest) (*pb.SubmitAppealResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)

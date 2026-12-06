@@ -63,8 +63,6 @@ func registerProductRoutes(public *gin.RouterGroup, app *gin.RouterGroup, admin 
 		sellerHandle(appCategories, "GET", CategoriesTree, authz.CapProductManage, h.GetSellerCategoryTree)
 	}
 
-	sellerHandleAuthed(app, "POST", ShippingQuotesPath, authz.CapProductManage, h.CalculateShippingOptions)
-
 	appHashtags := app.Group(HashtagsPath)
 	appHashtags.Use(middleware.JWTAuth())
 	{

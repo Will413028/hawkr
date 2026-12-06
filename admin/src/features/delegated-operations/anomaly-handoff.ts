@@ -13,9 +13,7 @@
  * 200、頁面照樣渲染，只是帶過來的訂單完全沒有落點，**畫面上看不出來**。
  */
 
-/** 異常監控頁的五個 tab。與 `page.tsx` 的 `TabKey` 同一組值。 */
 export const ANOMALY_TAB_KEYS = [
-	"shipping",
 	"orders",
 	"payments",
 	"refunds",

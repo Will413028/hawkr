@@ -49,7 +49,6 @@ test("seller navigation draws its icons through SellerSidebarIcon", () => {
 		"ticket",
 		"users",
 		"wallet",
-		"truck",
 		"shield",
 		"block",
 		"settings",

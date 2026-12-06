@@ -212,6 +212,7 @@ describe("edit and delete failures use the localized error on the row", () => {
 		});
 		fireEvent.click(screen.getByText("儲存"));
 		await waitFor(() => expect(repo.updateComment).toHaveBeenCalled());
+		await screen.findByRole("alert");
 		expect(alert).not.toHaveBeenCalled();
 		for (const box of screen.getAllByRole("alert")) {
 			expect(box.textContent).not.toContain("raw backend text");

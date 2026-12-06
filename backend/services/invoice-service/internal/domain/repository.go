@@ -1641,10 +1641,6 @@ type AdjustmentRepository interface {
 	AdminCancel(ctx context.Context, id int64, expectedVersion int64, cancelReasonCode string, now time.Time) (bool, error)
 }
 
-// NewComplaint 是 K01（買家提出申訴）的落庫輸入。
-//
-// SlaDueAt 由呼叫端用 BusinessCalendar.ComplaintSlaDueAt 算好傳入：該欄 NOT NULL 且
-// 必須在建案當下落庫（§5.1.14），不能掛在 shipping-service 的可用性上。
 type NewComplaint struct {
 	ID                 int64
 	DocumentID         int64

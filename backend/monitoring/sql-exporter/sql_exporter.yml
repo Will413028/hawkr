@@ -1,10 +1,7 @@
-# SQL Exporter — 業務正確性 metrics（#898 假日資料覆蓋等）
-#
 # 依 §22：偵測歸 observability（本 exporter），非 application @Scheduled/reconciler。
 # 部署：co-located 於各 infra 主機（dev-infra / prod-infra），連「本地」的業務 DB
 #       （dev = 本地 Postgres、prod = Aliyun RDS）。env 標籤由 Prometheus scrape target 提供。
 # DSN：不寫死於此檔；由環境變數注入（含密碼，走各主機 infra/.env），本檔以 ${VAR} 引用：
-#   SHIPPING_DSN   例：postgresql://dbadmin:<pwd>@postgres:5432/hawkr_shipping?sslmode=disable（dev）
 #   ACCOUNT_DSN    例：postgresql://dbadmin:<pwd>@postgres:5432/hawkr_account?sslmode=disable（dev）
 #   INVOICE_DSN    例：postgresql://dbadmin:<pwd>@postgres:5432/hawkr_invoice?sslmode=disable（dev）
 #                  prod 改 host=<rds> 且 sslmode=require。
@@ -20,13 +17,6 @@ global:
   max_idle_connections: 3
 
 jobs:
-  - job_name: shipping
-    collectors:
-      - holiday
-    static_configs:
-      - targets:
-          shipping: '${SHIPPING_DSN}'
-
   - job_name: account
     collectors:
       - delegation
@@ -44,19 +34,6 @@ jobs:
           invoice: '${INVOICE_DSN}'
 
 collectors:
-  # #898：假日資料尚有幾天覆蓋 = MAX(holiday_date) - CURRENT_DATE（hawkr_shipping.holidays）
-  # 空表 / 資料耗盡 → 回 -1（觸發 critical），提醒下年度資料未匯入。
-  - collector_name: holiday
-    metrics:
-      - metric_name: hawkr_holiday_coverage_days
-        type: gauge
-        help: 'Days of holiday data coverage remaining = MAX(holiday_date) - today; -1 if empty (issue #898)'
-        values:
-          - coverage_days
-        query: |
-          SELECT COALESCE(MAX(holiday_date) - CURRENT_DATE, -1)::float8 AS coverage_days
-          FROM holidays
-
   # 56 號 ADM 代行營運 §8.2.3：OBS2/3/4/9/12/13 ＋ OBS14（本案唯一資料源）。
   # 這七支沒有其他來源——漏掉本 collector 的後果是六條告警 PromQL 回 no data、
   # 永不觸發，而 no data 與「值為 0」在 `> 0` 的表達式上完全一樣。

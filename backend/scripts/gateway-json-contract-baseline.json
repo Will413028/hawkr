@@ -7,7 +7,7 @@
   "check_a": [
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 19701,
+      "line_hint": 16713,
       "key": "acceptedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -15,7 +15,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14688,
+      "line_hint": 12537,
       "key": "actorAccountId",
       "direction": "spec",
       "count": 2,
@@ -23,7 +23,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 1781,
+      "line_hint": 1722,
       "key": "actor_account_id",
       "direction": "spec",
       "count": 1,
@@ -31,7 +31,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 17708,
+      "line_hint": 14902,
       "key": "approvedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -39,7 +39,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 18861,
+      "line_hint": 15876,
       "key": "createdByAccountId",
       "direction": "spec",
       "count": 1,
@@ -47,7 +47,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 17725,
+      "line_hint": 14919,
       "key": "requestedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -55,7 +55,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14655,
+      "line_hint": 12504,
       "key": "reviewedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -63,7 +63,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 16622,
+      "line_hint": 13902,
       "key": "sellerAccountId",
       "direction": "spec",
       "count": 2,
@@ -71,7 +71,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14672,
+      "line_hint": 12521,
       "key": "submittedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -119,7 +119,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_admin.go",
-      "line_hint": 1448,
+      "line_hint": 1446,
       "key": "actor_account_id",
       "direction": "swagger",
       "count": 1,
@@ -127,7 +127,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 378,
+      "line_hint": 374,
       "key": "acceptedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -135,7 +135,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 96,
+      "line_hint": 92,
       "key": "actorAccountId",
       "direction": "outbound",
       "count": 1,
@@ -143,7 +143,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 287,
+      "line_hint": 283,
       "key": "approvedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -151,7 +151,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 334,
+      "line_hint": 330,
       "key": "createdByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -159,7 +159,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 286,
+      "line_hint": 282,
       "key": "requestedByAccountId",
       "direction": "outbound",
       "count": 1,

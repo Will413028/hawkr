@@ -1072,9 +1072,6 @@ export default function CertificationsClient() {
 							<li>
 								<Link href="/seller-center/products/new">新增第一個商品</Link>
 							</li>
-							<li>
-								<Link href="/seller-center/me/shipping">設定配送方式</Link>
-							</li>
 						</ul>
 					</section>
 				)}

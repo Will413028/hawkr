@@ -13,7 +13,6 @@ func registerAdminNonManagedRoutes(app, admin *gin.RouterGroup, h *handler.Holde
 		asAdmin.GET("", h.ListAfterSaleCasesForAdmin)
 		asAdmin.GET(AdminAfterSalesAppeals, h.ListAppealsForAdmin)
 		asAdmin.POST(AdminAfterSalesDecide, h.DecideAppealForAdmin)
-		asAdmin.POST(AdminAfterSalesRetryPrintReturnLabel, h.RetryPrintReturnLabel)
 		asAdmin.POST(AdminAfterSalesForceConfirmReceipt, h.ForceConfirmReceiptForAdmin)
 		asAdmin.GET(AdminAfterSalesDetail, h.GetAppealDetailForAdmin)
 	}

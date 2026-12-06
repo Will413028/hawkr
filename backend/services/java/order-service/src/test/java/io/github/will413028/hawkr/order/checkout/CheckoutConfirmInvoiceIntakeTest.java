@@ -5,11 +5,7 @@ import io.github.will413028.hawkr.order.TestIds;
 import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
 import io.github.will413028.hawkr.common.utils.code.InvoiceCarrierSelectionMode;
 import io.github.will413028.hawkr.common.utils.code.InvoiceDocumentKind;
-import io.github.will413028.hawkr.common.utils.code.ShippingFeePayer;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
 import io.github.will413028.hawkr.common.utils.code.ShippingTemperature;
-import io.github.will413028.hawkr.order.checkout.CheckoutValidator.AvailableOption;
-import io.github.will413028.hawkr.order.checkout.CheckoutValidator.FreeShippingResult;
 import io.github.will413028.hawkr.order.checkout.CheckoutValidator.ValidationResult;
 import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
 import io.github.will413028.hawkr.order.exception.OrderBusinessException;
@@ -20,13 +16,10 @@ import io.github.will413028.hawkr.invoice.grpc.ValidateOrderInvoiceInputInternal
 import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.InvoiceGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.ProductGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.order.service.OrderService;
 import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutResponse;
 import io.github.will413028.hawkr.product.grpc.ProductForCheckoutInfo;
 import io.github.will413028.hawkr.seller.grpc.SellerMeta;
-import io.github.will413028.hawkr.shipping.grpc.GetSellerShippingConfigResponse;
-import io.github.will413028.hawkr.shipping.grpc.SellerShippingConfigItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,19 +45,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code CheckoutConfirm} 端的發票採集（58 號 §6.1.2(b)、§7.1.2 步驟 1）。
- *
- * <p>🔴 <b>本檔第一支測試是「不要打爛線上 App」的機械保證</b>：
- * {@code hawkr_buyer} 已上架、直接呼叫 {@code /app/checkout/confirm}，且它送出的 body
- * 完全沒有 {@code invoice} 這個欄位
- * （{@code lib/features/cart/presentation/widgets/checkout_payment_sheet.dart}）。
- * 把 invoice 區塊改成必填 ⇒ {@link #confirmWithoutInvoiceBlockStillCreatesTheOrder} 轉紅。
- *
- * <p>fixture 走 7-11 店到店（3002）：{@code getSenderPostalCode} 對超商短路回空字串、
- * {@code resolveRoute} 固定 DOMESTIC，省掉與本案無關的郵遞區號推導；
- * Redis 快照由產線的 {@code buildPriceSnapshot} 組出（含政策五欄）——confirm 對缺政策的快照 fail-closed。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CheckoutConfirmInvoiceIntakeTest {
@@ -73,14 +53,12 @@ class CheckoutConfirmInvoiceIntakeTest {
     private static final long BUYER_ID = 2623900520L;
     private static final String SKU_ID = TestIds.id(5001L).toString();
     private static final String CHECKOUT_ID = "CHK-INVOICE-1";
-    private static final String METHOD = ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value();
     private static final String TEMP = ShippingTemperature.CHILLED.value();
 
     @Mock private ProductGrpcClient productGrpcClient;
     @Mock private SellerGrpcClient sellerGrpcClient;
     @Mock private InvoiceGrpcClient invoiceGrpcClient;
     @Mock private BuyerGrpcClient buyerGrpcClient;
-    @Mock private ShippingGrpcClient shippingGrpcClient;
     @Mock private CheckoutValidator checkoutValidator;
     @Mock private OrderService orderService;
     @Mock private StringRedisTemplate redisTemplate;
@@ -106,27 +84,12 @@ class CheckoutConfirmInvoiceIntakeTest {
                 .thenReturn(PrincipalResolution.allResolved(Map.of(STORE_ID, STORE_ID)));
         when(buyerGrpcClient.resolvePrincipals(anyList()))
                 .thenReturn(PrincipalResolution.allResolved(Map.of(BUYER_ID, BUYER_ID)));
-        when(shippingGrpcClient.getSellerShippingConfig(anyLong()))
-                .thenReturn(GetSellerShippingConfigResponse.newBuilder()
-                        .setCode(0)
-                        .addConfigs(SellerShippingConfigItem.newBuilder()
-                                .setShippingMethod(METHOD)
-                                .setGoodsType(TEMP)
-                                .setAvailable(true)
-                                .build())
-                        .build());
         when(sellerGrpcClient.getSellerMeta(anyLong())).thenReturn(SellerMeta.newBuilder()
                 .setSellerName("測試賣家")
                 .setCanAcceptOrders(true)
                 .build());
-        when(checkoutValidator.validate(anyList(), any()))
-                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of(), List.of(), 0));
-        when(checkoutValidator.lookupSingleOption(anyList(), any(), any(), any(), any()))
-                .thenReturn(new AvailableOption(
-                        ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP, ShippingTemperature.CHILLED,
-                        "7-11店到店（冷藏）", 60L, 60L, ShippingFeePayer.BUYER.value(), 0L, false));
-        when(checkoutValidator.checkFreeShipping(anyList(), anyString(), anyString(), any()))
-                .thenReturn(new FreeShippingResult(false, ShippingFeePayer.BUYER.value(), 0L));
+        when(checkoutValidator.validate(anyList()))
+                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of()));
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(orderService.createOrderFromCheckout(any())).thenReturn("O20260830001");
 
@@ -134,12 +97,12 @@ class CheckoutConfirmInvoiceIntakeTest {
                 .thenReturn(ValidateOrderInvoiceInputInternalResponse.newBuilder().setCode(0).build());
 
         service = new CheckoutService(productGrpcClient, sellerGrpcClient, buyerGrpcClient,
-                shippingGrpcClient, null, invoiceGrpcClient, checkoutValidator, orderService, new OrderPolicyResolver(), redisTemplate, null, null);
+                null, invoiceGrpcClient, checkoutValidator, orderService, new OrderPolicyResolver(), redisTemplate, null, null);
 
         OrderPolicySnapshot policy =
-                new OrderPolicyResolver().resolve(ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value());
+                new OrderPolicyResolver().resolve();
         when(valueOperations.getAndDelete(anyString())).thenReturn(
-                service.buildPriceSnapshot(1000L, 60L, 0L, 1060L, false, false, policy));
+                service.buildPriceSnapshot(1000L, 0L, 0L, 1000L, policy));
     }
 
     private static CheckoutConfirmRequest.Builder baseRequest() {
@@ -148,12 +111,10 @@ class CheckoutConfirmInvoiceIntakeTest {
                 .setCheckoutId(CHECKOUT_ID)
                 .addItems(CheckoutItem.newBuilder()
                         .setSkuId(SKU_ID).setProductId(TestIds.id(9001L).toString()).setQuantity("2").build())
-                .setShippingMethod(METHOD)
                 .setDeliveryTemp(TEMP)
                 .setRecipientName("王小明")
                 .setRecipientPhone("0912345678")
-                .setCvsStoreId("252698")
-                .setCvsStoreName("測試門市");
+                .setShippingAddress("台北市信義區測試路1號");
     }
 
     private OrderService.CreateOrderParams confirmAndCaptureParams(CheckoutConfirmRequest request) {
@@ -164,23 +125,6 @@ class CheckoutConfirmInvoiceIntakeTest {
         return captor.getValue();
     }
 
-    /**
-     * 🔴 <b>「preview 算出的政策要原封不動傳到建單」——這一行本身的守衛。</b>
-     *
-     * <p>BLOCKER 1 的第一句驗收就是「preview → order creation 不得遺失」，而
-     * {@code CheckoutService.confirm} 把 {@code policySnapshot} 放進 {@code CreateOrderParams}
-     * 的那一行<b>就是</b>那個「不遺失」的實體。
-     *
-     * <p>⚠️ 這一格在 2026-09-10 的對抗驗證中被指出**零守衛**，並實測坐實：
-     * 把那一行換成寫死的 {@code SELLER_MANAGED} 政策，order-service 的 <b>287 支測試全綠</b>
-     * ——既有的兩支新測試都繞過它（一支直呼 {@code OrderCreationTxHandler}、
-     * 一支直接呼叫六個 setter），而 DB 的
-     * {@code chk_orders_fulfillment_mode_consistent} 只約束 {@code shipping_method='3005'}
-     * ⇒ 「3002 配 SELLER_MANAGED」是合法列，PostgreSQL 不會叫。
-     *
-     * <p>期望值一律硬寫字面字串——用 {@code new OrderPolicyResolver().resolve(...)} 當期望值，
-     * resolver 被改壞時測試會跟著一起變，那種寫法零鑑別力。
-     */
     @Test
     @DisplayName("🔴 confirm 必須把 preview 凍結的政策原封不動傳進建單參數（BLOCKER 1 的那一行）")
     void confirmPassesTheFrozenPolicyIntoOrderCreation() {
@@ -190,8 +134,9 @@ class CheckoutConfirmInvoiceIntakeTest {
                 .as("政策快照必須傳下去，null 代表這一段被拿掉了")
                 .isNotNull();
         assertThat(params.policySnapshot().fulfillmentMode())
-                .as("本測試的配送方式是 3002（平台物流）——寫死成 SELLER_MANAGED 會在這裡被抓到")
-                .isEqualTo("PLATFORM_LOGISTICS");
+                .as("履約一律賣家自寄")
+                .isEqualTo("SELLER_MANAGED");
+        assertThat(params.policySnapshot().policyVersion()).isEqualTo("v1-foundation");
         assertThat(params.policySnapshot().commerceModel()).isEqualTo("SELLER_DIRECT");
         assertThat(params.policySnapshot().collectionModel()).isEqualTo("SELLER_MERCHANT");
         assertThat(params.policySnapshot().invoiceModel()).isEqualTo("SELLER_TO_BUYER");

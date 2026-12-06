@@ -14,7 +14,6 @@
 
 import { InvoiceProviderAccountStatus } from "@/lib/codemeta/enums";
 
-/** 照 `ShippingClient` 的 `shipping-pill--*` 四態。 */
 export type AmegoPillTone = "idle" | "pending" | "ok" | "alert";
 
 export interface AmegoSetupState {

@@ -12,7 +12,6 @@ export type SellerFeatureOverviewIconName =
 	| "products"
 	| "inventory"
 	| "orders"
-	| "fulfillment"
 	| "customers"
 	| "content"
 	| "messages"
@@ -71,19 +70,7 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 			"核對買家實付；後端有回傳時，同頁列出平台手續費與賣家入帳金額",
 		],
 	},
-	{
-		id: "seller-feature-fulfillment",
-		icon: "fulfillment",
-		title: "出貨與售後",
-		summary:
-			"商家認證完成且配送方式通過服務商開通後，才能使用對應操作；實際可用配送方式依包裹條件及服務商結果為準。",
-		features: [
-			"申請黑貓及 7‑11 配送",
-			"依包裹尺寸與重量試算可用配送方式及費用",
-			"處理黑貓預約叫件、7‑11 取號與寄件單列印",
-			"查詢物流進度與配送異常，並處理退貨、退款及售後申訴",
-		],
-	},
+
 	{
 		id: "seller-feature-customers",
 		icon: "customers",

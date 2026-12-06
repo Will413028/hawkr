@@ -20,7 +20,6 @@ func rlEngine(limiter *ratelimit.Limiter, policy middleware.RateLimitPolicy) *gi
 	ok := func(c *gin.Context) { c.String(http.StatusOK, "ok") }
 
 	r.GET("/api/v1/health", ok)
-	r.POST("/store_map/return", ok)
 
 	r.GET("/api/v1/public/products", ok)
 	r.GET("/api/v1/app/orders", ok)
@@ -54,7 +53,6 @@ func TestRateLimiter_ExemptPathsNeverLimited(t *testing.T) {
 
 	exempt := []struct{ method, path string }{
 		{"GET", "/api/v1/health"},
-		{"POST", "/store_map/return"},
 	}
 	for _, e := range exempt {
 		for i := 0; i < 5; i++ {

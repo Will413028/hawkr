@@ -8,7 +8,6 @@ import (
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
 	productpb "github.com/Will413028/hawkr/go-pkg/proto/product"
 	sellerpb "github.com/Will413028/hawkr/go-pkg/proto/seller"
-	shippingpb "github.com/Will413028/hawkr/go-pkg/proto/shipping"
 	"google.golang.org/grpc"
 )
 
@@ -75,9 +74,4 @@ func NewProductClientForTest(c productpb.ProductServiceClient) *ProductClient {
 // NewAftersalesClientForTest creates an AftersalesClient with the given mock proto client.
 func NewAftersalesClientForTest(c aftersalespb.AfterSalesServiceClient) *AftersalesClient {
 	return &AftersalesClient{client: c}
-}
-
-// NewShippingClientForTest creates a ShippingClient with the given mock proto client.
-func NewShippingClientForTest(c shippingpb.ShippingServiceClient) *ShippingClient {
-	return &ShippingClient{shippingClient: c}
 }

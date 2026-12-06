@@ -41,7 +41,7 @@ function baseDraft() {
 		validateAt: 1,
 		seller: { key: "s1", name: "Seller" },
 		selectedSkuIds: ["sku1"],
-		shipping: { method: "home", deliveryTemp: "normal", label: "宅配", fee: 0 },
+		deliveryTemp: "normal",
 		note: "",
 	};
 }

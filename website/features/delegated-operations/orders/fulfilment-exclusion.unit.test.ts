@@ -3,35 +3,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * 履約禁區的第一層在**前端**只有一個機械保證：代行訂單面的整條 import 鏈上不存在
- * 出貨模組（56 號 §8.1.1 層 1、mockup B19）。
- *
- * 設計書要求代行訂單頁「不渲染 row checkbox、批次列與任何出貨 CTA」，而且明說
- * **不是 `disabled`**。用一個 `if` 去關掉那些元素的話，禁區就退化成一個布林值：
- * 算錯、或有人日後在另一個分支多畫一顆按鈕，畫面就會出現一個打不到端點的出貨鍵，
- * 而沒有任何測試會轉紅。這一支測試把「不存在」變成可執行的斷言。
- *
- * ⚠️ **雙向都驗，只驗一邊等於沒驗**：代行側零命中的斷言，在「這些字串其實已經改名
- * 了」的情況下會空過。所以每一條禁令都同時斷言**賣家自己的頁面必須命中** —— 那一頁
- * 是本案唯一不准動的東西，它一旦不再命中，代表禁令的措辭已經與真實程式碼脫節。
- */
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const DELEGATED_ORDER_DIRS = [
 	"features/delegated-operations/orders",
 	"app/(delegated)/adm/[storeId]/orders",
 	"app/(delegated)/adm/api/orders",
 ];
-const SELLER_ORDERS_PAGE = "features/seller-center/orders/SellerOrdersPage.tsx";
 const SELLER_ORDERS_HOOK = "lib/hooks/useOrders.ts";
 
-/**
- * 註解要先剝掉再比對：本目錄的檔頭刻意寫出 `nextShipmentAction`／`ACTION_LABEL`
- * 這些名字來解釋「為什麼不沿用那一頁」，那是說明不是程式碼。剝法與
- * `scripts/check-no-emoji.ts` 同一支（區塊註解 ＋ 整行雙斜線）。JSX 註解也吃得到，
- * 因為它的內層就是一個區塊註解。
- */
 function stripComments(source: string): string {
 	return source
 		.replace(/\/\*[\s\S]*?\*\//g, "")
@@ -67,27 +46,12 @@ const delegatedFiles = DELEGATED_ORDER_DIRS.flatMap((dir) => walk(dir));
 /** 出貨／履約與「代行下不掛」的資料層。命中任一個都代表禁區被接回來了。 */
 const FORBIDDEN_IMPORT_TOKENS = [
 	"lib/seller/shipment",
-	"lib/seller/shipping",
-	"lib/shipping/anomalies",
 	"lib/after-sales",
-	"shipmentOperationStore",
-	"useSellerShipmentAnomalies",
 	"useSellerDashboard",
 	"useSellerWorkspaceRealtime",
 	"useSellerAfterSales",
 	"useSellerSelf",
 	"useQueryIdentity",
-	"lib/orders/repo",
-];
-
-/** 這些一定要在賣家頁上命中，否則上面的清單只是一串沒有意義的字串。 */
-const SELLER_PAGE_CONTROL_TOKENS = [
-	"lib/seller/shipment",
-	"lib/shipping/anomalies",
-	"shipmentOperationStore",
-	"useSellerShipmentAnomalies",
-	"useSellerDashboard",
-	"useSellerAfterSales",
 	"lib/orders/repo",
 ];
 
@@ -119,12 +83,6 @@ describe("代行訂單面：履約禁區", () => {
 		});
 	}
 
-	for (const token of SELLER_PAGE_CONTROL_TOKENS) {
-		it(`鑑別力：賣家訂單頁本來就有 ${token}`, () => {
-			expect(read(SELLER_ORDERS_PAGE)).toContain(token);
-		});
-	}
-
 	it("鑑別力：賣家中心外框本來就有 useSellerWorkspaceRealtime", () => {
 		expect(read(SELLER_SHELL)).toContain("useSellerWorkspaceRealtime");
 	});
@@ -137,13 +95,6 @@ describe("代行訂單面：履約禁區", () => {
 			expect(offenders).toEqual([]);
 		});
 	}
-
-	it("鑑別力：賣家訂單頁本來就有 checkbox 與批次列", () => {
-		const seller = read(SELLER_ORDERS_PAGE);
-		for (const token of FORBIDDEN_MARKUP_TOKENS) {
-			expect(seller).toContain(token);
-		}
-	});
 
 	it("代行訂單面只有 GET：沒有任何寫入方法", () => {
 		const offenders = delegatedFiles.filter((file) =>

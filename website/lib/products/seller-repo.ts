@@ -114,19 +114,9 @@ export interface SellerProductDetail extends SellerProductListItem {
 	skus?: ProductSku[];
 }
 
-/**
- * A single deliverable shipping option carried on a SKU (mirrors the seller
- * app's `shippingMethods` entry and the backend `CreateShippingMethodInput` /
- * `handler.ShippingMethodResponse`). Stored snake_case in the form draft and
- * serialised to camelCase (`{ type, temperature, feePayer, freeThreshold }`)
- * at submit. All values are CodeMeta strings — see `lib/codemeta/enums.ts`.
- */
 export interface SkuShippingMethod {
-	/** ShippingMethod value: "3001" 黑貓宅急便 / "3002" 7-11店到店 */
 	type: string;
-	/** ShippingFeePayer value: "3101" 買方 / "3102" 賣方。 */
 	fee_payer: string;
-	/** 免運門檻（新台幣元字串；僅賣家負擔時有效，"0" = 無條件免運）。 */
 	free_threshold: string;
 }
 
@@ -152,7 +142,6 @@ export interface ProductSku {
 	length_cm?: string;
 	width_cm?: string;
 	height_cm?: string;
-	/** 此 SKU 可選的配送方案（黑貓 / 711 × 溫層），含運費負擔方與免運門檻。 */
 	shipping_methods?: SkuShippingMethod[];
 }
 
@@ -859,73 +848,6 @@ export function upsertCategoryNode(
 
 	const next = visit(tree);
 	return foundParent ? next : tree;
-}
-
-/** One carrier option the backend says fits a given package. Mirrors
- *  `handler.ShippingOptionItem` (camelCase, all-string). */
-export interface ShippingQuoteOption {
-	/** ShippingMethod value ("3001" 黑貓 / "3002" 7-11)。 */
-	shippingMethod: string;
-	/** Carrier display name from the backend ("黑貓宅急便"…)。 */
-	displayName: string;
-	/** 運費（新台幣元字串）。 */
-	fee: string;
-	/** 預計到貨天數（字串）。 */
-	estimatedDays: string;
-}
-
-export interface ShippingQuoteResult {
-	shippingOptions: ShippingQuoteOption[];
-}
-
-export interface ShippingQuoteInput {
-	length: string;
-	width: string;
-	height: string;
-	weight: string;
-	/** WeightUnit value ("3301" 公斤 / "3302" 台斤 / "3303" 公克) — matches the
-	 *  seller app, which passes `spec.unitCode` (the value, not "KG"). */
-	weightUnit: string;
-}
-
-/**
- * `POST /app/shipping_quotes` — given package dimensions + weight, the backend
- * returns the carrier options that fit (per-carrier size / weight
- * limits) plus their fees. Drives the product form's 可配送方案 picker exactly
- * like the seller app's spec screen. Throws with the backend message on a 4xx
- * (e.g. 4301「所有配送方式都超過尺寸或重量限制」) so the UI can surface it.
- */
-export async function fetchShippingQuotes(
-	input: ShippingQuoteInput,
-): Promise<ShippingQuoteResult> {
-	const env = await authedFetch<{ shippingOptions?: unknown[] }>(
-		"/app/shipping_quotes",
-		{
-			method: "POST",
-			json: input,
-			throwOnHttpError: false,
-		},
-	);
-	const data = env.data as { shippingOptions?: unknown[] } | null | undefined;
-	const opts = Array.isArray(data?.shippingOptions) ? data.shippingOptions : [];
-	if (opts.length === 0) {
-		const msg = env.message ?? env.msg;
-		if (msg) throw new Error(msg);
-		return { shippingOptions: [] };
-	}
-	return {
-		shippingOptions: opts
-			.map((o) => {
-				const r = (o ?? {}) as Record<string, unknown>;
-				return {
-					shippingMethod: String(r.shippingMethod ?? r.type ?? ""),
-					displayName: String(r.displayName ?? r.label ?? ""),
-					fee: String(r.fee ?? ""),
-					estimatedDays: String(r.estimatedDays ?? ""),
-				};
-			})
-			.filter((o) => o.shippingMethod),
-	};
 }
 
 /** camelCase SKU exactly as `handler.CreateSkuInput` wants it on the wire. */

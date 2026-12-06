@@ -378,44 +378,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 
 ---
 
-## LabelPrintStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping, order, aftersales
-- **DB 儲存欄位**: shipments.label_print_status（VARCHAR(4)，存 Value）
-- **說明**: 超商出貨單列印 / 宅配託運單取號的外部呼叫四態狀態機。賣家觸發後寫入 `REQUESTED`，PayUni 同步 API 失敗轉 `FAILED`，PayUni Print Webhook（`ApiType=Print`，超商）或同步 PDF 下載成功（宅配）轉 `SUCCEEDED`。共用同一狀態機處理超商與宅配兩條列印路徑。前端依此判斷「重列印」「重試」按鈕可用性，後端排程依 `REQUESTED 過久 / FAILED` 觸發補拉與重試。詳見 06-Shipping 設計書 §2.4。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| NONE | NONE | 4101 | 未列印 | 物流單建立後預設值；尚未觸發任何列印呼叫 |
-| REQUESTED | REQUESTED | 4102 | 列印中 | 已呼叫 PayUni 列印 API，等待 Print Webhook 回填代碼（超商）或 PDF 下載（宅配） |
-| SUCCEEDED | SUCCEEDED | 4103 | 已列印 | PayUni Print Webhook 回填三段碼（超商）或 PDF 下載成功並上傳 OSS（宅配） |
-| FAILED | FAILED | 4104 | 列印失敗 | PayUni 同步 API 拋例外，或 reconciliation 確認 PayUni 端無此 ShipTradeNo |
-
----
-
-## TcatCallStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping, order
-- **DB 儲存欄位**: shipments.tcat_call_status（VARCHAR(4)，存 Value）
-- **說明**: 黑貓宅配叫車（PayUni `call_tcat` API）的外部呼叫四態狀態機。賣家點「呼叫黑貓」寫入 `REQUESTED`，PayUni 同步 API 成功 → `SUCCEEDED`、retry 後仍失敗 → `FAILED`（同時 `provider_message` 落地 PayUni 原始錯誤）。前端依此控制「再次預約」按鈕；reconciliation 不重打（PayUni 黑貓叫車為一次性同步 API，無 webhook，失敗只能由賣家重試）。詳見 06-Shipping 設計書 §2.4 / §5.4。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| NONE | NONE | 4201 | 未叫件 | 宅配物流單建立後預設值；尚未呼叫黑貓 |
-| REQUESTED | REQUESTED | 4202 | 叫件中 | 已呼叫 PayUni call_tcat，等待同步回應（短暫過渡狀態） |
-| SUCCEEDED | SUCCEEDED | 4203 | 已叫件 | PayUni 回傳成功，黑貓司機已接單，`tcat_call_time` 同步寫入 |
-| FAILED | FAILED | 4204 | 叫件失敗 | PayUni 同步 API retry 後仍失敗（地址錯誤、假日、配額等），需賣家修正後重試 |
-
----
-
 ## PayUniSubmitStatus
 
 - **類別**: 業務狀態碼
@@ -442,7 +404,7 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 - **前端可見**: Yes
 - **使用服務**: social, gateway
 - **DB 儲存欄位**: cms_post.publish_status（SMALLINT，存 Value）
-- **說明**: 貼文的發布狀態。cms_post 原本只有 hidden_at 這個平台強制下架旗標、沒有發布狀態概念；代行營運要能建立草稿而不讓貼文當場進入買家 feed，故新增本欄。「已排程待發布」不是本 enum 的值，由 cms_post.schedule_state = pending 表達：publish_status 答「貼文現在對買家可不可見」、schedule_state 答「有沒有一個待執行的排程任務」，同一個事實不放兩個載體。碼段依據：4000~4399 已被 ProductStatus / LabelPrintStatus / TcatCallStatus / PayUniSubmitStatus 佔用，4400 起為最小的連續空段。詳見 [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)。
+- **說明**: 貼文的發布狀態。cms_post 原本只有 hidden_at 這個平台強制下架旗標、沒有發布狀態概念；代行營運要能建立草稿而不讓貼文當場進入買家 feed，故新增本欄。「已排程待發布」不是本 enum 的值，由 cms_post.schedule_state = pending 表達：publish_status 答「貼文現在對買家可不可見」、schedule_state 答「有沒有一個待執行的排程任務」，同一個事實不放兩個載體。碼段依據：避開 PayUniSubmitStatus 使用的 4300 段，採用 4400 段。詳見 [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)。
 - **歷史背景**: 2026-08 新建，隨 56 號代行營運上線。
 - **特殊方法**: 無
 

@@ -104,7 +104,7 @@ async function seedBuyerData(ownerId: string) {
 		validateAt: 1,
 		seller: { key: "s1", name: "陳記" },
 		selectedSkuIds: ["sku-1"],
-		shipping: { method: "home", deliveryTemp: "normal", label: "宅配", fee: 0 },
+		deliveryTemp: "normal",
 		recipient: { name: "王小明", phone: "0912000000", line: "台北市…" },
 		note: "",
 	});
@@ -356,34 +356,6 @@ test("換帳號會清掉購物車 UI state 的備註 / 優惠券 / 收件地址�
 		useCartUiStore.getState().selectedAddressId,
 		null,
 		"換帳號後不該沿用上一位選定的收件地址",
-	);
-});
-
-test("換帳號會清掉賣家訂單操作鎖（sessionStorage 背後的 store 也走同一條清除路徑）", async () => {
-	const { syncLocalPrivateState } = await import(
-		"../lib/auth/local-private-state"
-	);
-	const { useSellerShipmentOperationStore } = await import(
-		"../features/seller-center/orders/shipmentOperationStore"
-	);
-	syncLocalPrivateState("1001");
-	useSellerShipmentOperationStore.getState().startTcatReservation("O317257731");
-	assert.ok(
-		useSellerShipmentOperationStore.getState().operations.O317257731,
-		"seed: 操作鎖應存在",
-	);
-
-	syncLocalPrivateState("2002");
-
-	assert.deepEqual(
-		useSellerShipmentOperationStore.getState().operations,
-		{},
-		"換帳號後不該讓下一位賣家看到上一位訂單編號被鎖住",
-	);
-	assert.equal(
-		ss.getItem("hawkr:seller-shipment-operations"),
-		null,
-		"sessionStorage 也應清乾淨",
 	);
 });
 

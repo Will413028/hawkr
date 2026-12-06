@@ -50,10 +50,6 @@ const EXPECTED_FINAL_ROUTE: Partial<
 	"/seller-center": {
 		pathname: "/seller-center/dashboard",
 	},
-	"/seller-center/shipments/anomalies": {
-		pathname: "/seller-center/orders",
-		search: "?tab=in_transit",
-	},
 };
 
 const ERROR_SHELL =

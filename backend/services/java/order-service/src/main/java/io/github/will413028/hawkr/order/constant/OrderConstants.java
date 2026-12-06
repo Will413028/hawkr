@@ -17,6 +17,8 @@ public final class OrderConstants {
      */
     public static final String ORDER_NO_PREFIX = "ORD";
 
+    public static final long CHECKOUT_SHIPPING_FEE = 0L;
+
     /**
      * 退款申請編號前綴
      */

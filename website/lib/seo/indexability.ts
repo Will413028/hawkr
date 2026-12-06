@@ -22,7 +22,6 @@ export const PRIVATE_PREFIXES = [
 	"/checkout",
 	"/cart",
 	"/payment",
-	"/store-map",
 	"/login",
 	"/register",
 	"/search",

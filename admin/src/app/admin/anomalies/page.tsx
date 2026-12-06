@@ -11,12 +11,11 @@ import {
 	MaterialSymbol,
 	type MaterialSymbolName,
 } from "@hawkr/icons/material-symbol";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { StatusBadge } from "@/components/UI";
-import type { BadgeVariant } from "@/components/UI/StatusBadge";
 import {
 	type AnomalyHandoff,
 	parseAnomalyHandoff,
@@ -26,12 +25,7 @@ import {
 	ORDER_STATUS_LABEL,
 	PAYMENT_METHOD_LABEL,
 	PROVIDER_SOURCE_LABEL,
-	SHIPMENT_ANOMALY_ACK_ACTION_LABEL,
-	SHIPMENT_ANOMALY_SEVERITY_LABEL,
-	SHIPMENT_ANOMALY_SEVERITY_ORDER,
-	SHIPMENT_ANOMALY_TYPE_LABEL,
 	SHIPPING_METHOD_LABEL,
-	SHIPPING_STATUS_LABEL,
 	toOptions,
 } from "@/lib/codemeta";
 import { connectErrorText } from "@/lib/error-text";
@@ -63,10 +57,9 @@ import {
 } from "./payment-lists";
 import ResolveAnomalyAction from "./ResolveAnomalyAction";
 
-type TabKey = "shipping" | "orders" | "payments" | "refunds" | "grants";
+type TabKey = "orders" | "payments" | "refunds" | "grants";
 
 const TABS: Array<{ key: TabKey; label: string; icon: MaterialSymbolName }> = [
-	{ key: "shipping", label: "配送異常", icon: "local_shipping" },
 	{ key: "orders", label: "異常訂單", icon: "assignment_late" },
 	{ key: "payments", label: "付款異常", icon: "credit_card" },
 	{ key: "refunds", label: "退款異常", icon: "money_off" },
@@ -97,17 +90,6 @@ function formatAmount(raw: string | undefined): string {
 	const n = Number(raw);
 	if (!Number.isFinite(n)) return raw || "—";
 	return `NT$ ${n.toLocaleString()}`;
-}
-
-function severityVariant(sev: string): BadgeVariant {
-	switch (sev) {
-		case "HIGH":
-			return "danger";
-		case "MEDIUM":
-			return "warning";
-		default:
-			return "gray";
-	}
 }
 
 function pageBtnStyle(disabled: boolean): React.CSSProperties {
@@ -217,301 +199,6 @@ const actionBtnStyle: React.CSSProperties = {
 	cursor: "pointer",
 	marginRight: 6,
 };
-
-const ignoreBtnStyle: React.CSSProperties = {
-	...actionBtnStyle,
-	border: "1px solid #9ca3af",
-	color: "#6b7280",
-};
-
-interface AdminShipmentAnomaly {
-	shipmentId: string;
-	orderNo: string;
-	storeId: string;
-	anomalyType: string;
-	anomalyTypeLabel: string;
-	severity: string;
-	shippingMethod: string;
-	shipmentStatus: string;
-	detectedAt: string;
-	ackAction: string;
-	actedAt: string;
-	sellerAckAction: string;
-	sellerActedAt: string;
-}
-
-interface ShipmentAnomalyListResp {
-	code: number;
-	data: {
-		records: AdminShipmentAnomaly[];
-		total: string;
-		page: string;
-		pageSize: string;
-	};
-}
-
-function ShippingAnomaliesTab() {
-	const qc = useQueryClient();
-	const [page, setPage] = useState(1);
-	const [anomalyType, setAnomalyType] = useState("");
-	const [severity, setSeverity] = useState("");
-	const [showAcked, setShowAcked] = useState(false);
-	const [sellerId, setSellerId] = useState("");
-	const [sellerIdApplied, setSellerIdApplied] = useState("");
-
-	const queryKey = [
-		"anomalies",
-		"shipping",
-		{ page, anomalyType, severity, showAcked, sellerId: sellerIdApplied },
-	];
-
-	const { data, isLoading } = useQuery({
-		queryKey,
-		queryFn: async () => {
-			const params = new URLSearchParams({
-				page: String(page),
-				page_size: String(PAGE_SIZE),
-				show_acknowledged: String(showAcked),
-			});
-			if (anomalyType) params.set("anomaly_type", anomalyType);
-			if (severity) params.set("severity", severity);
-			if (sellerIdApplied) params.set("store_id", sellerIdApplied);
-			const res = await api.get<ShipmentAnomalyListResp>(
-				`/api/v1/admin/shipments/anomalies?${params}`,
-			);
-			return {
-				records: res?.data?.records || [],
-				total: Number(res?.data?.total) || 0,
-			};
-		},
-	});
-
-	const act = useMutation({
-		mutationFn: (vars: {
-			shipmentId: string;
-			anomalyType: string;
-			action: "acknowledge" | "ignore";
-		}) =>
-			api.post(
-				`/api/v1/admin/shipments/anomalies/${vars.shipmentId}/${vars.anomalyType}/${vars.action}`,
-				{},
-			),
-		onSuccess: () =>
-			qc.invalidateQueries({ queryKey: ["anomalies", "shipping"] }),
-		onError: (e: unknown) =>
-			alert(`操作失敗：${e instanceof Error ? e.message : String(e)}`),
-	});
-
-	const records = data?.records ?? [];
-	const total = data?.total ?? 0;
-
-	return (
-		<div>
-			<div
-				className="filters"
-				style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}
-			>
-				<select
-					className="filter-select"
-					value={anomalyType}
-					onChange={(e) => {
-						setAnomalyType(e.target.value);
-						setPage(1);
-					}}
-				>
-					<option value="">所有異常類型</option>
-					{toOptions(SHIPMENT_ANOMALY_TYPE_LABEL).map(([v, l]) => (
-						<option key={v} value={v}>
-							{l}
-						</option>
-					))}
-				</select>
-				<select
-					className="filter-select"
-					value={severity}
-					onChange={(e) => {
-						setSeverity(e.target.value);
-						setPage(1);
-					}}
-				>
-					<option value="">所有嚴重度</option>
-					{toOptions(
-						SHIPMENT_ANOMALY_SEVERITY_LABEL,
-						SHIPMENT_ANOMALY_SEVERITY_ORDER,
-					).map(([v, l]) => (
-						<option key={v} value={v}>
-							{l}
-						</option>
-					))}
-				</select>
-				<input
-					className="filter-select"
-					type="text"
-					placeholder="賣家 ID"
-					value={sellerId}
-					onChange={(e) => setSellerId(e.target.value)}
-					onKeyDown={(e) => {
-						if (e.key === "Enter") {
-							setSellerIdApplied(sellerId.trim());
-							setPage(1);
-						}
-					}}
-				/>
-				<label
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: 6,
-						color: "#374151",
-					}}
-				>
-					<input
-						type="checkbox"
-						checked={showAcked}
-						onChange={(e) => {
-							setShowAcked(e.target.checked);
-							setPage(1);
-						}}
-					/>
-					含已處理 / 已忽略
-				</label>
-			</div>
-
-			<div className="table-container">
-				<table className="data-table">
-					<thead>
-						<tr>
-							<th style={thStyle}>訂單 / 出貨單</th>
-							<th style={thStyle}>賣家</th>
-							<th style={thStyle}>異常類型</th>
-							<th style={thStyle}>嚴重度</th>
-							<th style={thStyle}>物流方式 / 貨態</th>
-							<th style={thStyle}>偵測時間</th>
-							<th style={thStyle}>Admin 處置</th>
-							<th style={thStyle}>賣家處置</th>
-							<th style={thStyle}>操作</th>
-						</tr>
-					</thead>
-					<tbody>
-						<StateRow
-							loading={isLoading}
-							empty={records.length === 0}
-							colSpan={9}
-						>
-							{records.map((r) => {
-								const acted = !!r.ackAction;
-								return (
-									<tr key={`${r.shipmentId}-${r.anomalyType}`}>
-										<td style={tdStyle}>
-											<div style={{ fontWeight: 600 }}>{r.orderNo || "—"}</div>
-											<div style={{ fontSize: 12, color: "#9ca3af" }}>
-												#{r.shipmentId}
-											</div>
-										</td>
-										<td style={tdStyle}>{r.storeId || "—"}</td>
-										<td style={tdStyle}>
-											{r.anomalyTypeLabel ||
-												codeLabel(SHIPMENT_ANOMALY_TYPE_LABEL, r.anomalyType)}
-										</td>
-										<td style={tdStyle}>
-											<StatusBadge variant={severityVariant(r.severity)}>
-												{codeLabel(SHIPMENT_ANOMALY_SEVERITY_LABEL, r.severity)}
-											</StatusBadge>
-										</td>
-										<td style={tdStyle}>
-											<div>
-												{codeLabel(SHIPPING_METHOD_LABEL, r.shippingMethod)}
-											</div>
-											<div style={{ fontSize: 12, color: "#9ca3af" }}>
-												{codeLabel(SHIPPING_STATUS_LABEL, r.shipmentStatus)}
-											</div>
-										</td>
-										<td style={tdStyle}>{formatDT(r.detectedAt)}</td>
-										<td style={tdStyle}>
-											{acted ? (
-												<div>
-													<StatusBadge
-														variant={
-															r.ackAction === "IGNORED" ? "gray" : "success"
-														}
-													>
-														{codeLabel(
-															SHIPMENT_ANOMALY_ACK_ACTION_LABEL,
-															r.ackAction,
-														)}
-													</StatusBadge>
-													<div style={{ fontSize: 12, color: "#9ca3af" }}>
-														{formatDT(r.actedAt)}
-													</div>
-												</div>
-											) : (
-												<span style={{ color: "#9ca3af" }}>未處理</span>
-											)}
-										</td>
-										<td style={tdStyle}>
-											{r.sellerAckAction ? (
-												<div>
-													<StatusBadge
-														variant={
-															r.sellerAckAction === "IGNORED"
-																? "gray"
-																: "success"
-														}
-													>
-														{codeLabel(
-															SHIPMENT_ANOMALY_ACK_ACTION_LABEL,
-															r.sellerAckAction,
-														)}
-													</StatusBadge>
-													<div style={{ fontSize: 12, color: "#9ca3af" }}>
-														{formatDT(r.sellerActedAt)}
-													</div>
-												</div>
-											) : (
-												<span style={{ color: "#9ca3af" }}>—</span>
-											)}
-										</td>
-										<td style={tdStyle}>
-											<button
-												type="button"
-												style={actionBtnStyle}
-												disabled={act.isPending}
-												onClick={() =>
-													act.mutate({
-														shipmentId: r.shipmentId,
-														anomalyType: r.anomalyType,
-														action: "acknowledge",
-													})
-												}
-											>
-												標記已處理
-											</button>
-											<button
-												type="button"
-												style={ignoreBtnStyle}
-												disabled={act.isPending}
-												onClick={() =>
-													act.mutate({
-														shipmentId: r.shipmentId,
-														anomalyType: r.anomalyType,
-														action: "ignore",
-													})
-												}
-											>
-												忽略
-											</button>
-										</td>
-									</tr>
-								);
-							})}
-						</StateRow>
-					</tbody>
-				</table>
-			</div>
-			<Pagination page={page} total={total} onPage={setPage} />
-		</div>
-	);
-}
 
 interface AbnormalOrder {
 	orderNo: string;
@@ -1173,7 +860,7 @@ export default function AnomaliesPage() {
 		() => parseAnomalyHandoff(searchParams),
 		[searchParams],
 	);
-	const [tab, setTab] = useState<TabKey>(handoff.tab ?? "shipping");
+	const [tab, setTab] = useState<TabKey>(handoff.tab ?? "orders");
 
 	return (
 		<div>
@@ -1181,7 +868,7 @@ export default function AnomaliesPage() {
 				<div>
 					<div className="page-title">異常監控</div>
 					<div className="page-subtitle">
-						配送 / 訂單 / 付款 / 退款 / 轉帳 跨服務異常集中處理（issue #1327）
+						訂單 / 付款 / 退款 / 轉帳 跨服務異常集中處理（issue #1327）
 					</div>
 				</div>
 			</div>
@@ -1246,7 +933,6 @@ export default function AnomaliesPage() {
 				))}
 			</div>
 
-			{tab === "shipping" && <ShippingAnomaliesTab />}
 			{tab === "orders" && <AbnormalOrdersTab handoff={handoff} />}
 			{tab === "payments" && <PaymentAnomaliesTab />}
 			{tab === "refunds" && <RefundAnomaliesTab />}

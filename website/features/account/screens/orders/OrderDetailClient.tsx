@@ -12,7 +12,6 @@ import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/st
 import { OrderInvoiceSection } from "@/features/invoices/order/OrderInvoiceSection";
 import OrderStatusTimeline from "@/features/orders/components/OrderStatusTimeline";
 import {
-	formatShippingMethodLabel,
 	PAYMENT_METHOD_LABEL,
 	PAYMENT_STATUS_LABEL,
 	PaymentMethod,
@@ -379,36 +378,6 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 										</dd>
 									</>
 								) : null}
-								{order.shipping.method ? (
-									<>
-										<dt className="m-0 text-[0.8125rem] text-hk-muted max-[540px]:mt-2 max-[540px]:first-of-type:mt-0">
-											配送方式
-										</dt>
-										<dd className="m-0 break-words text-sm text-hk-body">
-											{formatShippingMethodLabel(order.shipping.method)}
-										</dd>
-									</>
-								) : null}
-								{order.shipping.storeName ? (
-									<>
-										<dt className="m-0 text-[0.8125rem] text-hk-muted max-[540px]:mt-2 max-[540px]:first-of-type:mt-0">
-											取貨門市
-										</dt>
-										<dd className="m-0 break-words text-sm text-hk-body">
-											{order.shipping.storeName}
-										</dd>
-									</>
-								) : null}
-								{order.shipping.trackingNo ? (
-									<>
-										<dt className="m-0 text-[0.8125rem] text-hk-muted max-[540px]:mt-2 max-[540px]:first-of-type:mt-0">
-											物流追蹤號
-										</dt>
-										<dd className="m-0 break-words text-sm text-hk-body">
-											<strong>{order.shipping.trackingNo}</strong>
-										</dd>
-									</>
-								) : null}
 							</dl>
 						</section>
 					) : null}
@@ -470,15 +439,6 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 					/>
 
 					<section className="flex gap-2 flex-wrap justify-end mt-4">
-						{order.status === "shipping" ? (
-							<Button
-								href={`/account/orders/${order.orderNo}/tracking`}
-								variant="bordered"
-								color="default"
-							>
-								查看物流
-							</Button>
-						) : null}
 						{order.canConfirm && order.status !== "delivered" ? (
 							<Button
 								disabled={busy}

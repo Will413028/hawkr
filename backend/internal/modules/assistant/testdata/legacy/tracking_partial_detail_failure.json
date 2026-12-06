@@ -116,9 +116,7 @@
                 "seller_name": "阿嬤的菜園",
                 "ship_time": "",
                 "shipping_method": "黑貓冷藏",
-                "shipping_status": "IN_TRANSIT",
-                "shipping_status_desc": "",
-                "status": "待出貨（物流單已建立，待出貨）"
+                  "status": "待出貨（物流單已建立，待出貨）"
               }
             ]
           }

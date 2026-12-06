@@ -27,7 +27,6 @@ import {
  * 單一路徑（底下沒有東西；`/sentinel/account/orders` 這種子路徑不是它，要照一般路徑處理，
  * 否則會被放行到 `[locale]=sentinel` 底下去渲染頁面）：
  *   /sentinel            快取金絲雀的探針（基礎設施，沒有讀者）
- *   /store-map/return    PayUni 超商地圖的回呼 route handler，網址由第三方設定
  *   /apple-icon          根層的圖示 metadata route，沒有文字
  *   /opengraph-image     根層的分享圖 metadata route，網址由 SOCIAL_IMAGE_PATH 明寫
  *   /apple-app-site-association  public/ 的 iOS universal links 檔，沒有副檔名（上線時由 assets 直接回應，
@@ -39,7 +38,6 @@ export const NON_LOCALIZED_PREFIXES = ["/api", "/adm", "/.well-known"] as const;
 
 export const NON_LOCALIZED_EXACT = [
 	"/sentinel",
-	"/store-map/return",
 	"/apple-icon",
 	"/opengraph-image",
 	"/apple-app-site-association",

@@ -13,7 +13,7 @@ import (
 
 const specPath = "../../../api/openapi/openapi.yaml"
 
-const maxRESTOperations = 213
+const maxRESTOperations = 178
 
 const (
 	notAnnotatedDelegated = "代行營運（delegatedHandle 註冊）的 handler 沒有 swag 註解"

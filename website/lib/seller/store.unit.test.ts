@@ -16,7 +16,6 @@ import {
 	isStoreSuspended,
 	missingRequirements,
 	needsOnboarding,
-	shippingGateOf,
 	storeIdOf,
 	storeImageUrls,
 } from "./store";
@@ -26,75 +25,6 @@ function my(
 ) {
 	return create(GetMyStoreResponseSchema, init);
 }
-
-describe("shippingGateOf", () => {
-	const status = (active: boolean, missing: SellerRequirement[]) =>
-		my({
-			capabilities: [
-				create(CapabilityStatusSchema, {
-					capability: SellerCapability.SHIPPING_SETUP,
-					active,
-					missing,
-				}),
-			],
-		});
-
-	it("opens only when SHIPPING_SETUP is active", () => {
-		expect(shippingGateOf(status(true, []))).toBe("open");
-	});
-
-	it("missing ONBOARDING_COMPLETE gates on certification", () => {
-		expect(
-			shippingGateOf(status(false, [SellerRequirement.ONBOARDING_COMPLETE])),
-		).toBe("certification");
-	});
-
-	it("suspension or pending deletion outranks KYC in the missing list", () => {
-		expect(
-			shippingGateOf(
-				status(false, [
-					SellerRequirement.NOT_SUSPENDED,
-					SellerRequirement.ONBOARDING_COMPLETE,
-				]),
-			),
-		).toBe("suspended");
-		expect(
-			shippingGateOf(status(false, [SellerRequirement.NOT_PENDING_DELETION])),
-		).toBe("pending_deletion");
-	});
-
-	it("is unknown (never the certification gate) when the server did not report the capability", () => {
-		expect(shippingGateOf(my({}))).toBe("unknown");
-		expect(shippingGateOf(null)).toBe("unknown");
-		expect(
-			shippingGateOf(status(false, [SellerRequirement.STORE_ACTIVE])),
-		).toBe("unknown");
-		expect(shippingGateOf(status(false, []))).toBe("unknown");
-	});
-
-	it("pending deletion > suspended > certification when several are missing", () => {
-		expect(
-			shippingGateOf(
-				status(false, [
-					SellerRequirement.NOT_PENDING_DELETION,
-					SellerRequirement.NOT_SUSPENDED,
-					SellerRequirement.ONBOARDING_COMPLETE,
-				]),
-			),
-		).toBe("pending_deletion");
-	});
-
-	it("is independent of PUBLIC_LISTING (certified + not-yet-public still opens)", () => {
-		const m = my({
-			capabilities: [
-				...activeStatuses([SellerCapability.SHIPPING_SETUP]),
-				publicListingStatus([SellerRequirement.LOGO]),
-			],
-		});
-		expect(shippingGateOf(m)).toBe("open");
-		expect(isStoreCertified(m)).toBe(true);
-	});
-});
 
 describe("isStoreCertified", () => {
 	it("is certified when ONBOARDING_COMPLETE is not among the missing requirements", () => {

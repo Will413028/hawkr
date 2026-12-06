@@ -46,11 +46,11 @@ test("沒有參數就是一張乾淨的異常監控頁", () => {
 	assert.deepEqual(parseAnomalyHandoff(undefined), EMPTY_ANOMALY_HANDOFF);
 });
 
-test("tab 只收五個合法值，其餘退回 null 讓頁面用自己的預設", () => {
-	for (const key of ["shipping", "orders", "payments", "refunds", "grants"]) {
+test("tab 只收四個合法值，其餘退回 null 讓頁面用自己的預設", () => {
+	for (const key of ["orders", "payments", "refunds", "grants"]) {
 		assert.equal(parseAnomalyHandoff(q(`tab=${key}`)).tab, key);
 	}
-	for (const bad of ["order", "ORDERS", "", "../"]) {
+	for (const bad of ["shipping", "order", "ORDERS", "", "../"]) {
 		assert.equal(
 			parseAnomalyHandoff(q(`tab=${encodeURIComponent(bad)}`)).tab,
 			null,
@@ -84,8 +84,8 @@ test("異常監控頁把交接參數接進 tab、查詢與畫面", () => {
 	);
 	assert.match(
 		text,
-		/useState<TabKey>\(handoff\.tab \?\? "shipping"\)/u,
-		"tab 沒有被套用 ⇒ 從訂單抽屜點過來會落在配送異常那一頁",
+		/useState<TabKey>\(handoff\.tab \?\? "orders"\)/u,
+		"tab 沒有被套用 ⇒ 從訂單抽屜點過來會落在預設 tab",
 	);
 	assert.match(
 		text,

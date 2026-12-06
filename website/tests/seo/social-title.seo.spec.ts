@@ -59,7 +59,6 @@ const ROUTES = [
 	"/seller-center/dashboard",
 	"/seller-center/orders",
 	"/seller-center",
-	"/seller-center/shipments/anomalies",
 	"/products/99999999",
 	"/this-route-does-not-exist",
 ] as const;

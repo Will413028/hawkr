@@ -143,11 +143,6 @@ export const DYNAMIC_ROUTE_CATALOG: readonly DynamicRouteCatalogEntry[] = [
 		fixture: "protected-placeholder",
 	},
 	{
-		pattern: "/account/orders/[orderNo]/tracking",
-		access: "buyer",
-		fixture: "protected-placeholder",
-	},
-	{
 		pattern: "/account/reports/[id]",
 		access: "buyer",
 		fixture: "protected-placeholder",

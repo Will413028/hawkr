@@ -1,6 +1,5 @@
 "use client";
 
-import { postalCodeByTownCode } from "@hawkr/twaddr/lookup";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
@@ -22,36 +21,29 @@ import {
 } from "@/features/cart/components/CartProductTile";
 import { CouponSelectionSheet } from "@/features/cart/components/CouponSelectionSheet";
 import { SellerGroupCard } from "@/features/cart/components/SellerGroupCard";
-import { ShippingMethodGroup } from "@/features/cart/components/ShippingMethodGroup";
-import { StorePickupPickerSheet } from "@/features/cart/components/StorePickupPickerSheet";
 import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
-import { type Address, addressText } from "@/lib/addresses/repo";
+import { addressText } from "@/lib/addresses/repo";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/analytics/events";
 import { useAuth } from "@/lib/auth/context";
 import { type CartItem, parsePriceValue } from "@/lib/cart";
 import { getSavedItems, removeSavedItem, saveItem } from "@/lib/cart/saved";
+import { resolveDeliveryTemp } from "@/lib/checkout/delivery-temp";
 import { writeCheckoutDraft } from "@/lib/checkout/draft";
-import { isFreeShippingForSubtotal } from "@/lib/checkout/free-shipping";
-import {
-	type AvailableShippingOption,
-	calculateShippingFee,
-} from "@/lib/checkout/repo";
-import {
-	isShippingDestinationReady,
-	shippingDestinationKind,
-} from "@/lib/checkout/shipping-requirements";
-import { formatUnitLabel, ShippingMethod } from "@/lib/codemeta/enums";
+import { checkoutValidationBlock } from "@/lib/checkout/validation-block";
+import { formatUnitLabel } from "@/lib/codemeta/enums";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useAddresses } from "@/lib/hooks/useAddresses";
 import { useCart } from "@/lib/hooks/useCart";
 import { useCartCoupons } from "@/lib/hooks/useCartCoupons";
-import { useShippingOptions } from "@/lib/hooks/useShippingOptions";
-import { useStorePickups } from "@/lib/hooks/useStorePickups";
+import { useCheckoutValidation } from "@/lib/hooks/useCheckoutValidation";
 import { ossImageUrl } from "@/lib/media/cdn";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 import { CartPageHeader } from "./components/CartPageHeader";
 
 const STALE_VALIDATE_MS = 60_000;
+const ADDRESS_PROMPT = "請選擇收件地址";
+const VALIDATION_FAILED = "物流驗證失敗";
+const CHECKOUT_NOT_SYNCED = "結帳資料尚未同步完成，請再試一次";
 
 function ntFormat(n: number) {
 	return `NT$ ${Math.max(0, Math.round(n)).toLocaleString()}`;
@@ -67,10 +59,6 @@ function readStringField(value: unknown, keys: string[]) {
 		if (next != null && String(next) !== "") return String(next);
 	}
 	return "";
-}
-
-function addressZipCode(address: Pick<Address, "townCode">) {
-	return postalCodeByTownCode(address.townCode);
 }
 
 function sameSelection(
@@ -121,7 +109,6 @@ export default function CartClient() {
 	}, [cart.loading, cart.items]);
 
 	const addresses = useAddresses();
-	const storePickups = useStorePickups();
 
 	const selectionInitializedRef = React.useRef(false);
 	const clearCartPendingRef = React.useRef(false);
@@ -139,28 +126,14 @@ export default function CartClient() {
 	const couponSheetOpen = useCartUiStore((state) => state.couponSheetOpen);
 	const lastValidateAt = useCartUiStore((state) => state.lastValidateAt);
 	const note = useCartUiStore((state) => state.note);
-	const preciseShippingFee = useCartUiStore(
-		(state) => state.preciseShippingFee,
-	);
 	const selected = useCartUiStore((state) => state.selected);
 	const selectedAddressId = useCartUiStore((state) => state.selectedAddressId);
-	const selectedPickupId = useCartUiStore((state) => state.selectedPickupId);
-	const shippingDeliveryTemp = useCartUiStore(
-		(state) => state.shippingDeliveryTemp,
-	);
-	const shippingFeeLoading = useCartUiStore(
-		(state) => state.shippingFeeLoading,
-	);
-	const shippingMethod = useCartUiStore((state) => state.shippingMethod);
-	const shippingRefreshNonce = useCartUiStore(
-		(state) => state.shippingRefreshNonce,
-	);
-	const storePickupPickerOpen = useCartUiStore(
-		(state) => state.storePickupPickerOpen,
+	const validationRefreshNonce = useCartUiStore(
+		(state) => state.validationRefreshNonce,
 	);
 	const clearCoupon = useCartUiStore((state) => state.clearCoupon);
-	const requestShippingRefresh = useCartUiStore(
-		(state) => state.requestShippingRefresh,
+	const requestValidationRefresh = useCartUiStore(
+		(state) => state.requestValidationRefresh,
 	);
 	const setAddressPickerOpen = useCartUiStore(
 		(state) => state.setAddressPickerOpen,
@@ -172,24 +145,9 @@ export default function CartClient() {
 	);
 	const setLastValidateAt = useCartUiStore((state) => state.setLastValidateAt);
 	const setNote = useCartUiStore((state) => state.setNote);
-	const setPreciseShippingFee = useCartUiStore(
-		(state) => state.setPreciseShippingFee,
-	);
 	const setSelected = useCartUiStore((state) => state.setSelected);
 	const setSelectedAddressId = useCartUiStore(
 		(state) => state.setSelectedAddressId,
-	);
-	const setSelectedPickupId = useCartUiStore(
-		(state) => state.setSelectedPickupId,
-	);
-	const setShippingFeeLoading = useCartUiStore(
-		(state) => state.setShippingFeeLoading,
-	);
-	const setShippingSelection = useCartUiStore(
-		(state) => state.setShippingSelection,
-	);
-	const setStorePickupPickerOpen = useCartUiStore(
-		(state) => state.setStorePickupPickerOpen,
 	);
 	const [editingQty, setEditingQty] = React.useState<Record<string, string>>(
 		{},
@@ -262,66 +220,29 @@ export default function CartClient() {
 				})),
 		[selectedPurchasableItems],
 	);
-	const shippingState = useShippingOptions(
+	const validation = useCheckoutValidation(
 		checkoutItems,
 		signedIn && checkoutItems.length > 0,
-		shippingRefreshNonce,
+		validationRefreshNonce,
 	);
-	const shippingOptions: AvailableShippingOption[] = React.useMemo(
-		() => shippingState.options ?? [],
-		[shippingState.options],
-	);
+	const deliveryTemp = resolveDeliveryTemp(validation.deliveryTempIntersection);
+	const validationBlock = validation.loading
+		? null
+		: checkoutValidationBlock({
+				valid: validation.valid,
+				deliveryTemp,
+				validationErrors: validation.validationErrors,
+				fallback: VALIDATION_FAILED,
+			});
 	React.useEffect(() => {
-		if (!shippingState.loading && shippingState.options !== null) {
+		if (!validation.loading && validation.deliveryTempIntersection !== null) {
 			setLastValidateAt(Date.now());
 		}
-	}, [shippingState.loading, shippingState.options, setLastValidateAt]);
-
-	React.useEffect(() => {
-		if (shippingOptions.length === 0) {
-			if (shippingMethod !== "" || shippingDeliveryTemp !== "") {
-				setShippingSelection("", "");
-			}
-			return;
-		}
-		const exactMatch = shippingOptions.some(
-			(o) =>
-				o.shippingMethod === shippingMethod &&
-				(o.deliveryTemp ?? "") === shippingDeliveryTemp,
-		);
-		if (!exactMatch) {
-			const methodMatch = shippingOptions.find(
-				(o) => o.shippingMethod === shippingMethod,
-			);
-			const fallback = methodMatch ?? shippingOptions[0];
-			setShippingSelection(
-				fallback.shippingMethod,
-				fallback.deliveryTemp ?? "",
-			);
-		}
 	}, [
-		shippingOptions,
-		shippingMethod,
-		shippingDeliveryTemp,
-		setShippingSelection,
+		validation.loading,
+		validation.deliveryTempIntersection,
+		setLastValidateAt,
 	]);
-
-	const selectedShipping = React.useMemo<AvailableShippingOption | undefined>(
-		() =>
-			shippingOptions.find(
-				(o) =>
-					o.shippingMethod === shippingMethod &&
-					(o.deliveryTemp ?? "") === shippingDeliveryTemp,
-			) ?? shippingOptions.find((o) => o.shippingMethod === shippingMethod),
-		[shippingOptions, shippingMethod, shippingDeliveryTemp],
-	);
-	const isStorePickup =
-		shippingMethod === ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP;
-	const isHomeDelivery = shippingMethod === ShippingMethod.TAQBIN;
-	const freeShippingHit = isFreeShippingForSubtotal(
-		selectedShipping,
-		itemsSubtotal,
-	);
 
 	React.useEffect(() => {
 		if (
@@ -342,114 +263,13 @@ export default function CartClient() {
 		setSelectedAddressId,
 	]);
 
-	React.useEffect(() => {
-		if (
-			selectedPickupId != null &&
-			storePickups.pickups.some((p) => p.id === selectedPickupId)
-		) {
-			return;
-		}
-		if (storePickups.defaultPickup) {
-			setSelectedPickupId(storePickups.defaultPickup.id);
-		} else if (storePickups.pickups.length > 0) {
-			setSelectedPickupId(storePickups.pickups[0].id);
-		}
-	}, [
-		storePickups.pickups,
-		storePickups.defaultPickup,
-		selectedPickupId,
-		setSelectedPickupId,
-	]);
-
 	const selectedAddress = React.useMemo(
 		() => addresses.addresses.find((a) => a.id === selectedAddressId) ?? null,
 		[addresses.addresses, selectedAddressId],
 	);
-	const selectedPickup = React.useMemo(
-		() => storePickups.pickups.find((p) => p.id === selectedPickupId) ?? null,
-		[storePickups.pickups, selectedPickupId],
-	);
-
-	const baseShippingFee = selectedShipping?.fee ?? 0;
-	const shippingFee = React.useMemo(() => {
-		if (selectedItems.length === 0) return 0;
-		if (freeShippingHit) return 0;
-		if (isHomeDelivery && preciseShippingFee != null) return preciseShippingFee;
-		return baseShippingFee;
-	}, [
-		selectedItems.length,
-		freeShippingHit,
-		isHomeDelivery,
-		preciseShippingFee,
-		baseShippingFee,
-	]);
-
-	const preciseFeeKey = React.useMemo(
-		() =>
-			[
-				selectedAddressId ?? "",
-				selectedShipping?.shippingMethod ?? "",
-				selectedShipping?.deliveryTemp ?? "",
-				checkoutItems
-					.map((it) => `${it.skuId ?? it.productId}x${it.quantity}`)
-					.join(","),
-			].join("|"),
-		[selectedAddressId, selectedShipping, checkoutItems],
-	);
-	React.useEffect(() => {
-		void preciseFeeKey;
-		setPreciseShippingFee(null);
-	}, [preciseFeeKey, setPreciseShippingFee]);
-
-	React.useEffect(() => {
-		if (
-			!isHomeDelivery ||
-			!selectedAddress ||
-			!selectedShipping ||
-			selectedItems.length === 0 ||
-			preciseShippingFee != null
-		) {
-			setShippingFeeLoading(false);
-			return;
-		}
-		const zipCode = addressZipCode(selectedAddress);
-		if (!zipCode) {
-			setShippingFeeLoading(false);
-			return;
-		}
-		let cancelled = false;
-		setShippingFeeLoading(true);
-		void calculateShippingFee({
-			items: checkoutItems,
-			shippingMethod: selectedShipping.shippingMethod,
-			deliveryTemp: selectedShipping.deliveryTemp ?? "",
-			receiverZipCode: zipCode,
-		})
-			.then((r) => {
-				if (cancelled) return;
-				setPreciseShippingFee(r.shippingFee);
-			})
-			.catch(() => {})
-			.finally(() => {
-				if (!cancelled) setShippingFeeLoading(false);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [
-		isHomeDelivery,
-		selectedAddress,
-		selectedShipping,
-		selectedItems.length,
-		preciseShippingFee,
-		checkoutItems,
-		setPreciseShippingFee,
-		setShippingFeeLoading,
-	]);
-
 	const reportedErrorRef = React.useRef<string>("");
 	React.useEffect(() => {
-		const errs = shippingState.validationErrors;
+		const errs = validation.validationErrors;
 		if (errs.length === 0) return;
 		const codes = errs.map((e) => e.errorCode);
 		const sig = `${codes.join(",")}|${errs[0].errorMessage}`;
@@ -475,11 +295,11 @@ export default function CartClient() {
 		if (isStock || isOffShelf || isSelfPurchase) {
 			void cart.refresh();
 		}
-	}, [shippingState.validationErrors, cart.refresh]);
+	}, [validation.validationErrors, cart.refresh]);
 
 	const reportedSuspensionRef = React.useRef(false);
 	React.useEffect(() => {
-		if (shippingState.errorCode !== 9241) {
+		if (validation.errorCode !== 9241) {
 			reportedSuspensionRef.current = false;
 			return;
 		}
@@ -492,7 +312,7 @@ export default function CartClient() {
 			actionHref: "/cart",
 		});
 		void cart.refresh();
-	}, [shippingState.errorCode, cart.refresh]);
+	}, [validation.errorCode, cart.refresh]);
 
 	const cartCoupons = useCartCoupons({
 		storeId: activeSellerKey,
@@ -506,10 +326,9 @@ export default function CartClient() {
 				(candidate) =>
 					getCartCouponAvailability(candidate, {
 						orderAmount: itemsSubtotal,
-						shippingFee,
 					}).usable,
 			).length,
-		[cartCoupons.coupons, itemsSubtotal, shippingFee],
+		[cartCoupons.coupons, itemsSubtotal],
 	);
 
 	const activeCoupon = React.useMemo(() => {
@@ -522,27 +341,17 @@ export default function CartClient() {
 		if (!match) return null;
 		return getCartCouponAvailability(match, {
 			orderAmount: itemsSubtotal,
-			shippingFee,
 		}).usable
 			? match
 			: null;
-	}, [coupon, cartCoupons.coupons, itemsSubtotal, shippingFee]);
+	}, [coupon, cartCoupons.coupons, itemsSubtotal]);
 
 	const discount = React.useMemo(() => {
 		if (!activeCoupon) return 0;
 		return activeCoupon.estimatedDiscount;
 	}, [activeCoupon]);
 
-	const grandTotal = Math.max(0, itemsSubtotal + shippingFee - discount);
-
-	const shippingFeeLabel =
-		selectedPurchasableItems.length === 0
-			? "—"
-			: shippingState.loading || shippingFeeLoading
-				? "計算中…"
-				: shippingFee !== 0
-					? ntFormat(shippingFee)
-					: "免運";
+	const grandTotal = Math.max(0, itemsSubtotal - discount);
 
 	const selectionIsBusy = () =>
 		clearCartPendingRef.current ||
@@ -723,31 +532,22 @@ export default function CartClient() {
 	const handleClearCoupon = () => clearCoupon();
 
 	const checkoutHref = signedIn ? "/checkout" : "/login?redirect=/checkout";
-	const addressReady = isShippingDestinationReady(shippingMethod, {
-		hasAddress: selectedAddress != null,
-		hasStorePickup: selectedPickup != null,
-	});
-	const destinationKind = shippingDestinationKind(shippingMethod);
-	const addressPromptLabel =
-		destinationKind === "store-pickup"
-			? "請選擇取貨門市"
-			: destinationKind === "address"
-				? "請選擇收件地址"
-				: "此配送方式尚未開放，請改選其他配送方式";
+	const addressReady = selectedAddress != null;
 	const canCheckout =
 		signedIn &&
 		selectedPurchasableItems.length > 0 &&
 		!selectionBusy &&
-		selectedShipping != null &&
+		deliveryTemp != null &&
 		addressReady &&
-		!shippingState.loading &&
-		!shippingState.error &&
-		!shippingFeeLoading &&
+		!validation.loading &&
+		!validation.error &&
+		validation.valid === true &&
 		!selectedPurchasableItems.some((it) => !it.skuId || it.productId == null);
 
 	const writeFrozenCheckoutDraft = React.useCallback(() => {
-		if (!activeSellerKey || !selectedShipping) return false;
-		if (!addressReady) return false;
+		if (!activeSellerKey || deliveryTemp == null || !selectedAddress) {
+			return false;
+		}
 		const firstItem = selectedPurchasableItems[0];
 		if (!firstItem) return false;
 		writeCheckoutDraft({
@@ -760,39 +560,19 @@ export default function CartClient() {
 				logoUrl: firstItem.sellerLogoUrl,
 			},
 			selectedSkuIds: selectedPurchasableItems.map((it) => it.skuId),
-			shipping: {
-				method: selectedShipping.shippingMethod,
-				deliveryTemp: selectedShipping.deliveryTemp ?? "",
-				label: selectedShipping.label || "運送方式",
-				fee: shippingFee,
+			deliveryTemp,
+			recipient: {
+				id: selectedAddress.id,
+				name: readStringField(selectedAddress, [
+					"receiverName",
+					"receiverName",
+				]),
+				phone: readStringField(selectedAddress, [
+					"receiverPhone",
+					"receiverPhone",
+				]),
+				line: addressText(selectedAddress),
 			},
-			recipient:
-				destinationKind === "address" && selectedAddress
-					? {
-							id: selectedAddress.id,
-							name: readStringField(selectedAddress, [
-								"receiverName",
-								"receiverName",
-							]),
-							phone: readStringField(selectedAddress, [
-								"receiverPhone",
-								"receiverPhone",
-							]),
-							line: addressText(selectedAddress),
-							zipCode: addressZipCode(selectedAddress),
-						}
-					: undefined,
-			storePickup:
-				isStorePickup && selectedPickup
-					? {
-							id: selectedPickup.id,
-							storeId: selectedPickup.storeId,
-							storeName: selectedPickup.storeName,
-							storeAddress: selectedPickup.storeAddress,
-							receiverName: selectedPickup.receiverName,
-							receiverPhone: selectedPickup.receiverPhone,
-						}
-					: undefined,
 			coupon:
 				coupon && activeCoupon
 					? {
@@ -807,20 +587,15 @@ export default function CartClient() {
 		});
 		return true;
 	}, [
-		addressReady,
 		activeSellerKey,
 		activeCoupon,
 		coupon,
-		destinationKind,
+		deliveryTemp,
 		discount,
-		isStorePickup,
 		lastValidateAt,
 		note,
 		selectedAddress,
 		selectedPurchasableItems,
-		selectedPickup,
-		selectedShipping,
-		shippingFee,
 	]);
 
 	const handleCheckoutClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -830,29 +605,25 @@ export default function CartClient() {
 				emitCartToast({ message: "購物車更新中，請稍候再試", tone: "error" });
 			} else if (selectedPurchasableItems.length === 0) {
 				emitCartToast({ message: "請先選取本店可購買的商品", tone: "error" });
-			} else if (!selectedShipping) {
-				emitCartToast({ message: "請等待運送方式載入", tone: "error" });
-			} else if (shippingState.loading || shippingFeeLoading) {
+			} else if (validation.loading) {
 				emitCartToast({
-					message: "正在同步物流與運費，請稍候再試",
+					message: CHECKOUT_NOT_SYNCED,
 					tone: "error",
 				});
-			} else if (shippingState.error) {
-				emitCartToast({ message: shippingState.error, tone: "error" });
+			} else if (validation.error) {
+				emitCartToast({ message: validation.error, tone: "error" });
+			} else if (validationBlock) {
+				emitCartToast({ message: validationBlock, tone: "error" });
 			} else if (
 				selectedPurchasableItems.some((it) => !it.skuId || it.productId == null)
 			) {
 				emitCartToast({ message: "商品資料同步中，請稍後再試", tone: "error" });
 			} else if (!addressReady) {
 				emitCartToast({
-					message: addressPromptLabel,
+					message: ADDRESS_PROMPT,
 					tone: "error",
 				});
-				if (destinationKind === "store-pickup") {
-					setStorePickupPickerOpen(true);
-				} else if (destinationKind === "address") {
-					setAddressPickerOpen(true);
-				}
+				setAddressPickerOpen(true);
 			}
 			return;
 		}
@@ -863,13 +634,13 @@ export default function CartClient() {
 				message: "正在重新驗證商品資訊，請稍候再試",
 				tone: "error",
 			});
-			requestShippingRefresh();
+			requestValidationRefresh();
 			return;
 		}
 		if (!writeFrozenCheckoutDraft()) {
 			e.preventDefault();
 			emitCartToast({
-				message: "結帳資料尚未同步完成，請再試一次",
+				message: CHECKOUT_NOT_SYNCED,
 				tone: "error",
 			});
 		}
@@ -1038,10 +809,8 @@ export default function CartClient() {
 											storeView={storeViews.get(group.sellerStoreId)}
 											groupKey={groupKey}
 											isLocked={isLocked}
-											signedIn={signedIn}
 											selectionBusy={selectionBusy}
 											selected={selected}
-											preferredMethod={shippingMethod}
 											editingQty={editingQty}
 											onToggleGroup={toggleGroup}
 											onToggleItem={toggleItem}
@@ -1124,74 +893,43 @@ export default function CartClient() {
 						</div>
 
 						<section className="rounded-hk-lg border border-hk-border-soft bg-hk-surface-page p-3.5">
-							<h3 className="m-0 mb-2.5 cart-type-subtitle text-hk-heading">
-								運送方式
-							</h3>
-							{shippingState.loading && shippingOptions.length === 0 ? (
-								<p className="cart-page__summary-foot">計算可用運送方式…</p>
-							) : shippingState.validationErrors.length > 0 ? (
+							{validation.validationErrors.length > 0 ? (
 								<ul className="cart-page__shipping-errors">
-									{shippingState.validationErrors.map((e) => (
+									{validation.validationErrors.map((e) => (
 										<li key={`${e.errorCode}-${e.errorMessage}`}>
 											{e.errorMessage}
 										</li>
 									))}
 								</ul>
 							) : null}
-							{shippingState.error ? (
+							{validation.error ? (
 								<p
 									className="hkui-login__hint hkui-login__hint--error"
 									role="alert"
 								>
-									{shippingState.error}
+									{validation.error}
 								</p>
 							) : null}
-							{shippingOptions.length === 0 ? (
-								selectedItems.length === 0 && signedIn ? (
-									<div
-										className="flex flex-col items-center gap-2.5"
-										role="note"
+							{signedIn && selectedPurchasableItems.length > 0 ? (
+								<div className="shipping-group__target">
+									<button
+										type="button"
+										className={`shipping-group__target-row${selectedAddress ? "" : " shipping-group__target-row--missing"}`}
+										onClick={() => setAddressPickerOpen(true)}
 									>
-										<p className="cart-page__summary-foot">
-											請先從店家區塊勾選商品，才會計算可用運送方式
-										</p>
-									</div>
-								) : (
-									<p className="cart-page__summary-foot">
-										{!signedIn
-											? "登入後可查看可用運送方式"
-											: selectedPurchasableItems.some(
-														(it) => it.productId == null,
-													)
-												? "商品資料同步中⋯如持續顯示，請移除後重新加入購物車"
-												: "目前選擇的商品沒有合適的運送方式，請調整購物車內容"}
-									</p>
-								)
-							) : (
-								<>
-									<ShippingMethodGroup
-										options={shippingOptions}
-										selectedMethod={shippingMethod}
-										selectedDeliveryTemp={shippingDeliveryTemp}
-										onSelect={setShippingSelection}
-										addressLabel={
-											selectedAddress ? addressText(selectedAddress) : null
-										}
-										storePickupLabel={
-											selectedPickup
-												? `${selectedPickup.storeName} (店號 ${selectedPickup.storeId})`
-												: null
-										}
-										onPickAddress={() => setAddressPickerOpen(true)}
-										onPickStorePickup={() => setStorePickupPickerOpen(true)}
-										addressRequired={isHomeDelivery}
-										storePickupRequired={isStorePickup}
-									/>
-									{shippingFeeLoading ? (
-										<p className="cart-page__summary-foot">計算精準運費中…</p>
-									) : null}
-								</>
-							)}
+										<AppIcon name="location" size={20} />
+										<div className="shipping-group__target-text">
+											<strong>收件地址</strong>
+											<span>
+												{selectedAddress
+													? addressText(selectedAddress)
+													: ADDRESS_PROMPT}
+											</span>
+										</div>
+										<AppIcon name="chevron-right" size={20} />
+									</button>
+								</div>
+							) : null}
 						</section>
 
 						<section className="rounded-hk-lg border border-hk-border-soft bg-hk-surface-page p-3.5">
@@ -1274,17 +1012,6 @@ export default function CartClient() {
 									{ntFormat(itemsSubtotal)}
 								</dd>
 							</div>
-							<div className="flex items-baseline justify-between gap-3">
-								<dt className="m-0 cart-type-body text-hk-body">
-									運費
-									{isHomeDelivery && preciseShippingFee == null ? (
-										<small className="cart-type-support"> 估算</small>
-									) : null}
-								</dt>
-								<dd className="m-0 cart-type-amount text-hk-heading">
-									{shippingFeeLabel}
-								</dd>
-							</div>
 							{discount > 0 ? (
 								<div className="flex items-baseline justify-between gap-3">
 									<dt className="m-0 cart-type-body text-hk-body">折抵</dt>
@@ -1298,9 +1025,7 @@ export default function CartClient() {
 									應付金額
 								</dt>
 								<dd className="m-0 cart-type-total text-hk-primary-strong">
-									{shippingState.loading || shippingFeeLoading
-										? "計算中…"
-										: ntFormat(grandTotal)}
+									{validation.loading ? "計算中…" : ntFormat(grandTotal)}
 								</dd>
 							</div>
 						</dl>
@@ -1322,15 +1047,13 @@ export default function CartClient() {
 													(it) => !it.skuId || it.productId == null,
 												)
 											? "商品資料同步中"
-											: shippingState.loading || shippingFeeLoading
+											: validation.loading
 												? "物流計算中"
-												: shippingState.error
-													? "物流驗證失敗"
-													: !selectedShipping
-														? "請選擇運送方式"
-														: !addressReady
-															? addressPromptLabel
-															: `結帳本店商品（${selectedCount} 件）`
+												: validation.error || validationBlock
+													? VALIDATION_FAILED
+													: !addressReady
+														? ADDRESS_PROMPT
+														: `結帳本店商品（${selectedCount} 件）`
 								: "登入後結帳"}
 						</Link>
 
@@ -1351,25 +1074,11 @@ export default function CartClient() {
 				onClose={() => setAddressPickerOpen(false)}
 			/>
 
-			<StorePickupPickerSheet
-				open={storePickupPickerOpen}
-				pickups={storePickups.pickups}
-				selectedId={selectedPickupId}
-				loading={storePickups.loading}
-				error={storePickups.error}
-				onSelect={(id) => setSelectedPickupId(id)}
-				onCreate={async (body) => {
-					await storePickups.create(body);
-				}}
-				onClose={() => setStorePickupPickerOpen(false)}
-			/>
-
 			<CouponSelectionSheet
 				open={couponSheetOpen}
 				coupons={cartCoupons.coupons}
 				selectedTemplateId={coupon?.templateId ?? null}
 				orderAmount={itemsSubtotal}
-				shippingFee={shippingFee}
 				loading={cartCoupons.loading}
 				error={cartCoupons.error}
 				onSelect={(c) => {

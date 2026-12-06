@@ -29,7 +29,6 @@ test("private / thin paths are not indexable", () => {
 	assert.equal(isIndexable("/orders/abc"), false);
 	assert.equal(isIndexable("/payment"), false);
 	assert.equal(isIndexable("/register"), false);
-	assert.equal(isIndexable("/store-map"), false);
 });
 
 test("the public /seller funnel is not mistaken for /seller-center", () => {

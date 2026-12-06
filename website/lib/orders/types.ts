@@ -38,34 +38,9 @@ export interface OrderShipping {
 	city?: string;
 	district?: string;
 	method?: string;
-	trackingNo?: string;
 	deliveredAt?: number | null;
-	/** PayUni 物流序號（HOME / B2C / C2C 通用） */
-	shipTradeNo?: string;
-	/** 黑貓宅配 PDF 下載 URL（generate_home_label 取得） */
-	labelUrl?: string;
-	/** 7-11 交貨便代碼（8 碼，print_cvs_label 取得） */
-	odno?: string;
-	/** 7-11 C2C 驗證碼（4 碼） */
-	validationNo?: string;
 	/** 物流商出貨狀態（92 = 已建單 / tcatCalled = 已呼叫黑貓 等） */
 	shipmentStatus?: string;
-	/** 物流單號 */
-	shipmentNo?: string;
-	/** 寄件人姓名（顯示用） */
-	senderName?: string;
-	/** 寄件人電話 */
-	senderPhone?: string;
-	/** 取件門市代碼（7-11） */
-	storeCode?: string;
-	/** 取件門市名稱（7-11） */
-	storeName?: string;
-	/** 託運單到期時間（黑貓 PDF 過期前須出貨）。wire `labelExpireAt`。 */
-	labelExpireAt?: string;
-	/** 賣家出貨建單照片 URL 陣列。wire `shipmentPhotoUrls`。 */
-	shipmentPhotoUrls?: string[];
-	/** 買家收貨/售後回傳照片 URL 陣列。wire `receiptPhotoUrls`。 */
-	receiptPhotoUrls?: string[];
 }
 
 export interface OrderPayment {

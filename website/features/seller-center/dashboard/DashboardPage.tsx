@@ -23,10 +23,6 @@ import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
 import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
 import { useMyOnboarding, useSellerSelf } from "@/lib/hooks/useSellerSelf";
-import {
-	useSellerShipmentAnomalies,
-	useSellerShipmentAnomalyStats,
-} from "@/lib/hooks/useSellerShipmentAnomalies";
 import { useUiText } from "@/lib/i18n/ui-text";
 import type { Order } from "@/lib/orders/types";
 import { STATUS_LABEL } from "@/lib/orders/types";
@@ -41,8 +37,6 @@ import {
 	type SellerDashboard,
 } from "@/lib/seller/dashboard";
 import { paymentBannerCopy } from "@/lib/seller/payment-account";
-import { isTcatCalled } from "@/lib/seller/shipment";
-import type { ShipmentAnomalyItem } from "@/lib/shipping/anomalies";
 import { SellerTableSkeletonRows } from "../components/SellerSkeletons";
 import { StatCard } from "../components/StatCard";
 import OnboardingProgressCard from "./OnboardingProgressCard";
@@ -54,8 +48,8 @@ const PENDING_SHIP_STATUS_CSV = [
 
 const SELLER_ORDERS_PENDING_HREF = "/seller-center/orders?tab=pending";
 const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
-const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 const SELLER_ORDERS_AFTERSALE_HREF = "/seller-center/orders?tab=aftersale";
+const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 
 export default function DashboardPage() {
 	const identity = useZoneIdentity();
@@ -83,9 +77,6 @@ export default function DashboardPage() {
 		status: ProductStatus.ACTIVE,
 	});
 	const productCount = productsList?.total ?? null;
-	const { stats: anomalyStats } = useSellerShipmentAnomalyStats();
-	const { records: anomalyRecords, loading: anomalyRecordsLoading } =
-		useSellerShipmentAnomalies({ pageSize: 3 });
 
 	const greeting = self?.store?.storeName || identity.nickname || "賣家";
 	const todayLabel = formatToday();
@@ -119,29 +110,8 @@ export default function DashboardPage() {
 			afterSalesDescription: afterSalesTodoDescription,
 			pendingShipmentDescription: pendingShipmentTodoDescription,
 		});
-		if (anomalyStats.total > 0) {
-			list.unshift({
-				id: "anomaly",
-				title: `${anomalyStats.total} 筆配送異常待處理`,
-				description:
-					formatAnomalyTodoDescription(anomalyRecords[0]) ??
-					(anomalyRecordsLoading
-						? "正在讀取異常原因..."
-						: "點進訂單列表查看配送異常"),
-				action: "處理",
-				href: SELLER_ORDERS_IN_TRANSIT_HREF,
-				urgent: true,
-			});
-		}
 		return list;
-	}, [
-		dash,
-		afterSalesTodoDescription,
-		pendingShipmentTodoDescription,
-		anomalyStats.total,
-		anomalyRecords,
-		anomalyRecordsLoading,
-	]);
+	}, [dash, afterSalesTodoDescription, pendingShipmentTodoDescription]);
 
 	return (
 		<div className="seller-dashboard">
@@ -599,7 +569,6 @@ function statusClass(status: string): string {
 }
 
 function ordersHrefForOrder(order: Order): string {
-	if (isTcatCalled(order.shipping)) return SELLER_ORDERS_IN_TRANSIT_HREF;
 	switch (order.status) {
 		case "shipping":
 		case "waiting_pickup":
@@ -615,18 +584,6 @@ function ordersHrefForOrder(order: Order): string {
 		default:
 			return SELLER_ORDERS_PENDING_HREF;
 	}
-}
-
-function formatAnomalyTodoDescription(
-	anomaly: ShipmentAnomalyItem | undefined,
-): string | undefined {
-	if (!anomaly) return undefined;
-
-	const orderLabel = anomaly.orderNo ? `訂單 ${anomaly.orderNo}` : "配送異常";
-	const providerMessage = anomaly.providerMessage?.trim();
-	if (providerMessage) return `${orderLabel}｜PayUni：${providerMessage}`;
-
-	return `${orderLabel}｜${anomaly.anomalyTypeLabel}`;
 }
 
 function normalizeDeadlineMs(ts: number | null | undefined): number | null {

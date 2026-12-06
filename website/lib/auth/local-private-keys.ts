@@ -50,10 +50,6 @@ export const LOCAL_PRIVATE_KEYS = {
 	sellerInventoryUi: { key: "hawkr:seller-inventory:ui", in: ["local"] },
 	marketListSnapshot: { key: "hk-market-list-snapshot", in: ["session"] },
 	feedListSnapshot: { key: "hk-feed-list-snapshot", in: ["session"] },
-	sellerShipmentOperations: {
-		key: "hawkr:seller-shipment-operations",
-		in: ["session"],
-	},
 	hawkrAgentHandoff: {
 		key: "hawkr:hawkr-agent:search-handoff:v1",
 		in: ["session"],

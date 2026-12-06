@@ -64,36 +64,8 @@ export function missingRequirements(
 	return missingOf(my, SellerCapability.PUBLIC_LISTING);
 }
 
-/** 無法確認商店狀態時的提示（開店流程與物流頁共用）。 */
 export const STORE_STATE_UNKNOWN_MESSAGE =
 	"目前無法確認商店狀態，請重新整理後再試一次";
-
-/**
- * 物流設定（`SHIPPING_SETUP`）的閘門，只由伺服器回報的啟用與缺的條件決定，優先序固定：
- * 等待刪除 > 停權 > 認證。啟用就開放；缺 `ONBOARDING_COMPLETE` 是認證閘門；店家還沒讀到、伺服器沒回報
- * 這個能力、缺 `STORE_ACTIVE` 或缺項不認得，都是 `unknown`（不退回認證閘門）。
- */
-export type ShippingGate =
-	| "open"
-	| "suspended"
-	| "pending_deletion"
-	| "certification"
-	| "unknown";
-
-export function shippingGateOf(my: MyStore | null | undefined): ShippingGate {
-	const status = capabilityStatus(my, SellerCapability.SHIPPING_SETUP);
-	if (!status) return "unknown";
-	if (status.active) return "open";
-	const missing = status.missing;
-	if (missing.includes(SellerRequirement.NOT_PENDING_DELETION)) {
-		return "pending_deletion";
-	}
-	if (missing.includes(SellerRequirement.NOT_SUSPENDED)) return "suspended";
-	if (missing.includes(SellerRequirement.STORE_ACTIVE)) return "unknown";
-	if (missing.includes(SellerRequirement.ONBOARDING_COMPLETE))
-		return "certification";
-	return "unknown";
-}
 
 /**
  * 商家認證與收款開通已完成：`PUBLIC_LISTING` 缺的條件不含 `ONBOARDING_COMPLETE`。

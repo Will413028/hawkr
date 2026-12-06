@@ -31,8 +31,8 @@ class CheckoutServiceSelfPurchaseTest {
     private ResolvedItem item(long skuId, long storeId) {
         return new ResolvedItem(
                 TestIds.id(skuId), "sku-" + skuId, 1, 100L, 100L, 999L,
-                10, 10, 10, 1000L, storeId, TestIds.id(skuId + 1000), "product-" + skuId,
-                List.of(new SkuShippingOption("3001", "3201", 0L, "3102")),
+                storeId, TestIds.id(skuId + 1000), "product-" + skuId,
+                List.of(new SkuShippingOption("3201")),
                 "img", true);
     }
 
@@ -179,6 +179,6 @@ class CheckoutServiceSelfPurchaseTest {
     }
 
     private CheckoutService newService(SellerGrpcClient sellerGrpcClient, BuyerGrpcClient buyerGrpcClient) {
-        return new CheckoutService(null, sellerGrpcClient, buyerGrpcClient, null, null, null, null, null, new OrderPolicyResolver(), null, null, null);
+        return new CheckoutService(null, sellerGrpcClient, buyerGrpcClient, null, null, null, null, new OrderPolicyResolver(), null, null, null);
     }
 }

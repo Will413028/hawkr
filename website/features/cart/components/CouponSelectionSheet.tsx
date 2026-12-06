@@ -14,7 +14,6 @@ interface Props {
 	coupons: CartAvailableCoupon[];
 	selectedTemplateId: string | null;
 	orderAmount: number;
-	shippingFee: number;
 	loading: boolean;
 	error?: string | null;
 	onSelect: (coupon: CartAvailableCoupon) => void;
@@ -50,7 +49,6 @@ export function CouponSelectionSheet({
 	coupons,
 	selectedTemplateId,
 	orderAmount,
-	shippingFee,
 	loading,
 	error,
 	onSelect,
@@ -63,7 +61,6 @@ export function CouponSelectionSheet({
 			coupons.map((coupon) => {
 				const availability = getCartCouponAvailability(coupon, {
 					orderAmount,
-					shippingFee,
 				});
 				return {
 					coupon,
@@ -71,7 +68,7 @@ export function CouponSelectionSheet({
 					...availability,
 				};
 			}),
-		[coupons, orderAmount, shippingFee],
+		[coupons, orderAmount],
 	);
 	const availableRows = rows.filter((row) => row.usable);
 	const unavailableRows = rows.filter((row) => !row.usable);

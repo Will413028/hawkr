@@ -19,16 +19,13 @@ const productForm = source(
 const products = source("features/seller-center/products/ProductsPage.tsx");
 const imageUploader = source("components/ui/ImageUploader.tsx");
 
-test("order records use dedicated phone work cards and explicit selection mode", () => {
+test("order records use dedicated phone work cards", () => {
 	assert.match(orders, /className="seller-orders__mobile-view"/);
 	assert.match(orders, /function MobileOrderCard\(/);
-	assert.match(orders, /mobileSelectionMode/);
-	assert.match(orders, /選取訂單/);
-	assert.match(orders, /seller-orders__bulk--mobile/);
 	assert.match(afterSales, /seller-orders__mobile-view--aftersale/);
 	assert.match(afterSales, /seller-orders__mobile-card--aftersale/);
 
-	const orderMobileMarker = css.indexOf(".seller-orders__desktop-view,");
+	const orderMobileMarker = css.indexOf(".seller-orders__desktop-view {");
 	const phoneStylesStart = css.lastIndexOf(
 		"@media (max-width: 767px) {",
 		orderMobileMarker,
@@ -221,23 +218,11 @@ test("seller portal drawers and certification flows keep phone-safe controls", (
 	);
 	assert.match(
 		adaptation,
-		/\.shipment-dialog__chip-row\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s,
-	);
-	assert.match(
-		adaptation,
-		/\.shipment-dialog__foot > \[data-hkui-button\]\s*\{[^}]*min-height:\s*44px/s,
-	);
-	assert.match(
-		adaptation,
 		/\.seller-cert--form-shell \.seller-cert__panel-anchors[\s\S]*overflow-x:\s*auto/,
 	);
 	assert.match(imageUploader, /data-image-uploader-actions=\{actionsVariant\}/);
 	assert.match(imageUploader, /data-image-uploader-action="change"/);
 	assert.match(imageUploader, /data-image-uploader-action="clear"/);
-	assert.match(
-		adaptation,
-		/\.shipment-dialog \[data-image-uploader-action\][\s\S]*min-height:\s*44px/,
-	);
 	assert.match(postModal, /size-11/);
 	assert.match(
 		adaptation,

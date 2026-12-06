@@ -193,7 +193,7 @@ test("seller process shows web screen placeholders in a mobile snap row", () => 
 	assert.match(styles, /\.process-steps::-webkit-scrollbar/);
 });
 
-test("seller feature overview is a transparent nine-category icon directory", () => {
+test("seller feature overview is a transparent eight-category icon directory", () => {
 	const landing = source("features/seller/landing/SellerLandingPage.tsx");
 	const overview = source(
 		"features/seller/landing/components/SellerFeatureOverview.tsx",
@@ -213,14 +213,13 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 			"商品管理",
 			"庫存管理",
 			"訂單管理",
-			"出貨與售後",
 			"顧客經營",
 			"內容與優惠",
 			"訊息與通知",
 			"營運管理",
 		],
 	);
-	assert.equal(SELLER_FEATURE_OVERVIEW.length, 9);
+	assert.equal(SELLER_FEATURE_OVERVIEW.length, 8);
 	assert.deepEqual(
 		SELLER_FEATURE_OVERVIEW.map((group) => group.icon),
 		[
@@ -228,7 +227,6 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 			"products",
 			"inventory",
 			"orders",
-			"fulfillment",
 			"customers",
 			"content",
 			"messages",
@@ -237,7 +235,7 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 	);
 	assert.equal(
 		new Set(SELLER_FEATURE_OVERVIEW.map((group) => group.id)).size,
-		9,
+		8,
 		"every chapter target should have a unique id",
 	);
 
@@ -258,7 +256,6 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 	).join("\n");
 	for (const transparentLimit of [
 		"市集內店面，不是獨立網站",
-		"服務商開通",
 		"只供補貨判斷參考",
 		"已結束",
 		"站內訊息",

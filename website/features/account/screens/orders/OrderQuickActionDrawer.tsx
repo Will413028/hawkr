@@ -349,14 +349,6 @@ function NextStepActions({
 		);
 	}
 
-	if (order.status === "shipping") {
-		return (
-			<Button href={`${base}/tracking`} color="primary">
-				查看物流
-			</Button>
-		);
-	}
-
 	if (order.status === "completed" && canWriteOrderReview(order)) {
 		return (
 			<Button href={`${base}/review`} color="primary">

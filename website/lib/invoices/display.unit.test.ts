@@ -4,7 +4,6 @@ import {
 	formatFileSize,
 	formatInvoiceAmount,
 	hasRecipientTaxId,
-	shipmentStatusDisplay,
 	taipeiDaysUntil,
 } from "./display";
 
@@ -90,27 +89,5 @@ describe("買受人統編的可見性（#3012）", () => {
 
 	it("後端新增第四種 documentKind 時 fail-closed，不是樂觀顯示", () => {
 		expect(hasRecipientTaxId("B2G", "87654321")).toBe(false);
-	});
-});
-
-describe("shipmentStatusDisplay", () => {
-	it("降級與『還沒出貨』是兩種顯示，不得塌成同一格", () => {
-		expect(shipmentStatusDisplay("", true)).toEqual({ kind: "degraded" });
-		expect(shipmentStatusDisplay("", false)).toEqual({ kind: "none" });
-	});
-
-	it("有值時走 CodeMeta 查表，不把碼值畫給賣家看", () => {
-		expect(shipmentStatusDisplay("210", false)).toEqual({
-			kind: "status",
-			label: "已叫件",
-		});
-		expect(shipmentStatusDisplay("9999", false)).toEqual({
-			kind: "status",
-			label: "9999",
-		});
-	});
-
-	it("判定順序：degraded 先判", () => {
-		expect(shipmentStatusDisplay("210", true)).toEqual({ kind: "degraded" });
 	});
 });

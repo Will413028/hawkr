@@ -2,21 +2,19 @@ package io.github.will413028.hawkr.order.checkout;
 
 import io.github.will413028.hawkr.common.grpc.PrincipalResolution;
 import io.github.will413028.hawkr.order.TestIds;
-import io.github.will413028.hawkr.common.utils.code.ShippingFeePayer;
-import io.github.will413028.hawkr.common.utils.code.ShippingMethod;
 import io.github.will413028.hawkr.common.utils.code.ShippingTemperature;
-import io.github.will413028.hawkr.order.checkout.CheckoutValidator.AvailableOption;
-import io.github.will413028.hawkr.order.checkout.CheckoutValidator.FreeShippingResult;
 import io.github.will413028.hawkr.order.checkout.CheckoutValidator.ValidationResult;
+import io.github.will413028.hawkr.order.checkout.client.CheckoutCouponGrpcClient;
 import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
+import io.github.will413028.hawkr.coupon.grpc.CouponValidateResult;
 import io.github.will413028.hawkr.order.config.OrderConfig;
 import io.github.will413028.hawkr.order.entity.OrderEntity;
 import io.github.will413028.hawkr.order.grpc.CheckoutConfirmRequest;
+import io.github.will413028.hawkr.order.grpc.CheckoutPreviewData;
 import io.github.will413028.hawkr.order.grpc.CheckoutItem;
 import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.InvoiceGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.ProductGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.order.repository.OrderOutboxMapper;
 import io.github.will413028.hawkr.order.mq.OrderEventPublisher;
 import io.github.will413028.hawkr.order.repository.AutoRefundTaskRepository;
@@ -35,8 +33,6 @@ import io.github.will413028.hawkr.invoice.grpc.ValidateOrderInvoiceInputInternal
 import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutResponse;
 import io.github.will413028.hawkr.product.grpc.ProductForCheckoutInfo;
 import io.github.will413028.hawkr.seller.grpc.SellerMeta;
-import io.github.will413028.hawkr.shipping.grpc.GetSellerShippingConfigResponse;
-import io.github.will413028.hawkr.shipping.grpc.SellerShippingConfigItem;
 import io.github.will413028.hawkr.order.grpc.client.CartGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.AfterSalesGrpcClient;
 import org.junit.jupiter.api.BeforeAll;
@@ -111,14 +107,14 @@ class OrderPolicySnapshotChainContractTest {
     private static final long BUYER_ID = 2623900520L;
     private static final String SKU_ID = TestIds.id(5001L).toString();
     private static final String CHECKOUT_ID = "CHK-POLICY-CHAIN";
-    private static final String METHOD = ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value();
     private static final String TEMP = ShippingTemperature.CHILLED.value();
 
     @Mock private ProductGrpcClient productGrpcClient;
     @Mock private SellerGrpcClient sellerGrpcClient;
     @Mock private InvoiceGrpcClient invoiceGrpcClient;
     @Mock private BuyerGrpcClient buyerGrpcClient;
-    @Mock private ShippingGrpcClient shippingGrpcClient;
+    @Mock private CheckoutCouponGrpcClient couponGrpcClient;
+    @Mock private SellerGrpcClient orderServiceSellerClient;
     @Mock private CheckoutValidator checkoutValidator;
     @Mock private StringRedisTemplate redisTemplate;
     @Mock private ValueOperations<String, String> valueOperations;
@@ -154,27 +150,12 @@ class OrderPolicySnapshotChainContractTest {
                 .thenReturn(PrincipalResolution.allResolved(Map.of(STORE_ID, STORE_ID)));
         when(buyerGrpcClient.resolvePrincipals(anyList()))
                 .thenReturn(PrincipalResolution.allResolved(Map.of(BUYER_ID, BUYER_ID)));
-        when(shippingGrpcClient.getSellerShippingConfig(anyLong()))
-                .thenReturn(GetSellerShippingConfigResponse.newBuilder()
-                        .setCode(0)
-                        .addConfigs(SellerShippingConfigItem.newBuilder()
-                                .setShippingMethod(METHOD)
-                                .setGoodsType(TEMP)
-                                .setAvailable(true)
-                                .build())
-                        .build());
         when(sellerGrpcClient.getSellerMeta(anyLong())).thenReturn(SellerMeta.newBuilder()
                 .setSellerName("測試賣家")
                 .setCanAcceptOrders(true)
                 .build());
-        when(checkoutValidator.validate(anyList(), any()))
-                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of(), List.of(), 0));
-        when(checkoutValidator.lookupSingleOption(anyList(), any(), any(), any(), any()))
-                .thenReturn(new AvailableOption(
-                        ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP, ShippingTemperature.CHILLED,
-                        "7-11店到店（冷藏）", 60L, 60L, ShippingFeePayer.BUYER.value(), 0L, false));
-        when(checkoutValidator.checkFreeShipping(anyList(), anyString(), anyString(), any()))
-                .thenReturn(new FreeShippingResult(false, ShippingFeePayer.BUYER.value(), 0L));
+        when(checkoutValidator.validate(anyList()))
+                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of()));
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 
         when(invoiceGrpcClient.validateOrderInvoiceInput(any()))
@@ -192,15 +173,16 @@ class OrderPolicySnapshotChainContractTest {
                 mock(FinancialLogRepository.class), mock(StockTxRecordRepository.class),
                 mock(CartCleanupRetryTaskRepository.class), mock(AutoRefundTaskRepository.class),
                 orderNoGenerator, stockDeductingProductClient(), mock(CartGrpcClient.class),
-                orderConfig, mock(OrderEventPublisher.class), mock(SellerGrpcClient.class),
+                orderConfig, mock(OrderEventPublisher.class), orderServiceSellerClient,
                 mock(BuyerGrpcClient.class), mock(AfterSalesGrpcClient.class),
                 mock(OrderCompletionTxHandler.class), txHandler, mock(OrderOutboxMapper.class),
-                new OrderPolicyResolver(), new UberOrderEligibilityGuard(),
+                new OrderPolicyResolver(),
                 mock(io.github.will413028.hawkr.order.service.CouponReleaseService.class),
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
         service = new CheckoutService(productGrpcClient, sellerGrpcClient, buyerGrpcClient,
-                shippingGrpcClient, null, invoiceGrpcClient, checkoutValidator, orderService, new OrderPolicyResolver(), redisTemplate, null, null);
+                couponGrpcClient, invoiceGrpcClient, checkoutValidator, orderService,
+                new OrderPolicyResolver(), redisTemplate, null, null);
     }
 
 
@@ -214,31 +196,85 @@ class OrderPolicySnapshotChainContractTest {
     @Test
     @DisplayName("preview → Redis 快照 → confirm → 建單：政策五欄一路到 INSERT 的 entity 上")
     void policySurvivesTheWholeChainFromPreviewToInsert() {
-        OrderEntity inserted = confirmAndCaptureInsertedOrder(METHOD);
+        OrderEntity inserted = confirmAndCaptureInsertedOrder();
 
         assertThat(inserted.getCommerceModel())
                 .as("commerce_model 掉棒 ⇒ INSERT 省略該欄 ⇒ 吃 DB DEFAULT").isEqualTo("SELLER_DIRECT");
         assertThat(inserted.getCollectionModel())
                 .as("collection_model 掉棒 ⇒ 收款主體判定失去權威來源").isEqualTo("SELLER_MERCHANT");
         assertThat(inserted.getFulfillmentMode())
-                .as("3002 是平台物流；吃到 DB DEFAULT 會變成 SELLER_MANAGED").isEqualTo("PLATFORM_LOGISTICS");
+                .as("賣家自寄；fulfillment_mode 掉棒會吃 DB DEFAULT").isEqualTo("SELLER_MANAGED");
         assertThat(inserted.getInvoiceModel()).isEqualTo("SELLER_TO_BUYER");
         assertThat(inserted.getPolicyVersion())
                 .as("policy_version 掉棒 ⇒ 新單與 DB DEFAULT 的 v0-legacy 無法區分").isEqualTo("v1-foundation");
     }
 
-    /**
-     * 陰性對照：換一個配送方式，結果必須<b>不同</b>。
-     *
-     * <p>沒有這一支的話，「政策一律回同一組常數」也會讓上面那支全綠——
-     * 那時測到的是「有值」而不是「值對」。
-     */
     @Test
-    @DisplayName("陰性對照：3005 商家自送走完同一條鏈得到 SELLER_MANAGED")
-    void merchantDeliveryTakesADifferentPathThroughTheSameChain() {
-        OrderEntity inserted = confirmAndCaptureInsertedOrder(ShippingMethod.MERCHANT_DELIVERY.value());
+    @DisplayName("preview 與 confirm 的運費固定 0：總額 = 商品小計 − 折扣，落庫的 shipping_fee 也是 0")
+    void checkoutShippingFeeIsAlwaysZero() {
+        when(couponGrpcClient.validateCoupon(anyString(), anyLong(), anyLong(), anyLong()))
+                .thenReturn(CouponValidateResult.newBuilder().setValid(true).setDiscountAmount("100").build());
+
+        io.github.will413028.hawkr.order.grpc.CheckoutPreviewData preview = service.preview(
+                List.of(CheckoutItem.newBuilder().setSkuId(SKU_ID).setProductId(TestIds.id(9001L).toString()).setQuantity("2").build()),
+                TEMP, "TPL-1", BUYER_ID, false);
+        assertThat(preview.getTotalShippingFee()).isEqualTo("0");
+        assertThat(preview.getOrderGroups(0).getShippingFee()).isEqualTo("0");
+        assertThat(preview.getTotalOriginalAmount()).isEqualTo("1000");
+        assertThat(preview.getTotalDiscount()).isEqualTo("100");
+        assertThat(preview.getTotalActualAmount()).isEqualTo("900");
+
+        ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
+        verify(valueOperations).set(anyString(), stored.capture(), any(java.time.Duration.class));
+        when(valueOperations.getAndDelete(anyString())).thenReturn(stored.getValue());
+        when(couponGrpcClient.reserveCoupon(anyString(), anyLong(), anyString(), anyLong(), anyLong()))
+                .thenReturn("INSTANCE-1");
+        when(orderRepository.updateCouponInstanceIdIfAbsent(anyString(), anyString())).thenReturn(1);
+
+        CheckoutConfirmRequest request = baseRequest(CHECKOUT_ID).setCouponTemplateId("TPL-1").build();
+        service.confirm(request);
+
+        ArgumentCaptor<OrderEntity> captor = ArgumentCaptor.forClass(OrderEntity.class);
+        verify(orderRepository).insert(captor.capture());
+        OrderEntity inserted = captor.getValue();
+        assertThat(inserted.getShippingFee()).as("落庫的運費").isEqualTo(0L);
+        assertThat(inserted.getTotalOriginalAmount()).isEqualTo(1000L);
+        assertThat(inserted.getTotalActualAmount()).as("實付 = 小計 − 折扣 + 運費 0").isEqualTo(900L);
+        assertThat(inserted.getDiscountAmount()).isEqualTo(100L);
+        assertThat(inserted.getShippingMethod()).isNull();
+        assertThat(inserted.getShippingFeePayer()).isNull();
+        assertThat(inserted.getCvsStoreId()).isNull();
+        assertThat(inserted.getShippingArea()).isNull();
+        assertThat(inserted.getSenderCity()).isNull();
+        assertThat(inserted.getDimensionSum()).isNull();
+    }
+
+    @Test
+    @DisplayName("RFQ 建單的政策與結帳同一支 resolver：SELLER_MANAGED")
+    void rfqCreationUsesTheSameResolver() {
+        when(orderServiceSellerClient.getSellerMeta(anyLong()))
+                .thenReturn(SellerMeta.newBuilder()
+                        .setCanAcceptOrders(true)
+                        .setPayuniMerId("HAWK" + STORE_ID)
+                        .build());
+
+        orderService.createRfqOrder(BUYER_ID, STORE_ID, 7001L, 3000L, 100L,
+                null, "雞蛋 12 公斤", 2900L, TEMP, "PLATFORM");
+
+        ArgumentCaptor<OrderEntity> captor = ArgumentCaptor.forClass(OrderEntity.class);
+        verify(orderRepository).insert(captor.capture());
+        OrderEntity inserted = captor.getValue();
         assertThat(inserted.getFulfillmentMode()).isEqualTo("SELLER_MANAGED");
+        assertThat(inserted.getCommerceModel()).isEqualTo("SELLER_DIRECT");
         assertThat(inserted.getPolicyVersion()).isEqualTo("v1-foundation");
+        assertThat(inserted.getShippingMethod()).isNull();
+        assertThat(inserted.getShippingFeePayer()).isNull();
+    }
+
+    @Test
+    @DisplayName("resolver 不收配送方式，一律回 SELLER_MANAGED")
+    void resolverAlwaysReturnsSellerManaged() {
+        assertThat(new OrderPolicyResolver().resolve().fulfillmentMode()).isEqualTo("SELLER_MANAGED");
     }
 
     /**
@@ -251,10 +287,10 @@ class OrderPolicySnapshotChainContractTest {
     @DisplayName("快照缺政策區塊 ⇒ confirm 中止，不得用預設值建單")
     void missingPolicyInSnapshotAbortsInsteadOfDefaulting() {
         when(valueOperations.getAndDelete(anyString()))
-                .thenReturn("{\"subtotal\":1000,\"shippingFee\":60,\"totalAmount\":1060}");
+                .thenReturn("{\"subtotal\":1000,\"shippingFee\":0,\"totalAmount\":1000}");
 
         try {
-            service.confirm(baseRequest(METHOD).build());
+            service.confirm(baseRequest(CHECKOUT_ID).build());
             org.junit.jupiter.api.Assertions.fail("快照缺政策卻建單成功——那正是 fail-closed 要擋的");
         } catch (io.github.will413028.hawkr.order.exception.OrderBusinessException expected) {
         }
@@ -262,63 +298,46 @@ class OrderPolicySnapshotChainContractTest {
     }
 
 
-    private OrderEntity confirmAndCaptureInsertedOrder(String shippingMethod) {
-        when(shippingGrpcClient.getSellerShippingConfig(anyLong()))
-                .thenReturn(GetSellerShippingConfigResponse.newBuilder()
-                        .setCode(0)
-                        .addConfigs(SellerShippingConfigItem.newBuilder()
-                                .setShippingMethod(shippingMethod)
-                                .setGoodsType(TEMP)
-                                .setAvailable(true)
-                                .setSenderPostalCode("100")
-                                .build())
-                        .build());
-        when(checkoutValidator.lookupSingleOption(anyList(), any(), any(), any(), any()))
-                .thenReturn(new AvailableOption(
-                        ShippingMethod.fromValue(shippingMethod), ShippingTemperature.CHILLED,
-                        "測試方案", 60L, 60L, ShippingFeePayer.BUYER.value(), 0L, false));
+    private OrderEntity confirmAndCaptureInsertedOrder() {
+        CheckoutPreviewData preview = service.preview(
+                List.of(CheckoutItem.newBuilder()
+                        .setSkuId(SKU_ID)
+                        .setProductId(TestIds.id(9001L).toString())
+                        .setQuantity("2")
+                        .build()),
+                TEMP, "", BUYER_ID, false);
+        ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
+        verify(valueOperations).set(anyString(), stored.capture(), any(java.time.Duration.class));
+        when(valueOperations.getAndDelete(anyString())).thenReturn(stored.getValue());
 
-        OrderPolicySnapshot policy = new OrderPolicyResolver().resolve(shippingMethod);
-        String snapshot = service.buildPriceSnapshot(
-                1000L, 60L, 0L, 1060L, false, false, policy);
-        when(valueOperations.getAndDelete(anyString())).thenReturn(snapshot);
-
-        service.confirm(baseRequest(shippingMethod).build());
+        service.confirm(baseRequest(preview.getCheckoutId()).build());
 
         ArgumentCaptor<OrderEntity> captor = ArgumentCaptor.forClass(OrderEntity.class);
         verify(orderRepository).insert(captor.capture());
         return captor.getValue();
     }
 
-    private CheckoutConfirmRequest.Builder baseRequest(String shippingMethod) {
-        CheckoutConfirmRequest.Builder b = CheckoutConfirmRequest.newBuilder()
+    private CheckoutConfirmRequest.Builder baseRequest(String checkoutId) {
+        return CheckoutConfirmRequest.newBuilder()
                 .setBuyerId(BUYER_ID)
-                .setCheckoutId(CHECKOUT_ID)
+                .setCheckoutId(checkoutId)
                 .addItems(CheckoutItem.newBuilder()
-                        .setSkuId(SKU_ID).setProductId(TestIds.id(9001L).toString()).setQuantity("2").build())
-                .setShippingMethod(shippingMethod)
+                        .setSkuId(SKU_ID)
+                        .setProductId(TestIds.id(9001L).toString())
+                        .setQuantity("2")
+                        .build())
                 .setDeliveryTemp(TEMP)
                 .setRecipientName("王小明")
-                .setRecipientPhone("0912345678");
-        if (ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP.value().equals(shippingMethod)) {
-            b.setCvsStoreId("252698").setCvsStoreName("測試門市");
-        } else {
-            b.setShippingAddress("台北市中正區忠孝東路一段1號");
-        }
-        return b;
+                .setRecipientPhone("0912345678")
+                .setShippingAddress("台北市中正區忠孝東路一段1號");
     }
 
-    /**
-     * 真 {@code OrderService} 會在建單前扣庫存；本測試不驗庫存，給一個恆成功的 stub。
-     * 🔴 但不是 {@code mock(...)} 的裸物件——那會回 null 而 OrderService 直接 NPE，
-     * 失敗訊息會指向庫存而不是本測試要驗的政策鏈。
-     */
     private ProductGrpcClient stockDeductingProductClient() {
-        ProductGrpcClient c = mock(ProductGrpcClient.class);
-        when(c.deductStock(anyString(), anyList()))
+        ProductGrpcClient client = mock(ProductGrpcClient.class);
+        when(client.deductStock(anyString(), anyList()))
                 .thenReturn(io.github.will413028.hawkr.product.grpc.StockOperationResponse.newBuilder()
                         .setStatus(io.github.will413028.hawkr.common.utils.code.StockOperationStatus.SUCCESS.value())
                         .build());
-        return c;
+        return client;
     }
 }

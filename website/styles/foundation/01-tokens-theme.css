@@ -1,5 +1,3 @@
-
-
 :root {
 	--brand-soft-surface-wash: var(--theme-surface-page);
 	--brand-text-black: var(--color-neutral-ink);
@@ -164,7 +162,6 @@
 	--intro-shift-x: 22px;
 }
 
-
 body .page-content {
 	background: transparent;
 }
@@ -229,7 +226,6 @@ body .page-content {
 	background: transparent;
 	color: var(--hkui-foreground);
 }
-
 
 [data-theme="dark"] .feed-card,
 [data-theme="dark"] .market-product-card,
@@ -301,29 +297,6 @@ body .page-content {
 	background: rgba(245, 222, 165, 0.07);
 }
 
-[data-theme="dark"] .shipment-dialog__panel {
-	background: var(--color-ink-900);
-	border: 1px solid rgba(245, 222, 165, 0.18);
-	color: var(--hk-text-body);
-	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-}
-[data-theme="dark"] .shipment-dialog__panel [class*="shipment-dialog__"] {
-	color: inherit;
-}
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__step,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__step-card,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__form,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__form-row,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__summary,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__option,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__option-card,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__success,
-[data-theme="dark"] .shipment-dialog__panel .shipment-dialog__receipt {
-	background: rgba(255, 255, 255, 0.025);
-	border-color: rgba(245, 222, 165, 0.11);
-	color: var(--hk-text-body);
-}
-
 [data-theme="dark"] .img-uploader__btn:hover,
 [data-theme="dark"] .img-uploader__icon-btn:hover:not(:disabled) {
 	background: rgba(245, 222, 165, 0.1);
@@ -367,10 +340,6 @@ html[data-theme="dark"] .mega-panel__badge {
 	border-color: rgba(241, 205, 112, 0.4);
 }
 
-
-
-
-
 [data-theme="dark"] body h1,
 [data-theme="dark"] body h2,
 [data-theme="dark"] body h3,
@@ -412,8 +381,6 @@ html[data-theme="dark"] .mega-panel__badge {
 	background: rgba(241, 205, 112, 0.22);
 	color: #ffeec0;
 }
-
-
 
 [data-theme="dark"] {
 	--hk-text-strong: var(--color-brand-ink-on-dark);

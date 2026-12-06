@@ -8,10 +8,7 @@
  * 資料的同一個欄位，判準寫兩份就會分岔——#3012 修的正是「兩處各自用純真值判斷」。
  */
 
-import {
-	InvoiceDocumentKind,
-	SHIPPING_STATUS_LABEL,
-} from "@/lib/codemeta/generated";
+import { InvoiceDocumentKind } from "@/lib/codemeta/generated";
 import { taipeiParts } from "@/lib/date/taipei";
 
 /**
@@ -100,32 +97,4 @@ export function hasRecipientTaxId(
 		documentKind === InvoiceDocumentKind.B2B &&
 		BUSINESS_TAX_ID.test(recipientTaxId)
 	);
-}
-
-/**
- * S06 出貨狀態欄的三態（backend#3019）。
- *
- * 🔴 **`none`（這張訂單還沒有物流單）與 `degraded`（我們沒查到）是兩件事。**
- * shipping-service 不可用時後端整批回空字串並把 `shipmentStatusDegraded` 設 true；
- * 只看 `code` 的實作會把每一列都畫成「還沒出貨」——一句我們無從得知的話。
- * 這一欄在 backend#3019 之前後端恆為空字串，正是為了不說這句話而只畫 `—`；
- * 欄位有值之後，同一個風險會換一個形式重演。
- *
- * ⚠️ 判定順序不可對調：`degraded` 必須在 `code === ""` 之前判。
- *
- * 🔴 值域是 `ShippingStatus` 的 value（數字字串，例 `"210"`）⇒ 走 CodeMeta 查表。
- * 直接把碼值畫上去，賣家看到的是「210」。
- */
-export type ShipmentStatusDisplay =
-	| { kind: "degraded" }
-	| { kind: "none" }
-	| { kind: "status"; label: string };
-
-export function shipmentStatusDisplay(
-	code: string,
-	degraded: boolean,
-): ShipmentStatusDisplay {
-	if (degraded) return { kind: "degraded" };
-	if (code === "") return { kind: "none" };
-	return { kind: "status", label: SHIPPING_STATUS_LABEL[code] ?? code };
 }

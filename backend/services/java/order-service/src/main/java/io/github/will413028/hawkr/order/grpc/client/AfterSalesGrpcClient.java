@@ -26,32 +26,6 @@ public class AfterSalesGrpcClient {
 
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesGrpcClient.class);
 
-    /**
-     * backend#3332：aftersales 內部讀取／狀態轉換 RPC 的 gRPC deadline（秒）。
-     *
-     * <p><b>為什麼非有不可</b>：{@code GrpcStubFactory} / {@code GrpcChannelRegistry}
-     * （observability-common）全域<b>零</b> deadline，Java {@code ManagedChannelBuilder} 也沒有
-     * 預設 keepalive ⇒ 下游若是「掛住」而非「失敗」，blocking stub <b>永不返回</b>。
-     * {@link #hasActiveCase} 由 {@code AutoCompleteScheduler} 逐筆呼叫，而 Spring Boot 的
-     * {@code spring.task.scheduling.pool.size} 預設是 <b>1</b> ⇒ 一次掛住就讓 order-service 的
-     * <b>所有</b>排程停擺且永不恢復。
-     *
-     * <p><b>10 秒怎麼來的</b>：這三支在 aftersales 端都<b>不打第三方</b>——
-     * {@code hasActiveCase} 是 {@code order_no} 上的一次索引 count、
-     * {@code getSellerCaseClassification} 是 store 範圍查詢＋記憶體分類、
-     * {@code cancelActiveCaseOnConfirmReceipt} 是 CAS UPDATE ＋ audit ＋ MQ publish。
-     * p99 皆為毫秒級，10 秒是兩個數量級以上的餘裕，只用來把「永遠不回」轉成「10 秒後失敗」。
-     * 與同 package 的 {@code BuyerGrpcClient} / {@code ProductGrpcClient} 同名常數同值。
-     *
-     * <p>取 10 秒而非 {@link #PAYOUT_HOLD_DEADLINE_SEC} 的 5 秒：後者的值被
-     * {@code GrantPaymentWorkerPayoutHoldTest.leaseCoversBothExternalCallDeadlines} 綁進租約
-     * 下界的不等式，語意專屬於撥款資格反查，不應被無關呼叫點共用。這三支都不在任何租約窗口內
-     * （{@code AutoCompleteScheduler} 無 claim／lease；另兩支走使用者同步路徑）。
-     *
-     * <p>deadline 加在<b>呼叫點</b>而非 {@code GrpcStubFactory}（共用元件，動它會一次改掉全 repo
-     * 所有 Java gRPC 呼叫的逾時語意）。⚠️ {@code withDeadlineAfter} 換算<b>絕對</b>時間，
-     * 必須每次呼叫時套用；挪進建構子＝啟動 10 秒後全部逾時。
-     */
     public static final long INTERNAL_READ_DEADLINE_SEC = 10L;
 
     private final AfterSalesServiceGrpc.AfterSalesServiceBlockingStub stub;

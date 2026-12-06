@@ -4,7 +4,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Webhook 收件來源（**服務商分類，不限金流商**）。表級分類，回答「這筆 webhook 來自哪個服務商」。獨立於 PayUniEventType（後者表達 PayUni 內部事件子類別），抽象層級不同。
+ * 付款 webhook 的服務商分類，回答「這筆 webhook 來自哪個服務商」。
  *
  * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
  * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
@@ -12,8 +12,7 @@ import java.util.stream.Collectors;
  */
 public enum WebhookProvider implements CodeMeta {
 
-    PAYUNI("PAYUNI", "8241", "統一金流", "PayUni（統一金流）所有 webhook"),
-    UBER("UBER", "8242", "Uber Direct", "Uber Direct 即時配送所有 webhook（`delivery_status`／`courier_update`／`refund_request`）；66 §5.1.6／§6.3.4");
+    PAYUNI("PAYUNI", "8241", "統一金流", "PayUni（統一金流）所有 webhook");
 
     private final String code;
     private final String value;
