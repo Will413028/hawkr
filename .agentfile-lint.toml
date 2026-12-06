@@ -2,7 +2,7 @@
 # 本機 hook（.pre-commit-config.yaml）與 CI（.github/workflows/repo-hygiene.yml）跑同一份。
 # 模組 AGENTS.md 的七節以 R2 shape 為唯一來源；CI 用 new-module 產生一個模組再跑檢查（repo-hygiene）。
 # preset:strict 開啟所有規則（全部只有 error / off 兩級）；
-# 涵蓋指令檔大小與重複、docs_globs（模組規格與沿用盤點）、SKILL.md（S）、hooks（H/G）、MCP（M/G）、Codex（X）。
+# 涵蓋指令檔大小與重複、docs_globs（模組規格、沿用盤點、conventions 與 website/DESIGN.md）、SKILL.md（S）、hooks（H/G）、MCP（M/G）、Codex（X）。
 extends = ["preset:strict"]
 
 [discover]
@@ -11,6 +11,8 @@ docs_globs = [
   "backend/docs/modules/**/*.md",
   "backend/internal/modules/*/CARRYOVER.md",
   "backend/internal/modules/*/carryover/*.md",
+  "docs/conventions/*.md",
+  "website/DESIGN.md",
 ]
 
 # `next dev` 會寫回這個區塊，不算進大小。
