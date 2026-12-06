@@ -10,15 +10,15 @@ import (
 )
 
 func subscribeContentMatchMeasures(bus *events.Bus, database *db.DB, module *contentmatch.Module) {
-	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureRevised) error {
+	events.SubscribeNamed(bus, "contentmatch.measure_revised", func(ctx context.Context, event seller.MeasureRevised) error {
 		_, err := module.UpdateMeasureEndsAt(ctx, database.Conn(ctx), event.MeasureID, event.Revision, event.EndsAt)
 		return err
 	})
-	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureEnded) error {
+	events.SubscribeNamed(bus, "contentmatch.measure_ended", func(ctx context.Context, event seller.MeasureEnded) error {
 		_, err := module.EndMeasure(ctx, database.Conn(ctx), event.MeasureID, event.OccurredAt)
 		return err
 	})
-	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureRevoked) error {
+	events.SubscribeNamed(bus, "contentmatch.measure_revoked", func(ctx context.Context, event seller.MeasureRevoked) error {
 		_, err := module.RevokeMeasure(ctx, database.Conn(ctx), event.MeasureID, event.OccurredAt)
 		return err
 	})
