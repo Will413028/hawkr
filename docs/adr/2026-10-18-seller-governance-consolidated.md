@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（整合 `2026-10-02-seller-governance-in-monolith.md` 的原決策與 11 次修訂；整合不改任何決策，2026-10-18） |
+| 狀態 | superseded by `2026-12-06-seller-governance-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 領域 | seller |
 | 日期 | 2026-10-18 |
 | 影響範圍 | `internal/modules/seller`（治理子套件、停權推導）、`internal/httpapi`、`internal/platform/policy`、admin、website、seller-app |

@@ -34,4 +34,4 @@
 
 ## 決策紀錄
 
-沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-10-20-admin-review-queue.md`（待辦是對擁有者事實的查詢，不另存；含已知限制的接受與改成另存 SLA 紀錄的觸發）、`docs/adr/2026-09-24-go-modular-monolith.md`（`pub_*`）。
+沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-10-20-admin-review-queue.md`（待辦是對擁有者事實的查詢，不另存；含已知限制的接受與改成另存 SLA 紀錄的觸發）、`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（`pub_*`）。

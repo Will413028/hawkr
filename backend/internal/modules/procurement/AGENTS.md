@@ -41,7 +41,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 - `BuyerDeleted` 同 transaction：買家資料刪除，已發布的需求與賣家看得到的紀錄保留、`buyer_id` 設 NULL。
 - 頭尾不得有空白的文字欄登記在 `internal/app` 的 `trimmedColumns`；新增文字欄一併登記。
 - run 事件在 run 結束 7 天後由週期 job 清除並推進 `min_available_seq`；cursor 過舊回 `REPLAY_CURSOR_EXPIRED`，超前回 `REPLAY_CURSOR_AHEAD`。interrupt 不到期；只有 TURN 扣額度。
-- run 狀態只經 `Ledger.Transition`（條件式 UPDATE，邊表在 `run/transition.go`，終態吸收），事件只在非終態寫入，終態後回 `run.ErrRunTerminal`，executor 收到就停止。
+- run 狀態只經 `Ledger.Transition`（條件式 UPDATE，邊表在 `internal/run/transition.go`，終態吸收），事件只在非終態寫入，終態後回 `run.ErrRunTerminal`，executor 收到就停止。
 - 每個 run 一個 River job（建 run 的同交易排入，id 存 `agent_runs.job_id`，`MaxAttempts` 1、Timeout 2 分；`RescueStuckJobsAfter` 3 分），不重驅。
 - job 死了的 run 由 `run.Reconciler`（每分鐘，逐列交易）標失敗：job discarded 或不存在標 `WORKER_LOST` 並退額度，job 已完成而 run 未終態標 executor 的失敗原因並退額度，CANCEL_REQUESTED 且 job 已死收斂到 CANCELLED（不退額度）；關機或逾時取消 job 標 `WORKER_LOST` 並退額度；等待輸入的 run 可直接取消（不退額度、中斷轉 CANCELLED），同對話新一輪自動取消它（A9-D23）；買家取消不退額度（A9-D6）。`WatchRun` 共用一條 LISTEN 連線。
 - 中斷回答成功才解決（A9-D26、A9-D30）：回答 run 成功或寫新中斷的同交易，中斷 RESOLVED、提問的 run SUCCEEDED；失敗（答案被拒是 `ANSWER_REJECTED`）或取消不還原；每需求最多一筆 PENDING；回答 run 的鎖順序是提問的 run、中斷、自己（`Ledger.LockAskingOf`）。

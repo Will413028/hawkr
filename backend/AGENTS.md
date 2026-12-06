@@ -2,7 +2,7 @@
 
 後端正在從 `services/` 的微服務（Go 與 `services/java/`）加 gateway，遷移成 Go modular monolith。
 
-- 決策與理由：`docs/adr/2026-09-24-go-modular-monolith.md`（D1–D9）
+- 決策與理由：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D1–D9）
 - 步驟、驗收與進度：`backend/docs/plans/2026-09-24-go-modular-monolith.md`；搬遷清單在同名目錄
 
 遷移期間有兩套程式碼：
@@ -28,13 +28,13 @@
 1. 模組只能 import 依賴表允許的其他模組，而且只能 import 對方的根套件。依賴表在 `internal/arch/modules.go`；改它等於改架構，先說明理由、更新 ADR 或計畫。
 2. SQL 只碰自己模組的 schema，不建跨 schema FK，表名寫完整。跨模組讀取先問資料是否放錯擁有者，再依序用：對方 API、httpapi 的 keyset composition、擁有者發布的唯讀 `<owner>.pub_*`；讀取模型只在量測觸發後才建。`pub.sql` 只放 `CREATE SCHEMA` 與 `pub_*` 的形狀（`internal/arch/sqlc_test.go`、`TestPubContractsMatchMigrations`）。現有的 `pub_*` 見擁有者的 `AGENTS.md`「發布的讀取介面」。
 3. transaction 由最上層的 use case 用 `db.InTx` 開，需要一致快照的唯讀讀取用 `db.InReadSnapshot`（不能開在 `InTx` 內）；repository 一律用 `db.Conn(ctx)`。會被別的模組呼叫的方法不用 `InReadSnapshot`，撞唯一鍵後不在同 transaction 繼續下 SQL。
-4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子的狀態變更（含複製擁有者的事實進自己的表）或 `Enqueue` job／寫 inbox，其餘副作用用 `jobs.Enqueue`。跨模組 transaction 對每一次鎖列都由下往上，全域順序依 `platform/lockorder.Modules`（identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；delegation 在 moderation 與 accountsuspension 之後；編排者（accountsuspension、accountdeletion）在其會鎖的模組之後；notification 寫通知列之後，`preservation` 只寫共享 hold 列、不鎖其他模組列，作為全域最後一鎖），由測試檢查器強制、無豁免；同層多列依 ID 升序。各模組內的順序在其 `backend/docs/modules/` 的鎖順序與計數節（seller §18、social §6）。
+4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子的狀態變更（含複製擁有者的事實進自己的表）或 `Enqueue` job／寫 inbox，其餘副作用用 `jobs.Enqueue`。跨模組 transaction 對每一次鎖列都由下往上，全域順序依 `internal/platform/lockorder`（`Modules`；identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；delegation 在 moderation 與 accountsuspension 之後；編排者（accountsuspension、accountdeletion）在其會鎖的模組之後；notification 寫通知列之後，`preservation` 只寫共享 hold 列、不鎖其他模組列，作為全域最後一鎖），由測試檢查器強制、無豁免；同層多列依 ID 升序。模組內順序見 `backend/docs/modules/`（seller §18、social §6）。
 5. 外部 provider（PayUni、AMEGO、Apple、R2、FCM、LLM）不在 DB transaction 內呼叫：transaction 內寫業務列並排入帶冪等鍵的 job，由 worker 在外面呼叫；webhook 先寫 inbox。
 6. `db/schema.sql` 只放表、約束、索引與 enum；view、函式與複合型別（含 `pub_*`）放 `db/objects.sql`。函式一律 `BEGIN ATOMIC`（觸發函式除外）、只參照自己的表；migration 只往前（無 down；回退是還原程式碼並加新 migration 撤銷 schema），已套用的不得修改或刪除，只有分支內尚未併入 `dev` 的可在合併前壓平（`TestDesiredStateIsSplitBetweenSchemaAndObjects`、`TestSchemaFileMatchesMigrations`）。模組登記在 `internal/app/modules.go`；沒有自己資料的（`reviewqueue`）登記在 `withoutData`。
 7. 不得出現舊公司的端點或帳號識別碼。
 8. 刪除舊服務之前，它在搬遷清單裡的 RPC、事件、副本都要填好 `disposition`（`scripts/check-migration-inventory.py`）。
 9. 頭尾空白只有 `internal/platform/trimtext` 一個定義：寫入端用 `trimtext.Trim` 或 `strings.TrimSpace`，DB 的 CHECK 用 `trimtext.Check` 並登記在 `internal/app` 的 `trimmedColumns`；SQL 不用 `btrim`／`trim`，也不自己定義空白（`TestTrimmedTextChecksUseTheCanonicalPattern`、`TestModuleSQLDoesNotTrim`）。
-10. extension 只在 `platform/migrate` 宣告，模組 SQL 不寫 `CREATE EXTENSION`。
+10. extension 只在 `internal/platform/migrate` 宣告，模組 SQL 不寫 `CREATE EXTENSION`。
 
 ## 指令
 

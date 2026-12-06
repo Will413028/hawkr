@@ -1,6 +1,6 @@
 # seller/internal/suspension
 
-停權期間的重算。
+停權期間的重算。規格：`backend/docs/modules/seller/measures.md`。
 
 ## 不變量
 

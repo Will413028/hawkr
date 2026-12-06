@@ -71,7 +71,7 @@
 | 買家刪帳後封鎖列的去向 | 對象退場後名單與過濾是否保留他 | 不成立：墓碑對象的列沒有讀者（名單顯示不出內容，過濾對一個已不公開的對象沒有效果） | 帳號刪除時一併清除與該帳號有關的關聯（雙向） | 買家刪帳時 buyer 在自己的刪帳 transaction 刪他發起的兩種封鎖與以他為對象的 `blocked_buyers` 列；各店對他的封鎖由 accountdeletion 在同一個 transaction 刪（seller 擁有）。店退場後以店為對象的列保留 |
 | 封鎖與並發寫入的鎖 | 封鎖生效後不應再有新內容寫入 | 不成立為強保證：封鎖與他人的寫入各自提交，READ COMMITTED 下封鎖提交前開始的寫入可以成功 | Mastodon 的封鎖與寫入不互鎖，寫入前檢查 | 封鎖與他人的寫入不互鎖：寫入端在 transaction 內檢查封鎖（social），封鎖提交之後開始的寫入被擋。封鎖買家則在同一個 transaction 依 buyer_id 升冪鎖發起者（排他）與對象（FOR KEY SHARE），鎖到後才檢查對象狀態，所以不會留下指向已關閉買家的列，兩人同時互相封鎖也不互等（`TestMutualBlocksDoNotDeadlock`、`TestBlockingAClosedBuyerFails`）。重新評估條件：營運出現「封鎖之後仍寫入成功」的檢舉 |
 
-瀏覽事件依據：[設計書 13](../../../docs/detailed-design/13-notification-template-detailed-design.md) 的賣家通知模板。
+瀏覽事件依據：[notification 模組文件](../../../docs/modules/notification.md)（原設計書 13 已退場）的賣家通知模板。
 
 ## 傳輸層的沿用盤點
 

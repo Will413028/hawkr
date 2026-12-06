@@ -4,7 +4,7 @@
 
 ## 職責
 
-收款與付款。收款帳戶（ADR D28）：外部帳戶快取、建立與同步 job、輪詢、port 與 adapter、事件 handler、後台的讀取與重試，給 seller 與後台用。付款：PaymentIntent、同步與補掃、事件 handler、轉帳與撤回、退款。行為規格的唯一來源是 `backend/docs/modules/payment.md`。
+收款與付款。收款帳戶（ADR D28）：外部帳戶快取、建立與同步 job、輪詢、port 與 adapter、事件 handler、後台的讀取與重試，給 seller 與後台用。付款：PaymentIntent、同步與補掃、事件 handler、轉帳與撤回、退款。行為規格索引在 `backend/docs/modules/payment.md`，各節拆在 `backend/docs/modules/payment/`。
 
 ## 擁有的資料
 
@@ -42,4 +42,4 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 ## 決策紀錄
 
-沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-09-24-go-modular-monolith.md`（文末修訂：seller 依賴 payment，規則 5 的 inbox 由 platform 提供）、`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（收款帳戶的擁有者、port 與 Stripe；Dn 編號見「決定編號」表）。
+沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D2／D5：seller 依賴 payment，inbox 由 platform 提供）、`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（收款帳戶的擁有者、port 與 Stripe；Dn 編號見「決定編號」表）。

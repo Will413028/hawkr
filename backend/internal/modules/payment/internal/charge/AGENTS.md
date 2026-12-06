@@ -1,6 +1,6 @@
 # payment/internal/charge
 
-付款與退款：provider 中立的 port、付款列與嘗試歷程、建立、同步與補掃、inbox handler。計畫：B2 步驟 3。
+付款與退款：provider 中立的 port、付款列與嘗試歷程、建立、同步與補掃、inbox handler。規格：`backend/docs/modules/payment/charges.md`、`backend/docs/modules/payment/refunds.md`、`backend/docs/modules/payment/internals.md`。計畫：B2 步驟 3。
 
 ## 不變量
 
