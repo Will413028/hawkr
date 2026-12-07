@@ -77,10 +77,12 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	calendar := bizcalendar.New(d, audit, bus)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	measureLookup := &sellerMeasureLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), jc, measureLookup, contentMatch, time.Now)
 	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, nil, log)
 	module := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(module)
+	subscribeCatalogMeasures(bus, catalogModule)
+	subscribeCatalogAuthorityOrders(bus, catalogModule)
 	subscribeContentMatchMeasures(bus, d, contentMatch)
 	owners.bind(module)
 	subscribeSellerPayout(bus, module)

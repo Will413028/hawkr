@@ -163,7 +163,7 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 			if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
 				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
 				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
-				Status:  model.MatchReviewVoided, MeasureID: review.MeasureID,
+				Status:  model.MatchReviewVoided, MeasureID: review.MeasureID, EvidenceRef: model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID),
 			}); err != nil {
 				return err
 			}

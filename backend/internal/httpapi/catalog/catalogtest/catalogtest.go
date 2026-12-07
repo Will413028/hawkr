@@ -5,6 +5,7 @@ package catalogtest
 import (
 	"context"
 	"fmt"
+	"github.com/riverqueue/river"
 	"sync"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ func New(t *testing.T, pg *testdb.Server) *World {
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 	))
 	w := &World{T: t, DB: d, Media: media.NewFake(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
-	w.Module = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
+	w.Module = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
 	return w
 }
 
@@ -149,3 +150,7 @@ func (w *World) Active(storeID, accountID int64, in catalog.ProductInput) catalo
 	}
 	return got
 }
+
+type Jobs struct{}
+
+func (Jobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }

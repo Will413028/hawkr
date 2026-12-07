@@ -74,13 +74,14 @@ func CatalogVisibilityPredicate(variant CatalogVariant, alias string) string {
 	}
 	return status + " AND " + alias + ".deleted_at IS NULL" +
 		" AND " + alias + ".store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)" +
-		" AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = " + alias + ".id)"
+		" AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = " + alias + ".id)" +
+		" AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = " + alias + ".id)"
 }
 
 var (
 	catalogQueryName     = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*name:[ \t]*(\w+)`)
 	catalogProductsTable = regexp.MustCompile(`(?i)\bcatalog\.products\b`)
-	catalogSellerGate    = regexp.MustCompile(`(?i)\bseller\.pub_(exposable_stores|content_takedowns)\b`)
+	catalogSellerGate    = regexp.MustCompile(`(?i)\bseller\.pub_(exposable_stores|content_takedowns|open_match_reviews)\b`)
 	catalogSetOperation  = regexp.MustCompile(`(?i)\b(union|intersect|except)\b`)
 	catalogOuterJoin     = regexp.MustCompile(`(?i)\b(left|right|full|outer)\s+(outer\s+)?join\b`)
 	catalogOrToken       = regexp.MustCompile(`(?i)\bor\b`)
@@ -300,7 +301,7 @@ func CheckCatalogVisibility(file, content string, allowed map[string]string, buy
 			continue
 		}
 		if q.UsesSellerGate {
-			out = append(out, fmt.Sprintf("catalog 的 %s 的 %s 不在 arch.CatalogBuyerFacingQueries 卻參照 seller.pub_exposable_stores 或 seller.pub_content_takedowns：買家看得到的條件只內嵌在買家面 query", file, q.Name))
+			out = append(out, fmt.Sprintf("catalog 的 %s 的 %s 不在 arch.CatalogBuyerFacingQueries 卻參照 seller.pub_exposable_stores、seller.pub_content_takedowns 或 seller.pub_open_match_reviews：買家看得到的條件只內嵌在買家面 query", file, q.Name))
 		}
 		if q.ReadsProducts {
 			if _, ok := allowed[q.Name]; !ok {

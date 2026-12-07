@@ -5,6 +5,7 @@ package catalogconsumer
 import (
 	"context"
 	"fmt"
+	"github.com/riverqueue/river"
 	"testing"
 	"time"
 	"uuid"
@@ -55,7 +56,7 @@ func setup(t *testing.T) (*fixture, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{m: catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return now }, Media: media.NewFake(), Events: events.NewBus(), Restock: noopNotifier{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }}), storeID: storeID, accountID: accountID}, ctx
+	return &fixture{m: catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return now }, Media: media.NewFake(), Events: events.NewBus(), Restock: noopNotifier{}, Jobs: discardJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }}), storeID: storeID, accountID: accountID}, ctx
 }
 
 func product(t *testing.T, f *fixture, ctx context.Context, stock int32) catalog.Product {
@@ -149,3 +150,7 @@ func TestSalesAreRecordedOncePerOrderNoAgainstTheRealCatalog(t *testing.T) {
 		t.Fatalf("sales = %d, want 6: the failed order_no was not registered", got.SalesCount)
 	}
 }
+
+type discardJobs struct{}
+
+func (discardJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }

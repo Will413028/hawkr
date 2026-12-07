@@ -303,9 +303,7 @@ func toMatchReview(row store.SellerMatchReview, storeName *string) model.MatchRe
 		ContentID: row.ContentID, MeasureID: row.MeasureID, OpenedAt: row.OpenedAt, DueAt: row.DueAt, CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt, ClosedAt: row.ClosedAt,
 	}
-	if row.EvidenceOwnerKind != nil && row.EvidenceSnapshotID != nil {
-		out.EvidenceRef = &model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerKind(*row.EvidenceOwnerKind), SnapshotID: *row.EvidenceSnapshotID}
-	}
+	out.EvidenceRef = model.EvidenceRefOf(row.EvidenceOwnerKind, row.EvidenceSnapshotID)
 	if row.ClosedByAdminID != nil {
 		out.ClosedBy.AdminID = row.ClosedByAdminID
 	}
@@ -517,7 +515,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
 					EventID: uuid.NewV7(), OccurredAt: now, ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID,
 					AccountID: lockedReview.AccountID, Content: model.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
-					Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID,
+					Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
 				}); err != nil {
 					return err
 				}
@@ -539,7 +537,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
 					EventID: uuid.NewV7(), OccurredAt: now, ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID,
 					AccountID: lockedReview.AccountID, Content: model.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
-					Status: model.MatchReviewConfirmed, MeasureID: measureID,
+					Status: model.MatchReviewConfirmed, MeasureID: measureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
 				}); err != nil {
 					return err
 				}

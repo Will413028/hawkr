@@ -12,20 +12,32 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 	catalog.Media
 	catalog.FingerprintReader
-}, buyers *buyer.Module, hasActiveMeasure func(context.Context, uuid.UUID) (bool, error), matcher catalog.ContentMatcher, linkedIDs catalog.MeasureLinkedAccountIDs, now func() time.Time, storeAccount ...func(context.Context, int64) (int64, error)) *catalog.Module {
+}, buyers *buyer.Module, jc jobs.Enqueuer, lookup catalogSeller, matcher interface {
+	catalog.ContentMatcher
+	catalog.MatchCandidates
+}, now func() time.Time, storeAccount ...func(context.Context, int64) (int64, error)) *catalog.Module {
 	deps := catalog.Deps{
-		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med,
-		ContentMatch: matcher, MeasureLinkedAccountIDs: linkedIDs, Restock: catalogRestock{buyer: buyers}, HasActiveMeasure: hasActiveMeasure,
+		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
+		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
+		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, AssessRepost: lookup.assessRepost,
 	}
 	if len(storeAccount) > 0 {
 		deps.StoreAccount = storeAccount[0]
 	}
 	return catalog.New(deps)
+}
+
+type catalogSeller interface {
+	hasActive(context.Context, uuid.UUID) (bool, error)
+	hasOpenReview(context.Context, uuid.UUID) (bool, error)
+	assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 }
 
 type sellerMeasureLookup struct{ module *seller.Module }
@@ -38,6 +50,20 @@ func (l *sellerMeasureLookup) hasActive(ctx context.Context, productID uuid.UUID
 	}
 	measureID, err := l.module.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: productID})
 	return measureID != nil, err
+}
+
+func (l *sellerMeasureLookup) hasOpenReview(ctx context.Context, productID uuid.UUID) (bool, error) {
+	if l.module == nil {
+		return false, errors.New("catalog: seller match review lookup is not bound")
+	}
+	return l.module.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: productID})
+}
+
+func (l *sellerMeasureLookup) assessRepost(ctx context.Context, in seller.AssessRepostInput) (seller.AssessRepostResult, error) {
+	if l.module == nil {
+		return seller.AssessRepostResult{}, errors.New("catalog: seller repost assessment is not bound")
+	}
+	return l.module.AssessRepostInTx(ctx, in)
 }
 
 func (l *sellerMeasureLookup) linkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
@@ -112,6 +138,15 @@ func subscribeCatalogFavorites(bus *events.Bus, module *catalog.Module) {
 func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {
 	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureCreated) error {
 		return module.OnMeasureCreated(ctx, event)
+	})
+	events.Subscribe(bus, func(ctx context.Context, event seller.MatchReviewOpened) error {
+		return module.OnMatchReviewOpened(ctx, event)
+	})
+	events.Subscribe(bus, func(ctx context.Context, event seller.MatchReviewClosed) error {
+		return module.OnMatchReviewClosed(ctx, event)
+	})
+	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureRevoked) error {
+		return module.OnMeasureRevoked(ctx, event)
 	})
 }
 

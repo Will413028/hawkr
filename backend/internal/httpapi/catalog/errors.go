@@ -139,6 +139,8 @@ func failure(err error, paths rpc.FieldPaths) error {
 		return apperr.FailedPrecondition("上架中的商品至少要有一張主圖")
 	case errors.Is(err, catalog.ErrActiveMeasure):
 		return apperr.FailedPrecondition("商品有進行中的下架措施，暫時不能重新上架").WithReason(apperr.ReasonProductHasActiveMeasure)
+	case errors.Is(err, catalog.ErrMatchReviewPending):
+		return apperr.FailedPrecondition("商品有待處理的重刊比對審查，暫時不能上架").WithReason(apperr.ReasonContentMatchReviewPending)
 	case errors.Is(err, catalog.ErrIdempotencyKeyReused):
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求"), paths)
 	case errors.As(err, &shortage):

@@ -578,6 +578,7 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"版本衝突", catalog.ErrVersionConflict, noPaths, connect.CodeAborted, "VERSION_CONFLICT", nil},
 		{"上架沒有主圖", catalog.ErrActiveRequiresGalleryImage, noPaths, connect.CodeFailedPrecondition, "", nil},
 		{"商品有進行中的措施", catalog.ErrActiveMeasure, noPaths, connect.CodeFailedPrecondition, "PRODUCT_HAS_ACTIVE_MEASURE", nil},
+		{"商品有待處理的比對待審", catalog.ErrMatchReviewPending, noPaths, connect.CodeFailedPrecondition, "CONTENT_MATCH_REVIEW_PENDING", nil},
 		{"request_id 內容不同", catalog.ErrIdempotencyKeyReused, createPaths, connect.CodeInvalidArgument, "", []string{"request_id"}},
 		{"庫存不足", &catalog.InsufficientStockError{}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
 		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, adjustPaths, connect.CodeFailedPrecondition, "", nil},

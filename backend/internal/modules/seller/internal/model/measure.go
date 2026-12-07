@@ -114,6 +114,13 @@ type EvidenceSnapshotRef struct {
 	SnapshotID uuid.UUID
 }
 
+func EvidenceRefOf(ownerKind *string, snapshotID *uuid.UUID) *EvidenceSnapshotRef {
+	if ownerKind == nil || snapshotID == nil {
+		return nil
+	}
+	return &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerKind(*ownerKind), SnapshotID: *snapshotID}
+}
+
 // MaxTakedownContents 是一個內容下架措施最多的對象數。
 const MaxTakedownContents = 20
 
@@ -1313,14 +1320,15 @@ type MatchReviewOpened struct {
 }
 
 type MatchReviewClosed struct {
-	EventID    uuid.UUID
-	OccurredAt time.Time
-	ReviewID   uuid.UUID
-	StoreID    int64
-	AccountID  int64
-	Content    ContentRef
-	Status     MatchReviewStatus
-	MeasureID  *uuid.UUID
+	EventID     uuid.UUID
+	OccurredAt  time.Time
+	ReviewID    uuid.UUID
+	StoreID     int64
+	AccountID   int64
+	Content     ContentRef
+	Status      MatchReviewStatus
+	MeasureID   *uuid.UUID
+	EvidenceRef *EvidenceSnapshotRef
 }
 
 type AssessRepostAction string

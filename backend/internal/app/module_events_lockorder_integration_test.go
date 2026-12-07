@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -97,7 +98,8 @@ FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1:
 ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, clock)
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID)
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true
@@ -111,6 +113,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
+	storeLookup.bind(sellers)
 	owners.bind(sellers)
 	orders := &lifecycleReviewOrders{}
 	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
@@ -305,6 +308,55 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	if reopened.Status != seller.MatchReviewOpen || reopened.MeasureID == nil {
 		t.Fatalf("revoke did not reopen intermediate match review: %+v", reopened)
+	}
+	var productHash pdq.Hash
+	productHash[1] = 0x77
+	if err := d.InTx(ctx, func(tx context.Context) error {
+		return contentMatch.Register(tx, d.Conn(tx), contentmatch.Registration{
+			ID: uuid.NewV7(), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
+			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: productHash, Quality: 91, Title: "鎖順序來源商品", CreatedAt: now,
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	categories, err := catalogModule.Categories(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var leaf uuid.UUID
+	for _, c := range categories {
+		if c.IsLeaf() {
+			leaf = c.ID
+			break
+		}
+	}
+	screenRepost := func(hash pdq.Hash) uuid.UUID {
+		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{ID: sellerAccount}, uuid.NewV7(), catalog.ProductInput{
+			Title: "鎖順序來源商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}}, Skus: []catalog.SkuInput{{Price: 100}},
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		med.Fingerprints[p.Gallery[0].AssetID] = media.ImageFingerprint{Hash: hash, Quality: 88}
+		if _, err := catalogModule.SetProductStatus(ctx, store.StoreID, p.ID, p.Version, catalog.StatusActive, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := catalogModule.ScreenProduct(ctx, p.ID); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	autoProduct := screenRepost(productHash)
+	if active, err := sellers.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: autoProduct}); err != nil || active == nil {
+		t.Fatalf("catalog screen high confidence takedown = %v, %v", active, err)
+	}
+	lowHash := productHash
+	for i := range 20 {
+		lowHash[2+i/8] ^= 1 << (i % 8)
+	}
+	pendingProduct := screenRepost(lowHash)
+	if open, err := sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: pendingProduct}); err != nil || !open {
+		t.Fatalf("catalog screen low confidence review = %v, %v", open, err)
 	}
 	campaign, err := couponModule.CreateCampaign(ctx, coupon.CreateCampaignInput{
 		CampaignSpec: coupon.CampaignSpec{Title: "鎖順序測試券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: time.Now().Add(-time.Hour), EndAt: time.Now().Add(24 * time.Hour)},

@@ -31,8 +31,8 @@
       "id": "skip-secure-image-copy",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-      "old": "secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)",
-      "new": "secureID, err := originalID, error(nil)",
+      "old": "\t\t\tsecureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)",
+      "new": "\t\t\tsecureID, err := originalID, error(nil)",
       "test": "internal/app ^TestOriginalImageDeletedAfterEditButSecureCopyKept$",
       "why": "不建立 SECURE 副本後，快照保全與原圖刪除無法保持分離。"
     },
@@ -49,8 +49,8 @@
       "id": "measure-product-store-check-always-matches",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-      "old": "if p.StoreID != event.StoreID {",
-      "new": "if p.StoreID == event.StoreID {",
+      "old": "\t\tif p.StoreID != event.StoreID {",
+      "new": "\t\tif p.StoreID == event.StoreID {",
       "test": "internal/app ^TestMeasureForProductOfOtherStoreRollsBackWhole$",
       "why": "措施與商品店家相同時錯誤分支會觸發、不同店家反而通過，跨店 rollback 整合測試要紅。"
     },

@@ -13,8 +13,8 @@
    "id": "deduct-drops-takedown-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-   "old": "s.stock_qty >= $1::integer\n  AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id)\n",
-   "new": "s.stock_qty >= $1::integer\n  AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)\n",
+   "old": "s.stock_qty >= $1::integer\n  AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\n",
+   "new": "s.stock_qty >= $1::integer\n  AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\n",
    "test": "internal/app ^TestProductUnderMeasureIsNotVisible$",
    "why": "DeductSkuStock 內嵌的可見性條件拿掉 PRODUCT 下架措施：措施中的商品仍可扣庫存，措施測試要紅。"
   },
@@ -22,8 +22,8 @@
    "id": "cards-flag-drops-takedown-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/exports.sql.go",
-   "old": "0::bigint AS sort_key,\n       EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status IN ('ACTIVE', 'ARCHIVED') AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id)) AS visible",
-   "new": "0::bigint AS sort_key,\n       EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status IN ('ACTIVE', 'ARCHIVED') AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)) AS visible",
+   "old": "0::bigint AS sort_key,\n       EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status IN ('ACTIVE', 'ARCHIVED') AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)) AS visible",
+   "new": "0::bigint AS sort_key,\n       EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status IN ('ACTIVE', 'ARCHIVED') AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)) AS visible",
    "test": "internal/app ^TestProductUnderMeasureIsNotVisible$",
    "why": "商品卡片的 visible 旗標（含 ARCHIVED 版本）拿掉 PRODUCT 下架措施：措施中的商品卡片 visible 仍為真，措施測試要紅。"
   },
@@ -49,8 +49,8 @@
    "id": "restock-state-drops-takedown-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "s.stock_qty > 0\n        AND EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id)))::boolean AS purchasable",
-   "new": "s.stock_qty > 0\n        AND EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)))::boolean AS purchasable",
+   "old": "s.stock_qty > 0\n        AND EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)))::boolean AS purchasable",
+   "new": "s.stock_qty > 0\n        AND EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)))::boolean AS purchasable",
    "test": "internal/app ^TestProductUnderMeasureIsNotVisible$",
    "why": "補貨「可買」拿掉 PRODUCT 下架措施：措施中的商品仍被判可買，措施測試要紅。"
   },
@@ -58,8 +58,8 @@
    "id": "stores-with-products-drops-takedown-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/exports.sql.go",
-   "old": "SELECT DISTINCT p.store_id FROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id)\nORDER BY p.store_id",
-   "new": "SELECT DISTINCT p.store_id FROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)\nORDER BY p.store_id",
+   "old": "SELECT DISTINCT p.store_id FROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\nORDER BY p.store_id",
+   "new": "SELECT DISTINCT p.store_id FROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\nORDER BY p.store_id",
    "test": "internal/app ^TestProductUnderMeasureIsNotVisible$",
    "why": "有公開商品的店家清單拿掉 PRODUCT 下架措施：店家唯一的商品被下架後仍列在清單，措施測試要紅。"
   },
@@ -67,8 +67,8 @@
    "id": "public-list-drops-takedown-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
-   "old": "(extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key\nFROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id)\n  AND (cardinality",
-   "new": "(extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key\nFROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)\n  AND (cardinality",
+   "old": "(extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key\nFROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\n  AND (cardinality",
+   "new": "(extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key\nFROM catalog.products AS p\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\n  AND (cardinality",
    "test": "internal/app ^TestProductUnderMeasureIsNotVisible$",
    "why": "公開列表（最新）拿掉 PRODUCT 下架措施：措施中的商品仍在公開列表，措施測試要紅。"
   },
@@ -112,7 +112,7 @@
    "id": "deduct-stock-drops-visibility-filter",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-   "old": "FROM catalog.products AS p\nWHERE s.id = $3 AND p.id = s.product_id AND s.deleted_at IS NULL AND s.stock_qty >= $1::integer\n  AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id)\n",
+   "old": "FROM catalog.products AS p\nWHERE s.id = $3 AND p.id = s.product_id AND s.deleted_at IS NULL AND s.stock_qty >= $1::integer\n  AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)\n",
    "new": "WHERE s.id = $3 AND s.deleted_at IS NULL AND s.stock_qty >= $1::integer\n",
    "test": "internal/app ^TestSuspendedStoreProductIsNotVisible$",
    "why": "DeductSkuStock 的 UPDATE 不再過濾可見性（既有缺陷復原）：停權店家的商品仍可扣庫存，DeductStock 回 ErrProductNotPurchasable 的斷言要紅。"

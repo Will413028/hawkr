@@ -131,8 +131,8 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	bus := events.NewBus()
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	products := catalog.New(catalog.Deps{
-		DB: d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{},
-		HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil },
+		DB: d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
+		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview,
 	})
 	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, uuid.NewV7(), catalog.ProductInput{
 		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Price: 100}}, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}},
