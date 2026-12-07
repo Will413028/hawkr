@@ -264,11 +264,11 @@
   {
    "id": "followed-feed-ignores-follow-list",
    "stack": "go-integration",
-   "file": "backend/internal/httpapi/buyer/followed_products.go",
-   "old": "f.Catalog.ListPublicProductsOfStores(ctx, f.Now(), stores, after, msg.GetPageSize())",
-   "new": "f.Catalog.ListPublicProductsOfStores(ctx, f.Now(), append(stores, 7000, 7001, 7002, 7003), after, msg.GetPageSize())",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "return m.product.ListPublic(ctx, at, PublicFilter{StoreIDs: storeIDs}, SortLatest, after, size)",
+   "new": "return m.product.ListPublic(ctx, at, PublicFilter{}, SortLatest, after, size)",
    "test": "internal/httpapi/buyer ^TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts$",
-   "why": "追蹤中動態把追蹤清單以外的店家也帶進查詢（店家 ID 從 7000 起，測試的店家在這個範圍）：沒追蹤的店的商品出現，測試要紅。"
+   "why": "追蹤中動態不以追蹤清單篩店家：沒追蹤的店的商品出現，測試要紅。"
   },
   {
    "id": "public-reads-use-system-clock",
