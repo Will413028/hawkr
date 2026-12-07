@@ -181,8 +181,6 @@ const (
 	SellerCapability_SELLER_CAPABILITY_INVOICE_MANAGE SellerCapability = 12
 	// 稅務身分的申請、補件與延長。
 	SellerCapability_SELLER_CAPABILITY_INVOICE_TAX_REMEDY SellerCapability = 13
-	// 物流建店、啟用與關閉配送方式。前置條件是開通完成（SELLER_REQUIREMENT_ONBOARDING_COMPLETE：平台審核核准且收款帳戶的轉帳能力啟用）。
-	SellerCapability_SELLER_CAPABILITY_SHIPPING_SETUP SellerCapability = 14
 	// 店家的狀態：買家看得到店面、可以結帳。缺的條件是公開曝光的全部條件（SellerRequirement）。這是狀態而不是
 	// 賣家能做的動作，只出現在 GetMyStore 的 capabilities，沒有任何方法需要它；「至少一個上架商品」由商品的曝光端檢查，不在其中。
 	SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING SellerCapability = 15
@@ -205,7 +203,6 @@ var (
 		11: "SELLER_CAPABILITY_ACCOUNT_CLOSE",
 		12: "SELLER_CAPABILITY_INVOICE_MANAGE",
 		13: "SELLER_CAPABILITY_INVOICE_TAX_REMEDY",
-		14: "SELLER_CAPABILITY_SHIPPING_SETUP",
 		15: "SELLER_CAPABILITY_PUBLIC_LISTING",
 	}
 	SellerCapability_value = map[string]int32{
@@ -223,7 +220,6 @@ var (
 		"SELLER_CAPABILITY_ACCOUNT_CLOSE":      11,
 		"SELLER_CAPABILITY_INVOICE_MANAGE":     12,
 		"SELLER_CAPABILITY_INVOICE_TAX_REMEDY": 13,
-		"SELLER_CAPABILITY_SHIPPING_SETUP":     14,
 		"SELLER_CAPABILITY_PUBLIC_LISTING":     15,
 	}
 )
@@ -9354,7 +9350,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x18STORE_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13STORE_STATUS_ACTIVE\x10\x01\x12!\n" +
 	"\x1dSTORE_STATUS_PENDING_DELETION\x10\x02\x12\x17\n" +
-	"\x13STORE_STATUS_CLOSED\x10\x03*\xe7\x04\n" +
+	"\x13STORE_STATUS_CLOSED\x10\x03*\xe9\x04\n" +
 	"\x10SellerCapability\x12!\n" +
 	"\x1dSELLER_CAPABILITY_UNSPECIFIED\x10\x00\x12'\n" +
 	"#SELLER_CAPABILITY_ACCOUNT_SELF_READ\x10\x01\x12&\n" +
@@ -9371,8 +9367,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x1fSELLER_CAPABILITY_ACCOUNT_CLOSE\x10\v\x12$\n" +
 	" SELLER_CAPABILITY_INVOICE_MANAGE\x10\f\x12(\n" +
 	"$SELLER_CAPABILITY_INVOICE_TAX_REMEDY\x10\r\x12$\n" +
-	" SELLER_CAPABILITY_SHIPPING_SETUP\x10\x0e\x12$\n" +
-	" SELLER_CAPABILITY_PUBLIC_LISTING\x10\x0f*\xbd\x02\n" +
+	" SELLER_CAPABILITY_PUBLIC_LISTING\x10\x0f\"\x04\b\x0e\x10\x0e* SELLER_CAPABILITY_SHIPPING_SETUP*\xbd\x02\n" +
 	"\x11SellerRequirement\x12\"\n" +
 	"\x1eSELLER_REQUIREMENT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fSELLER_REQUIREMENT_STORE_ACTIVE\x10\x01\x12$\n" +

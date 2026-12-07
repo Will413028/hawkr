@@ -276,24 +276,19 @@ func TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage(t *testing
 	}
 }
 
-// 開通閘門與能力推導同一組來源：兩項閘門任務都 COMPLETED ⇔ Complete ⇔ CapabilitiesOf 的 PUBLIC_LISTING 與 SHIPPING_SETUP 都沒缺 ONBOARDING_COMPLETE。
+// 開通閘門與公開曝光能力推導同一組來源：兩項閘門任務都 COMPLETED ⇔ Complete ⇔ PUBLIC_LISTING 不缺 ONBOARDING_COMPLETE。
 // （SQL 的 view onboarding_complete 是同一個 AND，由 integration 的 TestOnboardingTasksAgreeWithTheGateAndTheView 鎖住。）
 // mutation：Complete 改成只看 KYCApproved → transfers 為 false 的列失敗。
-func TestOnboardingGateTasksAgreeWithCapabilities(t *testing.T) {
+func TestOnboardingGateTasksAgreeWithPublicListing(t *testing.T) {
 	t.Parallel()
 	for _, kyc := range []bool{false, true} {
 		for _, transfers := range []bool{false, true} {
 			s := storeWith(conds(kyc, transfers, true))
 			o := OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: s, KYC: OnboardingKYCRead{Found: kyc, Status: KYCStatusApproved}, Payment: OnboardingPaymentRead{Found: true, Status: "ENABLED"}})
 			gateTasksDone := taskOf(t, o, OnboardingPlatformReview).State == OnboardingCompleted && taskOf(t, o, OnboardingPaymentAccount).State == OnboardingCompleted
-			missingGate := false
-			for _, st := range CapabilitiesOf(s) {
-				if st.Capability == CapShippingSetup {
-					missingGate = slices.Contains(st.Missing, RequirementOnboardingComplete)
-				}
-			}
-			if gateTasksDone != o.Complete || o.Complete == missingGate {
-				t.Errorf("kyc=%v transfers=%v：兩項閘門任務完成=%v、complete=%v、能力缺閘門=%v", kyc, transfers, gateTasksDone, o.Complete, missingGate)
+			listingMissingGate := slices.Contains(statusOf(t, CapabilitiesOf(s), CapPublicListing).Missing, RequirementOnboardingComplete)
+			if gateTasksDone != o.Complete || o.Complete == listingMissingGate {
+				t.Errorf("kyc=%v transfers=%v：兩項閘門任務完成=%v、complete=%v、PUBLIC_LISTING 缺閘門=%v", kyc, transfers, gateTasksDone, o.Complete, listingMissingGate)
 			}
 		}
 	}

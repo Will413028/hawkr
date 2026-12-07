@@ -358,9 +358,6 @@ func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	if listing := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING); listing.GetActive() || !slices.Equal(listing.GetMissing(), want) {
 		t.Fatalf("public listing=%v", listing)
 	}
-	if shipping := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_SHIPPING_SETUP); shipping.GetActive() || !slices.Equal(shipping.GetMissing(), want[:1]) {
-		t.Fatalf("shipping setup=%v", shipping)
-	}
 	if write := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_STOREFRONT_WRITE); !write.GetActive() || len(write.GetMissing()) != 0 || len(got.GetCapabilities()) != len(seller.AllCapabilities()) {
 		t.Fatalf("capabilities=%v", got.GetCapabilities())
 	}

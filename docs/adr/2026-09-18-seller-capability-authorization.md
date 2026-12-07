@@ -143,3 +143,7 @@ D8（賣家 pricebook 市場行情端點的歸屬）作廢：這些端點隨 pri
 - 開通任務清單（`GetMyOnboarding`）與能力推導讀同一組來源欄位，不是同一個 Go 函式，因為可曝光公告在 SQL 端直接讀 view；兩邊一致由 integration 測試鎖住。
 - 2026-10-08 修訂「觸發」中「PayUni sandbox 確認 C2C 與宅配可在審核中建店時，`SHIPPING_SETUP` 的條件放寬成『PayUni 已註冊』」作廢（PayUni 已刪除，這條放寬沒有對象）；「優惠券、金流若有前置條件同樣加進能力」仍有效。
 - 未採：閘門只看平台審核：店家可能在金流商未開通時曝光卻收不了款。未採：看 Stripe 的 `charges_enabled`：v2 的 recipient 帳戶沒有這個欄位，轉帳能力才是 destination charges 的前提。未採：Go 算完寫回欄位：寫入時機要與 KYC、副本的更新同步，機制較重。
+
+## 修訂：移除物流設定能力（2026-12-07）
+
+`CAP_SHIPPING_SETUP` 已移除。它對 `ONBOARDING_COMPLETE` 的要求源自 PayUni 物流子商店建置，而 PayUni 物流已依物流退役 ADR（`docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的 2026-11-24 修訂）及 B3 計畫 R6 退役。賣家運費設定寫入使用 `CAP_STOREFRONT_WRITE`；現在只有 `CAP_PUBLIC_LISTING` 需要 `ONBOARDING_COMPLETE`。proto 的能力編號 14 與名稱保留，避免重用已刪除的值。

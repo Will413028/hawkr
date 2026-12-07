@@ -21,7 +21,7 @@ package authz
 // route-coverage test read cleanly; the Go identifier stays PascalCase per §13.4.
 type Capability string
 
-// The 15 capabilities (46 §3.4；CapInvoiceManage、CapInvoiceTaxRemedy 由 58 號 §8.1.6 新增，CapShippingSetup 由前置條件能力新增). Which capabilities a seller holds is derived only by the
+// The 14 capabilities (46 §3.4；CapInvoiceManage、CapInvoiceTaxRemedy 由 58 號 §8.1.6 新增). Which capabilities a seller holds is derived only by the
 // monolith's seller module (model.CapabilitiesOf) and sent in X-Seller-Capabilities; the gateway only checks
 // membership. "白名單" below means the seller module keeps the capability while suspended.
 const (
@@ -60,10 +60,6 @@ const (
 	// （seller 模組的停權白名單）⇒ 同一個 token 不可能既 BLOCK 又放行，
 	// 而發票模組確實同時需要兩類。這是機械上的必然，不是設計偏好。
 	CapInvoiceTaxRemedy Capability = "CAP_INVOICE_TAX_REMEDY"
-	// CapShippingSetup — 物流建店、啟用與關閉配送方式（shipping_onboardings 的建立與 toggle）。BLOCK，
-	// 而且有前置條件：KYC 流程核准（含 PayUni 核准）才授予。前置條件由 seller 模組推導，gateway 一樣
-	// 只檢查集合成員。讀取（列出與查詢建店設定、shipping_methods）留在 CapProductManage。
-	CapShippingSetup Capability = "CAP_SHIPPING_SETUP"
 )
 
 // AllCapabilities lists every capability, used to build the active set and to
@@ -72,7 +68,7 @@ var AllCapabilities = []Capability{
 	CapAccountSelfRead, CapStorefrontWrite, CapProductManage, CapOrderFulfill,
 	CapOrderContract, CapMarketing, CapContentContract,
 	CapChatSend, CapChatRead, CapNotification, CapAccountClose,
-	CapInvoiceManage, CapInvoiceTaxRemedy, CapShippingSetup,
+	CapInvoiceManage, CapInvoiceTaxRemedy,
 }
 
 // IsKnown reports whether cap is one of the defined capability tokens.

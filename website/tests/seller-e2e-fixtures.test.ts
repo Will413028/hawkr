@@ -83,11 +83,6 @@ test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () =>
 		SellerRequirement.LOGO,
 	]);
 	assert.equal(listing?.active, false);
-	const shipping = message.capabilities.find(
-		(status) => status.capability === SellerCapability.SHIPPING_SETUP,
-	);
-	assert.equal(shipping?.active, false);
-	assert.deepEqual(shipping?.missing, [SellerRequirement.ONBOARDING_COMPLETE]);
 	assert.equal(message.suspended, false);
 });
 

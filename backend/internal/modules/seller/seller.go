@@ -468,7 +468,6 @@ const (
 	CapAccountClose     = model.CapAccountClose
 	CapInvoiceManage    = model.CapInvoiceManage
 	CapInvoiceTaxRemedy = model.CapInvoiceTaxRemedy
-	CapShippingSetup    = model.CapShippingSetup
 	CapPublicListing    = model.CapPublicListing
 )
 
