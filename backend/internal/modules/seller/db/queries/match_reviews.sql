@@ -18,12 +18,12 @@ SELECT * FROM advanced;
 
 -- name: InsertMatchReview :one
 INSERT INTO seller.match_reviews (
-    id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status,
+    id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status,
     opened_at, due_at, created_at, updated_at
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(match_event_id), sqlc.arg(store_id), sqlc.arg(account_id), sqlc.arg(source_measure_id),
-    sqlc.arg(content_kind), sqlc.arg(content_id), sqlc.narg(measure_id), sqlc.arg(status),
+    sqlc.arg(content_kind), sqlc.arg(content_id), sqlc.narg(evidence_owner_kind), sqlc.narg(evidence_snapshot_id), sqlc.narg(measure_id), sqlc.arg(status),
     sqlc.arg(opened_at), sqlc.arg(due_at), sqlc.arg(created_at), sqlc.arg(updated_at)
 )
 RETURNING *;
@@ -52,7 +52,7 @@ SET status = sqlc.arg(status)::text,
 WHERE id = sqlc.arg(id)::uuid AND status = 'OPEN'
 RETURNING *;
 
--- name: VoidOpenMatchReviews :exec
+-- name: VoidOpenMatchReviews :many
 UPDATE seller.match_reviews
 SET status = 'VOIDED',
     closed_at = sqlc.arg(now),
@@ -62,7 +62,20 @@ SET status = 'VOIDED',
     updated_at = sqlc.arg(now)
 WHERE status = 'OPEN'
   AND (source_measure_id = ANY(sqlc.arg(affected_ids)::uuid[]) OR measure_id = ANY(sqlc.arg(affected_ids)::uuid[]))
-  AND (sqlc.narg(skip_id)::uuid IS NULL OR id <> sqlc.narg(skip_id)::uuid);
+  AND (sqlc.narg(skip_id)::uuid IS NULL OR id <> sqlc.narg(skip_id)::uuid)
+RETURNING *;
+
+-- name: VoidOpenMatchReviewsByStores :many
+UPDATE seller.match_reviews
+SET status = 'VOIDED',
+    closed_at = sqlc.arg(now),
+    closed_by_admin_id = NULL,
+    closed_by_system_cause = 'STORE_CLOSED',
+    version = version + 1,
+    updated_at = sqlc.arg(now)
+WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+  AND status = 'OPEN'
+RETURNING *;
 
 -- name: ConfirmedMatchReviewsToReopenByEvents :many
 SELECT r.id, r.account_id, r.measure_id, r.source_measure_id,

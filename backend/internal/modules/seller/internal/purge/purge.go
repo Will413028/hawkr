@@ -28,6 +28,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -149,6 +150,31 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 			return err
 		}
 		retiredCount = len(retired)
+		voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: retired, Now: &now})
+		if err != nil {
+			return err
+		}
+		type reviewHold struct {
+			owner  preservation.Owner
+			holder preservation.Holder
+		}
+		var reviewHolds []reviewHold
+		for _, review := range voidedReviews {
+			if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
+				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
+				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
+				Status:  model.MatchReviewVoided, MeasureID: review.MeasureID,
+			}); err != nil {
+				return err
+			}
+			if review.MeasureID == nil && review.EvidenceOwnerKind != nil {
+				owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))
+				if !ok {
+					return errors.New("seller/purge: unknown match review evidence owner")
+				}
+				reviewHolds = append(reviewHolds, reviewHold{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMatchReview, ID: review.ID}})
+			}
+		}
 		type measureHold struct {
 			measureID uuid.UUID
 			owner     preservation.Owner
@@ -205,6 +231,11 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 		}
 		for _, hold := range measureHolds {
 			if err := s.pres.SetUntil(ctx, hold.owner, preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}, hold.until); err != nil {
+				return err
+			}
+		}
+		for _, hold := range reviewHolds {
+			if err := s.pres.Release(ctx, hold.owner, hold.holder); err != nil {
 				return err
 			}
 		}

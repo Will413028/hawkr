@@ -6,8 +6,13 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -89,6 +94,66 @@ func TestRetirementAndPurgeSchemaConstraints(t *testing.T) {
 		"沒有退場就清個資": {"stores_pii_purged_check", "UPDATE seller.stores SET pii_purged_at=now(), store_name=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, town_code=NULL, address_detail=NULL WHERE store_id=$1"},
 	} {
 		f.wantViolates(t, name, c.constraint, c.sql, s.StoreID)
+	}
+}
+
+func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, target := f.open(t)
+	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	snapshotID := uuid.NewV7()
+	registry := preservation.New(f.db, func() time.Time { return f.now })
+	events.Subscribe(f.bus, func(eventCtx context.Context, event MatchReviewOpened) error {
+		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
+		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
+			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+	})
+	assessed, err := f.assessMatch(t, AssessRepostInput{
+		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,
+	})
+	must(t, err)
+	if assessed.Review == nil || assessed.Review.EvidenceRef == nil || assessed.Review.EvidenceRef.SnapshotID != snapshotID {
+		t.Fatalf("opened review evidence = %+v, want snapshot %s", assessed.Review, snapshotID)
+	}
+	var held []uuid.UUID
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 1 || held[0] != snapshotID {
+		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
+	}
+	closed := record[MatchReviewClosed](f)
+	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
+		t.Fatal(err)
+	}
+	f.now = f.now.Add(StoreRetireAfter + time.Second)
+	if _, err := f.module.PurgePII(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !f.retired(t, target.StoreID) {
+		t.Fatal("store was not retired")
+	}
+	if got := closed.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].Status != MatchReviewVoided {
+		t.Fatalf("retirement MatchReviewClosed event = %+v", got)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 0 {
+		t.Fatalf("retirement retained MatchReview preservation hold: %v", held)
 	}
 }
 

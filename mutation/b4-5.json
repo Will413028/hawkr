@@ -580,8 +580,8 @@
       "id": "b4-5g1c3-root-revoke-leaves-review-open",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-      "old": "if err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {",
-      "new": "if false {",
+      "old": "voidedReviews, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now})",
+      "new": "voidedReviews, err := []store.SellerMatchReview{}, error(nil)",
       "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
       "why": "撤銷來源措施時必須將它的 OPEN 待審項目設為 VOIDED。"
     },
@@ -620,6 +620,69 @@
       "new": "for _, request := range requests {\n\t\t\t\t\t_ = request\n\t\t\t\t\tif false {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
       "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
       "why": "措施有待決申覆時不得判定內容比對待審。"
+    },
+    {
+      "id": "b4-5g1c4a-pub-open-match-reviews-empty",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261207120001_b4_5g1c_4a_objects.sql",
+      "old": "WHERE r.status = 'OPEN';",
+      "new": "WHERE r.status <> 'OPEN';",
+      "test": "internal/modules/seller ^TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent$",
+      "why": "公開函式必須只發布 OPEN 待審項目。"
+    },
+    {
+      "id": "b4-5g1c4a-assess-skips-open-review-dedup",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if activeMeasureID != uuid.Nil() || hasOpen {",
+      "new": "if activeMeasureID != uuid.Nil() || (hasOpen && false) {",
+      "test": "internal/modules/seller ^TestAssessRepostSkipsDuplicateReviewAndActiveTakedownBeforeRecordingEvent$",
+      "why": "鎖後重檢 OPEN 待審避免重入寫入 match event 與重複待審列。"
+    },
+    {
+      "id": "b4-5g1c4a-assess-skips-match-review-opened-event",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if err := events.Publish(ctx, s.d.Events, model.MatchReviewOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now, ReviewID: reviewID, StoreID: owner.StoreID, AccountID: owner.AccountID,\n\t\t\tContent: in.Content, MeasureID: nil, EvidenceSnapshots: openedSnapshots,\n\t\t}); err != nil {\n\t\t\treturn model.AssessRepostResult{}, err\n\t\t}",
+      "new": "if false { return model.AssessRepostResult{}, errors.New(\"skipped MatchReviewOpened\") }",
+      "test": "internal/modules/seller ^TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt$",
+      "why": "低信心待審事件讓內容擁有者凍結並回傳證據快照。"
+    },
+    {
+      "id": "b4-5g1c4a-confirm-drops-review-evidence-ref",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "Takedown:             &model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: model.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},",
+      "new": "Takedown:             &model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: model.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: func() *model.EvidenceSnapshotRef { _ = evidenceRef; return nil }()}}},",
+      "test": "internal/modules/seller ^TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt$",
+      "why": "確認低信心待審要沿用待審時凍結的 evidence ref。"
+    },
+    {
+      "id": "b4-5g1c4a-release-leaks-match-review-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if err := s.pres.Release(ctx, owner, preservation.Holder{Kind: preservation.HolderMatchReview, ID: lockedReview.ID}); err != nil {",
+      "new": "if err := func() error { _ = owner; _ = preservation.HolderMatchReview; return nil }(); err != nil {",
+      "test": "internal/modules/seller ^TestLowConfidenceMatchReviewReleaseReleasesHold$",
+      "why": "低信心待審以 Release 結案後要釋放 MATCH_REVIEW preservation hold。"
+    },
+    {
+      "id": "b4-5g1c4a-void-leaks-match-review-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "if err := s.pres.Release(ctx, hold.owner, hold.holder); err != nil {",
+      "new": "if err := func() error { _ = hold; return nil }(); err != nil {",
+      "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
+      "why": "根措施撤銷而作廢待審時要釋放 MATCH_REVIEW preservation hold。"
+    },
+    {
+      "id": "b4-5g1c4a-retire-leaks-match-review-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: retired, Now: &now})",
+      "new": "voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: []int64{}, Now: &now})",
+      "test": "internal/modules/seller ^TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold$",
+      "why": "StoreRetired 需作廢 OPEN 待審並釋放其 MATCH_REVIEW preservation hold。"
     }
   ]
 }

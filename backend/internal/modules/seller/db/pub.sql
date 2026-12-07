@@ -1,6 +1,16 @@
 
 CREATE SCHEMA seller;
 
+CREATE TABLE seller.pub_open_match_review (
+    review_id UUID NOT NULL,
+    content_kind TEXT NOT NULL,
+    content_id UUID NOT NULL
+);
+
+CREATE FUNCTION seller.pub_open_match_reviews() RETURNS SETOF seller.pub_open_match_review
+LANGUAGE sql STABLE
+AS $$ SELECT * FROM seller.pub_open_match_review $$;
+
 CREATE TABLE seller.pub_exposable_store (
     store_id BIGINT NOT NULL
 );

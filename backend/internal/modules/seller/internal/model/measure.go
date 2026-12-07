@@ -1289,6 +1289,7 @@ type MatchReview struct {
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
 	MeasureID        *uuid.UUID
+	EvidenceRef      *EvidenceSnapshotRef
 	PDQDistance      int16
 	TitleJaccard     float64
 	OpenedAt         time.Time
@@ -1298,6 +1299,28 @@ type MatchReview struct {
 	ClosedAt         *time.Time
 	ClosedBy         MeasureActor
 	CanResolve       bool
+}
+
+type MatchReviewOpened struct {
+	EventID           uuid.UUID
+	OccurredAt        time.Time
+	ReviewID          uuid.UUID
+	StoreID           int64
+	AccountID         int64
+	Content           ContentRef
+	MeasureID         *uuid.UUID
+	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
+}
+
+type MatchReviewClosed struct {
+	EventID    uuid.UUID
+	OccurredAt time.Time
+	ReviewID   uuid.UUID
+	StoreID    int64
+	AccountID  int64
+	Content    ContentRef
+	Status     MatchReviewStatus
+	MeasureID  *uuid.UUID
 }
 
 type AssessRepostAction string

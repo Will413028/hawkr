@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -18,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -169,10 +171,34 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	_, store := f.open(t)
 	root := f.contentMatchRoot(t, store.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 31, TitleJaccard: 0.5})
+	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	snapshotID := uuid.NewV7()
+	registry := preservation.New(f.db, func() time.Time { return f.now })
+	closedEvents := record[MatchReviewClosed](f)
+	events.Subscribe(f.bus, func(eventCtx context.Context, event MatchReviewOpened) error {
+		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
+		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
+			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+	})
+	result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 31, TitleJaccard: 0.5})
 	must(t, err)
 	if result.Action != AssessActionPendingReview {
 		t.Fatalf("low confidence action=%s", result.Action)
+	}
+	if result.Review.EvidenceRef == nil || result.Review.EvidenceRef.SnapshotID != snapshotID {
+		t.Fatalf("opened review evidence = %+v, want snapshot %s", result.Review.EvidenceRef, snapshotID)
+	}
+	var held []uuid.UUID
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 1 || held[0] != snapshotID {
+		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
 	}
 	f.now = result.Review.DueAt.Add(time.Microsecond)
 	open, err := f.module.HasOpenMatchReview(ctx, ContentRef{Kind: ContentPost, ID: result.Review.ContentID})
@@ -186,6 +212,19 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	must(t, err)
 	if closed.Status != MatchReviewVoided || closed.ClosedBy.AdminID == nil || *closed.ClosedBy.AdminID != 7 {
 		t.Fatalf("root revoke should void its open review: %+v", closed)
+	}
+	if got := closedEvents.all(); len(got) != 1 || got[0].ReviewID != result.Review.ID || got[0].Status != MatchReviewVoided {
+		t.Fatalf("root revoke MatchReviewClosed event = %+v", got)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 0 {
+		t.Fatalf("root revoke retained MatchReview preservation hold: %v", held)
 	}
 	open, err = f.module.HasOpenMatchReview(ctx, ContentRef{Kind: ContentPost, ID: result.Review.ContentID})
 	must(t, err)
@@ -612,5 +651,251 @@ func TestResolveMatchReviewReleaseRejectsAssessmentFields(t *testing.T) {
 	})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("release with assessment fields error=%v", err)
+	}
+}
+
+func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, target := f.open(t)
+	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	snapshotID := uuid.NewV7()
+	registry := preservation.New(f.db, func() time.Time { return f.now })
+	opened := record[MatchReviewOpened](f)
+	closed := record[MatchReviewClosed](f)
+	var placeErr error
+	events.Subscribe(f.bus, func(ctx context.Context, event MatchReviewOpened) error {
+		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
+		placeErr = registry.Place(ctx, preservation.OwnerSocial, snapshotID,
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
+			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+		return placeErr
+	})
+	assessed, err := f.assessMatch(t, AssessRepostInput{StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5})
+	must(t, err)
+	if placeErr != nil || assessed.Review == nil || assessed.Review.EvidenceRef == nil || assessed.Review.EvidenceRef.SnapshotID != snapshotID {
+		t.Fatalf("opened review evidence was not captured: review=%+v placeErr=%v", assessed.Review, placeErr)
+	}
+	if got := opened.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].EvidenceSnapshots[content].SnapshotID != snapshotID {
+		t.Fatalf("MatchReviewOpened event = %+v", got)
+	}
+	var created []MeasureCreated
+	events.Subscribe(f.bus, func(_ context.Context, event MeasureCreated) error {
+		created = append(created, event)
+		return nil
+	})
+	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
+		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewConfirm, Category: policy.Spam,
+	})
+	must(t, err)
+	if confirmed.Measure == nil || len(confirmed.Measure.Contents) != 1 || confirmed.Measure.Contents[0].EvidenceRef == nil || confirmed.Measure.Contents[0].EvidenceRef.SnapshotID != snapshotID {
+		t.Fatalf("confirmed measure did not reuse the review evidence: %+v", confirmed.Measure)
+	}
+	if len(created) != 1 || created[0].EvidenceSnapshots[content].SnapshotID != snapshotID {
+		t.Fatalf("MeasureCreated evidence snapshots = %+v", created)
+	}
+	if got := closed.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].Status != MatchReviewConfirmed || got[0].MeasureID == nil || *got[0].MeasureID != confirmed.Measure.ID {
+		t.Fatalf("MatchReviewClosed confirm event = %+v", got)
+	}
+	var held []uuid.UUID
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 0 {
+		t.Fatalf("confirmation retained MatchReview preservation hold: %v", held)
+	}
+}
+
+func TestAssessRepostSkipsDuplicateReviewAndActiveTakedownBeforeRecordingEvent(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, target := f.open(t)
+	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	in := AssessRepostInput{StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5}
+	first, err := f.assessMatch(t, in)
+	must(t, err)
+	if first.Review == nil {
+		t.Fatal("first assessment did not create a review")
+	}
+	beforeEvents := f.count(t, "SELECT count(*) FROM contentmatch.match_events WHERE content_id = $1", content.ID)
+	beforeReviews := f.count(t, "SELECT count(*) FROM seller.match_reviews WHERE content_kind = $1 AND content_id = $2", string(content.Kind), content.ID)
+	duplicate, err := f.assessMatch(t, in)
+	must(t, err)
+	if duplicate.Action != AssessActionNone || duplicate.Review != nil ||
+		f.count(t, "SELECT count(*) FROM contentmatch.match_events WHERE content_id = $1", content.ID) != beforeEvents ||
+		f.count(t, "SELECT count(*) FROM seller.match_reviews WHERE content_kind = $1 AND content_id = $2", string(content.Kind), content.ID) != beforeReviews {
+		t.Fatalf("duplicate assessment wrote rows: result=%+v", duplicate)
+	}
+	_, err = f.db.Conn(context.Background()).Exec(context.Background(),
+		"UPDATE seller.match_reviews SET evidence_owner_kind = 'CATALOG', evidence_snapshot_id = $2 WHERE id = $1", first.Review.ID, uuid.NewV7())
+	if err == nil || !strings.Contains(err.Error(), "match_reviews_evidence_ref_check") {
+		t.Fatalf("database accepted a POST review with CATALOG evidence: %v", err)
+	}
+	_, err = f.db.Conn(context.Background()).Exec(context.Background(), `
+INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, opened_at, due_at, created_at, updated_at)
+SELECT $1, $2, store_id, account_id, source_measure_id, content_kind, content_id, NULL, 'OPEN', opened_at, due_at, created_at, updated_at
+FROM seller.match_reviews WHERE id = $3`, uuid.NewV7(), uuid.NewV7(), first.Review.ID)
+	if err == nil {
+		t.Fatal("unique open-content index accepted a second OPEN review")
+	}
+	activeContent := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	activeRoot := f.contentMatchRoot(t, target.StoreID, activeContent, policy.Spam, SeverityLow)
+	activeCandidate := f.registerMatchCandidate(t, activeRoot, activeRoot, contentkind.Post)
+	activeInput := AssessRepostInput{StoreID: target.StoreID, Content: activeContent, Candidate: activeCandidate, PDQDistance: 30, TitleJaccard: 0.5}
+	activeBeforeEvents := f.count(t, "SELECT count(*) FROM contentmatch.match_events WHERE content_id = $1", activeContent.ID)
+	activeBeforeReviews := f.count(t, "SELECT count(*) FROM seller.match_reviews WHERE content_kind = $1 AND content_id = $2", string(activeContent.Kind), activeContent.ID)
+	active, err := f.assessMatch(t, activeInput)
+	must(t, err)
+	if active.Action != AssessActionNone || f.count(t, "SELECT count(*) FROM contentmatch.match_events WHERE content_id = $1", activeContent.ID) != activeBeforeEvents ||
+		f.count(t, "SELECT count(*) FROM seller.match_reviews WHERE content_kind = $1 AND content_id = $2", string(activeContent.Kind), activeContent.ID) != activeBeforeReviews {
+		t.Fatalf("active takedown assessment wrote rows: result=%+v", active)
+	}
+}
+
+func TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, target := f.open(t)
+	closed := record[MatchReviewClosed](f)
+	assess := func() (Measure, AssessRepostResult) {
+		root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+		candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+		result, err := f.assessMatch(t, AssessRepostInput{
+			StoreID: target.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: candidate,
+			PDQDistance: 30, TitleJaccard: 0.5,
+		})
+		must(t, err)
+		return root, result
+	}
+	_, released := assess()
+	releasedResult, err := f.resolveMatch(t, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: released.Review.ID,
+		ExpectedVersion: released.Review.Version, Decision: MatchReviewRelease,
+	})
+	must(t, err)
+	if releasedResult.Review.Status != MatchReviewReleased {
+		t.Fatalf("released review status = %s", releasedResult.Review.Status)
+	}
+	_, confirmed := assess()
+	if _, err := f.resolveMatch(t, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: confirmed.Review.ID,
+		ExpectedVersion: confirmed.Review.Version, Decision: MatchReviewConfirm, Category: policy.Spam,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	root, voided := assess()
+	_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{
+		MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true,
+	})
+	must(t, err)
+	_, open := assess()
+	if got := closed.all(); len(got) != 3 || got[0].Status != MatchReviewReleased || got[1].Status != MatchReviewConfirmed || got[2].Status != MatchReviewVoided {
+		t.Fatalf("MatchReviewClosed statuses = %+v", got)
+	}
+	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT review_id FROM seller.pub_open_match_reviews()")
+	must(t, err)
+	defer rows.Close()
+	var ids []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		must(t, rows.Scan(&id))
+		ids = append(ids, id)
+	}
+	must(t, rows.Err())
+	if len(ids) != 1 || ids[0] != open.Review.ID || open.Review.ID == voided.Review.ID {
+		t.Fatalf("pub_open_match_reviews returned %v, want only %s", ids, open.Review.ID)
+	}
+}
+
+func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, target := f.open(t)
+	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	snapshotID := uuid.NewV7()
+	registry := preservation.New(f.db, func() time.Time { return f.now })
+	closed := record[MatchReviewClosed](f)
+	events.Subscribe(f.bus, func(ctx context.Context, event MatchReviewOpened) error {
+		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
+		return registry.Place(ctx, preservation.OwnerSocial, snapshotID,
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
+			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+	})
+	assessed, err := f.assessMatch(t, AssessRepostInput{
+		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,
+	})
+	must(t, err)
+	if assessed.Review == nil || assessed.Review.EvidenceRef == nil || assessed.Review.EvidenceRef.SnapshotID != snapshotID {
+		t.Fatalf("opened review evidence = %+v, want snapshot %s", assessed.Review, snapshotID)
+	}
+	var held []uuid.UUID
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 1 || held[0] != snapshotID {
+		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
+	}
+	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
+		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease,
+	})
+	must(t, err)
+	if released.Review.Status != MatchReviewReleased {
+		t.Fatalf("released review status = %s", released.Review.Status)
+	}
+	if got := closed.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].Status != MatchReviewReleased {
+		t.Fatalf("MatchReviewClosed release event = %+v", got)
+	}
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 0 {
+		t.Fatalf("release retained MatchReview preservation hold: %v", held)
+	}
+}
+
+func TestHighConfidenceMatchReviewReleasePublishesClosedEvent(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, target := f.open(t)
+	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	assessed, err := f.assessMatch(t, AssessRepostInput{
+		StoreID: target.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17,
+	})
+	must(t, err)
+	if assessed.Measure == nil || assessed.Review == nil || assessed.Review.MeasureID == nil {
+		t.Fatalf("expected high-confidence review and measure: %+v", assessed)
+	}
+	closed := record[MatchReviewClosed](f)
+	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
+		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease,
+	})
+	must(t, err)
+	if released.Review.Status != MatchReviewReleased {
+		t.Fatalf("high-confidence released review status = %s", released.Review.Status)
+	}
+	if got := closed.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].Status != MatchReviewReleased || got[0].MeasureID == nil || *got[0].MeasureID != assessed.Measure.ID {
+		t.Fatalf("high-confidence MatchReviewClosed release event = %+v", got)
 	}
 }

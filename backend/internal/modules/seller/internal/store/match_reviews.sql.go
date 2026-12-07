@@ -22,7 +22,7 @@ SET status = $1::text,
     version = version + 1,
     updated_at = $3
 WHERE id = $6::uuid AND status = 'OPEN'
-RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
+RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
 `
 
 type CloseMatchReviewParams struct {
@@ -52,6 +52,8 @@ func (q *Queries) CloseMatchReview(ctx context.Context, arg CloseMatchReviewPara
 		&i.SourceMeasureID,
 		&i.ContentKind,
 		&i.ContentID,
+		&i.EvidenceOwnerKind,
+		&i.EvidenceSnapshotID,
 		&i.MeasureID,
 		&i.Status,
 		&i.Version,
@@ -251,31 +253,33 @@ func (q *Queries) HasOpenMatchReview(ctx context.Context, arg HasOpenMatchReview
 
 const insertMatchReview = `-- name: InsertMatchReview :one
 INSERT INTO seller.match_reviews (
-    id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status,
+    id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status,
     opened_at, due_at, created_at, updated_at
 )
 VALUES (
     $1, $2, $3, $4, $5,
-    $6, $7, $8, $9,
-    $10, $11, $12, $13
+    $6, $7, $8, $9, $10, $11,
+    $12, $13, $14, $15
 )
-RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
+RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
 `
 
 type InsertMatchReviewParams struct {
-	ID              uuid.UUID
-	MatchEventID    uuid.UUID
-	StoreID         int64
-	AccountID       int64
-	SourceMeasureID uuid.UUID
-	ContentKind     string
-	ContentID       uuid.UUID
-	MeasureID       *uuid.UUID
-	Status          string
-	OpenedAt        time.Time
-	DueAt           time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID                 uuid.UUID
+	MatchEventID       uuid.UUID
+	StoreID            int64
+	AccountID          int64
+	SourceMeasureID    uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+	MeasureID          *uuid.UUID
+	Status             string
+	OpenedAt           time.Time
+	DueAt              time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 func (q *Queries) InsertMatchReview(ctx context.Context, arg InsertMatchReviewParams) (SellerMatchReview, error) {
@@ -287,6 +291,8 @@ func (q *Queries) InsertMatchReview(ctx context.Context, arg InsertMatchReviewPa
 		arg.SourceMeasureID,
 		arg.ContentKind,
 		arg.ContentID,
+		arg.EvidenceOwnerKind,
+		arg.EvidenceSnapshotID,
 		arg.MeasureID,
 		arg.Status,
 		arg.OpenedAt,
@@ -303,6 +309,8 @@ func (q *Queries) InsertMatchReview(ctx context.Context, arg InsertMatchReviewPa
 		&i.SourceMeasureID,
 		&i.ContentKind,
 		&i.ContentID,
+		&i.EvidenceOwnerKind,
+		&i.EvidenceSnapshotID,
 		&i.MeasureID,
 		&i.Status,
 		&i.Version,
@@ -318,7 +326,7 @@ func (q *Queries) InsertMatchReview(ctx context.Context, arg InsertMatchReviewPa
 }
 
 const lockMatchReview = `-- name: LockMatchReview :one
-SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause FROM seller.match_reviews WHERE id = $1::uuid FOR UPDATE
+SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause FROM seller.match_reviews WHERE id = $1::uuid FOR UPDATE
 `
 
 func (q *Queries) LockMatchReview(ctx context.Context, id uuid.UUID) (SellerMatchReview, error) {
@@ -332,6 +340,8 @@ func (q *Queries) LockMatchReview(ctx context.Context, id uuid.UUID) (SellerMatc
 		&i.SourceMeasureID,
 		&i.ContentKind,
 		&i.ContentID,
+		&i.EvidenceOwnerKind,
+		&i.EvidenceSnapshotID,
 		&i.MeasureID,
 		&i.Status,
 		&i.Version,
@@ -374,7 +384,7 @@ func (q *Queries) LockMatchReviewsForReopen(ctx context.Context, ids []uuid.UUID
 }
 
 const matchReviewByID = `-- name: MatchReviewByID :one
-SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause FROM seller.match_reviews WHERE id = $1::uuid
+SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause FROM seller.match_reviews WHERE id = $1::uuid
 `
 
 func (q *Queries) MatchReviewByID(ctx context.Context, id uuid.UUID) (SellerMatchReview, error) {
@@ -388,6 +398,8 @@ func (q *Queries) MatchReviewByID(ctx context.Context, id uuid.UUID) (SellerMatc
 		&i.SourceMeasureID,
 		&i.ContentKind,
 		&i.ContentID,
+		&i.EvidenceOwnerKind,
+		&i.EvidenceSnapshotID,
 		&i.MeasureID,
 		&i.Status,
 		&i.Version,
@@ -426,7 +438,7 @@ func (q *Queries) ReopenMatchReviewsByIDs(ctx context.Context, arg ReopenMatchRe
 	return err
 }
 
-const voidOpenMatchReviews = `-- name: VoidOpenMatchReviews :exec
+const voidOpenMatchReviews = `-- name: VoidOpenMatchReviews :many
 UPDATE seller.match_reviews
 SET status = 'VOIDED',
     closed_at = $1,
@@ -437,6 +449,7 @@ SET status = 'VOIDED',
 WHERE status = 'OPEN'
   AND (source_measure_id = ANY($4::uuid[]) OR measure_id = ANY($4::uuid[]))
   AND ($5::uuid IS NULL OR id <> $5::uuid)
+RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
 `
 
 type VoidOpenMatchReviewsParams struct {
@@ -447,13 +460,106 @@ type VoidOpenMatchReviewsParams struct {
 	SkipID      *uuid.UUID
 }
 
-func (q *Queries) VoidOpenMatchReviews(ctx context.Context, arg VoidOpenMatchReviewsParams) error {
-	_, err := q.db.Exec(ctx, voidOpenMatchReviews,
+func (q *Queries) VoidOpenMatchReviews(ctx context.Context, arg VoidOpenMatchReviewsParams) ([]SellerMatchReview, error) {
+	rows, err := q.db.Query(ctx, voidOpenMatchReviews,
 		arg.Now,
 		arg.AdminID,
 		arg.SystemCause,
 		arg.AffectedIds,
 		arg.SkipID,
 	)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerMatchReview{}
+	for rows.Next() {
+		var i SellerMatchReview
+		if err := rows.Scan(
+			&i.ID,
+			&i.MatchEventID,
+			&i.StoreID,
+			&i.AccountID,
+			&i.SourceMeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+			&i.MeasureID,
+			&i.Status,
+			&i.Version,
+			&i.OpenedAt,
+			&i.DueAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ClosedAt,
+			&i.ClosedByAdminID,
+			&i.ClosedBySystemCause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const voidOpenMatchReviewsByStores = `-- name: VoidOpenMatchReviewsByStores :many
+UPDATE seller.match_reviews
+SET status = 'VOIDED',
+    closed_at = $1,
+    closed_by_admin_id = NULL,
+    closed_by_system_cause = 'STORE_CLOSED',
+    version = version + 1,
+    updated_at = $1
+WHERE store_id = ANY($2::bigint[])
+  AND status = 'OPEN'
+RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
+`
+
+type VoidOpenMatchReviewsByStoresParams struct {
+	Now      *time.Time
+	StoreIds []int64
+}
+
+func (q *Queries) VoidOpenMatchReviewsByStores(ctx context.Context, arg VoidOpenMatchReviewsByStoresParams) ([]SellerMatchReview, error) {
+	rows, err := q.db.Query(ctx, voidOpenMatchReviewsByStores, arg.Now, arg.StoreIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerMatchReview{}
+	for rows.Next() {
+		var i SellerMatchReview
+		if err := rows.Scan(
+			&i.ID,
+			&i.MatchEventID,
+			&i.StoreID,
+			&i.AccountID,
+			&i.SourceMeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+			&i.MeasureID,
+			&i.Status,
+			&i.Version,
+			&i.OpenedAt,
+			&i.DueAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ClosedAt,
+			&i.ClosedByAdminID,
+			&i.ClosedBySystemCause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

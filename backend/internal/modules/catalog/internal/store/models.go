@@ -149,6 +149,12 @@ type SellerPubExposableStore struct {
 	StoreID int64
 }
 
+type SellerPubOpenMatchReview struct {
+	ReviewID    uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
 type SellerPubRetiredStore struct {
 	StoreID int64
 }
