@@ -70,7 +70,6 @@ func TestCapabilitiesOfReportsEveryCapabilityConsistently(t *testing.T) {
 	}
 }
 
-// 店家營運中時，所有動作類能力都啟用。
 func TestCapabilitiesOfActiveStoreEnablesEveryAction(t *testing.T) {
 	got := CapabilitiesOf(fullStore(Active, false))
 	for _, c := range Capabilities() {
@@ -80,7 +79,6 @@ func TestCapabilitiesOfActiveStoreEnablesEveryAction(t *testing.T) {
 	}
 }
 
-// 停權時只剩能力檢查 ADR 的白名單，其餘缺 NOT_SUSPENDED。
 func TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist(t *testing.T) {
 	{
 		s := fullStore(Active, true)
@@ -100,7 +98,6 @@ func TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist(t *testing.T) {
 	}
 }
 
-// 等待刪除時經營類與關店缺 NOT_PENDING_DELETION，履約類照常。
 func TestCapabilitiesOfPendingDeletionWithholdsBusinessCapabilitiesAndClose(t *testing.T) {
 	s := fullStore(PendingDeletion, false)
 	got := CapabilitiesOf(s)
@@ -171,7 +168,6 @@ func TestPublicListingIsAStatusNotAnAction(t *testing.T) {
 	}
 }
 
-// Store.Can 與 CapabilitiesOf 是同一個推導：每個動作類能力在每一種店家下都一致（含取決於 KYC 的物流建店）。
 func TestStoreCanAgreesWithCapabilitiesOf(t *testing.T) {
 	for _, s := range []Store{
 		fullStore(Active, false), fullStore(Active, true), fullStore(PendingDeletion, false), fullStore(Closed, false),
@@ -243,7 +239,6 @@ func TestStoreWithoutDerivedConditionsHasNoCapability(t *testing.T) {
 	}
 }
 
-// 停權白名單由 needs 表推導，結果等於 ADR 的結論；開通完成需要 ONBOARDING_COMPLETE 的只有公開曝光。
 func TestNeedsTableDerivesTheWhitelistAndKYCDependency(t *testing.T) {
 	got, want := GrantedWhenSuspended(), slices.Clone(adrWhitelist)
 	slices.Sort(got)

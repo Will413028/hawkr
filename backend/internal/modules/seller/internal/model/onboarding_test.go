@@ -276,9 +276,6 @@ func TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage(t *testing
 	}
 }
 
-// 開通閘門與公開曝光能力推導同一組來源：兩項閘門任務都 COMPLETED ⇔ Complete ⇔ PUBLIC_LISTING 不缺 ONBOARDING_COMPLETE。
-// （SQL 的 view onboarding_complete 是同一個 AND，由 integration 的 TestOnboardingTasksAgreeWithTheGateAndTheView 鎖住。）
-// mutation：Complete 改成只看 KYCApproved → transfers 為 false 的列失敗。
 func TestOnboardingGateTasksAgreeWithPublicListing(t *testing.T) {
 	t.Parallel()
 	for _, kyc := range []bool{false, true} {

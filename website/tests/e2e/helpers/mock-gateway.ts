@@ -240,20 +240,13 @@ export interface MockStore {
 	logoUriTemplate?: string;
 	/** 有生效中的停權措施（`GetMyStoreResponse.suspended`）；原因與期間看 `ListMyMeasures`。 */
 	suspended?: boolean;
-	/** 啟用的能力；預設是全部（物流建店在缺 ONBOARDING_COMPLETE 時不啟用）。 */
+	/** 啟用的能力；預設是全部。 */
 	capabilities?: readonly MockSellerCapability[];
 	/** 店家狀態 PUBLIC_LISTING 還沒滿足的條件；預設沒有缺。 */
 	missingRequirements?: readonly MockSellerRequirement[];
 }
 
-/**
- * 沒有啟用的能力缺的條件，照伺服器的規則（backend `model.CapabilitiesOf`）：停權缺 NOT_SUSPENDED，等待刪除
- * 缺 NOT_PENDING_DELETION；測試單獨拿掉某個能力、其他狀態都正常時，缺 NOT_SUSPENDED 當作代表。
- */
-function missingOfInactive(
-	store: MockStore,
-	capability: MockSellerCapability,
-): MockSellerRequirement[] {
+function missingOfInactive(store: MockStore): MockSellerRequirement[] {
 	const missing: MockSellerRequirement[] = [];
 	if (store.suspended) missing.push("NOT_SUSPENDED");
 	if (store.status === "PENDING_DELETION") missing.push("NOT_PENDING_DELETION");
@@ -291,7 +284,7 @@ export function myStoreJson(store: MockStore) {
 				active: granted.has(c),
 				missing: granted.has(c)
 					? []
-					: missingOfInactive(store, c).map((r) => `SELLER_REQUIREMENT_${r}`),
+					: missingOfInactive(store).map((r) => `SELLER_REQUIREMENT_${r}`),
 			})),
 			{
 				capability: "SELLER_CAPABILITY_PUBLIC_LISTING",
