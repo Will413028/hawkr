@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -162,6 +163,28 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	if next := m.NextRemediationTime(); next != nil {
 		out.NextRemediationTime = timestamppb.New(*next)
 	}
+	return out
+}
+
+func toMatchReview(review model.MatchReview) *adminpb.MatchReview {
+	out := &adminpb.MatchReview{
+		Id: review.ID.String(), Etag: rpc.Etag(review.Version), Status: rpc.EnumToProto[adminpb.MatchReviewStatus](review.Status),
+		StoreId: rpc.FormatID(review.StoreID), StoreName: review.StoreName, AccountId: rpc.FormatID(review.AccountID),
+		SourceMeasureId: review.SourceMeasureID.String(), ContentKind: rpc.EnumToProto[pb.ContentKind](review.ContentKind),
+		ContentId: review.ContentID.String(), PdqDistance: int32(review.PDQDistance), TitleJaccard: review.TitleJaccard,
+		OpenTime: timestamppb.New(review.OpenedAt), DueTime: timestamppb.New(review.DueAt),
+		CreateTime: timestamppb.New(review.CreatedAt), UpdateTime: timestamppb.New(review.UpdatedAt), CanResolve: review.CanResolve,
+	}
+	if review.EntryMeasureID != uuid.Nil() {
+		out.EntryMeasureId = review.EntryMeasureID.String()
+	}
+	if review.MeasureID != nil {
+		out.MeasureId = review.MeasureID.String()
+	}
+	if review.ClosedAt != nil {
+		out.CloseTime = timestamppb.New(*review.ClosedAt)
+	}
+	out.ClosedBy = toMeasureActor(review.ClosedBy)
 	return out
 }
 
@@ -731,6 +754,49 @@ func (h *Governance) DecideRemediation(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.DecideRemediationResponse{Measure: measure}), nil
+}
+
+func (h *Governance) GetMatchReview(ctx context.Context, req *connect.Request[adminpb.GetMatchReviewRequest]) (*connect.Response[adminpb.GetMatchReviewResponse], error) {
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	review, err := h.m.GetMatchReview(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetMatchReviewResponse{Review: toMatchReview(review)}), nil
+}
+
+func (h *Governance) ResolveMatchReview(ctx context.Context, req *connect.Request[adminpb.ResolveMatchReviewRequest]) (*connect.Response[adminpb.ResolveMatchReviewResponse], error) {
+	adminID, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	version, err := rpc.RequiredVersionField(req.Msg.GetEtag(), "etag")
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.m.ResolveMatchReview(ctx, model.ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}, ReviewID: id, ExpectedVersion: version,
+		Decision: rpc.EnumFromProto[model.MatchReviewDecision](req.Msg.GetDecision()), Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()),
+		Severity: rpc.EnumFromProto[model.Severity](req.Msg.GetSeverity()), Statement: req.Msg.GetStatement(), Note: req.Msg.GetNote(),
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, resolveMatchReviewPaths)
+	}
+	out := &adminpb.ResolveMatchReviewResponse{Review: toMatchReview(result.Review)}
+	if result.Measure != nil {
+		out.Measure, err = adminMeasure(ctx, h.links, *result.Measure)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return connect.NewResponse(out), nil
 }
 
 // CreateMeasureNote 新增內部註記：不帶 etag，也不改措施的任何 etag。

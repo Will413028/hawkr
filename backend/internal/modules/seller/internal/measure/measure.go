@@ -18,7 +18,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -37,17 +40,30 @@ type LinkedIdentities interface {
 	LinkedAccountHits(ctx context.Context, q *store.Queries, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error)
 }
 
+type Calendar interface {
+	Load(context.Context) (*bizcalendar.Calendar, error)
+}
+
+type ContentMatch interface {
+	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
+	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
+	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
+}
+
 // Deps 外部依賴；clock 由組裝點注入。Closing 是關店與恢復營業（撤銷終止合作時恢復它關閉的店家）。
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Media    model.Media
-	Identity Identity
-	Linked   LinkedIdentities
-	Closing  *closing.Service
-	Exposure *exposure.Service
-	Now      func() time.Time
+	DB           *db.DB
+	Events       *events.Bus
+	Jobs         jobs.Enqueuer
+	Media        model.Media
+	Identity     Identity
+	Linked       LinkedIdentities
+	Closing      *closing.Service
+	Exposure     *exposure.Service
+	Now          func() time.Time
+	Calendar     Calendar
+	ContentMatch ContentMatch
+	Audit        *adminaudit.Log
 }
 
 // Service 是措施的 use case。

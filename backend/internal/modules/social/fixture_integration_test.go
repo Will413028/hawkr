@@ -321,8 +321,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calendar := bizcalendar.New(database, adminaudit.New(database, f.clock), f.bus)
-	f.contentmatch = contentmatch.New(database, calendar, f.clock, uuid.NewV7)
+	f.contentmatch = contentmatch.New(database, f.clock, uuid.NewV7)
 	f.module = social.New(social.Deps{
 		DB: database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
 		Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,

@@ -25,6 +25,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
@@ -37,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"uuid"
 )
 
 var pg *testdb.Server
@@ -128,6 +131,9 @@ type fixture struct {
 	orders   *storeOrders
 	products *fakeProductStores
 	registry *fakeRegistry
+	calendar *bizcalendar.Store
+	matcher  *contentmatch.Module
+	audit    *adminaudit.Log
 	now      time.Time
 	codes    []int64
 	nextCode int64
@@ -138,15 +144,25 @@ func setup(t *testing.T) *fixture {
 	d := pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "media", Dir: media.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
 	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: payment.NewFake(), orders: &storeOrders{}, products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderTargetsRecorded) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderHoldExtended) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderRevoked) error { return nil })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	clock := func() time.Time { return f.now }
+	f.audit = adminaudit.New(d, clock)
+	f.calendar = bizcalendar.New(d, f.audit, f.bus)
+	f.matcher = contentmatch.New(d, clock, uuid.NewV7)
+	_, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
+SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
+FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) AS d`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	f.payments = payment.New(payment.Deps{
 		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
 		Owners: fixtureOwners{f}, Now: clock, Logger: log,
@@ -201,7 +217,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return New(Deps{
 		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Orders: f.orders, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, Registry: f.registry,
-		Now: now, Logger: log,
+		Now: now, Logger: log, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {
 				code := f.codes[0]
@@ -878,6 +894,8 @@ func TestChecksMatchGo(t *testing.T) {
 		{"measure_requests", "measure_requests_kind_check", stringsOf(model.RequestKindValues()), true},
 		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues()), true},
 		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues()), true},
+		{"match_reviews", "match_reviews_status_check", stringsOf(MatchReviewStatusValues()), true},
+		{"match_reviews", "match_reviews_admin_check", stringsOf(MeasureSystemCauseValues()), true},
 		{"reports", "reports_category_check", stringsOf(policy.ReporterSelectable()), true},
 		{"reports", "reports_outcome_check", stringsOf(OutcomeValues()), true},
 		{"cases", "cases_category_check", stringsOf(policy.Assessable()), true},

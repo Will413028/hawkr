@@ -80,6 +80,22 @@ type RiskGround = model.RiskGround
 // MeasureStatus 是儲存的措施狀態。
 type MeasureStatus = model.MeasureStatus
 
+type MatchReviewStatus = model.MatchReviewStatus
+
+type MatchReviewDecision = model.MatchReviewDecision
+
+type MatchReview = model.MatchReview
+
+type AssessRepostInput = model.AssessRepostInput
+
+type AssessRepostAction = model.AssessRepostAction
+
+type AssessRepostResult = model.AssessRepostResult
+
+type ResolveMatchReviewInput = model.ResolveMatchReviewInput
+
+type ResolveMatchReviewResult = model.ResolveMatchReviewResult
+
 // MeasureState 是措施此刻的狀態（讀取時推導）。
 type MeasureState = model.MeasureState
 
@@ -118,6 +134,8 @@ type TerminationViolationRequirement = model.TerminationViolationRequirement
 
 // LinkedIdentity 是兩個帳號相同的身分類別。
 type LinkedIdentity = model.LinkedIdentity
+
+var ErrCalendarCoverage = model.ErrCalendarCoverage
 
 const (
 	SeverityLow                      = model.SeverityLow
@@ -206,6 +224,15 @@ const (
 	BasisViolation                 = model.BasisViolation
 	BasisRisk                      = model.BasisRisk
 	BasisContract                  = model.BasisContract
+	MatchReviewOpen                = model.MatchReviewOpen
+	MatchReviewReleased            = model.MatchReviewReleased
+	MatchReviewConfirmed           = model.MatchReviewConfirmed
+	MatchReviewVoided              = model.MatchReviewVoided
+	MatchReviewConfirm             = model.MatchReviewConfirm
+	MatchReviewRelease             = model.MatchReviewRelease
+	AssessActionNone               = model.AssessActionNone
+	AssessActionAutoTakedown       = model.AssessActionAutoTakedown
+	AssessActionPendingReview      = model.AssessActionPendingReview
 	GroundNotice                   = model.GroundNotice
 	GroundMaterialBreach           = model.GroundMaterialBreach
 	GroundCeasedBusiness           = model.GroundCeasedBusiness
@@ -281,6 +308,10 @@ const (
 	// MaxEvidence 是一次通報、申覆或詢問回覆最多的佐證數。
 	MaxEvidence = model.MaxEvidence
 )
+
+func MatchReviewStatusValues() []MatchReviewStatus { return model.MatchReviewStatusValues() }
+
+func MatchReviewDecisionValues() []MatchReviewDecision { return model.MatchReviewDecisionValues() }
 
 // SeverityValues 回傳全部嚴重度。
 func SeverityValues() []Severity { return model.SeverityValues() }
@@ -789,6 +820,22 @@ func (m *Module) EndMeasure(ctx context.Context, in EndMeasureInput) (Measure, e
 // RevokeMeasure 撤銷措施並解除它的效果；RevokeFindings 時一併撤銷自己建立的認定，連帶撤銷引用它們的措施與這些措施建立的認定。
 func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Measure, error) {
 	return m.measure.Revoke(ctx, in)
+}
+
+func (m *Module) AssessRepostInTx(ctx context.Context, in AssessRepostInput) (AssessRepostResult, error) {
+	return m.measure.AssessRepostInTx(ctx, in)
+}
+
+func (m *Module) HasOpenMatchReview(ctx context.Context, ref ContentRef) (bool, error) {
+	return m.measure.HasOpenMatchReview(ctx, ref)
+}
+
+func (m *Module) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (MatchReview, error) {
+	return m.measure.GetMatchReview(ctx, reviewID)
+}
+
+func (m *Module) ResolveMatchReview(ctx context.Context, in ResolveMatchReviewInput) (ResolveMatchReviewResult, error) {
+	return m.measure.ResolveMatchReview(ctx, in)
 }
 
 // ScheduleMeasureReview 重排 RISK 措施的複審期限並寫一則內部註記。

@@ -31,7 +31,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
@@ -86,7 +88,15 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	med := media.NewFake()
 	measureLookup := &sellerMeasureLookup{}
-	contentMatch := contentmatch.New(d, bizcalendar.New(d, adminaudit.New(d, clock), bus), clock, uuid.NewV7)
+	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
+	audit := adminaudit.New(d, clock)
+	calendar := bizcalendar.New(d, audit, bus)
+	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
+SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
+FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1::date) + interval '2 years - 1 day')::date, '1 day'::interval) AS d
+ON CONFLICT (day) DO NOTHING`, now); err != nil {
+		t.Fatal(err)
+	}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, clock)
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
@@ -98,7 +108,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	}
 	sellers := seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, Orders: noOrders{},
-		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger,
+		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
 	owners.bind(sellers)
@@ -225,6 +235,76 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 		MeasureID: takedown.Measure.ID, AdminID: 1, ExpectedVersion: takedown.Measure.Version, Reason: seller.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
+	}
+	matchRoot, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
+		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "比對來源內容處置", Note: "測試來源措施",
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	register := func(entry seller.Measure, title string) contentmatch.Candidate {
+		id := uuid.NewV7()
+		var hash pdq.Hash
+		hash[0] = 0x52
+		registration := contentmatch.Registration{
+			ID: id, MeasureID: entry.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
+			ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: hash, Quality: 91, Title: title, CreatedAt: now,
+		}
+		if err := d.InTx(ctx, func(tx context.Context) error { return contentMatch.Register(tx, d.Conn(tx), registration) }); err != nil {
+			t.Fatal(err)
+		}
+		return contentmatch.Candidate{
+			ID: id, MeasureID: entry.ID, RootMeasureID: matchRoot.Measure.ID, ContentKind: registration.ContentKind, ContentID: registration.ContentID,
+			OwnerAccountID: sellerAccount, Fingerprint: hash, Quality: registration.Quality, Title: title,
+		}
+	}
+	rootCandidate := register(matchRoot.Measure, "來源貼文")
+	var automatic seller.AssessRepostResult
+	if err := d.InTx(ctx, func(tx context.Context) error {
+		var err error
+		automatic, err = sellers.AssessRepostInTx(tx, seller.AssessRepostInput{
+			StoreID: store.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17,
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if automatic.Measure == nil || automatic.Review == nil {
+		t.Fatalf("automatic repost assessment = %+v", automatic)
+	}
+	childCandidate := register(*automatic.Measure, "中間下架內容")
+	var pending seller.AssessRepostResult
+	if err := d.InTx(ctx, func(tx context.Context) error {
+		var err error
+		pending, err = sellers.AssessRepostInTx(tx, seller.AssessRepostInput{
+			StoreID: store.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5,
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if pending.Review == nil || pending.Action != seller.AssessActionPendingReview {
+		t.Fatalf("pending repost assessment = %+v", pending)
+	}
+	if _, err := sellers.ResolveMatchReview(ctx, seller.ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 1, Action: "test.match_review.resolve"}, ReviewID: pending.Review.ID, ExpectedVersion: pending.Review.Version,
+		Decision: seller.MatchReviewConfirm, Category: policy.Spam,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sellers.RevokeMeasure(ctx, seller.RevokeMeasureInput{
+		MeasureID: automatic.Measure.ID, AdminID: 1, ExpectedVersion: automatic.Measure.Version, Reason: seller.RevokeAdminCorrection,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := sellers.GetMatchReview(ctx, pending.Review.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reopened.Status != seller.MatchReviewOpen || reopened.MeasureID == nil {
+		t.Fatalf("revoke did not reopen intermediate match review: %+v", reopened)
 	}
 	campaign, err := couponModule.CreateCampaign(ctx, coupon.CreateCampaignInput{
 		CampaignSpec: coupon.CampaignSpec{Title: "鎖順序測試券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: time.Now().Add(-time.Hour), EndAt: time.Now().Add(24 * time.Hour)},

@@ -511,7 +511,9 @@ CREATE TABLE seller.measures (
         'PLATFORM_SECURITY', 'OTHER_SERIOUS', 'LINKED_ACCOUNT'
     )),
     CONSTRAINT measures_termination_check CHECK ((kind = 'TERMINATION') = (termination_ground IS NOT NULL)),
-    CONSTRAINT measures_contract_check CHECK (basis <> 'CONTRACT' OR kind = 'TERMINATION'),
+    CONSTRAINT measures_contract_check CHECK (
+        basis <> 'CONTRACT' OR kind = 'TERMINATION' OR (kind = 'CONTENT_TAKEDOWN' AND derivation IS NOT DISTINCT FROM 'CONTENT_MATCH')
+    ),
     CONSTRAINT measures_ground_basis_check CHECK (termination_ground NOT IN ('NOTICE', 'LINKED_ACCOUNT') OR basis = 'CONTRACT'),
     CONSTRAINT measures_breach_check CHECK (termination_ground <> 'MATERIAL_BREACH' OR basis = 'VIOLATION'),
     CONSTRAINT measures_derivation_check CHECK (
@@ -539,7 +541,9 @@ CREATE TABLE seller.measures (
     ),
     CONSTRAINT measures_review_check CHECK (review_by IS NULL OR review_by > created_at),
     CONSTRAINT measures_statement_check CHECK (char_length(statement_to_seller) >= 1 AND char_length(statement_to_seller) <= 2000 AND statement_to_seller !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT measures_takedown_check CHECK (kind <> 'CONTENT_TAKEDOWN' OR (basis = 'VIOLATION' AND starts_at = created_at AND ends_at IS NULL)),
+    CONSTRAINT measures_takedown_check CHECK (
+        kind <> 'CONTENT_TAKEDOWN' OR ((basis = 'VIOLATION' OR (basis = 'CONTRACT' AND derivation IS NOT DISTINCT FROM 'CONTENT_MATCH')) AND starts_at = created_at AND ends_at IS NULL)
+    ),
     CONSTRAINT measures_period_check CHECK (
         (kind <> 'WARNING' OR ends_at IS NULL) AND (basis <> 'VIOLATION' OR kind <> 'SUSPENSION' OR ends_at IS NOT NULL)
     ),
@@ -683,7 +687,7 @@ CREATE TABLE seller.measure_requests (
     decided_at          TIMESTAMPTZ,
     basis               TEXT NOT NULL,
     close_cause         TEXT,
-    CONSTRAINT measure_requests_measure_basis_fkey FOREIGN KEY (measure_id, basis) REFERENCES seller.measures (id, basis),
+    CONSTRAINT measure_requests_measure_basis_fkey FOREIGN KEY (measure_id, basis) REFERENCES seller.measures (id, basis) ON UPDATE CASCADE,
     CONSTRAINT measure_requests_revision_fkey FOREIGN KEY (measure_id, revision)
         REFERENCES seller.measure_revisions (measure_id, revision),
     CONSTRAINT measure_requests_kind_check CHECK (kind IN ('APPEAL', 'REMEDIATION')),
@@ -704,6 +708,46 @@ CREATE TABLE seller.measure_requests (
 CREATE UNIQUE INDEX measure_requests_one_appeal ON seller.measure_requests (measure_id) WHERE kind = 'APPEAL';
 CREATE UNIQUE INDEX measure_requests_one_pending ON seller.measure_requests (measure_id) WHERE state = 'PENDING';
 CREATE INDEX measure_requests_pending ON seller.measure_requests (submitted_at, id) WHERE state = 'PENDING';
+
+CREATE TABLE seller.match_reviews (
+    id                     UUID PRIMARY KEY,
+    match_event_id         UUID NOT NULL UNIQUE,
+    store_id               BIGINT NOT NULL,
+    account_id             BIGINT NOT NULL,
+    source_measure_id      UUID NOT NULL REFERENCES seller.measures (id),
+    content_kind           TEXT NOT NULL,
+    content_id             UUID NOT NULL,
+    measure_id             UUID REFERENCES seller.measures (id),
+    status                 TEXT NOT NULL DEFAULT 'OPEN',
+    version                BIGINT NOT NULL DEFAULT 1,
+    opened_at              TIMESTAMPTZ NOT NULL,
+    due_at                 TIMESTAMPTZ NOT NULL,
+    created_at             TIMESTAMPTZ NOT NULL,
+    updated_at             TIMESTAMPTZ NOT NULL,
+    closed_at              TIMESTAMPTZ,
+    closed_by_admin_id     BIGINT,
+    closed_by_system_cause TEXT,
+    CONSTRAINT match_reviews_store_account_fkey FOREIGN KEY (store_id, account_id) REFERENCES seller.stores (store_id, account_id),
+    CONSTRAINT match_reviews_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
+    CONSTRAINT match_reviews_status_check CHECK (status IN ('OPEN', 'RELEASED', 'CONFIRMED', 'VOIDED')),
+    CONSTRAINT match_reviews_version_check CHECK (version >= 1),
+    CONSTRAINT match_reviews_opened_check CHECK (opened_at >= created_at AND due_at > opened_at),
+    CONSTRAINT match_reviews_closed_check CHECK ((status = 'OPEN') = (closed_at IS NULL) AND (closed_at IS NULL OR closed_at >= opened_at)),
+    CONSTRAINT match_reviews_actor_check CHECK (
+        (status = 'OPEN' AND closed_by_admin_id IS NULL AND closed_by_system_cause IS NULL) OR
+        (status IN ('RELEASED', 'CONFIRMED') AND closed_by_admin_id IS NOT NULL AND closed_by_system_cause IS NULL) OR
+        (status = 'VOIDED' AND num_nonnulls(closed_by_admin_id, closed_by_system_cause) = 1)
+    ),
+    CONSTRAINT match_reviews_admin_check CHECK (
+        (closed_by_admin_id IS NULL OR closed_by_admin_id > 0) AND
+        closed_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
+    ),
+    CONSTRAINT match_reviews_confirmed_measure_check CHECK (status <> 'CONFIRMED' OR measure_id IS NOT NULL)
+);
+CREATE UNIQUE INDEX match_reviews_measure ON seller.match_reviews (measure_id) WHERE measure_id IS NOT NULL;
+CREATE INDEX match_reviews_open_due ON seller.match_reviews (due_at, opened_at, id) WHERE status = 'OPEN';
+CREATE INDEX match_reviews_open_content ON seller.match_reviews (content_kind, content_id) WHERE status = 'OPEN';
+CREATE INDEX match_reviews_source_measure ON seller.match_reviews (source_measure_id) WHERE status = 'OPEN';
 
 CREATE TABLE seller.measure_request_evidence (
     request_id UUID NOT NULL REFERENCES seller.measure_requests (id),

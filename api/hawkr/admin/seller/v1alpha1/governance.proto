@@ -147,6 +147,12 @@ service SellerGovernanceAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  rpc GetMatchReview(GetMatchReviewRequest) returns (GetMatchReviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ResolveMatchReview(ResolveMatchReviewRequest) returns (ResolveMatchReviewResponse);
+
   // ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
   // 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
   // 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
@@ -766,6 +772,29 @@ message GetMeasureRequest {
 
 message GetMeasureResponse {
   Measure measure = 1;
+}
+
+message GetMatchReviewRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMatchReviewResponse {
+  MatchReview review = 1;
+}
+
+message ResolveMatchReviewRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+  MatchReviewDecision decision = 3 [(google.api.field_behavior) = REQUIRED];
+  hawkr.common.v1alpha1.PolicyCategory category = 4;
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 5;
+  string statement = 6;
+  string note = 7;
+}
+
+message ResolveMatchReviewResponse {
+  MatchReview review = 1;
+  Measure measure = 2;
 }
 
 message ListMeasuresRequest {

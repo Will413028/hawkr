@@ -77,11 +77,7 @@ func CheckSQLCConfig(module string, config []byte, deps map[string][]string, sch
 			case m == nil:
 				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 列了 %s：只能是自己的 schema.sql、objects.sql 與依賴表允許的模組的 ../../<模組>/db/pub.sql（不得讀別的模組的內部表）", module, s))
 			case m[1] == "platform":
-				if !slices.Contains(PlatformPubDependencies[module], m[2]) {
-					out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 讀 %s 的平台 pub.sql，但沒有允許的發布契約", module, m[2]))
-				} else {
-					pubs++
-				}
+				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 不得讀平台 pub.sql：%s", module, s))
 			case m[2] == module:
 				out = append(out, fmt.Sprintf("%s 的 sqlc.yaml 列了自己的 pub.sql：自己的 query 讀 schema.sql", module))
 			case !slices.Contains(deps[module], m[2]):

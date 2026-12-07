@@ -4,20 +4,18 @@ package contentmatch_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/jackc/pgx/v5"
@@ -76,21 +74,12 @@ func (r *queryRecorder) Exec(ctx context.Context, sql string, args ...any) (pgco
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	database := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	))
 	now := time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC)
-	if _, err := database.Conn(t.Context()).Exec(t.Context(), `
-INSERT INTO bizcalendar.days (day, holiday, note)
-SELECT d::date, false, ''
-FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) d`); err != nil {
-		t.Fatal(err)
-	}
-	calendar := bizcalendar.New(database, adminaudit.New(database, func() time.Time { return now }), events.NewBus())
 	return &fixture{
 		database: database, now: now,
-		module: contentmatch.New(database, calendar, func() time.Time { return now }, uuid.NewV7),
+		module: contentmatch.New(database, func() time.Time { return now }, uuid.NewV7),
 	}
 }
 
@@ -350,7 +339,7 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 		t.Fatalf("linked account remained eligible after measure ended: %d", len(linked))
 	}
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID, endedAt)
+		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -374,7 +363,7 @@ func TestRevokedMeasureDoesNotReturnCandidate(t *testing.T) {
 	measureID := uuid.NewV7()
 	f.register(t, measureID, 355, nil, nil, 13)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID, f.now)
+		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -385,158 +374,6 @@ func TestRevokedMeasureDoesNotReturnCandidate(t *testing.T) {
 	}
 	if len(candidates) != 0 {
 		t.Fatalf("revoked measure returned %d candidates", len(candidates))
-	}
-}
-
-func TestRevokeClosesOpenReviewsAndPreservesClosedHistory(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	measureID := uuid.NewV7()
-	bankEntryID := f.register(t, measureID, 371, nil, nil, 12)
-	openInput := contentmatch.ReviewInput{
-		BankEntryID: bankEntryID, ContentKind: contentkind.Product, ContentID: uuid.NewV7(),
-		OwnerAccountID: 372, PDQDistance: 17, TitleJaccard: 0.6, CreatedAt: f.now,
-	}
-	confirmedInput := openInput
-	confirmedInput.ContentID = uuid.NewV7()
-	var openReview, confirmedReview contentmatch.Review
-	confirmedAt := f.now.Add(10 * time.Minute)
-	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		var err error
-		openReview, err = f.module.OpenReview(ctx, f.database.Conn(ctx), openInput)
-		if err != nil {
-			return err
-		}
-		confirmedReview, err = f.module.OpenReview(ctx, f.database.Conn(ctx), confirmedInput)
-		if err != nil {
-			return err
-		}
-		_, err = f.database.Conn(ctx).Exec(ctx, `UPDATE contentmatch.match_reviews
-SET status = 'CONFIRMED', closed_at = $2, closed_by_admin_id = 773
-WHERE match_review_id = $1`, confirmedReview.ID, confirmedAt)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	revokedAt := f.now.Add(time.Hour)
-	var deleted int64
-	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		var err error
-		deleted, err = f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID, revokedAt)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if deleted != 1 {
-		t.Fatalf("deleted bank entries = %d, want 1", deleted)
-	}
-	var openBankEntryID *uuid.UUID
-	var openContentID uuid.UUID
-	var openKind, openStatus string
-	var openOwner int64
-	var openCause *string
-	var openAdmin *int64
-	var openClosedAt *time.Time
-	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT bank_entry_id, content_kind, content_id, owner_account_id, status, resolution_cause, closed_by_admin_id, closed_at
-FROM contentmatch.match_reviews WHERE match_review_id = $1`, openReview.ID).Scan(
-		&openBankEntryID, &openKind, &openContentID, &openOwner, &openStatus, &openCause, &openAdmin, &openClosedAt,
-	); err != nil {
-		t.Fatal(err)
-	}
-	if openBankEntryID != nil || openKind != string(openInput.ContentKind) || openContentID != openInput.ContentID || openOwner != openInput.OwnerAccountID || openStatus != "RELEASED" || openCause == nil || *openCause != string(contentmatch.ReviewResolutionBankEntryRevoked) || openAdmin != nil || openClosedAt == nil || !openClosedAt.Equal(revokedAt) {
-		t.Fatalf("revoked open review = bank:%v kind:%s content:%v owner:%d status:%s cause:%v admin:%v closed:%v", openBankEntryID, openKind, openContentID, openOwner, openStatus, openCause, openAdmin, openClosedAt)
-	}
-	var confirmedBankEntryID *uuid.UUID
-	var confirmedKind, confirmedStatus string
-	var confirmedContentID uuid.UUID
-	var confirmedOwner int64
-	var confirmedCause *string
-	var confirmedAdmin *int64
-	var confirmedClosedAt *time.Time
-	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT bank_entry_id, content_kind, content_id, owner_account_id, status, resolution_cause, closed_by_admin_id, closed_at
-FROM contentmatch.match_reviews WHERE match_review_id = $1`, confirmedReview.ID).Scan(
-		&confirmedBankEntryID, &confirmedKind, &confirmedContentID, &confirmedOwner, &confirmedStatus, &confirmedCause, &confirmedAdmin, &confirmedClosedAt,
-	); err != nil {
-		t.Fatal(err)
-	}
-	if confirmedBankEntryID != nil || confirmedKind != string(confirmedInput.ContentKind) || confirmedContentID != confirmedInput.ContentID || confirmedOwner != confirmedInput.OwnerAccountID || confirmedStatus != "CONFIRMED" || confirmedCause != nil || confirmedAdmin == nil || *confirmedAdmin != 773 || confirmedClosedAt == nil || !confirmedClosedAt.Equal(confirmedAt) {
-		t.Fatalf("confirmed review changed on revoke: bank:%v kind:%s content:%s owner:%d status:%s cause:%v admin:%v closed:%v", confirmedBankEntryID, confirmedKind, confirmedContentID, confirmedOwner, confirmedStatus, confirmedCause, confirmedAdmin, confirmedClosedAt)
-	}
-	var published int
-	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT count(*) FROM contentmatch.pub_review_items($1)`, revokedAt).Scan(&published); err != nil {
-		t.Fatal(err)
-	}
-	if published != 0 {
-		t.Fatalf("revoked reviews published as open: %d", published)
-	}
-}
-
-func TestOpenReviewUsesBusinessDaysAndPublishesReviewSubject(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	bankEntryID := f.register(t, uuid.NewV7(), 401, nil, nil, 7)
-	input := contentmatch.ReviewInput{
-		BankEntryID: bankEntryID, ContentKind: contentkind.Post, ContentID: uuid.NewV7(),
-		OwnerAccountID: 402, PDQDistance: 24, TitleJaccard: 0.7, CreatedAt: f.now,
-	}
-	var review contentmatch.Review
-	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		var err error
-		review, err = f.module.OpenReview(ctx, f.database.Conn(ctx), input)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if want := time.Date(2026, 5, 6, 0, 0, 0, 0, time.UTC); !review.DueAt.Equal(want) {
-		t.Fatalf("due_at = %s, want %s", review.DueAt, want)
-	}
-	var status string
-	var closedAt *time.Time
-	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT status, closed_at FROM contentmatch.match_reviews WHERE match_review_id = $1`, review.ID).Scan(&status, &closedAt); err != nil {
-		t.Fatal(err)
-	}
-	if status != "OPEN" || closedAt != nil {
-		t.Fatalf("review state = %s/%v", status, closedAt)
-	}
-	rows, err := f.database.Conn(t.Context()).Query(t.Context(), `SELECT match_review_id, bank_entry_id, content_kind, content_id, owner_account_id, pdq_distance, title_jaccard, start_at, due_at FROM contentmatch.pub_review_items($1)`, f.now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		t.Fatalf("open review missing from published queue: %v", rows.Err())
-	}
-	var gotID, gotBankID, gotContentID uuid.UUID
-	var gotKind string
-	var gotOwner int64
-	var gotDistance int16
-	var gotJaccard float64
-	var gotStart, gotDue time.Time
-	if err := rows.Scan(&gotID, &gotBankID, &gotKind, &gotContentID, &gotOwner, &gotDistance, &gotJaccard, &gotStart, &gotDue); err != nil {
-		t.Fatal(err)
-	}
-	if gotID != review.ID || gotBankID != bankEntryID || gotKind != string(input.ContentKind) || gotContentID != input.ContentID || gotOwner != input.OwnerAccountID || gotDistance != input.PDQDistance || gotJaccard != input.TitleJaccard || !gotStart.Equal(f.now) || !gotDue.Equal(review.DueAt) {
-		t.Fatalf("published review does not match stored review: %s %s %s %s %d %d %f %s %s", gotID, gotBankID, gotKind, gotContentID, gotOwner, gotDistance, gotJaccard, gotStart, gotDue)
-	}
-	if rows.Next() {
-		t.Fatal("unexpected second open review")
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.database.Conn(t.Context()).Exec(t.Context(), `UPDATE contentmatch.match_reviews SET status = 'CONFIRMED', closed_at = $2, closed_by_admin_id = 774 WHERE match_review_id = $1`, review.ID, f.now); err != nil {
-		t.Fatal(err)
-	}
-	closed, err := f.database.Conn(t.Context()).Query(t.Context(), `SELECT match_review_id FROM contentmatch.pub_review_items($1)`, f.now.Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closed.Close()
-	if closed.Next() {
-		t.Fatal("closed review remained in the published queue")
-	}
-	if err := closed.Err(); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -627,7 +464,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), entryMeasureID, f.now)
+		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), entryMeasureID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -638,5 +475,14 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	}
 	if len(stored) != 1 || stored[0].ID != event.ID || stored[0].BankEntryID != entryID || stored[0].RootMeasureID != rootMeasureID || stored[0].EntryMeasureID != entryMeasureID {
 		t.Fatalf("event snapshot after entry deletion = %+v", stored)
+	}
+	byID, err := f.module.MatchEventByID(t.Context(), f.database.Conn(t.Context()), event.ID)
+	byID.CreatedAt = byID.CreatedAt.UTC()
+	event.CreatedAt = event.CreatedAt.UTC()
+	if err != nil || byID != event {
+		t.Fatalf("MatchEventByID = %+v, err=%v; want %+v", byID, err, event)
+	}
+	if _, err := f.module.MatchEventByID(t.Context(), f.database.Conn(t.Context()), uuid.NewV7()); !errors.Is(err, contentmatch.ErrMatchEventNotFound) {
+		t.Fatalf("missing MatchEventByID error = %v, want ErrMatchEventNotFound", err)
 	}
 }

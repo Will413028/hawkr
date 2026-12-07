@@ -226,15 +226,6 @@
       "why": "撤銷及申覆成立會發 MeasureRevoked，必須刪除該措施 bank 條目。"
     },
     {
-      "id": "contentmatch-revoke-leaves-open-review-open",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
-      "old": "WHERE r.bank_entry_id = b.id AND b.measure_id = $2 AND r.status = 'OPEN'",
-      "new": "WHERE r.bank_entry_id = b.id AND b.measure_id = $2 AND r.status <> 'OPEN'",
-      "test": "internal/platform/contentmatch ^TestRevokeClosesOpenReviewsAndPreservesClosedHistory$",
-      "why": "撤銷措施時 OPEN review 必須先以 BANK_ENTRY_REVOKED 結案；已確認 review 保留原結案欄位。"
-    },
-    {
       "id": "media-sanitize-stores-pdq",
       "stack": "go",
       "file": "backend/internal/modules/media/internal/image/image.go",
@@ -355,18 +346,18 @@
       "id": "seller-contentmatch-measure-must-be-automated",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/create.go",
-      "old": "automatedDetection := actor.SystemCause != nil",
+      "old": "automatedDetection := actor.SystemCause != nil || in.AutomatedDetection",
       "new": "automatedDetection := false",
-      "test": "internal/modules/seller ^TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding$",
+      "test": "internal/modules/seller ^TestContentMatchMeasureUsesContractBasisAndDerivesFromSource$",
       "why": "內容比對建立的系統措施必須標記為 automated。"
     },
     {
       "id": "seller-contentmatch-measure-does-not-create-finding",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/create.go",
-      "old": "\t\tRequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation:         &model.ViolationBasis{CitedFindingIDs: input.CitedFindingIDs},",
-      "new": "\t\tRequestID: &requestID, StoreID: input.StoreID, AdminID: 1, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation:         &model.ViolationBasis{Finding: &model.NewFinding{Category: \"SPAM\", Severity: \"LOW\"}, CitedFindingIDs: input.CitedFindingIDs},",
-      "test": "internal/modules/seller ^TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding$",
+      "old": "RequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller:    input.StatementToSeller,",
+      "new": "RequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation: &model.ViolationBasis{Finding: &model.NewFinding{Category: policy.Spam, Severity: model.SeverityLow}},",
+      "test": "internal/modules/seller ^TestContentMatchMeasureUsesContractBasisAndDerivesFromSource$",
       "why": "內容比對自動下架只能引用既有認定，不得在建立時新增認定。"
     },
     {
@@ -406,15 +397,6 @@
       "why": "管理員冪等查詢須帶 partial index 的 system_cause IS NULL 條件。"
     },
     {
-      "id": "seller-contentmatch-cited-finding-must-apply-to-content-kind",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/create.go",
-      "old": "if actor.SystemCause != nil && in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
-      "new": "if false {",
-      "test": "internal/modules/seller ^TestContentMatchRejectsCitedFindingInapplicableToContentKind$",
-      "why": "引用認定類別不適用於系統下架的內容種類時必須拒絕建立。"
-    },
-    {
       "id": "seller-contentmatch-replay-always-accepts-different-content",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/create.go",
@@ -422,15 +404,6 @@
       "new": "false",
       "test": "internal/modules/seller ^TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput$",
       "why": "同事件同店家重送不同內容時必須依 request hash 拒絕並回報 RequestID。"
-    },
-    {
-      "id": "seller-admin-takedown-cited-finding-kind-is-not-filtered",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/create.go",
-      "old": "if actor.SystemCause != nil && in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
-      "new": "if in.Takedown != nil && !findingAppliesToContents(policy.Category(row.Category), in.Takedown.Contents) {",
-      "test": "internal/modules/seller ^TestAdminTakedownAllowsCitedFindingOfInapplicableContentKind$",
-      "why": "管理員引用既有認定時依 D35 不按下架內容種類過濾。"
     },
     {
       "id": "seller-measure-request-system-query-requires-partial-index-predicate",
@@ -575,6 +548,78 @@
       "new": "applicableKinds = append(applicableKinds, applicableKinds...)",
       "test": "internal/platform/contentmatch ^TestRegisterUnionsEntryKindIntoApplicableKinds$",
       "why": "bank entry 的自身內容種類必須納入可比對種類，即使 lead category 不適用該種類。"
+    },
+    {
+      "id": "b4-5g1c3-confirm-skips-new-finding",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if len(owned) == 0 {",
+      "new": "if len(owned) < 0 {",
+      "test": "internal/modules/seller ^TestAssessRepostHighAndLowConfidenceAndResolve$",
+      "why": "首次確認高信心自動措施必須新增一筆認定。"
+    },
+    {
+      "id": "b4-5g1c3-release-skips-revoke-auto-measure",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if lockedReview.MeasureID != nil {\n\t\t\t\t\tif note != nil {",
+      "new": "if false {\n\t\t\t\t\tif note != nil {",
+      "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
+      "why": "放行高信心待審時必須撤銷自動下架措施，才能重開命中該措施的衍生審核。"
+    },
+    {
+      "id": "b4-5g1c3-overdue-review-excluded-from-queue",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261207000001_b4_5g1c_3_review_content_match_objects.sql",
+      "old": "WHERE r.status = 'OPEN' AND r.opened_at <= at;",
+      "new": "WHERE r.status = 'OPEN' AND r.opened_at <= at AND r.due_at > at;",
+      "test": "internal/modules/reviewqueue ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
+      "why": "逾期但仍為 OPEN 的比對待審項目仍須出現在待辦佇列。"
+    },
+    {
+      "id": "b4-5g1c3-root-revoke-leaves-review-open",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "if err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {",
+      "new": "if false {",
+      "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
+      "why": "撤銷來源措施時必須將它的 OPEN 待審項目設為 VOIDED。"
+    },
+    {
+      "id": "b4-5g1c3-intermediate-release-skips-reopen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "if err := q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: lockedReviewIDs, OpenedAt: now, DueAt: dueAt}); err != nil {",
+      "new": "_ = dueAt\n\t\t\t\t\tif false {",
+      "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
+      "why": "撤銷中間內容下架時必須重開仍生效的衍生措施待審。"
+    },
+    {
+      "id": "b4-5g1c3-reviewqueue-drops-seller-content-match",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/reviewqueue/internal/store/items.sql.go",
+      "old": "FROM seller.pub_review_items($1::timestamptz) s",
+      "new": "FROM seller.pub_review_items($1::timestamptz) s WHERE false",
+      "test": "internal/modules/reviewqueue ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
+      "why": "reviewqueue 必須保留 seller 發布的 CONTENT_MATCH 待審項目。"
+    },
+    {
+      "id": "b4-5g1c3-resolve-skips-admin-audit",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if err := s.d.Audit.Record(ctx, adminaudit.Entry{Actor: in.Actor, TargetType: \"match_review\", TargetID: lockedReview.ID.String(), Detail: detail}); err != nil {",
+      "new": "if err := func() error { _ = adminaudit.Entry{}; return nil }(); err != nil {",
+      "test": "internal/modules/seller ^TestAssessRepostHighAndLowConfidenceAndResolve$",
+      "why": "判定待審項目必須在同一交易寫入管理稽核紀錄。"
+    },
+    {
+      "id": "b4-5g1c3-resolve-ignores-pending-appeal",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "for _, request := range requests {\n\t\t\t\t\tif request.Kind == string(model.RequestKindAppeal) && request.State == string(model.RequestPending) {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
+      "new": "for _, request := range requests {\n\t\t\t\t\t_ = request\n\t\t\t\t\tif false {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
+      "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
+      "why": "措施有待決申覆時不得判定內容比對待審。"
     }
   ]
 }

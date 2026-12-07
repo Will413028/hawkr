@@ -157,22 +157,13 @@ func TestCheckSQLCConfigFlagsForbiddenSchemas(t *testing.T) {
 	}
 }
 
-func TestReviewQueueCanReadOnlyContentMatchPlatformPub(t *testing.T) {
+func TestSQLCRejectsPlatformPub(t *testing.T) {
 	deps := map[string][]string{"reviewqueue": {"seller", "payment", "moderation"}}
-	allowed := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/contentmatch/db/pub.sql\"\n")
-	if got := CheckSQLCConfig("reviewqueue", allowed, deps, false, false); len(got) != 0 {
-		t.Fatalf("contentmatch platform pub was rejected: %v", got)
-	}
-	forbidden := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/seller/db/pub.sql\"\n")
-	if got := CheckSQLCConfig("reviewqueue", forbidden, deps, false, false); len(got) == 0 {
-		t.Fatal("unexpected platform pub was allowed")
-	}
-}
-
-func TestSQLCPlatformPubRequiresDependencyRegistration(t *testing.T) {
-	config := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/contentmatch/db/pub.sql\"\n")
-	if got := CheckSQLCConfig("social", config, Dependencies, false, false); !anyContains(got, "沒有允許的發布契約") {
-		t.Fatalf("unregistered platform pub was allowed: %v", got)
+	for _, module := range []string{"contentmatch", "seller"} {
+		config := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/" + module + "/db/pub.sql\"\n")
+		if got := CheckSQLCConfig("reviewqueue", config, deps, false, false); !anyContains(got, "不得讀平台 pub.sql") {
+			t.Fatalf("platform %s pub was not rejected: %v", module, got)
+		}
 	}
 }
 

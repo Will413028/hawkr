@@ -113,6 +113,7 @@ type SellerPubReviewItem struct {
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
+	MatchReviewID    *uuid.UUID
 	StoreID          *int64
 	StoreName        *string
 	StartAt          time.Time

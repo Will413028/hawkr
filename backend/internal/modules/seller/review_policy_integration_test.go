@@ -29,24 +29,25 @@ var reviewKinds = []struct{ kind, fn string }{
 	{"MEASURE_REVIEW", "review_measure_review"},
 	{"KYC_APPLICATION", "review_kyc_application"},
 	{"SHARED_BANK_ACCOUNT", "review_shared_bank_account"},
+	{"CONTENT_MATCH", "review_content_match"},
 }
 
 type reviewRow struct {
-	Kind, ItemID                         string
-	ReportID, CaseID, InquiryID, OrderID *uuid.UUID
-	Position                             *int16
-	AccountID                            *int64
-	MeasureID, RequestID, KYCID          *uuid.UUID
-	StoreID                              *int64
-	StoreName                            *string
-	Start, Due                           *time.Time
+	Kind, ItemID                               string
+	ReportID, CaseID, InquiryID, OrderID       *uuid.UUID
+	Position                                   *int16
+	AccountID                                  *int64
+	MeasureID, RequestID, KYCID, MatchReviewID *uuid.UUID
+	StoreID                                    *int64
+	StoreName                                  *string
+	Start, Due                                 *time.Time
 }
 
 func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT kind, item_id, report_id, case_id, inquiry_id, authority_order_id, target_position, account_id,
-		measure_id, request_id, kyc_application_id, store_id, store_name, start_at, due_at
+		measure_id, request_id, kyc_application_id, match_review_id, store_id, store_name, start_at, due_at
 		FROM seller.`+fn+`($1::timestamptz) ORDER BY item_id COLLATE "C"`, at)
 	must(t, err)
 	defer rows.Close()
@@ -54,7 +55,7 @@ func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 	for rows.Next() {
 		var r reviewRow
 		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
-			&r.MeasureID, &r.RequestID, &r.KYCID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
+			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
 		out = append(out, r)
 	}
 	must(t, rows.Err())
@@ -320,6 +321,14 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	add("SHARED_BANK_ACCOUNT", bankMeasure.ID.String()+"/"+strconv.FormatInt(accountBankO, 10), sBankO.StoreID, bankStart, bankStart.Add(168*hour))
 
 	f.tick(hour)
+	matchReviewID := uuid.NewV7()
+	matchReviewDue := f.now.Add(24 * hour)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.match_reviews (
+    id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, status, opened_at, due_at, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, 'PRODUCT', $6, 'OPEN', $7, $8, $7, $7)`,
+		matchReviewID, uuid.NewV7(), sBankO.StoreID, accountBankO, bankMeasure.ID, uuid.NewV7(), f.now, matchReviewDue)
+	must(t, err)
+	add("CONTENT_MATCH", matchReviewID.String(), sBankO.StoreID, f.now, matchReviewDue)
 	w.at = f.now
 	return w
 }
@@ -486,6 +495,15 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 			after = page.Next
 		}
 	}
+	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT id FROM seller.match_reviews WHERE status = 'OPEN' AND opened_at <= $1`, now)
+	must(t, err)
+	for rows.Next() {
+		var id uuid.UUID
+		must(t, rows.Scan(&id))
+		sets["CONTENT_MATCH"][id.String()] = true
+	}
+	must(t, rows.Err())
+	rows.Close()
 	var afterOrder *AuthorityCursor
 	for {
 		page, err := f.module.AuthorityOrders(ctx, AuthorityOrderListInput{PageSize: 3, After: afterOrder})
@@ -624,6 +642,7 @@ func TestReviewDeadlinePushdown(t *testing.T) {
 		{"review_measure_lift_request", "request_id", "measure_requests", "id"},
 		{"review_measure_review", "measure_id", "measures", "id"},
 		{"review_kyc_application", "kyc_application_id", "kyc_applications", "application_id"},
+		{"review_content_match", "match_review_id", "match_reviews", "id"},
 	} {
 		var plan []byte
 		err := f.db.InTx(ctx, func(ctx context.Context) error {

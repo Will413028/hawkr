@@ -77,7 +77,7 @@ func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (mode
 			if err != nil {
 				return err
 			}
-			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now)
+			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil)
 			if err != nil {
 				return err
 			}
@@ -102,13 +102,100 @@ func (s *Service) retryScope(ctx context.Context, run func() error) error {
 
 type revokeScope struct {
 	accounts        []int64
+	lockedAccounts  []int64
 	identity        bool
 	descendants     []store.SellerMeasure
 	rootFindings    []uuid.UUID
 	cascadeFindings []uuid.UUID
+	reopenReviewIDs []uuid.UUID
 }
 
-func (sc revokeScope) covers(accountID int64) bool { return slices.Contains(sc.accounts, accountID) }
+func (sc revokeScope) covers(accountID int64) bool {
+	return slices.Contains(sc.lockedAccounts, accountID)
+}
+
+type reopenTargets struct {
+	reviewIDs  []uuid.UUID
+	measureIDs []uuid.UUID
+	accountIDs []int64
+}
+
+func sortedUniqueUUIDs(ids []uuid.UUID) []uuid.UUID {
+	ids = slices.Clone(ids)
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
+	return slices.Compact(ids)
+}
+
+func sortedUniqueAccounts(ids []int64) []int64 {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+func containsUUIDs(haystack, needles []uuid.UUID) bool {
+	for _, id := range needles {
+		if !slices.Contains(haystack, id) {
+			return false
+		}
+	}
+	return true
+}
+
+func containsAccounts(haystack, needles []int64) bool {
+	for _, id := range needles {
+		if !slices.Contains(haystack, id) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, candidates []store.SellerMeasure) (reopenTargets, error) {
+	var targets reopenTargets
+	if s.d.ContentMatch == nil {
+		return targets, nil
+	}
+	affectedIDs := measureIDs(candidates)
+	eventIDs := make([]uuid.UUID, 0)
+	seenEvents := make(map[uuid.UUID]bool)
+	for _, measure := range candidates {
+		if measure.Kind != string(model.MeasureContentTakedown) {
+			continue
+		}
+		events, err := s.d.ContentMatch.MatchEventsByEntryMeasure(ctx, s.d.DB.Conn(ctx), measure.ID)
+		if err != nil {
+			return reopenTargets{}, err
+		}
+		for _, event := range events {
+			if !seenEvents[event.ID] {
+				seenEvents[event.ID] = true
+				eventIDs = append(eventIDs, event.ID)
+			}
+		}
+	}
+	if len(eventIDs) == 0 {
+		return targets, nil
+	}
+	eventIDs = sortedUniqueUUIDs(eventIDs)
+	rows, err := q.ConfirmedMatchReviewsToReopenByEvents(ctx, store.ConfirmedMatchReviewsToReopenByEventsParams{
+		EventIds: eventIDs, AffectedIds: affectedIDs,
+	})
+	if err != nil {
+		return reopenTargets{}, err
+	}
+	for _, row := range rows {
+		if row.MeasureID == nil {
+			return reopenTargets{}, errors.New("seller: confirmed match review has no measure")
+		}
+		targets.reviewIDs = append(targets.reviewIDs, row.ID)
+		targets.measureIDs = append(targets.measureIDs, *row.MeasureID, row.SourceMeasureID)
+		targets.accountIDs = append(targets.accountIDs, row.AccountID, row.MeasureAccountID, row.SourceAccountID)
+	}
+	targets.reviewIDs = sortedUniqueUUIDs(targets.reviewIDs)
+	targets.measureIDs = sortedUniqueUUIDs(targets.measureIDs)
+	targets.accountIDs = sortedUniqueAccounts(targets.accountIDs)
+	return targets, nil
+}
 
 func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID uuid.UUID, revokeFindings bool) (revokeScope, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
@@ -122,6 +209,11 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if err != nil {
 		return revokeScope{}, current, err
 	}
+	candidates := append([]store.SellerMeasure{current}, initial.measures...)
+	initialReopen, err := s.discoverReopenTargets(ctx, q, candidates)
+	if err != nil {
+		return revokeScope{}, current, err
+	}
 	scope := revokeScope{accounts: []int64{current.AccountID}, identity: current.Kind == string(model.MeasureTermination)}
 	for _, m := range initial.measures {
 		scope.accounts = append(scope.accounts, m.AccountID)
@@ -129,24 +221,24 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 			scope.identity = true
 		}
 	}
-	slices.Sort(scope.accounts)
-	scope.accounts = slices.Compact(scope.accounts)
+	scope.accounts = sortedUniqueAccounts(scope.accounts)
+	scope.lockedAccounts = sortedUniqueAccounts(append(slices.Clone(scope.accounts), initialReopen.accountIDs...))
 	if scope.identity {
-		for _, id := range scope.accounts {
+		for _, id := range scope.lockedAccounts {
 			if err := s.d.Identity.LockAccount(ctx, id); err != nil {
 				return revokeScope{}, current, err
 			}
 		}
 	}
-	if err := stint.LockAccounts(ctx, q, scope.accounts); err != nil {
+	if err := stint.LockAccounts(ctx, q, scope.lockedAccounts); err != nil {
 		return revokeScope{}, current, err
 	}
-	candidates := append([]store.SellerMeasure{current}, initial.measures...)
-	locked, err := q.LockMeasuresForRevoke(ctx, measureIDs(candidates))
+	lockIDs := sortedUniqueUUIDs(append(measureIDs(candidates), initialReopen.measureIDs...))
+	locked, err := q.LockMeasuresForRevoke(ctx, lockIDs)
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	if !sameMeasureIDs(measureIDs(candidates), measureIDs(locked)) {
+	if !sameMeasureIDs(lockIDs, measureIDs(locked)) {
 		return revokeScope{}, current, errScopeChanged
 	}
 	var row store.SellerMeasure
@@ -167,9 +259,28 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if !sameMeasureIDs(measureIDs(candidates), measureIDs(append([]store.SellerMeasure{row}, closure.measures...))) {
 		return revokeScope{}, current, errScopeChanged
 	}
+	refreshedCandidates := append([]store.SellerMeasure{row}, closure.measures...)
+	refreshedReopen, err := s.discoverReopenTargets(ctx, q, refreshedCandidates)
+	if err != nil {
+		return revokeScope{}, current, err
+	}
+	if !containsUUIDs(lockIDs, refreshedReopen.measureIDs) || !containsAccounts(scope.lockedAccounts, refreshedReopen.accountIDs) {
+		return revokeScope{}, current, errScopeChanged
+	}
+	lockedByID := make(map[uuid.UUID]store.SellerMeasure, len(locked))
+	for _, item := range locked {
+		lockedByID[item.ID] = item
+	}
+	for _, id := range refreshedReopen.measureIDs {
+		item, ok := lockedByID[id]
+		if !ok || item.Status != string(model.MeasureStatusEnforced) {
+			return revokeScope{}, current, errScopeChanged
+		}
+	}
 	scope.descendants = closure.measures
 	scope.rootFindings = closure.rootFindings
 	scope.cascadeFindings = closure.cascadeFindings
+	scope.reopenReviewIDs = refreshedReopen.reviewIDs
 	return scope, row, nil
 }
 
@@ -270,10 +381,14 @@ type revokePlan struct {
 	cascaded        []store.SellerMeasure
 	reopen          []int64
 	accounts        []int64
+	reopenReviewIDs []uuid.UUID
 }
 
 func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revokeScope, row store.SellerMeasure, now time.Time) (revokePlan, error) {
-	plan := revokePlan{rootFindings: scope.rootFindings, cascadeFindings: scope.cascadeFindings, cascaded: scope.descendants, accounts: slices.Clone(scope.accounts)}
+	plan := revokePlan{
+		rootFindings: scope.rootFindings, cascadeFindings: scope.cascadeFindings, cascaded: scope.descendants,
+		accounts: slices.Clone(scope.accounts), reopenReviewIDs: slices.Clone(scope.reopenReviewIDs),
+	}
 	all := append([]store.SellerMeasure{row}, plan.cascaded...)
 	for _, m := range all {
 		if !scope.covers(m.AccountID) || m.Kind == string(model.MeasureTermination) && !scope.identity {
@@ -298,7 +413,7 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 	return plan, nil
 }
 
-func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time) (store.SellerMeasure, error) {
+func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time, skipReviewID *uuid.UUID) (store.SellerMeasure, error) {
 	adminID, systemCause := revokerArgs(actor)
 	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -333,6 +448,34 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 			CascadeFromMeasureID: &row.ID, Now: now,
 		}); err != nil {
 			return revoked, err
+		}
+	}
+	if err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {
+		return revoked, err
+	}
+	if len(plan.reopenReviewIDs) > 0 {
+		if s.d.Calendar == nil {
+			return revoked, errors.New("seller: reopening content-match reviews requires Calendar")
+		}
+		calendar, err := s.d.Calendar.Load(ctx)
+		if err != nil {
+			return revoked, err
+		}
+		dueAt, ok := calendar.AddBusinessDays(now, 2)
+		if !ok {
+			return revoked, model.ErrCalendarCoverage
+		}
+		lockedReviewIDs, err := q.LockMatchReviewsForReopen(ctx, plan.reopenReviewIDs)
+		if err != nil {
+			return revoked, err
+		}
+		if !slices.Equal(plan.reopenReviewIDs, lockedReviewIDs) {
+			return revoked, errScopeChanged
+		}
+		if len(lockedReviewIDs) > 0 {
+			if err := q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: lockedReviewIDs, OpenedAt: now, DueAt: dueAt}); err != nil {
+				return revoked, err
+			}
 		}
 	}
 	if err := s.closePendingOfRevoked(ctx, q, affected, actor.AdminID, now); err != nil {

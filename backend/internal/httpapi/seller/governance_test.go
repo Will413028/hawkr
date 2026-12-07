@@ -41,39 +41,42 @@ import (
 
 type governanceModule struct {
 	GovernanceModule
-	report            model.AdminReport
-	cases             model.AdminCase
-	measure           model.Measure
-	violation         model.Violation
-	reportList        model.ReportListInput
-	reportPage        model.AdminReportPage
-	caseList          model.CaseListInput
-	casePage          model.AdminCasePage
-	measureList       model.AdminMeasureListInput
-	violList          model.ViolationListInput
-	noteList          model.MeasureNoteListInput
-	caseNotes         model.CaseNoteListInput
-	notePage          model.NotePage
-	triage            model.TriageReportInput
-	resolve           model.ResolveReportInput
-	markSeen          model.MarkSupplementsSeenInput
-	linkedReviewed    model.MarkLinkedAccountReviewedInput
-	linkedReviewedErr error
-	move              model.MoveReportInput
-	moveResult        model.MoveReportResult
-	decideCase        model.DecideCaseInput
-	severity          model.ChangeCaseSeverityInput
-	caseNote          model.CreateCaseNoteInput
-	create            model.CreateMeasureInput
-	update            model.UpdateMeasureInput
-	end               model.EndMeasureInput
-	note              model.CreateMeasureNoteInput
-	revoke            model.RevokeMeasureInput
-	review            model.ScheduleReviewInput
-	decide            model.DecideAppealInput
-	remediate         model.DecideRemediationInput
-	createErr         error
-	calls             int
+	report             model.AdminReport
+	cases              model.AdminCase
+	measure            model.Measure
+	violation          model.Violation
+	reportList         model.ReportListInput
+	reportPage         model.AdminReportPage
+	caseList           model.CaseListInput
+	casePage           model.AdminCasePage
+	measureList        model.AdminMeasureListInput
+	violList           model.ViolationListInput
+	noteList           model.MeasureNoteListInput
+	caseNotes          model.CaseNoteListInput
+	notePage           model.NotePage
+	triage             model.TriageReportInput
+	resolve            model.ResolveReportInput
+	markSeen           model.MarkSupplementsSeenInput
+	linkedReviewed     model.MarkLinkedAccountReviewedInput
+	linkedReviewedErr  error
+	move               model.MoveReportInput
+	moveResult         model.MoveReportResult
+	decideCase         model.DecideCaseInput
+	severity           model.ChangeCaseSeverityInput
+	caseNote           model.CreateCaseNoteInput
+	create             model.CreateMeasureInput
+	update             model.UpdateMeasureInput
+	end                model.EndMeasureInput
+	note               model.CreateMeasureNoteInput
+	revoke             model.RevokeMeasureInput
+	review             model.ScheduleReviewInput
+	decide             model.DecideAppealInput
+	remediate          model.DecideRemediationInput
+	matchReview        model.MatchReview
+	resolveMatch       model.ResolveMatchReviewInput
+	resolveMatchResult model.ResolveMatchReviewResult
+	createErr          error
+	calls              int
 }
 
 func (m *governanceModule) AdminReports(_ context.Context, in model.ReportListInput) (model.AdminReportPage, error) {
@@ -151,6 +154,15 @@ func (m *governanceModule) Measure(context.Context, uuid.UUID) (model.Measure, e
 	return m.measure, nil
 }
 
+func (m *governanceModule) GetMatchReview(context.Context, uuid.UUID) (model.MatchReview, error) {
+	return m.matchReview, nil
+}
+
+func (m *governanceModule) ResolveMatchReview(_ context.Context, in model.ResolveMatchReviewInput) (model.ResolveMatchReviewResult, error) {
+	m.resolveMatch, m.calls = in, m.calls+1
+	return m.resolveMatchResult, nil
+}
+
 func (m *governanceModule) CurrentMeasure(context.Context, uuid.UUID) (model.Measure, error) {
 	return m.measure, nil
 }
@@ -207,6 +219,46 @@ func (m *governanceModule) Violation(context.Context, uuid.UUID) (model.Violatio
 func (m *governanceModule) AdminViolations(_ context.Context, in model.ViolationListInput) (model.ViolationPage, error) {
 	m.violList = in
 	return model.ViolationPage{}, nil
+}
+
+func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
+	id, eventID, sourceID, entryID, contentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	opened := governanceNow
+	review := model.MatchReview{
+		ID: id, MatchEventID: eventID, Version: 3, Status: model.MatchReviewOpen, StoreID: 42, StoreName: "店家",
+		AccountID: 51, SourceMeasureID: sourceID, EntryMeasureID: entryID, EntryContentKind: contentkind.Product,
+		EntryContentID: uuid.NewV7(), ContentKind: contentkind.Post, ContentID: contentID, OpenedAt: opened,
+		DueAt: opened.Add(48 * time.Hour), CreatedAt: opened, UpdatedAt: opened, CanResolve: true,
+	}
+	gm := &governanceModule{matchReview: review, resolveMatchResult: model.ResolveMatchReviewResult{Review: review}}
+	h := &Governance{m: gm}
+	got, err := h.GetMatchReview(context.Background(), connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: id.String()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetReview().GetId() != id.String() || got.Msg.GetReview().GetEtag() != rpc.Etag(3) ||
+		got.Msg.GetReview().GetEntryMeasureId() != entryID.String() || got.Msg.GetReview().GetContentId() != contentID.String() ||
+		!got.Msg.GetReview().GetCanResolve() {
+		t.Fatalf("GetMatchReview = %v", got.Msg.GetReview())
+	}
+
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	resolved, err := h.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{
+		Id: id.String(), Etag: rpc.Etag(8), Decision: adminpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH,
+		Statement: "理由", Note: "內部註記",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gm.resolveMatch.Actor.AdminID != 77 || gm.resolveMatch.ReviewID != id || gm.resolveMatch.ExpectedVersion != 8 ||
+		gm.resolveMatch.Decision != model.MatchReviewConfirm || gm.resolveMatch.Category != policy.Spam ||
+		gm.resolveMatch.Severity != model.SeverityHigh || gm.resolveMatch.Statement != "理由" || gm.resolveMatch.Note != "內部註記" {
+		t.Fatalf("ResolveMatchReview input = %+v", gm.resolveMatch)
+	}
+	if resolved.Msg.GetReview().GetId() != id.String() {
+		t.Fatalf("ResolveMatchReview response = %v", resolved.Msg)
+	}
 }
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
@@ -866,6 +918,7 @@ func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 		"review":            {scheduleReviewPaths, &adminpb.ScheduleMeasureReviewRequest{}},
 		"decide":            {decideAppealPaths, &adminpb.DecideAppealRequest{}},
 		"remed":             {decideRemediationPaths, &adminpb.DecideRemediationRequest{}},
+		"match review":      {resolveMatchReviewPaths, &adminpb.ResolveMatchReviewRequest{}},
 		"list":              {listMeasuresPaths, &adminpb.ListMeasuresRequest{}},
 		"listV":             {listViolationsPaths, &adminpb.ListViolationsRequest{}},
 		"appeal":            {appealPaths, &pb.SubmitAppealRequest{}},

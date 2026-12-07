@@ -13,19 +13,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-func TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding(t *testing.T) {
+func TestContentMatchMeasureUsesContractBasisAndDerivesFromSource(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	findingMeasure := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	root := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment)
 	created := record[MeasureCreated](f)
-	findingID := findingMeasure.Findings[0].ID
 	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
 	matchEventID := uuid.NewV7()
 	in := CreateContentMatchMeasureInput{
 		MatchEventID: matchEventID, StoreID: s.StoreID, StatementToSeller: "內容比對命中",
-		CitedFindingIDs: []uuid.UUID{findingID}, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{content})},
+		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{content})},
 	}
 	findingsBefore := f.count(t, "SELECT count(*) FROM seller.violations")
 	var first CreateMeasureResult
@@ -41,14 +40,15 @@ func TestContentMatchMeasureUsesSystemActorAndCitesExistingFinding(t *testing.T)
 	if n := f.count(t, "SELECT count(*) FROM seller.violations"); n != findingsBefore {
 		t.Fatalf("自動下架不能新增認定：before=%d after=%d", findingsBefore, n)
 	}
-	if len(first.Measure.Findings) != 1 || first.Measure.Findings[0].ID != findingID || len(first.Measure.Revisions) != 1 ||
+	if first.Measure.Basis != BasisContract || first.Measure.DerivedFromMeasureID == nil || *first.Measure.DerivedFromMeasureID != root.ID ||
+		len(first.Measure.Findings) != 0 || len(first.Measure.Revisions) != 1 ||
 		first.Measure.Revisions[0].Author.AdminID != nil || first.Measure.Revisions[0].Author.SystemCause == nil || *first.Measure.Revisions[0].Author.SystemCause != MeasureSystemCauseContentMatch {
-		t.Fatalf("措施只引用既有認定，初版作者也是系統：%+v", first.Measure)
+		t.Fatalf("自動下架應使用契約依據衍生且不引用認定：%+v", first.Measure)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.governance_notes WHERE measure_id = $1", first.Measure.ID); n != 0 {
 		t.Fatalf("系統措施不能建立管理員內部註記：%d", n)
 	}
-	if got := created.all(); len(got) != 1 || got[0].MeasureID != first.Measure.ID || got[0].PrimaryCategory != findingMeasure.Findings[0].Category || len(got[0].Contents) != 1 || got[0].Contents[0] != content {
+	if got := created.all(); len(got) != 1 || got[0].MeasureID != first.Measure.ID || got[0].PrimaryCategory != policy.Harassment || len(got[0].Contents) != 1 || got[0].Contents[0] != content {
 		t.Fatalf("MeasureCreated：%+v", got)
 	}
 	var replay CreateMeasureResult
@@ -67,12 +67,12 @@ func TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations(t *testing.T) 
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	source := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	source := f.takedown(t, s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
 	create := func() Measure {
 		input := CreateContentMatchMeasureInput{
 			MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
-			CitedFindingIDs: []uuid.UUID{source.Findings[0].ID},
-			Takedown:        ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+			DerivedFromMeasureID: source.ID,
+			Takedown:             ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
 		}
 		var result CreateMeasureResult
 		must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -84,8 +84,9 @@ func TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations(t *testing.T) 
 	}
 	first, second := create(), create()
 	for _, measure := range []Measure{first, second} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.measures SET derived_from_measure_id = $1, derivation = 'CONTENT_MATCH' WHERE id = $2", source.ID, measure.ID)
-		must(t, err)
+		if measure.DerivedFromMeasureID == nil || *measure.DerivedFromMeasureID != source.ID {
+			t.Fatalf("content match derivation source=%v want %s", measure.DerivedFromMeasureID, source.ID)
+		}
 	}
 	if got := f.count(t, "SELECT count(*) FROM seller.measures WHERE derived_from_measure_id = $1 AND account_id = $2 AND derivation = 'CONTENT_MATCH' AND status = 'ENFORCED'", source.ID, s.AccountID); got != 2 {
 		t.Fatalf("content match derivations=%d want 2", got)
@@ -97,10 +98,10 @@ func TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput(t *
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	finding := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment).Findings[0]
+	root := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment)
 	base := CreateContentMatchMeasureInput{
 		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "內容比對命中",
-		CitedFindingIDs: []uuid.UUID{finding.ID}, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
 	}
 	create := func(in CreateContentMatchMeasureInput) error {
 		return f.db.InTx(ctx, func(ctx context.Context) error {
@@ -116,51 +117,18 @@ func TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput(t *
 	}
 }
 
-func TestContentMatchRejectsCitedFindingInapplicableToContentKind(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	_, s := f.open(t)
-	finding := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment).Findings[0]
-	in := CreateContentMatchMeasureInput{
-		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "內容比對命中",
-		CitedFindingIDs: []uuid.UUID{finding.ID}, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentProduct, ID: uuid.NewV7()}})},
-	}
-	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		_, err := f.module.CreateContentMatchMeasureInTx(ctx, in)
-		return err
-	})
-	if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"Violation.CitedFindingIDs[0]"}) {
-		t.Fatalf("不適用於下架內容種類的引用認定必須拒絕：%v", err)
-	}
-}
-
-func TestAdminTakedownAllowsCitedFindingOfInapplicableContentKind(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	_, s := f.open(t)
-	finding := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment).Findings[0]
-	in := f.takedownFrom(s.StoreID, []ContentRef{{Kind: ContentProduct, ID: uuid.NewV7()}})
-	in.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{finding.ID}}
-	result, err := f.module.CreateMeasure(context.Background(), in)
-	must(t, err)
-	if len(result.Measure.Findings) != 1 || result.Measure.Findings[0].ID != finding.ID {
-		t.Fatalf("管理員建立的下架措施須保留引用認定：%+v", result.Measure.Findings)
-	}
-}
-
 func TestConcurrentContentMatchMeasureUsesMatchEventIDAsGlobalIdempotencyKey(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, firstStore := f.open(t)
 	_, secondStore := f.open(t)
-	firstFinding := f.violate(t, firstStore.StoreID, SeverityLow, MeasureWarning, nil).Findings[0].ID
-	secondFinding := f.violate(t, secondStore.StoreID, SeverityLow, MeasureWarning, nil).Findings[0].ID
+	root := f.takedown(t, firstStore.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
 	created := record[MeasureCreated](f)
 	matchEventID := uuid.NewV7()
 	inputs := []CreateContentMatchMeasureInput{
-		{MatchEventID: matchEventID, StoreID: firstStore.StoreID, StatementToSeller: "比對命中", CitedFindingIDs: []uuid.UUID{firstFinding}, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
-		{MatchEventID: matchEventID, StoreID: secondStore.StoreID, StatementToSeller: "比對命中", CitedFindingIDs: []uuid.UUID{secondFinding}, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
+		{MatchEventID: matchEventID, StoreID: firstStore.StoreID, StatementToSeller: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
+		{MatchEventID: matchEventID, StoreID: secondStore.StoreID, StatementToSeller: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
 	}
 	lock, err := f.db.Pool().Begin(ctx)
 	must(t, err)

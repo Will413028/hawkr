@@ -1,11 +1,14 @@
 package model
 
 import (
+	"errors"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -178,7 +181,7 @@ const (
 	BasisViolation Basis = "VIOLATION"
 	// BasisRisk 依據風險類型。
 	BasisRisk Basis = "RISK"
-	// BasisContract 依據契約條款（只配終止合作：預告終止、關聯帳號與沒有認定的第 21.3 條事由）。
+	// BasisContract 依據契約條款（終止合作，或尚未確認的內容比對自動下架）。
 	BasisContract Basis = "CONTRACT"
 )
 
@@ -1237,15 +1240,111 @@ type CreateMeasureInput struct {
 	// VIOLATION，否則 CONTRACT）。
 	Termination *TerminationBasis
 	// Takedown 是內容下架（Kind 是 MeasureContentTakedown）的對象；其他種類不可以設。依據一定是 Violation。
-	Takedown *ContentTakedown
+	Takedown             *ContentTakedown
+	DerivedFromMeasureID *uuid.UUID
+	Derivation           *MeasureDerivation
+	PrimaryCategory      policy.Category
+	AutomatedDetection   bool
+	AutomatedDecision    *AutomatedDecision
+}
+
+var ErrCalendarCoverage = errors.New("seller: calendar does not cover match review deadline")
+
+type MatchReviewStatus string
+
+const (
+	MatchReviewOpen      MatchReviewStatus = "OPEN"
+	MatchReviewReleased  MatchReviewStatus = "RELEASED"
+	MatchReviewConfirmed MatchReviewStatus = "CONFIRMED"
+	MatchReviewVoided    MatchReviewStatus = "VOIDED"
+)
+
+func MatchReviewStatusValues() []MatchReviewStatus {
+	return []MatchReviewStatus{MatchReviewOpen, MatchReviewReleased, MatchReviewConfirmed, MatchReviewVoided}
+}
+
+type MatchReviewDecision string
+
+const (
+	MatchReviewConfirm MatchReviewDecision = "CONFIRM"
+	MatchReviewRelease MatchReviewDecision = "RELEASE"
+)
+
+func MatchReviewDecisionValues() []MatchReviewDecision {
+	return []MatchReviewDecision{MatchReviewConfirm, MatchReviewRelease}
+}
+
+type MatchReview struct {
+	ID               uuid.UUID
+	MatchEventID     uuid.UUID
+	Version          int64
+	Status           MatchReviewStatus
+	StoreID          int64
+	StoreName        string
+	AccountID        int64
+	SourceMeasureID  uuid.UUID
+	EntryMeasureID   uuid.UUID
+	EntryContentKind contentkind.Kind
+	EntryContentID   uuid.UUID
+	ContentKind      contentkind.Kind
+	ContentID        uuid.UUID
+	MeasureID        *uuid.UUID
+	PDQDistance      int16
+	TitleJaccard     float64
+	OpenedAt         time.Time
+	DueAt            time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	ClosedAt         *time.Time
+	ClosedBy         MeasureActor
+	CanResolve       bool
+}
+
+type AssessRepostAction string
+
+const (
+	AssessActionNone          AssessRepostAction = "NONE"
+	AssessActionAutoTakedown  AssessRepostAction = "AUTO_TAKEDOWN"
+	AssessActionPendingReview AssessRepostAction = "PENDING_REVIEW"
+)
+
+type AssessRepostInput struct {
+	StoreID      int64
+	Content      ContentRef
+	EvidenceRef  *EvidenceSnapshotRef
+	Candidate    contentmatch.Candidate
+	PDQDistance  int16
+	TitleJaccard float64
+}
+
+type AssessRepostResult struct {
+	Action  AssessRepostAction
+	Measure *Measure
+	Review  *MatchReview
+}
+
+type ResolveMatchReviewInput struct {
+	Actor           adminaudit.Actor
+	ReviewID        uuid.UUID
+	ExpectedVersion int64
+	Decision        MatchReviewDecision
+	Category        policy.Category
+	Severity        Severity
+	Statement       string
+	Note            string
+}
+
+type ResolveMatchReviewResult struct {
+	Review  MatchReview
+	Measure *Measure
 }
 
 type CreateContentMatchMeasureInput struct {
-	MatchEventID      uuid.UUID
-	StoreID           int64
-	StatementToSeller string
-	CitedFindingIDs   []uuid.UUID
-	Takedown          ContentTakedown
+	MatchEventID         uuid.UUID
+	StoreID              int64
+	StatementToSeller    string
+	DerivedFromMeasureID uuid.UUID
+	Takedown             ContentTakedown
 }
 
 // ContentTakedown 是內容下架措施的對象。

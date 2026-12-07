@@ -74,14 +74,15 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f.media = media.NewFake()
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	audit := adminaudit.New(d, clock)
+	calendar := bizcalendar.New(d, audit, bus)
+	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	f.seller = seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, Orders: noOrders{}, ProductStores: &productStoresStub{}, Registry: noRegistry{},
-		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
+		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
+		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
-	calendar := bizcalendar.New(d, adminaudit.New(d, clock), bus)
-	matcher := contentmatch.New(d, calendar, clock, uuid.NewV7)
 	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, lookup.hasActive, matcher, lookup.linkedAccountIDs, clock, func(ctx context.Context, storeID int64) (int64, error) {
 		store, err := f.seller.Store(ctx, storeID)
 		return store.AccountID, err

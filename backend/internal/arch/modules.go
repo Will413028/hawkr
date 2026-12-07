@@ -45,10 +45,6 @@ var Dependencies = map[string][]string{
 	},
 }
 
-var PlatformPubDependencies = map[string][]string{
-	"reviewqueue": {"contentmatch"},
-}
-
 // InternalGraph 列出模組內每個 package 可直接 import 的 package。
 type InternalGraph struct {
 	Packages map[string][]string

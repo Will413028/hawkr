@@ -57,14 +57,7 @@ WHERE measure_id = $2 AND ends_at IS DISTINCT FROM $1`, occurredAt, measureID)
 	return tag.RowsAffected(), nil
 }
 
-func RevokeMeasureEntries(ctx context.Context, q db.DBTX, measureID uuid.UUID, occurredAt time.Time) (int64, error) {
-	_, err := q.Exec(ctx, `UPDATE contentmatch.match_reviews r
-SET status = 'RELEASED', closed_at = $1, resolution_cause = 'BANK_ENTRY_REVOKED', closed_by_admin_id = NULL
-FROM contentmatch.bank_entries b
-WHERE r.bank_entry_id = b.id AND b.measure_id = $2 AND r.status = 'OPEN'`, occurredAt, measureID)
-	if err != nil {
-		return 0, err
-	}
+func RevokeMeasureEntries(ctx context.Context, q db.DBTX, measureID uuid.UUID) (int64, error) {
 	tag, err := q.Exec(ctx, `DELETE FROM contentmatch.bank_entries WHERE measure_id = $1`, measureID)
 	if err != nil {
 		return 0, err
@@ -180,28 +173,16 @@ ORDER BY created_at, id`, measureID)
 	return result, rows.Err()
 }
 
-type InsertMatchReviewParams struct {
-	ID             uuid.UUID
-	BankEntryID    uuid.UUID
-	ContentKind    string
-	ContentID      uuid.UUID
-	OwnerAccountID int64
-	PDQDistance    int16
-	TitleJaccard   float64
-	DueAt          time.Time
-	CreatedAt      time.Time
-}
-
-func InsertMatchReview(ctx context.Context, q db.DBTX, arg InsertMatchReviewParams) error {
-	_, err := q.Exec(ctx, `INSERT INTO contentmatch.match_reviews (
-    match_review_id, bank_entry_id, content_kind, content_id, owner_account_id,
-    pdq_distance, title_jaccard, due_at, status, created_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'OPEN', $9)`,
-		arg.ID, arg.BankEntryID, arg.ContentKind, arg.ContentID, arg.OwnerAccountID,
-		arg.PDQDistance, arg.TitleJaccard, arg.DueAt, arg.CreatedAt,
+func MatchEventByID(ctx context.Context, q db.DBTX, id uuid.UUID) (MatchEvent, error) {
+	var event MatchEvent
+	err := q.QueryRow(ctx, `SELECT id, created_at, content_kind, content_id, owner_account_id, bank_entry_id,
+       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
+FROM contentmatch.match_events
+WHERE id = $1`, id).Scan(
+		&event.ID, &event.CreatedAt, &event.ContentKind, &event.ContentID, &event.OwnerAccountID, &event.BankEntryID,
+		&event.EntryMeasureID, &event.RootMeasureID, &event.EntryContentKind, &event.EntryContentID, &event.PDQDistance, &event.TitleJaccard,
 	)
-	return err
+	return event, err
 }
 
 func ClearEndedLinkedAccounts(ctx context.Context, q db.DBTX, at time.Time, batchSize int32) (int64, error) {

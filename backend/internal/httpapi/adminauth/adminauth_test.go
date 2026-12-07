@@ -67,8 +67,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 116 {
-		t.Fatalf("declarations=%d methods=%d，預期 116", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 118 {
+		t.Fatalf("declarations=%d methods=%d，預期 118", got, want)
 	}
 
 	for procedure := range declarations {
@@ -314,6 +314,24 @@ func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 	}
 }
 
+func TestMatchReviewActionsRequireTheirOwnPermissions(t *testing.T) {
+	for procedure, want := range map[string]adminperm.Permission{
+		sellerv1alpha1connect.SellerGovernanceAdminServiceGetMatchReviewProcedure:     adminperm.SellerMatchReviewsGet,
+		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure: adminperm.SellerMatchReviewsResolve,
+	} {
+		got, ok := declarations[procedure]
+		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
+			t.Fatalf("%s 的宣告 = %+v，預期 %s", procedure, got, want)
+		}
+		if want == adminperm.SellerMatchReviewsGet && got.audit != auditReadOnly {
+			t.Errorf("%s 的紀錄模式 = %s，預期 readOnly", procedure, got.audit)
+		}
+		if want == adminperm.SellerMatchReviewsResolve && got.audit != auditAudited {
+			t.Errorf("%s 的紀錄模式 = %s，預期 audited", procedure, got.audit)
+		}
+	}
+}
+
 // 每支 admin 方法都明列後台動作紀錄的模式（D62）；沒有標的啟動失敗（Check）。
 // mutation：checkDeclarations 不檢查 audit → 「沒有紀錄模式」案例通過，TestDeclarationsMatchTheServiceDescriptors 失敗；把 payment 的寫入改成 auditPending → 下面的斷言失敗。
 func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) {
@@ -349,6 +367,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
+		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
 	}
 	slices.Sort(wantAudited)
 	if got := AuditedProcedures(); !slices.Equal(got, wantAudited) {

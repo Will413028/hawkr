@@ -162,6 +162,8 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerGovernanceAdminServiceListViolationsProcedure:              requires(adminperm.SellerViolationsList, auditReadOnly),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure:               requires(adminperm.SellerMeasuresCreate, auditPending),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceGetMeasureProcedure:                  requires(adminperm.SellerMeasuresGet, auditReadOnly),
+	sellerv1alpha1connect.SellerGovernanceAdminServiceGetMatchReviewProcedure:              requires(adminperm.SellerMatchReviewsGet, auditReadOnly),
+	sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure:          requires(adminperm.SellerMatchReviewsResolve, auditAudited),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure:                requires(adminperm.SellerMeasuresList, auditReadOnly),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceUpdateMeasureProcedure:               requires(adminperm.SellerMeasuresUpdate, auditPending),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceEndMeasureProcedure:                  requires(adminperm.SellerMeasuresEnd, auditPending),

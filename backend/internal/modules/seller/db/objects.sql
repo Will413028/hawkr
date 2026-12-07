@@ -95,6 +95,7 @@ CREATE TYPE seller.review_item AS (
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,
+    match_review_id UUID,
     store_id BIGINT,
     store_name TEXT,
     start_at TIMESTAMPTZ,
@@ -105,7 +106,7 @@ CREATE FUNCTION seller.review_report_triage(at TIMESTAMPTZ) RETURNS SETOF seller
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'REPORT_TRIAGE'::text, r.id::text, r.id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           NULL::uuid, NULL::uuid, NULL::uuid, r.store_id, COALESCE(s.store_name, ''),
+           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, r.store_id, COALESCE(s.store_name, ''),
            r.created_at,
            r.created_at + CASE WHEN r.category = 'FOOD_SAFETY' THEN INTERVAL '4 hours' ELSE INTERVAL '72 hours' END
     FROM seller.reports r
@@ -117,7 +118,7 @@ CREATE FUNCTION seller.review_case_decision(at TIMESTAMPTZ) RETURNS SETOF seller
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'CASE_DECISION'::text, c.id::text, NULL::uuid, c.id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           NULL::uuid, NULL::uuid, NULL::uuid, c.store_id, COALESCE(s.store_name, ''),
+           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, c.store_id, COALESCE(s.store_name, ''),
            k.start_at,
            k.start_at + CASE c.severity
                WHEN 'CRITICAL' THEN INTERVAL '24 hours'
@@ -140,7 +141,7 @@ CREATE FUNCTION seller.review_case_inquiry_overdue(at TIMESTAMPTZ) RETURNS SETOF
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'CASE_INQUIRY_OVERDUE'::text, i.id::text, NULL::uuid, i.case_id, i.id, NULL::uuid, NULL::smallint, NULL::bigint,
-           NULL::uuid, NULL::uuid, NULL::uuid, i.store_id, COALESCE(s.store_name, ''),
+           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, i.store_id, COALESCE(s.store_name, ''),
            i.due_at, i.due_at + INTERVAL '24 hours'
     FROM seller.case_inquiries i
     JOIN seller.stores s ON s.store_id = i.store_id
@@ -151,7 +152,7 @@ CREATE FUNCTION seller.review_authority_order(at TIMESTAMPTZ) RETURNS SETOF sell
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'AUTHORITY_ORDER'::text, o.id::text, NULL::uuid, NULL::uuid, NULL::uuid, o.id, NULL::smallint, NULL::bigint,
-           NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text,
+           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text,
            o.received_at, o.due_at
     FROM seller.authority_orders o
     WHERE o.completed_at IS NULL AND o.revoked_at IS NULL;
@@ -162,7 +163,7 @@ LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'AUTHORITY_TARGET_NOTICE'::text, t.order_id::text || '/' || lpad(t.position::text, 5, '0'),
            NULL::uuid, NULL::uuid, NULL::uuid, t.order_id, t.position, t.account_id,
-           NULL::uuid, NULL::uuid, NULL::uuid, t.store_id, CASE WHEN s.store_id IS NULL THEN NULL ELSE COALESCE(s.store_name, '') END,
+           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, t.store_id, CASE WHEN s.store_id IS NULL THEN NULL ELSE COALESCE(s.store_name, '') END,
            t.recheck_on::timestamp AT TIME ZONE 'Asia/Taipei',
            (t.recheck_on::timestamp AT TIME ZONE 'Asia/Taipei') + INTERVAL '72 hours'
     FROM seller.authority_order_targets t
@@ -174,7 +175,7 @@ CREATE FUNCTION seller.review_measure_appeal(at TIMESTAMPTZ) RETURNS SETOF selle
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'MEASURE_APPEAL'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           q.measure_id, q.id, NULL::uuid, m.store_id, COALESCE(s.store_name, ''),
+           q.measure_id, q.id, NULL::uuid, NULL::uuid, m.store_id, COALESCE(s.store_name, ''),
            q.submitted_at, q.submitted_at + INTERVAL '168 hours'
     FROM seller.measure_requests q
     JOIN seller.measures m ON m.id = q.measure_id
@@ -186,7 +187,7 @@ CREATE FUNCTION seller.review_measure_lift_request(at TIMESTAMPTZ) RETURNS SETOF
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'MEASURE_LIFT_REQUEST'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           q.measure_id, q.id, NULL::uuid, m.store_id, COALESCE(s.store_name, ''),
+           q.measure_id, q.id, NULL::uuid, NULL::uuid, m.store_id, COALESCE(s.store_name, ''),
            q.submitted_at, q.submitted_at + INTERVAL '168 hours'
     FROM seller.measure_requests q
     JOIN seller.measures m ON m.id = q.measure_id
@@ -199,7 +200,7 @@ CREATE FUNCTION seller.review_measure_review(at TIMESTAMPTZ) RETURNS SETOF selle
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'MEASURE_REVIEW'::text, m.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           m.id, NULL::uuid, NULL::uuid, m.store_id, COALESCE(s.store_name, ''),
+           m.id, NULL::uuid, NULL::uuid, NULL::uuid, m.store_id, COALESCE(s.store_name, ''),
            m.review_by - INTERVAL '24 hours', m.review_by
     FROM seller.measures m
     JOIN seller.stores s ON s.store_id = m.store_id
@@ -221,7 +222,7 @@ CREATE FUNCTION seller.review_kyc_application(at TIMESTAMPTZ) RETURNS SETOF sell
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'KYC_APPLICATION'::text, k.application_id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           NULL::uuid, NULL::uuid, k.application_id, k.store_id, COALESCE(s.store_name, ''),
+           NULL::uuid, NULL::uuid, k.application_id, NULL::uuid, k.store_id, COALESCE(s.store_name, ''),
            greatest(k.submitted_at, (SELECT max(c.reopened_at) FROM seller.store_closures c WHERE c.store_id = k.store_id), seller.account_sanction_lifted_at(s.account_id, at)),
            greatest(k.submitted_at, (SELECT max(c.reopened_at) FROM seller.store_closures c WHERE c.store_id = k.store_id), seller.account_sanction_lifted_at(s.account_id, at)) + INTERVAL '168 hours'
     FROM seller.kyc_applications k
@@ -234,7 +235,7 @@ CREATE FUNCTION seller.review_shared_bank_account(at TIMESTAMPTZ) RETURNS SETOF 
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'SHARED_BANK_ACCOUNT'::text, p.measure_id::text || '/' || p.account_id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, p.account_id,
-           p.measure_id, NULL::uuid, NULL::uuid, st.store_id, COALESCE(st.store_name, ''),
+           p.measure_id, NULL::uuid, NULL::uuid, NULL::uuid, st.store_id, COALESCE(st.store_name, ''),
            p.start_at, p.start_at + INTERVAL '168 hours'
     FROM (
         SELECT m.id AS measure_id, h.account_id, min(h.created_at) AS start_at
@@ -256,6 +257,17 @@ BEGIN ATOMIC
     ) st;
 END;
 
+CREATE FUNCTION seller.review_content_match(at TIMESTAMPTZ) RETURNS SETOF seller.review_item
+LANGUAGE sql STABLE
+BEGIN ATOMIC
+    SELECT 'CONTENT_MATCH'::text, r.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, r.account_id,
+           r.measure_id, NULL::uuid, NULL::uuid, r.id, r.store_id, COALESCE(s.store_name, ''),
+           r.opened_at, r.due_at
+    FROM seller.match_reviews r
+    JOIN seller.stores s ON s.store_id = r.store_id
+    WHERE r.status = 'OPEN' AND r.opened_at <= at;
+END;
+
 CREATE TYPE seller.pub_review_item AS (
     kind TEXT,
     item_id TEXT,
@@ -268,6 +280,7 @@ CREATE TYPE seller.pub_review_item AS (
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,
+    match_review_id UUID,
     store_id BIGINT,
     store_name TEXT,
     start_at TIMESTAMPTZ,
@@ -295,7 +308,9 @@ BEGIN ATOMIC
     UNION ALL
     SELECT * FROM seller.review_kyc_application(at)
     UNION ALL
-    SELECT * FROM seller.review_shared_bank_account(at);
+    SELECT * FROM seller.review_shared_bank_account(at)
+    UNION ALL
+    SELECT * FROM seller.review_content_match(at);
 END;
 
 CREATE TYPE seller.pub_content_takedown AS (measure_id UUID, content_kind TEXT, content_id UUID);

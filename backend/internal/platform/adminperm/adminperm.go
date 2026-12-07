@@ -126,6 +126,8 @@ const (
 	SellerMeasuresReviewLinkedAccount      Permission = "seller.measures.review_linked_account"
 	SellerMeasuresDecideAppeal             Permission = "seller.measures.decide_appeal"
 	SellerMeasuresDecideRemediation        Permission = "seller.measures.decide_remediation"
+	SellerMatchReviewsGet                  Permission = "seller.match_reviews.get"
+	SellerMatchReviewsResolve              Permission = "seller.match_reviews.resolve"
 	SellerMeasureNotesCreate               Permission = "seller.measure_notes.create"
 	SellerMeasureNotesList                 Permission = "seller.measure_notes.list"
 	SellerMeasureRequestEvidenceGet        Permission = "seller.measure_request_evidence.get"
@@ -178,6 +180,7 @@ func Catalog() []Permission {
 		SellerViolationsList, SellerViolationsGet,
 		SellerMeasuresList, SellerMeasuresGet, SellerMeasuresCreate, SellerMeasuresUpdate, SellerMeasuresEnd, SellerMeasuresRevoke,
 		SellerMeasuresScheduleReview, SellerMeasuresReviewLinkedAccount, SellerMeasuresDecideAppeal, SellerMeasuresDecideRemediation, SellerMeasureNotesCreate, SellerMeasureNotesList,
+		SellerMatchReviewsGet, SellerMatchReviewsResolve,
 		SellerMeasureRequestEvidenceGet,
 		SellerProspectsList, SellerProspectsGet, SellerProspectsCreate, SellerProspectsPreview, SellerProspectsUpdate,
 		SellerProspectsArchive, SellerProspectsRestore, SellerProspectsMerge, SellerProspectsConvert,
