@@ -63,7 +63,7 @@
 - `third-party-integrations/payuni-official-logistics-api-overview.md`、`uber-direct-api-overview.md` 被 `PayUniInboundWireContractTest`、`UberInboundWireContractTest` 讀取，改由步驟 4 與這兩個測試同一個 commit 刪除（Will 2026-11-24，讓 D 軌道先合）；D 軌道已拿掉它們在 `_sidebar.md`、`index.md` 的條目。
 - 步驟 8 在四條軌道都完成後做。
 
-- [ ] **0. 基線**（軌道 A 第一件事；被擋於：無）
+- [x] **0. 基線**（軌道 A 第一件事；被擋於：無）
   - 範圍：在當下 dev 重跑三份盤點 §0 的計數指令，差異補進附件；跑 backend 的 CI 等價檢查，記既有失敗。B、C、D 軌道開工時各自跑自己會碰到的檢查當基線，記在進度表。
   - 驗收：進度表記錄基線與計數差異。
 - [x] **1. 文件前置**（被擋於：R4）
@@ -82,6 +82,7 @@
 - [ ] **2c. 刪除 `CAP_SHIPPING_SETUP`**（被擋於：2a、步驟 4–5 合進 dev；兩者已合併：PR #571、#575）
   - 範圍修訂（2026-12-07）：dev 已刪 Flutter App 與 Dart 套件（repo ADR 2026-12-06），seller-app 消費端作廢；website 的 `shippingGateOf` 已不存在，上手清單在步驟 3 已改讀 2a 的 `EDIT_SHIPPING_FEE` 任務，website 只剩 e2e mock 與 fixture 測試。
   - 範圍：seller 刪 `CapShippingSetup` 與其條件（`capability.go`、`onboarding.go`、`seller.go` 的引用）；proto 刪 `SELLER_CAPABILITY_SHIPPING_SETUP` 並 `reserved 14` 與名稱，重新生成 Go／TS；gateway `authz/capability.go` 的 token 與 `seller_guard_behavior_test.go`、`gatewayproxy/business_identity_test.go` 的案例刪除；`capability_test.go`、`onboarding_test.go`、`exposure_integration_test.go`、`httpapi/seller` 測試裡依賴它的斷言改寫（「需要 ONBOARDING_COMPLETE 的只剩 PUBLIC_LISTING」）；website `tests/e2e/helpers/mock-gateway.ts` 與 `tests/seller-e2e-fixtures.test.ts` 移除這個能力；`backend/docs/modules/seller/lifecycle.md` 更新；ADR `docs/adr/2026-09-18-seller-capability-authorization.md` 加修訂段（依 R6），`2026-09-29-…`、`2026-11-23-…` 兩份 ADR 正文不改。
+  - 範圍補充（Will 2026-12-07）：步驟 7 留下的 CodeMeta 物流值域（`business-type-codes.md`、`business-status-codes.md`、`error-codes.md` 裡的物流商配送方式、物流狀態碼、Uber 售後錯誤碼）一併刪除，從來源 md 改起、以 `generate.sh` 重新生成；仍被程式引用的值停下回報。
   - 消費端：`rg -n -i 'SHIPPING_SETUP|ShippingSetup|shippingGate' backend api website admin packages -g '!**/gen/**' -g '!node_modules' -g '!backend/services/**' -g '!backend/docs/plans/**'`
   - 不能動：其他能力的條件；`MissingExposure` 與公開上架規則；2a 的上手任務與運費 RPC。
   - 驗收：上列 `rg` 只剩 `reserved` 行與 ADR 歷史段；`TestCapabilityTokensMatchGateway` 綠；`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、`buf lint`、`buf breaking`（刪值加 reserved 預期為 breaking 需比對 dev 規則）、Connect／TS 生成無 drift；gateway `go test ./...`；seller、httpapi 受影響套件以本機 Postgres 跑 integration；website lint、`test:unit` 與 vitest unit；mutation：無新增行為（純刪除），以 `mutation/*.json --validate` 確認沒有清單引用被刪的字串。
@@ -93,7 +94,7 @@
   - 範圍：website 賣家設定與 seller-app 設定加「運費設定」（固定運費、免運門檻、處理天數）；先交線框取得 Will 同意；在上手清單取代「物流設定」步驟。
   - 消費端：`client-inventory.md` §4。
   - 驗收：website `pnpm` lint、typecheck、unit；seller-app analyze、format、custom_lint、生成檢查與改到的測試檔（完整 `flutter test` 交 CI）；mutation：送出不帶處理天數、錯誤不顯示伺服器文字，各自要有測試失敗。
-- [ ] **4. 刪 Java shipping 與依賴它的後端程式**（被擋於：步驟 0、R3、R5）
+- [x] **4. 刪 Java shipping 與依賴它的後端程式**（被擋於：步驟 0、R3、R5）
   - 範圍：
     - 刪 Java shipping-service（含 `HolidayService`、`holidays`）、`payuni-webhook-service`、Uber 全部（主計畫 B3 清單）。
     - Java order：刪 `ShippingEventConsumer`、`AutoCompleteScheduler`、`ShippingFeeGrpcFetcher`、`ShipmentCreationBackstopScheduler`、shipping gRPC client 與它的呼叫點（訂單列表、詳情的物流欄位一起刪）；結帳運費固定 0、配送選項移除。
@@ -110,11 +111,11 @@
   - 不能動：`shipping_ambient.go`；溫層值域；Java order 的其他狀態轉換與 payment 呼叫（B2 的轉接依賴它們）。
   - 驗收：`backend-java-tests.yml`、`backend-go-checks.yml`、`backend-monolith.yml`、`backend-migration-inventory.yml` 等價檢查綠（`python3 scripts/check-migration-inventory.py`）；上列消費端 `rg` 的命中只剩「步驟 4 開工時列出的允許清單」：已套用的 migration（只能往前，不改）、步驟 5 才刪的 gateway 檔與測試、步驟 7 的文件；允許清單寫進進度表，每項附理由；Java order 的單元測試斷言結帳運費為 0 且不呼叫任何 shipping client；mutation：結帳運費改成非 0 常數要變紅。
   - 完成後的狀態：Java 訂單不會離開已付款（P3）。
-- [ ] **5. gateway 與 openapi**（被擋於：步驟 4、R5；與步驟 4 連著做，同一批合進 dev）
+- [x] **5. gateway 與 openapi**（被擋於：步驟 4、R5；與步驟 4 連著做，同一批合進 dev）
   - 範圍：刪 gateway shipping 路由與 handler、`routes_webhook_simulator.go`、`routes_payment.go` 的 PayUni 物流代理（與 B2 協調：先到者刪）、`reverse_proxy.go` 的 `payuni-webhook` 項、openapi 對應 path；對 `shipping_ambient.go` 的引用隨 handler 刪除，檔案本身留給 B4（R5）。
   - 消費端：`rg -n -i 'shipping|shipment|store_map|payuni-webhook' backend/gateway --glob '*.go' -g '!shipping_ambient.go'`
   - 驗收：`backend-gateway-json-contract.yml` 等價檢查（`scripts/gateway-json-contract-check.py`、`openapi_coverage_test.go`）；上列 `rg` 只剩溫層相關。
-- [ ] **6. client 刪除**（被擋於：R1、R2，已決）
+- [x] **6. client 刪除**（被擋於：R1、R2，已決）
   - 範圍：R1 第 1、5、6 組與第 4 組的刪除部分（R8）——超商取貨、門市地圖與地址簿門市分頁、購物車與結帳的配送方式分組（溫層改取 validate 回應的 `deliveryTempIntersection`；賣家端 SKU 配送方式設定保留，R9）、物流開通頁與設定畫面、標籤列印與黑貓／叫車／7-11 對話框、異常看板與 badge、admin `shipping` tab、通知偏好的配送異常開關、商品即時報價；訂單畫面的物流貨態區塊刪除（B8 再加出貨資訊）；3003 守門測試：被測分派失去所有呼叫端才連同測試刪；仍有呼叫端（例如售後退貨物流，B9）的保留。
   - 消費端：`client-inventory.md` §1–§6。
   - 不能動：溫層欄位與它所在的邏輯（B4／B6）；同檔衝突依 R5。
@@ -162,7 +163,7 @@ R1–R6 已決 2026-11-24 Will（照建議；R6 選「改成運費設定已填�
 | 1 文件前置 | 完成 | 基線：`check-doc-paths.py` 綠；完成後 `rg -n '設計書 ?69' backend/docs docs` 只剩本計畫與附件 | 無 | 分支 `b3-d-docs` |
 | 4 刪 Java shipping | 完成（PR #575，merge `050beb197`；e2e 修正 PR #576、#577） | 本機：`gofmt`、`lint-monolith`（0 issues）、`go vet -tags integration`、`backend/pkg` 測試、`invoice-service` vet／測試、`assistant`／`sellerserver`／`notification`／`arch`／`lockorder`／`uitext`（含 `local-testdb` integration）全綠；Java 10 模組 `./mvnw -B -fae test` `BUILD SUCCESS`；`check-migration-inventory.py`（補齊 60 列）、`check-doc-paths.py`、`check-payuni-residue.py`（32 檔 242 筆未超基準）、`codemeta generate.sh --diff`（157 相同）、`mutation/*.json --validate` 通過；步驟 4 消費端 rg 允許清單：`notification/CARRYOVER.md:32`（歷史刪除記錄）、`admin_capability_test.go:45`（無效字串負面測試）、`code_meta.go:3156`／`ShipmentAnomalyType.java:7`（既有註解）、`OrderEventType.java:22-23`（order 事件）、`aftersales V9`／`order V1` migration（已套用不改）。CI（`33d6fba91`，14 支 workflow）：`backend monolith`（4 job）、`backend Go checks`、`backend integration tests`、`backend migration inventory`、`backend db proto checks`、`backend proto generated diff`、`API contract`、`ui-text generated diff`、`TS packages`、`Dart packages`、`repo hygiene`、`backend Java tests` unit、`mutation`（`go`／`go-integration`／`go:backend/gateway`／`ts-package:hawkr-api-ts`／`dart-package:hawkr_api`／`admin`／`website`）全綠 | 1. 尚待步驟 6 一起合進 dev（notification 分類移除造成 CI `mutation` 的 `flutter:buyer-app`／`flutter:seller-app` 編譯失敗：`notification_settings_screen.dart` 仍引用 `NOTIFICATION_CATEGORY_SHIPMENT(_ANOMALY)`）。<br>2. `backend Java tests` 的 `integration tests (testcontainers)` 僅 `SellerOrderFilterIT`（9 errors：`product_id` uuid vs bigint），屬 `origin/dev` 既有基線失敗（dev run `47360595934` 同錯，本分支未改該檔）。<br>3. `order-service` 一律 `SELLER_MANAGED`／欄寬／新訂單寫 NULL 尚待 Will 確認<br>合併後（dev `050beb197`，20 支 workflow）：17 綠；`backend Java tests` 紅＝`SellerOrderFilterIT` 既有基線（dev `5b779e7b8` run `47492188289` 同錯，非本次 merge 造成）；`supply chain` 紅＝OSV 新 advisory（`cross-spawn` 7.1.0 HIGH、`glob` 9.3.5／12.0.0、`minimatch` 11.0.8），`pnpm-lock.yaml` 在 `cc4651a2b..050beb197` 無變更，非 merge 造成，待處理；`website e2e` 紅（run `47606268392`）：`protected-static-routes` 賣家路由 32→31（`shipments/anomalies` 已刪）、`protected-dynamic-routes` 訂單詳情仍驗「取貨門市」（desktop＋mobile）、`cart-seller-selection` 無運費列後小計＝應付金額使 locator 命中 2 個、`Cart.browser.test.tsx` 地址替身按鈕不換行；修正 PR #576、#577 後 dev `f5c17d46c` 的 `website e2e`（8 shard＋元件 browser 測試）全綠 | 分支 `b3-a2-backend-delete`：`d0c3d43ab`、`30bd78e65`、`491e9cf66`、`f4fdf3c26`、`33d6fba91`；PR #575 merge `050beb197` |
 | 5 gateway 與 openapi | 完成（PR #575，merge `050beb197`；e2e 修正 PR #576、#577） | 本機：`backend/gateway` `gofmt`、`go build`、`go vet`、`go test ./... -count=1` 全綠；`gateway-json-contract-check.py` 通過（Check A 26 舊名；Check B 30 支）；`maxRESTOperations` 降為 `178`（步驟 4–6 合併時重算）；`shipping_ambient.go` 與 `CapShippingSetup` 未動；步驟 5 消費端 rg 只剩溫層、`CapShippingSetup`、保留的訂單／售後／商品契約、logger 遮蔽清單與 `checkout_no_shipping_fields_test.go`。CI（`33d6fba91`）：`backend gateway JSON contract`、`mutation (go:backend/gateway)` 綠 | 同步驟 4，待步驟 6 一起合進 dev<br>合併後 CI 見步驟 4 列 | 分支 `b3-a2-backend-delete`：`f26c25e88`；PR #575 merge `050beb197` |
-| 7 文件 | 程式完成待驗收 | 基線：`check-doc-paths.py`、`check-payuni-residue.py` 綠，物流商字眼 45 檔（不含 plans、ADR）；完成後兩支腳本綠，剩 16 檔，皆非物流商：`Kubernetes`、`Uber Fx` 子字串，PayUni 金流付款類型（7-ELEVEN ibon），CodeMeta 來源 md 與 `generate.sh`（物流值域歸步驟 4） | CodeMeta 4 份 md 與 `generate.sh` 的物流值等步驟 4 | 分支 `b3-d-docs` |
+| 7 文件 | 已合進 dev（`a06a27d49`，分支 `b3-d-docs` 已刪），CodeMeta 物流值域未清 | 2026-12-07 在 dev `d31b5d3ef` 重跑：`check-doc-paths.py` 綠、`check-payuni-residue.py` 40 檔 238 筆未超基準；物流商字眼（不含 plans、ADR）剩 5 檔：CodeMeta 3 份 md 的物流值域列（`TAQBIN`、`UBER_INSTANT`、黑貓狀態碼、Uber 售後錯誤碼）、`52`／`58` 詳細設計的 `kubernetes` 子字串 | 基線：`check-doc-paths.py`、`check-payuni-residue.py` 綠，物流商字眼 45 檔（不含 plans、ADR）；完成後兩支腳本綠，剩 16 檔，皆非物流商：`Kubernetes`、`Uber Fx` 子字串，PayUni 金流付款類型（7-ELEVEN ibon），CodeMeta 來源 md 與 `generate.sh`（物流值域歸步驟 4） | CodeMeta 4 份 md 與 `generate.sh` 的物流值等步驟 4 | 分支 `b3-d-docs` |
 | 6 client 刪除 | 完成（PR #575，merge `050beb197`；e2e 修正 PR #576、#577） | 基線＝改前 dev：website `store-key.unit.test.ts` reviews tab 一項既有失敗（乾淨 dev 同樣失敗）。完成後：website lint、`test:unit` 2026 過、Vitest unit 3075 過 1 失敗（同基線）；admin lint、test 1195 過；buyer-app format、analyze、custom_lint 綠，order／notification／architecture 測試 142 過；seller-app format、analyze、custom_lint、deadcode、han、gen-l10n 綠，相關測試 1500 過；`shipment_anomaly\|shipping_quotes\|shipping_onboarding` 四個 client 0 命中，門市相關命中只剩 R7 延後的結帳與地址簿 | e2e、完整 `flutter test` 交 CI；code review 未跑完前不算完成；須與步驟 4 同批合進 dev（通知類別）<br>合併後 CI 見步驟 4 列 | 分支 `b3-c-client-delete-v2`；PR #575 merge `050beb197` |
 
 ### 步驟 4 交接（2026-12-04 重做盤點，基準 `origin/dev` `d38a0af90`）
