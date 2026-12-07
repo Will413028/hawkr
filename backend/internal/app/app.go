@@ -394,7 +394,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
@@ -765,6 +765,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Media.AddWorkers)
 	registry.addWorkers(deps.ContentMatch.AddWorkers)
 	registry.addWorkers(deps.Catalog.AddEvidenceWorkers)
+	registry.addWorkers(deps.Catalog.AddScreenWorkers)
 	registry.addWorkers(deps.Buyer.AddWorkers)
 	registry.addWorkers(deps.Seller.AddWorkers)
 	registry.addWorkers(deps.Payments.AddWorkers)
@@ -950,7 +951,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)

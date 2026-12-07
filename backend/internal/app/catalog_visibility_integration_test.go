@@ -83,7 +83,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
-	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, lookup.hasActive, matcher, lookup.linkedAccountIDs, clock, func(ctx context.Context, storeID int64) (int64, error) {
+	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, queue, lookup, matcher, clock, func(ctx context.Context, storeID int64) (int64, error) {
 		store, err := f.seller.Store(ctx, storeID)
 		return store.AccountID, err
 	})
@@ -827,6 +827,7 @@ func TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds(t *testing.T)
 	}); err != nil {
 		t.Fatal(err)
 	}
+	f.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '2 hours'`)
 	count, err := f.catalog.RunEvidenceCleanup(ctx)
 	if err != nil || count != 1 {
 		t.Fatalf("cleanup count=%d err=%v, want one expired-hold snapshot", count, err)
@@ -908,8 +909,8 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
 	}
 	cleanup := catalog.New(catalog.Deps{
-		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia,
-		Restock: seedRestock{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil },
+		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
+		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview,
 	})
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {
 		t.Fatalf("snapshot 有 active preservation hold 時 cleanup = %d, %v，預期保留", n, err)
@@ -923,6 +924,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	f.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '2 hours'`)
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 1 {
 		t.Fatalf("preservation hold 到期後 cleanup = %d, %v，預期刪除快照", n, err)
 	}

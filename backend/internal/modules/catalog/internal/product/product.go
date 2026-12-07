@@ -43,6 +43,8 @@ type Deps struct {
 	Media            model.Media
 	Events           *events.Bus
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
+	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
+	Screen           func(context.Context, uuid.UUID) error
 	// Restock 在商品切成 ACTIVE 時排補貨通知，並在商品或 SKU 刪除時排清訂閱的 job（都在寫入的 transaction 內）。
 	Restock *restock.Service
 }
@@ -252,6 +254,11 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		if out, err = s.load(ctx, q, productID, storeID, nil); err != nil {
 			return err
 		}
+		if model.ProductStatus(cur.Status) != model.StatusDraft && (cur.Title != p.title || !sameAssets(existing, p)) {
+			if err := s.d.Screen(ctx, productID); err != nil {
+				return err
+			}
+		}
 		return delegatedactor.Publish(ctx, s.d.Events, model.ProductUpdated{ProductWritten: s.written(productID, storeID, out.Title, out.Version, actor)}, actor)
 	})
 	return out, err
@@ -299,6 +306,15 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		return err
 	}
 	from := model.ProductStatus(cur.Status)
+	if to == model.StatusActive {
+		pending, err := s.d.HasOpenReview(ctx, productID)
+		if err != nil {
+			return err
+		}
+		if pending {
+			return model.ErrMatchReviewPending
+		}
+	}
 	if from == to {
 		w := s.written(productID, storeID, cur.Title, cur.ContentVersion, actor)
 		switch to {
@@ -339,6 +355,9 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 	switch to {
 	case model.StatusActive:
 		if err := s.d.Restock.ProductActivated(ctx, productID); err != nil {
+			return err
+		}
+		if err := s.d.Screen(ctx, productID); err != nil {
 			return err
 		}
 		return delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished{ProductWritten: w}, actor)
@@ -652,6 +671,22 @@ func (s *Service) writeImages(ctx context.Context, q *store.Queries, id uuid.UUI
 		return s.d.Media.MarkDeleted(ctx, retired)
 	}
 	return nil
+}
+
+func sameAssets(existing []store.CatalogProductImage, p prepared) bool {
+	before := make([]uuid.UUID, 0, len(existing))
+	for _, e := range existing {
+		before = append(before, e.AssetID)
+	}
+	slots := imageSlots(&p)
+	after := make([]uuid.UUID, 0, len(slots))
+	for _, sl := range slots {
+		after = append(after, sl.ref.AssetID)
+	}
+	cmp := func(a, b uuid.UUID) int { return a.Compare(b) }
+	slices.SortFunc(before, cmp)
+	slices.SortFunc(after, cmp)
+	return slices.Equal(slices.Compact(before), slices.Compact(after))
 }
 
 func inputHash(in model.ProductInput) []byte {

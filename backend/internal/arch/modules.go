@@ -52,7 +52,7 @@ type InternalGraph struct {
 
 // InternalDependencies 是已建立模組的內部 package 依賴圖。
 var InternalDependencies = map[string]InternalGraph{
-	"catalog": {Packages: map[string][]string{"counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store"}, "restock": {"model", "store"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
+	"catalog": {Packages: map[string][]string{"counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store"}, "restock": {"model", "store"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
 	"coupon": {Packages: map[string][]string{
 		"admin":      {"campaign", "model", "voucher"},
 		"campaign":   {"model", "rows", "store"},

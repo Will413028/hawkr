@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -27,6 +28,7 @@ import (
 
 const (
 	cleanupBatchSize = 100
+	UnheldGrace      = time.Hour
 )
 
 var (
@@ -67,6 +69,7 @@ var _ Media = (*media.Module)(nil)
 
 type productLocker interface {
 	LockForEvidence(context.Context, uuid.UUID) (model.Product, error)
+	GetAdmin(context.Context, uuid.UUID) (model.Product, error)
 }
 
 func productBelongsToStore(product model.Product, storeID int64) bool {
@@ -98,6 +101,8 @@ type SnapshotImage struct {
 	OriginalAssetID uuid.UUID `json:"original_asset_id"`
 	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
 	Alt             string    `json:"alt"`
+	PDQHash         []byte    `json:"pdq_hash,omitempty"`
+	PDQQuality      *int16    `json:"pdq_quality,omitempty"`
 }
 
 type SnapshotBlock struct {
@@ -170,6 +175,12 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		return errors.New("catalog: MeasureCreated evidence references must be writable")
 	}
 	for _, productID := range ids {
+		if ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: productID}]; ok {
+			if err := s.reuseSnapshot(ctx, event, productID, ref); err != nil {
+				return err
+			}
+			continue
+		}
 		p, err := s.products.LockForEvidence(ctx, productID)
 		if err != nil {
 			if errors.Is(err, model.ErrProductNotFound) {
@@ -183,11 +194,15 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		if err := s.registerFingerprints(ctx, event, p); err != nil {
 			return err
 		}
+		prints, err := s.printsOf(ctx, p)
+		if err != nil {
+			return err
+		}
 		identityCopies := make(map[uuid.UUID]uuid.UUID)
 		for _, id := range imageIDs(p) {
 			identityCopies[id] = id
 		}
-		contentForHash := contentOf(p, identityCopies)
+		contentForHash := contentOf(p, identityCopies, prints)
 		hashBytes, err := json.Marshal(struct {
 			StoreID int64
 			Version int64
@@ -221,7 +236,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 			}
 			copies[originalID] = secureID
 		}
-		content := contentOf(p, copies)
+		content := contentOf(p, copies, prints)
 		encoded, err := json.Marshal(content)
 		if err != nil {
 			return fmt.Errorf("catalog: encode evidence snapshot: %w", err)
@@ -244,11 +259,15 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 	return nil
 }
 
-func (s *Service) registerFingerprints(ctx context.Context, event seller.MeasureCreated, product model.Product) error {
-	rootMeasureID := event.MeasureID
+func rootOf(event seller.MeasureCreated) uuid.UUID {
 	if event.DerivedFromMeasureID != nil {
-		rootMeasureID = *event.DerivedFromMeasureID
+		return *event.DerivedFromMeasureID
 	}
+	return event.MeasureID
+}
+
+func (s *Service) registerFingerprints(ctx context.Context, event seller.MeasureCreated, product model.Product) error {
+	rootMeasureID := rootOf(event)
 	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
 	assetIDs := imageIDs(product)
 	if len(assetIDs) == 0 {
@@ -291,6 +310,195 @@ func (s *Service) registerFingerprints(ctx context.Context, event seller.Measure
 	return nil
 }
 
+func (s *Service) printsOf(ctx context.Context, p model.Product) (map[uuid.UUID]media.ImageFingerprint, error) {
+	assetIDs := imageIDs(p)
+	if len(assetIDs) == 0 || s.fingerprints == nil {
+		return nil, nil
+	}
+	slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
+	return s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), assetIDs)
+}
+
+func (s *Service) snapshotOf(ctx context.Context, ref seller.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
+	if ref.OwnerKind != seller.EvidenceOwnerCatalog {
+		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, &TakedownContentError{Kind: contentkind.Product, ID: productID}
+	}
+	row, err := s.q(ctx).GetEvidenceSnapshot(ctx, ref.SnapshotID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, &TakedownContentError{Kind: contentkind.Product, ID: productID}
+	}
+	if err != nil {
+		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, err
+	}
+	if row.ProductID != productID || row.StoreID != storeID {
+		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, &TakedownContentError{Kind: contentkind.Product, ID: productID}
+	}
+	var content SnapshotContent
+	if err := json.Unmarshal(row.Content, &content); err != nil {
+		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, fmt.Errorf("catalog: decode evidence snapshot: %w", err)
+	}
+	return row, content, nil
+}
+
+func (s *Service) reuseSnapshot(ctx context.Context, event seller.MeasureCreated, productID uuid.UUID, ref seller.EvidenceSnapshotRef) error {
+	row, content, err := s.snapshotOf(ctx, ref, productID, event.StoreID)
+	if err != nil {
+		return err
+	}
+	if err := s.registerSnapshot(ctx, event, productID, content); err != nil {
+		return err
+	}
+	return s.placeLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
+}
+
+func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCreated, productID uuid.UUID, content SnapshotContent) error {
+	rootMeasureID := rootOf(event)
+	images := make([]SnapshotImage, 0, len(content.Gallery)+len(content.Description))
+	images = append(images, content.Gallery...)
+	for _, block := range content.Description {
+		if block.Image != nil {
+			images = append(images, *block.Image)
+		}
+	}
+	slices.SortFunc(images, func(a, b SnapshotImage) int { return a.OriginalAssetID.Compare(b.OriginalAssetID) })
+	images = slices.CompactFunc(images, func(a, b SnapshotImage) bool { return a.OriginalAssetID == b.OriginalAssetID })
+	q := s.db.Conn(ctx)
+	var linkedIDs []int64
+	linkedIDsLoaded := false
+	for _, image := range images {
+		if len(image.PDQHash) != len(pdq.Hash{}) || image.PDQQuality == nil || *image.PDQQuality <= 49 {
+			continue
+		}
+		if !linkedIDsLoaded {
+			if s.linkedIDs == nil || s.contentmatch == nil {
+				return errors.New("catalog: content match dependencies are required for takedown images")
+			}
+			var err error
+			linkedIDs, err = s.linkedIDs(ctx, q, event.MeasureID, event.AccountID)
+			if err != nil {
+				return err
+			}
+			linkedIDsLoaded = true
+		}
+		var hash pdq.Hash
+		copy(hash[:], image.PDQHash)
+		if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
+			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: event.PrimaryCategory.ApplicableContentKinds(), ContentKind: contentkind.Product, ContentID: productID,
+			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
+			Quality: *image.PDQQuality, Title: content.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) ChangedSince(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef) (bool, error) {
+	q := s.q(ctx)
+	current, err := s.products.LockForEvidence(ctx, productID)
+	if errors.Is(err, model.ErrProductNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if evidence == nil || evidence.OwnerKind != seller.EvidenceOwnerCatalog {
+		return true, nil
+	}
+	snapshotID := &evidence.SnapshotID
+	row, err := q.GetEvidenceSnapshot(ctx, *snapshotID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var frozen SnapshotContent
+	if err := json.Unmarshal(row.Content, &frozen); err != nil {
+		return false, fmt.Errorf("catalog: decode evidence snapshot: %w", err)
+	}
+	if frozen.Title != current.Title {
+		return true, nil
+	}
+	before := make([]uuid.UUID, 0, len(frozen.Gallery)+len(frozen.Description))
+	for _, image := range frozen.Gallery {
+		before = append(before, image.OriginalAssetID)
+	}
+	for _, block := range frozen.Description {
+		if block.Image != nil {
+			before = append(before, block.Image.OriginalAssetID)
+		}
+	}
+	after := imageIDs(current)
+	cmp := func(a, b uuid.UUID) int { return a.Compare(b) }
+	slices.SortFunc(before, cmp)
+	slices.SortFunc(after, cmp)
+	return !slices.Equal(slices.Compact(before), after), nil
+}
+
+func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("catalog: MatchReviewOpened requires the seller transaction")
+	}
+	if event.Content.Kind != seller.ContentProduct {
+		return nil
+	}
+	ref, ok := event.EvidenceSnapshots[event.Content]
+	if !ok {
+		return fmt.Errorf("catalog: match review for product %s carries no frozen evidence", event.Content.ID)
+	}
+	row, _, err := s.snapshotOf(ctx, ref, event.Content.ID, event.StoreID)
+	if err != nil {
+		return err
+	}
+	return s.placeLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+}
+
+func (s *Service) FreezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return seller.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
+	}
+	copies := make(map[uuid.UUID]uuid.UUID)
+	identityCopies := make(map[uuid.UUID]uuid.UUID)
+	for _, originalID := range imageIDs(p) {
+		identityCopies[originalID] = originalID
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
+		if err != nil {
+			if apperr.KindOf(err) == apperr.KindNotFound {
+				return seller.EvidenceSnapshotRef{}, &EvidenceImageUnavailableError{ContentID: p.ID}
+			}
+			return seller.EvidenceSnapshotRef{}, fmt.Errorf("catalog: copy screened evidence image %s: %w", originalID, err)
+		}
+		copies[originalID] = secureID
+	}
+	encoded, err := json.Marshal(contentOf(p, copies, prints))
+	if err != nil {
+		return seller.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence snapshot: %w", err)
+	}
+	hashBytes, err := json.Marshal(struct {
+		StoreID int64
+		Version int64
+		Content SnapshotContent
+	}{p.StoreID, p.Version, contentOf(p, identityCopies, prints)})
+	if err != nil {
+		return seller.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence content hash: %w", err)
+	}
+	contentHash := sha256.Sum256(hashBytes)
+	now := s.now().UTC()
+	snapshotID := s.newID()
+	inserted, err := s.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
+		ID: snapshotID, CaptureID: s.newID(), ProductID: p.ID, StoreID: p.StoreID,
+		CapturedAt: now, ContentVersion: p.Version, Content: encoded, ContentSha256: contentHash[:], CreatedAt: now,
+	})
+	if err != nil {
+		return seller.EvidenceSnapshotRef{}, err
+	}
+	if inserted == 0 {
+		return seller.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence capture id collided")
+	}
+	return seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: snapshotID}, nil
+}
+
 func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: AuthorityOrderTargetsRecorded requires the seller transaction")
@@ -324,11 +532,15 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 				return &TakedownContentError{Kind: contentkind.Product, ID: productID}
 			}
 		}
+		prints, err := s.printsOf(ctx, p)
+		if err != nil {
+			return err
+		}
 		identityCopies := make(map[uuid.UUID]uuid.UUID)
 		for _, id := range imageIDs(p) {
 			identityCopies[id] = id
 		}
-		contentForHash := contentOf(p, identityCopies)
+		contentForHash := contentOf(p, identityCopies, prints)
 		hashBytes, err := json.Marshal(struct {
 			StoreID int64
 			Version int64
@@ -361,7 +573,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 			}
 			copies[originalID] = secureID
 		}
-		content, err := json.Marshal(contentOf(p, copies))
+		content, err := json.Marshal(contentOf(p, copies, prints))
 		if err != nil {
 			return fmt.Errorf("catalog: encode authority evidence snapshot: %w", err)
 		}
@@ -427,7 +639,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		err := s.db.InTx(ctx, func(ctx context.Context) error {
 			now := s.now().UTC()
 			q := s.q(ctx)
-			rows, err := q.ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: cleanupBatchSize})
+			rows, err := q.ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now.Add(-UnheldGrace), AfterID: after, MaxRows: cleanupBatchSize})
 			if err != nil {
 				return err
 			}
@@ -498,12 +710,17 @@ func imageIDs(p model.Product) []uuid.UUID {
 	return out
 }
 
-func contentOf(p model.Product, copies map[uuid.UUID]uuid.UUID) SnapshotContent {
+func contentOf(p model.Product, copies map[uuid.UUID]uuid.UUID, prints map[uuid.UUID]media.ImageFingerprint) SnapshotContent {
 	image := func(source *model.Image) *SnapshotImage {
 		if source == nil {
 			return nil
 		}
-		return &SnapshotImage{OriginalAssetID: source.AssetID, SecureAssetID: copies[source.AssetID], Alt: source.Alt}
+		out := &SnapshotImage{OriginalAssetID: source.AssetID, SecureAssetID: copies[source.AssetID], Alt: source.Alt}
+		if fp, ok := prints[source.AssetID]; ok {
+			quality := fp.Quality
+			out.PDQHash, out.PDQQuality = slices.Clone(fp.Hash[:]), &quality
+		}
+		return out
 	}
 	out := SnapshotContent{
 		Title: p.Title, CategoryID: p.CategoryID, MinPrice: p.MinPrice, MaxPrice: p.MaxPrice,

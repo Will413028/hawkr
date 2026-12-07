@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/product"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/stock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/taxonomy"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
@@ -26,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -136,6 +138,8 @@ type ContentMatcher interface {
 	Register(context.Context, db.DBTX, contentmatch.Registration) error
 }
 
+type MatchCandidates = screen.CandidateSource
+
 type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 
 // 商品狀態與描述區塊的種類。
@@ -183,6 +187,7 @@ var (
 	// ErrActiveRequiresGalleryImage 見 model.ErrActiveRequiresGalleryImage。
 	ErrActiveRequiresGalleryImage = model.ErrActiveRequiresGalleryImage
 	ErrActiveMeasure              = model.ErrActiveMeasure
+	ErrMatchReviewPending         = model.ErrMatchReviewPending
 	ErrEvidenceSnapshotNotFound   = evidence.ErrNotFound
 	ErrInvalidInput               = model.ErrInvalidInput
 	// ErrVersionConflict 表示依據的版本（etag）已過時，沒有寫入。
@@ -228,7 +233,11 @@ type Deps struct {
 	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
 	Events                  *events.Bus
 	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
+	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
+	Jobs                    jobs.Enqueuer
+	MatchCandidates         MatchCandidates
+	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	// Restock 是補貨通知的下游：catalog 的週期 worker 在 transaction 外呼叫它（B4-4 接 buyer，之前由組裝點給替身）。
 	Restock RestockNotifier
 }
@@ -241,6 +250,7 @@ type Module struct {
 	counter  *counter.Service
 	restock  *restock.Service
 	evidence *evidence.Service
+	screen   *screen.Service
 }
 
 // New 建立模組；Restock 是必要的（缺了，補貨與清訂閱的 worker 會在執行時 nil 解參考），沒給就 panic，和 coupon.New 一樣在組裝時失敗。
@@ -257,15 +267,25 @@ func New(d Deps) *Module {
 	if d.Media == nil {
 		panic("catalog：Media 是必要的")
 	}
+	if d.HasOpenMatchReview == nil {
+		panic("catalog：HasOpenMatchReview 是必要的")
+	}
+	if d.Jobs == nil {
+		panic("catalog：Jobs 是必要的")
+	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, Notifier: d.Restock})
-	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure})
+	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Now: d.Now})
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, Screen: sc.Enqueue})
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
+	sc.Bind(products, ev.FreezeScreened)
 	return &Module{
 		stock:    stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs}),
 		taxonomy: taxonomy.New(taxonomy.Deps{DB: d.DB}),
 		product:  products,
 		counter:  counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
 		restock:  rs,
-		evidence: evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount),
+		evidence: ev,
+		screen:   sc,
 	}
 }
 
@@ -278,6 +298,52 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob { return restock.PeriodicJo
 func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorkers(workers, m.evidence) }
 
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
+
+func (m *Module) AddScreenWorkers(workers *river.Workers) {
+	if err := m.screen.Ready(); err != nil {
+		panic(err.Error())
+	}
+	screen.AddWorkers(workers, m.screen)
+}
+
+func (m *Module) ScreenProduct(ctx context.Context, productID uuid.UUID) error {
+	return m.screen.Screen(ctx, productID)
+}
+
+func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchReviewClosed) error {
+	if event.Content.Kind != seller.ContentProduct || (event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided) {
+		return nil
+	}
+	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef)
+}
+
+func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
+	for _, ref := range event.Contents {
+		if ref.Kind != seller.ContentProduct {
+			continue
+		}
+		var evidence *seller.EvidenceSnapshotRef
+		if snapshot, ok := event.EvidenceSnapshots[ref]; ok {
+			evidence = &snapshot
+		}
+		if err := m.rescreenIfChanged(ctx, ref.ID, evidence); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Module) rescreenIfChanged(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef) error {
+	changed, err := m.evidence.ChangedSince(ctx, productID, evidence)
+	if err != nil || !changed {
+		return err
+	}
+	return m.screen.Enqueue(ctx, productID)
+}
+
+func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
+	return m.evidence.OnMatchReviewOpened(ctx, event)
+}
 
 func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
 	if !hasProductMeasureContent(event.Contents) {

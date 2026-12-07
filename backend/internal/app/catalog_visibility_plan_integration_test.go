@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 var sqlcMacro = regexp.MustCompile(`sqlc\.n?arg\((\w+)\)`)
@@ -132,9 +134,14 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	if err := rows.Err(); err != nil || len(targets) != 50 {
 		t.Fatalf("選出 %d 件商品：%v", len(targets), err)
 	}
+	var source seller.Measure
 	for _, x := range targets {
-		f.takedown(x.store, x.id)
+		source = f.takedown(x.store, x.id)
 	}
+	f.exec(`INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
+		SELECT uuidv7(), uuidv7(), p.store_id, s.account_id, $1, 'PRODUCT', p.id, $2::timestamptz, $2::timestamptz + interval '2 days', $2::timestamptz, $2::timestamptz
+		FROM catalog.products p JOIN seller.stores s ON s.store_id = p.store_id
+		WHERE p.status = 'ACTIVE' AND p.store_id = ANY($3) ORDER BY p.id DESC LIMIT 500`, source.ID, f.now, storeIDs[20:])
 	f.exec(`ANALYZE`)
 	var sku uuid.UUID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM catalog.product_skus ORDER BY id LIMIT 1`).Scan(&sku); err != nil {
@@ -186,10 +193,10 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 		var indexes []string
 		for _, n := range planNodes(t, raw) {
 			if n.Type == "Function Scan" {
-				t.Errorf("%s：計畫有 Function Scan，內嵌可見性條件裡的 seller.pub_exposable_stores 或 pub_content_takedowns 沒有被內聯：\n%s", name, raw)
+				t.Errorf("%s：計畫有 Function Scan，內嵌可見性條件裡的 seller.pub_exposable_stores、pub_content_takedowns 或 pub_open_match_reviews 沒有被內聯：\n%s", name, raw)
 			}
-			if n.Type == "Seq Scan" && slices.Contains(c.relations, n.Relation) {
-				t.Errorf("%s：對 catalog.%s 做了 Seq Scan：\n%s", name, n.Relation, raw)
+			if n.Type == "Seq Scan" && (slices.Contains(c.relations, n.Relation) || n.Relation == "match_reviews") {
+				t.Errorf("%s：對 %s 做了 Seq Scan：\n%s", name, n.Relation, raw)
 			}
 			if n.Index != "" {
 				indexes = append(indexes, n.Index)
