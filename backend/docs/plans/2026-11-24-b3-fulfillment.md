@@ -79,10 +79,13 @@
   - 消費端：`rg -n 'StatusActive|SetProductStatus|AuditProductPublish' backend/internal/modules/catalog backend/internal/httpapi/catalog`；client 上架按鈕的錯誤顯示（website、seller-app 走既有伺服器文字規則，不另寫後備句）。
   - 不能動：catalog 其他狀態轉換、可見性定義；`modules.go`（catalog→seller 是既有的邊）。
   - 驗收：同 2a 的後端檢查；integration：未設定時三條上架路徑都被拒、設定後可上架、已上架商品不受後來的狀態影響以外的行為不變；mutation `mutation/b3-2b.json`（拿掉任一路徑的檢查要變紅）。
-- [ ] **2c. 刪除 `CAP_SHIPPING_SETUP`**（被擋於：2a、步驟 4–5 合進 dev）
-  - 範圍：seller 刪 `CapShippingSetup` 與其條件；proto 刪 `SELLER_CAPABILITY_SHIPPING_SETUP` 並 `reserved 14` 與名稱；gateway 的 token 若步驟 5 尚未刪則一併刪；website、seller-app 的消費端（`shippingGateOf`、`my_store.dart` 的閘門、`seller_certification_gate.dart`、`onboarding_tasks.dart`、fixture 與測試）改讀 2a 的上手任務；ADR `docs/adr/2026-09-18-seller-capability-authorization.md` 加修訂段；`capability_test.go` 中「只有 SHIPPING_SETUP 與 PUBLIC_LISTING 需要 ONBOARDING_COMPLETE」的不變量改寫。
-  - 消費端：`rg -n 'SHIPPING_SETUP|ShippingSetup|shippingGate' backend api website seller-app packages -g '!**/gen/**' -g '!node_modules'`
-  - 驗收：上列 `rg` 為 0（`reserved` 行除外）；`TestCapabilityTokensMatchGateway` 綠；website、seller-app 檢查同步驟 3。
+- [ ] **2c. 刪除 `CAP_SHIPPING_SETUP`**（被擋於：2a、步驟 4–5 合進 dev；兩者已合併：PR #571、#575）
+  - 範圍修訂（2026-12-07）：dev 已刪 Flutter App 與 Dart 套件（repo ADR 2026-12-06），seller-app 消費端作廢；website 的 `shippingGateOf` 已不存在，上手清單在步驟 3 已改讀 2a 的 `EDIT_SHIPPING_FEE` 任務，website 只剩 e2e mock 與 fixture 測試。
+  - 範圍：seller 刪 `CapShippingSetup` 與其條件（`capability.go`、`onboarding.go`、`seller.go` 的引用）；proto 刪 `SELLER_CAPABILITY_SHIPPING_SETUP` 並 `reserved 14` 與名稱，重新生成 Go／TS；gateway `authz/capability.go` 的 token 與 `seller_guard_behavior_test.go`、`gatewayproxy/business_identity_test.go` 的案例刪除；`capability_test.go`、`onboarding_test.go`、`exposure_integration_test.go`、`httpapi/seller` 測試裡依賴它的斷言改寫（「需要 ONBOARDING_COMPLETE 的只剩 PUBLIC_LISTING」）；website `tests/e2e/helpers/mock-gateway.ts` 與 `tests/seller-e2e-fixtures.test.ts` 移除這個能力；`backend/docs/modules/seller/lifecycle.md` 更新；ADR `docs/adr/2026-09-18-seller-capability-authorization.md` 加修訂段（依 R6），`2026-09-29-…`、`2026-11-23-…` 兩份 ADR 正文不改。
+  - 消費端：`rg -n -i 'SHIPPING_SETUP|ShippingSetup|shippingGate' backend api website admin packages -g '!**/gen/**' -g '!node_modules' -g '!backend/services/**' -g '!backend/docs/plans/**'`
+  - 不能動：其他能力的條件；`MissingExposure` 與公開上架規則；2a 的上手任務與運費 RPC。
+  - 驗收：上列 `rg` 只剩 `reserved` 行與 ADR 歷史段；`TestCapabilityTokensMatchGateway` 綠；`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、`buf lint`、`buf breaking`（刪值加 reserved 預期為 breaking 需比對 dev 規則）、Connect／TS 生成無 drift；gateway `go test ./...`；seller、httpapi 受影響套件以本機 Postgres 跑 integration；website lint、`test:unit` 與 vitest unit；mutation：無新增行為（純刪除），以 `mutation/*.json --validate` 確認沒有清單引用被刪的字串。
+
 - [x] **3. 運費設定畫面**（被擋於：2a、R1 第 4 組）
   - 線框：Will 2026-12-05 同意（website 沿用 `/seller-center/me/shipping` 路由，表單三欄：固定運費、免運門檻選填、處理天數預填 3；seller-app 設定頁同欄位；上手清單 `EDIT_SHIPPING_FEE` 導向此頁）。
   - 合併：2a 與步驟 3 同一批合進 dev（2a 的上手任務沒有畫面就會讓賣家卡住，code-review F1）。
