@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 138 份 ADR：現行有效 105 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 139 份 ADR：現行有效 105 份、已取代 34 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -67,6 +67,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-08 | [賣家能力權限層：粗粒度能力、前置條件與伺服器回報（整合版）](2026-12-08-seller-capability-authorization-consolidated.md) | accepted（整合並取代 `2026-09-18-seller-capability-authorization.md` 的原決策與 4 則修訂；原檔保留歷… |
 | 2026-12-06 | [單體裡的賣家停權檢查、能力授權與業務身分傳遞（整合版）](2026-12-06-seller-suspension-and-business-identity-consolidated.md) | accepted（整合並取代… |
 | 2026-12-06 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-12-06-seller-governance-consolidated.md) | accepted（整合並取代 `2026-10-18-seller-governance-consolidated.md` 的原決策與 9 則修訂；原檔保留歷史… |
 | 2026-11-13 | [賣家平台審核、防詐身分比對、入駐同意、關店與個資保留（整合版）](2026-11-13-seller-platform-review-and-identity-matching.md) | accepted（整合並取代 `2026-10-19-seller-kyc-payuni-consolidated.md`；舊檔的核心決定一半被推翻（平台收身分… |
@@ -77,7 +78,6 @@
 | 2026-10-03 | [推薦賣家排行：資格門檻、品質分數與定期重算](2026-10-03-recommended-sellers-scoring.md) |  |
 | 2026-10-03 | [公開店家的識別與可見性](2026-10-03-public-store-identity-and-visibility.md) |  |
 | 2026-09-18 | [商家治理與食安通報：資料表歸屬、約束形式與執行機制](2026-09-18-seller-governance-schema-and-enforcement.md) | accepted；決策二、三、七、八 superseded by `2026-10-18-seller-governance-consolidated.md`，… |
-| 2026-09-18 | [賣家能力權限層（Seller Capability Authorization）的設計裁決](2026-09-18-seller-capability-authorization.md) | accepted（D3、D4、D7 superseded by… |
 | 2026-09-18 | [商品瀏覽統計歸 seller-service，並以時間序列表而非累計計數器儲存](2026-09-18-product-view-stats-ownership-and-storage.md) |  |
 
 ## 商品、分類、價格與媒體（`catalog`）
@@ -187,6 +187,7 @@
 | 2026-09-24 | [後端改為 Go modular monolith：架構決策集](2026-09-24-go-modular-monolith.md) | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（整合修訂超過 3 段；本檔保留原決策、D7 superseded 紀錄與歷… |
 | 2026-09-18 | [Web session 的 SSOT 與快取分層](2026-09-18-web-session-ssot-and-cache-layering.md) | superseded by `2026-09-27-identity-opaque-sessions.md`（單體裡驗證憑證與 session 的資料在同一個 process，三個決策的前提都不成立）… |
 | 2026-09-18 | [運費費率快取不做 warm-up、不做排程刷新](2026-09-18-shipping-fee-cache-no-warmup-no-scheduler.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
+| 2026-09-18 | [賣家能力權限層（Seller Capability Authorization）的設計裁決](2026-09-18-seller-capability-authorization.md) | superseded by `2026-12-08-seller-capability-authorization-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-09-18 | [`payload_hash` 的 preimage 要涵蓋賣家實際看到的內容](2026-09-18-rfq-snapshot-hash-preimage.md) | superseded by `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`（原則「原像涵蓋賣家實際看到的內容」保留；載體由確認快… |
 | 2026-09-18 | [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 |
 | 2026-09-18 | [社群計數器走非同步 MQ delta，並保留一支收斂 reconciler](2026-09-18-mq-social-counter-async-delta.md) | superseded by 2026-10-23-social-counts-in-stats-tables.md（social 搬進單體，計數改存 stats 表、trigger 同 transac… |
