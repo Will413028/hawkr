@@ -10,6 +10,10 @@ type AuthorityOrderTargetEventError = model.AuthorityOrderTargetEventError
 
 type AuthorityOrderHoldExtended = model.AuthorityOrderHoldExtended
 
+type MatchReviewOpened = model.MatchReviewOpened
+
+type MatchReviewClosed = model.MatchReviewClosed
+
 type AuthorityOrderRevoked = model.AuthorityOrderRevoked
 
 // StoreOpened 在開店的 transaction 內發出。

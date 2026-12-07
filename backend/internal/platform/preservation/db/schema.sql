@@ -9,7 +9,7 @@ CREATE TABLE preservation.holds (
     placed_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (owner_module, snapshot_id, holder_kind, holder_id),
     CONSTRAINT holds_owner_module_check CHECK (owner_module IN ('social', 'im', 'review', 'buyer', 'catalog')),
-    CONSTRAINT holds_holder_kind_check CHECK (holder_kind IN ('MEASURE', 'REPORT_CASE', 'AUTHORITY_ORDER'))
+    CONSTRAINT holds_holder_kind_check CHECK (holder_kind IN ('MEASURE', 'REPORT_CASE', 'AUTHORITY_ORDER', 'MATCH_REVIEW'))
 );
 
 CREATE INDEX holds_by_holder ON preservation.holds (owner_module, holder_kind, holder_id);

@@ -717,6 +717,8 @@ CREATE TABLE seller.match_reviews (
     source_measure_id      UUID NOT NULL REFERENCES seller.measures (id),
     content_kind           TEXT NOT NULL,
     content_id             UUID NOT NULL,
+    evidence_owner_kind    TEXT,
+    evidence_snapshot_id   UUID,
     measure_id             UUID REFERENCES seller.measures (id),
     status                 TEXT NOT NULL DEFAULT 'OPEN',
     version                BIGINT NOT NULL DEFAULT 1,
@@ -729,6 +731,14 @@ CREATE TABLE seller.match_reviews (
     closed_by_system_cause TEXT,
     CONSTRAINT match_reviews_store_account_fkey FOREIGN KEY (store_id, account_id) REFERENCES seller.stores (store_id, account_id),
     CONSTRAINT match_reviews_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
+    CONSTRAINT match_reviews_evidence_ref_check CHECK (
+        (evidence_owner_kind IS NULL) = (evidence_snapshot_id IS NULL)
+        AND (
+            evidence_owner_kind IS NULL
+            OR (content_kind = 'POST' AND evidence_owner_kind = 'SOCIAL')
+            OR (content_kind = 'PRODUCT' AND evidence_owner_kind = 'CATALOG')
+        )
+    ),
     CONSTRAINT match_reviews_status_check CHECK (status IN ('OPEN', 'RELEASED', 'CONFIRMED', 'VOIDED')),
     CONSTRAINT match_reviews_version_check CHECK (version >= 1),
     CONSTRAINT match_reviews_opened_check CHECK (opened_at >= created_at AND due_at > opened_at),
@@ -746,7 +756,7 @@ CREATE TABLE seller.match_reviews (
 );
 CREATE UNIQUE INDEX match_reviews_measure ON seller.match_reviews (measure_id) WHERE measure_id IS NOT NULL;
 CREATE INDEX match_reviews_open_due ON seller.match_reviews (due_at, opened_at, id) WHERE status = 'OPEN';
-CREATE INDEX match_reviews_open_content ON seller.match_reviews (content_kind, content_id) WHERE status = 'OPEN';
+CREATE UNIQUE INDEX match_reviews_open_content ON seller.match_reviews (content_kind, content_id) WHERE status = 'OPEN';
 CREATE INDEX match_reviews_source_measure ON seller.match_reviews (source_measure_id) WHERE status = 'OPEN';
 
 CREATE TABLE seller.measure_request_evidence (

@@ -280,6 +280,8 @@ type SellerMatchReview struct {
 	SourceMeasureID     uuid.UUID
 	ContentKind         string
 	ContentID           uuid.UUID
+	EvidenceOwnerKind   *string
+	EvidenceSnapshotID  *uuid.UUID
 	MeasureID           *uuid.UUID
 	Status              string
 	Version             int64

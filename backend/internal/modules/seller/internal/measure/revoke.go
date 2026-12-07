@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -450,8 +451,26 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 			return revoked, err
 		}
 	}
-	if err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {
+	voidedReviews, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now})
+	if err != nil {
 		return revoked, err
+	}
+	var reviewHolds []preservationUpdate
+	for _, review := range voidedReviews {
+		if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
+			EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
+			Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
+			Status:  model.MatchReviewVoided, MeasureID: review.MeasureID,
+		}); err != nil {
+			return revoked, err
+		}
+		if review.MeasureID == nil && review.EvidenceOwnerKind != nil {
+			owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))
+			if !ok {
+				return revoked, errors.New("seller/measure: unknown match review evidence owner")
+			}
+			reviewHolds = append(reviewHolds, preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMatchReview, ID: review.ID}})
+		}
 	}
 	if len(plan.reopenReviewIDs) > 0 {
 		if s.d.Calendar == nil {
@@ -493,6 +512,11 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	}
 	for _, update := range updates {
 		if err := s.pres.SetUntil(ctx, update.owner, update.holder, update.until); err != nil {
+			return revoked, err
+		}
+	}
+	for _, hold := range reviewHolds {
+		if err := s.pres.Release(ctx, hold.owner, hold.holder); err != nil {
 			return revoked, err
 		}
 	}
