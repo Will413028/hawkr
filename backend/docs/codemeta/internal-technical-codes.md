@@ -211,9 +211,6 @@
 | RETURN_ABNORMAL | RETURN_ABNORMAL | 8519 | 退貨異常 | 系統 |
 | RETURN_TIMEOUT_ESCALATED | RETURN_TIMEOUT_ESCALATED | 8520 | 退貨逾時升級 | 系統（**Deprecated 2026-06-15**：原 30 天逾時只寫 audit log 流程；新流程於 status=20 自動關案改寫 RETURN_TIMEOUT_AUTO_CLOSED(8528)。enum 保留作歷史相容，新寫入不再使用） |
 | AUTO_CANCEL_PROCESSING_TIMEOUT | AUTO_CANCEL_PROCESSING_TIMEOUT | 8521 | 逾期自動取消 | 系統排程：賣家逾期未處理訂單，自動取消出貨 |
-| LABEL_RETRY_AUTO | LABEL_RETRY_AUTO | 8522 | 出貨便列印自動重試 | Worker 掃到 5 分鐘未回填，自動觸發第 2 次列印 |
-| LABEL_RETRY_EXHAUSTED | LABEL_RETRY_EXHAUSTED | 8523 | 出貨便列印重試耗盡 | 自動重試後仍無代碼，停手等待 ops 介入 |
-| LABEL_RETRY_MANUAL | LABEL_RETRY_MANUAL | 8524 | 出貨便列印人工重試 | ops 透過 retry API 手動觸發列印 |
 | AUTO_CONFIRM_RECEIPT | AUTO_CONFIRM_RECEIPT | 8526 | 自動確認收貨 | 系統排程：賣家未於 auto_confirm_at 期限內確認收貨，scheduler 自動確認並啟動退款 |
 | FORCE_CONFIRM_RECEIPT | FORCE_CONFIRM_RECEIPT | 8527 | Admin 強制確認收貨 | Admin 介入：PayUni 漏發送達 / 物流失敗 / 賣家失聯，強制推進 status→30 並啟動退款（extra 含 reason、priorStatus）|
 | RETURN_TIMEOUT_AUTO_CLOSED | RETURN_TIMEOUT_AUTO_CLOSED | 8528 | 退貨待寄回逾時自動關案 | 系統（ReturnTimeoutWorker）：buyer 進入 RETURN_PENDING(20) 後逾 ship_back_deadline_at 未寄回，CAS 自動推進至 AUTO_COMPLETED_RETURN_PENDING_TIMEOUT(33)，退款資格解除；extra 含 shipBackDeadlineAt、returnPendingAt（= deadline - timeoutDays） |
@@ -238,40 +235,6 @@
 
 ---
 
-## OnboardingLogAction
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: shipping
-- **DB 儲存欄位**: seller_shipment_onboarding_logs.action（存 Value）
-- **說明**: 物流建店日誌動作類型。
-- **歷史背景**: 2026-04-07 從 OnboardingService.ACTION_* 抽出。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PAYUNI_SUBMIT | PAYUNI_SUBMIT | 8701 | 提交 PayUni | 呼叫 PayUni 建店 API |
-| LOCAL_UPDATE | LOCAL_UPDATE | 8702 | 本地更新 | 賣家本地切換啟用 |
-
----
-
-## OnboardingLogResult
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: shipping
-- **DB 儲存欄位**: seller_shipment_onboarding_logs.result（存 Value）
-- **說明**: 物流建店日誌結果。獨立於 PaymentStatus 等其他 SUCCESS/FAILED 命名空間。
-- **歷史背景**: 2026-04-07 從 OnboardingService.RESULT_* 抽出。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| SUCCESS | SUCCESS | 8801 | 成功 | 動作執行成功 |
-| FAILED | FAILED | 8802 | 失敗 | 動作執行失敗 |
-
----
-
 ## OrderEventType
 
 - **類別**: 內部技術碼
@@ -292,8 +255,6 @@
 | ORDER_DELIVERED | ORDER_DELIVERED | order.delivered | 訂單已送達 | 物流送達，通知前端/推播 |
 | ORDER_RECEIPT_CONFIRMED | ORDER_RECEIPT_CONFIRMED | order.receipt.confirmed | 確認收貨 | 通知 Shipping Service 標記 receipt_confirmed |
 | ORDER_SALES_ACCUMULATED | ORDER_SALES_ACCUMULATED | order.sales.accumulated | 訂單銷量累計 | 付款成功時發出，product-service 依 productId 累計 sales_count（見 [35 設計書](../detailed-design/35-product-sort-and-sales-count-detailed-design.md)） |
-| ORDER_SHIPMENT_CREATE_REQUESTED | ORDER_SHIPMENT_CREATE_REQUESTED | order.shipment.create_requested | 重試建立物流單 | Backstop 於付款後逾期仍無物流單時請 Shipping 冪等重建（見 03 §8.11） |
-| ORDER_SHIPMENT_CREATION_FAILED | ORDER_SHIPMENT_CREATION_FAILED | order.shipment.creation_failed | 建單逾時取消 | Backstop 重試上限仍無物流單，請 AfterSales 系統取消 + 退款（見 03 §8.11） |
 | ORDER_REFUND_FINALIZED | ORDER_REFUND_FINALIZED | order.refund.finalized | 訂單退款落定 | 訂單層唯一權威退款事件，三個發布點皆在 order-service 交易內落 order_outbox；invoice-service 據此判定作廢／折讓（58 §6.3.2.3） |
 
 ---
@@ -327,12 +288,8 @@
 | CASE_CANCELLED_BY_BUYER | CASE_CANCELLED_BY_BUYER | aftersales.case.cancelled_by_buyer | 買家取消案件 | 買家主動取消售後申請 |
 | CASE_CANCELLED_BY_CONFIRM_RECEIPT | CASE_CANCELLED_BY_CONFIRM_RECEIPT | aftersales.case.cancelled_by_confirm_receipt | 確認收貨取消案件 | 買家於售後待處理階段（PENDING(0)）主動「確認收貨」，aftersales 同步 CAS 終結案件至 CANCELLED_BY_CONFIRM_RECEIPT(71)（#1225）；經 publishCaseTransitionWithContext 自動補發 seller.after_sale.updated realtime + 通知賣家。訂單隨後完成，故 order-service 不需據此恢復倒數（倒數已隨案件終結而與已完成訂單無關） |
 | CASE_RETURN_RECEIVED | CASE_RETURN_RECEIVED | aftersales.case.return_received | 退貨已收件 | 賣家收到退貨包裹 |
-| CASE_RETURN_IN_TRANSIT | CASE_RETURN_IN_TRANSIT | aftersales.case.return_in_transit | 退貨運送中 | 買家寄出退貨、PayUni 物流碼 31/92 → RETURN_SHIPPING(25)；通知賣家「買家已寄出退貨」並補發賣家工作區 realtime |
-| CASE_RETURN_AT_STORE | CASE_RETURN_AT_STORE | aftersales.case.return_at_store | 退貨已到店待取 | 超商退貨配達退貨門市，賣家待取（72h 倒數開始） |
 | CASE_RETURN_AT_STORE_24H | CASE_RETURN_AT_STORE_24H | aftersales.case.return_at_store_24h | 超商待取剩 24h | 超商待取剩餘 24 小時未取貨預警 |
-| CASE_RETURN_DELIVERED | CASE_RETURN_DELIVERED | aftersales.case.return_delivered | 退貨已送達 | 超商賣家已取貨 / 宅配已簽收（48h 倒數開始） |
 | CASE_RETURN_DELIVERED_24H | CASE_RETURN_DELIVERED_24H | aftersales.case.return_delivered_24h | 確認收貨剩 24h | 賣家確認收貨剩餘 24 小時未操作預警 |
-| CASE_RETURN_FAILED | CASE_RETURN_FAILED | aftersales.case.return_failed | 退貨失敗 | 退貨物流異常 |
 | CASE_AUTO_COMPLETED_STORE_PICKUP_TIMEOUT | CASE_AUTO_COMPLETED_STORE_PICKUP_TIMEOUT | aftersales.case.auto_completed_store_pickup_timeout | 超商待取逾時自動完成 | 賣家逾 72h 未從超商取回退貨包裹，系統自動確認收貨並退款 |
 | CASE_AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT | CASE_AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT | aftersales.case.auto_completed_confirm_receipt_timeout | 確認收貨逾時自動完成 | 賣家逾 48h 未確認收貨，系統自動確認收貨並退款 |
 | CASE_RETURN_PENDING_24H | CASE_RETURN_PENDING_24H | aftersales.case.return_pending_24h | 待寄回剩 24h | 買家於 RETURN_PENDING(20) 距 ship_back_deadline_at 剩 24h 仍未寄出，ReturnTwentyFourHourWarnScheduler D-1 預警 FCM（推目標 = 買家）；冪等靠 notification 端 notifications_inbox_dedup_idx（reference_id = case_return_pending_24h_#{case_no}）；warned_ship_back_24h_at 為事後記錄非閘門，見 issue #2294 §1-3 |

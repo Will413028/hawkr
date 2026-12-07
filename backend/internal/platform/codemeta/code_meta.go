@@ -25,7 +25,7 @@ var (
 	OrderStatusShippingAbnormal       = OrderStatus{Code: "SHIPPING_ABNORMAL", Value: "35", Label: "物流異常", Description: "物流異常，admin 端處理"}
 	OrderStatusDelivered              = OrderStatus{Code: "DELIVERED", Value: "40", Label: "已送達", Description: "消費者已取貨，等待確認收貨，可申請售後"}
 	OrderStatusCompleted              = OrderStatus{Code: "COMPLETED", Value: "50", Label: "已完成（終態）", Description: "買家確認收貨 → 自動撥款，不可再發起售後"}
-	OrderStatusDeliveryFailedNoRefund = OrderStatus{Code: "DELIVERY_FAILED_NO_REFUND", Value: "54", Label: "配送失敗未退款（終態）", Description: "🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ 取 `54` 而非 `55` 是因為 `ShippingStatus` 已用 `55 = SELLER_NOT_PICKED`（責任方相反），見 03 §2.1"}
+	OrderStatusDeliveryFailedNoRefund = OrderStatus{Code: "DELIVERY_FAILED_NO_REFUND", Value: "54", Label: "配送失敗未退款（終態）", Description: "🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ `54` 與 `55` 的號碼須避開，見 03 §2.1"}
 	OrderStatusPartiallyRefunded      = OrderStatus{Code: "PARTIALLY_REFUNDED", Value: "60", Label: "部分退款", Description: "已完成訂單的部分退款終態；唯一進入轉移 = 50→60。進行中訂單（10~40）的部分退款不改狀態，僅累加 `orders.refund_total_amount`（03 §5.7.1）"}
 	OrderStatusFullyRefunded          = OrderStatus{Code: "FULLY_REFUNDED", Value: "70", Label: "全額退款（終態）", Description: "全部商品已退款"}
 	OrderStatusCancelled              = OrderStatus{Code: "CANCELLED", Value: "80", Label: "已取消（終態）", Description: "未付/手動/超時取消"}
@@ -734,50 +734,6 @@ func SellerCancelStatusFromValue(value string) (SellerCancelStatus, bool) {
 	return SellerCancelStatus{}, false
 }
 
-// ===== OnboardingStatus =====
-// 賣家物流建店狀態（PayUni 建店審核）
-
-type OnboardingStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	OnboardingStatusPendingReview     = OnboardingStatus{Code: "PENDING_REVIEW", Value: "3601", Label: "待審核", Description: "建店申請已提交，等待 PayUni 審核"}
-	OnboardingStatusActive            = OnboardingStatus{Code: "ACTIVE", Value: "3602", Label: "已啟用", Description: "審核通過，可使用此配送方式"}
-	OnboardingStatusRejected          = OnboardingStatus{Code: "REJECTED", Value: "3603", Label: "審核不通過", Description: "PayUni 審核未通過"}
-	OnboardingStatusClosed            = OnboardingStatus{Code: "CLOSED", Value: "3604", Label: "已關閉", Description: "賣家主動關閉或被停用"}
-	OnboardingStatusPermanentlyClosed = OnboardingStatus{Code: "PERMANENTLY_CLOSED", Value: "3605", Label: "永久關閉", Description: "永久停用，不可重新開通"}
-)
-
-var AllOnboardingStatuss = []OnboardingStatus{
-	OnboardingStatusPendingReview,
-	OnboardingStatusActive,
-	OnboardingStatusRejected,
-	OnboardingStatusClosed,
-	OnboardingStatusPermanentlyClosed,
-}
-
-func OnboardingStatusFromCode(code string) (OnboardingStatus, bool) {
-	for _, v := range AllOnboardingStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return OnboardingStatus{}, false
-}
-
-func OnboardingStatusFromValue(value string) (OnboardingStatus, bool) {
-	for _, v := range AllOnboardingStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return OnboardingStatus{}, false
-}
-
 // ===== CartItemStatus =====
 // 購物車項目狀態（正常/結帳鎖定）
 
@@ -814,48 +770,6 @@ func CartItemStatusFromValue(value string) (CartItemStatus, bool) {
 		}
 	}
 	return CartItemStatus{}, false
-}
-
-// ===== PayUniSubmitStatus =====
-// 賣家建店送 PayUni 設定 API（`/api/logistics/setting` / `/api/home_delivery/setting`）的外部呼叫四態狀態機。取代原 `payuni_submitted BOOLEAN`，並接管「宅配地址不可更新」「30 秒 cooldown 防 PayUni race」等業務規則的判定。前端依此判斷宅配地址欄位 readonly；後端建單時依此選用 DB 既有地址而非 request 地址。詳見 06-Shipping 設計書 §2.4 / §5.9 / §5.10。
-
-type PayUniSubmitStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	PayUniSubmitStatusNone      = PayUniSubmitStatus{Code: "NONE", Value: "4301", Label: "未送 PayUni", Description: "設定記錄初始值；尚未首次送 PayUni（無此記錄時等同此值）"}
-	PayUniSubmitStatusRequested = PayUniSubmitStatus{Code: "REQUESTED", Value: "4302", Label: "送審中", Description: "已呼叫 PayUni setting API，等待同步回應（短暫過渡狀態，因 PayUni setting 為純同步）"}
-	PayUniSubmitStatusSucceeded = PayUniSubmitStatus{Code: "SUCCEEDED", Value: "4303", Label: "已送 PayUni", Description: "首次或重新送 PayUni 成功；地址欄位後續不再可更新（宅配限制）"}
-	PayUniSubmitStatusFailed    = PayUniSubmitStatus{Code: "FAILED", Value: "4304", Label: "送審失敗", Description: "PayUni 回傳失敗（如地址郵號不符）；不建立設定記錄（首次）或維持前次成功狀態（重送），由賣家修正後重試"}
-)
-
-var AllPayUniSubmitStatuss = []PayUniSubmitStatus{
-	PayUniSubmitStatusNone,
-	PayUniSubmitStatusRequested,
-	PayUniSubmitStatusSucceeded,
-	PayUniSubmitStatusFailed,
-}
-
-func PayUniSubmitStatusFromCode(code string) (PayUniSubmitStatus, bool) {
-	for _, v := range AllPayUniSubmitStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return PayUniSubmitStatus{}, false
-}
-
-func PayUniSubmitStatusFromValue(value string) (PayUniSubmitStatus, bool) {
-	for _, v := range AllPayUniSubmitStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return PayUniSubmitStatus{}, false
 }
 
 // ===== PostPublishStatus =====
@@ -936,54 +850,6 @@ func SellerSuspensionReasonFromValue(value string) (SellerSuspensionReason, bool
 		}
 	}
 	return SellerSuspensionReason{}, false
-}
-
-// ===== LogisticsReceivableStatus =====
-// 賣家物流應收的生命週期（承 70 §3.2）。
-
-type LogisticsReceivableStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	LogisticsReceivableStatusPending     = LogisticsReceivableStatus{Code: "PENDING", Value: "PENDING", Label: "待收款", Description: "應收成立，尚未送出 `agent_fee`。進←送達事件 consumer／ADM 授權重送；走←提交 worker"}
-	LogisticsReceivableStatusSubmitted   = LogisticsReceivableStatus{Code: "SUBMITTED", Value: "SUBMITTED", Label: "已送出待入帳", Description: "已送出 `agent_fee`，**銀行次日執行**。⚠️ 前端文案要寫「銀行次日執行」不是「處理中」——後者讓賣家以為是我方在跑"}
-	LogisticsReceivableStatusSettled     = LogisticsReceivableStatus{Code: "SETTLED", Value: "SETTLED", Label: "已收款", Description: "`agent_fee_query` 回 `FundDate` 有值 ⇒ 確認入帳。🔴 **不是終態**，still 要 true-up"}
-	LogisticsReceivableStatusUnconfirmed = LogisticsReceivableStatus{Code: "UNCONFIRMED", Value: "UNCONFIRMED", Label: "收款結果未確認", Description: "🔴 超過期望撥款日＋寬限，`FundDate` 仍為 `0000-00-00`。**不自動重送，一律進 ADM 人工**。出邊三選一：查證收到→`SETTLED`／確認未受理→`PENDING`（開新 attempt ＋ 新 `trade_no`）／查不出來→`WRITTEN_OFF`"}
-	LogisticsReceivableStatusFailed      = LogisticsReceivableStatus{Code: "FAILED", Value: "FAILED", Label: "送出失敗", Description: "**送出當下** `Status ≠ SUCCESS`（明確失敗，不存在「可能已經扣了」的窗口）⇒ 可自動退避重送。⚠️ 與 `UNCONFIRMED` 的差別是「有沒有不確定窗口」，不是「失敗嚴不嚴重」"}
-	LogisticsReceivableStatusClosed      = LogisticsReceivableStatus{Code: "CLOSED", Value: "CLOSED", Label: "已結清", Description: "true-up 完成（終態）"}
-	LogisticsReceivableStatusWrittenOff  = LogisticsReceivableStatus{Code: "WRITTEN_OFF", Value: "WRITTEN_OFF", Label: "已核銷", Description: "人工核銷（終態），強制填理由"}
-)
-
-var AllLogisticsReceivableStatuss = []LogisticsReceivableStatus{
-	LogisticsReceivableStatusPending,
-	LogisticsReceivableStatusSubmitted,
-	LogisticsReceivableStatusSettled,
-	LogisticsReceivableStatusUnconfirmed,
-	LogisticsReceivableStatusFailed,
-	LogisticsReceivableStatusClosed,
-	LogisticsReceivableStatusWrittenOff,
-}
-
-func LogisticsReceivableStatusFromCode(code string) (LogisticsReceivableStatus, bool) {
-	for _, v := range AllLogisticsReceivableStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return LogisticsReceivableStatus{}, false
-}
-
-func LogisticsReceivableStatusFromValue(value string) (LogisticsReceivableStatus, bool) {
-	for _, v := range AllLogisticsReceivableStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return LogisticsReceivableStatus{}, false
 }
 
 // ===== ProcurementRunStatus =====
@@ -2243,14 +2109,12 @@ type ShippingMethod struct {
 var (
 	ShippingMethodTaqbin                 = ShippingMethod{Code: "TAQBIN", Value: "3001", Label: "黑貓宅急便", Description: "宅配到府"}
 	ShippingMethodSevenElevenStorePickup = ShippingMethod{Code: "SEVEN_ELEVEN_STORE_PICKUP", Value: "3002", Label: "7-11店到店", Description: "超商門市取貨"}
-	ShippingMethodUberInstant            = ShippingMethod{Code: "UBER_INSTANT", Value: "3003", Label: "Uber 即時配送", Description: "即時外送到府"}
 	ShippingMethodMerchantDelivery       = ShippingMethod{Code: "MERCHANT_DELIVERY", Value: "3005", Label: "商家自行配送", Description: "RFQ 訂單的站外業者自行出貨，平台不安排物流，無外部 provider API"}
 )
 
 var AllShippingMethods = []ShippingMethod{
 	ShippingMethodTaqbin,
 	ShippingMethodSevenElevenStorePickup,
-	ShippingMethodUberInstant,
 	ShippingMethodMerchantDelivery,
 }
 
@@ -2283,13 +2147,11 @@ type ShippingType struct {
 }
 
 var (
-	ShippingTypeCvsC2c           = ShippingType{Code: "CVS_C2C", Value: "3651", Label: "超商店到店", Description: "超商 C2C 取貨流程"}
 	ShippingTypeHomeDelivery     = ShippingType{Code: "HOME_DELIVERY", Value: "3652", Label: "宅配到府", Description: "宅配 / 黑貓等到府配送"}
 	ShippingTypeMerchantDelivery = ShippingType{Code: "MERCHANT_DELIVERY", Value: "3654", Label: "商家自送", Description: "商家自有配送流程，對應運送方式 3005（RFQ 訂單的站外業者自行出貨）"}
 )
 
 var AllShippingTypes = []ShippingType{
-	ShippingTypeCvsC2c,
 	ShippingTypeHomeDelivery,
 	ShippingTypeMerchantDelivery,
 }
@@ -4131,13 +3993,11 @@ type FulfillmentMode struct {
 }
 
 var (
-	FulfillmentModeSellerManaged     = FulfillmentMode{Code: "SELLER_MANAGED", Value: "SELLER_MANAGED", Label: "賣家自行履約", Description: "賣家自己出貨或自行配送。3005 必然落在本值"}
-	FulfillmentModePlatformLogistics = FulfillmentMode{Code: "PLATFORM_LOGISTICS", Value: "PLATFORM_LOGISTICS", Label: "平台物流履約", Description: "由平台安排的物流通道履約（3001／3002／3003）"}
+	FulfillmentModeSellerManaged = FulfillmentMode{Code: "SELLER_MANAGED", Value: "SELLER_MANAGED", Label: "賣家自行履約", Description: "賣家自己出貨或自行配送。3005 必然落在本值"}
 )
 
 var AllFulfillmentModes = []FulfillmentMode{
 	FulfillmentModeSellerManaged,
-	FulfillmentModePlatformLogistics,
 }
 
 func FulfillmentModeFromCode(code string) (FulfillmentMode, bool) {
@@ -4194,48 +4054,6 @@ func InvoiceModelFromValue(value string) (InvoiceModel, bool) {
 		}
 	}
 	return InvoiceModel{}, false
-}
-
-// ===== ResponsibilityCause =====
-// 物流額外成本的**責任成因**（承 `ADR-004`）。🔴 **依成因判定，不依費用名稱**——同一個「取消費」在賣家改地址與外送員失聯兩種情況下歸屬完全不同。
-
-type ResponsibilityCause struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	ResponsibilityCauseSellerCaused   = ResponsibilityCause{Code: "SELLER_CAUSED", Value: "SELLER_CAUSED", Label: "賣家原因", Description: "由賣家負擔（備貨逾時、地址填錯、商品不符等）"}
-	ResponsibilityCauseBuyerCaused    = ResponsibilityCause{Code: "BUYER_CAUSED", Value: "BUYER_CAUSED", Label: "買家原因", Description: "🔴 **仍歸賣家的物流成本**；平台**不得**向買家二次收款（買家已完成一次付款，ADR-004）"}
-	ResponsibilityCausePlatformCaused = ResponsibilityCause{Code: "PLATFORM_CAUSED", Value: "PLATFORM_CAUSED", Label: "平台或系統原因", Description: "🔴 平台負擔，**不得轉嫁賣家**。這一格是唯一會 post `COLLECTION_FEE_ACCRUAL` 的情況。⚠️ **系統原因也歸這一格**——`SYSTEM_CAUSED` 不存在，不得新增"}
-	ResponsibilityCauseProviderCaused = ResponsibilityCause{Code: "PROVIDER_CAUSED", Value: "PROVIDER_CAUSED", Label: "物流商原因", Description: "🔴 **不得自動向賣家收**，先進爭議／對帳。⚠️ **不再是「判定原料不足」的 fail-closed 落點**（2026-09-17 廢除，見上方說明）——證據不足時案件留在 `IN_PROGRESS`，不落任何成因"}
-)
-
-var AllResponsibilityCauses = []ResponsibilityCause{
-	ResponsibilityCauseSellerCaused,
-	ResponsibilityCauseBuyerCaused,
-	ResponsibilityCausePlatformCaused,
-	ResponsibilityCauseProviderCaused,
-}
-
-func ResponsibilityCauseFromCode(code string) (ResponsibilityCause, bool) {
-	for _, v := range AllResponsibilityCauses {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return ResponsibilityCause{}, false
-}
-
-func ResponsibilityCauseFromValue(value string) (ResponsibilityCause, bool) {
-	for _, v := range AllResponsibilityCauses {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return ResponsibilityCause{}, false
 }
 
 // ===== AfterSaleEvidenceType =====

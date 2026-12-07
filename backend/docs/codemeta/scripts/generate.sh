@@ -44,8 +44,6 @@ GO_REGISTRY_ENUMS=(
     InvoiceComplaintAction InvoiceDocumentTimelineEvent InvoiceCorrectionRejectReason
     InvoiceInboxDisposition
     CommerceModel CollectionModel FulfillmentMode InvoiceModel
-    LedgerOwnerType LedgerAccountCode LedgerTxnType
-    LogisticsReceivableStatus ResponsibilityCause
 )
 
 ADMIN_ENUMS=(
@@ -63,8 +61,6 @@ ADMIN_ENUMS=(
     ShippingMethod ShippingTemperature ShippingFeePayer WeightUnit ShippingStatus
     CommerceModel CollectionModel FulfillmentMode InvoiceModel
     ShippingType ReceiptStatus
-    LedgerOwnerType LedgerAccountCode LedgerTxnType
-    LogisticsReceivableStatus ResponsibilityCause
     ProviderSource DelegationAuditAction
     SellerSuspensionReason AfterSalePlatformDecisionOutcome
     ProductStatus ProductPublicationState

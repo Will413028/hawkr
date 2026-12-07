@@ -26,7 +26,7 @@
 | SHIPPING_ABNORMAL | SHIPPING_ABNORMAL | 35 | 物流異常 | 物流異常，admin 端處理 |
 | DELIVERED | DELIVERED | 40 | 已送達 | 消費者已取貨，等待確認收貨，可申請售後 |
 | COMPLETED | COMPLETED | 50 | 已完成（終態） | 買家確認收貨 → 自動撥款，不可再發起售後 |
-| DELIVERY_FAILED_NO_REFUND | DELIVERY_FAILED_NO_REFUND | 54 | 配送失敗未退款（終態） | 🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ 取 `54` 而非 `55` 是因為 `ShippingStatus` 已用 `55 = SELLER_NOT_PICKED`（責任方相反），見 03 §2.1 |
+| DELIVERY_FAILED_NO_REFUND | DELIVERY_FAILED_NO_REFUND | 54 | 配送失敗未退款（終態） | 🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ `54` 與 `55` 的號碼須避開，見 03 §2.1 |
 | PARTIALLY_REFUNDED | PARTIALLY_REFUNDED | 60 | 部分退款 | 已完成訂單的部分退款終態；唯一進入轉移 = 50→60。進行中訂單（10~40）的部分退款不改狀態，僅累加 `orders.refund_total_amount`（03 §5.7.1） |
 | FULLY_REFUNDED | FULLY_REFUNDED | 70 | 全額退款（終態） | 全部商品已退款 |
 | CANCELLED | CANCELLED | 80 | 已取消（終態） | 未付/手動/超時取消 |
@@ -341,26 +341,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 
 ---
 
-## OnboardingStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping
-- **DB 儲存欄位**: seller_shipment_settings.onboarding_status（存 Value）
-- **說明**: 賣家物流建店狀態（PayUni 建店審核）
-- **特殊方法**: 無（PayUni SetStatus 解析見 shipping-service `OnboardingStatusRules`，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PENDING_REVIEW | PENDING_REVIEW | 3601 | 待審核 | 建店申請已提交，等待 PayUni 審核 |
-| ACTIVE | ACTIVE | 3602 | 已啟用 | 審核通過，可使用此配送方式 |
-| REJECTED | REJECTED | 3603 | 審核不通過 | PayUni 審核未通過 |
-| CLOSED | CLOSED | 3604 | 已關閉 | 賣家主動關閉或被停用 |
-| PERMANENTLY_CLOSED | PERMANENTLY_CLOSED | 3605 | 永久關閉 | 永久停用，不可重新開通 |
-
----
-
 ## CartItemStatus
 
 - **類別**: 業務狀態碼
@@ -375,25 +355,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 |------|------|-------|-------------|-------------|
 | NORMAL | NORMAL | 0 | 正常 | 可編輯、可刪除 |
 | LOCKED | LOCKED | 1 | 鎖定中 | 結帳鎖定中，禁止修改 |
-
----
-
-## PayUniSubmitStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: shipping
-- **DB 儲存欄位**: seller_shipment_settings.payuni_submit_status（VARCHAR(4)，存 Value）
-- **說明**: 賣家建店送 PayUni 設定 API（`/api/logistics/setting` / `/api/home_delivery/setting`）的外部呼叫四態狀態機。取代原 `payuni_submitted BOOLEAN`，並接管「宅配地址不可更新」「30 秒 cooldown 防 PayUni race」等業務規則的判定。前端依此判斷宅配地址欄位 readonly；後端建單時依此選用 DB 既有地址而非 request 地址。詳見 06-Shipping 設計書 §2.4 / §5.9 / §5.10。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| NONE | NONE | 4301 | 未送 PayUni | 設定記錄初始值；尚未首次送 PayUni（無此記錄時等同此值） |
-| REQUESTED | REQUESTED | 4302 | 送審中 | 已呼叫 PayUni setting API，等待同步回應（短暫過渡狀態，因 PayUni setting 為純同步） |
-| SUCCEEDED | SUCCEEDED | 4303 | 已送 PayUni | 首次或重新送 PayUni 成功；地址欄位後續不再可更新（宅配限制） |
-| FAILED | FAILED | 4304 | 送審失敗 | PayUni 回傳失敗（如地址郵號不符）；不建立設定記錄（首次）或維持前次成功狀態（重送），由賣家修正後重試 |
 
 ---
 
@@ -455,32 +416,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 | POLICY_VIOLATION | POLICY_VIOLATION | 9601 | 違反平台規範 | 賣家行為違反平台使用規範 |
 | REPEATED_WARNING_IGNORED | REPEATED_WARNING_IGNORED | 9602 | 屢勸不改 | 已多次警告仍未改善 |
 | OTHER | OTHER | 9603 | 其他 | 其他停權原因，搭配 admin 備註顯示 |
-
----
-
-## LogisticsReceivableStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 賣家物流費帳單逐筆顯示，ADM 收款異常佇列依它篩選
-- **使用服務**: settlement
-- **DB 儲存欄位**: `logistics_receivables.status`（存 Value）
-- **說明**: 賣家物流應收的生命週期（承 70 §3.2）。
-  🔴 **`SETTLED` 不是終態**——收到錢**不等於**這筆帳結清了，還要等 provider 帳單確定 `actual_cost` 才能 true-up。把它當終態的後果是：`actual > estimated` 的差額永遠不會被收，而**帳面上看起來一切正常**。
-  🔴 **`UNCONFIRMED` 不是失敗**——它的語意是「**可能收了也可能沒收**」：PayUni 沒有 status lifecycle，唯一訊號是 `FundDate` 二元值，「還沒到次日」與「次日執行失敗」長得一模一樣。把它當失敗 ⇒ 自動重送 ⇒ **重複扣款且事後查不出來**（官方標 `TradeNo` 可重複、查詢回單筆結構非陣列）。
-- **特殊方法**: 無（allowed-from 與出邊表見 70 §3.2，屬狀態機規則不放 enum）
-- **⚠️ Value 用字串而非數字**：本 enum 與同服務的 `LedgerTxnType`／`LedgerAccountCode` 兩個既有碼表一致（皆 Value ＝ Name），且 `settlement_candidates.status`／`payout_instructions.status`／`recon_status` 在同一份 schema 裡全部存字串。混用兩套慣例會讓同一張 schema 有兩種讀法。
-- **相關設計書**: 70 §3.2（物流財務已刪除）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| PENDING | PENDING | PENDING | 待收款 | 應收成立，尚未送出 `agent_fee`。進←送達事件 consumer／ADM 授權重送；走←提交 worker |
-| SUBMITTED | SUBMITTED | SUBMITTED | 已送出待入帳 | 已送出 `agent_fee`，**銀行次日執行**。⚠️ 前端文案要寫「銀行次日執行」不是「處理中」——後者讓賣家以為是我方在跑 |
-| SETTLED | SETTLED | SETTLED | 已收款 | `agent_fee_query` 回 `FundDate` 有值 ⇒ 確認入帳。🔴 **不是終態**，still 要 true-up |
-| UNCONFIRMED | UNCONFIRMED | UNCONFIRMED | 收款結果未確認 | 🔴 超過期望撥款日＋寬限，`FundDate` 仍為 `0000-00-00`。**不自動重送，一律進 ADM 人工**。出邊三選一：查證收到→`SETTLED`／確認未受理→`PENDING`（開新 attempt ＋ 新 `trade_no`）／查不出來→`WRITTEN_OFF` |
-| FAILED | FAILED | FAILED | 送出失敗 | **送出當下** `Status ≠ SUCCESS`（明確失敗，不存在「可能已經扣了」的窗口）⇒ 可自動退避重送。⚠️ 與 `UNCONFIRMED` 的差別是「有沒有不確定窗口」，不是「失敗嚴不嚴重」 |
-| CLOSED | CLOSED | CLOSED | 已結清 | true-up 完成（終態） |
-| WRITTEN_OFF | WRITTEN_OFF | WRITTEN_OFF | 已核銷 | 人工核銷（終態），強制填理由 |
 
 ---
 

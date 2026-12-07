@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
  */
 public enum ShippingType implements CodeMeta {
 
-    CVS_C2C("CVS_C2C", "3651", "超商店到店", "超商 C2C 取貨流程"),
     HOME_DELIVERY("HOME_DELIVERY", "3652", "宅配到府", "宅配 / 黑貓等到府配送"),
     MERCHANT_DELIVERY("MERCHANT_DELIVERY", "3654", "商家自送", "商家自有配送流程，對應運送方式 3005（RFQ 訂單的站外業者自行出貨）");
 
