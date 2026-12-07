@@ -13,7 +13,7 @@ func (f *fixture) pubReviewItems(t *testing.T, at time.Time) []reviewRow {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT kind, item_id, report_id, case_id, inquiry_id, authority_order_id, target_position, account_id,
-		measure_id, request_id, kyc_application_id, store_id, store_name, start_at, due_at
+		measure_id, request_id, kyc_application_id, match_review_id, store_id, store_name, start_at, due_at
 		FROM seller.pub_review_items($1::timestamptz)`, at)
 	must(t, err)
 	defer rows.Close()
@@ -21,7 +21,7 @@ func (f *fixture) pubReviewItems(t *testing.T, at time.Time) []reviewRow {
 	for rows.Next() {
 		var r reviewRow
 		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
-			&r.MeasureID, &r.RequestID, &r.KYCID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
+			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
 		out = append(out, r)
 	}
 	must(t, rows.Err())
@@ -42,8 +42,8 @@ func rowKey(r reviewRow) string {
 		}
 		return t.UTC().Format(time.RFC3339Nano)
 	}
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s", r.Kind, r.ItemID, ptrStr(r.ReportID), ptrStr(r.CaseID), ptrStr(r.InquiryID),
-		ptrStr(r.OrderID), ptrStr(r.Position), ptrStr(r.AccountID), ptrStr(r.MeasureID), ptrStr(r.RequestID), ptrStr(r.KYCID),
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s", r.Kind, r.ItemID, ptrStr(r.ReportID), ptrStr(r.CaseID), ptrStr(r.InquiryID),
+		ptrStr(r.OrderID), ptrStr(r.Position), ptrStr(r.AccountID), ptrStr(r.MeasureID), ptrStr(r.RequestID), ptrStr(r.KYCID), ptrStr(r.MatchReviewID),
 		ptrStr(r.StoreID), ptrStr(r.StoreName), ts(r.Start), ts(r.Due))
 }
 
@@ -68,7 +68,7 @@ func TestPubReviewItemsIsTheUnionOfTheReviewFunctions(t *testing.T) {
 		for _, r := range pub {
 			set, ok := pubSets[r.Kind]
 			if !ok {
-				t.Errorf("%s：pub_review_items 有不在 10 種裡的種類 %q（%s）", tt.name, r.Kind, r.ItemID)
+				t.Errorf("%s：pub_review_items 有不在 11 種裡的種類 %q（%s）", tt.name, r.Kind, r.ItemID)
 				continue
 			}
 			if _, dup := set[r.ItemID]; dup {
@@ -109,7 +109,7 @@ func TestPubReviewItemsIsTheUnionOfTheReviewFunctions(t *testing.T) {
 			}
 		}
 		if len(pub) != total {
-			t.Errorf("%s：pub_review_items %d 列，10 支函式合計 %d 列", tt.name, len(pub), total)
+			t.Errorf("%s：pub_review_items %d 列，11 支函式合計 %d 列", tt.name, len(pub), total)
 		}
 		for _, r := range pub {
 			if r.Start == nil || r.Due == nil || r.Due.Before(*r.Start) {

@@ -32,6 +32,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipfee"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/views"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -57,6 +60,16 @@ type Orders interface {
 	HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error)
 }
 
+type Calendar interface {
+	Load(context.Context) (*bizcalendar.Calendar, error)
+}
+
+type ContentMatch interface {
+	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
+	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
+	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
+}
+
 // Deps 是模組需要的外部依賴；clock 由組裝點注入。StoreCode 是 store_code 的產生器，測試以外不給（預設是
 // 年份加密碼學亂數）。KYCMAC 是統編比對用的 HMAC 金鑰環（收款開通 ADR D22：平台不再加密保存個資），必填。
 type Deps struct {
@@ -78,6 +91,9 @@ type Deps struct {
 	Now           func() time.Time
 	StoreCode     func(now time.Time) (int64, error)
 	Logger        *slog.Logger
+	Calendar      Calendar
+	ContentMatch  ContentMatch
+	Audit         *adminaudit.Log
 }
 
 // Module 是 seller 模組。
@@ -106,6 +122,9 @@ func New(d Deps) *Module {
 	if d.Now == nil {
 		panic("seller: Now is required")
 	}
+	if d.Audit == nil {
+		d.Audit = adminaudit.New(d.DB, d.Now)
+	}
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
@@ -132,6 +151,7 @@ func New(d Deps) *Module {
 		}),
 		measure: measure.New(measure.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Exposure: exposures, Now: d.Now,
+			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
 		}),
 		kyc:    kycService,
 		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Exposure: exposures, Identities: kyc.NewFingerprints(d.KYCMAC)}),

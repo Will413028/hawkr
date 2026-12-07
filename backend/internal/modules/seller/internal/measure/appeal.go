@@ -262,7 +262,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 			var after store.SellerMeasure
 			if in.Outcome == model.RequestAccepted {
 				adminID := in.AdminID
-				if after, err = s.revoke(ctx, q, plan, row, model.MeasureActor{AdminID: &adminID}, model.RevokeAppealAccepted, now); err != nil {
+				if after, err = s.revoke(ctx, q, plan, row, model.MeasureActor{AdminID: &adminID}, model.RevokeAppealAccepted, now, nil); err != nil {
 					return err
 				}
 			} else {

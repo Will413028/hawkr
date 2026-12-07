@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 
 	"connectrpc.com/connect"
@@ -98,34 +99,37 @@ func (o *adminOrders) HasOpenStoreOrders(_ context.Context, storeID int64) (bool
 }
 
 type adminFixture struct {
-	admin             adminsellerconnect.SellerAdminServiceClient
-	governance        adminsellerconnect.SellerGovernanceAdminServiceClient
-	prospects         adminsellerconnect.SellerProspectAdminServiceClient
-	prospectsCustomer adminsellerconnect.SellerProspectAdminServiceClient
-	prospectsAnon     adminsellerconnect.SellerProspectAdminServiceClient
-	customer          adminsellerconnect.SellerAdminServiceClient
-	anonymous         adminsellerconnect.SellerAdminServiceClient
-	identityAdmin     adminidentityconnect.IdentityAdminServiceClient
-	identityOther     adminidentityconnect.IdentityAdminServiceClient
-	identityAnon      adminidentityconnect.IdentityAdminServiceClient
-	module            *seller.Module
-	social            *social.Module
-	id                *identity.Module
-	deletion          *accountdeletion.Module
-	db                *db.DB
-	bus               *events.Bus
-	orders            *adminOrders
-	dev               *identity.DevAuth
-	adminID           int64
-	customerID        int64
-	users             int
-	server            *httptest.Server
-	adminToken        string
-	customerToken     string
-	otherAdminToken   string
-	media             *stagedMedia
-	registry          *moduleRegistry
-	skew              atomic.Int64
+	admin              adminsellerconnect.SellerAdminServiceClient
+	governance         adminsellerconnect.SellerGovernanceAdminServiceClient
+	governanceCustomer adminsellerconnect.SellerGovernanceAdminServiceClient
+	governanceAnon     adminsellerconnect.SellerGovernanceAdminServiceClient
+	prospects          adminsellerconnect.SellerProspectAdminServiceClient
+	prospectsCustomer  adminsellerconnect.SellerProspectAdminServiceClient
+	prospectsAnon      adminsellerconnect.SellerProspectAdminServiceClient
+	customer           adminsellerconnect.SellerAdminServiceClient
+	anonymous          adminsellerconnect.SellerAdminServiceClient
+	identityAdmin      adminidentityconnect.IdentityAdminServiceClient
+	identityOther      adminidentityconnect.IdentityAdminServiceClient
+	identityAnon       adminidentityconnect.IdentityAdminServiceClient
+	module             *seller.Module
+	matcher            *contentmatch.Module
+	social             *social.Module
+	id                 *identity.Module
+	deletion           *accountdeletion.Module
+	db                 *db.DB
+	bus                *events.Bus
+	orders             *adminOrders
+	dev                *identity.DevAuth
+	adminID            int64
+	customerID         int64
+	users              int
+	server             *httptest.Server
+	adminToken         string
+	customerToken      string
+	otherAdminToken    string
+	media              *stagedMedia
+	registry           *moduleRegistry
+	skew               atomic.Int64
 }
 
 func (f *adminFixture) now() time.Time { return time.Now().Add(time.Duration(f.skew.Load())) }
@@ -136,6 +140,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
@@ -149,6 +154,16 @@ func setupAdmin(t *testing.T) *adminFixture {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
+	audit := adminaudit.New(d, f.now)
+	calendar := bizcalendar.New(d, audit, bus)
+	matcher := contentmatch.New(d, f.now, uuid.NewV7)
+	calendarStart := time.Date(f.now().Year()-1, time.January, 1, 0, 0, 0, 0, time.UTC)
+	calendarEnd := time.Date(f.now().Year()+1, time.December, 31, 0, 0, 0, 0, time.UTC)
+	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
+SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
+FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart, calendarEnd); err != nil {
+		t.Fatal(err)
+	}
 	id := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
@@ -157,8 +172,8 @@ func setupAdmin(t *testing.T) *adminFixture {
 	sellerMedia := newStagedMedia()
 	m := seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, Orders: orders, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, Registry: f.registry, Now: f.now, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: f.now, Logger: log}),
+		ProductStores: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
+		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Now: time.Now, Logger: log})
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
@@ -175,7 +190,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -207,6 +222,8 @@ func setupAdmin(t *testing.T) *adminFixture {
 	f.server, f.adminToken, f.customerToken, f.otherAdminToken, f.media = server, adminToken, customerToken, otherAdminToken, sellerMedia
 	f.admin = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.governance = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
+	f.governanceCustomer = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
+	f.governanceAnon = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL)
 	f.customer = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.prospects = adminsellerconnect.NewSellerProspectAdminServiceClient(server.Client(), server.URL, append(clientOptions(adminToken), connect.WithHTTPGet())...)
 	f.prospectsCustomer = adminsellerconnect.NewSellerProspectAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
@@ -215,7 +232,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	f.identityAdmin = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.identityOther = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.identityAnon = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL)
-	f.module, f.social, f.id, f.deletion, f.db, f.bus, f.orders, f.dev = m, socialModule, id, deletion, d, bus, orders, dev
+	f.module, f.matcher, f.social, f.id, f.deletion, f.db, f.bus, f.orders, f.dev = m, matcher, socialModule, id, deletion, d, bus, orders, dev
 	f.adminID, f.customerID = authenticatedAdmin.Principal.ID, authenticatedCustomer.Principal.ID
 	return f
 }

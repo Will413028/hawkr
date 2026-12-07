@@ -445,6 +445,16 @@ func ListStateInvalid() uitext.Message {
 	return uitext.Message{Text: "狀態不合法。", Locale: uitext.ZhTW}
 }
 
+// MeasureContentMatchAutoStatement 是後台員工受眾的模組句子 measure.content_match_auto_statement（只有 zh-TW）。
+func MeasureContentMatchAutoStatement() uitext.Message {
+	return uitext.Message{Text: "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。", Locale: uitext.ZhTW}
+}
+
+// MeasureContentMatchConfirmStatement 是後台員工受眾的模組句子 measure.content_match_confirm_statement（只有 zh-TW）。
+func MeasureContentMatchConfirmStatement() uitext.Message {
+	return uitext.Message{Text: "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。", Locale: uitext.ZhTW}
+}
+
 // MeasureFindingCategoryNotApplicable 是後台員工受眾的模組句子 measure.finding_category_not_applicable（只有 zh-TW）。
 func MeasureFindingCategoryNotApplicable() uitext.Message {
 	return uitext.Message{Text: "這個認定類別不適用於所選內容。", Locale: uitext.ZhTW}

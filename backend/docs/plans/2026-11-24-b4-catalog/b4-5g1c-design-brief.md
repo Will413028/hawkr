@@ -126,6 +126,7 @@ g2（admin 待審頁、客戶端呈現新 `ErrorReason`）照原計畫接在 g1c
 5. Q5：先呼叫 seller、再鎖自己重檢；高信心仍套請求的變更；編輯先存、以存好的內容比對與快照、再下架。
 6. 子步驟 g1c-1～4。
 7. （Will 2026-12-07，g1c-2 審查）bank 條目的 `applicable_kinds` ＝根措施主認定類別適用的種類 ∪ 條目自己的內容種類：D35 允許管理員引用不適用該內容種類的既有認定，只用類別會讓被下架的那種內容抓不到同種類重刊。
+8. （Will 2026-12-07，g1c-3 開工簡報，全照建議）(a) 未確認高信心 `CONTENT_MATCH` 自動下架採 `basis = CONTRACT`（無 `lead_finding_id`、`derivation = CONTENT_MATCH`、`derived_from_measure_id = root`），`measure_requests_measure_basis_fkey` 加 `ON UPDATE CASCADE`；`AssessRepostInTx` 依 `account_id` 升序鎖相關帳號 stint 並鎖根措施／條目措施重檢 `ENFORCED`；賣家對自動下架有 `PENDING` 申覆時擋下 `ResolveMatchReview` 先走 `DecideAppeal`，已 `REJECTED` 時確認不得改 `statement`。(b) 確認時類別預設沿用來源主認定類別（不適用時須從 `policy.AppliesTo(content_kind)` 選定），嚴重度預設沿用來源升級前原始嚴重度再跑 `escalate()`；確認寫入管理員修訂、`automated_decision = PARTIALLY`、發 `MeasureRevised`。(c) 自動下架與低信心確認預設賣家理由為固定 `zh-TW` 模板；`ResolveMatchReviewRequest` 不帶 `request_id`（列鎖＋`etag` 冪等，修訂上文 Q1），`statement`／`note` 選填、必寫 `adminaudit`。
 
 ## 審查回覆
 

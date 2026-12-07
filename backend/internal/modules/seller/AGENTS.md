@@ -2,11 +2,11 @@
 
 ## 職責
 
-店家業務身分與 profile 的擁有者：開店、KYC、運費設定、開通閘門（收款帳戶本身由 payment 模組擁有，seller 存轉帳能力的副本，`internal/payout`）、措施與停權、治理（通報、案件、申訴）、關店與清理、商家名單、商品瀏覽數、刪帳參與者。行為規格索引在 `backend/docs/modules/seller.md`，各節拆在 `backend/docs/modules/seller/`。
+店家業務身分與 profile 擁有者：開店、KYC、運費設定、開通閘門（收款帳戶屬 payment，seller 存轉帳能力副本 `internal/payout`）、措施／內容比對待審與停權、治理（通報、案件、申訴）、關店與清理、商家名單、商品瀏覽數、刪帳參與者。行為規格索引：`backend/docs/modules/seller.md`（各節在 `seller/`）。
 
 ## 擁有的資料
 
-schema `seller`（`db/schema.sql`；view 與函式在 `db/objects.sql`），依子領域：店家、措施與停權、治理（通報、案件、申訴）、KYC、收款帳戶的閘門副本、商家名單、運費設定、瀏覽與清理。圖片與證件的資產 ID 是 UUID，資產由 media 擁有（寫入的 transaction 內 `Confirm` 與 `MarkDeleted`）。表單見規格 §1。讀取模型：無。
+schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依前述子領域分組。圖片與證件資產 ID 為 UUID，由 media 擁有（寫入 tx 內 `Confirm` 與 `MarkDeleted`）。表單見規格 §1。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -22,6 +22,7 @@ schema `seller`（`db/schema.sql`；view 與函式在 `db/objects.sql`），依�
 
 - 一帳號最多一個目前 stint，SELLER 與它成對授予、移除。守門：`stores_current_account`、`TestApplyRejectsSecondStoreAndReonboardsWithNewStint`。規格：§2。
 - 鎖順序：全域順序見 `backend/AGENTS.md` 單體規則 4；本模組內：帳號全部 stint、通報／案件／詢問／措施列（依 id 升序）、公告列。守門：`TestConcurrentSourceRevokeAndLinkedCreateNeverDeadlock`。規格：§18。
+- 內容比對待審（`seller.match_reviews`、`review_content_match(at)`）見 `internal/measure/AGENTS.md`。守門：`match_review_integration_test.go`。
 - 動作可用性各只有一處來源（`Can*`、`*UnavailableReasons`、`BlockFor`），API 的 `can_*` 共用。守門：`TestCanFlagsMatchWhetherTheActionSucceeds`。規格：§5–§8。
 - 能力只由 `model.CapabilitiesOf` 推導；停權不擋關店與刪帳。守門：`TestActingStoreFailsClosed`。規格：§10。
 - 開通閘門讀 view `store_requirement_flags` 的 `kyc_approved` 與 `transfers_active`（seller 的副本），`onboarding_complete` 是兩者的 AND、給 SQL 消費者；副本由 payment 的 `PayoutAccountChanged` 經同 transaction 的訂閱者（`internal/payout`）寫入，seller 不讀 payment 的表；核准與個資清理對 payment 只呼叫 `RequestAccount`（只 INSERT）與 `ForgetOwners`（只排 job）。守門：`TestExposureRequiresTheTransfersCapabilityOfThePaymentAccount`、`TestReapprovalQueuesCreationAgainAndCreationUsesTheCurrentContactEmail`、`TestPurgeAsksPaymentToForgetThePurgedStoreOnly`。規格：§13.1。

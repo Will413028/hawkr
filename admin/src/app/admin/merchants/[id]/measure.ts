@@ -103,6 +103,10 @@ export function measureBasisText(
 			return `${kind}・${basis}：${riskGroundLabel(measure.riskGround)}`;
 		case MeasureBasis.VIOLATION:
 			return `${kind}・${basis}`;
+		case MeasureBasis.CONTRACT:
+			return measure.kind === MeasureKind.CONTENT_TAKEDOWN
+				? `${kind}・${basis}`
+				: unknownText();
 		default:
 			return unknownText();
 	}

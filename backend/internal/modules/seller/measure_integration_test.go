@@ -289,7 +289,7 @@ func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	origin := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	origin := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment)
 	measureID := uuid.NewV7()
 	eventID := uuid.NewV7()
 	now := f.now
@@ -298,17 +298,15 @@ func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
 	defer func() { _ = tx.Rollback(ctx) }()
 	_, err = tx.Exec(ctx, `INSERT INTO seller.measures (
 		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
-		request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
-	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'VIOLATION', $4, 'x', $5, 1, $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $5, $5)`,
-		measureID, s.AccountID, s.StoreID, origin.Findings[0].ID, now, eventID, make([]byte, 32))
-	must(t, err)
-	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_findings (measure_id, violation_id) VALUES ($1, $2)`, measureID, origin.Findings[0].ID)
+		derived_from_measure_id, derivation, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'CONTRACT', NULL, 'x', $4, 1, $5, 'CONTENT_MATCH', $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $4, $4)`,
+		measureID, s.AccountID, s.StoreID, now, origin.ID, eventID, make([]byte, 32))
 	must(t, err)
 	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, measureID, now)
 	must(t, err)
 	must(t, tx.Commit(ctx))
 	var valid bool
-	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT created_by_admin_id IS NULL AND system_cause = 'CONTENT_MATCH' AND automated_detection AND automated_decision = 'FULLY' FROM seller.measures WHERE id = $1`, measureID).Scan(&valid))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT created_by_admin_id IS NULL AND system_cause = 'CONTENT_MATCH' AND automated_detection AND automated_decision = 'FULLY' AND basis = 'CONTRACT' AND lead_finding_id IS NULL AND derived_from_measure_id = $2 FROM seller.measures WHERE id = $1`, measureID, origin.ID).Scan(&valid))
 	if !valid {
 		t.Fatal("CONTENT_MATCH 系統措施必須是全自動決策且沒有管理員作者")
 	}
@@ -319,10 +317,10 @@ func TestSystemMeasureCannotUseAutomatedDecisionNot(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	finding := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	root := f.takedown(t, s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
 	input := CreateContentMatchMeasureInput{
 		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
-		CitedFindingIDs: []uuid.UUID{finding.Findings[0].ID}, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
 	}
 	var result CreateMeasureResult
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {

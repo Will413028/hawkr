@@ -220,7 +220,7 @@ test("狀態徽章：SCHEDULED 是警示色，不是停權中的紅色", () => {
 	);
 });
 
-test("依據文字：終止帶事由（契約依據與重大違約的違規依據），種類 UNSPECIFIED 與錯置的 CONTRACT 回「未知」", () => {
+test("依據文字：終止帶事由，內容比對下架接受契約依據，其他錯置的 CONTRACT 回「未知」", () => {
 	const base = { riskGround: RiskGround.UNSPECIFIED };
 	assert.equal(
 		measureBasisText({
@@ -239,6 +239,15 @@ test("依據文字：終止帶事由（契約依據與重大違約的違規依�
 			terminationGround: TerminationGround.MATERIAL_BREACH,
 		}),
 		"終止合作・違規認定：重大違約未改善",
+	);
+	assert.equal(
+		measureBasisText({
+			...base,
+			kind: MeasureKind.CONTENT_TAKEDOWN,
+			basis: MeasureBasis.CONTRACT,
+			terminationGround: TerminationGround.UNSPECIFIED,
+		}),
+		"內容下架・契約條款",
 	);
 	assert.equal(
 		measureBasisText({

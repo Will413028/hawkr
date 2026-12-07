@@ -376,8 +376,9 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		return nil, err
 	}
 	bus := options.bus
-	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
-	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
+	audit := adminaudit.New(d, time.Now)
+	calendar := bizcalendar.New(d, audit, bus)
+	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
 	if err != nil {
@@ -396,7 +397,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
-	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
+	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
 	owners.bind(sellerModule)
@@ -931,8 +932,9 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		return nil, err
 	}
 	bus := options.bus
-	calendar := bizcalendar.New(d, adminaudit.New(d, time.Now), bus)
-	contentMatch := contentmatch.New(d, calendar, time.Now, uuid.NewV7)
+	audit := adminaudit.New(d, time.Now)
+	calendar := bizcalendar.New(d, audit, bus)
+	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	mediaStore, err := options.openMediaStore(mediaCfg.store)
 	if err != nil {
@@ -951,7 +953,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, measureLookup.hasActive, contentMatch, measureLookup.linkedAccountIDs, time.Now, storeLookup.accountID)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
-	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log)
+	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
 	owners.bind(sellerModule)

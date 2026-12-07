@@ -8,8 +8,6 @@ package store
 import (
 	"context"
 	"time"
-
-	"uuid"
 )
 
 const listItems = `-- name: ListItems :many
@@ -17,7 +15,7 @@ SELECT q.kind, q.item_id, q.report_id, q.case_id, q.inquiry_id, q.authority_orde
        q.measure_id, q.request_id, q.kyc_application_id, q.match_review_id, q.store_id, q.store_name, q.start_at, q.due_at
 FROM (
     SELECT s.kind, s.item_id, s.report_id, s.case_id, s.inquiry_id, s.authority_order_id, s.target_position, s.account_id,
-           s.measure_id, s.request_id, s.kyc_application_id, NULL::uuid AS match_review_id, s.store_id, s.store_name, s.start_at, s.due_at
+           s.measure_id, s.request_id, s.kyc_application_id, s.match_review_id, s.store_id, s.store_name, s.start_at, s.due_at
     FROM seller.pub_review_items($1::timestamptz) s
     UNION ALL
     SELECT p.kind, p.item_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
@@ -27,10 +25,6 @@ FROM (
     SELECT m.kind, m.item_id, NULL::uuid, m.case_id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
            NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text, m.start_at, m.due_at
     FROM moderation.pub_review_items($1::timestamptz) m
-    UNION ALL
-    SELECT c.kind, c.item_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, c.owner_account_id,
-           NULL::uuid, NULL::uuid, NULL::uuid, c.match_review_id, NULL::bigint, NULL::text, c.start_at, c.due_at
-    FROM contentmatch.pub_review_items($1::timestamptz) c
 ) q
 WHERE q.kind = ANY($2::text[])
   AND ($3::text IS NULL
@@ -51,26 +45,7 @@ type ListItemsParams struct {
 	Lim        int32
 }
 
-type ListItemsRow struct {
-	Kind             string
-	ItemID           string
-	ReportID         *uuid.UUID
-	CaseID           *uuid.UUID
-	InquiryID        *uuid.UUID
-	AuthorityOrderID *uuid.UUID
-	TargetPosition   *int16
-	AccountID        *int64
-	MeasureID        *uuid.UUID
-	RequestID        *uuid.UUID
-	KycApplicationID *uuid.UUID
-	MatchReviewID    *uuid.UUID
-	StoreID          *int64
-	StoreName        *string
-	StartAt          time.Time
-	DueAt            time.Time
-}
-
-func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListItemsRow, error) {
+func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]SellerPubReviewItem, error) {
 	rows, err := q.db.Query(ctx, listItems,
 		arg.Now,
 		arg.Kinds,
@@ -84,9 +59,9 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListItemsRow{}
+	items := []SellerPubReviewItem{}
 	for rows.Next() {
-		var i ListItemsRow
+		var i SellerPubReviewItem
 		if err := rows.Scan(
 			&i.Kind,
 			&i.ItemID,

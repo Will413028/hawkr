@@ -52,32 +52,3 @@ CREATE TABLE contentmatch.match_events (
     CONSTRAINT match_events_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1)
 );
 CREATE INDEX match_events_entry_measure ON contentmatch.match_events (entry_measure_id, created_at, id);
-
-CREATE TABLE contentmatch.match_reviews (
-    match_review_id    UUID PRIMARY KEY,
-    bank_entry_id      UUID REFERENCES contentmatch.bank_entries (id) ON DELETE SET NULL,
-    content_kind       TEXT NOT NULL,
-    content_id         UUID NOT NULL,
-    owner_account_id   BIGINT NOT NULL,
-    pdq_distance       SMALLINT NOT NULL,
-    title_jaccard      DOUBLE PRECISION NOT NULL,
-    due_at             TIMESTAMPTZ NOT NULL,
-    status             TEXT NOT NULL DEFAULT 'OPEN',
-    resolution_cause   TEXT,
-    created_at         TIMESTAMPTZ NOT NULL,
-    closed_at          TIMESTAMPTZ,
-    closed_by_admin_id BIGINT,
-    CONSTRAINT match_reviews_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
-    CONSTRAINT match_reviews_owner_check CHECK (owner_account_id > 0),
-    CONSTRAINT match_reviews_pdq_distance_check CHECK (pdq_distance BETWEEN 0 AND 256),
-    CONSTRAINT match_reviews_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1),
-    CONSTRAINT match_reviews_status_check CHECK (status IN ('OPEN', 'RELEASED', 'CONFIRMED')),
-    CONSTRAINT match_reviews_resolution_cause_check CHECK (resolution_cause IS NULL OR resolution_cause = 'BANK_ENTRY_REVOKED'),
-    CONSTRAINT match_reviews_closed_check CHECK ((status = 'OPEN') = (closed_at IS NULL)),
-    CONSTRAINT match_reviews_resolution_check CHECK (
-        (status = 'OPEN' AND resolution_cause IS NULL AND closed_by_admin_id IS NULL)
-        OR (status = 'RELEASED' AND resolution_cause IS NOT NULL AND resolution_cause = 'BANK_ENTRY_REVOKED' AND closed_by_admin_id IS NULL)
-        OR (status IN ('RELEASED', 'CONFIRMED') AND resolution_cause IS NULL AND closed_by_admin_id IS NOT NULL AND closed_by_admin_id > 0)
-    )
-);
-CREATE INDEX match_reviews_open_due ON contentmatch.match_reviews (due_at, created_at, match_review_id) WHERE status = 'OPEN';

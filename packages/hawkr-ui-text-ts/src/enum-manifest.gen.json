@@ -176,6 +176,20 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.seller.v1alpha1.MatchReviewDecision",
+      "tsName": "MatchReviewDecision",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.seller.v1alpha1.MatchReviewStatus",
+      "tsName": "MatchReviewStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason",
       "tsName": "MeasureActionUnavailableReason",
       "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",

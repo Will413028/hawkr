@@ -1018,7 +1018,7 @@
     },
     "seller.MeasureBasis.MEASURE_BASIS_CONTRACT": {
       "message": "契約條款",
-      "description": "終止合作依據賣家合作條款第 21 條，沒有認定也沒有風險類型。"
+      "description": "終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。"
     },
     "seller.MeasureBasis.MEASURE_BASIS_RISK": {
       "message": "風險",

@@ -11,9 +11,9 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -28,13 +28,12 @@ const Schema = "contentmatch"
 
 const linkedIDCleanupBatchSize = 1000
 
-var ErrCalendarCoverage = errors.New("contentmatch: business calendar does not cover the review deadline")
+var ErrMatchEventNotFound = errors.New("contentmatch: match event not found")
 
 type Module struct {
-	db       *db.DB
-	calendar *bizcalendar.Store
-	now      func() time.Time
-	newID    func() uuid.UUID
+	db    *db.DB
+	now   func() time.Time
+	newID func() uuid.UUID
 }
 
 type Registration struct {
@@ -91,44 +90,6 @@ type MatchEvent struct {
 	TitleJaccard     float64
 }
 
-type ReviewInput struct {
-	BankEntryID    uuid.UUID
-	ContentKind    contentkind.Kind
-	ContentID      uuid.UUID
-	OwnerAccountID int64
-	PDQDistance    int16
-	TitleJaccard   float64
-	CreatedAt      time.Time
-}
-
-type Review struct {
-	ID              uuid.UUID
-	BankEntryID     *uuid.UUID
-	ContentKind     contentkind.Kind
-	ContentID       uuid.UUID
-	OwnerAccountID  int64
-	PDQDistance     int16
-	TitleJaccard    float64
-	DueAt           time.Time
-	Status          ReviewStatus
-	CreatedAt       time.Time
-	ClosedAt        *time.Time
-	ClosedByAdminID *int64
-	ResolutionCause *ReviewResolutionCause
-}
-
-type ReviewStatus string
-
-const (
-	ReviewOpen      ReviewStatus = "OPEN"
-	ReviewReleased  ReviewStatus = "RELEASED"
-	ReviewConfirmed ReviewStatus = "CONFIRMED"
-)
-
-type ReviewResolutionCause string
-
-const ReviewResolutionBankEntryRevoked ReviewResolutionCause = "BANK_ENTRY_REVOKED"
-
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -137,11 +98,11 @@ func Migrations() fs.FS {
 	return sub
 }
 
-func New(database *db.DB, calendar *bizcalendar.Store, now func() time.Time, newID func() uuid.UUID) *Module {
-	if database == nil || calendar == nil || now == nil || newID == nil {
+func New(database *db.DB, now func() time.Time, newID func() uuid.UUID) *Module {
+	if database == nil || now == nil || newID == nil {
 		panic("contentmatch: missing dependency")
 	}
-	return &Module{db: database, calendar: calendar, now: now, newID: newID}
+	return &Module{db: database, now: now, newID: newID}
 }
 
 func (m *Module) Register(ctx context.Context, q db.DBTX, in Registration) error {
@@ -212,14 +173,14 @@ func (m *Module) EndMeasure(ctx context.Context, q db.DBTX, measureID uuid.UUID,
 	return store.EndMeasureEntries(ctx, q, measureID, occurredAt.UTC())
 }
 
-func (m *Module) RevokeMeasure(ctx context.Context, q db.DBTX, measureID uuid.UUID, occurredAt time.Time) (int64, error) {
+func (m *Module) RevokeMeasure(ctx context.Context, q db.DBTX, measureID uuid.UUID) (int64, error) {
 	if err := requireWrite(ctx, q); err != nil {
 		return 0, err
 	}
-	if measureID == uuid.Nil() || occurredAt.IsZero() {
+	if measureID == uuid.Nil() {
 		return 0, errors.New("contentmatch: invalid measure ID")
 	}
-	return store.RevokeMeasureEntries(ctx, q, measureID, occurredAt.UTC())
+	return store.RevokeMeasureEntries(ctx, q, measureID)
 }
 
 func (m *Module) Candidates(ctx context.Context, q db.DBTX, at time.Time, accountID int64, kind contentkind.Kind) ([]Candidate, error) {
@@ -292,40 +253,23 @@ func (m *Module) MatchEventsByEntryMeasure(ctx context.Context, q db.DBTX, measu
 	return result, nil
 }
 
-func (m *Module) OpenReview(ctx context.Context, q db.DBTX, in ReviewInput) (Review, error) {
-	if err := requireWrite(ctx, q); err != nil {
-		return Review{}, err
+func (m *Module) MatchEventByID(ctx context.Context, q db.DBTX, id uuid.UUID) (MatchEvent, error) {
+	if q == nil || id == uuid.Nil() {
+		return MatchEvent{}, errors.New("contentmatch: invalid match event query")
 	}
-	if in.BankEntryID == uuid.Nil() || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || !validContentKind(in.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.CreatedAt.IsZero() {
-		return Review{}, errors.New("contentmatch: invalid review")
+	row, err := store.MatchEventByID(ctx, q, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MatchEvent{}, ErrMatchEventNotFound
 	}
-	createdAt := in.CreatedAt.UTC()
-	calendar, err := m.calendar.Load(ctx)
 	if err != nil {
-		return Review{}, fmt.Errorf("contentmatch: load business calendar: %w", err)
+		return MatchEvent{}, err
 	}
-	dueAt, ok := calendar.AddBusinessDays(createdAt, 2)
-	if !ok {
-		return Review{}, ErrCalendarCoverage
-	}
-	review := Review{
-		ID: m.newID(), ContentKind: in.ContentKind, ContentID: in.ContentID,
-		OwnerAccountID: in.OwnerAccountID, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard,
-		DueAt: dueAt.UTC(), Status: ReviewOpen, CreatedAt: createdAt,
-	}
-	bankEntryID := in.BankEntryID
-	review.BankEntryID = &bankEntryID
-	if review.ID == uuid.Nil() {
-		return Review{}, errors.New("contentmatch: review ID is required")
-	}
-	if err := store.InsertMatchReview(ctx, q, store.InsertMatchReviewParams{
-		ID: review.ID, BankEntryID: in.BankEntryID, ContentKind: string(review.ContentKind), ContentID: review.ContentID,
-		OwnerAccountID: review.OwnerAccountID, PDQDistance: review.PDQDistance, TitleJaccard: review.TitleJaccard,
-		DueAt: review.DueAt, CreatedAt: review.CreatedAt,
-	}); err != nil {
-		return Review{}, err
-	}
-	return review, nil
+	return MatchEvent{
+		ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+		OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
+		RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
+		PDQDistance: row.PDQDistance, TitleJaccard: row.TitleJaccard,
+	}, nil
 }
 
 func (m *Module) CleanupExpired(ctx context.Context) (int64, error) {

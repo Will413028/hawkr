@@ -537,6 +537,14 @@
       "message": "狀態不合法。",
       "description": "清單篩選：狀態不是合法的值。"
     },
+    "measure.content_match_auto_statement": {
+      "message": "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。",
+      "description": "高信心的內容比對自動下架通知。"
+    },
+    "measure.content_match_confirm_statement": {
+      "message": "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。",
+      "description": "人工確認低信心內容比對時，未提供自訂理由的預設通知。"
+    },
     "measure.finding_category_not_applicable": {
       "message": "這個認定類別不適用於所選內容。",
       "description": "內容下架建立新認定時，類別沒有套用到每一個下架內容種類。"

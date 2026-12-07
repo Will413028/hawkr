@@ -21,6 +21,7 @@ CREATE TABLE seller.pub_review_item (
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,
+    match_review_id UUID,
     store_id BIGINT,
     store_name TEXT,
     start_at TIMESTAMPTZ NOT NULL,

@@ -272,6 +272,26 @@ type SellerKycReviewIssue struct {
 	ResolvedAt      *time.Time
 }
 
+type SellerMatchReview struct {
+	ID                  uuid.UUID
+	MatchEventID        uuid.UUID
+	StoreID             int64
+	AccountID           int64
+	SourceMeasureID     uuid.UUID
+	ContentKind         string
+	ContentID           uuid.UUID
+	MeasureID           *uuid.UUID
+	Status              string
+	Version             int64
+	OpenedAt            time.Time
+	DueAt               time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ClosedAt            *time.Time
+	ClosedByAdminID     *int64
+	ClosedBySystemCause *string
+}
+
 type SellerMeasure struct {
 	ID                          uuid.UUID
 	AccountID                   int64

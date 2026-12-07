@@ -4435,7 +4435,7 @@ export enum MeasureBasis {
   RISK = 2,
 
   /**
-   * 終止合作依據賣家合作條款第 21 條，沒有認定也沒有風險類型。
+   * 終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。
    *
    * @generated from enum value: MEASURE_BASIS_CONTRACT = 3;
    */

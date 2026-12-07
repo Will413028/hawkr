@@ -116,6 +116,12 @@ const (
 	// SellerGovernanceAdminServiceGetMeasureProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's GetMeasure RPC.
 	SellerGovernanceAdminServiceGetMeasureProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/GetMeasure"
+	// SellerGovernanceAdminServiceGetMatchReviewProcedure is the fully-qualified name of the
+	// SellerGovernanceAdminService's GetMatchReview RPC.
+	SellerGovernanceAdminServiceGetMatchReviewProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/GetMatchReview"
+	// SellerGovernanceAdminServiceResolveMatchReviewProcedure is the fully-qualified name of the
+	// SellerGovernanceAdminService's ResolveMatchReview RPC.
+	SellerGovernanceAdminServiceResolveMatchReviewProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ResolveMatchReview"
 	// SellerGovernanceAdminServiceListMeasuresProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's ListMeasures RPC.
 	SellerGovernanceAdminServiceListMeasuresProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ListMeasures"
@@ -240,6 +246,8 @@ type SellerGovernanceAdminServiceClient interface {
 	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
 	// GetMeasure 讀一筆措施，含全部版本（revisions，舊到新）、依據的認定與申覆的佐證。內部註記不內嵌，用 ListMeasureNotes 讀。
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
+	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
+	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
 	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
@@ -456,6 +464,19 @@ func NewSellerGovernanceAdminServiceClient(httpClient connect.HTTPClient, baseUR
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getMatchReview: connect.NewClient[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse](
+			httpClient,
+			baseURL+SellerGovernanceAdminServiceGetMatchReviewProcedure,
+			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("GetMatchReview")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		resolveMatchReview: connect.NewClient[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse](
+			httpClient,
+			baseURL+SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ResolveMatchReview")),
+			connect.WithClientOptions(opts...),
+		),
 		listMeasures: connect.NewClient[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse](
 			httpClient,
 			baseURL+SellerGovernanceAdminServiceListMeasuresProcedure,
@@ -574,6 +595,8 @@ type sellerGovernanceAdminServiceClient struct {
 	revokeAuthorityOrder        *connect.Client[v1alpha1.RevokeAuthorityOrderRequest, v1alpha1.RevokeAuthorityOrderResponse]
 	createMeasure               *connect.Client[v1alpha1.CreateMeasureRequest, v1alpha1.CreateMeasureResponse]
 	getMeasure                  *connect.Client[v1alpha1.GetMeasureRequest, v1alpha1.GetMeasureResponse]
+	getMatchReview              *connect.Client[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse]
+	resolveMatchReview          *connect.Client[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse]
 	listMeasures                *connect.Client[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse]
 	updateMeasure               *connect.Client[v1alpha1.UpdateMeasureRequest, v1alpha1.UpdateMeasureResponse]
 	endMeasure                  *connect.Client[v1alpha1.EndMeasureRequest, v1alpha1.EndMeasureResponse]
@@ -716,6 +739,17 @@ func (c *sellerGovernanceAdminServiceClient) CreateMeasure(ctx context.Context, 
 // GetMeasure calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMeasure.
 func (c *sellerGovernanceAdminServiceClient) GetMeasure(ctx context.Context, req *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error) {
 	return c.getMeasure.CallUnary(ctx, req)
+}
+
+// GetMatchReview calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMatchReview.
+func (c *sellerGovernanceAdminServiceClient) GetMatchReview(ctx context.Context, req *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error) {
+	return c.getMatchReview.CallUnary(ctx, req)
+}
+
+// ResolveMatchReview calls
+// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveMatchReview.
+func (c *sellerGovernanceAdminServiceClient) ResolveMatchReview(ctx context.Context, req *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
+	return c.resolveMatchReview.CallUnary(ctx, req)
 }
 
 // ListMeasures calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasures.
@@ -872,6 +906,8 @@ type SellerGovernanceAdminServiceHandler interface {
 	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
 	// GetMeasure 讀一筆措施，含全部版本（revisions，舊到新）、依據的認定與申覆的佐證。內部註記不內嵌，用 ListMeasureNotes 讀。
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
+	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
+	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
 	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
@@ -1083,6 +1119,19 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerGovernanceAdminServiceGetMatchReviewHandler := connect.NewUnaryHandler(
+		SellerGovernanceAdminServiceGetMatchReviewProcedure,
+		svc.GetMatchReview,
+		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("GetMatchReview")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerGovernanceAdminServiceResolveMatchReviewHandler := connect.NewUnaryHandler(
+		SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+		svc.ResolveMatchReview,
+		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ResolveMatchReview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerGovernanceAdminServiceListMeasuresHandler := connect.NewUnaryHandler(
 		SellerGovernanceAdminServiceListMeasuresProcedure,
 		svc.ListMeasures,
@@ -1221,6 +1270,10 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 			sellerGovernanceAdminServiceCreateMeasureHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceGetMeasureProcedure:
 			sellerGovernanceAdminServiceGetMeasureHandler.ServeHTTP(w, r)
+		case SellerGovernanceAdminServiceGetMatchReviewProcedure:
+			sellerGovernanceAdminServiceGetMatchReviewHandler.ServeHTTP(w, r)
+		case SellerGovernanceAdminServiceResolveMatchReviewProcedure:
+			sellerGovernanceAdminServiceResolveMatchReviewHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceListMeasuresProcedure:
 			sellerGovernanceAdminServiceListMeasuresHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceUpdateMeasureProcedure:
@@ -1348,6 +1401,14 @@ func (UnimplementedSellerGovernanceAdminServiceHandler) CreateMeasure(context.Co
 
 func (UnimplementedSellerGovernanceAdminServiceHandler) GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMeasure is not implemented"))
+}
+
+func (UnimplementedSellerGovernanceAdminServiceHandler) GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMatchReview is not implemented"))
+}
+
+func (UnimplementedSellerGovernanceAdminServiceHandler) ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveMatchReview is not implemented"))
 }
 
 func (UnimplementedSellerGovernanceAdminServiceHandler) ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {

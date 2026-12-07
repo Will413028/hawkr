@@ -19,7 +19,7 @@ func subscribeContentMatchMeasures(bus *events.Bus, database *db.DB, module *con
 		return err
 	})
 	events.SubscribeNamed(bus, "contentmatch.measure_revoked", func(ctx context.Context, event seller.MeasureRevoked) error {
-		_, err := module.RevokeMeasure(ctx, database.Conn(ctx), event.MeasureID, event.OccurredAt)
+		_, err := module.RevokeMeasure(ctx, database.Conn(ctx), event.MeasureID)
 		return err
 	})
 }

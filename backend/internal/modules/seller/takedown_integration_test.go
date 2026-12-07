@@ -233,10 +233,10 @@ func TestContentTakedownSchemaConstraints(t *testing.T) {
 		basis          string
 		endsAt, starts *time.Time
 	}{
-		"有結束時間":  {"VIOLATION", &ends, nil},
-		"未來才生效":  {"VIOLATION", nil, &future},
-		"依據風險類型": {"RISK", nil, nil},
-		"依據契約條款": {"CONTRACT", nil, nil},
+		"有結束時間":                 {"VIOLATION", &ends, nil},
+		"未來才生效":                 {"VIOLATION", nil, &future},
+		"依據風險類型":                {"RISK", nil, nil},
+		"非 CONTENT_MATCH 的契約依據": {"CONTRACT", nil, nil},
 	} {
 		var pgErr *pgconn.PgError
 		err := insert(c.basis, c.endsAt, c.starts)
@@ -245,6 +245,22 @@ func TestContentTakedownSchemaConstraints(t *testing.T) {
 		}
 	}
 	m := f.takedown(t, s.StoreID, takedownContents(1))
+	contentMatchID, matchEventID := uuid.NewV7(), uuid.NewV7()
+	tx, err := f.db.Pool().Begin(ctx)
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measures (
+		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
+		derived_from_measure_id, derivation, request_id, request_hash, created_by_admin_id, system_cause,
+		automated_detection, automated_decision, created_at, updated_at
+	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'CONTRACT', NULL, 'x', $4, 1, $5, 'CONTENT_MATCH', $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $4, $4)`,
+		contentMatchID, accountID, s.StoreID, f.now, m.ID, matchEventID, make([]byte, 32))
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, contentMatchID, f.now)
+	must(t, err)
+	must(t, tx.Commit(ctx))
+	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE id = $1 AND basis = 'CONTRACT' AND derivation = 'CONTENT_MATCH'", contentMatchID); n != 1 {
+		t.Fatalf("CONTENT_MATCH 契約自動下架應符合 schema：%d", n)
+	}
 	for name, sql := range map[string]string{
 		"不認得的內容種類": "INSERT INTO seller.measure_contents (measure_id, content_kind, content_id) VALUES ($1, 'STORE', uuidv7())",
 		"同一個對象兩次":  "INSERT INTO seller.measure_contents (measure_id, content_kind, content_id) SELECT measure_id, content_kind, content_id FROM seller.measure_contents WHERE measure_id = $1",

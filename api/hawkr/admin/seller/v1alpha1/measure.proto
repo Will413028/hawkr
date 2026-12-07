@@ -69,6 +69,43 @@ enum MeasureSystemCause {
   MEASURE_SYSTEM_CAUSE_MEASURE_ENDED = 3;
 }
 
+enum MatchReviewStatus {
+  MATCH_REVIEW_STATUS_UNSPECIFIED = 0;
+  MATCH_REVIEW_STATUS_OPEN = 1;
+  MATCH_REVIEW_STATUS_RELEASED = 2;
+  MATCH_REVIEW_STATUS_CONFIRMED = 3;
+  MATCH_REVIEW_STATUS_VOIDED = 4;
+}
+
+enum MatchReviewDecision {
+  MATCH_REVIEW_DECISION_UNSPECIFIED = 0;
+  MATCH_REVIEW_DECISION_CONFIRM = 1;
+  MATCH_REVIEW_DECISION_RELEASE = 2;
+}
+
+message MatchReview {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string etag = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MatchReviewStatus status = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_id = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_name = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string account_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string source_measure_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string entry_measure_id = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.seller.v1alpha1.ContentKind content_kind = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string content_id = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string measure_id = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 pdq_distance = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  double title_jaccard = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp open_time = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp due_time = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp close_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureActor closed_by = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_resolve = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
 message MeasureActor {
   oneof actor {
     string admin_id = 1;

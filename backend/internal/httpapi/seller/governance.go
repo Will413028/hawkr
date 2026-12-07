@@ -49,6 +49,8 @@ type GovernanceModule interface {
 	CaseNotes(context.Context, model.CaseNoteListInput) (model.NotePage, error)
 	CreateMeasure(context.Context, model.CreateMeasureInput) (model.CreateMeasureResult, error)
 	Measure(ctx context.Context, measureID uuid.UUID) (model.Measure, error)
+	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (model.MatchReview, error)
+	ResolveMatchReview(context.Context, model.ResolveMatchReviewInput) (model.ResolveMatchReviewResult, error)
 	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (model.Measure, error)
 	AdminMeasures(context.Context, model.AdminMeasureListInput) (model.MeasurePage, error)
 	UpdateMeasure(context.Context, model.UpdateMeasureInput) (model.Measure, error)
@@ -119,14 +121,15 @@ var (
 	createTakedownPaths = createMeasurePaths(violationPaths("Violation", "content_takedown.violation"), rpc.FieldPaths{
 		"Takedown": "content_takedown", "Takedown.Contents": "content_takedown.contents", "Takedown.Contents[]": "content_takedown.contents[]",
 	})
-	updateMeasurePaths     = rpc.FieldPaths{"StatementToSeller": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
-	endMeasurePaths        = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	revokeMeasurePaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	scheduleReviewPaths    = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	decideAppealPaths      = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
-	decideRemediationPaths = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
-	listMeasuresPaths      = rpc.FieldPaths{}
-	listViolationsPaths    = rpc.FieldPaths{}
+	updateMeasurePaths      = rpc.FieldPaths{"StatementToSeller": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
+	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
+	decideRemediationPaths  = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
+	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note"}
+	listMeasuresPaths       = rpc.FieldPaths{}
+	listViolationsPaths     = rpc.FieldPaths{}
 )
 
 func reportEvidenceURI(reportID uuid.UUID, position int) string {
