@@ -115,8 +115,7 @@ type OnboardingTask struct {
 // Onboarding 是開通任務清單與開通閘門。
 type Onboarding struct {
 	// Tasks 是必要任務，依 OnboardingTaskIDValues 的順序。
-	Tasks []OnboardingTask
-	// Complete 是開通閘門 ONBOARDING_COMPLETE（與 CapabilitiesOf 的 CapPublicListing 與 CapShippingSetup 缺不缺這一項同一個值）。
+	Tasks    []OnboardingTask
 	Complete bool
 }
 

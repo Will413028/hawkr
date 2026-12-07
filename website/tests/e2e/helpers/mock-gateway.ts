@@ -162,7 +162,6 @@ export const ALL_SELLER_CAPABILITIES = [
 	"ACCOUNT_CLOSE",
 	"INVOICE_MANAGE",
 	"INVOICE_TAX_REMEDY",
-	"SHIPPING_SETUP",
 ] as const;
 export type MockSellerCapability = (typeof ALL_SELLER_CAPABILITIES)[number];
 
@@ -241,30 +240,15 @@ export interface MockStore {
 	logoUriTemplate?: string;
 	/** 有生效中的停權措施（`GetMyStoreResponse.suspended`）；原因與期間看 `ListMyMeasures`。 */
 	suspended?: boolean;
-	/** 啟用的能力；預設是全部（物流建店在缺 ONBOARDING_COMPLETE 時不啟用）。 */
+	/** 啟用的能力；預設是全部。 */
 	capabilities?: readonly MockSellerCapability[];
 	/** 店家狀態 PUBLIC_LISTING 還沒滿足的條件；預設沒有缺。 */
 	missingRequirements?: readonly MockSellerRequirement[];
 }
 
-/**
- * 沒有啟用的能力缺的條件，照伺服器的規則（backend `model.CapabilitiesOf`）：停權缺 NOT_SUSPENDED，物流建店
- * 缺 ONBOARDING_COMPLETE，等待刪除缺 NOT_PENDING_DELETION；測試單獨拿掉某個能力、其他狀態都正常時，缺 NOT_SUSPENDED
- * 當作代表（契約要求沒有啟用的能力至少缺一項）。
- */
-function missingOfInactive(
-	store: MockStore,
-	capability: MockSellerCapability,
-	publicListingMissing: readonly MockSellerRequirement[],
-): MockSellerRequirement[] {
+function missingOfInactive(store: MockStore): MockSellerRequirement[] {
 	const missing: MockSellerRequirement[] = [];
 	if (store.suspended) missing.push("NOT_SUSPENDED");
-	if (
-		capability === "SHIPPING_SETUP" &&
-		publicListingMissing.includes("ONBOARDING_COMPLETE")
-	) {
-		missing.push("ONBOARDING_COMPLETE");
-	}
 	if (store.status === "PENDING_DELETION") missing.push("NOT_PENDING_DELETION");
 	return inRequirementOrder(missing.length > 0 ? missing : ["NOT_SUSPENDED"]);
 }
@@ -273,7 +257,6 @@ function missingOfInactive(
 export function myStoreJson(store: MockStore) {
 	const missing = inRequirementOrder(store.missingRequirements ?? []);
 	const granted = new Set(store.capabilities ?? ALL_SELLER_CAPABILITIES);
-	if (missing.includes("ONBOARDING_COMPLETE")) granted.delete("SHIPPING_SETUP");
 	return {
 		store: {
 			id: store.id,
@@ -301,9 +284,7 @@ export function myStoreJson(store: MockStore) {
 				active: granted.has(c),
 				missing: granted.has(c)
 					? []
-					: missingOfInactive(store, c, missing).map(
-							(r) => `SELLER_REQUIREMENT_${r}`,
-						),
+					: missingOfInactive(store).map((r) => `SELLER_REQUIREMENT_${r}`),
 			})),
 			{
 				capability: "SELLER_CAPABILITY_PUBLIC_LISTING",

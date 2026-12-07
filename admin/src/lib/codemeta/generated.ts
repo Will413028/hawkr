@@ -211,29 +211,6 @@ export const SELLER_SUSPENSION_REASON_LABEL: Record<string, string> = {
 	"9603": "其他",
 };
 
-/** 賣家物流應收的生命週期（承 70 §3.2）。 */
-export const LogisticsReceivableStatus = {
-	PENDING: "PENDING",
-	SUBMITTED: "SUBMITTED",
-	SETTLED: "SETTLED",
-	UNCONFIRMED: "UNCONFIRMED",
-	FAILED: "FAILED",
-	CLOSED: "CLOSED",
-	WRITTEN_OFF: "WRITTEN_OFF",
-} as const;
-export type LogisticsReceivableStatusCode = keyof typeof LogisticsReceivableStatus;
-export type LogisticsReceivableStatusValue = (typeof LogisticsReceivableStatus)[LogisticsReceivableStatusCode];
-
-export const LOGISTICS_RECEIVABLE_STATUS_LABEL: Record<string, string> = {
-	"PENDING": "待收款",
-	"SUBMITTED": "已送出待入帳",
-	"SETTLED": "已收款",
-	"UNCONFIRMED": "收款結果未確認",
-	"FAILED": "送出失敗",
-	"CLOSED": "已結清",
-	"WRITTEN_OFF": "已核銷",
-};
-
 /** Hawkr Agent（採購助手）**一次 agent run 的生命週期狀態**。issue #2446 對外契約凍結的一部分。 */
 export const ProcurementRunStatus = {
 	QUEUED: "QUEUED",
@@ -879,7 +856,6 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
 export const ShippingMethod = {
 	TAQBIN: "3001",
 	SEVEN_ELEVEN_STORE_PICKUP: "3002",
-	UBER_INSTANT: "3003",
 	MERCHANT_DELIVERY: "3005",
 } as const;
 export type ShippingMethodCode = keyof typeof ShippingMethod;
@@ -888,13 +864,11 @@ export type ShippingMethodValue = (typeof ShippingMethod)[ShippingMethodCode];
 export const SHIPPING_METHOD_LABEL: Record<string, string> = {
 	"3001": "黑貓宅急便",
 	"3002": "7-11店到店",
-	"3003": "Uber 即時配送",
 	"3005": "商家自行配送",
 };
 
 /** 物流大類分類。獨立於 ShippingMethod（後者為具體物流商）：本枚舉表達「超商 C2C / 宅配到府」這個上層分類，供 onboarding 設定與 PayUni 對接時的分流判斷使用。 */
 export const ShippingType = {
-	CVS_C2C: "3651",
 	HOME_DELIVERY: "3652",
 	MERCHANT_DELIVERY: "3654",
 } as const;
@@ -902,7 +876,6 @@ export type ShippingTypeCode = keyof typeof ShippingType;
 export type ShippingTypeValue = (typeof ShippingType)[ShippingTypeCode];
 
 export const SHIPPING_TYPE_LABEL: Record<string, string> = {
-	"3651": "超商店到店",
 	"3652": "宅配到府",
 	"3654": "商家自送",
 };
@@ -1556,14 +1529,12 @@ export const COLLECTION_MODEL_LABEL: Record<string, string> = {
 /** 履約模式——**誰負責把貨送到**。訂單快照六欄之一。⚠️ 與 `ShippingMethod` **不完全正交**：`MERCHANT_DELIVERY`(3005) 必然是 `SELLER_MANAGED`，由 `chk_orders_fulfillment_mode_consistent` 保證兩欄一致，否則兩份真相必然漂移。 */
 export const FulfillmentMode = {
 	SELLER_MANAGED: "SELLER_MANAGED",
-	PLATFORM_LOGISTICS: "PLATFORM_LOGISTICS",
 } as const;
 export type FulfillmentModeCode = keyof typeof FulfillmentMode;
 export type FulfillmentModeValue = (typeof FulfillmentMode)[FulfillmentModeCode];
 
 export const FULFILLMENT_MODE_LABEL: Record<string, string> = {
 	"SELLER_MANAGED": "賣家自行履約",
-	"PLATFORM_LOGISTICS": "平台物流履約",
 };
 
 /** 買家發票開立模式——**誰對買家開票**。訂單快照六欄之一。**擴充 58 號既有 issuer→recipient 模型，不另立一套**。🔴 與 `collection_model` 由 `chk_orders_invoice_collection` 綁死：開票 issuer 必須與收款主體一致，否則收款證據與開票證據對不起來。 */
@@ -1577,126 +1548,6 @@ export type InvoiceModelValue = (typeof InvoiceModel)[InvoiceModelCode];
 export const INVOICE_MODEL_LABEL: Record<string, string> = {
 	"SELLER_TO_BUYER": "賣家對買家開立",
 	"PLATFORM_TO_BUYER": "平台對買家開立",
-};
-
-/** 雙分錄帳本的科目歸屬主體。🔴 **落地順序**：CodeMeta → `generate.sh --all` → DDL 的 CHECK → 程式碼；反過來做的話 `ledger_entries` 的 INSERT 會在 CHECK 上失敗，而症狀是「撥款流程 500」，不會有人聯想到是碼表沒生成。 */
-export const LedgerOwnerType = {
-	PLATFORM: "PLATFORM",
-	SELLER: "SELLER",
-	PROVIDER: "PROVIDER",
-} as const;
-export type LedgerOwnerTypeCode = keyof typeof LedgerOwnerType;
-export type LedgerOwnerTypeValue = (typeof LedgerOwnerType)[LedgerOwnerTypeCode];
-
-export const LEDGER_OWNER_TYPE_LABEL: Record<string, string> = {
-	"PLATFORM": "平台",
-	"SELLER": "賣家",
-	"PROVIDER": "物流商",
-};
-
-/** 雙分錄帳本的科目代碼，18 值（2026-09-12 依 `ADR-010` 補上「應收」這一側的 5 值；原 13 值零 RECEIVABLE，兩個 PAYABLE 都是「平台欠別人」）。每一筆交易的借貸兩方各取本表一值；收斂點斷言 `SUM(debit) = SUM(credit)`，不平衡一律拒絕寫入。 */
-export const LedgerAccountCode = {
-	PLATFORM_COLLECTED_CASH: "PLATFORM_COLLECTED_CASH",
-	PLATFORM_PAYOUT_CASH: "PLATFORM_PAYOUT_CASH",
-	PLATFORM_LOGISTICS_RECOVERY: "PLATFORM_LOGISTICS_RECOVERY",
-	PLATFORM_DISCOUNT_SUBSIDY: "PLATFORM_DISCOUNT_SUBSIDY",
-	PLATFORM_FEE_INCOME: "PLATFORM_FEE_INCOME",
-	PLATFORM_SERVICE_FEE_INCOME: "PLATFORM_SERVICE_FEE_INCOME",
-	PLATFORM_FEE_EXPENSE: "PLATFORM_FEE_EXPENSE",
-	PLATFORM_LOGISTICS_COST: "PLATFORM_LOGISTICS_COST",
-	SELLER_PAYABLE: "SELLER_PAYABLE",
-	SELLER_DISCOUNT_BORNE: "SELLER_DISCOUNT_BORNE",
-	SELLER_HOLD: "SELLER_HOLD",
-	SELLER_MANUAL_ADJUSTMENT: "SELLER_MANUAL_ADJUSTMENT",
-	PROVIDER_PAYABLE: "PROVIDER_PAYABLE",
-	SELLER_LOGISTICS_RECEIVABLE: "SELLER_LOGISTICS_RECEIVABLE",
-	PLATFORM_LOGISTICS_SERVICE_INCOME: "PLATFORM_LOGISTICS_SERVICE_INCOME",
-	PLATFORM_COLLECTION_FEE_EXPENSE: "PLATFORM_COLLECTION_FEE_EXPENSE",
-	SELLER_LOGISTICS_CREDIT: "SELLER_LOGISTICS_CREDIT",
-	PLATFORM_OPERATING_CASH: "PLATFORM_OPERATING_CASH",
-} as const;
-export type LedgerAccountCodeCode = keyof typeof LedgerAccountCode;
-export type LedgerAccountCodeValue = (typeof LedgerAccountCode)[LedgerAccountCodeCode];
-
-export const LEDGER_ACCOUNT_CODE_LABEL: Record<string, string> = {
-	"PLATFORM_COLLECTED_CASH": "平台代收現金",
-	"PLATFORM_PAYOUT_CASH": "平台撥出現金",
-	"PLATFORM_LOGISTICS_RECOVERY": "平台物流費回收",
-	"PLATFORM_DISCOUNT_SUBSIDY": "平台折扣補貼",
-	"PLATFORM_FEE_INCOME": "平台手續費收入",
-	"PLATFORM_SERVICE_FEE_INCOME": "平台服務費收入",
-	"PLATFORM_FEE_EXPENSE": "平台手續費支出",
-	"PLATFORM_LOGISTICS_COST": "平台物流成本",
-	"SELLER_PAYABLE": "應付賣家",
-	"SELLER_DISCOUNT_BORNE": "賣家負擔折扣",
-	"SELLER_HOLD": "賣家保留款",
-	"SELLER_MANUAL_ADJUSTMENT": "賣家可稽核調整",
-	"PROVIDER_PAYABLE": "應付物流商",
-	"SELLER_LOGISTICS_RECEIVABLE": "賣家物流應收",
-	"PLATFORM_LOGISTICS_SERVICE_INCOME": "平台物流服務費收入",
-	"PLATFORM_COLLECTION_FEE_EXPENSE": "平台收款通道手續費",
-	"SELLER_LOGISTICS_CREDIT": "賣家物流貸記",
-	"PLATFORM_OPERATING_CASH": "平台自有現金",
-};
-
-/** 雙分錄帳本的交易類型，17 值（2026-09-12 依 `ADR-010` 新增 6 值承載 SELLER_DIRECT 的物流財務軸）。🔴 **`LOGISTICS_COST_ACCRUAL` 與 `PROVIDER_SETTLEMENT` 在兩個商流下是同名的兩種分錄**——科目對由 `ledger_transactions.commerce_model` 決定，不由 txn_type 單獨決定；逐條對照見 70 §3.8。⚠️ 退款沖銷**拆成商品與運費兩個值**：兩者的費基影響不同（商品退款進 `fee_base` 減項，運費不進），合成一個值會讓費基算出一個看起來合理但錯的數字。本 enum 為本波新建、無存量資料，故直接以拆分後的形式落地。 */
-export const LedgerTxnType = {
-	ORDER_ACCRUAL: "ORDER_ACCRUAL",
-	REFUND_REVERSAL_GOODS: "REFUND_REVERSAL_GOODS",
-	REFUND_REVERSAL_SHIPPING: "REFUND_REVERSAL_SHIPPING",
-	PAYOUT_FEE: "PAYOUT_FEE",
-	PLATFORM_SERVICE_FEE: "PLATFORM_SERVICE_FEE",
-	HOLD_APPLY: "HOLD_APPLY",
-	HOLD_RELEASE: "HOLD_RELEASE",
-	PAYOUT_SETTLE: "PAYOUT_SETTLE",
-	MANUAL_ADJUSTMENT: "MANUAL_ADJUSTMENT",
-	LOGISTICS_COST_ACCRUAL: "LOGISTICS_COST_ACCRUAL",
-	PROVIDER_SETTLEMENT: "PROVIDER_SETTLEMENT",
-	LOGISTICS_RECEIVABLE_ACCRUAL: "LOGISTICS_RECEIVABLE_ACCRUAL",
-	LOGISTICS_COLLECTION_SETTLED: "LOGISTICS_COLLECTION_SETTLED",
-	LOGISTICS_TRUE_UP: "LOGISTICS_TRUE_UP",
-	LOGISTICS_CREDIT_ISSUE: "LOGISTICS_CREDIT_ISSUE",
-	LOGISTICS_CREDIT_APPLY: "LOGISTICS_CREDIT_APPLY",
-	COLLECTION_FEE_ACCRUAL: "COLLECTION_FEE_ACCRUAL",
-} as const;
-export type LedgerTxnTypeCode = keyof typeof LedgerTxnType;
-export type LedgerTxnTypeValue = (typeof LedgerTxnType)[LedgerTxnTypeCode];
-
-export const LEDGER_TXN_TYPE_LABEL: Record<string, string> = {
-	"ORDER_ACCRUAL": "訂單應計",
-	"REFUND_REVERSAL_GOODS": "商品退款沖銷",
-	"REFUND_REVERSAL_SHIPPING": "運費退款沖銷",
-	"PAYOUT_FEE": "撥款指示費",
-	"PLATFORM_SERVICE_FEE": "平台服務費",
-	"HOLD_APPLY": "保留款設定",
-	"HOLD_RELEASE": "保留款解除",
-	"PAYOUT_SETTLE": "撥款結清",
-	"MANUAL_ADJUSTMENT": "可稽核調整",
-	"LOGISTICS_COST_ACCRUAL": "物流成本應計",
-	"PROVIDER_SETTLEMENT": "物流商結算",
-	"LOGISTICS_RECEIVABLE_ACCRUAL": "物流應收認列",
-	"LOGISTICS_COLLECTION_SETTLED": "物流收款入帳",
-	"LOGISTICS_TRUE_UP": "物流成本 true-up",
-	"LOGISTICS_CREDIT_ISSUE": "物流貸記發生",
-	"LOGISTICS_CREDIT_APPLY": "物流貸記抵扣",
-	"COLLECTION_FEE_ACCRUAL": "收款手續費（平台負擔例外）",
-};
-
-/** 物流額外成本的**責任成因**（承 `ADR-004`）。🔴 **依成因判定，不依費用名稱**——同一個「取消費」在賣家改地址與外送員失聯兩種情況下歸屬完全不同。 */
-export const ResponsibilityCause = {
-	SELLER_CAUSED: "SELLER_CAUSED",
-	BUYER_CAUSED: "BUYER_CAUSED",
-	PLATFORM_CAUSED: "PLATFORM_CAUSED",
-	PROVIDER_CAUSED: "PROVIDER_CAUSED",
-} as const;
-export type ResponsibilityCauseCode = keyof typeof ResponsibilityCause;
-export type ResponsibilityCauseValue = (typeof ResponsibilityCause)[ResponsibilityCauseCode];
-
-export const RESPONSIBILITY_CAUSE_LABEL: Record<string, string> = {
-	"SELLER_CAUSED": "賣家原因",
-	"BUYER_CAUSED": "買家原因",
-	"PLATFORM_CAUSED": "平台或系統原因",
-	"PROVIDER_CAUSED": "物流商原因",
 };
 
 /** ADM 代行營運的稽核動作類型。Code 與 Value 一致（UPPER_SNAKE_CASE，直接存讀可辨識文字），對齊 EventType 系列字串式 value 設計。`riskLevel` 不是本 enum 的欄位，由 delegation 模組的 `RiskLevel()`（`internal/modules/delegation/internal/model`）純函式決定（未登錄的 action 一律回 high，忘記登記的後果必須是多記一次高風險而非靜默降級）；CodeMeta enum 內禁止放業務輔助邏輯。四個 READ 動作只在讀取被拒絕時寫入，result 恆為 FAILED、biz_code 僅 9262 / 9263 / 9275 三者，讀取成功一律不落稽核（可觀測性由 access log 承擔）。 */

@@ -327,35 +327,10 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion}) {
 				t.Fatalf("public listing=%+v", st)
 			}
-		} else if slices.Contains([]Capability{CapProductManage, CapShippingSetup, CapAccountClose}, st.Capability) {
+		} else if slices.Contains([]Capability{CapProductManage, CapAccountClose}, st.Capability) {
 			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion}) {
 				t.Fatalf("%s=%+v", st.Capability, st)
 			}
 		}
-	}
-}
-
-// 物流建店的前置條件是 KYC 申請核准，Authorize（經 ActingStore）從資料庫讀開通條件：沒有核准回 FailedPrecondition，
-// reason SELLER_REQUIREMENT_MISSING，metadata 帶 ONBOARDING_COMPLETE；核准的店家通過；停權仍是 PermissionDenied。
-func TestActingStoreRequiresAnApprovedKYCForShippingSetup(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	account, _ := f.open(t)
-	_, err := f.module.ActingStore(ctx, account, CapShippingSetup)
-	ae := apperrOf(t, err)
-	if ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonSellerRequirementMissing || ae.Metadata[MissingRequirementsMetadataKey] != "ONBOARDING_COMPLETE" {
-		t.Fatalf("unapproved store: %+v", ae)
-	}
-	if _, err := f.module.ActingStore(ctx, account, CapProductManage); err != nil {
-		t.Fatalf("product manage does not depend on KYC: %v", err)
-	}
-	approvedAccount, approved := f.exposable(t)
-	if got, err := f.module.ActingStore(ctx, approvedAccount, CapShippingSetup); err != nil || got.StoreID != approved.StoreID {
-		t.Fatalf("approved store: store=%+v err=%v", got, err)
-	}
-	f.suspend(t, approved.StoreID)
-	if _, err := f.module.ActingStore(ctx, approvedAccount, CapShippingSetup); apperr.KindOf(err) != apperr.KindPermissionDenied {
-		t.Fatalf("suspended store: %v", err)
 	}
 }

@@ -356,25 +356,6 @@ export const SELLER_CANCEL_STATUS_LABEL: Record<string, string> = {
 	"30": "失敗",
 };
 
-/** 賣家物流建店狀態（PayUni 建店審核） */
-export const OnboardingStatus = {
-	PENDING_REVIEW: "3601",
-	ACTIVE: "3602",
-	REJECTED: "3603",
-	CLOSED: "3604",
-	PERMANENTLY_CLOSED: "3605",
-} as const;
-export type OnboardingStatusCode = keyof typeof OnboardingStatus;
-export type OnboardingStatusValue = (typeof OnboardingStatus)[OnboardingStatusCode];
-
-export const ONBOARDING_STATUS_LABEL: Record<string, string> = {
-	"3601": "待審核",
-	"3602": "已啟用",
-	"3603": "審核不通過",
-	"3604": "已關閉",
-	"3605": "永久關閉",
-};
-
 /** 購物車項目狀態（正常/結帳鎖定） */
 export const CartItemStatus = {
 	NORMAL: "0",
@@ -386,23 +367,6 @@ export type CartItemStatusValue = (typeof CartItemStatus)[CartItemStatusCode];
 export const CART_ITEM_STATUS_LABEL: Record<string, string> = {
 	"0": "正常",
 	"1": "鎖定中",
-};
-
-/** 賣家建店送 PayUni 設定 API（`/api/logistics/setting` / `/api/home_delivery/setting`）的外部呼叫四態狀態機。取代原 `payuni_submitted BOOLEAN`，並接管「宅配地址不可更新」「30 秒 cooldown 防 PayUni race」等業務規則的判定。前端依此判斷宅配地址欄位 readonly；後端建單時依此選用 DB 既有地址而非 request 地址。詳見 06-Shipping 設計書 §2.4 / §5.9 / §5.10。 */
-export const PayUniSubmitStatus = {
-	NONE: "4301",
-	REQUESTED: "4302",
-	SUCCEEDED: "4303",
-	FAILED: "4304",
-} as const;
-export type PayUniSubmitStatusCode = keyof typeof PayUniSubmitStatus;
-export type PayUniSubmitStatusValue = (typeof PayUniSubmitStatus)[PayUniSubmitStatusCode];
-
-export const PAY_UNI_SUBMIT_STATUS_LABEL: Record<string, string> = {
-	"4301": "未送 PayUni",
-	"4302": "送審中",
-	"4303": "已送 PayUni",
-	"4304": "送審失敗",
 };
 
 /** 貼文的發布狀態。cms_post 原本只有 hidden_at 這個平台強制下架旗標、沒有發布狀態概念；代行營運要能建立草稿而不讓貼文當場進入買家 feed，故新增本欄。「已排程待發布」不是本 enum 的值，由 cms_post.schedule_state = pending 表達：publish_status 答「貼文現在對買家可不可見」、schedule_state 答「有沒有一個待執行的排程任務」，同一個事實不放兩個載體。碼段依據：避開 PayUniSubmitStatus 使用的 4300 段，採用 4400 段。詳見 [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)。 */
@@ -433,29 +397,6 @@ export const SELLER_SUSPENSION_REASON_LABEL: Record<string, string> = {
 	"9601": "違反平台規範",
 	"9602": "屢勸不改",
 	"9603": "其他",
-};
-
-/** 賣家物流應收的生命週期（承 70 §3.2）。 */
-export const LogisticsReceivableStatus = {
-	PENDING: "PENDING",
-	SUBMITTED: "SUBMITTED",
-	SETTLED: "SETTLED",
-	UNCONFIRMED: "UNCONFIRMED",
-	FAILED: "FAILED",
-	CLOSED: "CLOSED",
-	WRITTEN_OFF: "WRITTEN_OFF",
-} as const;
-export type LogisticsReceivableStatusCode = keyof typeof LogisticsReceivableStatus;
-export type LogisticsReceivableStatusValue = (typeof LogisticsReceivableStatus)[LogisticsReceivableStatusCode];
-
-export const LOGISTICS_RECEIVABLE_STATUS_LABEL: Record<string, string> = {
-	"PENDING": "待收款",
-	"SUBMITTED": "已送出待入帳",
-	"SETTLED": "已收款",
-	"UNCONFIRMED": "收款結果未確認",
-	"FAILED": "送出失敗",
-	"CLOSED": "已結清",
-	"WRITTEN_OFF": "已核銷",
 };
 
 /** Hawkr Agent（採購助手）**一次 agent run 的生命週期狀態**。issue #2446 對外契約凍結的一部分。 */
@@ -1106,7 +1047,6 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
 export const ShippingMethod = {
 	TAQBIN: "3001",
 	SEVEN_ELEVEN_STORE_PICKUP: "3002",
-	UBER_INSTANT: "3003",
 	MERCHANT_DELIVERY: "3005",
 } as const;
 export type ShippingMethodCode = keyof typeof ShippingMethod;
@@ -1115,13 +1055,11 @@ export type ShippingMethodValue = (typeof ShippingMethod)[ShippingMethodCode];
 export const SHIPPING_METHOD_LABEL: Record<string, string> = {
 	"3001": "黑貓宅急便",
 	"3002": "7-11店到店",
-	"3003": "Uber 即時配送",
 	"3005": "商家自行配送",
 };
 
 /** 物流大類分類。獨立於 ShippingMethod（後者為具體物流商）：本枚舉表達「超商 C2C / 宅配到府」這個上層分類，供 onboarding 設定與 PayUni 對接時的分流判斷使用。 */
 export const ShippingType = {
-	CVS_C2C: "3651",
 	HOME_DELIVERY: "3652",
 	MERCHANT_DELIVERY: "3654",
 } as const;
@@ -1129,7 +1067,6 @@ export type ShippingTypeCode = keyof typeof ShippingType;
 export type ShippingTypeValue = (typeof ShippingType)[ShippingTypeCode];
 
 export const SHIPPING_TYPE_LABEL: Record<string, string> = {
-	"3651": "超商店到店",
 	"3652": "宅配到府",
 	"3654": "商家自送",
 };
@@ -1870,14 +1807,12 @@ export const COLLECTION_MODEL_LABEL: Record<string, string> = {
 /** 履約模式——**誰負責把貨送到**。訂單快照六欄之一。⚠️ 與 `ShippingMethod` **不完全正交**：`MERCHANT_DELIVERY`(3005) 必然是 `SELLER_MANAGED`，由 `chk_orders_fulfillment_mode_consistent` 保證兩欄一致，否則兩份真相必然漂移。 */
 export const FulfillmentMode = {
 	SELLER_MANAGED: "SELLER_MANAGED",
-	PLATFORM_LOGISTICS: "PLATFORM_LOGISTICS",
 } as const;
 export type FulfillmentModeCode = keyof typeof FulfillmentMode;
 export type FulfillmentModeValue = (typeof FulfillmentMode)[FulfillmentModeCode];
 
 export const FULFILLMENT_MODE_LABEL: Record<string, string> = {
 	"SELLER_MANAGED": "賣家自行履約",
-	"PLATFORM_LOGISTICS": "平台物流履約",
 };
 
 /** 買家發票開立模式——**誰對買家開票**。訂單快照六欄之一。**擴充 58 號既有 issuer→recipient 模型，不另立一套**。🔴 與 `collection_model` 由 `chk_orders_invoice_collection` 綁死：開票 issuer 必須與收款主體一致，否則收款證據與開票證據對不起來。 */
@@ -1891,23 +1826,6 @@ export type InvoiceModelValue = (typeof InvoiceModel)[InvoiceModelCode];
 export const INVOICE_MODEL_LABEL: Record<string, string> = {
 	"SELLER_TO_BUYER": "賣家對買家開立",
 	"PLATFORM_TO_BUYER": "平台對買家開立",
-};
-
-/** 物流額外成本的**責任成因**（承 `ADR-004`）。🔴 **依成因判定，不依費用名稱**——同一個「取消費」在賣家改地址與外送員失聯兩種情況下歸屬完全不同。 */
-export const ResponsibilityCause = {
-	SELLER_CAUSED: "SELLER_CAUSED",
-	BUYER_CAUSED: "BUYER_CAUSED",
-	PLATFORM_CAUSED: "PLATFORM_CAUSED",
-	PROVIDER_CAUSED: "PROVIDER_CAUSED",
-} as const;
-export type ResponsibilityCauseCode = keyof typeof ResponsibilityCause;
-export type ResponsibilityCauseValue = (typeof ResponsibilityCause)[ResponsibilityCauseCode];
-
-export const RESPONSIBILITY_CAUSE_LABEL: Record<string, string> = {
-	"SELLER_CAUSED": "賣家原因",
-	"BUYER_CAUSED": "買家原因",
-	"PLATFORM_CAUSED": "平台或系統原因",
-	"PROVIDER_CAUSED": "物流商原因",
 };
 
 /** 售後證據類型。 */

@@ -70,7 +70,7 @@ class CollectionModelGuardContractTest {
     private static OrderPolicySnapshot policyWith(String collectionModel) {
         return new OrderPolicySnapshot(
                 CommerceModel.SELLER_DIRECT.value(), collectionModel,
-                FulfillmentMode.PLATFORM_LOGISTICS.value(), InvoiceModel.SELLER_TO_BUYER.value(),
+                FulfillmentMode.SELLER_MANAGED.value(), InvoiceModel.SELLER_TO_BUYER.value(),
                 OrderPolicyResolver.POLICY_VERSION);
     }
 

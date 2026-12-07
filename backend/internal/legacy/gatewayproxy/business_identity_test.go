@@ -225,70 +225,11 @@ func TestForwardBusinessIdentity(t *testing.T) {
 
 func TestPendingDeletionKeepsFulfilmentAndDropsBusinessCapabilities(t *testing.T) {
 	got := tokensOf(seller.ActiveCapabilities(seller.CapabilitiesOf(storeIn(seller.PendingDeletion))))
-	if slices.Contains(got, "CAP_PRODUCT_MANAGE") || slices.Contains(got, "CAP_MARKETING") || slices.Contains(got, "CAP_SHIPPING_SETUP") || !slices.Contains(got, "CAP_ORDER_FULFILL") {
+	if slices.Contains(got, "CAP_PRODUCT_MANAGE") || slices.Contains(got, "CAP_MARKETING") || !slices.Contains(got, "CAP_ORDER_FULFILL") {
 		t.Fatalf("等待刪除的能力 = %v", got)
 	}
 }
 
-// 經 ServeHTTP：header 的 CAP_SHIPPING_SETUP 跟著 seller 讀出的 KYC 條件（Store.Conditions 的 KYCApproved 與 TransfersActive）。
-func TestForwardedHeaderFollowsTheKYCCondition(t *testing.T) {
-	do := func(st seller.Store) (status int, tokens []string, upstream int) {
-		l := sellerLookupFunc(func(context.Context, int64) (seller.Store, error) { return st, nil })
-		h, err := New("http://gateway.invalid", func(context.Context) (Caller, bool) {
-			return Caller{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 7, Roles: []identity.Role{identity.RoleSeller}}}, true
-		}, buyerLookupFunc(func(context.Context, int64) (int64, error) { return 71, nil }), l, nil, slog.New(slog.DiscardHandler))
-		if err != nil {
-			t.Fatal(err)
-		}
-		h.(*forwarder).proxy.Transport = transportFunc(func(req *http.Request) (*http.Response, error) {
-			upstream++
-			tokens = capabilityTokens(req.Header)
-			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
-		})
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/test", nil))
-		return w.Code, tokens, upstream
-	}
-	for _, kyc := range []bool{false, true} {
-		state := storeIn(seller.Active)
-		state.Conditions.KYCApproved, state.Conditions.TransfersActive = kyc, kyc
-		status, tokens, upstream := do(state)
-		if status != 200 || upstream != 1 || !slices.Contains(tokens, "CAP_PRODUCT_MANAGE") {
-			t.Fatalf("kyc %v: status=%d upstream=%d tokens=%v", kyc, status, upstream, tokens)
-		}
-		if got := slices.Contains(tokens, "CAP_SHIPPING_SETUP"); got != kyc {
-			t.Errorf("kyc %v: header has CAP_SHIPPING_SETUP=%v (%v)", kyc, got, tokens)
-		}
-	}
-}
-
-// header 只放啟用的動作類能力：物流建店在 KYC 核准之前不放，店家的狀態 PUBLIC_LISTING 無論啟用與否都不放。
-func TestHeaderCarriesOnlyActiveActionCapabilities(t *testing.T) {
-	for _, kyc := range []bool{false, true} {
-		state := storeIn(seller.Active)
-		state.Conditions.KYCApproved, state.Conditions.TransfersActive = kyc, kyc
-		var c Caller
-		statuses := seller.CapabilitiesOf(state)
-		if err := currentStoreOf(state, statuses, &c); err != nil {
-			t.Fatal(err)
-		}
-		tokens := strings.Split(capabilitiesHeader(c.SellerCapabilities), ",")
-		if got := slices.Contains(tokens, "CAP_SHIPPING_SETUP"); got != kyc {
-			t.Errorf("kyc %v: header %v has CAP_SHIPPING_SETUP=%v", kyc, tokens, got)
-		}
-		if slices.Contains(tokens, string(seller.CapPublicListing)) || !slices.Contains(tokens, "CAP_PRODUCT_MANAGE") {
-			t.Errorf("kyc %v: header %v", kyc, tokens)
-		}
-		for _, token := range tokens {
-			if !slices.Contains(tokensOf(seller.Capabilities()), token) {
-				t.Errorf("kyc %v: %s 不是可以授權的能力", kyc, token)
-			}
-		}
-	}
-}
-
-// seller 模組的能力名稱與 gateway 的 authz 能力 token 必須一對一：任何一邊多或少，單體帶的集合就會被 gateway 以契約錯誤拒絕，
-// 或有能力卻永遠不被承認。
 func TestCapabilityTokensMatchGateway(t *testing.T) {
 	src, err := os.ReadFile("../../../gateway/internal/authz/capability.go")
 	if err != nil {

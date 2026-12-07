@@ -251,44 +251,24 @@ const (
 	AftersaleConfirmReceiptBlocked             int32 = 9026
 
 	// 物流履約業務碼（9500~9699）
-	FulfillmentCommerceModelLocked              int32 = 9501
 	FulfillmentConsignmentAgreementRequired     int32 = 9502
 	FulfillmentProviderNotEnabled               int32 = 9503
 	FulfillmentCommerceModelUnknown             int32 = 9504
 	PlatformCollectionNotConfigured             int32 = 9505
-	ReceiptConfirmationAlreadyDone              int32 = 9530
-	ReceiptConfirmationNotReady                 int32 = 9531
-	ReceiptConfirmationDisputed                 int32 = 9532
-	ReceiptDisputeAlreadyOpen                   int32 = 9533
-	ReceiptDisputeNotAllowed                    int32 = 9534
-	ReceiptReviewAlreadyOpen                    int32 = 9535
 	SellerInvoiceObligationNotFound             int32 = 9540
-	SellerInvoiceObligationStateInvalid         int32 = 9541
 	SellerInvoiceObligationFileRequired         int32 = 9542
-	SellerInvoiceObligationAmountMismatch       int32 = 9543
-	SellerInvoiceObligationBuyerMismatch        int32 = 9544
 	SellerInvoiceObligationRejectReasonRequired int32 = 9545
-	ProviderStatementLineDuplicate              int32 = 9546
 	SettlementNotFound                          int32 = 9550
-	SettlementPayoutBlocked                     int32 = 9551
 	SettlementPayoutNotApplicable               int32 = 9552
 	SettlementPayoutInputUnavailable            int32 = 9553
-	SettlementAlreadyHeld                       int32 = 9554
 	SettlementHoldNotFound                      int32 = 9555
 	SettlementHoldReasonRequired                int32 = 9556
-	SettlementInstructionAlreadyIssued          int32 = 9557
-	SettlementPeriodNotClosed                   int32 = 9558
-	FulfillmentIdempotencyPayloadMismatch       int32 = 9560
 	FulfillmentOperationInProgress              int32 = 9561
 	LedgerEntryNotFound                         int32 = 9565
-	LedgerTransactionUnbalanced                 int32 = 9566
 	LedgerAdjustmentReasonRequired              int32 = 9567
 	ExceptionCaseNotFound                       int32 = 9570
-	ExceptionCaseStateInvalid                   int32 = 9571
 	ExceptionCaseResolutionNotFound             int32 = 9572
 	ExceptionCaseReviewSelfApprovalDenied       int32 = 9573
-	ExceptionCaseResolutionAlreadyReviewed      int32 = 9574
-	ExceptionCaseImpactPreviewStale             int32 = 9575
 
 	// 平台功能開通業務碼（9700~9709）
 	FeatureAddressLookupDisabled  int32 = 9700
@@ -510,44 +490,24 @@ var bizCodeMessages = map[int32]string{
 	9022: "零元訂單不允許此退款決議：%s（沒收錢無退款概念，僅允許退貨退款 / 拒絕 / 券補償）",
 	9025: "補償券發放失敗：%s",
 	9026: "訂單有進行中的退貨 / 退款 / 申訴售後案件，無法確認收貨",
-	9501: "訂單的履約模式已鎖定，無法變更",
 	9502: "尚未完成受託代銷附約，暫時無法以此方式結帳",
 	9503: "此配送服務尚未開放",
 	9504: "無法判定履約模式，請稍後再試",
 	9505: "平台代收設定尚未完成，暫時無法以此方式結帳",
-	9530: "本訂單已完成收貨確認",
-	9531: "商品尚未送達，暫時無法確認收貨",
-	9532: "本訂單有處理中的爭議，暫時無法確認收貨",
-	9533: "本訂單已有處理中的爭議",
-	9534: "目前狀態不允許提出爭議",
-	9535: "本訂單已有進行中的人工裁決案",
 	9540: "發票任務不存在",
-	9541: "目前狀態不允許此操作",
 	9542: "請先上傳發票檔案",
-	9543: "發票金額與應開金額不符",
-	9544: "買受人統一編號與平台不符",
 	9545: "退件必須填寫原因",
-	9546: "該帳單列已匯入過",
 	9550: "結算單不存在",
-	9551: "尚未符合撥款條件",
 	9552: "本訂單不適用平台撥款",
 	9553: "撥款資格的資料暫時讀不到，請稍後再試",
-	9554: "本結算單已有未解除的暫停撥款",
 	9555: "查無未解除的暫停撥款",
 	9556: "暫停或解除撥款必須填寫原因",
-	9557: "本結算單已產生撥款指示",
-	9558: "結算期尚未關帳",
-	9560: "相同的請求識別碼帶了不同的內容",
 	9561: "相同的操作正在處理中，請稍候",
 	9565: "帳本分錄不存在",
-	9566: "分錄不平衡，已拒絕寫入",
 	9567: "可稽核調整必須填寫原因與依據",
 	9570: "案件不存在",
-	9571: "案件目前狀態不允許此操作",
 	9572: "處置提案不存在",
 	9573: "覆核者不得為提案者",
-	9574: "本提案已完成覆核",
-	9575: "影響預覽已過期，請重新產生後再覆核",
 	9700: "地址查詢服務尚未開通，請手動輸入完整地址",
 	9703: "AI 助理尚未開通，請稍後再試",
 	9704: "金流商家建檔服務尚未開通，請稍後再試",

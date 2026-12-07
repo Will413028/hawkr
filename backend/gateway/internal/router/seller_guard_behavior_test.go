@@ -174,7 +174,6 @@ func TestRequireSellerChecksOnlyCapabilityMembership(t *testing.T) {
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
 	r.GET("/business", requireSeller(authz.CapProductManage), ok)
 	r.GET("/fulfill", requireSeller(authz.CapOrderFulfill), ok)
-	r.GET("/shipping-setup", requireSeller(authz.CapShippingSetup), ok)
 	do := func(path string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
@@ -202,43 +201,5 @@ func TestRequireSellerChecksOnlyCapabilityMembership(t *testing.T) {
 	caps, suspended = authz.AllCapabilities, "9601"
 	if w := do("/business"); w.Code != http.StatusOK {
 		t.Fatalf("集合含 cap：want 200, got %d %s", w.Code, w.Body)
-	}
-}
-
-// 物流建店要 CAP_SHIPPING_SETUP：有 CAP_PRODUCT_MANAGE 但單體沒有授予它（KYC 流程未核准）時被擋下，回 403（沒有停權，
-// 不是 9240）；授予之後放行。
-func TestShippingSetupIsDeniedWithoutItsOwnCapability(t *testing.T) {
-	prevSkip := middleware.SkipRoleCheck
-	middleware.SkipRoleCheck = false
-	t.Cleanup(func() { middleware.SkipRoleCheck = prevSkip })
-
-	gin.SetMode(gin.TestMode)
-	var caps []authz.Capability
-	r := gin.New()
-	r.Use(func(c *gin.Context) {
-		c.Set("accountType", middleware.AccountTypeSeller)
-		c.Set("sellerSuspended", "")
-		c.Set("sellerCapabilities", caps)
-		c.Next()
-	})
-	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
-	r.GET("/read", requireSeller(authz.CapProductManage), ok)
-	r.GET("/setup", requireSeller(authz.CapShippingSetup), ok)
-	do := func(path string) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
-		return w
-	}
-
-	caps = []authz.Capability{authz.CapProductManage, authz.CapOrderFulfill}
-	if w := do("/setup"); w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), "9240") {
-		t.Fatalf("KYC 未核准：want 403 且不是 9240，got %d %s", w.Code, w.Body)
-	}
-	if w := do("/read"); w.Code != http.StatusOK {
-		t.Fatalf("唯讀仍是 CAP_PRODUCT_MANAGE：want 200, got %d %s", w.Code, w.Body)
-	}
-	caps = append(caps, authz.CapShippingSetup)
-	if w := do("/setup"); w.Code != http.StatusOK {
-		t.Fatalf("已授予：want 200, got %d %s", w.Code, w.Body)
 	}
 }

@@ -340,8 +340,8 @@ enum SellerCapability {
   SELLER_CAPABILITY_INVOICE_MANAGE = 12;
   // 稅務身分的申請、補件與延長。
   SELLER_CAPABILITY_INVOICE_TAX_REMEDY = 13;
-  // 物流建店、啟用與關閉配送方式。前置條件是開通完成（SELLER_REQUIREMENT_ONBOARDING_COMPLETE：平台審核核准且收款帳戶的轉帳能力啟用）。
-  SELLER_CAPABILITY_SHIPPING_SETUP = 14;
+  reserved 14;
+  reserved "SELLER_CAPABILITY_SHIPPING_SETUP";
   // 店家的狀態：買家看得到店面、可以結帳。缺的條件是公開曝光的全部條件（SellerRequirement）。這是狀態而不是
   // 賣家能做的動作，只出現在 GetMyStore 的 capabilities，沒有任何方法需要它；「至少一個上架商品」由商品的曝光端檢查，不在其中。
   SELLER_CAPABILITY_PUBLIC_LISTING = 15;

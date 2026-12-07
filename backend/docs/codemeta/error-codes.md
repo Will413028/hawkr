@@ -413,7 +413,6 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 | AFTERSALE_CASE_NOT_UNDER_APPEAL | 9021 | 案件未申訴，無仲裁資料 |
 | AFTERSALE_RESOLUTION_NOT_ALLOWED_FOR_ZERO_AMOUNT | 9022 | 零元訂單不允許此退款決議：%s（沒收錢無退款概念，僅允許退貨退款 / 拒絕 / 券補償） |
  退貨方式須與原出貨方式相同 |
- Uber 即時配送訂單暫不支援退貨退款，請選擇其他售後決議 |
 | AFTERSALE_COUPON_COMPENSATION_FAILED | 9025 | 補償券發放失敗：%s |
 | AFTERSALE_CONFIRM_RECEIPT_BLOCKED | 9026 | 訂單有進行中的退貨 / 退款 / 申訴售後案件，無法確認收貨 |
 
@@ -421,6 +420,7 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 
 > 號段由 [65 號物流履約平台設計書](../detailed-design/65-fulfillment-platform-detailed-design.md) 附錄 C.5.1 定案並統一指派：
 > **65 骨幹佔 `9501~9575`（實配 50 個），66／68／69 自 `9576` 起連號追加，不得在段內自己挑號。**
+> 2026-12-08（B3 步驟 2c）：已退場物流與金流流程的碼已刪除；刪除的號碼退役，不得重用。
 > 選新段而非續用 Shipping 段 `5051~5099`（餘 49）的理由：五本合計需求 > 49，且 `5046` 明文不可重用、`5043` 成因無記載。
 > 🔴 **配號按語意分群並留空位**（沿用 Invoice 段 `9301~9314`／`9320~9327`／`9330~9332` 的既有形狀），不按設計書分子段。
 
@@ -428,54 +428,33 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 
 | Name | Code | Message |
 |------|------|---------|
-| FULFILLMENT_COMMERCE_MODEL_LOCKED | 9501 | 訂單的履約模式已鎖定，無法變更 |
 | FULFILLMENT_CONSIGNMENT_AGREEMENT_REQUIRED | 9502 | 尚未完成受託代銷附約，暫時無法以此方式結帳 |
 | FULFILLMENT_PROVIDER_NOT_ENABLED | 9503 | 此配送服務尚未開放 |
 | FULFILLMENT_COMMERCE_MODEL_UNKNOWN | 9504 | 無法判定履約模式，請稍後再試 |
 | PLATFORM_COLLECTION_NOT_CONFIGURED | 9505 | 平台代收設定尚未完成，暫時無法以此方式結帳 |
-
-**群 D｜收貨確認（E 軸）**
-
-| Name | Code | Message |
-|------|------|---------|
-| RECEIPT_CONFIRMATION_ALREADY_DONE | 9530 | 本訂單已完成收貨確認 |
-| RECEIPT_CONFIRMATION_NOT_READY | 9531 | 商品尚未送達，暫時無法確認收貨 |
-| RECEIPT_CONFIRMATION_DISPUTED | 9532 | 本訂單有處理中的爭議，暫時無法確認收貨 |
-| RECEIPT_DISPUTE_ALREADY_OPEN | 9533 | 本訂單已有處理中的爭議 |
-| RECEIPT_DISPUTE_NOT_ALLOWED | 9534 | 目前狀態不允許提出爭議 |
-| RECEIPT_REVIEW_ALREADY_OPEN | 9535 | 本訂單已有進行中的人工裁決案 |
 
 **群 E｜賣家發票（F 軸，對平台）**
 
 | Name | Code | Message |
 |------|------|---------|
 | SELLER_INVOICE_OBLIGATION_NOT_FOUND | 9540 | 發票任務不存在 |
-| SELLER_INVOICE_OBLIGATION_STATE_INVALID | 9541 | 目前狀態不允許此操作 |
 | SELLER_INVOICE_OBLIGATION_FILE_REQUIRED | 9542 | 請先上傳發票檔案 |
-| SELLER_INVOICE_OBLIGATION_AMOUNT_MISMATCH | 9543 | 發票金額與應開金額不符 |
-| SELLER_INVOICE_OBLIGATION_BUYER_MISMATCH | 9544 | 買受人統一編號與平台不符 |
 | SELLER_INVOICE_OBLIGATION_REJECT_REASON_REQUIRED | 9545 | 退件必須填寫原因 |
-| PROVIDER_STATEMENT_LINE_DUPLICATE | 9546 | 該帳單列已匯入過 |
 
 **群 F｜結算與撥款（G 軸）**
 
 | Name | Code | Message |
 |------|------|---------|
 | SETTLEMENT_NOT_FOUND | 9550 | 結算單不存在 |
-| SETTLEMENT_PAYOUT_BLOCKED | 9551 | 尚未符合撥款條件 |
 | SETTLEMENT_PAYOUT_NOT_APPLICABLE | 9552 | 本訂單不適用平台撥款 |
 | SETTLEMENT_PAYOUT_INPUT_UNAVAILABLE | 9553 | 撥款資格的資料暫時讀不到，請稍後再試 |
-| SETTLEMENT_ALREADY_HELD | 9554 | 本結算單已有未解除的暫停撥款 |
 | SETTLEMENT_HOLD_NOT_FOUND | 9555 | 查無未解除的暫停撥款 |
 | SETTLEMENT_HOLD_REASON_REQUIRED | 9556 | 暫停或解除撥款必須填寫原因 |
-| SETTLEMENT_INSTRUCTION_ALREADY_ISSUED | 9557 | 本結算單已產生撥款指示 |
-| SETTLEMENT_PERIOD_NOT_CLOSED | 9558 | 結算期尚未關帳 |
 
 **群 I｜冪等**
 
 | Name | Code | Message |
 |------|------|---------|
-| FULFILLMENT_IDEMPOTENCY_PAYLOAD_MISMATCH | 9560 | 相同的請求識別碼帶了不同的內容 |
 | FULFILLMENT_OPERATION_IN_PROGRESS | 9561 | 相同的操作正在處理中，請稍候 |
 
 **群 G｜帳本**
@@ -483,7 +462,6 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 | Name | Code | Message |
 |------|------|---------|
 | LEDGER_ENTRY_NOT_FOUND | 9565 | 帳本分錄不存在 |
-| LEDGER_TRANSACTION_UNBALANCED | 9566 | 分錄不平衡，已拒絕寫入 |
 | LEDGER_ADJUSTMENT_REASON_REQUIRED | 9567 | 可稽核調整必須填寫原因與依據 |
 
 **群 H｜異常案件與覆核**
@@ -491,11 +469,8 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 | Name | Code | Message |
 |------|------|---------|
 | EXCEPTION_CASE_NOT_FOUND | 9570 | 案件不存在 |
-| EXCEPTION_CASE_STATE_INVALID | 9571 | 案件目前狀態不允許此操作 |
 | EXCEPTION_CASE_RESOLUTION_NOT_FOUND | 9572 | 處置提案不存在 |
 | EXCEPTION_CASE_REVIEW_SELF_APPROVAL_DENIED | 9573 | 覆核者不得為提案者 |
-| EXCEPTION_CASE_RESOLUTION_ALREADY_REVIEWED | 9574 | 本提案已完成覆核 |
-| EXCEPTION_CASE_IMPACT_PREVIEW_STALE | 9575 | 影響預覽已過期，請重新產生後再覆核 |
 
 🔴 **下列碼必須登錄 `gateway/internal/response/bizhttp.go`，未登錄一律塌縮成 409**：
 

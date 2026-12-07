@@ -13,7 +13,7 @@ var (
 		CapAccountSelfRead, CapOrderFulfill, CapOrderContract, CapChatSend, CapChatRead,
 		CapNotification, CapContentContract, CapAccountClose, CapInvoiceTaxRemedy,
 	}
-	businessCapabilities = []Capability{CapStorefrontWrite, CapProductManage, CapMarketing, CapInvoiceManage, CapShippingSetup}
+	businessCapabilities = []Capability{CapStorefrontWrite, CapProductManage, CapMarketing, CapInvoiceManage}
 )
 
 func conditionsOf(status Status, kyc bool) Conditions {
@@ -70,30 +70,15 @@ func TestCapabilitiesOfReportsEveryCapabilityConsistently(t *testing.T) {
 	}
 }
 
-// 店家營運中：動作類能力都啟用，物流建店要 KYC 核准。
-func TestCapabilitiesOfShippingSetupNeedsAnApprovedKYC(t *testing.T) {
-	for _, kyc := range []bool{true, false} {
-		s := fullStore(Active, false)
-		if !kyc {
-			s = withoutKYC(s)
-		}
-		got := CapabilitiesOf(s)
-		for _, c := range Capabilities() {
-			st := statusOf(t, got, c)
-			if c == CapShippingSetup && !kyc {
-				if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementOnboardingComplete}) {
-					t.Fatalf("shipping setup without KYC = %+v", st)
-				}
-				continue
-			}
-			if !st.Active {
-				t.Fatalf("kyc %v: %s = %+v", kyc, c, st)
-			}
+func TestCapabilitiesOfActiveStoreEnablesEveryAction(t *testing.T) {
+	got := CapabilitiesOf(fullStore(Active, false))
+	for _, c := range Capabilities() {
+		if st := statusOf(t, got, c); !st.Active {
+			t.Fatalf("%s = %+v", c, st)
 		}
 	}
 }
 
-// 停權時只剩能力檢查 ADR 的白名單，其餘缺 NOT_SUSPENDED；物流建店同時缺 KYC 時兩項都列。
 func TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist(t *testing.T) {
 	{
 		s := fullStore(Active, true)
@@ -110,13 +95,9 @@ func TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist(t *testing.T) {
 				t.Fatalf("%s missing=%v", c, st.Missing)
 			}
 		}
-		if st := statusOf(t, CapabilitiesOf(withoutKYC(s)), CapShippingSetup); !slices.Equal(st.Missing, []Requirement{RequirementNotSuspended, RequirementOnboardingComplete}) {
-			t.Fatalf("unapproved shipping setup missing=%v", st.Missing)
-		}
 	}
 }
 
-// 等待刪除時經營類（含物流建店）與關店缺 NOT_PENDING_DELETION，履約類照常。
 func TestCapabilitiesOfPendingDeletionWithholdsBusinessCapabilitiesAndClose(t *testing.T) {
 	s := fullStore(PendingDeletion, false)
 	got := CapabilitiesOf(s)
@@ -129,9 +110,6 @@ func TestCapabilitiesOfPendingDeletionWithholdsBusinessCapabilitiesAndClose(t *t
 		if !denied && !st.Active {
 			t.Fatalf("%s = %+v", c, st)
 		}
-	}
-	if st := statusOf(t, CapabilitiesOf(withoutKYC(s)), CapShippingSetup); !slices.Equal(st.Missing, []Requirement{RequirementOnboardingComplete, RequirementNotPendingDeletion}) {
-		t.Fatalf("unapproved shipping setup missing=%v", st.Missing)
 	}
 	both := ActiveCapabilities(CapabilitiesOf(fullStore(PendingDeletion, true)))
 	if slices.Contains(both, CapAccountClose) || !slices.Contains(both, CapOrderFulfill) {
@@ -190,7 +168,6 @@ func TestPublicListingIsAStatusNotAnAction(t *testing.T) {
 	}
 }
 
-// Store.Can 與 CapabilitiesOf 是同一個推導：每個動作類能力在每一種店家下都一致（含取決於 KYC 的物流建店）。
 func TestStoreCanAgreesWithCapabilitiesOf(t *testing.T) {
 	for _, s := range []Store{
 		fullStore(Active, false), fullStore(Active, true), fullStore(PendingDeletion, false), fullStore(Closed, false),
@@ -223,9 +200,6 @@ func TestAuthorizeDenialsCarryTheirReason(t *testing.T) {
 			t.Fatalf("%+v", ae)
 		}
 	}
-	if ae := errorOf(t, Authorize(withoutKYC(fullStore(Active, true)), CapShippingSetup)); ae.Reason != apperr.ReasonSellerSuspended {
-		t.Fatalf("suspended shipping setup: %+v", ae)
-	}
 	cases := []struct {
 		name string
 		s    Store
@@ -234,18 +208,12 @@ func TestAuthorizeDenialsCarryTheirReason(t *testing.T) {
 	}{
 		{"pending deletion", fullStore(PendingDeletion, false), CapStorefrontWrite, "NOT_PENDING_DELETION"},
 		{"pending deletion close", fullStore(PendingDeletion, false), CapAccountClose, "NOT_PENDING_DELETION"},
-		{"shipping without KYC", withoutKYC(fullStore(Active, false)), CapShippingSetup, "ONBOARDING_COMPLETE"},
-		{"shipping, pending deletion, without KYC", withoutKYC(fullStore(PendingDeletion, false)), CapShippingSetup, "ONBOARDING_COMPLETE,NOT_PENDING_DELETION"},
-		{"shipping, pending deletion, with KYC", fullStore(PendingDeletion, false), CapShippingSetup, "NOT_PENDING_DELETION"},
 	}
 	for _, tc := range cases {
 		ae := errorOf(t, Authorize(tc.s, tc.c))
 		if ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonSellerRequirementMissing || ae.Metadata[MissingRequirementsMetadataKey] != tc.want {
 			t.Errorf("%s: kind=%v reason=%v metadata=%v want %q", tc.name, ae.Kind(), ae.Reason, ae.Metadata, tc.want)
 		}
-	}
-	if err := Authorize(fullStore(Active, false), CapShippingSetup); err != nil {
-		t.Fatalf("approved shipping setup: %v", err)
 	}
 	if ae := errorOf(t, Authorize(fullStore(Closed, true), CapStorefrontWrite)); ae.Kind() != apperr.KindNotFound || ae.Reason != (apperr.Reason{}) {
 		t.Fatalf("closed: %+v", ae)
@@ -271,7 +239,6 @@ func TestStoreWithoutDerivedConditionsHasNoCapability(t *testing.T) {
 	}
 }
 
-// 停權白名單由 needs 表推導，結果等於 ADR 的結論；需要 KYC 的只有物流建店與公開曝光；公開曝光需要全部條件。
 func TestNeedsTableDerivesTheWhitelistAndKYCDependency(t *testing.T) {
 	got, want := GrantedWhenSuspended(), slices.Clone(adrWhitelist)
 	slices.Sort(got)
@@ -280,7 +247,7 @@ func TestNeedsTableDerivesTheWhitelistAndKYCDependency(t *testing.T) {
 		t.Fatalf("whitelist=%v want %v", got, want)
 	}
 	for _, c := range AllCapabilities() {
-		if want, got := c == CapShippingSetup || c == CapPublicListing, slices.Contains(Needs(c), RequirementOnboardingComplete); got != want {
+		if want, got := c == CapPublicListing, slices.Contains(Needs(c), RequirementOnboardingComplete); got != want {
 			t.Errorf("%s needs ONBOARDING_COMPLETE=%v", c, got)
 		}
 		if len(Needs(c)) == 0 || Needs(c)[0] != RequirementActive {

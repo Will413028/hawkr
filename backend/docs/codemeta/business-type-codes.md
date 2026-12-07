@@ -75,7 +75,6 @@
 |------|------|-------|-------------|-------------|
 | TAQBIN | TAQBIN | 3001 | 黑貓宅急便 | 宅配到府 |
 | SEVEN_ELEVEN_STORE_PICKUP | SEVEN_ELEVEN_STORE_PICKUP | 3002 | 7-11店到店 | 超商門市取貨 |
-| UBER_INSTANT | UBER_INSTANT | 3003 | Uber 即時配送 | 即時外送到府 |
 | MERCHANT_DELIVERY | MERCHANT_DELIVERY | 3005 | 商家自行配送 | RFQ 訂單的站外業者自行出貨，平台不安排物流，無外部 provider API |
 
 ---
@@ -93,7 +92,6 @@
 
 | Name | Code | Value | Label | Description |
 |------|------|-------|-------------|-------------|
-| CVS_C2C | CVS_C2C | 3651 | 超商店到店 | 超商 C2C 取貨流程 |
 | HOME_DELIVERY | HOME_DELIVERY | 3652 | 宅配到府 | 宅配 / 黑貓等到府配送 |
 | MERCHANT_DELIVERY | MERCHANT_DELIVERY | 3654 | 商家自送 | 商家自有配送流程，對應運送方式 3005（RFQ 訂單的站外業者自行出貨） |
 
@@ -1267,7 +1265,6 @@
 | Name | Code | Value | Label | Description |
 |------|------|-------|-------|-------------|
 | SELLER_MANAGED | SELLER_MANAGED | SELLER_MANAGED | 賣家自行履約 | 賣家自己出貨或自行配送。3005 必然落在本值 |
-| PLATFORM_LOGISTICS | PLATFORM_LOGISTICS | PLATFORM_LOGISTICS | 平台物流履約 | 由平台安排的物流通道履約（3001／3002／3003） |
 
 ---
 
@@ -1286,156 +1283,6 @@
 |------|------|-------|-------|-------------|
 | SELLER_TO_BUYER | SELLER_TO_BUYER | SELLER_TO_BUYER | 賣家對買家開立 | 賣家為開票人。**現況全部訂單皆為本值** |
 | PLATFORM_TO_BUYER | PLATFORM_TO_BUYER | PLATFORM_TO_BUYER | 平台對買家開立 | 平台為開票人（受託代銷）。必須搭配 `collection_model = PLATFORM_AGENT_MERCHANT` |
-
----
-
-## LedgerOwnerType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 帳本是 ADM 專用視圖，買賣家前端不消費
-- **使用服務**: settlement
-- **DB 儲存欄位**: `ledger_entries.owner_type`（存 Value；值域由 `chk_ledgentry_owner` 約束）
-- **說明**: 雙分錄帳本的科目歸屬主體。🔴 **落地順序**：CodeMeta → `generate.sh --all` → DDL 的 CHECK → 程式碼；反過來做的話 `ledger_entries` 的 INSERT 會在 CHECK 上失敗，而症狀是「撥款流程 500」，不會有人聯想到是碼表沒生成。
-- **特殊方法**: 無
-- **相關設計書**: [65 §5.3](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| PLATFORM | PLATFORM | PLATFORM | 平台 | `owner_ref_id` 恆為 0 |
-| SELLER | SELLER | SELLER | 賣家 | `owner_ref_id` = `sellers.store_id`（store surrogate，非 account_id） |
-| PROVIDER | PROVIDER | PROVIDER | 物流商 | `owner_ref_id` = provider 識別；用於物流成本與對帳 |
-
----
-
-## LedgerAccountCode
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 同 LedgerOwnerType
-- **使用服務**: settlement
-- **DB 儲存欄位**: `ledger_entries.account_code`（存 Value）
-- **說明**: 雙分錄帳本的科目代碼，18 值（2026-09-12 依 `ADR-010` 補上「應收」這一側的 5 值；原 13 值零 RECEIVABLE，兩個 PAYABLE 都是「平台欠別人」）。每一筆交易的借貸兩方各取本表一值；收斂點斷言 `SUM(debit) = SUM(credit)`，不平衡一律拒絕寫入。
-- **特殊方法**: 無
-- **相關設計書**: [65 §5.3](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| PLATFORM_COLLECTED_CASH | PLATFORM_COLLECTED_CASH | PLATFORM_COLLECTED_CASH | 平台代收現金 | 平台代理商戶實際收到的買家款 |
-| PLATFORM_PAYOUT_CASH | PLATFORM_PAYOUT_CASH | PLATFORM_PAYOUT_CASH | 平台撥出現金 | 撥款指示實際出款 |
-| PLATFORM_LOGISTICS_RECOVERY | PLATFORM_LOGISTICS_RECOVERY | PLATFORM_LOGISTICS_RECOVERY | 平台物流費回收 | 向賣家回收的可歸責物流成本 |
-| PLATFORM_DISCOUNT_SUBSIDY | PLATFORM_DISCOUNT_SUBSIDY | PLATFORM_DISCOUNT_SUBSIDY | 平台折扣補貼 | 平台負擔的折扣 |
-| PLATFORM_FEE_INCOME | PLATFORM_FEE_INCOME | PLATFORM_FEE_INCOME | 平台手續費收入 | 撥款指示費等 |
-| PLATFORM_SERVICE_FEE_INCOME | PLATFORM_SERVICE_FEE_INCOME | PLATFORM_SERVICE_FEE_INCOME | 平台服務費收入 | 合約平台服務費 |
-| PLATFORM_FEE_EXPENSE | PLATFORM_FEE_EXPENSE | PLATFORM_FEE_EXPENSE | 平台手續費支出 | 平台對外支付的費用 |
-| PLATFORM_LOGISTICS_COST | PLATFORM_LOGISTICS_COST | PLATFORM_LOGISTICS_COST | 平台物流成本 | 平台負擔的物流費用 |
-| SELLER_PAYABLE | SELLER_PAYABLE | SELLER_PAYABLE | 應付賣家 | 賣家淨額的主科目 |
-| SELLER_DISCOUNT_BORNE | SELLER_DISCOUNT_BORNE | SELLER_DISCOUNT_BORNE | 賣家負擔折扣 | 費基公式的減項 |
-| SELLER_HOLD | SELLER_HOLD | SELLER_HOLD | 賣家保留款 | 暫停撥款的保留金額 |
-| SELLER_MANUAL_ADJUSTMENT | SELLER_MANUAL_ADJUSTMENT | SELLER_MANUAL_ADJUSTMENT | 賣家可稽核調整 | 手動調整必須帶原因與依據 |
-| PROVIDER_PAYABLE | PROVIDER_PAYABLE | PROVIDER_PAYABLE | 應付物流商 | provider 對帳用 |
-| SELLER_LOGISTICS_RECEIVABLE | SELLER_LOGISTICS_RECEIVABLE | SELLER_LOGISTICS_RECEIVABLE | 賣家物流應收 | 借方增加＝應收成立；貸方增加＝收款完成／貸記沖抵。🔴 與 SELLER_LOGISTICS_CREDIT 是**兩個科目**不是一個科目的正負——兩者可同時存在（這期欠、上期多收），合成淨額會讓 ADR-008 第 1 條保證失效 |
-| PLATFORM_LOGISTICS_SERVICE_INCOME | PLATFORM_LOGISTICS_SERVICE_INCOME | PLATFORM_LOGISTICS_SERVICE_INCOME | 平台物流服務費收入 | 貸方增加＝平台向賣家收的物流服務費收入。🔴 不等於買家付的運費（那是 PLATFORM_LOGISTICS_RECOVERY），ADR-006 三條線互不推導 |
-| PLATFORM_COLLECTION_FEE_EXPENSE | PLATFORM_COLLECTION_FEE_EXPENSE | PLATFORM_COLLECTION_FEE_EXPENSE | 平台收款通道手續費 | 🔴 **僅限平台負擔的例外情況**（PLATFORM_CAUSED 的反向沖銷）。正常路徑**不 post 這一筆**——手續費由賣家負擔（ADR-005），對平台不是費用而是「應收未收足的原因」，多 post 一筆會把應收餘額沖平、讓 ADR-011 的結轉機制在帳上失效 |
-| SELLER_LOGISTICS_CREDIT | SELLER_LOGISTICS_CREDIT | SELLER_LOGISTICS_CREDIT | 賣家物流貸記 | 貸方增加＝貸記發生（**平台欠賣家**）；借方增加＝貸記動用。🔴 永不過期、不因賣家無後續交易而清零（ADR-008 第 2、3 條）⇒ 不得有任何排程把它歸零 |
-| PLATFORM_OPERATING_CASH | PLATFORM_OPERATING_CASH | PLATFORM_OPERATING_CASH | 平台自有現金 | 借方增加＝平台自有現金流入（收到賣家的物流費）；貸方增加＝流出（付給 provider）。🔴 SELLER_DIRECT 下平台**沒有代收** ⇒ PLATFORM_COLLECTED_CASH 在新商流無語意，付給 provider 的對手科目必須是本科目，否則 PROVIDER_SETTLEMENT 湊不出合法分錄而 trg_ledger_balanced 會在 COMMIT 當下擋下 |
-
----
-
-## LedgerTxnType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 同 LedgerOwnerType
-- **使用服務**: settlement
-- **DB 儲存欄位**: `ledger_transactions.txn_type`（存 Value）
-- **說明**: 雙分錄帳本的交易類型，17 值（2026-09-12 依 `ADR-010` 新增 6 值承載 SELLER_DIRECT 的物流財務軸）。🔴 **`LOGISTICS_COST_ACCRUAL` 與 `PROVIDER_SETTLEMENT` 在兩個商流下是同名的兩種分錄**——科目對由 `ledger_transactions.commerce_model` 決定，不由 txn_type 單獨決定；逐條對照見 70 §3.8。⚠️ 退款沖銷**拆成商品與運費兩個值**：兩者的費基影響不同（商品退款進 `fee_base` 減項，運費不進），合成一個值會讓費基算出一個看起來合理但錯的數字。本 enum 為本波新建、無存量資料，故直接以拆分後的形式落地。
-- **特殊方法**: 無
-- **相關設計書**: [65 §5.3／§5A.1](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| ORDER_ACCRUAL | ORDER_ACCRUAL | ORDER_ACCRUAL | 訂單應計 | 訂單成立時的應計分錄 |
-| REFUND_REVERSAL_GOODS | REFUND_REVERSAL_GOODS | REFUND_REVERSAL_GOODS | 商品退款沖銷 | 🔴 進 `fee_base` 減項 |
-| REFUND_REVERSAL_SHIPPING | REFUND_REVERSAL_SHIPPING | REFUND_REVERSAL_SHIPPING | 運費退款沖銷 | 🔴 **不**進 `fee_base` |
-| PAYOUT_FEE | PAYOUT_FEE | PAYOUT_FEE | 撥款指示費 | 費率與費基於指示落地時快照，事後可重算 |
-| PLATFORM_SERVICE_FEE | PLATFORM_SERVICE_FEE | PLATFORM_SERVICE_FEE | 平台服務費 | 合約約定的服務費 |
-| HOLD_APPLY | HOLD_APPLY | HOLD_APPLY | 保留款設定 | 暫停撥款 |
-| HOLD_RELEASE | HOLD_RELEASE | HOLD_RELEASE | 保留款解除 | 解除暫停 |
-| PAYOUT_SETTLE | PAYOUT_SETTLE | PAYOUT_SETTLE | 撥款結清 | 撥款指示完成 |
-| MANUAL_ADJUSTMENT | MANUAL_ADJUSTMENT | MANUAL_ADJUSTMENT | 可稽核調整 | 必填原因與依據 |
-| LOGISTICS_COST_ACCRUAL | LOGISTICS_COST_ACCRUAL | LOGISTICS_COST_ACCRUAL | 物流成本應計 | 平台側物流成本 |
-| PROVIDER_SETTLEMENT | PROVIDER_SETTLEMENT | PROVIDER_SETTLEMENT | 物流商結算 | provider 帳單對帳 |
-| LOGISTICS_RECEIVABLE_ACCRUAL | LOGISTICS_RECEIVABLE_ACCRUAL | LOGISTICS_RECEIVABLE_ACCRUAL | 物流應收認列 | DEBIT SELLER_LOGISTICS_RECEIVABLE／CREDIT PLATFORM_LOGISTICS_SERVICE_INCOME。🔴 金額＝本期成本 − 平台補貼，**不含前期結轉**（結轉是前期已認列、尚未收足的餘額，再認列一次就是重複認列收入） |
-| LOGISTICS_COLLECTION_SETTLED | LOGISTICS_COLLECTION_SETTLED | LOGISTICS_COLLECTION_SETTLED | 物流收款入帳 | DEBIT PLATFORM_OPERATING_CASH／CREDIT SELLER_LOGISTICS_RECEIVABLE。🔴 金額＝`net_proceeds`（gross − actual_fee），**不是 gross**——手續費是 PayUni 從撥款裡扣掉的，平台從來沒收到那筆錢 |
-| LOGISTICS_TRUE_UP | LOGISTICS_TRUE_UP | LOGISTICS_TRUE_UP | 物流成本 true-up | 暫估 → 實際的**雙向**差額。實際 > 暫估：DEBIT 應收／CREDIT 收入；實際 < 暫估：**方向相反**，同一個 txn_type |
-| LOGISTICS_CREDIT_ISSUE | LOGISTICS_CREDIT_ISSUE | LOGISTICS_CREDIT_ISSUE | 物流貸記發生 | DEBIT PLATFORM_LOGISTICS_SERVICE_INCOME／CREDIT SELLER_LOGISTICS_CREDIT。⚠️ 借「收入」不是借「費用」：多收的那筆當初是貸記收入，現在要還 ⇒ **沖減當初認列的收入** |
-| LOGISTICS_CREDIT_APPLY | LOGISTICS_CREDIT_APPLY | LOGISTICS_CREDIT_APPLY | 物流貸記抵扣 | DEBIT SELLER_LOGISTICS_CREDIT／CREDIT SELLER_LOGISTICS_RECEIVABLE。貸記優先抵扣、現金返還為後備（抵扣不經通道 ⇒ 零通道成本），🔴 但不得因成本而拒絕返還 |
-| COLLECTION_FEE_ACCRUAL | COLLECTION_FEE_ACCRUAL | COLLECTION_FEE_ACCRUAL | 收款手續費（平台負擔例外） | DEBIT PLATFORM_COLLECTION_FEE_EXPENSE／CREDIT PLATFORM_OPERATING_CASH。🔴 **只在平台負擔手續費的例外情況** post，正常路徑不 post |
-
----
-
-## ResponsibilityCause
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 賣家帳單要看得到「這筆調整算誰的」，ADM 對帳佇列也要篩它
-- **使用服務**: payment ⚠️ 2026-09-16 更正：原記「settlement」，而該服務已於 2026-09-12 隨 V9 併入 payment-service 並刪除
-- **DB 儲存欄位**: `logistics_adjustments.responsibility_cause`（存 Value）
-- **說明**: 物流額外成本的**責任成因**（承 `ADR-004`）。🔴 **依成因判定，不依費用名稱**——同一個「取消費」在賣家改地址與外送員失聯兩種情況下歸屬完全不同。
-- **🔴 值域刻意只有四個 resolved 值**：`RESPONSIBILITY_UNRESOLVED` **不屬於本碼表**，它是 [`FulfillmentExceptionCategory`](#fulfillmentexceptioncategory) 的一格（＝「還沒判定」這個**案件狀態**，不是一個成因）。`SYSTEM_CAUSED` **不存在**：平台／系統原因一律歸 `PLATFORM_CAUSED`（36 §3.3.1 逐字）。本碼表的四值同時被複製進 payment-service `V12`／`V13` 的兩道 CHECK，漂移由 `LogisticsSchemaContractTest` 逐字對拍守住 ⇒ **新增或改名任一值都必須同批改那兩道 CHECK**。
-- **⚠️ 舊的 fail-closed 出口已於 2026-09-17 廢除**：原描述寫「判定原料不足時一律落 `PROVIDER_CAUSED`（先進爭議）」。那條已被責任判定架構取代（65 §5.5.2 A／70 §3.6）——把「查不出來」記成「物流商的錯」等於**偷偷做了一個沒有證據的判定**，而下游（退款、receivable、KPI）會照著那個假判定全部動起來。**證據不足的正確落點是讓案件留在 `IN_PROGRESS` 繼續補證據**（case `category = RESPONSIBILITY_UNRESOLVED`），不是落一個看起來比較具體的成因。
-- **特殊方法**: 無（負擔方的推導規則見 70 §3.6 與 §6.2，屬業務規則不放 enum）
-- **相關設計書**: 70 §3.6（物流財務已刪除）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| SELLER_CAUSED | SELLER_CAUSED | SELLER_CAUSED | 賣家原因 | 由賣家負擔（備貨逾時、地址填錯、商品不符等） |
-| BUYER_CAUSED | BUYER_CAUSED | BUYER_CAUSED | 買家原因 | 🔴 **仍歸賣家的物流成本**；平台**不得**向買家二次收款（買家已完成一次付款，ADR-004） |
-| PLATFORM_CAUSED | PLATFORM_CAUSED | PLATFORM_CAUSED | 平台或系統原因 | 🔴 平台負擔，**不得轉嫁賣家**。這一格是唯一會 post `COLLECTION_FEE_ACCRUAL` 的情況。⚠️ **系統原因也歸這一格**——`SYSTEM_CAUSED` 不存在，不得新增 |
-| PROVIDER_CAUSED | PROVIDER_CAUSED | PROVIDER_CAUSED | 物流商原因 | 🔴 **不得自動向賣家收**，先進爭議／對帳。⚠️ **不再是「判定原料不足」的 fail-closed 落點**（2026-09-17 廢除，見上方說明）——證據不足時案件留在 `IN_PROGRESS`，不落任何成因 |
-
----
-
-## FulfillmentExceptionCategory
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 維運例外案件是 ADM 內部佇列分類，不下發買賣家前端
-- **使用服務**: payment
-- **DB 儲存欄位**: `fulfillment_exception_cases.category`（存 Value）
-- **說明**: 維運例外案件的分類。🔴 **`RESPONSIBILITY_UNRESOLVED` 這一格與其他格的性質不同**：它不只是分類，還是一組 DB 不變式的觸發條件——該 category 的案件受 lifetime uniqueness（`uq_exc_responsibility_subject`）拘束、**不得** `DISMISSED`、結案碼只能是四個 resolved 的 `ResponsibilityCause`（`chk_exc_responsibility_no_dismiss` 與 `chk_exc_responsibility_resolved_cause`，V12）。⚠️ **本 enum 的值同時被寫進 V12 的索引述詞與兩道 CHECK**（schema 事實的複製），漂移由 `LogisticsSchemaContractTest` 逐字對拍守住。⚠️ 本表**不含** 69 號預約的六個商家整合類 category——那是該書實作階段的範圍，此處不預先佔位。
-- **特殊方法**: 無（責任判定案件的 lifecycle 規則見 65 §5.5.2 E0.2，屬業務規則不放 enum）
-- **相關設計書**: [65 §5.5.2](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| RESPONSIBILITY_UNRESOLVED | RESPONSIBILITY_UNRESOLVED | RESPONSIBILITY_UNRESOLVED | 責任判定未決 | 🔴 配送失敗但成因證據不足，責任歸屬待 ADM 裁決。同一 fulfillment leg **終其一生只能有一張**；**不得** `DISMISSED`（責任判定沒有「不處理」這個結局——Order 正卡在 `35` 等它） |
-| LOGISTICS_STATEMENT_UNMATCHED | LOGISTICS_STATEMENT_UNMATCHED | LOGISTICS_STATEMENT_UNMATCHED | 帳單列對不到應收 | provider 帳單列找不到唯一對應的應收（0 筆或多筆），或應收已結清後才到的費用 |
-| LOGISTICS_PROVIDER_COST_DISPUTE | LOGISTICS_PROVIDER_COST_DISPUTE | LOGISTICS_PROVIDER_COST_DISPUTE | 物流商成本爭議 | `PROVIDER_CAUSED` 的超額成本 ⇒ 先進爭議，🔴 **不得自動向賣家收** |
-
----
-
-## FulfillmentCaseResolutionType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 例外案件的處置提案是 ADM 內部 maker-checker 流程
-- **使用服務**: payment
-- **DB 儲存欄位**: `fulfillment_case_resolutions.resolution_type`（存 Value）
-- **說明**: 維運例外案件的處置提案型別。🔴 **型別與案件 category 綁定**：`RESPONSIBILITY_ATTRIBUTE` 只能用在 `RESPONSIBILITY_UNRESOLVED` 的案件上，其餘六值只能用在非責任判定案件上——**雙向**（65 §5.5.2 E0.2 的「第二扇門」）。拿 `CLAIM_DISMISS` 去結一張責任案件，會讓案件進入 `RESOLVED` 而 finality 條件永遠不成立 ⇒ `N16` 永不發出 ⇒ Order 永遠停在 `35`，且每一步都「照規則成功」、沒有任何錯誤訊號。⚠️ `chk_fcr_review_required` 逐字 `requires_review = (resolution_type <> 'ANOMALY_RESUME')` ⇒ **新型別自動就是 `requires_review = true`**，不得為了省一個人而放行單人結案（`APPROVED` 的雙人保證正是靠它）。
-- **特殊方法**: 無（型別↔category 的綁定表見 `ResponsibilityCaseRules`，屬業務規則不放 enum）
-- **相關設計書**: [65 §5.5.2](../detailed-design/65-fulfillment-platform-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| RESPONSIBILITY_ATTRIBUTE | RESPONSIBILITY_ATTRIBUTE | RESPONSIBILITY_ATTRIBUTE | 責任歸屬判定 | 🔴 **唯一能結掉責任判定案件的型別**；`resolution_code` 必須是四個 resolved 的 `ResponsibilityCause` 之一（`RESPONSIBILITY_UNRESOLVED` 不是可結案的碼）。`APPROVED` ＋ 案件 `RESOLVED` 是 `fulfillment.responsibility.finalized` 的唯一產生點 |
-| CLAIM_SETTLE | CLAIM_SETTLE | CLAIM_SETTLE | 理賠結案 | 物流理賠成立，依核定金額結案 |
-| CLAIM_DISMISS | CLAIM_DISMISS | CLAIM_DISMISS | 理賠駁回 | 物流理賠不成立。🔴 **不得用於責任判定案件** |
-| SHIPMENT_CANCEL | SHIPMENT_CANCEL | SHIPMENT_CANCEL | 取消物流單 | 取消尚未取件的物流單 |
-| SHIPMENT_CANCEL_CONFIRM | SHIPMENT_CANCEL_CONFIRM | SHIPMENT_CANCEL_CONFIRM | 確認取消 | 取消需二次確認的情境 |
-| SHIPMENT_CANCEL_AND_REFUND | SHIPMENT_CANCEL_AND_REFUND | SHIPMENT_CANCEL_AND_REFUND | 取消並退款 | 取消物流單並觸發退款鏈 |
-| ANOMALY_RESUME | ANOMALY_RESUME | ANOMALY_RESUME | 異常恢復 | ⚠️ 六值中唯一 `requires_review = false`（單人即可結案）⇒ 🔴 **絕不可用於責任判定案件**，那會繞過雙人程序要件 |
 
 ---
 
