@@ -370,8 +370,8 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - live 網域的 Apple Pay 註冊：每個顯示 Apple Pay 的網域用平台金鑰呼叫 `POST /v1/payment_method_domains`（docs.stripe.com/payments/payment-methods/pmd-registration）。觸發：決定上線前。
     - 非 B2 造成的 ADR 殘句與漏標狀態列（`adr-review.md`）：`membership-billing-payuni-period` 改 superseded by scope cut；`logistics-amount-semantics-separation`、`logistics-cost-true-up`、`responsibility-based-cost-attribution` 補 superseded by 11-15；`seller-governance-consolidated` 的保留期引用改指 `2026-11-13-seller-platform-review-and-identity-matching`；`public-store-identity-and-visibility` 的 PayUni 曝光條件與 MerID 句、`optimistic-concurrency-etag` :60 的 `RebindPayUni` 例子改寫。觸發：下一次動到該 ADR，最晚 B3 收尾。
     - `2026-09-18-webhook-two-phase-transaction` 標 superseded。觸發：B3 刪 `payuni-webhook-service`（Uber 切片仍用兩段交易）。
-- [ ] **B3 fulfillment**（不建 `fulfillment` 模組）
-  - 子計畫與進度：`2026-11-24-b3-fulfillment.md`（前提重審 P1–P6 已決 2026-11-24：出貨歸 B8 ordering、運費設定歸 seller、物流 port 延後；R1–R6 已決；本段以下的條目若與子計畫衝突，以子計畫為準）。
+- [x] **B3 fulfillment**（不建 `fulfillment` 模組）：2026-12-08 完成（子計畫步驟 0–8；PR #571、#575、#576、#577、#591、#603、#605）。
+  - 決定見 ADR `docs/adr/2026-12-08-fulfillment-b3-execution-decisions.md`（P1–P6、R1–R10）；計畫已壓縮刪除，取回：`git show 762bad82d:./backend/docs/plans/2026-11-24-b3-fulfillment.md`（附件同目錄）。本段以下的條目若與該 ADR 衝突，以 ADR 為準。
   - 範圍（ADR `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 與其 2026-11-24 修訂）：出貨只做賣家自寄；`internal/modules/seller` 擁有賣家的運費設定（固定運費、免運門檻可空、處理天數 1–7、預設 3 個工作日）與純函式報價，經 Connect 對外，賣家設定畫面在本步做；出貨記錄與含出貨的訂單狀態機歸 B8 ordering，不在本步。`internal/arch/modules.go` 刪除 `fulfillment` 模組與指向它的邊。
     - 理由：台灣在地物流商的多賣家模式都要簽約（綠界的平台商 PlatformID 要專案合作開通、物流沒有平台商測試編號；PayUni 代理商 API 要簽約，2026-10-29 決定不簽）；國外的 Shippo Platform Account 要人工開通，EasyPost 開子帳號只能用正式金鑰，兩家都不支援台灣超商。業界做法（Etsy、eBay、Amazon、Shopee）把賣家自寄的出貨記在訂單底下，獨立出貨模組的必要條件隨物流商退場消失。
     - 物流 port 與模擬 adapter 延後到決定上線並簽物流合約時（ADR 修訂 D3）；webhook inbox 去重的示範由 B2 payment 承擔。
@@ -383,6 +383,14 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - 刪除 Uber 即時配送（ADR `2026-10-27-general-ecommerce-scope-cut.md` D4）：Java shipping 的 Uber 程式、payuni-webhook-service 的 Uber webhook、只服務它們的 proto RPC 與生成物、CodeMeta 的 Uber 值域、`.env.template` 與 `docker-compose-local.yml` 的 Uber 設定、`backend/docs/runbooks/uber-quote-retention/`，4 份 Uber ADR 標 superseded；設計書 03、06、09、58 描述 3003（Uber）的段落與 `backend/docs/runbooks/uber-quote-retention.md` 一併刪除；清單見原執行計畫 `2026-10-27-ecommerce-scope-cut` 的「延後」（計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂；Will 2026-10-29）。
   - 上一項的清單與觸發條件的來源是原執行計畫 `2026-10-27-ecommerce-scope-cut` 的「延後」（計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂）；補充範圍：CodeMeta 的 Uber 值域是 `ShippingMethod` 3003、`UberDeliveryOutcome`、`ShipmentAnomalyType` 的 4 個 UBER 值與錯誤碼 9024（`pkg/errors/bizcode`），Java 仍實作的 proto（order、shipping）裡的 Uber 欄位與 RPC 隨之刪除，client 裡斷言「3003 一律 unsupported」的回歸測試（website `lib/checkout/shipping-requirements.unit.test.ts`、`lib/seller/shipment-provider.unit.test.ts`，buyer-app `test/core/codemeta/shipping_presentation_test.dart`）在值域刪除時一起改。對外契約不帶配送方式：`ShippingMethod` 3001、3002、3003 刪除，3005（RFQ 站外出貨）由 procurement 以自己的欄位表達（B3 R2，Will 2026-11-24）。
   - 4 份 Uber ADR 與免運補貼、物流財務、運費快取、結帳免運降級 4 份 ADR 在 B3 標 superseded（指向 ADR `2026-11-15-fulfillment-seller-managed-shipping.md`）：`2026-09-11-uber-commerce-model-seller-direct`、`2026-09-11-uber-logistics-fee-charge-trigger`、`2026-09-14-uber-create-idempotency-precommit-key`、`2026-09-06-uber-webhook-slice-in-payuni-webhook-service`、`2026-09-11-free-shipping-subsidy-attribution`、`2026-09-11-logistics-finance-domain-ownership`、`2026-09-18-shipping-fee-cache-no-warmup-no-scheduler`、`2026-09-18-checkout-free-shipping-and-degradation`。
+  - B3 收尾後的延後項（來源：子計畫「範圍」的延後與步驟 2c、4 的記錄，2026-12-08 搬到這裡）：
+    - B8 ordering：出貨記錄、含出貨的訂單狀態機、承運商清單、client 出貨與收貨畫面、ordering→invoice 開票、結帳運費快照，見 B8 段；另加：`OrderStatus.DELIVERY_FAILED_NO_REFUND`（54）的唯一驅動事件已隨物流退場，保留或退役在 B8 狀態機設計時決定；order-service 的 `chk_orders_fulfillment_mode`、V14 回填的 `PLATFORM_LOGISTICS` 與新訂單一律 `SELLER_MANAGED`：不補 migration，隨 Java order-service 刪除；B8 的訂單表不建履約模式欄位（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-12-08 修訂，Will）。觸發：B8 開工。
+    - B9 aftersales：退貨物流改買家自寄回填，見 B9 段。觸發：B9 開工。
+    - B6 cart：結帳契約拿掉配送溫層（見 B6 段延後項，B3 R9）；必須在 B4 D10 刪商品配送方式之前完成，否則新商品結不了帳。觸發：B6 開工。
+    - CodeMeta 仍被引用而保留的物流值：`ShippingStatus` 整組（website `shippingStatusText` 後備文字、Java `ShippingStatus`）、`ShippingMethod` `TAQBIN`、`ShippingType` `HOME_DELIVERY`、`CollectionModel` `PROVIDER_COLLECTED`。觸發：最後一個消費者（Java order／aftersales、website 舊訂單呈現）隨 B8、B9 退場時刪。
+    - seller 授權路徑：刪 KYC 測試後，沒有 integration 測試走資料庫推導的條件經 `ActingStore` 回 FailedPrecondition＋`missingRequirements`。觸發：下一次改 seller 授權路徑時補一條等待刪除店家的案例。
+    - 物流 port 與真實 adapter：觸發是決定上線並簽物流合約（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 修訂 D3）。
+    - B1 的託運單 `PutSecure` 接線：已作廢（見 B1 段）。
 - [ ] **B4 catalog**
   - 計畫與進度見 `2026-11-24-b4-catalog.md`（本段以下的條目若與子計畫衝突，以子計畫為準）。
   - 不建 `store_state` 讀取模型：catalog 的列表在 SQL 內 join `seller.pub_exposable_stores(at)`（時間用請求的 clock），取代停權快照（ADR 2026-09-24 修訂段，2026-10-18；簡報 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md` §4.2）。
@@ -406,6 +414,8 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 出貨記錄 0..N 筆（承運商、追蹤號碼、出貨時間），作品集先開放整單一筆；訂單的出貨狀態由出貨記錄推導。
     - 含出貨的訂單狀態機：賣家回填出貨；逾期未出貨取消（期限用賣家運費設定的處理天數）；逾期自動完成；買家確認收貨；買家回報「未收到」轉售後（B9）。
     - 結帳運費（B3 R6，Will 2026-12-08）：結帳在同一個 transaction 呼叫 seller 的 `QuoteStoreShippingFee` 並把結果快照進訂單；店家沒有運費設定時結帳失敗（`SHIPPING_FEE_NOT_CONFIGURED`），不收 0 元、不給預設運費。B3 到 B8 之間 Java 結帳運費固定 0（B3 P3）。驗收：integration 覆蓋有門檻免運、未達門檻、未設定三種情況，mutation 拿掉報價呼叫要變紅。
+    - 配送範圍只限台灣本島（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-12-08 修訂，Will）：結帳以收件地址的鄉鎮代碼擋下離島，錯誤經 `ErrorReason`；訂單表不建履約模式欄位，承運商與追蹤號碼只在出貨記錄。驗收：離島地址結帳失敗的 integration 測試，mutation 拿掉離島檢查要變紅；schema 沒有履約模式欄位與物流商代碼。
+    - seller 的 `QuoteShippingFee`／`QuoteStoreShippingFee` 在 B3 交付時沒有呼叫者：開工時依結帳快照需求（多店、要不要快照規則版本）重審簽章，再接線（B3 收尾設計審查）。
     - 承運商清單（賣家回填時選用）。
     - client 的賣家出貨畫面與買家收貨畫面（UI 流程改動先取得同意）。
     - 下游由 ordering 呼叫，不反向讀出貨狀態：ordering→invoice 的開票呼叫、ordering→payment 的轉帳觸發。
