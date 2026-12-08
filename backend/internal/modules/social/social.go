@@ -353,10 +353,6 @@ func checkCancelArgs(kind ScheduleKind, reason CancelReason) error {
 	return nil
 }
 
-func (m *Module) PendingSchedule(ctx context.Context, storeID int64, postID uuid.UUID) (Schedule, error) {
-	return m.post.PendingSchedule(ctx, storeID, postID)
-}
-
 func (m *Module) ListPendingSchedules(ctx context.Context, storeID int64, after *ScheduleCursor, size int32) (SchedulePage, error) {
 	return m.post.ListPendingSchedules(ctx, storeID, after, size)
 }

@@ -16,6 +16,7 @@ type ProductWritten struct {
 	Title      string
 	Version    int64
 	Actor      *delegatedactor.Actor
+	Snapshot   Product
 }
 
 type ProductCreated struct{ ProductWritten }

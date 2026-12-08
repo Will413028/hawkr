@@ -155,10 +155,6 @@
       "message": "排程發布必須帶讀取時的版本（etag）",
       "description": "排程發布沒有帶 etag。"
     },
-    "post.schedule_not_found": {
-      "message": "這篇貼文沒有待發布的排程",
-      "description": "讀取貼文的待發布排程，但它沒有。"
-    },
     "post.schedule_status_invalid": {
       "message": "已發布的貼文不能排程",
       "description": "對已經是公開的貼文排程發布（只有草稿與已下架的貼文能排程）。"

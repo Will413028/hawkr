@@ -2,10 +2,12 @@ package delegation
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
@@ -170,7 +172,7 @@ func (r *recorder) LookupOperation(_ context.Context, in model.OperationAuditInp
 	}
 	if r.replayed || r.ran && !r.noAuditRow {
 		id := "res-1"
-		return model.AuditLog{ResourceID: &id}, true, nil
+		return model.AuditLog{ResourceID: &id, Replay: json.RawMessage(`{}`)}, true, nil
 	}
 	return model.AuditLog{}, false, nil
 }
@@ -458,7 +460,9 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 	actor := &delegatedactor.Actor{
 		SessionID: 7, StoreID: 5, RequestID: uuid.New().String(), Reason: "店家要求", NotifySeller: true, PayloadHash: "h",
 	}
-	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor}
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	snap := social.PostSnapshot{Post: social.Post{ID: post, StoreID: 5, Body: "  預覽  ", Version: 4}, PublishAt: &at}
+	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor, Snapshot: snap}
 	m := func(rec *recorder, st seller.Store) *Module {
 		return &Module{seller: fixedSeller{store: st}, audit: rec}
 	}
@@ -488,7 +492,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 			return m.OnPostUnpublishRepeated(c, social.PostUnpublishRepeated{PostWritten: w})
 		}, AuditPostUnpublish, CapabilityPostsPublish},
 		{"PostPublished", func(m *Module, c context.Context, w social.PostWritten) error {
-			return m.OnPostPublished(c, social.PostPublished{PostID: w.PostID, StoreID: w.StoreID, Preview: w.Preview, Version: w.Version, Origin: social.OriginDirect, Actor: w.Actor})
+			return m.OnPostPublished(c, social.PostPublished{PostID: w.PostID, StoreID: w.StoreID, Preview: w.Preview, Version: w.Version, Origin: social.OriginDirect, Actor: w.Actor, Snapshot: &w.Snapshot})
 		}, AuditPostPublish, CapabilityPostsPublish},
 	}
 	for _, tc := range cases {
@@ -501,6 +505,17 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 				rec.recorded[0].Action != tc.action || rec.recorded[0].Capability != tc.cap || rec.recorded[0].ResourceType != ResourcePost || rec.recorded[0].SessionID != 7 ||
 				rec.outcomes[0].VersionAfter != 4 {
 				t.Fatalf("寫入的稽核 = %+v %+v，預期動作 %s 能力 %s", rec.recorded, rec.outcomes, tc.action, tc.cap)
+			}
+			got, err := ReplayedSnapshot[social.PostSnapshot](DelegatedWriteResult{Snapshot: rec.outcomes[0].Snapshot})
+			if err != nil || got.Post.ID != post || got.Post.Body != snap.Post.Body || got.PublishAt == nil || !got.PublishAt.Equal(at) {
+				t.Fatalf("稽核列的快照 = %+v %v，預期事件帶來的 %+v", got, err, snap)
+			}
+
+			bare := w
+			bare.Snapshot = social.PostSnapshot{}
+			rec = &recorder{}
+			if err := tc.call(m(rec, openStore()), t.Context(), bare); err == nil || len(rec.recorded) != 0 {
+				t.Errorf("沒有快照的代行寫入：err=%v 稽核=%d，預期拒絕", err, len(rec.recorded))
 			}
 
 			owner := w
@@ -517,7 +532,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 				t.Errorf("店家不一致：err=%v 稽核=%d", err, len(rec.recorded))
 			}
 			rec = &recorder{}
-			err := tc.call(m(rec, closedStore()), t.Context(), w)
+			err = tc.call(m(rec, closedStore()), t.Context(), w)
 			if denialOf(t, err) != DenialStoreClosed || len(rec.recorded) != 0 {
 				t.Errorf("店家已關閉：err=%v 稽核=%d", err, len(rec.recorded))
 			}

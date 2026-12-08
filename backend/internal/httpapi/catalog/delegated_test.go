@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -73,6 +74,7 @@ type fakeRunner struct {
 	replayed bool
 	replayID string
 	items    []moddelegation.AuditItem
+	snapshot json.RawMessage
 	audit    uuid.UUID
 }
 
@@ -85,7 +87,7 @@ func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.Delegat
 	f.write = w
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
 	if f.replayed {
-		return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit, ResourceID: f.replayID, Items: f.items, Replayed: true}, nil
+		return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit, ResourceID: f.replayID, Items: f.items, Snapshot: f.snapshot, Replayed: true}, nil
 	}
 	if err := do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}); err != nil {
 		return moddelegation.DelegatedWriteResult{}, err
@@ -450,23 +452,32 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 	}
 }
 
-func TestReplayReadsBackTheFirstProductWithoutCallingTheModuleToWrite(t *testing.T) {
+func TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	first := uuid.UUID{6}
 	p := sampleProduct()
-	p.ID, p.Version = first, 9
-	r.m.products = map[uuid.UUID]catalog.Product{first: p}
-	r.runner.replayed, r.runner.replayID = true, first.String()
+	p.ID, p.Version, p.Title = first, 9, "第一次的結果"
+	snap, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.m.err = apperr.NotFound("商品已刪除")
+	r.runner.replayed, r.runner.replayID, r.runner.snapshot = true, first.String(), snap
 	res, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{Operation: operation(), Product: sampleInput()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetProduct().GetId() != first.String() || res.Msg.GetAuditLogId() != r.runner.audit.String() {
-		t.Fatalf("重送的回應 = %v，預期第一次的商品與稽核列", res.Msg)
+	got := res.Msg.GetProduct()
+	if got.GetId() != first.String() || got.GetTitle() != p.Title || got.GetEtag() != catalog.Etag(9) || res.Msg.GetAuditLogId() != r.runner.audit.String() {
+		t.Fatalf("重送的回應 = %v，預期稽核列快照的商品與稽核列", res.Msg)
 	}
-	if slices.Contains(r.m.calls, "Create") {
-		t.Fatalf("重送不該再呼叫模組寫入：%v", r.m.calls)
+	if len(r.m.calls) != 0 {
+		t.Fatalf("重送不該再讀或寫模組：%v", r.m.calls)
+	}
+	r.runner.snapshot = nil
+	if _, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{Operation: operation(), Product: sampleInput()})); connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("稽核列沒有快照：%v，預期 internal", err)
 	}
 }
 

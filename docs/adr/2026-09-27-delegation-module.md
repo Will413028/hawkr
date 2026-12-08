@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | superseded by `2026-12-08-delegation-module-consolidated.md`（整合原決策與修訂；本檔保留歷史） |
 | 領域 | identity |
 | 日期 | 2026-09-27 |
 | 影響範圍 | 單體的 identity 與 delegation 模組、`internal/arch` 的依賴表、`internal/legacy/delegationservice`；設計書 56 |

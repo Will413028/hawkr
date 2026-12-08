@@ -3,6 +3,7 @@ package social
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"maps"
@@ -89,6 +90,7 @@ type fakeRunner struct {
 	audit    uuid.UUID
 	replayed bool
 	replayID string
+	snapshot json.RawMessage
 	err      error
 }
 
@@ -110,7 +112,7 @@ func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.Delegat
 	}
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
 	if f.replayed {
-		return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit, ResourceID: f.replayID, Replayed: true}, nil
+		return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit, ResourceID: f.replayID, Snapshot: f.snapshot, Replayed: true}, nil
 	}
 	if err := do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}); err != nil {
 		return moddelegation.DelegatedWriteResult{}, err
@@ -133,7 +135,6 @@ type fakePosts struct {
 	store   seller.Store
 	post    social.Post
 	page    social.CreatedPostPage
-	pending *social.Schedule
 	publish time.Time
 	err     error
 }
@@ -188,13 +189,6 @@ func (f *fakePosts) MyPost(_ context.Context, st seller.Store, _ uuid.UUID) (soc
 func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status social.PostStatus, after *social.CreatedPostCursor, _ int32) (social.CreatedPostPage, error) {
 	f.store, f.status, f.after = st, status, after
 	return f.page, f.err
-}
-
-func (f *fakePosts) PendingSchedule(context.Context, int64, uuid.UUID) (social.Schedule, error) {
-	if f.pending == nil {
-		return social.Schedule{}, apperr.NotFound("沒有待發布的排程")
-	}
-	return *f.pending, nil
 }
 
 type noBuyers struct{}
@@ -613,21 +607,31 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	}
 }
 
-func TestReplayReadsBackTheFirstResource(t *testing.T) {
+func TestReplayAnswersFromTheAuditSnapshotWithoutReadingThePost(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	e.runner.replayed, e.runner.replayID = true, e.posts.post.ID.String()
+	first := e.posts.post
+	first.Body = "第一次的結果"
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	e.posts.pending = &social.Schedule{PublishAt: at}
+	snap, err := json.Marshal(social.PostSnapshot{Post: first, PublishAt: &at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.posts.err = apperr.NotFound("貼文已刪除")
+	e.runner.replayed, e.runner.replayID, e.runner.snapshot = true, first.ID.String(), snap
 	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: delegatedOp(), Body: "x"}, goodSession))
-	if err != nil || resp.Msg.GetPost().GetId() != e.posts.post.ID.String() || resp.Msg.GetAuditLogId() != e.runner.audit.String() {
+	if err != nil || resp.Msg.GetPost().GetId() != first.ID.String() || resp.Msg.GetPost().GetBody() != first.Body || resp.Msg.GetAuditLogId() != e.runner.audit.String() {
 		t.Fatalf("重送 = %v %v", resp, err)
 	}
 	if e.posts.create.Body != "" {
 		t.Fatal("重送不得再呼叫 social 的寫入")
 	}
-	sched, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{Operation: delegatedOp(), PostId: e.posts.post.ID.String(), Etag: "3", PublishTime: timestamppb.New(at)}, goodSession))
+	sched, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{Operation: delegatedOp(), PostId: first.ID.String(), Etag: "3", PublishTime: timestamppb.New(at.Add(time.Hour))}, goodSession))
 	if err != nil || !sched.Msg.GetPublishTime().AsTime().Equal(at) {
-		t.Fatalf("排程的重送 = %v %v", sched, err)
+		t.Fatalf("排程的重送 = %v %v，預期第一次的排程時間", sched, err)
+	}
+	e.runner.snapshot = nil
+	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: delegatedOp(), Body: "x"}, goodSession)); connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("稽核列沒有快照：%v，預期 internal", err)
 	}
 }
 

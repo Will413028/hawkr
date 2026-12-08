@@ -715,8 +715,8 @@
       "id": "b4-5g1c4b-activate-skips-screen",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/product/product.go",
-      "old": "\t\tif err := s.d.Screen(ctx, productID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished",
-      "new": "\t\treturn delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished",
+      "old": "\t\tif err := s.d.Screen(ctx, productID); err != nil {\n\t\t\treturn model.Product{}, err\n\t\t}\n\t\treturn out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished",
+      "new": "\t\treturn out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished",
       "test": "internal/modules/catalog ^TestActivationAndContentEditsEnqueueScreenInTheWrite$",
       "why": "轉 ACTIVE 要同交易排入篩選 job。"
     },

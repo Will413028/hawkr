@@ -4,8 +4,8 @@
       "id": "measure-status-guard",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/product/product.go",
-      "old": "if covered {\n\t\t\treturn model.ErrActiveMeasure\n\t\t}",
-      "new": "if false && covered {\n\t\t\treturn model.ErrActiveMeasure\n\t\t}",
+      "old": "if covered {\n\t\t\treturn model.Product{}, model.ErrActiveMeasure\n\t\t}",
+      "new": "if false && covered {\n\t\t\treturn model.Product{}, model.ErrActiveMeasure\n\t\t}",
       "test": "internal/app ^TestMeasureCreatedHidesProductAndSellerCannotReactivate$",
       "why": "停用措施期間的上架檢查後，賣家可以重新上架商品。"
     },

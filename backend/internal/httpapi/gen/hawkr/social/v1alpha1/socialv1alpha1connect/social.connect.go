@@ -1332,7 +1332,7 @@ type SocialDelegatedServiceClient interface {
 	ListStorePosts(context.Context, *connect.Request[v1alpha1.ListStorePostsRequest]) (*connect.Response[v1alpha1.ListStorePostsResponse], error)
 	// GetStorePost 讀代行店家的一篇貼文（任何狀態，不含已刪除）；別家的貼文與不存在一樣回 not_found。回應帶 status 與 etag。需要能力 posts.read。
 	GetStorePost(context.Context, *connect.Request[v1alpha1.GetStorePostRequest]) (*connect.Response[v1alpha1.GetStorePostResponse], error)
-	// CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次建立的貼文目前的樣子，
+	// CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次寫入後的結果（第一次寫入時存下的貼文與排程時間，不讀貼文目前的樣子；貼文之後被改或刪也一樣），
 	// 不重複建立、不重複寫稽核；內容不同回 failed_precondition。需要能力 posts.write。
 	CreateStorePost(context.Context, *connect.Request[v1alpha1.CreateStorePostRequest]) (*connect.Response[v1alpha1.CreateStorePostResponse], error)
 	// UpdateStorePost 修改代行店家的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與
@@ -1479,7 +1479,7 @@ type SocialDelegatedServiceHandler interface {
 	ListStorePosts(context.Context, *connect.Request[v1alpha1.ListStorePostsRequest]) (*connect.Response[v1alpha1.ListStorePostsResponse], error)
 	// GetStorePost 讀代行店家的一篇貼文（任何狀態，不含已刪除）；別家的貼文與不存在一樣回 not_found。回應帶 status 與 etag。需要能力 posts.read。
 	GetStorePost(context.Context, *connect.Request[v1alpha1.GetStorePostRequest]) (*connect.Response[v1alpha1.GetStorePostResponse], error)
-	// CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次建立的貼文目前的樣子，
+	// CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次寫入後的結果（第一次寫入時存下的貼文與排程時間，不讀貼文目前的樣子；貼文之後被改或刪也一樣），
 	// 不重複建立、不重複寫稽核；內容不同回 failed_precondition。需要能力 posts.write。
 	CreateStorePost(context.Context, *connect.Request[v1alpha1.CreateStorePostRequest]) (*connect.Response[v1alpha1.CreateStorePostResponse], error)
 	// UpdateStorePost 修改代行店家的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與
