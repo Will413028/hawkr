@@ -56,7 +56,7 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	page, total, err := h.m.ListAdminProducts(ctx, f, after, msg.GetPageSize())
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	out := make([]*adminpb.ProductSummary, len(page.Items))
 	for i, s := range page.Items {
@@ -82,7 +82,7 @@ func (h *Admin) GetProduct(ctx context.Context, req *connect.Request[adminpb.Get
 	}
 	p, err := h.m.AdminProduct(ctx, id)
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	v, err := newView(h.images, p, false)
 	if err != nil {
@@ -109,7 +109,7 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 	}
 	snapshot, err := h.m.GetEvidenceSnapshot(ctx, snapshotID)
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	image := func(originalID, secureID string, alt string) *adminpb.EvidenceImage {
 		return &adminpb.EvidenceImage{OriginalAssetId: originalID, SecureAssetId: secureID, Alt: alt}

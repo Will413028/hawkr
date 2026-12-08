@@ -54,7 +54,7 @@ func (h *Public) ListProducts(ctx context.Context, req *connect.Request[pb.ListP
 	sort := rpc.EnumFromProto[catalog.ProductSort](msg.GetSort())
 	page, err := h.m.ListPublicProducts(ctx, h.now(), f, sort, after, msg.GetPageSize())
 	if err != nil {
-		return nil, failure(err, publicListPaths)
+		return nil, failure(ctx, err, publicListPaths)
 	}
 	products, err := h.p.Summaries(ctx, page.Items)
 	if err != nil {
@@ -91,7 +91,7 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	}
 	page, err := h.m.ListPublicProducts(ctx, h.now(), f, sort, after, msg.GetPageSize())
 	if err != nil {
-		return nil, failure(err, publicListPaths)
+		return nil, failure(ctx, err, publicListPaths)
 	}
 	products, err := h.p.Summaries(ctx, page.Items)
 	if err != nil {
@@ -111,7 +111,7 @@ func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[p
 	}
 	names, err := h.m.SuggestProductNames(ctx, h.now(), query, msg.GetMaxResults())
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	return connect.NewResponse(&pb.SuggestProductNamesResponse{Names: names}), nil
 }
@@ -123,7 +123,7 @@ func (h *Public) GetProduct(ctx context.Context, req *connect.Request[pb.GetProd
 	}
 	p, err := h.m.PublicProduct(ctx, id, h.now())
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	out, err := h.p.Product(ctx, p)
 	if err != nil {
@@ -135,7 +135,7 @@ func (h *Public) GetProduct(ctx context.Context, req *connect.Request[pb.GetProd
 func (h *Public) ListCategories(ctx context.Context, _ *connect.Request[pb.ListCategoriesRequest]) (*connect.Response[pb.ListCategoriesResponse], error) {
 	cats, err := h.m.Categories(ctx)
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	return connect.NewResponse(&pb.ListCategoriesResponse{Categories: categoryTree(cats, uitext.LocaleFrom(ctx))}), nil
 }
@@ -168,7 +168,7 @@ func (h *Public) SuggestHashtags(ctx context.Context, req *connect.Request[pb.Su
 	}
 	tags, err := h.m.SuggestHashtags(ctx, h.now(), msg.GetQuery(), msg.GetContains(), msg.GetMaxResults())
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	return connect.NewResponse(&pb.SuggestHashtagsResponse{Hashtags: hashtagCounts(tags)}), nil
 }
@@ -179,7 +179,7 @@ func (h *Public) SuggestTrendingHashtags(ctx context.Context, req *connect.Reque
 	}
 	tags, err := h.m.TrendingHashtags(ctx, h.now(), req.Msg.GetMaxResults())
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	return connect.NewResponse(&pb.SuggestTrendingHashtagsResponse{Hashtags: hashtagCounts(tags)}), nil
 }

@@ -58,8 +58,8 @@
    "id": "read-store-from-admin-id",
    "stack": "go",
    "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "p, err := h.m.Product(ctx, st.StoreID, id)\n\t\tif err != nil {\n\t\t\treturn failure(err, noPaths)\n\t\t}\n\t\tout.Product, err = sellerProduct",
-   "new": "p, err := h.m.Product(ctx, c.Session.Actor.AdminID, id)\n\t\tif err != nil {\n\t\t\treturn failure(err, noPaths)\n\t\t}\n\t\tout.Product, err = sellerProduct",
+   "old": "p, err := h.m.Product(ctx, st.StoreID, id)\n\t\tif err != nil {\n\t\t\treturn failure(ctx, err, noPaths)\n\t\t}\n\t\tout.Product, err = sellerProduct",
+   "new": "p, err := h.m.Product(ctx, c.Session.Actor.AdminID, id)\n\t\tif err != nil {\n\t\t\treturn failure(ctx, err, noPaths)\n\t\t}\n\t\tout.Product, err = sellerProduct",
    "test": "internal/httpapi/catalog ^TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor$",
    "why": "讀取商品的店家不來自代行 session 的目標店家"
   },

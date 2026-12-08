@@ -206,6 +206,10 @@ func EvidenceImageUnavailableText(ctx context.Context) string {
 	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
 }
 
+func MatchReviewPendingMessage(ctx context.Context) uitext.Message {
+	return text.ProductMatchReviewPending(uitext.LocaleFrom(ctx))
+}
+
 type Deps struct {
 	DB *db.DB
 

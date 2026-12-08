@@ -2,6 +2,9 @@
   "default": {
     "evidence.image_unavailable": {
       "message": "This content image is unavailable for takedown evidence. Check that the image is still available."
+    },
+    "post.match_review_pending": {
+      "message": "This post is under review and can't be published or scheduled until the review is complete"
     }
   }
 }

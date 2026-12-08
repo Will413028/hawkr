@@ -67,7 +67,7 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 		case "moderationCaseId":
 			return `/admin/moderation/cases/${subject.value}`;
 		case "matchReviewId":
-			return undefined;
+			return `/admin/match-reviews/${subject.value}`;
 		default:
 			return undefined;
 	}

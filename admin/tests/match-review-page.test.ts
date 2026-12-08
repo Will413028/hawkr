@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import {
+	MatchReviewDecision,
+	MatchReviewStatus,
+} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	bodyText,
+	byId,
+	click,
+	clickElement,
+	dom,
+	maybeById,
+	mount,
+	navigation,
+	React,
+	requireFromTest,
+	setValue,
+	until,
+} from "./fixtures/dom-harness";
+import { versionConflict } from "./fixtures/report-fixtures";
+
+const Page = requireFromTest("../src/app/admin/match-reviews/[id]/page")
+	.default as unknown;
+const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
+	ToastProvider: unknown;
+};
+const h = React.createElement as (...args: unknown[]) => unknown;
+
+type Req = Record<string, unknown>;
+
+const OPEN = {
+	id: "mr1",
+	etag: "1",
+	status: MatchReviewStatus.OPEN,
+	storeId: "s1",
+	storeName: "小農",
+	contentKind: ContentKind.PRODUCT,
+	contentId: "p1",
+	canResolve: true,
+};
+
+function transportWith(opts: {
+	reviews: Req[];
+	resolve: (req: Req) => unknown;
+}): Transport {
+	let reads = 0;
+	return createRouterTransport(({ service }) => {
+		service(SellerGovernanceAdminService, {
+			getMatchReview: () => ({
+				review: opts.reviews[Math.min(reads++, opts.reviews.length - 1)],
+			}),
+			resolveMatchReview: (req: Req) => opts.resolve(req),
+		} as never);
+		service(ReviewQueueAdminService, {
+			listReviewQueue: () => ({ items: [] }),
+		} as never);
+	});
+}
+
+function dialogButton(text: string): Element {
+	const button = [
+		...dom.window.document.querySelectorAll("[role=dialog] button"),
+	].find((b) => b.textContent === text);
+	assert.ok(button, `對話框裡找不到「${text}」`);
+	return button;
+}
+
+let current: { unmount: () => Promise<void> } | undefined;
+
+async function openPage(transport: Transport) {
+	await current?.unmount();
+	navigation.params = { id: "mr1" };
+	const m = mount(h(ToastProvider, null, h(Page)), transport);
+	current = m;
+	await m.render();
+	return m;
+}
+
+async function typeNote(text: string) {
+	await React.act(async () => {
+		setValue(byId("match-review-note"), text);
+	});
+}
+
+test("放行：送出 RELEASE 與註記，成功後關閉對話框並提示", async () => {
+	const sent: Req[] = [];
+	const m = await openPage(
+		transportWith({
+			reviews: [OPEN, { ...OPEN, status: MatchReviewStatus.RELEASED }],
+			resolve: (req) => {
+				sent.push(req);
+				return { review: { ...OPEN, status: MatchReviewStatus.RELEASED } };
+			},
+		}),
+	);
+	m.queryClient.setQueryData(["products", "detail", "p1"], { id: "p1" });
+	await click("放行");
+	await typeNote("不同商品");
+	await click("確認放行");
+	await until(() => bodyText().includes("已送出判定"), "成功提示");
+	assert.equal(sent.length, 1);
+	assert.equal(sent[0]?.decision, MatchReviewDecision.RELEASE);
+	assert.equal(sent[0]?.note, "不同商品");
+	assert.equal(maybeById("match-review-note"), null, "對話框已關閉");
+	assert.equal(
+		m.queryClient.getQueryState(["products", "detail", "p1"])?.isInvalidated,
+		true,
+		"商品詳情要重讀",
+	);
+});
+
+test("版本衝突而重讀後仍可判定：對話框留著、保留輸入並顯示衝突句", async () => {
+	await openPage(
+		transportWith({
+			reviews: [OPEN, { ...OPEN, etag: "2" }],
+			resolve: () => {
+				throw versionConflict();
+			},
+		}),
+	);
+	await click("確認重刊");
+	await typeNote("圖片一致");
+	await clickElement(dialogButton("確認重刊"));
+	await until(
+		() => bodyText().includes("這筆待審剛被其他人更新"),
+		"待審的衝突句",
+	);
+	const note = maybeById("match-review-note") as HTMLTextAreaElement | null;
+	assert.ok(note, "對話框留在原地");
+	assert.equal(note.value, "圖片一致");
+});
+
+test("版本衝突而重讀後已結案：關閉對話框並提示衝突句", async () => {
+	await openPage(
+		transportWith({
+			reviews: [
+				OPEN,
+				{
+					...OPEN,
+					etag: "2",
+					status: MatchReviewStatus.VOIDED,
+					canResolve: false,
+				},
+			],
+			resolve: () => {
+				throw versionConflict();
+			},
+		}),
+	);
+	await click("放行");
+	await click("確認放行");
+	await until(
+		() => bodyText().includes("這筆待審剛被其他人更新"),
+		"待審的衝突句",
+	);
+	assert.equal(maybeById("match-review-note"), null, "對話框已關閉");
+	assert.ok(bodyText().includes("已失效"));
+});

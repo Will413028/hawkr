@@ -97,7 +97,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	page, err := h.m.ListSellerProducts(ctx, c.storeID, f, after, msg.GetPageSize())
 	if err != nil {
-		return nil, failure(err, sellerListPaths)
+		return nil, failure(ctx, err, sellerListPaths)
 	}
 	products, err := sellerSummaries(h.images, page.Items)
 	if err != nil {
@@ -117,7 +117,7 @@ func (h *App) GetMyProduct(ctx context.Context, req *connect.Request[pb.GetMyPro
 	}
 	p, err := h.m.Product(ctx, c.storeID, id)
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	out, err := sellerProduct(h.images, p)
 	if err != nil {
@@ -137,7 +137,7 @@ func (h *App) CountMyProducts(ctx context.Context, req *connect.Request[pb.Count
 	}
 	n, err := h.m.CountSellerProducts(ctx, c.storeID, f)
 	if err != nil {
-		return nil, failure(err, sellerListPaths)
+		return nil, failure(ctx, err, sellerListPaths)
 	}
 	return connect.NewResponse(&pb.CountMyProductsResponse{Count: n, DefaultLowStockThreshold: catalog.DefaultLowStockThreshold}), nil
 }
@@ -161,7 +161,7 @@ func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateP
 	}
 	p, err := h.m.CreateProduct(ctx, c.storeID, media.Uploader{ID: c.accountID}, rid, in, nil)
 	if err != nil {
-		return nil, failure(err, createPaths)
+		return nil, failure(ctx, err, createPaths)
 	}
 	out, err := sellerProduct(h.images, p)
 	if err != nil {
@@ -193,7 +193,7 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 	}
 	p, err := h.m.UpdateProduct(ctx, c.storeID, media.Uploader{ID: c.accountID}, id, version, in, nil)
 	if err != nil {
-		return nil, failure(err, updatePaths)
+		return nil, failure(ctx, err, updatePaths)
 	}
 	out, err := sellerProduct(h.images, p)
 	if err != nil {
@@ -222,7 +222,7 @@ func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetP
 	}
 	p, err := h.m.SetProductStatus(ctx, c.storeID, id, version, to, nil)
 	if err != nil {
-		return nil, failure(err, statusPaths)
+		return nil, failure(ctx, err, statusPaths)
 	}
 	out, err := sellerProduct(h.images, p)
 	if err != nil {
@@ -246,7 +246,7 @@ func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteP
 		return nil, err
 	}
 	if err := h.m.DeleteProduct(ctx, c.storeID, id, version); err != nil {
-		return nil, failure(err, deletePaths)
+		return nil, failure(ctx, err, deletePaths)
 	}
 	return connect.NewResponse(&pb.DeleteProductResponse{}), nil
 }
@@ -269,7 +269,7 @@ func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustSto
 		return nil, fieldError("delta", "調整的數量不得為 0")
 	}
 	if err := h.m.AdjustStock(ctx, c.storeID, rid.String(), sku, msg.GetDelta()); err != nil {
-		return nil, failure(err, adjustPaths)
+		return nil, failure(ctx, err, adjustPaths)
 	}
 	out, err := h.stockResult(ctx, c, sku)
 	if err != nil {
@@ -299,7 +299,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 		return nil, fieldError("expected_quantity", "預期的庫存不得為負數")
 	}
 	if err := h.m.SetStock(ctx, c.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity()); err != nil {
-		return nil, failure(err, setPaths)
+		return nil, failure(ctx, err, setPaths)
 	}
 	out, err := h.stockResult(ctx, c, sku)
 	if err != nil {
@@ -311,7 +311,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 func (h *App) stockResult(ctx context.Context, c caller, sku uuid.UUID) (*pb.Sku, error) {
 	st, err := h.m.OwnSku(ctx, c.storeID, sku)
 	if err != nil {
-		return nil, failure(err, noPaths)
+		return nil, failure(ctx, err, noPaths)
 	}
 	return sellerSku(st), nil
 }
