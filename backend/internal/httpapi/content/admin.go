@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
 
-// Admin 實作 ContentAdminService。授權（只有管理員）由 rpc 的 interceptor 依 service 名稱檢查。
 type Admin struct {
 	m      *content.Module
 	images rpc.Images
@@ -21,7 +20,6 @@ type Admin struct {
 
 var _ contentv1alpha1connect.ContentAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(m *content.Module, images rpc.Images) *Admin {
 	return &Admin{m: m, images: images}
 }
@@ -71,7 +69,6 @@ func (h *Admin) CreateBanner(ctx context.Context, req *connect.Request[adminpb.C
 	return connect.NewResponse(&adminpb.CreateBannerResponse{Banner: h.toAdminBanner(b)}), nil
 }
 
-// UpdateBanner 把 update_mask 內的欄位套在目前的 banner 上，再整筆交給模組；版本由模組比對。
 func (h *Admin) UpdateBanner(ctx context.Context, req *connect.Request[adminpb.UpdateBannerRequest]) (*connect.Response[adminpb.UpdateBannerResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {

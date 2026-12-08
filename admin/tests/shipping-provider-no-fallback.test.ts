@@ -9,58 +9,13 @@ import {
 	ShippingMethod,
 } from "../src/lib/codemeta";
 
-/**
- * 物流 provider 的「二元 fallback」禁令。
- *
- * ## 這支在防什麼
- *
- * 前端的分流一旦寫成「不是 A 就當 B」，後端新增的每一個配送方式都會被靜默畫成 B：
- *
- * ```ts
- * const lgsType = isTaqbin ? LGS_TYPE.HOME : LGS_TYPE.C2C;  // 3003/3005 全變 C2C
- * {isTaqbin ? "黑貓宅配" : "7-11 賣貨便"}                     // 標題顯示別人家的物流
- * ```
- *
- * 它對未知值回的是一個**合法值**：型別對、不拋例外、測試全綠，只有使用者看得到。
- * website 與兩個 Flutter repo 各有一批這種寫法（共 8 列）。
- *
- * ## ADM 現在是零，這支是要讓它保持零
- *
- * ADM 全部走 `codeLabel(生成碼表, value)`：空 → `"—"`、未知 → 原碼，沒有任何
- * provider 判定。這是本波四個 repo 裡唯一一開始就對的。**「現在是對的」不會自己
- * 維持下去** —— 第一個要加物流畫面的人（AD-01～AD-08 都是從零建）沒有任何東西
- * 攔得住他從 website 抄一段 `isTaqbin ? … : …` 過來。
- *
- * ## 這支擋不住什麼（誠實標註，§1.9.3 的邊界）
- *
- * - **觀測窗是 `src/` 這個目錄**。有人把 provider 判斷抽成 helper 放到 `src/` 外
- *   再 import 回來，它看不到。
- * - 它認的是**形狀**（provider 述詞、以 provider 名稱字串為分支的三元），不是語意。
- *   用變數間接繞開（`const label = isA ? a : b` 而 a/b 從別處來）它抓不到。
- * - 它不驗「新增的 provider 有沒有被正確處理」，只驗「有沒有用二元 fallback 處理」。
- *
- * 抓不到不代表可以寫。這支只是其中一種形態的機械保證。
- */
-
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const SRC = join(projectRoot, "src");
 
-/** 生成碼表本身當然含 provider 名稱與 300x 碼值，那是它的職責。 */
 const EXCLUDED_DIRS = [join(SRC, "lib", "codemeta")];
 
-/**
- * provider 身分述詞。這幾個識別字在 ADM 完全不該出現 —— 它們是 PayUni／黑貓
- * 專屬的軸，ADM 只吃 CodeMeta 的 `ShippingMethod`。
- */
 const PROVIDER_PREDICATE = /\bisTaqbin\w*|\bLGS_TYPE\s*\.|\blgsType\s*===?/g;
 
-/**
- * 「以 provider 名稱字串當分支」的三元 —— `cond ? "黑貓宅配" : "7-11 賣貨便"`。
- *
- * 錨在**結構**（`?` 字串 `:`）而不是單純的字面值，是因為 ADM 的註解與測試 fixture
- * 裡本來就有「3001＝黑貓宅急便」這種說明文字；只掃字面值會誤報，而會誤報的 gate
- * 最後一定會被加一長串 allowlist，然後沒人看得懂它在守什麼。
- */
 const PROVIDER_NAME_TERNARY =
 	/\?\s*(["'])[^"'\n]*(黑貓|7-?11|賣貨便|超商|宅配)[^"'\n]*\1\s*:/g;
 

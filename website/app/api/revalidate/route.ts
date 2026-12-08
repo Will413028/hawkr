@@ -7,36 +7,6 @@ import {
 	parseRevalidateRequest,
 } from "@/lib/api/revalidate-request";
 
-/**
- * On-demand cache invalidation. The Java order/product service POSTs here on
- * price/stock/publish mutations with the shared secret + the affected entity
- * tags (e.g. ["product:123"], ["seller:456"]). The parser derives the domain
- * tags of the aggregates that embed that entity at this trusted boundary, so a
- * producer cannot accidentally invalidate only the entity page. Each
- * use cache entry's `revalidate` window is the TTL safety net for when this
- * hasn't fired. Tag strings come from lib/seo/tags.ts.
- *
- *   POST /api/revalidate
- *   Header: x-revalidate-secret: <REVALIDATE_SECRET>
- *   Body:   {
- *     "tags": ["product:123", "seller:456"],
- *     "event_id": "inventory-123-revision-9"
- *   }
- *
- * How hard a tag expires follows its shape, not the caller (see
- * `revalidationProfileFor`): entity tags expire on the spot so the writer's own
- * next read shows their change, while the aggregate lists stay
- * stale-while-revalidate to keep regeneration deduplicated and the
- * stale-if-error fallback.
- *
- * Two bounds stay honest even for the immediate half: the tag lookup is cached
- * per PoP for ~5s and the purge only drops the writer PoP's copy, so a reader
- * elsewhere can lag that long; and a 200 means "accepted", not "landed" — Next
- * flushes tag writes on `pendingWaitUntil` after the response leaves, which is
- * also why warming a page from inside this request would race the write instead
- * of helping. Checkout still validates price and inventory against the
- * authoritative backend.
- */
 export async function POST(req: NextRequest) {
 	const secretHeader = req.headers.get("x-revalidate-secret");
 	const expectedSecret = process.env.REVALIDATE_SECRET;

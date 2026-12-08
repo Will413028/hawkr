@@ -20,7 +20,6 @@ func adminPostIDs(p social.CreatedPostPage) []uuid.UUID {
 	return out
 }
 
-// 後台列貼文：不含草稿與已刪除的，新建立的在前；只列被下架的時候只有有複本的貼文，帶措施 ID；措施撤銷後複本刪除，不再列出。
 func TestListAdminPostsFiltersTakenDownAndExcludesDraftsAndDeleted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -59,7 +58,6 @@ func TestListAdminPostsFiltersTakenDownAndExcludesDraftsAndDeleted(t *testing.T)
 	}
 }
 
-// keyset 分頁：每頁一篇，走完沒有重複也沒有漏；最後一頁沒有下一頁。
 func TestListAdminPostsKeysetPagingHasNoDuplicatesOrGaps(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

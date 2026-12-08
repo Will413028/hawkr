@@ -15,8 +15,7 @@ export interface SellerReviewItem {
 	id: string | number;
 	author?: string;
 	userName?: string;
-	/** Buyer avatar objectKey — `fetchSellerReviews` folds the wire's
-	 * `avatarKey` onto this field; `<Avatar>` resolves it. */
+
 	avatar?: string;
 	rating?: number;
 	score?: number;
@@ -24,16 +23,14 @@ export interface SellerReviewItem {
 	createdAt?: string | number | Date;
 	text?: string;
 	content?: string;
-	/** Review photo objectKeys — `fetchSellerReviews` folds the wire's
-	 * `imageKeys` onto this field. It is the only producer of this type, so
-	 * there is no second field name to guess (website#430 D4). */
+
 	images?: string[];
-	/** 後端 PublicSellerReviewItem 已回傳：評論對應的商品名 / 商品圖 / 商品 ID。 */
+
 	skuName?: string;
 	productImageUrl?: string;
-	/** 商品 ID（#1155）；有值且非 "0" 時商品名/縮圖連到商品頁。legacy 評論可能無此欄位。 */
+
 	productId?: string;
-	/** 這則評價是目前登入者寫的；自己的評價不顯示檢舉。 */
+
 	isMine?: boolean;
 }
 
@@ -63,12 +60,6 @@ export function StarsSvg({
 	);
 }
 
-/**
- * Presentational seller-review list. Rendered server-side for the first
- * (SEO/ISR) page inside {@link ReviewsClient} and re-rendered on the client
- * when pagination swaps to a later page. `busy` only stamps `aria-busy` while a
- * client page fetch is in flight — no visual chrome is added.
- */
 export default function ReviewList({
 	reviews,
 	busy = false,

@@ -86,7 +86,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** 頂層留言 top（兩則回覆，其中 r1 載入）與 lonely（沒有回覆），回覆串展開。 */
 async function mountForum(
 	opts: { top?: Partial<SellerForumComment>; topToken?: string } = {},
 ) {

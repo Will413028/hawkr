@@ -390,7 +390,6 @@ func TestFailedRatingIsNeverTurnedIntoZero(t *testing.T) {
 	}
 }
 
-// 評價以批次取（每批最多 100 家，依序呼叫），每個候選店都被問到一次；沒有評價的店不在回傳裡，當作沒有評價。
 func TestRatingsAreFetchedInBatchesOfAtMostOneHundredAndEveryCandidateIsAskedOnce(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -411,7 +410,6 @@ func TestRatingsAreFetchedInBatchesOfAtMostOneHundredAndEveryCandidateIsAskedOnc
 	}
 }
 
-// 上游回傳沒有被問的店家是違反契約：整次失敗、不寫入，不靜默略過那一筆。
 func TestReviewReturningAnUnaskedStoreFailsTheRun(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -444,7 +442,6 @@ func TestEligibilityIsAskedInBatchesOfAtMostMaxBatchSize(t *testing.T) {
 	}
 }
 
-// 重算之後才被停權的店，下一次讀取就不出現（資格是讀取時即時問的），不必等下一輪重算。
 func TestStoreSuspendedAfterTheRunIsFilteredAtReadTime(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -594,7 +591,6 @@ func TestSchemaBoundsTheRecordedError(t *testing.T) {
 	}
 }
 
-// 新店加分從「第一次可曝光」起算：審核拖了 25 天才核准的店，在它第一次曝光那天拿滿分；新店期用完之後，同分以最近才可曝光的在前。
 func TestNewnessCountsFromTheFirstExposableDay(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -618,7 +614,6 @@ func TestNewnessCountsFromTheFirstExposableDay(t *testing.T) {
 	}
 }
 
-// 排名用到的訂單事實隨排行一起回傳；排名用的評價只留在快照內，不在回傳裡。
 func TestRankedSellersCarryTheFactsUsedForRanking(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -643,7 +638,6 @@ func TestRankedSellersCarryTheFactsUsedForRanking(t *testing.T) {
 	}
 }
 
-// 「還沒算過」與「算過了、沒有合格店家」要分得出來：ComputedAt 是 nil 或有值。
 func TestFreshnessDistinguishesNeverComputedFromNoEligibleStores(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -702,7 +696,6 @@ func TestFreshnessDistinguishesNeverComputedFromNoEligibleStores(t *testing.T) {
 	}
 }
 
-// 兩次重算交錯：先開始的那次較晚結束，不能蓋掉後開始、先結束的那次。
 func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
@@ -774,7 +767,6 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	}
 }
 
-// 讀取跨多頁時，重算在中途提交也不會讓讀取重複或漏掉店家：整個讀取看同一份快照。
 func TestReadSeesOneSnapshotEvenWhenARecomputeCommitsBetweenPages(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)

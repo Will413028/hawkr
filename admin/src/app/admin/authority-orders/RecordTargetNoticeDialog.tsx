@@ -20,7 +20,6 @@ import {
 import { targetLabel } from "./authority-text";
 import TargetNoticeFields from "./TargetNoticeFields";
 
-/** 暫不告知的後續只能改成已告知，或寫新的確認日期（契約）。 */
 const FOLLOW_UP_KINDS = [
 	AuthorityTargetNoticeKind.NOTIFIED,
 	AuthorityTargetNoticeKind.WITHHELD,
@@ -28,16 +27,15 @@ const FOLLOW_UP_KINDS = [
 
 interface RecordTargetNoticeDialogProps {
 	order: AuthorityOrder;
-	/** 對象在 order.targets 的位置。 */
+
 	position: number;
 	onClose: () => void;
-	/** 送出；reject 時對話框留在原地、保留輸入並就地顯示原因（版本衝突由呼叫端重讀並丟出衝突句）。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof RecordAuthorityTargetNoticeRequestSchema>,
 	) => Promise<void>;
 }
 
-/** 記下告知（M8）：機關要求暫不告知的對象，到了確認日期之後改成已告知，或寫新的確認日期。每次改變伺服器都留歷史。 */
 export default function RecordTargetNoticeDialog({
 	order,
 	position,

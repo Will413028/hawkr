@@ -9,11 +9,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// Reproduces issue #1627: a client disconnects mid-call (tab closed, app
-// backgrounded, navigated away). The incoming request context is canceled,
-// and the handler returns context.Canceled almost immediately. This must be
-// mapped to codes.Canceled, not codes.Internal — otherwise it's logged and
-// alerted on as a genuine server error even though no service is unhealthy.
 func TestErrorInterceptor_ClientCanceledContext_ReturnsCanceledNotInternal(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

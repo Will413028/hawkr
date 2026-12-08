@@ -14,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// A7-D27：貼文的每個成功寫入在 social 自己的 transaction 內發一個一般的領域事件（含冪等的 no-op），代行者是方法的明確參數、作為事件的選用附帶資訊；
-// 店主的寫入（actor 傳 nil）也發，Actor 是 nil；帶代行者卻沒有訂閱者時失敗關閉（events.PublishRequired）：寫入 rollback。
 func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

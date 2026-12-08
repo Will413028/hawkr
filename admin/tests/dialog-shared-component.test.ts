@@ -3,12 +3,6 @@ import { readFile } from "node:fs/promises";
 import test, { afterEach } from "node:test";
 import { dom, React, requireFromTest } from "./fixtures/dom-harness";
 
-/**
- * 共用 Dialog（src/components/UI/Dialog.tsx）的行為：後台所有對話框的 a11y 都由它一處保證，
- * 所以這裡直接把它掛進 DOM 驗 WAI-ARIA APG modal dialog 的每一項，而不是掃各對話框的原始碼。
- * 「沒有人繞過它」由 dialog-skeleton-guard.test.ts 守。
- */
-
 Object.defineProperty(dom.window.HTMLElement.prototype, "offsetParent", {
 	configurable: true,
 	get(this: HTMLElement) {
@@ -37,7 +31,6 @@ afterEach(async () => {
 	doc.body.style.overflow = "";
 });
 
-/** 在 body 底下放一個「背景」：觸發鈕與一段頁面內容，再掛載對話框。 */
 async function mountWith(dialog: (onClose: () => void) => unknown) {
 	const page = doc.createElement("main");
 	const trigger = doc.createElement("button");
@@ -104,7 +97,7 @@ async function key(key: string, shiftKey = false) {
 }
 
 const panel = () => doc.querySelector('[role="dialog"]') as HTMLElement;
-/** 面板的版面子項（不含最後那組 toast live region）。 */
+
 const chrome = (el: Element) =>
 	[...el.children].filter((c) => !c.classList.contains("adm-toast-host"));
 
@@ -431,12 +424,7 @@ test("堆疊：Tab 循環只由最上層處理，下層的 focus trap 不介入"
 	assert.ok(!low.contains(doc.activeElement));
 });
 
-/**
- * 捲動結構的另一半在 CSS：面板限高並排成直欄，標題列與動作列不縮，只有內容區捲動。
- * 沒有這幾條，DOM 結構對了也不會捲（高內容會把動作列推出視窗）。
- */
 test("CSS：兩套面板都限高、直欄，只有內容區 overflow-y: auto", async () => {
-	/** 規則的選擇器清單含這個選擇器（逐項比對）者，宣告串在一起。 */
 	const declarations = (css: string, selector: string) => {
 		const noComments = css.replace(/\/\*[\s\S]*?\*\//gu, "");
 		let out = "";
@@ -524,7 +512,6 @@ test("樣式不依賴祖先：沒有任何 CSS 規則把對話框骨架限定在
 	assert.deepEqual(offenders, []);
 });
 
-/** 兩個並列的對話框（a、b），可個別開關；b 在 a 之後掛載＝最上層。 */
 async function mountPair() {
 	const page = doc.createElement("main");
 	page.textContent = "頁面";
@@ -699,7 +686,6 @@ const { ToastProvider, useToast } = requireFromTest(
 	};
 };
 
-/** 掛一個 ToastProvider，底下可選地放對話框；回傳 showToast。 */
 async function mountToast(dialogs: unknown[] = []) {
 	let api: ReturnType<typeof useToast> | undefined;
 	const Probe = () => {
@@ -725,7 +711,6 @@ async function mountToast(dialogs: unknown[] = []) {
 const regionOf = (name: "status" | "alert", within: ParentNode = doc) =>
 	within.querySelector(`[data-toast-region="${name}"]`) as HTMLElement;
 
-/** 這個元素自己與祖先都沒有 inert／aria-hidden。 */
 const reachable = (el: Element) => {
 	for (let n: Element | null = el; n; n = n.parentElement) {
 		if (isInert(n) || n.getAttribute("aria-hidden") === "true") return false;

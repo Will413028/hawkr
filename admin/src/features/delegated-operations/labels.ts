@@ -26,14 +26,6 @@ export const DELEGATED_OPERATION_CAPABILITY_LABELS: Record<
 	"media.upload": "上傳檔案",
 };
 
-/**
- * 授權設定畫面的能力顯示名。
- *
- * 能力目錄由後端下發，而**目錄可能比本檔的封閉九值新**（後端加了一個能力、ADM 還
- * 沒跟上）。那時退回機器名而不是畫一個空白：讀的人至少看得出是哪一項，也看得出
- * ADM 該更新了。`DELEGATED_OPERATION_CAPABILITY_LABELS` 本身不改成 `Record<string>`
- * ——它在 preflight 那一側是被封閉型別保護的，放寬會讓漏翻譯不再是型別錯。
- */
 export function delegationCapabilityLabel(value: string): string {
 	return (
 		DELEGATED_OPERATION_CAPABILITY_LABELS[
@@ -42,13 +34,6 @@ export function delegationCapabilityLabel(value: string): string {
 	);
 }
 
-/**
- * `chk_sda_source` 三值的顯示名。
- *
- * 這一組沒有後端下發的 label（授權列的 DTO 只回機器名），與稽核列的 `actionLabel`
- * 不同——那裡有權威中文，所以前端不得自建；這裡沒有，值域又是 DB CHECK 封閉的三值。
- * 若哪天後端開始下發，改讀它並刪掉本表。
- */
 export const DELEGATION_AUTHORIZATION_SOURCE_LABELS: Record<
 	DelegationAuthorizationSource,
 	string
@@ -74,22 +59,6 @@ export const DELEGATED_OPERATION_PROHIBITED_LABELS = [
 	"身分、認證、密碼與帳號安全",
 ] as const;
 
-/**
- * 稽核列的三個封閉值域各自的顯示文字。
- *
- * ⚠️ 這裡**沒有** `action → 中文` 的對照表，那一份由後端逐列下發
- * （`actionLabel`／`changedFields[].label`）：前端自己建一份，等於新增一個動作要
- * 改兩個 repo，而漏改的那一邊會在稽核紀錄上顯示英文常數。
- *
- * ⚠️ 唯一例外在別的檔案、界線也不同：`src/lib/codemeta/generated.ts` 的
- * `DELEGATION_AUDIT_ACTION_LABEL` 是 backend CodeMeta 的生成物，**只供動作篩選下拉在資料
- * 到達前列出選項**（那時 `actionLabel` 還不存在）。它不參與任何一列紀錄的顯示，
- * 所以上面那句「漏改會讓稽核紀錄顯示英文常數」對它不成立。要加 action → 中文，
- * 是回 backend 改 `.md` 再重新生成覆蓋（那個檔 DO NOT EDIT），不要加回本檔。
- *
- * ⚠️ `PENDING` 刻意既非成功也非失敗樣式。把它併進成功，操作者就再也看不到
- * 「結果未確認」，而那正是他最該去對帳的那一列。
- */
 export const DELEGATED_AUDIT_RESULT_LABELS: Record<
 	DelegatedAuditResult,
 	string
@@ -110,17 +79,6 @@ export const DELEGATED_AUDIT_RESOURCE_TYPE_LABELS: Record<
 	media: "檔案",
 };
 
-/**
- * 稽核列「目標資源」那一格的顯示值。
- *
- * `resourceName` 是快照名，**不保證有值**：訂單面的 `resource_id` 是 bigint 而訂單
- * 編號是 `O` ＋ 序號（後端存 NULL），而遭拒的讀取列連 name 都還沒讀到就結束了。
- * 這種時候只畫一個「—」等於宣稱「這一列沒有目標」，但 API 明明回了 `resourceId`
- * ——稽核列指不回對象，它就不再是舉證。
- *
- * 兩處消費（列表列與詳情面板）共用這一支：分開寫必然漂移成兩種說法，而讀的人
- * 會以為那是兩筆不同的紀錄。
- */
 export function delegatedAuditResourceDisplay(entry: {
 	resourceName: string;
 	resourceId: string;
@@ -204,10 +162,6 @@ export function delegatedOperationStateCopy(state: DelegatedOperationState): {
 	}
 }
 
-/**
- * CodeMeta 凍結之後新增的稽核動作的引導中文（動作篩選下拉在資料到達前用，資料到達後以 `actionLabel` 覆蓋）。
- * `MEDIA_UPLOAD` 只出現在被拒絕的列：上傳成功不寫代行稽核（B1-D16）。
- */
 export const DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS: Record<string, string> =
 	{
 		MEDIA_UPLOAD: "上傳檔案（被拒絕）",

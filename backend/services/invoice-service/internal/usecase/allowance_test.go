@@ -30,10 +30,6 @@ type alwAdjs struct {
 	completed bool
 }
 
-// ListByDocument 回**當前**的 adj，不是建構時的快照。
-//
-// 快照式的 fake 在這裡會製造假失敗：adjustmentOf 走的正是這一句，而 SubmitAllowance
-// 的 resume checkpoint（「已經 COMPLETED 就不再打 AMEGO」）讀的就是它的回傳值。
 func (f *alwAdjs) ListByDocument(context.Context, int64) ([]domain.Adjustment, error) {
 	return []domain.Adjustment{f.adj}, nil
 }
@@ -54,8 +50,6 @@ func (f *alwAdjs) transition(to string, from ...string) bool {
 	return false
 }
 
-// MarkSending 的 allowed-from 含 SENDING 自己（＝租約回收），逐字鏡射 SQL。
-// 少了自轉移，「持有者送出後、寫回前失敗」的那一列就再也 claim 不回來。
 func (f *alwAdjs) MarkSending(context.Context, int64, time.Time) (bool, error) {
 	return f.transition(codemeta.InvoiceAdjustmentStatusSending.Value,
 		codemeta.InvoiceAdjustmentStatusPending.Value,
@@ -140,9 +134,6 @@ type alwOps struct {
 
 func (f *alwOps) GetByID(context.Context, int64) (domain.Operation, error) { return f.op, nil }
 
-// Claim **記下兩個時間參數**。替身的鑑別力來自它拒絕什麼——原本這兩格連名字都沒有，
-// 於是 `ClaimForAllowanceAt` 把 (now, leaseUntil) 對調了整整一波都沒有任何測試出聲。
-// 對應的斷言在 TestAllowance_ClaimPassesNowAndLeaseInSqlOrder。
 func (f *alwOps) Claim(_ context.Context, _ int64, now, leaseUntil time.Time) (bool, error) {
 	f.claimed++
 	f.claimNow, f.claimLeaseUntil = now, leaseUntil
@@ -152,12 +143,6 @@ func (f *alwOps) Claim(_ context.Context, _ int64, now, leaseUntil time.Time) (b
 	return f.claimOK, nil
 }
 
-// MarkDone **鏡射 SQL 的 allowed-from**（`AND status = 'SENDING'`）。
-//
-// 🔴 原本這裡無條件回 true，於是它對「呼叫時 status 根本不是 SENDING」零鑑別力
-// ——而那正是真實缺陷的形狀：ConfirmAllowance 由 INV.rc 分派進來時 status 已是
-// PROVIDER_STATUS_RECHECK，MarkDone 在 DB 上必然 rows=0，測試卻照樣全綠。
-// 替身不鏡射真實守衛 ⇒ 測試驗的是替身，不是系統。
 func (f *alwOps) MarkDone(context.Context, int64, time.Time) (bool, error) {
 	if f.op.Status != codemeta.InvoiceOperationStatusSending.Value {
 		return false, nil
@@ -167,8 +152,6 @@ func (f *alwOps) MarkDone(context.Context, int64, time.Time) (bool, error) {
 	return true, nil
 }
 
-// MarkRecheckResolved 是 INV.rc lane 的收尾（⑧），allowed-from
-// `AND status = 'PROVIDER_STATUS_RECHECK'`。同樣鏡射守衛，兩支才分得出誰推動了它。
 func (f *alwOps) MarkRecheckResolved(_ context.Context, in domain.MarkRecheckResult) (bool, error) {
 	if f.op.Status != codemeta.InvoiceOperationStatusProviderStatusRecheck.Value {
 		return false, nil
@@ -180,18 +163,11 @@ func (f *alwOps) MarkRecheckResolved(_ context.Context, in domain.MarkRecheckRes
 	return true, nil
 }
 
-// 以下五支是失敗／未明落點。**必須逐一實作**：靠 embedded 介面的話它們是 nil，
-// 走到就 panic —— 而 panic 在測試裡看起來像「fixture 寫壞了」，很容易被當成測試問題
-// 而不是「這條路徑從來沒有人走過」。
 func (f *alwOps) MarkFailed(context.Context, int64, string, time.Time) (bool, error) {
 	f.op.Status = codemeta.InvoiceOperationStatusFailedPermanent.Value
 	return true, nil
 }
 
-// MarkFailedWithProviderResult **記下 provider 兩欄**（#3082）。
-//
-// 🔴 只把狀態設成 FAILED_PERMANENT 的替身，對「provider_code 有沒有真的被寫入」
-// 完全沒有反應 —— 而那兩欄在此之前**從未被任何路徑寫入**，正是本次要修的東西。
 func (f *alwOps) MarkFailedWithProviderResult(_ context.Context, in domain.MarkOperationProviderResult) (bool, error) {
 	f.op.Status = codemeta.InvoiceOperationStatusFailedPermanent.Value
 	f.gotProviderCode = in.ProviderCode
@@ -199,13 +175,6 @@ func (f *alwOps) MarkFailedWithProviderResult(_ context.Context, in domain.MarkO
 	return true, nil
 }
 
-// MarkWaitingConfirmation **鏡射 SQL 的 allowed-from**
-// `IN ('SENDING','PROVIDER_STATUS_RECHECK')`，並鏡射 `unknown_since` 的
-// COALESCE 語意（第一次進入未明狀態才起算，之後不重寫）。
-//
-// 🔴 原本無條件回 true，於是「從 INV.rc lane 呼叫它」這個真實缺陷看不見：
-// dev 第 3 輪實測到一列每分鐘被 claim 一次、unknown_since 永遠 NULL、
-// 狀態永遠不變，而每一輪都真的打一次 AMEGO。
 func (f *alwOps) MarkWaitingConfirmation(_ context.Context, in domain.MarkOperationUnknown) (bool, error) {
 	if f.op.Status != codemeta.InvoiceOperationStatusSending.Value &&
 		f.op.Status != codemeta.InvoiceOperationStatusProviderStatusRecheck.Value {
@@ -231,10 +200,6 @@ func (f *alwOps) UpdateAttempt(_ context.Context, _ int64, attempt int32, nextAt
 	return nil
 }
 
-// MarkRecheckUnresolved **鏡射 SQL 的 allowed-from**（`AND status = 'PROVIDER_STATUS_RECHECK'`）。
-//
-// 🔴 原本無條件回 true，於是 G15 那一段「operation 到底有沒有真的被推走」看不出來
-// ——而 P0-2 的症狀正是它從來沒被執行到（整個交易在前一句就 rollback 了）。
 func (f *alwOps) MarkRecheckUnresolved(_ context.Context, in domain.MarkRecheckResult) (bool, error) {
 	if f.op.Status != codemeta.InvoiceOperationStatusProviderStatusRecheck.Value {
 		return false, nil
@@ -308,12 +273,6 @@ func newAllowanceHarness(t *testing.T) *alwHarness {
 	return &alwHarness{uc: uc, adjs: adjs, docs: docs, ops: ops, prov: prov, out: out, audit: audit}
 }
 
-// TestAllowance_ClaimThenSubmitReachesCompleted 是**整條軸唯一的端到端測試**。
-//
-// 🔴 它抓到的第一個 bug：`ClaimForAllowanceAt` 漏了 `MarkSending` ⇒ adjustment 停在
-// PENDING ⇒ MarkCompleted 的 allowed-from 對不上 ⇒ 每一筆折讓都失敗，而 AMEGO 那邊
-// 已經開好單了。只驗 SubmitAllowance（跳過 claim）的測試看不到它，因為那樣寫的話
-// fixture 會直接把 adjustment 設成 SENDING。
 func TestAllowance_ClaimThenSubmitReachesCompleted(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -359,9 +318,6 @@ func TestAllowance_ClaimThenSubmitReachesCompleted(t *testing.T) {
 	}
 }
 
-// TestAllowance_SubmitWithoutClaimIsRejected 守「沒有租約就不准送」。
-//
-// 兩個副本同時打 AMEGO ⇒ 重複折讓，而折讓單是法定憑證、開錯不可逆。
 func TestAllowance_SubmitWithoutClaimIsRejected(t *testing.T) {
 	h := newAllowanceHarness(t)
 	if err := h.uc.SubmitAllowance(context.Background(), alwOpID); err == nil {
@@ -372,9 +328,6 @@ func TestAllowance_SubmitWithoutClaimIsRejected(t *testing.T) {
 	}
 }
 
-// TestAllowance_AlreadyCompletedDoesNotResend 守 resume checkpoint。
-//
-// 折讓單號是我方自產且**送出前先落庫**，重送會讓 AMEGO 端出現第二張同號憑證。
 func TestAllowance_AlreadyCompletedDoesNotResend(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -391,11 +344,6 @@ func TestAllowance_AlreadyCompletedDoesNotResend(t *testing.T) {
 	}
 }
 
-// TestAllowance_FailureLandingsMatchTheStateMachine 守 G10／G11／G12 三條失敗邊。
-//
-// 🔴 這三條與 G09 一樣要求 adjustment 在 SENDING（allowed-from 逐字取自 SQL）。
-// 少了 claim 那一格的 MarkSending，它們**全部**會 rows=0——也就是說一筆折讓不論
-// 成功或失敗都寫不進帳。這支測試從 claim 走起，正是為了讓那個前提被真的執行到。
 func TestAllowance_FailureLandingsMatchTheStateMachine(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -439,19 +387,6 @@ func TestAllowance_FailureLandingsMatchTheStateMachine(t *testing.T) {
 	}
 }
 
-// TestAllowance_ClaimReclaimsAdjustmentStuckInSending 守 adjustment 的**租約回收**。
-//
-// 🔴 dev 實測（第 3 輪 INV58R3-ALW06）的死結：持有者在送出之後、狀態寫回之前失敗
-// （當時是 status_history 撞 SQLSTATE 22001 讓整個交易 rollback），於是
-// adjustment 停在 SENDING、operation 被退回 RETRY_SCHEDULED。
-// 下一輪 INV.op claim 時 MarkSending（原本只認 PENDING）rows=0
-// ⇒ ClaimForAllowanceAt 回 error ⇒ **claim 交易整個 rollback、operation 原地不動**
-// ⇒ 每 10 秒重試一次、每次都失敗。實測 next_attempt_at 過期 13 分鐘、
-// 約 80 次嘗試，兩列的 updated_at 一動也沒動。
-//
-// 而 invoice_adjustment_stuck_rows 的述詞**刻意不含 SENDING**，理由寫的是
-// 「那個有自己的執行者」—— 執行者認不得 SENDING 時那句話不成立，
-// 於是這種卡死在指標上完全不存在。
 func TestAllowance_ClaimReclaimsAdjustmentStuckInSending(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -472,8 +407,6 @@ func TestAllowance_ClaimReclaimsAdjustmentStuckInSending(t *testing.T) {
 	}
 }
 
-// 鑑別力：自轉移不是把 CAS 關掉。真正的終態仍然必須擋下來，
-// 否則 AMEGO 會收到一張我方帳上已經結案的折讓單。
 func TestAllowance_ClaimRefusesAdjustmentInTerminalState(t *testing.T) {
 	for _, st := range []string{
 		codemeta.InvoiceAdjustmentStatusCompleted.Value,
@@ -493,20 +426,6 @@ func TestAllowance_ClaimRefusesAdjustmentInTerminalState(t *testing.T) {
 	}
 }
 
-// TestAllowance_LongProviderMessageDoesNotBreakFailureHandling 守「失敗處置本身不會失敗」。
-//
-// 🔴 dev 實測（第 3 輪 INV58R3-ALW06）：把發票號改成 AMEGO 端不存在的號去送折讓，
-// operation 的 last_error 落成
-// `ERROR: value too long for type character varying(64) (SQLSTATE 22001)`
-// —— **真正的 provider 錯誤訊息被一句資料庫錯誤取代了**。
-//
-// 成因：invoice_status_history 只有 reason_code(varchar 48)／reason_detail(text)／
-// correlation_id(varchar 64) 三欄，而 appendStatusHistory 當時只開放 reasonCode 與
-// correlationID 兩個入口 ⇒ 折讓軸六處把人看的錯誤訊息塞進 correlationID。
-// AMEGO 的訊息帶 endpoint ＋ 碼 ＋ 中文原文，超過 64 是常態不是極端值
-// ⇒ 折讓一失敗，**失敗處置的交易自己就 rollback**。
-//
-// 這支測試的鑑別力來自 fakeAudit 鏡射了那三個長度約束（見 fake_test.go）。
 func TestAllowance_LongProviderMessageDoesNotBreakFailureHandling(t *testing.T) {
 	longMsg := "查無此發票號碼，請確認發票號碼與開立日期是否正確，" +
 		"或該發票已被作廢／已逾可折讓期間，詳見折讓作業說明第三節"
@@ -563,11 +482,6 @@ func TestAllowance_LongProviderMessageDoesNotBreakFailureHandling(t *testing.T) 
 	}
 }
 
-// TestAllowance_ConfirmReachesCompleted 守 G13：結果未明 → 查得到 → COMPLETED。
-//
-// 🔴 折讓**不能**走 recheck 預設的 probeOperation：那條打 invoice_query type=order
-// 並以「查得到發票號碼」當成功，折讓走進去會查到仍然存在的**原發票** ⇒ operation
-// 被標成完成，而 adjustment 永遠停在 WAITING_CONFIRMATION、沒有第二個執行者會碰它。
 func TestAllowance_ConfirmReachesCompleted(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -609,7 +523,6 @@ func TestAllowance_ConfirmReachesCompleted(t *testing.T) {
 	}
 }
 
-// TestAllowance_ConfirmKeepsWaitingWhenNotFound 守 G14：查不到就繼續等，**不重送**。
 func TestAllowance_ConfirmKeepsWaitingWhenNotFound(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -648,16 +561,6 @@ func TestAllowance_ConfirmKeepsWaitingWhenNotFound(t *testing.T) {
 	}
 }
 
-// #3082（DEC-20260904-120527 選 A）：reason_code 一律裝 CodeMeta 值，
-// AMEGO 的碼歸 provider_code。
-//
-// 在此之前折讓軸把**所有** ClassPermanent／ClassManual 的失敗都硬編碼成
-// ALLOWANCE_EXCEEDS_INVOICE（累計折讓超過原發票金額），不論真實原因是什麼。
-// dev 實測：AMEGO 回 4040156「原發票不存在」的一筆，在 ADM 的異常工作台
-// 被分類成「超額」⇒ 把診斷方向帶去查金額。
-//
-// 而 provider_code／provider_message 兩個專用欄位**從未被任何路徑寫入**
-// （MarkFailed 只寫 last_error）⇒ ADM 只能去讀 last_error 的自由文字。
 func TestAllowance_PermanentFailureRecordsNeutralReasonAndProviderResult(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -714,22 +617,6 @@ func reasonCodesOf(a *fakeAudit) []string {
 	return out
 }
 
-// TestAllowance_ClaimPassesNowAndLeaseInSqlOrder 守 `ops.Claim` 的兩個時間參數順序。
-//
-// 🔴 為什麼需要一支專門的測試：`Claim(ctx, id, now, leaseUntil)` 的兩個參數同型別，
-// 對調之後**編譯得過、既有測試全綠**，因為替身原本兩格都不記錄。而 SQL 那一側
-// （db/queries/invoice_operations.sql:ClaimInvoiceOperation）是這樣用的：
-//
-//	SET next_attempt_at = lease_until, started_at = COALESCE(started_at, now), updated_at = now
-//	WHERE ... AND next_attempt_at <= claimable_before   -- claimable_before ＝ now
-//
-// 對調 ⇒ next_attempt_at 被寫成當下（**租約長度 0**）、started_at／updated_at 被寫成未來。
-// 租約長度 0 的後果不只是「多副本會搶」：同一個副本的下一輪掃描就會再撈到這一列，
-// 而 MarkInvoiceAdjustmentSending 的 allowed-from 刻意含 SENDING 自己 ⇒ 攔不住 ⇒
-// 同一筆折讓打第二次 AMEGO。
-//
-// 期望值一律**硬寫字面值**，不呼叫被測函式、也不引用它用到的常數——否則常數一改，
-// 斷言跟著變，這支測試就驗不到任何東西。
 func TestAllowance_ClaimPassesNowAndLeaseInSqlOrder(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()

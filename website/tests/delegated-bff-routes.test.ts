@@ -4,31 +4,18 @@ import { fromJson } from "@bufbuild/protobuf";
 import { UpdateStorePostRequestSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { getDelegatedCookieName } from "../features/delegated-operations/server/session";
 
-/**
- * 代行 BFF 的路由表與四道入站檢查（56 號 §4.5 L1041–L1045）。
- *
- * 這份測試同時是**路由表本身的權威副本**：一條 BFF 路徑對一條 gateway 路徑，沒有
- * catch-all，所以「代行到底能打哪些端點」是可以列舉的 —— 下面那張表就是那份列舉。
- * 少一列＝那支端點在工作區裡是 404；多一列＝有人開了一條沒有人審過的上游路徑。
- *
- * 每一支都以**真的呼叫 route handler** 驗證，`fetch` 被換成一支只記錄不連線的替身：
- * 「沒有 cookie 就不打 gateway」這種宣稱，只有在能證明 `fetch` 一次都沒被呼叫時才
- * 算數。
- */
-
 const CREDENTIAL = "dops_test_credential_0123456789abcdef";
 const LOCAL_ORIGIN = "http://localhost:3000";
 
 interface RouteCase {
-	/** `app/(delegated)/adm/api/` 之下的目錄。 */
 	module: string;
 	method: "GET" | "POST" | "PATCH" | "DELETE";
-	/** route handler 的 export 名。 */
+
 	handler: "GET" | "POST" | "PATCH";
 	params: Record<string, string>;
-	/** 瀏覽器打的路徑（純顯示用，讓這張表讀起來就是一份端點清單）。 */
+
 	bff: string;
-	/** 上游 gateway 路徑（`/api/v1` 之後）。 */
+
 	gateway: string;
 }
 
@@ -189,7 +176,6 @@ interface FetchCall {
 	init: RequestInit;
 }
 
-/** 換掉 `fetch`，記錄呼叫並回一份可指定的 envelope。 */
 function stubFetch(
 	responder: (call: FetchCall) => Response | Promise<Response> = () =>
 		Response.json({ code: 0, message: "success", data: { ok: true } }),
@@ -656,7 +642,7 @@ test("session/end：target 相符 → DELETE，且只有拿到終止證明才清
 
 const SERVICE = "hawkr.social.v1alpha1.SocialDelegatedService";
 const POST_ID = "5f0c9a52-7a4e-4f0b-8d2e-3b7c2a1d9e11";
-/** 瀏覽器的 Idempotency-Key：UUIDv4 去掉連字號（delegated-repos 另加 `adm-` 前綴）。 */
+
 const KEY_HEX = "0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d";
 const REQUEST_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
@@ -808,7 +794,6 @@ function connectContext(route: ConnectCase) {
 
 const CURRENT_PATH = "/admin/delegated-operations/current";
 
-/** 轉送點在每次 Connect 呼叫之前讀 session 綁定的店；這是那一次讀取的回應（綁定 `boundStore`）。 */
 function currentReply(boundStore: string): Response {
 	return Response.json({
 		code: 0,

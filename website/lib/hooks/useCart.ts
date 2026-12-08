@@ -19,19 +19,12 @@ import {
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/**
- * Informational banner shown when the cart state changes due to background
- * events (e.g. the same buyer just completed checkout on another device).
- * Distinct from `error` (which signals a failed mutation requiring user
- * action) — banner is non-blocking informational.
- */
 export interface CartBanner {
 	kind: "info" | "warning";
 	text: string;
 	autoDismissMs?: number;
 }
 
-/** Outcome reported back by mutation helpers so callers can react. */
 export interface MutationOutcome {
 	ok: boolean;
 	error?: CartError;
@@ -42,7 +35,7 @@ interface UseCartResult {
 	totalQuantity: number;
 	totalAmount: number;
 	loading: boolean;
-	/** Any cart query fetch, including a manual/background reconciliation. */
+
 	refreshing: boolean;
 	error: CartError | null;
 	banner: CartBanner | null;
@@ -63,25 +56,6 @@ interface UseCartResult {
 	}>;
 }
 
-/**
- * Cart hook — backend authoritative, member-only.
- *
- * Mount 時以空陣列起始(無 localStorage first-paint cache),立刻 await
- * 後端 `/public/carts` 取得真實 cart 並 setItems。Loading 期間 UI 顯示
- * skeleton,backend RTT 通常 < 100ms 體感無感。對齊 buyer-app 行為,
- * 確保前端顯示永遠是 backend 真相(避免 stale local 被誤帶進 checkout)。
- *
- * 數量 / 新增採樂觀更新:setItems 立刻 predict 結果 → await backend →
- * 成功用 backend 結果覆蓋、失敗 rollback。刪除則保留 row 到 request settle，
- * 讓發起按鈕能完整回報 pending；失敗同樣透過 surfaceError 分流為:
- *   - 6001 CART_ITEM_NOT_FOUND → banner + auto refresh (其他裝置已完成結帳)
- *   - 6003 CART_ITEM_LOCKED → banner + auto refresh (其他裝置結帳處理中)
- *   - 其他 CartError → setError 給 UI 顯示
- *
- * 同 window 內多個 useCart instance(navbar / cart 頁同開時)透過
- * `CART_UPDATED_EVENT` 互通;跨 tab / 跨裝置同步靠 mount await loadCart,
- * 不額外做 push 機制(已知 trade-off,業界電商標準做法)。
- */
 export function useCart(): UseCartResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
@@ -132,12 +106,6 @@ export function useCart(): UseCartResult {
 		return () => window.removeEventListener(CART_UPDATED_EVENT, onUpdated);
 	}, [refresh]);
 
-	/**
-	 * Map a CartError to the right surface: banner for informational
-	 * background events, redirect/silent for auth, toast/state for the rest.
-	 * Returns the (possibly enriched) error so callers can decide whether
-	 * to keep it or treat it as already-handled.
-	 */
 	const surfaceError = React.useCallback(
 		(err: CartError): CartError => {
 			if (err.code === 6001) {
@@ -187,8 +155,6 @@ export function useCart(): UseCartResult {
 	});
 	const { mutateAsync: mutateCart } = cartMutation;
 
-	/** Adapter to the MutationOutcome + error-surfacing contract callers expect;
-	 *  also flips the self-echo guard around the mutation. */
 	const runMutation = React.useCallback(
 		async (
 			predict: (prev: CartItem[]) => CartItem[],

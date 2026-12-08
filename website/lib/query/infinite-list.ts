@@ -6,7 +6,7 @@ import type {
 
 export interface ListPage<T> {
 	records: T[];
-	/** 空字串是沒有下一頁。 */
+
 	nextPageToken: string;
 	pageSize: number;
 }
@@ -29,7 +29,6 @@ export function flattenPages<T>(
 	return data ? data.pages.flatMap((page) => page.records) : [];
 }
 
-/** 最後一頁已載入：伺服器依建立時間舊到新排，新項目才會落在已載入的資料裡。 */
 export function lastPageLoaded<T>(data: ListData<T> | undefined): boolean {
 	if (!data || data.pages.length === 0) return false;
 	return data.pages[data.pages.length - 1].nextPageToken === "";
@@ -104,7 +103,6 @@ export function findItem<T extends { id: string }>(
 	return at && data ? data.pages[at.page].records[at.index] : undefined;
 }
 
-/** 把一個被移除的項目放回原本的頁與位置（位置超出時放到該頁尾）；已經在裡面就原地換回。 */
 export function restoreItem<T extends { id: string }>(
 	data: ListData<T>,
 	item: T,
@@ -141,10 +139,6 @@ export function addReplyCount<T extends Counted>(
 	}));
 }
 
-/**
- * 刪掉一則回覆後減少所屬留言的回覆數；已刪除或隱藏的佔位項目只為了掛回覆而存在，
- * 回覆數歸零就跟著消失（ListComments、ListForumEntries 的契約）。
- */
 export function dropReplyCount<T extends Counted>(
 	data: ListData<T>,
 	id: string,
@@ -178,11 +172,6 @@ function settled(queryClient: QueryClient, key: QueryKey): Promise<void> {
 	});
 }
 
-/**
- * 樂觀更新前取消進行中的讀取，免得舊結果蓋掉樂觀資料。還沒有資料（首次載入）時不取消：取消只會丟掉首頁。
- * 載入更多進行中時改為等它結束再回傳：query-core 以載入開始時的頁面快照接上新頁，
- * 期間對快取的樂觀修改會被蓋掉，取消又會丟掉使用者要的那一頁；等它落地後修改才落在最終資料上。
- */
 export async function cancelListRefetch(
 	queryClient: QueryClient,
 	key: QueryKey,
@@ -195,7 +184,6 @@ export async function cancelListRefetch(
 	await queryClient.cancelQueries({ queryKey: key });
 }
 
-/** 載入更多進行中時不打斷它（打斷會丟掉使用者要的那一頁）；沒載入的部分之後的讀取會補上。 */
 export async function invalidateList(
 	queryClient: QueryClient,
 	key: QueryKey,

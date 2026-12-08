@@ -7,16 +7,6 @@ import {
 	LIST_POSTS_PATH,
 } from "./fake-social-fixtures";
 
-/**
- * The monolith's GetSession for the e2e webServer. The site reads the session on the server (lib/auth/dal.ts),
- * so a browser-side `page.route` never sees that call; the server asks API_BASE_URL instead, and for the e2e
- * that is this process. The answer is derived from the request's own session cookie, which
- * `signInWithSessionCookie` fills with the identity: no per-test state lives here, so parallel workers and
- * retries cannot disturb each other. It also answers the server-rendered social reads from `fake-social-fixtures.ts`
- * (anonymous ListPosts of the fixture stores and their public seller lookups), which a browser-side `page.route` cannot reach. Every other path closes the socket, like the discarded loopback port it
- * replaces, so an unmocked SSR request still fails instead of succeeding quietly.
- */
-
 export const GET_SESSION_PATH =
 	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession";
 
@@ -27,7 +17,6 @@ export interface SessionIdentity {
 	roles: ReadonlyArray<"buyer" | "seller">;
 }
 
-/** The cookie value is opaque to the site and the middleware; only this upstream decodes it. */
 export function encodeSessionValue(identity: SessionIdentity): string {
 	const payload = Buffer.from(
 		JSON.stringify({ accountId: identity.accountId, roles: identity.roles }),
@@ -60,7 +49,6 @@ export function decodeSessionValue(value: string): SessionIdentity | null {
 	}
 }
 
-/** proto3 JSON of GetSessionResponse (identity.proto): the workspace is client state, so the response omits it. */
 export function sessionJson(identity: SessionIdentity) {
 	return {
 		account: {

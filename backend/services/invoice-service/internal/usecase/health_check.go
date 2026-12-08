@@ -22,13 +22,10 @@ const halfOpenAfter = 60 * time.Second
 
 const providerUnavailableReverifyWindow = 24 * time.Hour
 
-// HealthProbe 是 INV.hc 需要的出站面。刻意只要 ListTracks 一支——
-// 介面越窄，「這支 worker 會打哪些 AMEGO 端點」在型別上就越說得清楚。
 type HealthProbe interface {
 	ListTracks(ctx context.Context, c amego.Credential, year, period int) ([]amego.Track, error)
 }
 
-// HealthAccountStore 是 INV.hc 需要的 repository 面。
 type HealthAccountStore interface {
 	FetchDueHealthChecks(ctx context.Context, now, unavailableSinceFloor time.Time, limit int32) ([]domain.ProviderAccount, error)
 	ClaimHealthCheck(ctx context.Context, id int64, now, leaseUntil, unavailableSinceFloor time.Time) (bool, error)
@@ -36,7 +33,6 @@ type HealthAccountStore interface {
 	WithDecryptedCredential(ctx context.Context, id int64, fn func(providerTaxID, appKey string) error) error
 }
 
-// HealthCheck 是 INV.hc 的 usecase。
 type HealthCheck struct {
 	accounts HealthAccountStore
 	probe    HealthProbe
@@ -45,15 +41,10 @@ type HealthCheck struct {
 	batch    int32
 }
 
-// NewHealthCheck 建 INV.hc usecase。
 func NewHealthCheck(accounts HealthAccountStore, probe HealthProbe, log *zap.Logger, now func() time.Time, batch int32) *HealthCheck {
 	return &HealthCheck{accounts: accounts, probe: probe, log: orNop(log), now: now, batch: batch}
 }
 
-// RunOnce 跑一輪健康巡檢。
-//
-// 🔴 單一帳戶失敗不中斷整輪：一家的憑證壞掉正是要被記錄的事實，不該讓其餘帳戶
-// 整輪不被檢查。
 func (u *HealthCheck) RunOnce(ctx context.Context) error {
 	now := u.now()
 	due, err := u.accounts.FetchDueHealthChecks(ctx, now, now.Add(-providerUnavailableReverifyWindow), u.batch)

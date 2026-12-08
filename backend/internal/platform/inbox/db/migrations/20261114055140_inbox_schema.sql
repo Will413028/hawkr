@@ -1,6 +1,4 @@
--- Add new schema named "inbox"
 CREATE SCHEMA "inbox";
--- Create "events" table
 CREATE TABLE "inbox"."events" (
   "provider" text NOT NULL,
   "event_id" text NOT NULL,
@@ -19,9 +17,6 @@ CREATE TABLE "inbox"."events" (
   CONSTRAINT "events_purge_after_check" CHECK (purge_after > received_at),
   CONSTRAINT "events_route_key_check" CHECK ((char_length(route_key) >= 1) AND (char_length(route_key) <= 255))
 );
--- Create index "events_pending" to table: "events"
 CREATE INDEX "events_pending" ON "inbox"."events" ("provider", "route_key", "received_at") WHERE (processed_at IS NULL);
--- Create index "events_purge" to table: "events"
 CREATE INDEX "events_purge" ON "inbox"."events" ("purge_after") WHERE (processed_at IS NOT NULL);
--- Create index "events_undispatched" to table: "events"
 CREATE INDEX "events_undispatched" ON "inbox"."events" ("received_at") WHERE ((processed_at IS NULL) AND (dispatched_at IS NULL));

@@ -6,10 +6,6 @@ import {
 	SELF_ISSUE_TERM_POINTS,
 } from "./selfIssueTerms";
 
-/**
- * 條款文本的 SSOT 是 `docs/legal/`，畫面只是它的投影。這支測試是兩者之間唯一的
- * 連結——沒有它，改了畫面文案而條款檔不動（或反過來）完全靜默。
- */
 const LEGAL_DOC = readFileSync(
 	new URL(
 		"../../../../docs/legal/self-issue-attestation-terms.md",

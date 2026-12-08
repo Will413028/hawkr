@@ -18,20 +18,6 @@ interface HeaderRule {
 	headers: Array<{ key: string; value: string }>;
 }
 
-/**
- * Read the `X-Robots-Tag` a deployment with `seoIndexable = <indexable>` would
- * send, for BOTH values of the gate, inside one process.
- *
- * `next.config.ts` decides that header ONCE, in its module body — so the
- * ambient environment of the test run used to pick which single direction was
- * observable, and the un-run direction was the dangerous one: a `noindex` on an
- * indexable production deployment silently removes the whole site from Google.
- * `__setEnvForTest` alone cannot reach an already-evaluated module body, so each
- * direction gets its own module instance via a distinct import specifier (the
- * `?seoIndexable=` suffix defeats the ESM module cache) with the env injected
- * BEFORE that instance is evaluated. Both directions therefore run in every CI
- * run, on default env, with no separate prod-env job.
- */
 async function xRobotsTagFor(indexable: boolean) {
 	__setFlavorForTest("prod");
 	__setEnvForTest(null);

@@ -916,16 +916,6 @@ export default function CheckoutClient() {
 	);
 }
 
-/**
- * B02 的選擇 → confirm 的 `invoice` 區塊（58 §7.1.2 步驟 1）。
- *
- * 🔴 回 undefined ＝ **整包省略**，後端走 `USE_BUYER_DEFAULT`。兩種情況都回它：
- * 買家沒動過（`undefined`），以及買家明選「不使用載具」（`kind: "none"`）——
- * 後者在後端沒有對應的表達方式（`chk_ois_mode` 的四個值裡沒有「這一單不用載具」，
- * 見 58 §5821 第 4 項），而預設行為本來就是寄 email，兩者結果相同。
- * ⇒ 差別只在畫面顯示，不在 payload。硬要送一個空的 invoice 區塊反而會撞
- * `chk_ois_pref_pair` 落 500。
- */
 function confirmInvoiceOf(
 	s: InvoiceMethodSelection | undefined,
 ): CheckoutConfirmInvoice | undefined {

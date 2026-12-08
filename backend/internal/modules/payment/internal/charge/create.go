@@ -20,15 +20,6 @@ type createResult struct {
 	clientSecret string
 }
 
-// Create 是補做 job（payment.charge_create）的內容，也是請求內建立的本體：列還在建立中時依結果三分收斂（ADR D68）。
-//   - 呼叫 provider 之前先記 create_called_at（這把鍵的第一次呼叫，獨立提交），帶列上的冪等鍵建立 PaymentIntent（請求內與 job 用同一把鍵，所以同時或先後建立都得到同一個
-//     PaymentIntent），成功在新的 transaction 寫外部 ID 與狀態。已不在建立中的列（別的呼叫已建好）什麼都不做。
-//   - provider 終局拒絕（ErrPermanent）進終局 CREATE_FAILED，不回錯誤（job 完成）；可重試拒絕（ErrRetryableRefusal）換新冪等鍵（舊嘗試被取代、新嘗試另寫一列）並回錯誤由 River 重試，不計期限。
-//   - 結果不明回錯誤，補做 job 與掃描以同一把鍵重送到 ResendWindow；之後以 FindPayment 依嘗試 ID 查回：找到就收下，查無滿 NotFoundAfter 才進 CREATE_FAILED，
-//     查回連續失敗 LookupFailureLimit 次進 ANOMALY。
-//   - provider 回的快照與列對不起來（金額不符、沒有外部 ID）進 ANOMALY（佔住這張訂單、補掃不再重試、發 MoneyAnomaly；job 完成）。
-//
-// final 為 true 時暫時性失敗只記警示 log 並回 nil，留給週期掃描。呼叫方不能在 transaction 內呼叫。
 func (s *Service) Create(ctx context.Context, paymentID uuid.UUID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction

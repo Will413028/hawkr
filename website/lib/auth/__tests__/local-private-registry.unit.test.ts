@@ -4,29 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LOCAL_PRIVATE_KEY_SPECS } from "../local-private-keys";
 
-/**
- * 完整性檢查點（hawkr-website#382 續）。
- *
- * #382 的修復建立了 `syncLocalPrivateState` 這個統一清除入口，卻只登記了當下
- * 知道的 2 把 key。2026-08-01 的稽核發現另外 8 把漏網，2026-08-07 補掃又發現
- * 3 把（seller-shipment-operations / hawkr-agent handoff 等）。同一個洞連開三次
- * 的原因不是有人不小心，而是**「所有本地 key 都要登記」這件事沒有任何機器強制**
- * ——靠人記得就一定會漏。
- *
- * 所以這支測試不驗行為，驗的是「清單有沒有涵蓋現況」：掃描原始碼裡所有
- * storage key 字面值，每一把都必須被歸類為
- *   (a) 帳號私有 → 登記在 local-private-keys registry，換帳號時清除，或
- *   (b) 裝置層級 → 明確列進下面的白名單，並寫下為什麼不必清。
- * 兩者皆非 → 紅燈。新增一個持久化 store 而忘了登記時，這裡會先擋下來。
- */
-
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SOURCE_ROOTS = ["app", "components", "features", "lib"];
 
-/**
- * 裝置層級、刻意不隨身份轉換清除的 key。加東西進這裡等於宣告「這把 key 不含
- * 任何帳號私有資訊」——請連同理由一起寫，半年後的人要能判斷這個豁免還成不成立。
- */
 const DEVICE_SCOPED_KEYS: Record<string, string> = {
 	"hk:theme": "淺色/深色偏好，屬於這台裝置而非帳號。",
 	"hk:text-scale":
@@ -65,11 +45,6 @@ interface FoundKey {
 	file: string;
 }
 
-/**
- * 兩種寫法都要抓：直接寫在 storage 呼叫裡的字面值，以及宣告成 `*STORAGE_KEY`
- * 常數的字面值（後者是本 repo 的慣例，registry 化之後這些常數應改為引用
- * registry，於是自然從掃描結果消失）。
- */
 function findStorageKeys(files: string[]): FoundKey[] {
 	const found: FoundKey[] = [];
 	for (const file of files) {

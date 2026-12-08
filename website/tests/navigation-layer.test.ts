@@ -7,23 +7,17 @@ import { findLiteralPathSinks } from "./helpers/literal-path-sinks";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-/**
- * The navigation layer (lib/intl/navigation.ts, ADR 2026-10-17 D1): application code writes locale-free paths
- * and the exits add the reader's language prefix once. A page that goes around an exit works in zh-TW and
- * silently drops an English reader into the zh-TW site, so the exits are fenced here, by source.
- */
 const SOURCE_DIRS = ["app", "components", "features", "i18n", "lib"];
 
-/** Files that may do what the rule forbids elsewhere, with the reason it is safe there. */
 const ALLOWED = {
 	nextLink: [
 		"components/shared/view-transitions.tsx",
-		/** `next/link` plus the prefix, for the links that keep its own prefetch and no View Transition. */
+
 		"lib/intl/native-link.tsx",
 	],
 	useRouter: ["lib/intl/use-router.ts"],
 	redirect: [] as string[],
-	/** Analytics wants the real URL (prefix included) and never renders from it. */
+
 	usePathname: ["lib/analytics/NavigationEvents.tsx"],
 	documentNavigation: ["lib/navigation/document-location.ts"],
 	handWrittenLocale: ["lib/intl/", "i18n/"],
@@ -70,7 +64,6 @@ async function allSources(): Promise<Array<{ file: string; code: string }>> {
 const allowedIn = (list: readonly string[], file: string) =>
 	list.some((entry) => file === entry || file.startsWith(entry));
 
-/** Names imported (or re-exported) from `next/navigation`, as written, without `type` markers and aliases. */
 function nextNavigationNames(code: string): Set<string> {
 	const names = new Set<string>();
 	const named =

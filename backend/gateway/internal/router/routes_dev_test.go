@@ -9,11 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TestDevRoutes_EnvGate covers issue #1397: production had an unauthenticated
-// GET cache-flush route reachable from the public group. registerDevRoutes
-// must now only register under APP_ENV=local/dev/development, and only accept
-// POST (GET must 404, matching Gin's "no route" behavior for an unregistered
-// method+path pair).
 func TestDevRoutes_EnvGate(t *testing.T) {
 	h := &handler.Holder{}
 	gin.SetMode(gin.TestMode)

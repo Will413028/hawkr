@@ -8,14 +8,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// CanEditKYC 回答申請在這個狀態下能不能儲存草稿與送出：草稿與被退回的可以；審核中只能取消，已核准的不能改也不能重送。
-// 儲存草稿與送出只看申請的狀態，沒有其他條件。
 func CanEditKYC(status KYCStatus) bool {
 	return status == KYCStatusDraft || status == KYCStatusRejected
 }
 
-// ErrKYCNotEditable 是 SaveKYCDraft 與 SubmitKYC 在 CanEditKYC 為假時回的錯誤：FailedPrecondition，訊息依狀態（語系 l）。
-// 能編輯的狀態或不認得的狀態回 internal 錯誤（呼叫方只在 CanEditKYC 為假時呼叫）。
 func ErrKYCNotEditable(status KYCStatus, l uitext.Locale) error {
 	var msg uitext.Message
 	switch status {

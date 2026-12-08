@@ -14,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// GetByRequest 回傳買家自己的需求的快照（以需求為鍵）：現行版本的欄位與缺漏的必填欄位、run、待回答的中斷（含品項消歧卡的分類名稱）與最新的發布結果。
-// 需求不存在、不屬於買家，或它的對話已被買家刪除，回 NOT_FOUND（不洩漏存在）。呼叫端的 ctx 不可已在 transaction 內。
 func (r Reader) GetByRequest(ctx context.Context, buyerID int64, requestID uuid.UUID) (model.RequestSnapshot, error) {
 	var out model.RequestSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -67,8 +65,6 @@ func slotsOf(s slots.Set) model.RequirementSlots {
 	return out
 }
 
-// Messages 回傳買家自己的對話的訊息（由舊到新）與對話的需求狀態、標題；與 GetRuntimeSnapshot 的訊息同源。
-// 對話不存在、已刪除或屬於別的買家回 NOT_FOUND。呼叫端的 ctx 不可已在 transaction 內。
 func (r Reader) Messages(ctx context.Context, buyerID int64, conversationID uuid.UUID) (model.ConversationMessages, error) {
 	var out model.ConversationMessages
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {

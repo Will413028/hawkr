@@ -34,8 +34,6 @@ func TestAmegoPeriod(t *testing.T) {
 	}
 }
 
-// 跨期邊界的那八個小時：UTC 還在 2 月、台北已經是 3 月。
-// 直接拿 UTC 的月份會落到前一期，而錯誤只在每兩個月的邊界日出現。
 func TestAmegoPeriod_CrossPeriodBoundaryWindow(t *testing.T) {
 	in := utc(2026, time.February, 28, 16, 0)
 	if got := in.In(timeutil.LocationTaipei).Month(); got != time.March {
@@ -60,7 +58,6 @@ func TestAmegoPeriod_CrossPeriodBoundaryWindow(t *testing.T) {
 	}
 }
 
-// 跨年邊界：台北 2027-01-01 而 UTC 還在 2026-12-31。
 func TestAmegoPeriod_YearBoundary(t *testing.T) {
 	in := utc(2026, time.December, 31, 16, 0)
 	y, p := AmegoPeriod(in)
@@ -89,7 +86,6 @@ func TestTaxPeriodCode(t *testing.T) {
 	}
 }
 
-// 兩套編碼差 1、年基準也不同 ⇒ 不得互相推導。
 func TestTwoPeriodEncodingsAreNotInterchangeable(t *testing.T) {
 	in := utc(2026, time.August, 15, 3, 0)
 	code := TaxPeriodCode(in)
@@ -164,7 +160,6 @@ func TestPeriodBounds(t *testing.T) {
 	}
 }
 
-// 關帳日的硬牆：每單月 6 日 00:00:00 起上期發票被鎖。
 func TestWithinVoidWindow(t *testing.T) {
 	cases := []struct {
 		name string

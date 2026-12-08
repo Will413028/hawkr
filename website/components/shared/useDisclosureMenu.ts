@@ -2,34 +2,6 @@
 
 import * as React from "react";
 
-/**
- * Shared behaviour for the navbar account dropdowns (buyer BuyerMenu, seller
- * SellerAccountMenu + SellerMenu). All three used to carry byte-identical
- * copies of the outside-click / Escape effect, and none of them implemented the
- * keyboard contract that `role="menu"` promises: no roving tabindex, no
- * Arrow/Home/End, no focus move into the panel, and Escape never returned focus
- * to the trigger.
- *
- * What this hook owns
- * ────────────────────────────────────────────────────────────
- *  · outside pointer-down → close (skipped while `isLocked()` — a sign-out in
- *    flight keeps its own panel mounted so the user can see the pending state)
- *  · Escape → close AND return focus to the trigger
- *  · ArrowDown / ArrowUp / Home / End → roving focus across the panel's
- *    `[role="menuitem"]` children, with tabindex managed here so the whole menu
- *    is a single tab stop
- *  · opened from the keyboard → focus the first item; opened by pointer → leave
- *    focus on the trigger
- *  · `aria-controls` / panel `id` wiring
- *
- * tabindex is applied imperatively to the live DOM nodes rather than through
- * React props: the three call sites render heterogeneous item lists (links,
- * locked buttons, the logout Button) from several separate `map`s, so an
- * index-per-item prop contract would have to be threaded — and kept in sync —
- * through every branch. Callers must therefore NOT set `tabIndex` on menu
- * items themselves.
- */
-
 const MENU_ITEM_SELECTOR = '[role="menuitem"]';
 
 function menuItems(panel: HTMLElement | null): HTMLElement[] {
@@ -49,14 +21,11 @@ function rove(items: HTMLElement[], index: number) {
 export interface UseDisclosureMenuOptions {
 	open: boolean;
 	onClose: () => void;
-	/** Called when a keyboard user asks for the menu from the closed trigger. */
+
 	onOpen?: () => void;
 	triggerRef: React.RefObject<HTMLElement | null>;
 	panelRef: React.RefObject<HTMLElement | null>;
-	/**
-	 * While this returns true the menu refuses to close on Escape / outside
-	 * click. Used for the in-flight sign-out, whose result the panel is showing.
-	 */
+
 	isLocked?: () => boolean;
 }
 
@@ -75,11 +44,7 @@ export interface DisclosureMenu {
 		onKeyDown: (event: React.KeyboardEvent) => void;
 		onFocusCapture: (event: React.FocusEvent) => void;
 	};
-	/**
-	 * Spread onto every item. `tabIndex` is deliberately NOT part of this
-	 * object: the hook writes it straight to the DOM, and a React-controlled
-	 * tabIndex would be reset to its declared value on the next re-render.
-	 */
+
 	menuItemProps: { role: "menuitem" };
 }
 

@@ -12,9 +12,6 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// LookupBusinessRegistration 以統編查公開的登記資料，經模組（登記資料來源、現況分類與地址拆分都在模組，與 KYC 送件的查詢快照同一個
-// 入口）。外部呼叫在模組、不在任何 transaction 內；查無是回應沒有 registration，資料來源沒有給出可用的答案是 unavailable（兩者不混為
-// 一談，畫面才能分辨「沒有這家公司」與「稍後再試」）。限流與格式檢查在這裡與入口。
 func (h *App) LookupBusinessRegistration(ctx context.Context, req *connect.Request[pb.LookupBusinessRegistrationRequest]) (*connect.Response[pb.LookupBusinessRegistrationResponse], error) {
 	taxID, ok := model.NormalizeTaxID(req.Msg.GetTaxId())
 	if !ok {

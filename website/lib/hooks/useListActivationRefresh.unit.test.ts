@@ -90,7 +90,6 @@ function record(id: string, stock = "12"): ProductRecord {
 	};
 }
 
-/** 第 `page` 頁；page_token 是 `t<下一頁>`，最後一頁（3）是空字串。 */
 function feedPage(records: PostListItem[], page = 1) {
 	return {
 		records,

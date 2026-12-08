@@ -48,7 +48,6 @@ func TestAllocateLargestRemainder_PostConditions(t *testing.T) {
 	}
 }
 
-// 決定性：同輸入必得同輸出。排序鍵三段缺任何一段都會讓這條在平手輸入上不穩定。
 func TestAllocateLargestRemainder_Deterministic(t *testing.T) {
 	w := []int64{100, 100, 100, 100, 100, 100, 100}
 	first, err := AllocateLargestRemainder(w, 3)
@@ -74,7 +73,6 @@ func TestAllocateLargestRemainder_Deterministic(t *testing.T) {
 	}
 }
 
-// 輸入不會被就地排序破壞（必須排索引陣列而不是 weights 本身）。
 func TestAllocateLargestRemainder_DoesNotMutateInput(t *testing.T) {
 	w := []int64{5, 900, 30}
 	_, err := AllocateLargestRemainder(w, 7)
@@ -109,14 +107,12 @@ func TestAllocateLargestRemainder_Guards(t *testing.T) {
 	}
 }
 
-// 護欄刻意不用業務常數 MaxAmount：小計超過 199,999 但實付未超過的訂單完全合法。
 func TestAllocateLargestRemainder_BusinessLimitIsNotTheGuard(t *testing.T) {
 	if _, err := AllocateLargestRemainder([]int64{300_000}, 150_000); err != nil {
 		t.Fatalf("subtotal above MaxAmount must not be rejected by the overflow guard: %v", err)
 	}
 }
 
-// 隨機性質測試：後置條件在大量組合上恆成立。
 func TestAllocateLargestRemainder_PropertySweep(t *testing.T) {
 	seed := int64(1)
 	next := func(n int64) int64 {
@@ -152,11 +148,6 @@ func TestAllocateLargestRemainder_PropertySweep(t *testing.T) {
 	}
 }
 
-// 排序鍵第二段（weights DESC）的鑑別力測試。
-//
-// ⚠️ 設計書 §5A.7 例 2 被標為「排序鍵第二段非要不可的證據」，實測不成立：該例的桶依稅別碼
-// 升冪排列後恰好也是金額降冪（1250 在前、750 在後），index ASC 會得到同一個答案 ⇒ 拿掉
-// weights DESC 例 2 照樣綠。真正有鑑別力的是「小額在前」的順序，本測試補上。
 func TestAllocateLargestRemainder_WeightDescTiebreakIsLoadBearing(t *testing.T) {
 	got, err := AllocateLargestRemainder([]int64{750, 1250}, 300)
 	if err != nil {

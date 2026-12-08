@@ -42,7 +42,6 @@ func bustTags(t *testing.T, s stores) []string {
 	return q.args[0].(revalidate.Args).Tags
 }
 
-// 店家查不到時商品的 tag 仍要排入；查得到時商品與店家的 tag 都在。
 func TestBustAlwaysKeepsTheProductTag(t *testing.T) {
 	t.Parallel()
 	got := bustTags(t, stores{err: apperr.NotFound("no store")})

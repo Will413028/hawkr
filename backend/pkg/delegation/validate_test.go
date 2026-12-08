@@ -23,21 +23,6 @@ func fullContext() *commonpb.DelegationContext {
 	}
 }
 
-// TestValidateEquivalenceFixtures is the §6.2.4 §4.5 table (E1–E13). The Java
-// twin runs the same cases; a divergence between the two is exactly what this
-// fixture set exists to catch.
-//
-// E3–E9 all expect 9289 since #2744. They used to split between 9260 and 9262,
-// which said "you sent a bad value" and "you lack this permission" about a
-// context the operator never touches — the Gateway assembles it from the
-// session. Both readings sent people to do work that could not fix anything,
-// and 9262 additionally landed in admin_operation_audit_logs as
-// "this administrator lacked permission" when the truth was our own routing.
-//
-// ⚠️ wantGRPC deliberately did NOT change. The Gateway parses the "[NNNN] "
-// prefix first; the status is only its fallback, and codes.Internal is on that
-// fallback's transport-failure list (9280). Making the status "more honest"
-// would hide the honest code.
 func TestValidateEquivalenceFixtures(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -194,9 +179,6 @@ func TestValidateEquivalenceFixtures(t *testing.T) {
 	}
 }
 
-// TestValidateS1bScopeIsDeclaredCapability pins the scope decision: S1b must key
-// off the capability the RPC declares, and it must not fire for reads. Without
-// this the "audit_log_id 一律必填" mistake passes every write fixture.
 func TestValidateS1bScopeIsDeclaredCapability(t *testing.T) {
 	for _, cap := range AllCapabilities {
 		d := fullContext()
@@ -216,9 +198,6 @@ func TestValidateS1bScopeIsDeclaredCapability(t *testing.T) {
 	}
 }
 
-// TestValidateWithoutOptionSkipsS5 guards the reason WithRequestIdempotencyKey is
-// an option: an RPC whose request has no such field must not be treated as
-// "sent an empty key".
 func TestValidateWithoutOptionSkipsS5(t *testing.T) {
 	d := fullContext()
 	d.IdempotencyKey = "ik_a"

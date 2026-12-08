@@ -1,53 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { Theme } from "./_helpers";
 
-/**
- * Computed-style gate for the MobileBottomNav CSS → Tailwind migration.
- *
- * Design: removed from the repo; retrieve with
- * `docs/superpowers/specs/2026-05-28-mobile-bottom-nav-tailwind-migration-design.md`（私人封存）
- *
- * The migration deletes every `mobile-bottom-nav*` rule from THREE files
- * (prd-v2-commerce.css base+@media, navigation-final.css icon block,
- * 01-tokens-theme.css dark overrides) and retains no hook class, so there is
- * no unlayered-cascade risk. This gate pins the INTENDED final values:
- *   - sizes / plain beige background / white glass lens: shared with avatar fit
- *   - semantic colours (border / item text / active): normalized to hk-*
- *     tokens, dark-aware (changed on purpose).
- * Run against the showcase BEFORE migration it is RED (dark active text is the
- * one-off #ffeec0, dark border/muted alphas differ, active bg uses the legacy
- * green/gold alphas); after migration it is GREEN.
- *
- * 顯示條件是元件上的 `max-[840px]:grid`＝`not (min-width: 840px)`，**不含** 840，
- * 所以本檔只在 <840 的 viewport 有意義（`--project=mobile`，Pixel 5 / 393px）。
- * 它由 components/shared/RootDocument.tsx 全域渲染，任何路由都行；用 "/" 是因為那會讓「首頁」帶
- * `aria-current="page"`，給我們一個活的 active item 可以斷言。
- *
- * Locators are semantic (role + aria-current) so they survive the BEM → utility
- * swap unchanged: the gate is the same selector pre- and post-migration.
- *
- * ── 為什麼不再 `test.skip(!!process.env.CI)`（web#386）─────────────────────
- * 原本的跳過理由是「computed-style gate needs a running app server」——那不成立：
- * playwright.config.ts 的 `webServer` 在 CI 會 `pnpm start` 起一台真的 server，
- * 同資料夾的其他 spec 都靠它。於是這支從沒在 CI 跑過，也就沒人發現它早就紅了
- * （斷言 `radius: 12px`，元件實際是 `rounded-[16px]`）。現在讓它真的跑：full E2E
- * （main push / PR 進 main）會跑到，dev push 的 chromium smoke 子集不含本檔。
- *
- * 連帶把 `gotoThemed` 換成本檔自己的輕量版：那個 helper 是**截圖**用的，會滾完
- * 整頁強制載入 lazy image 再回頂端（在 dev server 上實測會吃掉 >30s 而 timeout）。
- * 本檔只讀 computed style，不需要那些穩定化步驟。
- */
-
 const THEMES: Theme[] = ["light", "dark"];
 
-/** Mirrors STORAGE_KEY in lib/theme/context.tsx（與 ./_helpers 同一個字面值，
- *  刻意不從 app 匯入：測試 loader 不載入 app 模組）。 */
 const THEME_STORAGE_KEY = "hk:theme";
 
-/**
- * 在首次繪製前把主題釘住（THEME_BOOT_SCRIPT 同步讀 localStorage），然後只等字型
- * 就緒——computed style 不需要等 lazy image。
- */
 async function gotoWithTheme(
 	page: Page,
 	url: string,
@@ -65,9 +22,6 @@ async function gotoWithTheme(
 	await page.evaluate(() => document.fonts.ready);
 }
 
-/** 元件 `max-[840px]:grid` 的斷點；viewport ≥ 此值時導覽列 display:none。
- *  與 tests/mobile-bottom-nav-geometry.spec.ts 同一個判準（寫成 `> 840` 會讓
- *  正好 840px 不 skip 而直接失敗——那正是本檔原本的 bug）。 */
 const BOTTOM_NAV_BREAKPOINT = 840;
 
 const EXPECT = {

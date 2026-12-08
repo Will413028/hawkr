@@ -87,8 +87,6 @@ func changed(status payment.PaymentStatus) payment.PaymentChanged {
 	}
 }
 
-// 一筆付款對 N 張訂單應收：舊訊息以訂單編號為鍵，每張訂單各送一則，金額是那張訂單的應收（不是付款總額），事件 ID 各自不同。
-// mutation：OnPaymentChanged 只送第一張訂單 → 這個測試失敗。
 func TestAPaymentOfTwoOrdersRelaysOneMessagePerOrderWithItsOwnAmount(t *testing.T) {
 	t.Parallel()
 	e := changed(payment.PaymentSucceeded)
@@ -192,7 +190,6 @@ func TestRefundFailedWire(t *testing.T) {
 	})
 }
 
-// 不是終局或不是舊事件的狀態不轉送；不認得的狀態是錯誤，不靜默略過。
 func TestNonTerminalAndUnknownStatuses(t *testing.T) {
 	t.Parallel()
 	for _, s := range []payment.PaymentStatus{payment.PaymentCreating, payment.PaymentAwaitingPayment, payment.PaymentProcessing, payment.PaymentAnomaly} {
@@ -215,7 +212,6 @@ func TestNonTerminalAndUnknownStatuses(t *testing.T) {
 	}
 }
 
-// 每則事件各自一個 event_id：同一個狀態變化發兩次是兩則事件（模組事件沒有自己的 ID）。
 func TestEveryEventGetsItsOwnID(t *testing.T) {
 	t.Parallel()
 	q := &recordingJobs{}
@@ -229,7 +225,6 @@ func TestEveryEventGetsItsOwnID(t *testing.T) {
 	}
 }
 
-// 送出的每個 routing key 都要是 events.csv 登記的 payment-service 事件（exchange payment.events），而且沒有標成 removed。
 func TestRoutingKeysMatchEventsCSV(t *testing.T) {
 	t.Parallel()
 	f, err := os.Open("../../../docs/plans/2026-09-24-go-modular-monolith/events.csv")

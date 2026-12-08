@@ -30,10 +30,6 @@ func (f *fixture) onboardingOf(t *testing.T, storeID int64) (Store, Onboarding) 
 	return cur, OnboardingTasksOf(uitext.ZhTW, in)
 }
 
-// 開通閘門、任務與曝光同源：「平台審核與收款帳戶兩項任務都 COMPLETED」⇔ view 的 onboarding_complete ⇔ OnboardingTasksOf 的 Complete ⇔ CapabilitiesOf
-// 沒有缺 ONBOARDING_COMPLETE ⇔ 商店資料齊全的店家可曝光。逐一走過：申請審核中、已核准但沒有收款帳戶、轉帳能力未啟用、啟用、又失效。
-// mutation 1：Conditions 的閘門改成只看 KYCApproved → 轉帳能力未啟用的階段 CapabilitiesOf 與 view 不一致，失敗。
-// mutation 2：任務的收款帳戶完成改看帳戶狀態而不是閘門副本 → 帳戶狀態與副本不同步時任務與 view 不一致（單元測試也擋）。
 func TestOnboardingTasksAgreeWithTheGateAndTheView(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

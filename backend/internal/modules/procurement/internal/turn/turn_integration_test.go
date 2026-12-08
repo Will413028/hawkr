@@ -513,7 +513,6 @@ func TestJobContextCancelledByShutdownIsWorkerLostAndRefunds(t *testing.T) {
 	}
 }
 
-// 中斷寫入失敗（這裡讓同需求已有 PENDING 中斷，唯一索引擋下）要讓 run 失敗退額度，不得退回成功。
 func TestInterruptWriteFailureFailsTheRunInsteadOfSucceeding(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)

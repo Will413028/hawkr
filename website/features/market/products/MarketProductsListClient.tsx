@@ -16,24 +16,11 @@ interface MarketProductsListClientProps {
 	sellerStories: StoryItem[];
 	trendingHashtags: Array<{ name: string; label?: string }>;
 	pageSize: number;
-	/** Canonical (no-filter) page-1 products, server-rendered into the ISR HTML. */
+
 	defaultProducts: MarketProductItem[];
 	defaultInitialDone: boolean;
 }
 
-/**
- * Client owner of `/market/products`'s filter state.
- *
- * The route is ISR: the server renders the canonical first page (the SEO body +
- * ItemList JSON-LD) with no request-time input, and this component reads the
- * filter params from the URL — via `useUrlSearchParams`, not `useSearchParams`
- * (which would bail the route out of static rendering) — and derives the exact
- * same view the server used to produce with the same pure function. On the
- * server and the first client render the URL is param-less, so the canonical
- * view hydrates without mismatch; the real params are read on mount and on every
- * subsequent filter change, re-deriving chips / active states / hrefs and
- * handing the grid new `fetchParams` that it fetches client-side.
- */
 export default function MarketProductsListClient({
 	categoryList,
 	sellerStories,

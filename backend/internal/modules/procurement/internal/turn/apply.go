@@ -13,25 +13,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Answer 是買家對消歧卡的回答（ClarificationResponse 的 option_id 與 free_text）；兩者恰有一個。
 type Answer struct {
 	OptionID string
 	FreeText string
 }
 
-// OutcomeKind 是套用答案的結果種類。
 type OutcomeKind int
 
 const (
-	// OutcomeInvalid 是答案無效，Reason 說明原因；呼叫端回可分類的錯誤，不改變中斷。
 	OutcomeInvalid OutcomeKind = iota + 1
-	// OutcomeResolved 是品項已解析，Resolution 有值。
+
 	OutcomeResolved
-	// OutcomeInterrupt 是還要再問，Next 是新的中斷 payload（內含已渲染的卡）。
+
 	OutcomeInterrupt
 )
 
-// InvalidReason 是答案無效的原因代碼。
 type InvalidReason string
 
 const (
@@ -42,7 +38,6 @@ const (
 	InvalidResolutionReject InvalidReason = "RESOLUTION_REJECTED"
 )
 
-// Outcome 是 ApplyAnswer 的結果。
 type Outcome struct {
 	Kind       OutcomeKind
 	Reason     InvalidReason
@@ -51,8 +46,6 @@ type Outcome struct {
 	card       *pendingCard
 }
 
-// CheckAnswer 是回答的形狀檢查（A9-D30(1)）：不讀分類樹，ResumeRun 在送出時同步用它，executor 的 ApplyAnswer 再用一次；回空字串表示形狀合法。
-// 檢查：中斷的階段認得、option_id 與 free_text 恰一個、文字不是只有空白、選項在 payload 的卡上。
 func CheckAnswer(p InterruptPayload, a Answer) InvalidReason {
 	if p.Stage != StageGroup && p.Stage != StageItem && p.Stage != StageDescribe {
 		return InvalidUnknownStage
@@ -71,8 +64,6 @@ func CheckAnswer(p InterruptPayload, a Answer) InvalidReason {
 	return ""
 }
 
-// ApplyAnswer 把買家的回答套到中斷 payload：純函式，唯一的 I/O 是 resolver 讀分類樹（A9-D28(1)）。
-// 不信任 client：選項只認 payload 卡上的，分類 ID 由 payload 的候選決定。
 func ApplyAnswer(ctx context.Context, rs Resolver, l uitext.Locale, now time.Time, p InterruptPayload, a Answer) (Outcome, error) {
 	if r := CheckAnswer(p, a); r != "" {
 		return invalid(r), nil

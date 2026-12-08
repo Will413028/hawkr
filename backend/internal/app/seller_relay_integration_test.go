@@ -85,8 +85,6 @@ func (f *sellerRelayFixture) relayJobs(t *testing.T, kind string) []map[string]a
 	return out
 }
 
-// 關店可逆：StoreClosed 不轉成 seller.deleted。不可逆的點是個資清理（保留期滿）發的 StoreRetired：它在清理的 transaction 內轉成 relay job，
-// 帶模組事件的穩定 ID、store_id 與 account_id。
 func TestStoreClosedIsNotRelayedAndStoreRetiredIsRelayedAtThePurge(t *testing.T) {
 	ctx := context.Background()
 	f := newSellerRelayFixture(t)
@@ -117,7 +115,6 @@ func TestStoreClosedIsNotRelayedAndStoreRetiredIsRelayedAtThePurge(t *testing.T)
 	}
 }
 
-// 發布的 transaction 回滾時 relay job 一起回滾（不會有「下游收到了、狀態卻沒寫」）：清理在外層 transaction 內執行後回滾，沒有 relay job，店家也沒被清理。
 func TestRelayJobRollsBackWithTheWrite(t *testing.T) {
 	ctx := context.Background()
 	f := newSellerRelayFixture(t)
@@ -143,7 +140,6 @@ func TestRelayJobRollsBackWithTheWrite(t *testing.T) {
 	}
 }
 
-// 可曝光的變化也從對帳 job 發出：直接把公告改掉（模擬漏接的寫入），跑一次對帳就排入 seller.exposure.changed 的 relay job。
 func TestReconcileExposureAnnouncementIsRelayed(t *testing.T) {
 	ctx := context.Background()
 	f := newSellerRelayFixture(t)
@@ -165,7 +161,6 @@ func TestReconcileExposureAnnouncementIsRelayed(t *testing.T) {
 	}
 }
 
-// 平台審核的結果（管理員退回）不轉成舊的通知：送出申請、管理員退回之後，沒有任何新的 legacy 店家 relay job 排入。
 func TestRejectingAKYCApplicationEnqueuesNoLegacyRelayJob(t *testing.T) {
 	ctx := context.Background()
 	f := newSellerRelayFixture(t)

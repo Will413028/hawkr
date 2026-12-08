@@ -116,7 +116,7 @@ const CANDIDATE_SELECTION_UNCONFIRMED: ProcurementError = Object.freeze({
 
 export interface ProcurementResumeOutcome {
 	resolved: boolean;
-	/** 回答中斷排入的 run；結果從這個 run 的事件取得。 */
+
 	runId?: string;
 }
 
@@ -145,14 +145,6 @@ function terminalTelemetryObservation(
 	};
 }
 
-/**
- * 停止鈕在畫面上的狀態。
- *
- * 刻意不是 `boolean | error`：取消回執有四個 disposition，其中三個講的是
- * 「這一輪已經到終點」而不是「已為您取消」，把它們塌成同一個成功態就會讓
- * 買家以為自己的停止作廢了一個已完成的結果（設計書明文「不得謊報取消
- * 成功」）。所以 disposition 原樣帶到畫面層。
- */
 export type RunCancelState =
 	| { status: "idle" }
 	| { status: "requesting" }
@@ -183,10 +175,7 @@ interface SessionState {
 	error: ProcurementError | null;
 	pendingInterrupt: ProcurementInterrupt | null;
 	publishedPublication: PublishedRfqPublication | null;
-	/**
-	 * 現在按下停止會停到的那一個 run。null＝**這一輪沒有可送出的取消命令**，
-	 * 畫面要讓按鈕維持不可用。
-	 */
+
 	activeRun: CancellableRun | null;
 	cancelState: RunCancelState;
 	terminalTelemetry: TerminalTelemetryObservation | null;
@@ -1832,12 +1821,6 @@ export function useProcurementSession(
 		[defaults, markCandidatesStale, sessionGenerationGuard],
 	);
 
-	/**
-	 * 讀取現在按下停止會停到哪一個 run。
-	 *
-	 * 讀失敗一律安靜地回 null：這是一顆 affordance 的背景讀取，把它的失敗升級成 toast
-	 * 只會在畫面上多一句與買家當下動作無關的紅字，而按鈕維持不可用已經正確表達了「現在停不了」。
-	 */
 	const readActiveRun = React.useCallback(
 		async (conversationId: string): Promise<CancellableRun | null> => {
 			try {
@@ -1885,25 +1868,6 @@ export function useProcurementSession(
 		readActiveRun,
 	]);
 
-	/**
-	 * 送出取消命令。
-	 *
-	 * 三條不變式：
-	 *   1. **沒有 `activeRun` 就不送。** 呼叫端（按鈕）本來就該是 disabled；
-	 *      這裡再擋一次，因為一個沒帶 `expectedRunVersion` 的請求只會換回 400，
-	 *      而買家看到的會是「停止失敗」。
-	 *   2. **CAS 沒過不是取消失敗。** 409 代表手上的版本過期，重讀快照換一把
-	 *      新 token 再送一次。重讀之後拿不到 token 才收斂成 `stale`。
-	 *   3. **不編 disposition。** 回執解析不過就說「無法確認結果」，不挑一個
-	 *      最像的值填上去。
-	 */
-	/**
-	 * 送出取消命令。
-	 *
-	 *   1. 沒有 `activeRun` 就不送。呼叫端（按鈕）本來就該是 disabled，這裡再擋一次。
-	 *   2. 回 OK 不是「已取消」：`disposition` 原樣帶到畫面層，不挑一個最像的值填上去。
-	 *   3. 回應沒有可辨識的處置時說「無法確認結果」。
-	 */
 	const cancelActiveRun = React.useCallback(async (): Promise<void> => {
 		const current = stateRef.current;
 		const run = current.activeRun;

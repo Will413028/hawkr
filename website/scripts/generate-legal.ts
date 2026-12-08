@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * 賣家入駐文件的產生器。來源只有 docs/legal/ 的兩份 Markdown 正本與 seller-agreements.json（manifest）；
- * 版本是正本版本行的生效日。輸出：
- *   - features/legal/documents/<正本檔名>.gen.ts：正本的 TS 投影（頁面渲染用）
- *   - features/legal/documents/sellerAgreements.gen.ts：kind → { version, url }（web 送出同意用）
- *   - backend/internal/modules/seller/internal/model/agreement_gen.go：CurrentAgreements
- * 在 website/ 執行 `pnpm gen:legal`；`--check` 只比對、不寫檔。
- */
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,7 +61,6 @@ function readManifest(root: string): ManifestEntry[] {
 	return raw.agreements;
 }
 
-/** 回傳「相對於 repo 根目錄的路徑 → 檔案內容」。 */
 export function buildOutputs(root: string): Map<string, string> {
 	const out = new Map<string, string>();
 	const versions = new Map<Kind, { version: string; url: string }>();

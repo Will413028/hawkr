@@ -75,7 +75,6 @@ func doDescRequest(t *testing.T, h *Holder, method, path, body string) *httptest
 	return w
 }
 
-// 裸 objectKey：原樣透傳（不得被誤改）。
 func TestSellerProductDescription_BareKey_PassThrough(t *testing.T) {
 	const bare = "public/product/20260805/abc.png"
 	for _, tc := range []struct{ name, method, path string }{
@@ -100,7 +99,6 @@ func TestSellerProductDescription_BareKey_PassThrough(t *testing.T) {
 	}
 }
 
-// 我方 media host 的完整顯示 URL（website 實測落庫的髒值形狀）：必須剝殼成裸 key。
 func TestSellerProductDescription_OwnHostURL_StrippedToBareKey(t *testing.T) {
 	const full = "https://test-media.example.com/i/original/public/product/20260805/abc.png"
 	const bare = "public/product/20260805/abc.png"
@@ -126,7 +124,6 @@ func TestSellerProductDescription_OwnHostURL_StrippedToBareKey(t *testing.T) {
 	}
 }
 
-// 外來域名：400，且不得呼叫 product-service（不落庫）。
 func TestSellerProductDescription_ForeignDomain_Rejected(t *testing.T) {
 	for _, tc := range []struct{ name, method, path string }{
 		{"create", http.MethodPost, "/api/v1/app/products"},
@@ -143,7 +140,6 @@ func TestSellerProductDescription_ForeignDomain_Rejected(t *testing.T) {
 	}
 }
 
-// 非白名單前綴（機敏區 secure/）：400，且不得呼叫 product-service。
 func TestSellerProductDescription_NonWhitelistedPrefix_Rejected(t *testing.T) {
 	for _, tc := range []struct{ name, method, path string }{
 		{"create", http.MethodPost, "/api/v1/app/products"},
@@ -160,7 +156,6 @@ func TestSellerProductDescription_NonWhitelistedPrefix_Rejected(t *testing.T) {
 	}
 }
 
-// 路徑穿越：400（ValidateObjectKey 的 .. 檢查在描述面同樣生效）。
 func TestSellerProductDescription_PathTraversal_Rejected(t *testing.T) {
 	h, _, called := descHolderWithCapture(t)
 	w := doDescRequest(t, h, http.MethodPost, "/api/v1/app/products", descBody("public/../secure/x.png"))
@@ -170,7 +165,6 @@ func TestSellerProductDescription_PathTraversal_Rejected(t *testing.T) {
 	}
 }
 
-// staged token 新上傳分支：objectKey 為空，正規化必須 no-op（不得誤擋）。
 func TestSellerProductDescription_StagedToken_NotBlocked(t *testing.T) {
 	h, captured, called := descHolderWithCapture(t)
 	body := `{"idempotencyKey":"k1","name":"高麗菜","categoryId":"1","skus":[` + minimalSku + `],"description":{"version":"1","blocks":[` +

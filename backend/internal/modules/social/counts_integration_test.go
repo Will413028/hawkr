@@ -66,8 +66,6 @@ func (f *fixture) assertStatsMatchTheDataset(t *testing.T, label string) {
 	}
 }
 
-// 計數的資料集測試：任意一串寫入（留言、回覆、刪除、隱藏、還原、讚、取消讚、分享、討論區、清除 job）之後，stats 等於重算函式（與獨立的 SQL）
-// 的結果。固定種子，每一步都檢查。
 func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -222,7 +220,6 @@ func indexOf(ps []buyerP, id int64) int {
 	return 0
 }
 
-// 重算與並行按讚不互蓋：重算先鎖 stats 列再計數，並行的加減在它前後各自成立，最後 stats 等於列數、重算沒有漂移。
 func TestRecountDoesNotOverwriteConcurrentLikes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -259,7 +256,6 @@ func TestRecountDoesNotOverwriteConcurrentLikes(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "並行之後")
 }
 
-// 每日對帳：故意改壞 stats，job 修回並記下漂移（warn log）；瀏覽數不在對帳範圍。
 func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -289,8 +285,6 @@ func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	}
 }
 
-// DR-A1：全量重算是分批的集合語句。1,201 篇貼文跨三批（一批 500 列），每一批都有被改壞的列：全部被修回、報告的數量與前後值正確、
-// 沒有漂移的列不被寫入（xmin 不變）；再跑一次沒有漂移。
 func TestRecountAllIsBatchedAndOverwritesOnlyDriftedRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

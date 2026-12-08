@@ -44,9 +44,6 @@ func rcOp(status string) domain.Operation {
 	return domain.Operation{ID: 8001, Status: status}
 }
 
-// J24：對帳確認未開立且有 ADM 取消在途 ⇒ CANCELLED_BY_ADMIN。這條邊在 dev 上
-// 實際發生過，而 history 一列都沒有 ⇒ 軌跡從 CANCEL_REQUESTED 直接跳到
-// CANCELLED_BY_ADMIN，前後兩列的狀態對不上。
 func TestRecheck_ApplyDecision_RecordsHistory(t *testing.T) {
 	uc, ops, audit := rcFixture(t, true)
 
@@ -71,8 +68,6 @@ func TestRecheck_ApplyDecision_RecordsHistory(t *testing.T) {
 	}
 }
 
-// 🔴 CAS rows=0 時**不得**留痕：此時 op.Status 是快照值、不是真實值，
-// 拿它當 from 會寫出一條沒發生過的邊。
 func TestRecheck_ApplyDecision_NoHistoryWhenCASFails(t *testing.T) {
 	uc, _, audit := rcFixture(t, false)
 
@@ -86,7 +81,6 @@ func TestRecheck_ApplyDecision_NoHistoryWhenCASFails(t *testing.T) {
 	}
 }
 
-// 自轉移不寫：重查迴圈最短 30 秒一輪，逐輪寫會把真正的狀態變化淹掉。
 func TestRecheck_ApplyDecision_SelfLoopNotRecorded(t *testing.T) {
 	uc, ops, audit := rcFixture(t, true)
 
@@ -103,8 +97,6 @@ func TestRecheck_ApplyDecision_SelfLoopNotRecorded(t *testing.T) {
 	}
 }
 
-// fsm 不認得的邊 ⇒ 當場回 error。轉換表漏登記與「有人繞過它加了邊」都必須炸掉，
-// 否則 history 會累積出一份與設計書不一致的事實。
 func TestRecheck_ApplyDecision_IllegalEdgeFailsLoud(t *testing.T) {
 	uc, _, audit := rcFixture(t, true)
 
@@ -119,14 +111,6 @@ func TestRecheck_ApplyDecision_IllegalEdgeFailsLoud(t *testing.T) {
 	}
 }
 
-// TestRecheck_ClaimTransition_RecordsEntryIntoRecheckLoop 守 **claim 那一步**的 I7 留痕。
-//
-// 🔴 dev 實測（2026-09-04 16:21，operation 7500300000000000002）：
-// #3109 補了離開重查迴圈那一半，進入的那一半（J20／J22／J27）仍然沒有任何列 ⇒
-// 軌跡是 `→ CANCEL_REQUESTED` 之後直接 `PROVIDER_STATUS_RECHECK → SUCCEEDED`，
-// 上一列的 to 對不上下一列的 from。那正是 transition.go 檔頭引為病徵的形狀。
-//
-// 期望值一律硬寫字面值（不引用被測物用到的常數），否則常數一改斷言跟著變。
 func TestRecheck_ClaimTransition_RecordsEntryIntoRecheckLoop(t *testing.T) {
 	cases := []struct {
 		name string
@@ -172,10 +156,6 @@ func TestRecheck_ClaimTransition_RecordsEntryIntoRecheckLoop(t *testing.T) {
 	}
 }
 
-// TestRecheck_ClaimTransition_RejectsEdgeNotInM2 守「fsm 不認得的邊一律回 error」。
-//
-// 靜默寫進去的話，invoice_status_history 會累積出一份與設計書不一致的**事實**，
-// 而它正是 A10 稽核與 AuditTrailDrawer 呈現給人看的東西。
 func TestRecheck_ClaimTransition_RejectsEdgeNotInM2(t *testing.T) {
 	uc, _, audit := rcFixture(t, true)
 	if err := uc.recordClaimTransition(context.Background(), 8001, "SUCCEEDED", adminNow); err == nil {
@@ -209,15 +189,6 @@ func (s *rcAllowanceSpy) ConfirmAllowance(_ context.Context, op domain.Operation
 	return nil
 }
 
-// TestRecheck_ReconcileSyncsStatusAfterClaim 守「claim 之後記憶體那份 op 必須跟上」。
-//
-// 兩件事一起驗，因為它們是同一個 bug 的兩半：
-//
-//	① 交給下游（ConfirmAllowance／decideRecheck／applyDecision）的 op.Status
-//	   必須已經是 PROVIDER_STATUS_RECHECK，不是撈出來時的舊值
-//	② claim 那一步本身要留一列 history（J20：FAILED_UNKNOWN → PROVIDER_STATUS_RECHECK）
-//
-// 期望值硬寫字面值，不引用被測物用到的常數。
 func TestRecheck_ReconcileSyncsStatusAfterClaim(t *testing.T) {
 	ops := &rcReconcileOps{
 		claimOK: true,

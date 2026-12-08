@@ -21,29 +21,6 @@ import {
 } from "@/lib/codemeta";
 import { formatAmount } from "@/lib/format";
 
-/**
- * A11 的二次確認框（58A §A11、§B-3.1.5）。
- *
- * ## 為什麼手動開票要有它
- *
- * 端點 57 開出的是**一張真實的稅務憑證**：送出即進國稅局，之後只能作廢或折讓，
- * 沒有撤回。ADM 全站沒有 type-to-confirm primitive，所以最強的保護就是這三件：
- * 必填理由（在表單上收）＋ 明文 checkbox ＋ 送出中 Escape 失效。
- *
- * ## 這裡顯示的金額不是發票金額
- *
- * 端點 57 **沒有不落庫的 preview**（Phase 1 沒有那支端點）⇒ 這裡能顯示的只有
- * 「即將送出的內容摘要」與輸入值的合計。表頭三欄（應稅／零稅率／免稅銷售額）與
- * 稅額一律由後端依 58 §5A.6 計算，前端連欄位都不畫——畫了就是第二個真相。
- *
- * ## 冪等鍵
- *
- * 送出失敗時**不換鍵**：這一把落進稽核列的 `request_id`，換掉就等於同一個操作在
- * 稽核上斷成兩截。（去重本身走的是內容雜湊，不是這把鍵——見 `issuance.ts` 的
- * `createInvoiceIdempotencyKey` 註解。）
- */
-
-/** 摘要列。純顯示，沒有互動。 */
 function SummaryRow({ label, value }: { label: string; value: string }) {
 	return (
 		<div className="invoice-confirm-row">
@@ -62,7 +39,7 @@ export default function ManualIssuanceConfirmDialog({
 	draft: IssuanceDraft;
 	totals: LineTotals;
 	onClose: () => void;
-	/** 送出端點 57；reject 時對話框留在原地並就地顯示原因（9347 由呼叫端導頁）。 */
+
 	onSubmit: () => Promise<void>;
 }) {
 	const [acknowledged, setAcknowledged] = useState(false);

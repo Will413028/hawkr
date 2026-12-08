@@ -611,7 +611,6 @@ func TestDeliveryChannelsEachGetARecordAndAJobInTheSameTransaction(t *testing.T)
 	}
 }
 
-// worker 重試時，意圖若合併進過既有列、那一列之後被讀過，重試不能再建一列：判斷靠意圖與收件匣列的連結。
 func TestRetryOfAMergedIntentDoesNotCreateARowAfterTheRowWasRead(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -647,7 +646,6 @@ func (f *fixture) inboxNote(t *testing.T, acct int64) (note string, occurredAt t
 	return note, occurredAt
 }
 
-// 合併時以事件時間決定參數誰比較新，不看 job 的處理順序；actor 兩邊都收。
 func TestMergeKeepsTheParamsOfTheNewerEventRegardlessOfProcessingOrder(t *testing.T) {
 	older, newer := epoch.Add(time.Hour), epoch.Add(2*time.Hour)
 	for name, order := range map[string][]string{"newer first": {"new", "old"}, "older first": {"old", "new"}} {
@@ -678,7 +676,6 @@ func TestMergeKeepsTheParamsOfTheNewerEventRegardlessOfProcessingOrder(t *testin
 	}
 }
 
-// 兩個型別的同名聚合鍵不會合併成同一列。
 func TestSameRawAggregationKeyOfTwoTypesStaysTwoRows(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -723,7 +720,6 @@ func TestSkippedIntentsAreLogged(t *testing.T) {
 	}
 }
 
-// 收件匣列表用注入的註冊表：intake 寫進來的測試型別（只在測試註冊表裡）列得出來。
 func TestListInboxUsesTheInjectedRegistry(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -735,7 +731,6 @@ func TestListInboxUsesTheInjectedRegistry(t *testing.T) {
 	}
 }
 
-// 一列組不出文字（參數快照壞掉）只被記錄並略過，其他列照常列出；Total 仍計入它（只依型別篩選）。
 func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)

@@ -11,8 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 )
 
-// D5、BD8：結束活動只擋新的領取與鎖定、作廢 AVAILABLE；LOCKED 的券照常核銷。重送結束是成功。
-// 結束時連 LOCKED 一起作廢，這個測試變紅。
 func TestEndCampaignKeepsLockedVouchersRedeemable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -56,7 +54,6 @@ func TestEndCampaignKeepsLockedVouchersRedeemable(t *testing.T) {
 	}
 }
 
-// D5：結束後釋放 LOCKED 的券，券作廢而不是回到可用（結束之後沒有 AVAILABLE）。
 func TestReleaseAfterEndVoidsInsteadOfRestoring(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -75,7 +72,6 @@ func TestReleaseAfterEndVoidsInsteadOfRestoring(t *testing.T) {
 	}
 }
 
-// 結束與領券並發：結束提交之後沒有任何新的領取成功，也沒有 AVAILABLE 的券留在已結束的活動。
 func TestEndCampaignRacingWithClaims(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -98,7 +94,6 @@ func TestEndCampaignRacingWithClaims(t *testing.T) {
 	}
 }
 
-// 賣家只能結束自己店的活動：別人的活動回 NOT_FOUND，不洩漏存在。
 func TestEndCampaignIsScopedToTheIssuingStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -112,7 +107,6 @@ func TestEndCampaignIsScopedToTheIssuingStore(t *testing.T) {
 	wantReason(t, err, coupon.ReasonCampaignNotFound)
 }
 
-// 店家不能結束自己店發出的補償活動：回 NOT_FOUND，活動與買家的券都不變，也不寫稽核。
 func TestEndCampaignRejectsStoreEndingACompensationCampaign(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -136,7 +130,6 @@ func TestEndCampaignRejectsStoreEndingACompensationCampaign(t *testing.T) {
 	}
 }
 
-// BD32：建立時折抵金額不得超過門檻；門檻 0（無門檻）不套用。DB 的 CHECK 是後備：直接寫入同樣被擋下。
 func TestCreateCampaignRejectsDiscountAboveThreshold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -275,8 +268,6 @@ func TestCreateCampaignRejectsClosedStore(t *testing.T) {
 	}
 }
 
-// BD15：賣家的活動數配額在鎖住配額列之後檢查：配額 2，同時建 6 個，恰好 2 個成功；admin 調高配額後可以再建。
-// 結束的活動不占配額；補償券不算。
 func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -338,7 +329,6 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	}
 }
 
-// 沒有配額列的店家用預設配額。
 func TestSellerWithoutQuotaRowGetsTheDefault(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -357,7 +347,6 @@ func TestSellerWithoutQuotaRowGetsTheDefault(t *testing.T) {
 	wantReason(t, err, coupon.ReasonQuotaExceeded)
 }
 
-// 已過 end_at 的 ACTIVE 活動不佔賣家的同時進行配額。
 func TestExpiredCampaignsDoNotCountTowardTheQuota(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -383,7 +372,6 @@ func TestExpiredCampaignsDoNotCountTowardTheQuota(t *testing.T) {
 	}
 }
 
-// 建立與發布都不接受已經結束的期間。
 func TestCreateAndPublishRejectAnEndInThePast(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -406,7 +394,6 @@ func TestCreateAndPublishRejectAnEndInThePast(t *testing.T) {
 	}
 }
 
-// 結束活動的稽核：賣家路徑記結束的店家，作廢數記在同一列。
 func TestEndCampaignAuditRecordsTheActorAndVoidedCount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

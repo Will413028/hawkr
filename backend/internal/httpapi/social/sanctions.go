@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-// Authored 是作者讀自己被處分與被隱藏的內容的來源（*social.Module，A7-D9）。兩個方法都只讀，作者本人以買家身分呼叫。
 type Authored interface {
 	MySanctions(ctx context.Context, buyerID int64, after *social.SanctionCursor, size int32) (social.SanctionPage, error)
 	MyHiddenContent(ctx context.Context, buyerID int64, after *social.HiddenCursor, size int32) (social.HiddenPage, error)

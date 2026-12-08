@@ -2,65 +2,28 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { fulfillConnectError, GET_SESSION_URL } from "./helpers/mock-gateway";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
-/**
- * #423 — the SSR fallback grid and the measured (absolutely positioned) pass
- * must never disagree about how many columns the grid has.
- *
- * WHY THIS SUITE EXISTS AND WHY IT IS SHAPED LIKE THIS
- *
- * The bug it guards was not a wrong number, it was a SECOND number: the
- * fallback painted the breakpoint's column count while JS added columns from
- * a container-width cap CSS could not see. Every card then moved sideways on
- * hydration — CLS 0.19 at 1920, 0.28 at 1536 — and none of it was visible to
- * CI, because the only two viewports CI ran (1280 desktop, Pixel 5) happen to
- * be widths where the two answers coincided. A CLS budget at those two widths
- * is therefore not a gate for this class of bug at all; the gate has to be the
- * invariant itself, asserted across the widths where the two rules can differ.
- *
- * Two independent assertions, because they fail for different reasons:
- *
- *   1. `fallback === settled` — loads the route twice, once with the
- *      hydration bundle blocked so the page stays on the SSR/CSS fallback,
- *      once normally. This is the user-visible invariant, end to end.
- *   2. `settled === the CSS's own resolved tracks` — reads the resolved track
- *      list off the probe element and compares it against where the cards
- *      actually ended up. This one goes red the moment anyone reintroduces a
- *      JS-side column formula, even if that formula happens to agree with CSS
- *      at the widths in assertion 1.
- */
-
-/** Widths chosen from the measured mismatch bands in #423, plus controls. */
 const MARKET_WIDTHS = [375, 768, 900, 1120, 1280, 1440, 1920, 2560];
 const STOREFRONT_WIDTHS = [375, 900, 1280, 1920];
 
 const GRID = "[data-masonry-grid]";
 const PROBE = "[data-masonry-probe]";
-/**
- * A real card, never the probe. The probe is a zero-height, out-of-flow child
- * of the grid, so `${GRID} > *` resolves to it first and then waits forever for
- * something invisible by design to become visible.
- */
+
 const CARD = `${GRID} > *:not(${PROBE})`;
 const HYDRATION_BUNDLE = "**/_next/static/chunks/**/*.js";
 const abortRoute = (route: Route) => route.abort();
-/**
- * Proof that the storefront subtree itself rendered, not just that the URL is
- * right. `SellerProductsClient` emits it unconditionally, above its own
- * grid/empty-state fork, so its absence means the page never got as far as
- * having products to show.
- */
+
 const STOREFRONT_RENDERED = '[data-hk-page-content-ready="seller-storefront"]';
 
 interface GridGeometry {
 	containerWidth: number;
-	/** Column count derived from where the cards actually are. */
+
 	columns: number;
-	/** Distinct left offsets, rounded — one per column. */
+
 	offsets: number[];
 	cardWidth: number;
 	cardCount: number;
 	measured: boolean;
-	/** Track list the CSS resolved, read off the probe. */
+
 	tracks: number[];
 	gap: number;
 }
@@ -101,14 +64,6 @@ async function readGrid(page: Page): Promise<GridGeometry | null> {
 	);
 }
 
-/**
- * Waits until the grid stops gaining cards.
- *
- * React streams the product section in, so `waitForSelector` can resolve on
- * the first card while later ones are still arriving. Reading then compares a
- * half-delivered fallback against a complete settled layout and reports it as a
- * column change — blaming this suite's subject for a race in its own probe.
- */
 async function waitForStableCardCount(page: Page) {
 	let previous = -1;
 	await expect
@@ -124,31 +79,9 @@ async function waitForStableCardCount(page: Page) {
 		.toBe(true);
 }
 
-/**
- * Tears the current page down before the next navigation is set up.
- *
- * The chunk-blocking route below is armed while the PREVIOUS page is still
- * running its own JS. The moment that page asks for a lazily-loaded chunk —
- * a viewport change alone is enough to pull one in — the blocked request
- * raises a ChunkLoadError, and the App Router's recovery for that is a hard
- * reload of the URL it is still on. That reload CANCELS the goto already in
- * flight. Blanking first leaves nothing running that could do it.
- */
 const blankSlate = (page: Page) =>
 	page.goto("about:blank", { timeout: 30_000 });
 
-/**
- * Navigates, and proves we arrived before a single number is read.
- *
- * Without this the cancellation described above is SILENT: the suite reads
- * whatever page happens to be on screen as the answer for the one it asked
- * for. That is what made CI run 30864943472 red — the fallback read never left
- * `/market/products`, so the market feed's 9 cards were compared against the
- * storefront's 1 product and reported as "a card disappearing on hydration".
- * The `measured === false` guard cannot catch it either: the page it got
- * bounced back to has its own hydration blocked too, so it is equally
- * un-hydrated and looks exactly like a legitimate fallback read.
- */
 async function landOn(
 	page: Page,
 	route: string,
@@ -173,13 +106,6 @@ async function guestSession(page: Page) {
 	});
 }
 
-/**
- * The SSR/CSS state a visitor sees before hydration.
- *
- * Only `*.js` is blocked, deliberately: Next serves stylesheets from the same
- * `/_next/static/chunks/` prefix, and blocking those too strips the layout the
- * assertion is about — it then "passes" against an unstyled page.
- */
 async function readFallbackGeometry(
 	page: Page,
 	route: string,
@@ -225,15 +151,6 @@ async function readSettledGeometry(
 	return readGrid(page);
 }
 
-/**
- * Picks a storefront out of the market feed's own rendered links.
- *
- * Deliberately NOT the `/api/v1/public/*` proxy the other suites use: that
- * route is opt-in (`PLAYWRIGHT_E2E_API_PROXY`), so a fixture built on it 404s
- * against any server started without it and the suite fails for a reason that
- * has nothing to do with the layout it grades. The links in the market HTML are
- * already the canonical storefront segments the app itself routes to.
- */
 async function discoverStorefront(page: Page): Promise<string> {
 	await gotoStreamed(page, "/market/products", {
 		timeout: 30_000,
@@ -257,10 +174,6 @@ async function discoverStorefront(page: Page): Promise<string> {
 	return href as string;
 }
 
-/**
- * Viewport is set per test, so running the same width matrix again under the
- * mobile project would re-measure identical numbers at twice the cost.
- */
 function onlyOneProject() {
 	test.skip(
 		test.info().project.name !== "chromium",

@@ -42,11 +42,6 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-/**
- * 通報詳情頁（/admin/violation-reports/[id]）實際掛進 DOM 後的行為：讀取中與失敗、內容與補充與檢舉人與佐證與處理、
- * 按鈕只看伺服器的 can_*（不能操作就隱藏，不顯示原因）、三個對話框的送出與版本衝突（重讀、保留輸入、顯示衝突句）。
- */
-
 const Page = requireFromTest("../src/app/admin/violation-reports/[id]/page")
 	.default as unknown;
 const h = React.createElement;
@@ -79,7 +74,6 @@ function failingFirst(inner: Transport, times: number): Transport {
 
 let current: { unmount: () => Promise<void> } | undefined;
 
-/** 掛載頁面；同一個測試開第二個頁面時，前一個先卸載（畫面上同時只有一個頁面）。 */
 async function openPage(transport: Transport, opts: { settle?: boolean } = {}) {
 	await current?.unmount();
 	navigation.params = { id: REPORT_ID };

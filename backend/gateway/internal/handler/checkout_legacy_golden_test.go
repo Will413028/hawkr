@@ -274,8 +274,7 @@ func checkoutGoldenCases() []goldenCase {
 			},
 		},
 		{
-			// 🔴 checkout.go:641 的判斷式沒有 `resp.Code != 0`，所以這是熱路徑上
-			// 唯一真的到得了 `response.Biz(c, 0, ...)` 的地方（第十種繞道的形狀）。
+
 			name: "confirm/code0但PriceChanged已填（Biz(c,0,...)）", path: "/app/checkout/confirm", body: goldenConfirmReq("c1"),
 			script: func() *checkoutScript {
 				s := base()
@@ -311,8 +310,6 @@ func checkoutGoldenCases() []goldenCase {
 	}
 }
 
-// TestCheckout_LegacyVsCurrent_ByteIdentical 是本檔的主張本體：
-// 對每一個腳本，改動前後的 HTTP status／Content-Type／body bytes 必須完全相同。
 func TestCheckout_LegacyVsCurrent_ByteIdentical(t *testing.T) {
 	for _, tc := range checkoutGoldenCases() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -335,14 +332,6 @@ func TestCheckout_LegacyVsCurrent_ByteIdentical(t *testing.T) {
 	}
 }
 
-// TestCheckout_PreserveDataCodesMustStayHTTP200 把前端的硬需求寫成機械斷言。
-//
-// 買家 App 的 Dio 實例（hawkr_buyer/lib/core/networking/dio_provider.dart 的
-// `Dio(BaseOptions(...))`）**沒有設 validateStatus** ⇒ 沿用 Dio 預設「只接受 2xx」。
-// 結帳的三個業務碼一旦變成 4xx，Dio 會丟 DioException，
-// checkout_payment_sheet.dart 的 `catch (e)` 直接顯示「訂單建立失敗，請稍後再試」，
-// 而 `_handleConfirmError` 裡 4001／4091／4092 的三個分支永遠到不了。
-// ⇒ 「HTTP 200」對這三個碼不是風格偏好，是前端能不能顯示正確對話框的前提。
 func TestCheckout_PreserveDataCodesMustStayHTTP200(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -380,18 +369,6 @@ func TestCheckout_PreserveDataCodesMustStayHTTP200(t *testing.T) {
 	}
 }
 
-// TestCheckout_CarrierAbsent_IsACatastrophicDowngrade 把 Arm 失敗的劇本跑出來。
-//
-// 這不是「假設有一天」——它是三件事共同的可觀測結果：
-// ① r.Use(bizcarrier.Middleware()) 被移到 SetupRoutes 之後（gin 在註冊路由當下才
-//
-//	複製 handler chain，移到後面等於對已註冊的路由完全不生效）
-//
-// ② 結帳路由被掛到另一個 engine 上
-// ③ 有人把 h.Order.CheckoutX(c.Request.Context(), …) 改成吃 detached context
-//
-// 本測試只斷言「它與 legacy 不同」＋把實際 body 印出來，不斷言某個特定字串——
-// 重點是讓降級的代價有具體數字，而不是形容詞。
 func TestCheckout_CarrierAbsent_IsACatastrophicDowngrade(t *testing.T) {
 	mk := func() *checkoutScript {
 		return &checkoutScript{preview: &orderpb.CheckoutPreviewResponse{Code: 4001, Message: "商品不可購買",
@@ -418,12 +395,6 @@ func TestCheckout_CarrierAbsent_IsACatastrophicDowngrade(t *testing.T) {
 	}
 }
 
-// TestCheckout_ConcurrentRequestsDoNotCrossContaminate：carrier 的容器是「單一 HTTP
-// 請求」這件事，用併發實測而不是讀 code 推論。
-//
-// 一條 4001、一條成功，同時打同一個 router。若 holder 不是 per-request（例如哪天被
-// 改成 per-connection 或 package 級變數），成功那條會被改寫成 4001 —— 那正是
-// 「買家什麼都沒買錯，卻被告知商品不可購買」。
 func TestCheckout_ConcurrentRequestsDoNotCrossContaminate(t *testing.T) {
 	s := &checkoutScript{
 		byCheckoutID: map[string]*orderpb.CheckoutConfirmResponse{

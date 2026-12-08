@@ -10,22 +10,6 @@ import {
 	setupRfqPriceReview,
 } from "./helpers/mock-procurement-rfq";
 
-/**
- * A7／A13：核准只對它核准過的那一份受眾有效。
- *
- * 畫面上的警示條承諾「任一需求、價格、**候選或受眾**變更，都會使此確認失效並
- * 要求重新試算」。在修正之前只有需求與價格那一半有實作：改候選會把使用者切回
- * 候選頁，但 RfqDraftFlow 仍然掛著（`hidden` 而非卸載），`publicationState` 原封
- * 不動，點回去就還是能送出。
- *
- * ⛔ 一定要 browser 層：unit test 是直接用新的 candidates 重繪 RfqDraftFlow，
- * 證不到「在候選頁真的點一下核取方塊」會不會傳導到草稿流程。
- *
- * ⛔ 後果方向：execute 的 body **不帶受眾**（server 在 preview 階段就把
- * audienceHash 編進 approval），所以舊核准被執行時寄出去的是**舊名單**，
- * 不是畫面上那組新的。斷言要釘在「不可執行」與「重新核准後帶的是新 approvalId」，
- * 不要寫成「會寄給新名單」——那是假的。
- */
 const SECOND_APPROVAL_ID = "1234567890123456903";
 
 test.describe("procurement assistant — 受眾變更使核准失效", {

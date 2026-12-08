@@ -8,14 +8,13 @@ import { mockProcurementUnary } from "./helpers/mock-procurement-connect";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
 const PATH = "/account/messages/assistant/demo";
-/** 帶 conversationId 的深連結；GetRuntimeSnapshot 以它為 key。 */
+
 const CONVERSATION_ID = "1234567890123456780";
 const REQUEST_ID = "1234567890123456781";
 const RUN_ID = "1234567890123456801";
 const SUBMIT_TURN_URL =
 	/\/api\/connect\/hawkr\.procurement\.v1alpha1\.BuyerProcurementAppService\/SubmitTurn(?:\?|$)/;
 
-/** SubmitTurn 停在飛行中：pending 是這個 spec 觀察的狀態，讓它持續夠久才斷言得到，否則會變成跟回應賽跑的 flake。 */
 async function holdSubmitTurn(page: Page, ms: number) {
 	await page.route(SUBMIT_TURN_URL, async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, ms));

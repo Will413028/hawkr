@@ -13,25 +13,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// 辦公日曆表 CSV 的格式（人事行政總處，data.gov.tw 資料集 14718；實測 115、116 年檔）。
 const (
 	officeCalendarHeader = "西元日期,星期,是否放假,備註"
 	fieldsPerRecord      = 4
 	flagWorking          = "0"
 	flagHoliday          = "2"
-	// MinYear 與 MaxYear 是可匯入的西元年範圍：日期欄 YYYYMMDD 的四位年份能表示的範圍。
+
 	MinYear = 1
 	MaxYear = 9999
 )
 
-// ParseOfficeCalendar 解析一年的辦公日曆表 CSV，回傳該年每一天各一筆（依檔案的列序）。格式嚴格，任何偏差都整份拒絕，不略過不合的列：
-//   - 內容是 UTF-8，可帶 BOM；依 RFC 4180 以 encoding/csv 讀，換行是 LF 或 CRLF，空行略過，欄位可以加引號（備註含逗號時需要）；
-//   - 第 1 行是表頭 `西元日期,星期,是否放假,備註`，之後每列恰好四欄；
-//   - 日期是 `YYYYMMDD` 的真實日期，年份等於 year，同一天只能一列；是否放假只有 `0`（上班）與 `2`（放假）；備註去頭尾空白、可以空；
-//   - 星期欄不參與判斷：一天是不是工作天只看是否放假；
-//   - 全年每一天都要有（365 或 366 列），缺的日子在錯誤訊息裡列出第一天。
-//
-// 錯誤是 InvalidInput，欄位為 CSVContent（或 Year），訊息是繁體中文並帶行號（欄位內含換行時是該列開始的行）；csv 套件的英文錯誤不會傳給使用者。
 func ParseOfficeCalendar(year int, content string) ([]Day, error) {
 	if year < MinYear || year > MaxYear {
 		return nil, apperr.InvalidInputOn([]string{"Year"}, "年份必須在 %d 到 %d 之間", MinYear, MaxYear)

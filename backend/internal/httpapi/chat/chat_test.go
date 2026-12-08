@@ -271,7 +271,6 @@ func assertStoreParty(t *testing.T, p im.Party) {
 	}
 }
 
-// 13 支 unary 方法逐一：成功路徑，並斷言傳給模組的 Party 種類與 ID（買家版取自買家身分、店家版取自 seller.CurrentStore、對話方法取自歸屬推導）。
 func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 	ctx := signedIn()
 	cid := convID.String()
@@ -718,7 +717,6 @@ func TestListMessagesBeforeAndAfterSeqAreMutuallyExclusiveAndRouteToTheRightModu
 	}
 }
 
-// 明確給 before_seq 為 0 是「seq 小於 0」的空頁，不是從最新開始；不設才是從最新開始。
 func TestListMessagesExplicitZeroBeforeSeqIsNotTheLatestPage(t *testing.T) {
 	e := newEnv(t, ownStore())
 	cid := convID.String()
@@ -947,7 +945,6 @@ func TestMessageEnumsMapBothWaysAndNeverCarryUnspecifiedToTheModule(t *testing.T
 	}
 }
 
-// 宣告表與 ChatAppService 的方法一一對應：缺一個或多一個都不能啟動（NewApp 檢查的就是這個）。
 func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	svc := serviceDescriptor()
 	if err := checkDeclarations(declarations, svc); err != nil {
@@ -993,7 +990,6 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	}
 }
 
-// 能力宣告與模組實際檢查的一致：店家送出要 CapChatSend，讀取類要 CapChatRead，買家專屬的方法全部豁免。
 func TestDeclaredCapabilitiesMatchWhatTheModuleChecks(t *testing.T) {
 	want := map[string]seller.Capability{
 		"ListStoreConversations": seller.CapChatRead, "GetStoreConversationByBuyer": seller.CapChatRead, "MarkAllStoreRead": seller.CapChatRead, "GetStoreUnreadCount": seller.CapChatRead,

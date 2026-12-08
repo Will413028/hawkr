@@ -88,7 +88,6 @@ func TestSanctionReadsRequireTheBuyerIdentity(t *testing.T) {
 	}
 }
 
-// 作者讀自己的處分與被隱藏的內容只以買家身分，不查店家身分。
 func TestAuthoredListsDoNotLookUpTheStore(t *testing.T) {
 	s := &fakeStores{own: &seller.Store{StoreID: 5}}
 	e := newAppEnv(t, &fakeWrites{}, s)

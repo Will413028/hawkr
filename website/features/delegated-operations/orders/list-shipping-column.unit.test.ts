@@ -5,13 +5,6 @@ import { describe, expect, it } from "vitest";
 import { ShippingStatus } from "@/lib/codemeta/enums";
 import { shippingStatusText } from "./display";
 
-/**
- * 設計書 §6.7 的保留清單逐字列了「物流狀態」。列表 DTO 一直帶著
- * `shippingStatus`／`shippingStatusLabel`（`gateway/internal/handler/admin_delegated_order.go`
- * 的 `DelegatedOrderListItem`），先前只有明細面板在讀 —— 代行者要回答的「賣家沒動，
- * 這筆卡在哪」，卡點在物流那一側，而列表是他唯一會逐筆掃過的畫面。
- */
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PAGE = "features/delegated-operations/orders/DelegatedOrdersPage.tsx";
 
@@ -53,11 +46,6 @@ describe("代行訂單列表：物流狀態欄", () => {
 		expect(source).toContain("order.shippingStatusLabel");
 	});
 
-	/**
-	 * 表頭欄數與空狀態列的 `colSpan` 是一份手寫的平行清單：加一欄而漏改 `colSpan`，
-	 * 編譯過、測試綠，只有「載入中／載入失敗／零筆」那三列會少掉一欄的寬度而縮在
-	 * 左邊。這一條把兩者綁起來。
-	 */
 	it("colSpan 與表頭欄數一致", () => {
 		const thead = source.match(/<thead>([\s\S]*?)<\/thead>/);
 		expect(thead).not.toBeNull();

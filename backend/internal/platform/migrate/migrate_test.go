@@ -31,7 +31,6 @@ func sortFiles(fs []file) {
 	}
 }
 
-// testdata/atlas-generated 是 content-service 由 Atlas 產生的 migration 目錄原樣複製過來的。
 func TestSumMatchesWhatAtlasGenerates(t *testing.T) {
 	files, err := load(Module{Name: "content", Dir: os.DirFS("testdata/atlas-generated")})
 	if err != nil {
@@ -99,8 +98,6 @@ func TestExtensionsSQLInstallsEveryPlatformExtension(t *testing.T) {
 
 var createExtension = regexp.MustCompile(`(?im)^\s*CREATE\s+EXTENSION\b`)
 
-// extension 是 database 層級、由平台擁有（extensions）：模組的 desired state 與 migration 不得自己建立，
-// 否則 Atlas 產生 migration 時要靠手動步驟，也繞過平台清單。
 func TestModulesDoNotCreateExtensions(t *testing.T) {
 	roots := []string{"../../modules", "../../platform"}
 	checked := 0

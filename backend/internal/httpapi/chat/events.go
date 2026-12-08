@@ -18,21 +18,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Subscription 是一條即時事件流（*im.Subscription 滿足它；測試換成假的）。
 type Subscription interface {
 	Next(ctx context.Context) (im.Event, error)
 	Revalidate(ctx context.Context, p im.Party) error
 	Close()
 }
 
-// Streams 是即時事件的來源（用 ModuleStreams 包 *im.Module）。
 type Streams interface {
 	Subscribe(ctx context.Context, p im.Party, cursors map[uuid.UUID]int64) (Subscription, error)
 }
 
 type moduleStreams struct{ m *im.Module }
 
-// ModuleStreams 把 *im.Module 接成 Streams。
 func ModuleStreams(m *im.Module) Streams { return moduleStreams{m} }
 
 func (s moduleStreams) Subscribe(ctx context.Context, p im.Party, cursors map[uuid.UUID]int64) (Subscription, error) {
@@ -43,16 +40,12 @@ func (s moduleStreams) Subscribe(ctx context.Context, p im.Party, cursors map[uu
 	return sub, nil
 }
 
-// Reauthenticator 重新驗證 session token（identity.Module 滿足它；與入口的 withSession 用同一個驗證入口）。
 type Reauthenticator interface {
 	Authenticate(ctx context.Context, token string) (identity.Authenticated, error)
 }
 
 type writeDeadlineKey struct{}
 
-// WithStreamWriter 讓串流 handler 能設定底層連線的寫入期限：Connect 的 ServerStream 拿不到 http.ResponseWriter，所以由這一層
-// 中介層以 http.ResponseController 包住它，把設定函式放進 request context。ResponseController 靠每一層 wrapper 的 Unwrap
-// 找到底層連線，入口的中介層都實作了 Unwrap（測試 TestStreamWriteDeadlineReachesTheConnectionThroughTheMiddlewareChain 守著）。
 func WithStreamWriter(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rc := http.NewResponseController(w)
@@ -61,7 +54,6 @@ func WithStreamWriter(next http.Handler) http.Handler {
 	})
 }
 
-// StreamWriteDeadline 回傳 WithStreamWriter 放進 ctx 的寫入期限設定函式；請求沒有經過 WithStreamWriter 時是 nil。
 func StreamWriteDeadline(ctx context.Context) func(time.Time) error {
 	set, _ := ctx.Value(writeDeadlineKey{}).(func(time.Time) error)
 	return set

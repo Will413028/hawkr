@@ -69,7 +69,7 @@ export default function HomeCompactSearch({
 	React.useEffect(() => {
 		aliveRef.current = true;
 		setMounted(true);
-		// Restore only its one-shot checkpoint, without weakening global recovery.
+
 		const currentPath = () => window.location.pathname + window.location.search;
 		try {
 			const restored = consumeSearchDraftAfterTechnicalReload(

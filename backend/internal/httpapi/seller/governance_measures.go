@@ -296,8 +296,6 @@ func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*model.Viol
 	return v, nil
 }
 
-// CreateMeasure 的種類就是設定的是哪一支輸入（warning、suspension、termination）：每一支只有自己的欄位，所以轉換時種類與依據、結束時間、複審期限
-// 的對應是由結構保證，不需要跨欄位檢查；各支專屬的規則（停權依據認定必填結束時間、風險必填複審期限、終止事由的條件）由模組驗證。
 func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.CreateMeasureRequest]) (*connect.Response[adminpb.CreateMeasureResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -571,9 +569,6 @@ func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[admi
 	return connect.NewResponse(out), nil
 }
 
-// UpdateMeasure 只改得動 statement、end_time：Measure 裡其他欄位都是 OUTPUT_ONLY，update_mask 照〈API 設計規範（Connect）〉§七
-// 處理（rpc.ApplyUpdateMask）。合併的基準是目前的措施；end_time 只在合併後與目前不同時才交給模組（警告沒有 end_time，原樣送回不算
-// 修改），mask 列了 end_time 卻沒有值是清除。
 func (h *Governance) UpdateMeasure(ctx context.Context, req *connect.Request[adminpb.UpdateMeasureRequest]) (*connect.Response[adminpb.UpdateMeasureResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -799,7 +794,6 @@ func (h *Governance) ResolveMatchReview(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(out), nil
 }
 
-// CreateMeasureNote 新增內部註記：不帶 etag，也不改措施的任何 etag。
 func (h *Governance) CreateMeasureNote(ctx context.Context, req *connect.Request[adminpb.CreateMeasureNoteRequest]) (*connect.Response[adminpb.CreateMeasureNoteResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -816,7 +810,6 @@ func (h *Governance) CreateMeasureNote(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&adminpb.CreateMeasureNoteResponse{Note: toNote(note)}), nil
 }
 
-// ListMeasureNotes 是措施內部註記的分頁讀取（舊到新）。page token 綁定措施，換一筆措施就從第一頁開始。
 func (h *Governance) ListMeasureNotes(ctx context.Context, req *connect.Request[adminpb.ListMeasureNotesRequest]) (*connect.Response[adminpb.ListMeasureNotesResponse], error) {
 	msg := req.Msg
 	id, err := rpc.ParseUUID("measure_id", msg.GetMeasureId())

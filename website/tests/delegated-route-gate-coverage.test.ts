@@ -5,22 +5,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { DELEGATED_AREA_CAPABILITY } from "../features/delegated-operations/nav-policy";
 
-/**
- * 代行工作區的**每一條**路由都要有人守著缺 capability 的那個分支（56 號 §8.1.1 層 1）。
- *
- * 這一支存在的理由，是商品列表那個洞為什麼一路沒被發現：既有的檢查全是**手抄清單**
- * ——`delegated-authorization-honesty.test.ts` 逐條列了三面、側欄只維護禁區排除表、
- * `nav-policy` 只答「可不可操作」不答「誰在擋」。三份清單沒有一份宣稱自己是完整的，
- * 於是新開一條路由不會讓任何東西轉紅，而缺閘門的症狀全是靜默的：畫面照常渲染，把
- * 「查不到」畫成「沒有」，替目標店家的經營狀態作證。
- *
- * 所以這裡不列「要檢查哪幾條」，而是**掃出全部路由再逐條要求交代**：
- * 表以外多一條或少一條都轉紅，任何新模組上線的那一刻就必須選一種歸屬。
- *
- * ⚠️ 掃描邊界是 `[storeId]` 之下：那裡的每一頁都在工作階段內、都替某一家店畫東西。
- * `adm/unavailable` 在兌換失敗時才出現、此時根本沒有工作階段，不在本表範圍。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const WORKSPACE = "app/(delegated)/adm/[storeId]";
 
@@ -28,17 +12,6 @@ function source(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8");
 }
 
-/**
- * 一條路由怎麼交代缺 capability 的分支。四種歸屬，**沒有第五種**。
- *
- * - `page`：路由層掛 `DelegatedCapabilityGate`。賣家中心的雙寫元件只能用這種 ——
- *   它們在賣家路徑上永遠有權限、根本沒有「權限不足」這個分支。
- * - `component`：代行專屬元件，在送出任何請求**之前**就以 capability 判斷並落空狀態。
- * - `postHoc`：先送一支請求、被拒之後才落空狀態。畫面誠實，但多一支必然被拒的請求。
- *   **這一類是凍結清單，只能減不能加**（下面另有一條測試守它）。
- * - `exempt`：這條路由根本不承載賣家中心的內容。每一項都要附**機械可驗的理由**，
- *   而不是一句「這個沒關係」—— 理由不成立時要跟著轉紅，否則白名單就是永久豁免權。
- */
 type Coverage =
 	| { kind: "page"; capability: string; client: string }
 	| { kind: "component"; capability: string; files: string[] }
@@ -61,11 +34,6 @@ const COVERAGE: Record<string, Coverage> = {
 		],
 	},
 
-	/**
-	 * 總覽刻意不由單一 capability 決定（`nav-policy` 的 `null`）：它是各 read
-	 * capability 的彙總畫面，逐區塊各自判斷比一道總閘門更細。包一道 gate 反而會把
-	 * 「只核發商品權限」這種合法工作階段整頁擋掉。
-	 */
 	dashboard: {
 		kind: "exempt",
 		why: "彙總畫面，逐區塊各自判 capability，且三項全缺時有整頁分支",
@@ -136,11 +104,7 @@ const COVERAGE: Record<string, Coverage> = {
 			"features/delegated-operations/products/DelegatedProductPreviewPage.tsx",
 		],
 	},
-	/**
-	 * 編輯頁只在 detail 被拒之後才落空狀態（`loadFailure === "denied"`）。畫面文案
-	 * 是對的，代價是每次進頁多送一支必然被拒的請求。它撐得住的理由是後端依賴閉包：
-	 * `products.write` 必然伴隨 `products.read`，所以「能走到編輯頁卻讀不到」是邊角。
-	 */
+
 	"products/[productId]/edit": {
 		kind: "postHoc",
 		capability: "products.read",
@@ -155,10 +119,8 @@ const COVERAGE: Record<string, Coverage> = {
 	},
 };
 
-/** 先送請求才擋的路由：凍結成一份名冊，只能減不能加。 */
 const POST_HOC_ROUTES = ["products/[productId]/edit"];
 
-/** 掃出 `[storeId]` 之下每一支 `page.tsx`，回傳它相對於工作區根的路由鍵。 */
 function discoverRoutes(): string[] {
 	const root = join(ROOT, WORKSPACE);
 	const out: string[] = [];
@@ -176,13 +138,6 @@ function discoverRoutes(): string[] {
 	return out.sort();
 }
 
-/**
- * 表與現實雙向對齊 —— 這一條才是本檔的價值所在。
- *
- * 方向一（多）：新開一條代行路由卻沒交代它怎麼擋 ⇒ 轉紅。少了它，下一個模組會用
- * 商品列表的方式再漏一次，而且一樣不會有任何東西報錯。
- * 方向二（少）：表裡留著一條已經不存在的路由 ⇒ 轉紅，免得白名單囤積死條目。
- */
 test("代行工作區的每一條路由都在本表交代過缺 capability 的分支", () => {
 	const discovered = discoverRoutes();
 	assert.ok(
@@ -241,12 +196,6 @@ test("元件層閘門：路由確實接到那支元件，而元件在發請求�
 	}
 });
 
-/**
- * 「先送請求才擋」是一份凍結名冊。
- *
- * 它是既有現況、不是可以照抄的做法：這條路徑上每一次進頁都會產生一支必然被拒的
- * 請求。名冊長大就轉紅 —— 一個可以自由加項的白名單等於沒有白名單。
- */
 test("先送請求才擋的路由是凍結名冊，只能減不能加", () => {
 	const actual = Object.entries(COVERAGE)
 		.filter(([, spec]) => spec.kind === "postHoc")
@@ -268,13 +217,6 @@ test("先送請求才擋的路由是凍結名冊，只能減不能加", () => {
 	}
 });
 
-/**
- * 白名單的每一項都綁著它的理由。
- *
- * 白名單最常見的壞法不是有人亂加，而是**當初的理由後來不成立了**（轉址頁開始畫東西、
- * 總覽改成單一 capability），而白名單不會自己知道。所以每一項都附一組機械可驗的證據，
- * 理由垮掉的那一刻就跟著轉紅。
- */
 test("免閘門的路由，每一項的理由都仍然成立", () => {
 	const exempt = Object.entries(COVERAGE).filter(
 		(entry): entry is [string, Extract<Coverage, { kind: "exempt" }>] =>

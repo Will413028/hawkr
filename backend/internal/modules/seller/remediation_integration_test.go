@@ -92,7 +92,6 @@ func wantFailure(t *testing.T, label string, err error, kind apperr.Kind) {
 	}
 }
 
-// 提出解除請求：後台的版本加一、賣家的 etag 不變（所以重送回 failed_precondition）；發 MeasureRequestSubmitted{REMEDIATION}；佐證與申覆共用。
 func TestRequestRemediationSubmitsAPendingRequest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -131,7 +130,6 @@ func TestRequestRemediationSubmitsAPendingRequest(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 輸入驗證與歸屬：etag 必填、理由必填且不超過 2000 字、別人的措施是 not_found、舊的 etag 是 aborted（VERSION_CONFLICT）。
 func TestRequestRemediationValidatesItsInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -169,8 +167,6 @@ func TestRequestRemediationValidatesItsInput(t *testing.T) {
 	}
 }
 
-// VIOLATION 依據：can_request_remediation 為假、RequestRemediation 是 failed_precondition；資料庫也拒絕違規依據措施上的解除請求，
-// 而且請求的 basis 一定跟著措施（複合外鍵）。
 func TestRemediationIsOnlyForRiskMeasures(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -206,8 +202,6 @@ func TestRemediationIsOnlyForRiskMeasures(t *testing.T) {
 	}
 }
 
-// 資料庫保證每個措施同時至多一筆待處理的請求，不分種類。一個連線先寫入待處理的申覆（尚未 commit），另外兩個連線各自在自己的
-// transaction 內同時寫入待處理的解除請求（繞過應用程式的鎖）：commit 後兩個都一定失敗。
 func TestOnePendingRequestPerMeasureAcrossKindsIsEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -249,7 +243,6 @@ func TestOnePendingRequestPerMeasureAcrossKindsIsEnforcedByTheDatabase(t *testin
 	}
 }
 
-// 應用程式層的同時提出：申覆與解除請求混著同時送出，帳號鎖串行，剛好一個成功，其餘是 failed_precondition。
 func TestConcurrentRequestsOfMixedKindsLeaveExactlyOnePending(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -296,8 +289,6 @@ func TestConcurrentRequestsOfMixedKindsLeaveExactlyOnePending(t *testing.T) {
 	}
 }
 
-// 接受解除請求：寫一版 ends_at = 現在（作者是裁定的管理員、statement 不變）、措施結束（ENDED）、不是撤銷，兩個 etag 都變；發 MeasureEnded、
-// MeasureRequestDecided{REMEDIATION, ACCEPTED}、StoreUnsuspended；仍可申覆；不經 CanEnd。
 func TestAcceptingARemediationEndsTheMeasureWithoutRevokingIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -355,7 +346,6 @@ func TestAcceptingARemediationEndsTheMeasureWithoutRevokingIt(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 駁回解除請求：只有後台的 etag 變、賣家的不變、措施不變；附理由；可以再請求解除；請求留在紀錄裡（新到舊）。
 func TestRejectingARemediationChangesOnlyTheAdminEtagAndAllowsAnotherRemediation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -416,7 +406,6 @@ func TestDecideRemediationRules(t *testing.T) {
 	wantFailure(t, "不存在", err, apperr.KindNotFound)
 }
 
-// 撤銷時待處理的解除請求以 CLOSED（REVOKED）結案：帶撤銷的管理員；發 MeasureRequestClosed{Cause: REVOKED}；解除請求不擋撤銷。
 func TestRevokingAMeasureClosesAPendingRemediationAsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -440,8 +429,6 @@ func TestRevokingAMeasureClosesAPendingRemediationAsRevoked(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// W3：待處理的解除請求凍結加重（延長與改理由是 failed_precondition），解除不受限（縮短成功）；縮短到期後，到期 job 把解除請求以 CLOSED（ENDED）
-// 結案（系統結案，沒有管理員）。
 func TestPendingRemediationFreezesAggravationButNotShortening(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -493,7 +480,6 @@ func TestPendingRemediationFreezesAggravationButNotShortening(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 結案掃描把已結束措施上待處理的解除請求寫成 CLOSED（到期 job 不負責）；掃描前後請求對外的輸出相同（只有後台的版本加一）。
 func TestCloseEndedSweepClosesAPendingRemediationOfAnEndedMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -524,8 +510,6 @@ func TestCloseEndedSweepClosesAPendingRemediationOfAnEndedMeasure(t *testing.T) 
 	}
 }
 
-// A3：措施結束（時間到了、沒有跑任何 job）而解除請求仍待處理：賣家可以申覆（申覆在同一個 transaction 先把解除請求以 CLOSED（ENDED）結案）、
-// admin 不能裁定解除請求（failed_precondition）、也不能再請求解除。
 func TestAnEndedMeasureWithAStaleRemediationStillAllowsAnAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -571,8 +555,6 @@ func TestAnEndedMeasureWithAStaleRemediationStillAllowsAnAppeal(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 冷卻：同一措施上被駁回（REJECTED，不分種類，CLOSED 不計）的請求累計超過兩次後，每再被駁回一次就起算一段冷卻：7、14、28、28 天。
-// 申覆與解除請求混著算；冷卻中 can_request_remediation 為假、RequestRemediation 是 failed_precondition；冷卻結束就能再提出。
 func TestRemediationCooldownTable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -650,7 +632,6 @@ func TestRemediationCooldownTable(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 讀取單筆措施時，全部請求的佐證一次載入，各自對得上自己的請求。
 func TestAdminReadLoadsEveryRequestsEvidence(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -677,8 +658,6 @@ func TestAdminReadLoadsEveryRequestsEvidence(t *testing.T) {
 	}
 }
 
-// ListMeasures 的 request_state／request_kind：集合篩選（有任一筆請求對外的狀態是這個狀態）；PENDING 是申覆與解除請求合在一起的收件匣，舊到新；
-// 優先序 review_due、request PENDING；組合合法；換了篩選的 page token 不能沿用（transport 層）。
 func TestListMeasuresByRequestState(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -759,8 +738,6 @@ func TestListMeasuresByRequestState(t *testing.T) {
 	wantFailure(t, "不認得的種類", err, apperr.KindInvalidInput)
 }
 
-// 篩選與推導的一致（資料集）：每一個（狀態、種類）的篩選結果，都等於「措施上有任一筆請求的 EffectiveRequests 符合」；已結束措施上儲存為
-// PENDING 的解除請求（沒有跑結案掃描）不在 PENDING 的收件匣、在 CLOSED；掃描之後（儲存值收斂）篩選結果不變。
 func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -857,8 +834,6 @@ func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 收件匣（request_state=PENDING）的 keyset 以解除請求提出時間為位置：五個待處理的解除請求分三頁（2、2、1）取完，順序是提出時間舊到新，
-// 沒有重複也沒有遺漏。
 func TestPendingRemediationInboxPaginatesOldestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -904,8 +879,6 @@ func TestPendingRemediationInboxPaginatesOldestFirst(t *testing.T) {
 	}
 }
 
-// 到期 job 遺失、同一帳號又被其他寫入重算過（期間已由那次重算結束，帳號沒有進行中的期間也沒有生效中的停權）：結案掃描仍要把已結束
-// 措施上待處理的解除請求結案（全域掃描，不靠帳號的期間或生效狀態，也不靠停權的到期 job 與對帳）。
 func TestCloseEndedSweepClosesAStaleRemediationAfterAnInterveningRecompute(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -948,7 +921,6 @@ func TestCloseEndedSweepClosesAStaleRemediationAfterAnInterveningRecompute(t *te
 	f.assertMeasureInvariants(t)
 }
 
-// 一個帳號的結案失敗不得讓排序在後面的帳號永遠輪不到：其餘帳號照樣結案，失敗以合併的錯誤回傳（river 重試）。
 func TestCloseEndedSweepContinuesPastAFailingAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -985,7 +957,6 @@ func TestCloseEndedSweepContinuesPastAFailingAccount(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// SubmitAppeal 的失敗訊息說出真正的原因：生效中的措施有待處理的解除請求時不是「已申覆過或已撤銷」。
 func TestSubmitAppealFailureMessagesNameTheRealReason(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// AdminModule 是後台用的 coupon 模組（*coupon.Module）。寫入方法在領域變更的同一個 transaction 內寫後台動作紀錄，所以呼叫者帶 actor。
 type AdminModule interface {
 	AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, error)
 	AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error
@@ -35,8 +34,6 @@ type AdminModule interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 }
 
-// Admin 實作 CouponAdminService。授權（只有管理員、逐方法的權限、audited）由 rpc 的 interceptor 與 adminauth 的宣告表檢查；
-// 這裡只做欄位的轉換與錯誤對應，規則、存在檢查與稽核紀錄在 internal/modules/coupon。
 type Admin struct {
 	m        AdminModule
 	stores   storeCardSource
@@ -47,7 +44,6 @@ type Admin struct {
 
 var _ couponv1alpha1connect.CouponAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(m AdminModule, stores storeCardSource, images rpc.Images, log *slog.Logger) *Admin {
 	return &Admin{m: m, stores: stores, images: images, log: log, reasonOf: coupon.ReasonOf}
 }

@@ -25,7 +25,6 @@ func readCSV(t *testing.T, path string) [][]string {
 	return rows[1:]
 }
 
-// 表的大小是來源的 22 個縣市、368 個鄉鎮市區；代碼唯一，鄉鎮市區代碼的前 5 碼是它的縣市代碼，每個都有郵遞區號。
 func TestTableMatchesSource(t *testing.T) {
 	if n := len(Towns()); n != 368 {
 		t.Fatalf("towns=%d, want 368", n)
@@ -65,7 +64,6 @@ func TestTableMatchesSource(t *testing.T) {
 	}
 }
 
-// 下拉選單的順序：鄉鎮市區依郵遞區號（同號依代碼），縣市依其最小的郵遞區號先後出現。
 func TestOrderByPostalCode(t *testing.T) {
 	all := Towns()
 	for i := 1; i < len(all); i++ {

@@ -2,20 +2,6 @@ import { expect, test } from "@playwright/test";
 import { type MockIdentity, setupGatewayMocks } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
 
-/**
- * The navbar's right-hand cluster must fit the narrowest phone we support.
- *
- * When it does not, the failure is silent and total: the nav clips its own
- * overflow and the document has no horizontal scroll, so the account menu sits
- * outside the viewport with no way to reach it. A signed-in buyer on a 393px
- * phone cannot open their account menu, which is also the only way to log out.
- *
- * The viewport is pinned here instead of inherited from the project so this
- * runs in the chromium project too. Mobile-only coverage would have left this
- * to the main-push run alone, which is exactly how the 2026-09-11 regression
- * (six 44px actions plus an 8px gap = 54px of overflow) reached main.
- */
-
 const BUYER: MockIdentity = { accountId: "1", roles: ["buyer"] };
 
 test.describe("navbar reach on the narrowest phone", { tag: ["@ui"] }, () => {

@@ -275,7 +275,6 @@ func TestOrderDetailResultIsWrappedInResult(t *testing.T) {
 	}
 }
 
-// 第一段文字就寫不進緩衝時，沒有任何文字送出：以「查詢失敗」（no_output）結束，不是「回應中斷」。
 func TestTurnWhoseFirstTextOverflowsTheBufferEndsAsNoOutput(t *testing.T) {
 	llm := &scriptedLLM{script: []scriptedCall{call("get_my_orders", map[string]any{"date_range": "all"}), say("好")}}
 	e := newExecutor(t, llm, sampleOrders(), func(c *Config) { c.BufferCapacity = 2 })
@@ -292,7 +291,6 @@ func TestTurnWhoseFirstTextOverflowsTheBufferEndsAsNoOutput(t *testing.T) {
 	}
 }
 
-// 上限小於 2 時取 2：一格一般事件加一格終止事件，否則連第一個事件都寫不進去。
 func TestBufferCapacityBelowTwoIsRaisedToTwo(t *testing.T) {
 	e := newExecutor(t, textLLM("好"), &fakeOrders{}, func(c *Config) { c.BufferCapacity = 1 })
 	if e.cfg.BufferCapacity != 2 {
@@ -315,7 +313,6 @@ func TestBufferCapacityBelowTwoIsRaisedToTwo(t *testing.T) {
 	}
 }
 
-// 事件流在 partial 之後以完整的最終回應正常結束，經真正的 ADK runner（-race 守這條路徑）。
 func TestStreamEndingNormallyAfterPartialChunksFinishesWithoutARace(t *testing.T) {
 	llm := &scriptedLLM{script: []scriptedCall{{Chunks: []chunk{
 		{Partial: true, Text: "您好，"}, {Partial: true, Text: "請問"}, {Text: "您好，請問"},
@@ -338,7 +335,6 @@ func TestStreamEndingNormallyAfterPartialChunksFinishesWithoutARace(t *testing.T
 	}
 }
 
-// 最終回應的結束原因不是 STOP 就不算完成：串流被提早關閉（空值、UNSPECIFIED）與 MAX_TOKENS、SAFETY 都走 fail()。
 func TestFinalResponseWithoutStopFinishReasonIsNotFinished(t *testing.T) {
 	reasons := map[string]genai.FinishReason{
 		"empty":       "",
@@ -397,7 +393,6 @@ func TestFinalResponseWithStopFinishReasonIsFinished(t *testing.T) {
 	}
 }
 
-// 被 Gemini 擋下的回應沒有內容，帶 ErrorCode 與 SAFETY 的結束原因，要以沒有輸出的失敗結束。
 func TestBlockedFinalResponseWithErrorCodeFails(t *testing.T) {
 	llm := &scriptedLLM{script: []scriptedCall{{Chunks: []chunk{{ErrorCode: "SAFETY"}}}}}
 	e := newExecutor(t, llm, &fakeOrders{}, nil)
@@ -423,9 +418,6 @@ func (h *hookLLM) GenerateContent(ctx context.Context, req *adkmodel.LLMRequest,
 	return h.LLM.GenerateContent(ctx, req, stream)
 }
 
-// execute 自己的 recover：agent 之外的程式 panic 也以失敗事件結束並釋放對話。
-// panic 的位置由測試指定：模型第二次被呼叫（tool 已完成）之後，execute 的事件寫入取時鐘時 panic 一次；不依賴取時鐘的次數。
-// 不能放在 tool 或 observer 裡：tool 跑在 ADK 的另一個 goroutine，execute 的 recover 接不到，整個測試程序會掛掉。
 func TestPanicInTheExecutorItselfEndsTheTurnAsAnErrorAndReleasesTheSession(t *testing.T) {
 	scripted := &scriptedLLM{script: []scriptedCall{
 		{Chunks: []chunk{{FunctionCall: &chunkCall{Name: "get_my_orders", Args: map[string]any{"date_range": "all"}}}}},
@@ -463,8 +455,6 @@ func TestPanicInTheExecutorItselfEndsTheTurnAsAnErrorAndReleasesTheSession(t *te
 	}
 }
 
-// 退貨政策的事件寫入失敗：writeReturnPolicy 回 false（緩衝已終止時的寫入），submitReturnPolicy 因此在登記前就回錯，不留輪次。
-// 以真實的 Submit 無法讓緩衝在登記前寫滿（容量下限 2 剛好容得下兩個事件），所以只測 helper 的回傳，登記順序由 submitReturnPolicy 的結構保證。
 func TestReturnPolicyWriteFailureIsReportedBeforeAnyTurnIsRegistered(t *testing.T) {
 	buf := newBuffer(2)
 	buf.append(model.Event{Kind: model.EventFinished}, time.Now())

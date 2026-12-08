@@ -15,10 +15,8 @@ import (
 	"google.golang.org/adk/v2/tool/functiontool"
 )
 
-// StateKeyBuyer 是 session state 裡買家 ID 的 key；值以十進位字串存，數字型的 ID 經 JSONB 往返會被 float64 改寫。
 const StateKeyBuyer = "buyer_id"
 
-// ErrBuyerScope 是 tool 發現 session 的買家與這一輪的買家不一致（或缺值）時的錯誤。
 var ErrBuyerScope = errors.New("buyeragent：session 的買家與這一輪不一致")
 
 type orderQueryInput struct {

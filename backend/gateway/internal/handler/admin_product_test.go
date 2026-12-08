@@ -46,8 +46,6 @@ func TestSearchAdminProducts_ResolvesOwnerIDToCurrentSurrogate(t *testing.T) {
 	}
 }
 
-// 該帳號目前沒有現任賣家（已刪店未重開）→ 回空清單，不是 403 或錯誤（admin 查詢
-// 容許查到「沒店」的帳號，不該讓管理員以為 API 壞了）。
 func TestSearchAdminProducts_NoCurrentSeller_ReturnsEmptyList(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetProductListFn: func(context.Context, *productpb.GetProductListRequest, ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -73,7 +71,6 @@ func TestSearchAdminProducts_NoCurrentSeller_ReturnsEmptyList(t *testing.T) {
 	}
 }
 
-// owner_id 沒帶（=0）：不篩選擁有者，不呼叫 resolver，維持既有行為。
 func TestSearchAdminProducts_NoOwnerFilter_SkipsResolver(t *testing.T) {
 	var called bool
 	mock := &mockProductServiceClient{

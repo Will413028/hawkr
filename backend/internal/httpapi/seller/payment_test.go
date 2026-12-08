@@ -131,7 +131,6 @@ func TestCreatePaymentOnboardingSessionRejectsAnUnknownDestinationWithoutCalling
 	}
 }
 
-// 回跳網址的語系前綴取自請求 ctx 的語系（Accept-Language 協商的結果）；App 的回跳頁沒有語系前綴。
 func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t *testing.T) {
 	m := &paymentModule{}
 	app := &App{payments: m, web: mustWebOrigin(t)}
@@ -157,7 +156,6 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 	}
 }
 
-// 經正式的 Connect handler 與 rpc 的 interceptor：Accept-Language: en 的回跳網址帶 /en，沒有 header 沒有前綴（zh-TW）。
 func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t *testing.T) {
 	m := &paymentModule{}
 	app := &App{payments: m, web: mustWebOrigin(t)}
@@ -188,7 +186,6 @@ func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t
 	}
 }
 
-// 呼叫端宣告的內嵌執行環境原樣交給 payment；UNSPECIFIED 與不認得的值不會傳下去。
 func TestCreatePaymentOnboardingSessionPassesOnlyKnownRuntimesToPayment(t *testing.T) {
 	m := &paymentModule{}
 	app := &App{payments: m, web: mustWebOrigin(t)}
@@ -212,7 +209,6 @@ func TestCreatePaymentOnboardingSessionPassesOnlyKnownRuntimesToPayment(t *testi
 	}
 }
 
-// 契約的每個內嵌執行環境（UNSPECIFIED 除外）都轉成 payment 的值；不認得的數字不會傳下去。
 func TestEmbeddedRuntimesMapsEveryProtoValue(t *testing.T) {
 	vs := paymentpb.EmbeddedOnboardingRuntime(0).Descriptor().Values()
 	for i := range vs.Len() {
@@ -233,7 +229,6 @@ func TestEmbeddedRuntimesMapsEveryProtoValue(t *testing.T) {
 	}
 }
 
-// 回應的 oneof：託管連結只有 hosted，Stripe 內嵌只有 embedded.stripe；兩種形狀互斥；payment 回不認得的形狀是伺服器的錯；前置條件失敗原樣回。
 func TestCreatePaymentOnboardingSessionAnswersWithExactlyOneSessionShape(t *testing.T) {
 	m := &paymentModule{}
 	app := &App{payments: m, web: mustWebOrigin(t)}
@@ -274,7 +269,6 @@ func earningsFixture() []payment.EarningsEntry {
 	}
 }
 
-// 店家只從能力檢查的 ctx 取得：請求不帶店家，模組收到的就是呼叫者的店家；收回是負數，種類與狀態轉成 proto 的列舉。
 func TestListMyEarningsUsesTheCallersStoreAndMapsEntries(t *testing.T) {
 	m := &paymentModule{page: payment.EarningsPage{Entries: earningsFixture()}}
 	app := &App{payments: m}
@@ -300,7 +294,6 @@ func TestListMyEarningsUsesTheCallersStoreAndMapsEntries(t *testing.T) {
 	}
 }
 
-// 下一頁的 token 帶回模組的游標；token 只能用在同一個店家與同一組篩選，換了篩選回 invalid_argument。
 func TestListMyEarningsPageTokenIsBoundToTheFilter(t *testing.T) {
 	last := earningsFixture()[2].ID
 	m := &paymentModule{page: payment.EarningsPage{Entries: earningsFixture(), Next: &payment.RecordCursor{ID: last}}}

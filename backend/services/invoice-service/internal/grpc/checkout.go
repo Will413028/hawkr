@@ -12,14 +12,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// InvoiceServer 實作 hawkr.invoice.InvoiceService。
-//
-// 本波只落地結帳鏈的兩支內部 RPC（§6.2.4 order-service 的 ②③）；其餘 RPC 由
-// UnimplementedInvoiceServiceServer 承接，回 codes.Unimplemented。
-//
-// ⚠️ 那個 embed 是**必要的**（proto 契約要求 mustEmbed），但它也意味著漏實作一支 RPC
-// 不會編譯錯、只會在執行期回 Unimplemented。「這支到底做了沒」不能靠編譯器答，
-// 要靠 §6.1.0 的端點表逐列對。
 type InvoiceServer struct {
 	pb.UnimplementedInvoiceServiceServer
 
@@ -44,7 +36,6 @@ type InvoiceServer struct {
 	log              *zap.Logger
 }
 
-// NewInvoiceServer 組出 gRPC handler。
 func NewInvoiceServer(
 	checkout *usecase.Checkout,
 	query *usecase.Query,
@@ -77,11 +68,6 @@ func NewInvoiceServer(
 	}
 }
 
-// ResolveOrderInvoiceModeInternal 是 checkout preview 的發票區塊（§6.1.2(a)）。
-//
-// 這支決定 B01 能不能讓買家付款：回不出可判定的 invoice_mode，前端就進 `invalid` 並阻擋付款
-// ⇒ 失敗時回 gRPC error 而不是「一個看起來成功但 mode 為空的回應」，
-// 後者會讓前端顯示一張沒有任何提示的空卡片。
 func (s *InvoiceServer) ResolveOrderInvoiceModeInternal(
 	ctx context.Context, req *pb.ResolveOrderInvoiceModeInternalRequest,
 ) (*pb.ResolveOrderInvoiceModeInternalResponse, error) {
@@ -139,10 +125,6 @@ func (s *InvoiceServer) ResolveOrderInvoiceModeInternal(
 	}, nil
 }
 
-// ValidateOrderInvoiceInputInternal 是 checkout confirm 的發票驗證（§6.1.2(b)）。
-//
-// 驗證失敗是**業務結果不是故障**：回 code≠0 ＋ valid=false，讓 order-service 把它翻成
-// 前端的 409／200＋preserveData。回 gRPC error 會讓那六個分支全部塌縮成同一個 424。
 func (s *InvoiceServer) ValidateOrderInvoiceInputInternal(
 	ctx context.Context, req *pb.ValidateOrderInvoiceInputInternalRequest,
 ) (*pb.ValidateOrderInvoiceInputInternalResponse, error) {

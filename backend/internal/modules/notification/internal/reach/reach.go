@@ -1,5 +1,3 @@
-// Package reach 是投遞紀錄的後台操作：重送永久失敗的推播與 email，以及未觸達查詢。
-// 投遞紀錄是推播與 email 觸達與否的唯一來源（收件匣不是渠道）；兩個操作都只讀寫它。
 package reach
 
 import (
@@ -26,7 +24,7 @@ import (
 const (
 	DefaultMaxCount = 100
 	MaxMaxCount     = 500
-	// MaxResendWindow 是重送失敗時間窗的長度上限。
+
 	MaxResendWindow = 90 * 24 * time.Hour
 
 	DefaultDays = 7
@@ -43,15 +41,12 @@ var resendable = []string{
 
 var notReached = []string{deliver.ReasonNoLongerValid, deliver.ReasonRecipientGone}
 
-// Resendable 回傳可重送的失敗原因（每次回傳新的切片）。
 func Resendable() []string { return slices.Clone(resendable) }
 
-// Registry 是型別註冊表。
 type Registry interface {
 	All() []registry.Entry
 }
 
-// Deps 是 Service 的依賴。
 type Deps struct {
 	DB       *db.DB
 	Audit    *adminaudit.Log
@@ -61,13 +56,10 @@ type Deps struct {
 	NewID    func() uuid.UUID
 }
 
-// Service 是重送與未觸達查詢。
 type Service struct{ d Deps }
 
-// New 建立 Service。
 func New(d Deps) *Service { return &Service{d: d} }
 
-// ResendInput 是重送的條件。FailStart、FailEnd 是失敗時間窗 [FailStart, FailEnd)，兩端必填；Category 為空、Channel 為空、Reasons 為空、AccountID 為 0 都表示不限。
 type ResendInput struct {
 	Actor     adminaudit.Actor
 	FailStart time.Time
@@ -80,7 +72,6 @@ type ResendInput struct {
 	DryRun    bool
 }
 
-// ResendResult 是重送的結果：Count 是重排的筆數（DryRun 時是會重排的筆數）；HasMore 表示還有符合條件但因 MaxCount 沒處理的投遞。
 type ResendResult struct {
 	Count   int
 	HasMore bool
@@ -152,10 +143,6 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 	return f, maxCount, nil
 }
 
-// Resend 把符合條件、永久失敗且原因可重送的投遞改回待送並排入渠道 job（同一個 transaction），一次最多 MaxCount 筆，依失敗時間由舊到新。
-// 只動永久失敗的列，所以已送出或已重排的投遞不會再被選中；不可重送的原因（Resendable 以外）指定時回 InvalidInput（Reasons）。
-// 排的 job 與原本的 job 不同鍵（DeliverArgs.RequeuedAt），送出時仍走渠道 job 的全部檢查（收件人在不在、停寄名單、來源事實、靜音時段）。
-// DryRun 只計數，不改資料、不寫稽核紀錄。
 func (s *Service) Resend(ctx context.Context, in ResendInput) (ResendResult, error) {
 	f, maxCount, err := s.resendFilter(in)
 	if err != nil {
@@ -213,29 +200,24 @@ func (s *Service) Resend(ctx context.Context, in ResendInput) (ResendResult, err
 	return out, nil
 }
 
-// UnreachedInput 是未觸達查詢的條件：Days 是往回看的天數（0 用預設）；After 是上一頁的游標。
 type UnreachedInput struct {
 	Days     int
 	After    *Cursor
 	PageSize int32
 }
 
-// Cursor 是未觸達列表的排序鍵：(CreatedAt, DeliveryID) 由大到小。
 type Cursor struct {
 	CreatedAt  time.Time `json:"created_at"`
 	DeliveryID uuid.UUID `json:"delivery_id"`
 }
 
-// Valid 回報游標是否完整。
 func (c Cursor) Valid() bool { return !c.CreatedAt.IsZero() && c.DeliveryID != uuid.UUID{} }
 
-// Channel 是一個渠道的失敗結果。
 type Channel struct {
 	Channel model.Channel
 	Reason  string
 }
 
-// Notification 是一個收件人沒有觸達的一則通知；只有參考 ID，沒有文字、位址與 token。
 type Notification struct {
 	DeliveryID uuid.UUID
 	IntentID   uuid.UUID
@@ -248,14 +230,12 @@ type Notification struct {
 	Channels   []Channel
 }
 
-// Page 是一頁未觸達的通知；Count 是窗內的總筆數；Next 為 nil 表示沒有下一頁。
 type Page struct {
 	Count         int64
 	Notifications []Notification
 	Next          *Cursor
 }
 
-// TransactionalTypes 回傳交易必要分類（使用者不能關閉的分類）的型別名稱，由註冊表推導。
 func (s *Service) TransactionalTypes() []string {
 	var out []string
 	for _, e := range s.d.Registry.All() {
@@ -266,8 +246,6 @@ func (s *Service) TransactionalTypes() []string {
 	return out
 }
 
-// Unreached 回傳近 Days 天交易必要型別的通知中，某個收件人所有投遞都永久失敗（沒有任何推播或 email 送出）的筆數與明細，新到舊。
-// 只看投遞紀錄：收件匣不是渠道，寫進收件匣不算觸達；還在待送的、原因是刻意不送或收件人已刪除的不算；沒有投遞紀錄的意圖不算。
 func (s *Service) Unreached(ctx context.Context, in UnreachedInput) (Page, error) {
 	days := in.Days
 	switch {

@@ -7,33 +7,6 @@ import type { CropConfig, CropPreset } from "@/components/ui/ImageCropDialog";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Reusable image / document upload tile.
- *
- * Mirrors the Flutter app's upload UX (hawkr_seller `ProfileAvatarSection`
- * + `SellerCertificationUploadScreen`):
- *   - Empty state shows the upload indicator + helper copy in a
- *     dashed-border tile
- *   - Uploading state animates the same indicator with a translucent overlay
- *   - Preview state renders the asset with hover-revealed change / remove
- *     actions
- *
- * Surfaces use design tokens (`--hkui-*`, `--page-uploader-*`), never raw hex,
- * so dark mode and brand re-themes flow through automatically.
- *
- * Structure note: the `<input type="file">` is a SIBLING of the tile, never a
- * child of it — an interactive element nested inside a `<button>` is invalid
- * HTML and the outer `disabled` never reached the inner control. The visible
- * tile is the button, the `<label>` is bound to the input via `htmlFor`, and
- * the button borrows that label through `aria-labelledby`.
- */
-
-/**
- * The crop editor is a ~2.4k-line module that also pulls in react-easy-crop and
- * HeroUI. Loading it statically put all of that in the initial bundle of every
- * page that merely *has* an uploader, so it is code-split and only mounted once
- * a file is actually queued for cropping.
- */
 const ImageCropDialog = dynamic(
 	() => import("@/components/ui/ImageCropDialog"),
 	{ ssr: false, loading: () => null },
@@ -45,13 +18,10 @@ type PreviewFit = "cover" | "contain";
 type ActionsVariant = "link" | "button";
 
 export interface ImageUploaderProps {
-	/** Preview URL — empty string / undefined renders the empty state. */
 	value?: string | null;
 	onPick: (file: File) => void;
 	onClear?: () => void;
 
-	/** Tile shape. `card` = dashed rectangle, `avatar` = circle, `cover`
-	 * = seller-background rectangle (4:1), `compact` = smaller card. */
 	variant?: Variant;
 	size?: Size;
 
@@ -61,27 +31,23 @@ export interface ImageUploaderProps {
 	error?: React.ReactNode;
 
 	uploading?: boolean;
-	/** Optional 0–1 upload progress; renders a thin bar at the bottom. */
+
 	progress?: number;
 
 	disabled?: boolean;
 	required?: boolean;
 	accept?: string;
-	/** Accept multiple files at once. `onPick` is called once per file. */
+
 	multiple?: boolean;
 
-	/** Opt-in crop step: picked images open ImageCropDialog first and
-	 * `onPick` receives the cropped File. Non-image files (e.g. PDF)
-	 * bypass the dialog untouched. */
 	crop?: CropPreset | CropConfig;
 
-	/** When true, the tile takes 100% of its parent's width. */
 	fullWidth?: boolean;
-	/** CSS aspect-ratio override (e.g. "1 / 1", "4 / 3"). */
+
 	aspect?: string;
-	/** How image previews fill the tile. Defaults to cover for existing surfaces. */
+
 	previewFit?: PreviewFit;
-	/** Preview action styling. Defaults to link for existing surfaces. */
+
 	actionsVariant?: ActionsVariant;
 
 	className?: string;
@@ -92,22 +58,8 @@ export interface ImageUploaderProps {
 
 const DEFAULT_ACCEPT = "image/*,application/pdf";
 
-/**
- * How long the crop dialog stays mounted after its queue empties. It keeps the
- * last file on screen for `IMAGE_CROP_EXIT_CONTENT_MS` (450ms) so the panel does
- * not blink to an empty loading state while it eases out; unmounting on the
- * same tick as the queue clears would cut that short. Duplicated as a literal
- * rather than imported so the `next/dynamic` split is not defeated by a value
- * import of the crop module.
- */
 const CROP_DIALOG_EXIT_MS = 600;
 
-/**
- * Nominal intrinsic size for the preview `<img>`. The element is absolutely
- * positioned and stretched (`inset-0 w-full h-full`), so these attributes never
- * change layout — they only stop the decode from happening at an unknown
- * intrinsic ratio, which is what the `width`/`height`-less version did.
- */
 function previewIntrinsicSize(
 	variant: Variant,
 	size: Size,

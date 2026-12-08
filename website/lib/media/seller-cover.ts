@@ -21,10 +21,6 @@ export const SELLER_COVER_BACKGROUND_PRESETS = [
 export const SELLER_COVER_DEFAULT_BACKGROUND =
 	SELLER_COVER_BACKGROUND_PRESETS[1].color;
 
-/**
- * A cover/4:1 mismatch of 35% or more is large enough that filling the frame
- * hides meaningful content. Transparent artwork should also remain complete.
- */
 export function shouldContainSellerCover(
 	naturalAspect: number,
 	hasTransparency: boolean,
@@ -97,7 +93,6 @@ interface DrawSellerCoverOptions {
 	targetHeight?: number;
 }
 
-/** Paints the canonical seller cover that is persisted by the upload flow. */
 export function drawSellerCover(
 	ctx: CanvasRenderingContext2D,
 	image: CanvasImageSource,

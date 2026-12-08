@@ -73,10 +73,6 @@ func (f *fixture) identityBlocked(t *testing.T, taxID string) bool {
 	return err != nil
 }
 
-// 受處分帳號在處分之後新同步的 fingerprint，與別的帳號 O 相同：處分頁的關聯帳號列出 O，待辦恰一筆。兩種先後都成立：
-// O 的 hash 比 S 新的 hash 早（命中時間是 S 新 hash 的寫入時間），或晚（命中時間是 O 的寫入時間）。新 hash 同步之前沒有命中。
-// mutation：measure_identity_sources 拿掉目前 hash 那一半 → 同步之後 O 不在關聯帳號、待辦為 0；命中時間改成只取 f.created_at → 「O 較早」的開始時間斷言失敗；
-// 改成 least → 「O 較晚」的開始時間斷言失敗；review_shared_bank_account 的 min 拿掉 → 重複列使筆數不符。
 func TestFingerprintSyncedByTheSanctionedAccountAfterTheSanctionIsAHit(t *testing.T) {
 	t.Parallel()
 	for name, oFirst := range map[string]bool{"O 的 hash 較早": true, "O 的 hash 較晚": false} {
@@ -147,10 +143,6 @@ func TestMeasureLinkedAccountIDsUsesCurrentIdentityHashes(t *testing.T) {
 	}
 }
 
-// 受處分帳號在處分之後新增的統編 hash：別的帳號 O（已送出）與 R（草稿）有同一個統編，兩者都列為關聯帳號；R 送出與 O 核准都被擋，擋的集合與列出的相同；
-// 處分撤銷之後不再擋（證明前面是身分比對擋的）。
-// mutation：measure_identity_sources 拿掉目前 hash 那一半 → 關聯帳號為空、R 的送出通過；MeasureIdentityMatches 改回只讀 measure_identities → R 送出通過、O 核准通過；
-// 兩者各自拿掉都會讓「擋的集合與列出的相同」失敗。
 func TestTaxIDGainedByTheSanctionedAccountAfterTheSanctionListsAndBlocksTheSameAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -194,8 +186,6 @@ func TestTaxIDGainedByTheSanctionedAccountAfterTheSanctionListsAndBlocksTheSameA
 	}
 }
 
-// 快照有、受處分帳號目前的 hash 已刪（來源 stint 關店滿 5 年由清理 job 刪）的仍命中：保存期過後身分仍比得到。
-// mutation：measure_identity_sources 拿掉快照那一半 → 清理後關聯帳號為空；快照的 INSERT 不複製 → 同。
 func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -231,8 +221,6 @@ func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	}
 }
 
-// 預告終止（生效中）不帶身分效果：該帳號舊的與新的 hash 都不命中，不擋別的帳號送出，也沒有快照。
-// mutation：identity_effect_measures 拿掉 NOTICE 的排除 → 目前 hash 那一半命中，關聯帳號與待辦出現、新帳號被擋；快照也會寫入，快照列數斷言失敗。
 func TestEffectiveNoticeTerminationCarriesNoIdentityEffect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -292,8 +280,6 @@ func (f *fixture) gainedIdentities(t *testing.T, sanction func(storeID int64) Me
 	return m, accountO, accountR
 }
 
-// 處分撤銷之後，目前 hash 那一半不再命中：命中為空、關聯帳號（措施已撤銷）為空、待辦消失、新帳號不被擋。
-// mutation：目前 hash 那一半不經 effective_measures(at)（只看措施列）→ 撤銷之後仍命中、待辦仍在、新帳號仍被擋。
 func TestCurrentHashesStopHittingWhenTheSanctionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -318,8 +304,6 @@ func TestCurrentHashesStopHittingWhenTheSanctionIsRevoked(t *testing.T) {
 	}
 }
 
-// 處分到期之後（job 還沒刪快照），兩半都不再命中：命中為空、待辦消失、新帳號不被擋，而快照列還在，證明不靠 job 清掉。
-// mutation：快照那一半不經 effective_measures(at)（靠 PruneIdentities 刪）→ 到期後 S 原有 hash 的命中仍在；目前 hash 那一半不經 effective_measures(at) → 新 hash 的命中仍在。
 func TestHitsStopAtExpiryWithoutWaitingForTheSnapshotCleanup(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

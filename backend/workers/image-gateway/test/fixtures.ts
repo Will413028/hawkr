@@ -1,10 +1,3 @@
-/**
- * 18x18 的合法 PNG（1490 bytes，取自 Cloudflare workers-sdk 官方
- * vitest-pool-workers-examples/images fixture 的既有測試素材），供 Images binding 真轉換
- * 測試用。刻意不用 1x1 極小圖：本機 Miniflare Images 模擬器對 1x1 圖做 fit=cover 放大到
- * 240x240 等 preset 轉換時會靜默回傳 200 + 0 bytes（見 src/index.ts 的空輸出防呆註解），
- * 18x18 圖可穩定產出非空轉換結果，才驗得到真正的轉換/格式協商行為。
- */
 function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -29,13 +22,6 @@ export function pdfBytes(): Uint8Array {
   return new TextEncoder().encode("%PDF-1.4 fake pdf body for content-type passthrough test");
 }
 
-/**
- * 18x18、3 幀的合法 animated GIF（307 bytes，PIL 產生）。
- *
- * 尺寸刻意與 SAMPLE_PNG 一致：本機 Miniflare Images 模擬器對極小圖轉換會靜默回
- * 200 + 0 bytes（見 src/index.ts 的空輸出防呆），18x18 才穩定產得出非空結果。
- * 多幀是重點——`motion` preset 的整個存在理由就是輸出還會動，單幀 GIF 驗不到那件事。
- */
 const ANIMATED_GIF_BASE64 =
   "R0lGODlhEgASAIEAAP8AAAAA/wAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQADAAAACwAAAAAEgASAAAIMQADCBwYAIDBgwgBEByYsOFCgQ0TPiwY8eDEihYfYjR4caPHjyBDihxJsqTJkyhTBgQAIfkEAQwAAgAsAAAAABIAEgCBAAD/AP8AAAAAAAAACEEABQgcKACAwYMIARAcmLDhQoENEz4sGPEgwQAYMwaIeFEjRo4DPX6saFDkRpIATKJMKXKlypUwY8qcSbOmTZoBAQAh+QQBDAACACwAAAAAEgASAIH/AAAA/wAAAAAAAAAIPQADCBxIsKDBgwgTKlyoUIDDhwIWQnwocWLEhhYrOgTAsSOAgxA9dgT5UCTHhSY/KkyJ0mRLkQxjypw5MCAAOw==";
 

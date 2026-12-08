@@ -4,12 +4,9 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 
 interface Props {
-	/** Backend's `paymentDeadline` (unix ms). Null/undefined = render
-	 *  nothing — the caller is expected to gate on status === "pending_payment"
-	 *  too, but we also short-circuit defensively. */
 	deadline?: number | null;
 	className?: string;
-	/** Wrap output in a different tag — defaults to span. */
+
 	as?: "span" | "div" | "strong";
 }
 
@@ -40,15 +37,6 @@ function formatRemaining(deadline: number, now: number): Remaining {
 	return { expired: false, label: `剩 ${seconds} 秒自動取消` };
 }
 
-/**
- * Live countdown for a 待付款 order's `paymentDeadline`. Re-renders every
- * second while < 1 hour remains (so HH:mm:ss reads correctly at the
- * end), every 30s otherwise (saves a few ticks per minute on long
- * waits). After expiry it stops the timer and just shows "已逾期" — the
- * caller is expected to re-fetch the order at that point because the
- * server-side scheduler will flip status to CANCELLED on its next
- * sweep.
- */
 export default function OrderPaymentCountdown({
 	deadline,
 	className,

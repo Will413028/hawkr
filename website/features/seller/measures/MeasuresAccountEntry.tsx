@@ -6,10 +6,6 @@ import { Card } from "@/components/ui/Card";
 import { useHasMeasures } from "@/lib/hooks/useSellerMeasures";
 import { MEASURES_PATH } from "./measureDisplay";
 
-/**
- * 帳號頁的「措施與申覆」入口：帳號有措施時顯示（不看店家狀態）。終止合作後店家關閉、賣家角色移除，賣家中心側欄進不來，
- * 這是關店後仍能申覆的入口；`/seller/measures` 以帳號為範圍。讀取中或失敗不顯示。
- */
 export default function MeasuresAccountEntry() {
 	const hasMeasures = useHasMeasures();
 	if (!hasMeasures) return null;

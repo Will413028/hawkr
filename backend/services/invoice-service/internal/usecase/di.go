@@ -16,12 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Module 是 Layer 4 的組裝。
-//
-// tsid.NewGenerator 放這一層是 §4.2.1 的定版：ID 的產生點是「業務決定要建立一個新實體」
-// 的那一刻，不是 repository 收到參數的那一刻——把它下放到 repository，冪等鍵就會在每次
-// 重試各自產生一個新 ID，而 ON CONFLICT DO NOTHING 是拿 operation_key 去比對的，
-// 不是拿 ID。
 var Module = fx.Module("usecase",
 	fx.Provide(newIDGenerator),
 	fx.Provide(newIssuanceConfig),

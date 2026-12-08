@@ -1,9 +1,3 @@
-// Package sellerside 是賣家對詢價的使用：列出與讀取發給自己的詢價、回價草稿、送出正式回價、撤回與婉拒（SellerProcurementAppService）。
-//
-// 可見性只看邀請列的 (publication_id, store_id)，不依賴 buyer_id：買家刪除（buyer_id 為 NULL）後被邀請的店照常讀得到，沒被邀請的店與不存在的詢價都是同一個 NOT_FOUND（A9-D44(2)）。
-// 賣家能力 CAP_MARKETING 在這裡檢查（讀取在查詢之前，寫入在 transaction 內先鎖店家列再檢查）；handler 只推導店家。
-// 寫入在下列情況回 FAILED_PRECONDITION／RFQ_RECIPIENT_CLOSED（A9-D45(3)）：賣家已婉拒、這張需求有 ACTIVE 的接受單、買家已刪除、回價期限已過；全部由列推導，沒有儲存的「已結案」狀態（S6）。
-// 寫入先鎖店家列（seller 在 procurement 之下），再鎖回價身分列（與買家的 AcceptSellerQuote 鎖同一列，兩邊串行），最後以 FOR SHARE 鎖發布列讀 buyer_id（BuyerDeleted 要等寫入提交）。
 package sellerside
 
 import (
@@ -25,22 +19,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// RequiredCapability 是賣家回價需要的賣家能力；宣告表（httpapi/sellerprocurement）引用它，檢查只在這個套件。
 const RequiredCapability = seller.CapMarketing
 
-// 分頁。
 const (
 	DefaultPageSize = 20
 	MaxPageSize     = 50
 )
 
-// Stores 是 seller 的方法（*seller.Module 滿足它）：LockNotRetired 在 transaction 內以 FOR KEY SHARE 鎖店家列，Store 讀店家此刻的狀態。
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-// Service 是賣家回價的 use case。
 type Service struct {
 	DB     *db.DB
 	Now    func() time.Time

@@ -3,15 +3,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * These places keep their navigation primitive: moving them onto the shared Link (client-side navigation through
- * a View Transition, `prefetch={false}` underneath) is a UI or flow change that needs the owner's consent.
- *   - five links keep `next/link`'s own behavior (viewport prefetch) through `lib/intl/native-link.tsx`, which is
- *     `next/link` plus the prefix (the chat sidebar's rows are pinned in conversation-sidebar-navigation.test.ts);
- *   - the two links to the account page in the checkout's invoice sheet stay plain anchors: leaving the sheet is a
- *     full page load.
- */
-
 function read(path: string): string {
 	return readFileSync(
 		fileURLToPath(new URL(`../${path}`, import.meta.url)),

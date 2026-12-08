@@ -29,7 +29,6 @@ func (r *records) Handle(_ context.Context, rec slog.Record) error {
 	return nil
 }
 
-// 每個錯誤回應都有且只有一筆 log：interceptor 記過的不再記，interceptor 之前的由 LogUnhandled 補上。
 func TestEveryErrorResponseIsLoggedOnce(t *testing.T) {
 	rec := &records{}
 	log := slog.New(rec)

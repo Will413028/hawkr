@@ -5,24 +5,13 @@ import Link from "@/components/shared/Link";
 
 export const CART_TOAST_EVENT = "hawkr:cart-toast";
 
-/**
- * A refusal is not a confirmation. Every failed add ("不可購買自己上架的商品",
- * "商品已下架") used to arrive on the success pill — green surface, lime tick —
- * so the only thing separating "we did it" from "we refused" was the sentence.
- * The tick actively contradicted the words.
- */
 export type CartToastTone = "success" | "error";
 
 export interface CartToastDetail {
 	message?: string;
 	tone?: CartToastTone;
 	actionLabel?: string;
-	/**
-	 * Where the toast CTA links. Pass `null` to drop the CTA entirely — used by
-	 * message-only toasts (e.g. 補貨通知) where "查看購物車" would make no sense.
-	 * Error toasts default to no CTA: nothing was added, so "查看購物車" would
-	 * send the buyer to look for an item that is not there.
-	 */
+
 	actionHref?: string | null;
 }
 
@@ -37,7 +26,7 @@ interface ToastState {
 const DEFAULT_MESSAGE = "已加入購物車";
 const DEFAULT_ACTION_LABEL = "查看購物車";
 const DEFAULT_ACTION_HREF = "/cart";
-/** Errors carry more to read, and re-reading a vanished refusal is not possible. */
+
 const DISMISS_MS: Record<CartToastTone, number> = {
 	success: 3500,
 	error: 6000,
@@ -55,29 +44,6 @@ const TONE_ICON_CLASS: Record<CartToastTone, string> = {
 	error: "text-[var(--page-cart-snackbar-error-icon)]",
 };
 
-/**
- * 手機的 bottom 讓開底部導覽列：引用 navigation-final.css 的那兩個變數，不再抄
- * 一份數字。這裡曾寫死 `calc(env(safe-area-inset-bottom,0px)+80px)`，而 80px 對不上
- * 導覽列的實際佔用（68px 高 + 10px 離底距離 = 78px）——是本 repo 第七份互相漂移的
- * 導覽列常數（web#417）。
- *
- * fallback 必須逐字等於宣告值：那兩個變數只宣告在
- * `@media not (min-width: 840px)` 內，≥840px 不存在，少了 fallback 整條 calc()
- * 會失效。由 tests/mobile-bottom-nav-tokens.test.ts 釘住。
- *
- * `env(safe-area-inset-bottom)` 一併移除：本站 viewport（components/shared/RootDocument.tsx）沒有
- * `viewport-fit: cover`，該值在任何環境（含真機）都解析為 0，是死碼（web#417）。
- *
- * 手機／桌機的分界必須是**導覽列的斷點**，不是 Tailwind 的 `md`。這裡曾走 `md:`
- * （768px），而導覽列顯示到 839px 為止（`MobileBottomNav.tsx` 的 `max-[840px]:grid`）
- * ——768–839px（平板直立的常見寬度）因此拿桌機的 24px 位移，直接被導覽列蓋住。
- * 現在兩側都用 840px：`max-[840px]:` 編成 `not (min-width: 840px)`、`min-[840px]:`
- * 編成 `(min-width: 840px)`，互為補集，正好 840px 那一像素不重疊也不落空。
- *
- * 840 這個數字的唯一真實來源是 `MobileBottomNav.tsx`（本 repo 無具名斷點，
- * 慣例即 `max-[840px]:` 任意值）；兩處同步由 tests/mobile-bottom-nav-tokens.test.ts
- * 從元件字面值反推後釘住，改斷點只要改元件，這裡會被測試逼著跟上。
- */
 const SNACKBAR_POSITION_CLASS =
 	"fixed z-[var(--z-toast)] pointer-events-none flex " +
 	"bottom-[calc(var(--mobile-bottom-nav-height,68px)+var(--mobile-bottom-nav-bottom,10px))] " +

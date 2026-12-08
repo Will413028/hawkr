@@ -18,9 +18,6 @@ export interface ReportMenuProps {
 	className?: string;
 }
 
-/**
- * 「⋯」選單，只有一項「檢舉」。訪客點檢舉先走登入引導（共用 LoginRequiredModal），登入後才開表單。
- */
 export default function ReportMenu({
 	storeId,
 	product,

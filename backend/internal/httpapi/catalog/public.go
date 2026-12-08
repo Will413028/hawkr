@@ -14,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Public 實作 CatalogPublicService：不需要登入，回應不依觀看者（Cache-Control 與 Vary 由 httpapi 的 cachePolicy 與 interceptor 依 service 類別加上）。
-// 可不可見、店家可不可曝光都由模組依 now 這個請求的 clock 判斷。
 type Public struct {
 	m   PublicModule
 	p   *Presenter
@@ -24,7 +22,6 @@ type Public struct {
 
 var _ catalogv1alpha1connect.CatalogPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立公開讀取的 handler；now 是請求的 clock。
 func NewPublic(m PublicModule, p *Presenter, now func() time.Time) (*Public, error) {
 	switch {
 	case m == nil:
@@ -119,7 +116,6 @@ func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[p
 	return connect.NewResponse(&pb.SuggestProductNamesResponse{Names: names}), nil
 }
 
-// GetProduct：ACTIVE 與 ARCHIVED 讀得到（ARCHIVED 的 availability 是不可購買，由 Presenter 依狀態算出）；草稿、已刪除、店家不可曝光都是模組回的不存在。
 func (h *Public) GetProduct(ctx context.Context, req *connect.Request[pb.GetProductRequest]) (*connect.Response[pb.GetProductResponse], error) {
 	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {
@@ -136,7 +132,6 @@ func (h *Public) GetProduct(ctx context.Context, req *connect.Request[pb.GetProd
 	return connect.NewResponse(&pb.GetProductResponse{Product: out}), nil
 }
 
-// ListCategories 回整棵分類樹，名稱依請求語系（沒有該語言的名稱時是 zh-TW）。
 func (h *Public) ListCategories(ctx context.Context, _ *connect.Request[pb.ListCategoriesRequest]) (*connect.Response[pb.ListCategoriesResponse], error) {
 	cats, err := h.m.Categories(ctx)
 	if err != nil {

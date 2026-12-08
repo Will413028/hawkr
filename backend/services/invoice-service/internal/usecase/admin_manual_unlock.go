@@ -26,14 +26,12 @@ const (
 	unlockAuditActionApprove = "INVOICE_MANUAL_UNLOCK_APPROVE"
 )
 
-// 型別邊界錯誤（契約違規 ⇒ 呼叫端映成 InvalidArgument／400，不借業務碼）。
 var (
 	ErrUnlockEvidenceRequired  = errors.New("invoice: provider_check_evidence is required")
 	ErrUnlockEvidenceTooLong   = errors.New("invoice: provider_check_evidence exceeds 1000 characters")
 	ErrUnlockCheckedAtRequired = errors.New("invoice: provider_checked_at is required")
 	ErrUnlockCheckedAtFuture   = errors.New("invoice: provider_checked_at must not be in the future")
 
-	// J28 證據（#3089 A 組第 2 項）。
 	ErrUnlockEvidenceKindRequired = errors.New("invoice: cancel_evidence_kind is required when the job is CANCEL_BLOCKED_UNKNOWN")
 	ErrUnlockEvidenceKindInvalid  = errors.New("invoice: cancel_evidence_kind must be MOF_PLATFORM_SCREENSHOT or AMEGO_RECONCILE_FILE")
 	ErrUnlockEvidenceKindUnwanted = errors.New("invoice: cancel_evidence_kind is only accepted when the job is CANCEL_BLOCKED_UNKNOWN")
@@ -46,10 +44,6 @@ var j28EvidenceKinds = map[string]bool{
 	codemeta.InvoiceCancelEvidenceKindAmegoReconcileFile.Value:    true,
 }
 
-// ManualUnlockView 是端點 54／55 的回應（proto ManualUnlockInfo）。
-//
-// Status 已經過 domain.ProjectManualUnlockStatus 投影：DB 上仍掛著但已逾期的那一列
-// 在這裡就是 EXPIRED。前端靠它決定顯示「等待覆核」還是「已逾期／可重新發起」。
 type ManualUnlockView struct {
 	UnlockID              int64
 	Status                string
@@ -60,18 +54,12 @@ type ManualUnlockView struct {
 	RequestedAt           time.Time
 	ExpiresAt             time.Time
 
-	// CancelEvidence* 只有 J28 那條路徑有值。**覆核者要看得到它**——沒有它，
-	// 第二個人是在對一份看不見證據的請求按同意，雙人確認就只剩儀式。
 	CancelEvidenceKind      *string
 	CancelEvidenceObjectKey *string
 
-	// NeedsSecondApproval=true ⇒ 呼叫端回 **200 ＋ 9344 ＋ preserveData**（不是錯誤）。
-	// 它只在端點 54 撞到「已經有一個等待覆核的請求」時為真，data 帶的是**既有那一列**
-	// 的 unlockId，讓 ADM 前端直接導去覆核對話框而不是再開一個新的請求。
 	NeedsSecondApproval bool
 }
 
-// RequestManualUnlockInput 是端點 54 的輸入。
 type RequestManualUnlockInput struct {
 	ActorAccountID        int64
 	JobID                 int64
@@ -81,30 +69,12 @@ type RequestManualUnlockInput struct {
 	ExpectedVersion       int64
 	IdempotencyKey        string
 
-	// CancelEvidence* 只在 job 是 CANCEL_BLOCKED_UNKNOWN 時填（J28）。
-	// 從 CANCELLED_BY_ADMIN 發起時帶值 ⇒ 400（那條路徑的證據已經在 operation 上，
-	// 收下一份不會被用到的證據就是靜默失效）。
 	CancelEvidenceKind      string
 	CancelEvidenceObjectKey string
-	// CancelEvidenceStagedToken 是 ADM 上傳證據檔後拿到的 token（#3108）。
-	// 與 ObjectKey 二擇一：有 token 就換發成 objectKey，兩個都給 ⇒ 400。
+
 	CancelEvidenceStagedToken string
 }
 
-// RequestManualUnlock 發起一次人工出口解鎖（端點 54）。
-//
-// allowed-from ＝ **兩個值**：
-//
-//	CANCELLED_BY_ADMIN      → 覆核時只走 J29（證據已在 operation 上）
-//	CANCEL_BLOCKED_UNKNOWN  → 覆核時同一交易內先走 **J28** 再走 J29，發起時必帶證據
-//
-// 🔴 第二個值是 2026-09-04 補的（#3089 A 組第 2 項）。在那之前 J28 **零呼叫端**，
-// 而設計書 §7.5.6 逐字寫著 CANCEL_BLOCKED_UNKNOWN「永不自動終結，唯一出邊是 ADM
-// 雙人確認（J28）」⇒ 落到那個狀態的 job 會在 J26 ↔ J27 之間無限循環，端點 54／55／62
-// 對它整條不可用。allowed-from 少一個值，症狀是**一個狀態沒有出口**，不是錯誤訊息。
-//
-// 在這裡先擋一次不是重複防線，是為了不讓 ADM 對一個永遠解不了的 job 造出一列
-// 解鎖請求——那一列會一直掛著等一個不可能成功的覆核。
 func (u *AdminJob) RequestManualUnlock(ctx context.Context, in RequestManualUnlockInput) (ManualUnlockView, error) {
 	if err := requireAdminReason(in.Reason); err != nil {
 		return ManualUnlockView{}, err
@@ -217,7 +187,6 @@ func (u *AdminJob) RequestManualUnlock(ctx context.Context, in RequestManualUnlo
 	return out, nil
 }
 
-// ApproveManualUnlockInput 是端點 55 的輸入。
 type ApproveManualUnlockInput struct {
 	ActorAccountID  int64
 	JobID           int64
@@ -228,14 +197,6 @@ type ApproveManualUnlockInput struct {
 	IdempotencyKey  string
 }
 
-// ApproveManualUnlock 覆核一次人工出口解鎖（端點 55）。
-//
-// 🔴 approved=true 時**兩段必須同一交易**：解鎖列轉 APPROVED ＋ job 走 J29 進
-// MANUAL_PROCESS_ALLOWED。只轉前者，ADM 會看到「已核准」而端點 56／62 仍回 9349
-// （本作業尚未開放自行開立回報）——而那個組合沒有任何人會發現，因為兩邊各自都自洽。
-//
-// approved=false ⇒ 解鎖列轉 REJECTED，**job 狀態不動**（它留在 CANCELLED_BY_ADMIN，
-// 之後仍可重新發起）。
 func (u *AdminJob) ApproveManualUnlock(ctx context.Context, in ApproveManualUnlockInput) (ManualUnlockView, error) {
 	if err := requireAdminReason(in.Reason); err != nil {
 		return ManualUnlockView{}, err
@@ -382,11 +343,6 @@ func (u *AdminJob) ApproveManualUnlock(ctx context.Context, in ApproveManualUnlo
 	return out, nil
 }
 
-// LatestManualUnlock 回一個 job 最近一次的解鎖請求（端點 51 的 manualUnlock 卡）。
-//
-// found=false ＝ 從未發起過 ⇒ proto 的 manual_unlock 回 nil。**不要回一個空物件**：
-// 58A §A06 用 `manualUnlock === null` 決定「可發起」按鈕的可見性，空物件會讓那顆按鈕
-// 消失而 ADM 沒有任何路徑走完 A4。
 func (u *AdminJob) LatestManualUnlock(ctx context.Context, operationID int64) (ManualUnlockView, bool, error) {
 	row, found, err := u.unlocks.GetLatest(ctx, operationID)
 	if err != nil || !found {
@@ -453,23 +409,12 @@ func validateUnlockCheckedAt(t, now time.Time) error {
 	return nil
 }
 
-// UnlockEvidenceFile 是端點「解鎖證據下載」的回應（#3108 第 4 件）。
 type UnlockEvidenceFile struct {
 	Data        []byte
 	ContentType string
 	FileName    string
 }
 
-// ReadUnlockEvidence 讀回一筆解鎖請求的取消證據檔。
-//
-// 🔴 **三道守衛缺一不可**，而且順序就是述詞的順序：
-//   - unlock 存在（repository 把查無映成 9340）
-//   - unlock.OperationID == jobID（不屬於這個 job 的 unlock_id 同回 9340——
-//     分開回會洩漏「這個 id 存在但掛在別的 job 上」，與 ApproveManualUnlock 同一條規則）
-//   - 該列真的有證據檔（沒有就是 9340，不是空檔案：回一個 0 bytes 的附件
-//     會讓覆核者以為檔案壞了，而實際上是根本沒附）
-//
-// ADM 沒有 ownership 概念，授權在 gateway 的 admin group（同 FileActorAdmin）。
 func (u *AdminJob) ReadUnlockEvidence(ctx context.Context, jobID, unlockID int64) (UnlockEvidenceFile, error) {
 	if u.unlockEvidence == nil {
 		return UnlockEvidenceFile{}, jobBiz(bizcode.InvoiceJobNotFound)

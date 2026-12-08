@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// 搬錢呼叫的結果三分：終局拒絕、可重試拒絕、其餘一律不明；兩個哨兵同時出現時終局優先。
-// mutation：classifyCall 把一般錯誤歸成 callRetryable → 不明的結果被換新鍵，下面「一般錯誤」列失敗。
 func TestClassifyCallSeparatesRefusalsFromUnknownOutcomes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -31,8 +29,6 @@ func TestClassifyCallSeparatesRefusalsFromUnknownOutcomes(t *testing.T) {
 	}
 }
 
-// 同一把鍵只在 ResendWindow 內重送；從沒呼叫過的列永遠可以呼叫。
-// mutation：inResendWindow 改成永遠 true → 超過視窗仍重送，下面的 false 列失敗。
 func TestInResendWindowStopsExactlyAtTheWindow(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
@@ -54,7 +50,6 @@ func TestInResendWindowStopsExactlyAtTheWindow(t *testing.T) {
 	}
 }
 
-// 重送的視窗在冪等鍵保存期之內，查無要在最後一次重送之後再等 NotFoundWait：兩個常數的關係不能被改壞。
 func TestTheResendWindowAndTheNotFoundWaitKeepEveryResendInsideTheRetention(t *testing.T) {
 	t.Parallel()
 	if ResendWindow >= IdempotencyRetention {

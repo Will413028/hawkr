@@ -115,12 +115,6 @@ func inquiryRequestHash(in model.CreateCaseInquiryInput, message string, due *ti
 	return h.Sum(nil)
 }
 
-// CreateInquiry 對案件的賣家發一筆詢問。冪等重送（帶 request_id）先於有狀態的驗證：同一位管理員、同一個 request_id、同樣的內容回傳原本那一筆詢問的目前狀態
-// （AIP-155 的 stale success 例外），內容不同回 InvalidInput；鎖住案件之後再查一次，兩個並行的重送後到的回到查詢。
-// 發詢問必須在 CaseAvailability.CreateInquiry 裡可做（案件進行中、店家的個資還沒清除、沒有還沒結束的詢問；只是關店不擋：帳號還在，條款第 11.3 條的義務與案件都還在）。
-// 期限不設時是建立後 InquiryDefaultDue，設定時必須在建立後 InquiryMinDue 到 InquiryMaxDue 之間。同一個 transaction 讓案件的版本前進。在同一個 transaction 發
-// CaseInquiryCreated（重送回放不發）。
-// 鎖順序：店家列 → 案件列。
 func (s *Service) CreateInquiry(ctx context.Context, in model.CreateCaseInquiryInput) (model.CreateCaseInquiryResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.CreateCaseInquiryResult{}, err
@@ -242,10 +236,6 @@ func (s *Service) replayInquiry(ctx context.Context, q *store.Queries, in model.
 	return model.CreateCaseInquiryResult{Inquiry: inquiry, Case: view, Replayed: true}, true, err
 }
 
-// RecordInquiryReply 記下系統外收到的賣家回覆：管道、收到的時間（不早於詢問建立、不晚於現在；以秒比較下限，同一秒內的記為建立當下）、內容與最多 MaxEvidence 份附件，記下之後這筆詢問就結束。
-// 必須在 transaction 外呼叫：附件（機敏上傳的 staged token，必須是機敏檔）先以管理員為上傳者轉正，轉正之後沒有寫入的資產由 media 的 GC 在建立滿 7 天後回收。
-// 已經記過時回傳原本那一則（AlreadyRecorded，不比較內容）；詢問已撤回回 failed_precondition。不要求案件進行中：案件結案時詢問已被撤回，原因就是已撤回。
-// 鎖順序：店家列 → 案件列 → 詢問列。
 func (s *Service) RecordInquiryReply(ctx context.Context, in model.RecordCaseInquiryReplyInput) (model.RecordCaseInquiryReplyResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.RecordCaseInquiryReplyResult{}, err
@@ -318,8 +308,6 @@ func (s *Service) RecordInquiryReply(ctx context.Context, in model.RecordCaseInq
 	return result, err
 }
 
-// WithdrawInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。已經撤回時回傳原本的紀錄（AlreadyWithdrawn）；已回覆回 failed_precondition。
-// 鎖順序：店家列 → 案件列 → 詢問列。
 func (s *Service) WithdrawInquiry(ctx context.Context, in model.WithdrawCaseInquiryInput) (model.WithdrawCaseInquiryResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.WithdrawCaseInquiryResult{}, err
@@ -390,7 +378,6 @@ func withdrawOpenInquiry(ctx context.Context, q *store.Queries, caseID uuid.UUID
 	return err
 }
 
-// Inquiries 是案件的詢問清單，舊到新（keyset）；案件不存在回 NotFound。多讀一筆判斷有沒有下一頁。
 func (s *Service) Inquiries(ctx context.Context, in model.CaseInquiryListInput) (model.AdminInquiryPage, error) {
 	size, err := inquiryPageSize(in.PageSize)
 	if err != nil {

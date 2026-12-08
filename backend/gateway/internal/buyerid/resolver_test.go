@@ -37,12 +37,6 @@ func TestCurrentBuyerID_DirectLookup(t *testing.T) {
 	}
 }
 
-// 404 = 無現任 buyer stint row（buyerRepository.GetByAccountID 回
-// pkgerrors.NewNotFound，handler 轉成 envelope code 404）。404 顯式收在
-// envelopeCodeToGRPC，EnvelopeGuardInterceptor 轉成 codes.NotFound——mock 必須
-// 回傳 interceptor 轉換「後」的樣子（err!=nil, status.Code==NotFound），而非
-// err=nil+resp=nil 這種正式環境不會出現的組合（真正過 interceptor 見
-// resolver_envelope_test.go）。
 func TestCurrentBuyerID_NoRowIsNoCurrentBuyer(t *testing.T) {
 	r := New(GetterFunc(func(context.Context, int64) (*pb.BuyerInfo, error) {
 		return nil, status.Error(codes.NotFound, "buyer not found")
@@ -53,8 +47,6 @@ func TestCurrentBuyerID_NoRowIsNoCurrentBuyer(t *testing.T) {
 	}
 }
 
-// 防禦性分支：err == nil 但 resp 為 nil（buyer 模組的 handler 現行邏輯不會
-// 產出這個組合，見 resolver.go 註解，但保留給未來 nil-Data 成功 response）。
 func TestCurrentBuyerID_NilResponseIsNoCurrentBuyer(t *testing.T) {
 	r := New(GetterFunc(func(context.Context, int64) (*pb.BuyerInfo, error) {
 		return nil, nil

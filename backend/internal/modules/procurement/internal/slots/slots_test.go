@@ -92,7 +92,6 @@ func TestApplyParity(t *testing.T) {
 	}
 }
 
-// 欄位值邊界：數量與預算的上下限、單位大小寫與空白。
 func TestApplyBounds(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -123,7 +122,6 @@ func TestApplyBounds(t *testing.T) {
 	}
 }
 
-// 到貨日的「今天」以台北日曆日為界（platform/twtime.Day），不是 UTC。
 func TestApplyDateBoundariesUseTaipeiCalendarDay(t *testing.T) {
 	now := time.Date(2026, 8, 6, 18, 0, 0, 0, time.UTC)
 	cases := []struct {
@@ -143,7 +141,6 @@ func TestApplyDateBoundariesUseTaipeiCalendarDay(t *testing.T) {
 	}
 }
 
-// 截斷點落在空白上時，截斷後的值不得有尾端空白：資料表的 CHECK 不收。
 func TestApplyTruncationLeavesNoTrailingSpace(t *testing.T) {
 	in := strings.Repeat("a", MaxTextLen-1) + " b"
 	got, rejected := Set{}.Apply(Patch{Item: &in}, refNow)
@@ -155,7 +152,6 @@ func TestApplyTruncationLeavesNoTrailingSpace(t *testing.T) {
 	}
 }
 
-// 品項一變動就清掉舊解析；品項被驗證退回時不清。
 func TestApplyItemChangeClearsResolution(t *testing.T) {
 	res := Resolution{Kind: BuyerDescribed, Label: "小白菜"}
 	base, rejected := Set{}.Apply(Patch{Item: ptr("青菜"), Resolution: &res}, refNow)
@@ -203,7 +199,6 @@ func TestApplyResolutionRules(t *testing.T) {
 	}
 }
 
-// 必填是品項、配送城市、單位，順序固定，填齊時是空 slice 而不是 nil。
 func TestMissingRequired(t *testing.T) {
 	cases := []struct {
 		name  string

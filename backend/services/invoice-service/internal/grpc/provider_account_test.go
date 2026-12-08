@@ -155,11 +155,6 @@ func newProviderServer(exists bool, status string) (*InvoiceServer, *pxAccounts)
 	return NewInvoiceServer(nil, nil, nil, nil, nil, nil, nil, nil, uc, nil, nil, nil, nil, nil, nil, nil, nil, nil), accounts
 }
 
-// TestProviderWritesForeignAndMissingAreByteIdentical 是本檔最重要的一支。
-//
-// pxStoreB 是一家**真的存在**的店（測試常數表裡的賣家 B），但它沒有 issuer 列；
-// pxStoreA 有 issuer 但本案例下沒有 provider 帳號列。兩者的回應必須逐位元相同——
-// 差一個 byte 就等於在回應裡放了一個「這家店有沒有設定過」的旗標。
 func TestProviderWritesForeignAndMissingAreByteIdentical(t *testing.T) {
 	cases := []struct {
 		name string
@@ -206,10 +201,6 @@ func TestProviderWritesForeignAndMissingAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestAdminProviderWritesForeignAndMissingAreByteIdentical 是 ADM 三支的同一件事。
-//
-// ADM 看得到全平台，所以這裡的「越權」語意是「store_id 根本不存在」——但兩者仍必須
-// 同碼同形狀，否則 ADM 介面會變成一個可以列舉平台上哪些店設定過發票的探針。
 func TestAdminProviderWritesForeignAndMissingAreByteIdentical(t *testing.T) {
 	srvA, _ := newProviderServer(false, "")
 	srvB, _ := newProviderServer(false, "")
@@ -234,11 +225,6 @@ func TestAdminProviderWritesForeignAndMissingAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestPutCredentialsResponseNeverCarriesAppKey 掃**序列化後的 wire bytes**。
-//
-// 🔴 為什麼不是逐欄比對：proto 的 reserved 90 已經讓「加回 app_key 欄位」變成 buf build
-// 失敗，所以真正的風險不是那個欄位，而是有人把明文塞進 status_notice／message 之類的
-// 既有字串欄——逐欄斷言只會檢查你想得到的那幾欄，掃 bytes 才涵蓋全部。
 func TestPutCredentialsResponseNeverCarriesAppKey(t *testing.T) {
 	s, accounts := newProviderServer(false, "")
 
@@ -267,10 +253,6 @@ func TestPutCredentialsResponseNeverCarriesAppKey(t *testing.T) {
 	}
 }
 
-// TestVerifyResponseNeverCarriesAppKey 對驗證路徑做同一件事。
-//
-// 驗證路徑會**解出明文**（WithDecryptedCredential），所以它是三條路徑裡最有機會把
-// 明文帶出來的那一條。
 func TestVerifyResponseNeverCarriesAppKey(t *testing.T) {
 	s, _ := newProviderServer(true, codemeta.InvoiceProviderAccountStatusCredentialSubmitted.Value)
 
@@ -344,13 +326,10 @@ func TestProviderWritesRejectMalformedInput(t *testing.T) {
 	}
 }
 
-// VoidInvoice 讓 pxProvider 滿足加寬後的 usecase.ProviderClient。
-// 這個 fake 服務的是 provider account 端點的測試，不該打到 f0501 ⇒ 一律拒絕。
 func (pxProvider) VoidInvoice(context.Context, amego.Credential, amego.VoidRequest) (*amego.VoidAccepted, error) {
 	return nil, errors.New("pxProvider: unexpected VoidInvoice")
 }
 
-// 折讓兩支同理（#3073）：憑證驗證路徑不得產生任何憑證，打到就是分派錯了。
 func (pxProvider) IssueAllowance(context.Context, amego.Credential, amego.AllowanceRequest) (*amego.AllowanceResult, error) {
 	return nil, errors.New("pxProvider: unexpected IssueAllowance")
 }
@@ -359,8 +338,6 @@ func (pxProvider) QueryAllowance(context.Context, amego.Credential, string) (*am
 	return nil, errors.New("pxProvider: unexpected QueryAllowance")
 }
 
-// QueryInvoiceByNumber 讓 pxProvider 滿足加寬後的 usecase.ProviderClient。唯讀查詢，
-// 這組測試不該用到 ⇒ 一律拒絕（fake 的鑑別力來自它拒絕什麼）。
 func (pxProvider) QueryInvoiceByNumber(context.Context, amego.Credential, string) (*amego.InvoiceDetail, error) {
 	return nil, errors.New("pxProvider: unexpected QueryInvoiceByNumber")
 }

@@ -8,13 +8,6 @@ import { bootstrapGtag } from "./gtag";
 import NavigationEvents from "./NavigationEvents";
 import { useAnalyticsIdentity } from "./useAnalyticsIdentity";
 
-/**
- * Single GA4 mount point. Navigation lifecycle tracking remains mounted when
- * gaId is unset; only GA identity/events/script delivery are disabled.
- * Must live inside <AuthProvider> so the identity bridge can read useAuth().
- * No consent-default command is emitted (full analytics; see gtag.setConsent
- * for the future banner hook).
- */
 export default function Analytics() {
 	const gaId = getEnv().gaId;
 	const [documentSettled, setDocumentSettled] = useState(false);

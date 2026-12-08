@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GetSellerInvoiceOverview 賣家發票總覽
 // @Summary      賣家發票總覽
 // @Description  賣家發票總覽（58 號設計書 §6.1 端點 16）
 // @Tags         電子發票 (Invoice)
@@ -43,7 +42,6 @@ func (h *Holder) GetSellerInvoiceOverview(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetSellerTaxProfile 查賣家稅務資格
 // @Summary      查賣家稅務資格
 // @Description  查賣家稅務資格（58 號設計書 §6.1 端點 17）
 // @Tags         電子發票 (Invoice)
@@ -79,7 +77,6 @@ func (h *Holder) GetSellerTaxProfile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// SaveSellerTaxProfileDraft 儲存稅務資格草稿
 // @Summary      儲存稅務資格草稿
 // @Description  儲存稅務資格草稿（58 號設計書 §6.1 端點 18）
 // @Tags         電子發票 (Invoice)
@@ -135,7 +132,6 @@ func (h *Holder) SaveSellerTaxProfileDraft(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// SubmitSellerTaxProfile 送出稅務資格審核
 // @Summary      送出稅務資格審核
 // @Description  送出稅務資格審核（58 號設計書 §6.1 端點 19）。body 的 acceptedTerms 必須為 true：送審與「同意自行開票責任條款」是同一個動作（裁決 C），未同意回 9325。
 // @Tags         電子發票 (Invoice)
@@ -189,7 +185,6 @@ func (h *Holder) SubmitSellerTaxProfile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RequestSellerTaxExtension 申請稅務補件期限延長
 // @Summary      申請稅務補件期限延長
 // @Description  申請稅務補件期限延長（58 號設計書 §6.1 端點 20）
 // @Tags         電子發票 (Invoice)
@@ -243,7 +238,6 @@ func (h *Holder) RequestSellerTaxExtension(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetSelfIssueAttestation 查自行開票責任條款
 // @Summary      查自行開票責任條款
 // @Description  查自行開票責任條款（58 號設計書 §6.1 端點 21）
 // @Tags         電子發票 (Invoice)
@@ -278,7 +272,6 @@ func (h *Holder) GetSelfIssueAttestation(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// AcceptSelfIssueAttestation 同意自行開票責任條款
 // @Summary      同意自行開票責任條款
 // @Description  同意自行開票責任條款（58 號設計書 §6.1 端點 22）
 // @Tags         電子發票 (Invoice)
@@ -332,7 +325,6 @@ func (h *Holder) AcceptSelfIssueAttestation(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetSellerProviderAccount 查 AMEGO 憑證帳號
 // @Summary      查 AMEGO 憑證帳號
 // @Description  查 AMEGO 憑證帳號（58 號設計書 §6.1 端點 23）
 // @Tags         電子發票 (Invoice)
@@ -369,7 +361,6 @@ func (h *Holder) GetSellerProviderAccount(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// PutSellerProviderCredentials 設定 AMEGO 憑證
 // @Summary      設定 AMEGO 憑證
 // @Description  設定 AMEGO 憑證（58 號設計書 §6.1 端點 24）
 // @Tags         電子發票 (Invoice)
@@ -420,7 +411,6 @@ func (h *Holder) PutSellerProviderCredentials(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// VerifySellerProviderAccount 驗證 AMEGO 憑證連線
 // @Summary      驗證 AMEGO 憑證連線
 // @Description  驗證 AMEGO 憑證連線（58 號設計書 §6.1 端點 25）
 // @Tags         電子發票 (Invoice)
@@ -467,7 +457,6 @@ func (h *Holder) VerifySellerProviderAccount(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ActivateSellerProviderAccount 啟用 AMEGO 開票（指定切換時點）
 // @Summary      啟用 AMEGO 開票（指定切換時點）
 // @Description  啟用 AMEGO 開票（指定切換時點）（58 號設計書 §6.1 端點 26）
 // @Tags         電子發票 (Invoice)
@@ -515,7 +504,6 @@ func (h *Holder) ActivateSellerProviderAccount(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RotateSellerProviderCredentials 輪替 AMEGO 憑證
 // @Summary      輪替 AMEGO 憑證
 // @Description  輪替 AMEGO 憑證（58 號設計書 §6.1 端點 27）
 // @Tags         電子發票 (Invoice)
@@ -563,7 +551,6 @@ func (h *Holder) RotateSellerProviderCredentials(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetSellerReceiptAuthorization 查免用統一發票的收據代製授權
 // @Summary      查免用統一發票的收據代製授權
 // @Description  查免用統一發票的收據代製授權（58 號設計書 §6.1 端點 28）
 // @Tags         電子發票 (Invoice)
@@ -599,7 +586,6 @@ func (h *Holder) GetSellerReceiptAuthorization(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ConfirmSellerReceiptAuthorization 確認收據代製授權
 // @Summary      確認收據代製授權
 // @Description  確認收據代製授權（58 號設計書 §6.1 端點 29）
 // @Tags         電子發票 (Invoice)
@@ -648,7 +634,6 @@ func (h *Holder) ConfirmSellerReceiptAuthorization(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListSellerInvoiceDocuments 賣家發票紀錄列表
 // @Summary      賣家發票紀錄列表
 // @Description  賣家發票紀錄列表（58 號設計書 §6.1 端點 30）
 // @Tags         電子發票 (Invoice)
@@ -722,7 +707,6 @@ func (h *Holder) ListSellerInvoiceDocuments(c *gin.Context) {
 	response.OK(c, pageData)
 }
 
-// GetSellerInvoiceDocument 賣家發票明細
 // @Summary      賣家發票明細
 // @Description  賣家發票明細（58 號設計書 §6.1 端點 31）
 // @Tags         電子發票 (Invoice)
@@ -767,7 +751,6 @@ func (h *Holder) GetSellerInvoiceDocument(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListSellerReceivedInvoiceDocuments 賣家進項發票列表
 // @Summary      賣家進項發票列表
 // @Description  賣家進項發票列表（58 號設計書 §6.1 端點 72）
 // @Tags         電子發票 (Invoice)
@@ -827,7 +810,6 @@ func (h *Holder) ListSellerReceivedInvoiceDocuments(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// ResendSellerInvoiceNotification 賣家重寄發票通知
 // @Summary      賣家重寄發票通知
 // @Description  賣家重寄發票通知（58 號設計書 §6.1 端點 32）
 // @Tags         電子發票 (Invoice)
@@ -874,7 +856,6 @@ func (h *Holder) ResendSellerInvoiceNotification(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetSellerInvoiceJob 賣家發票異常詳情
 // @Summary      賣家發票異常詳情
 // @Description  賣家發票異常詳情（58 號設計書 §6.1 端點 33）
 // @Tags         電子發票 (Invoice)
@@ -919,7 +900,6 @@ func (h *Holder) GetSellerInvoiceJob(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListSellerInvoiceComplaints 賣家申訴列表
 // @Summary      賣家申訴列表
 // @Description  賣家申訴列表（58 號設計書 §6.1 端點 34）
 // @Tags         電子發票 (Invoice)
@@ -977,7 +957,6 @@ func (h *Holder) ListSellerInvoiceComplaints(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetSellerInvoiceComplaint 賣家申訴詳情
 // @Summary      賣家申訴詳情
 // @Description  賣家申訴詳情（58 號設計書 §6.1 端點 35）
 // @Tags         電子發票 (Invoice)
@@ -1021,7 +1000,6 @@ func (h *Holder) GetSellerInvoiceComplaint(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RespondSellerInvoiceComplaint 賣家回覆申訴
 // @Summary      賣家回覆申訴
 // @Description  賣家回覆申訴（58 號設計書 §6.1 端點 36）
 // @Tags         電子發票 (Invoice)
@@ -1079,7 +1057,6 @@ func (h *Holder) RespondSellerInvoiceComplaint(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ReportExternalIssuance 賣家回報自行開立的發票號碼
 // @Summary      賣家回報自行開立的發票號碼
 // @Description  賣家回報自行開立的發票號碼（58 號設計書 §6.1 端點 62）
 // @Tags         電子發票 (Invoice)
@@ -1139,7 +1116,6 @@ func (h *Holder) ReportExternalIssuance(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListOrderExternalIssuances 查本訂單可回報／已回報的自行開立案件
 // @Summary      查本訂單可回報／已回報的自行開立案件
 // @Description  查本訂單可回報／已回報的自行開立案件（58 號設計書 §6.1 端點 62R）
 // @Tags         電子發票 (Invoice)

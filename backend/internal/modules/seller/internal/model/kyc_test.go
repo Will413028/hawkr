@@ -6,7 +6,6 @@ import (
 	"uuid"
 )
 
-// 統編的 blind index 輸入與銀行帳號 fingerprint 的輸入是不同的 hash 空間：值相同也不會互相命中。
 func TestIdentityInputIsDomainSeparated(t *testing.T) {
 	tax := string(IdentityInput(IdentityTaxID, "12345678"))
 	fingerprint := string(BankFingerprintInput("stripe", "12345678"))
@@ -18,7 +17,6 @@ func TestIdentityInputIsDomainSeparated(t *testing.T) {
 	}
 }
 
-// 申請只持有統編一種識別值（D22、D38）：其他種類不是可以算 hash 的輸入。
 func TestIdentityInputOnlyKnowsTheTaxID(t *testing.T) {
 	defer func() {
 		if recover() == nil {
@@ -49,7 +47,6 @@ func TestNormalizeMobile(t *testing.T) {
 	}
 }
 
-// 統編：8 碼數字加 2023 年起的檢查碼（第 7 位是 7 時總和或總和加 1 是 5 的倍數）；空白去掉。
 func TestNormalizeTaxID(t *testing.T) {
 	if got, ok := NormalizeTaxID(" 3333 0333 "); !ok || got != "33330333" {
 		t.Errorf("空白要去掉：%q %v", got, ok)
@@ -67,7 +64,6 @@ func TestNormalizeTaxID(t *testing.T) {
 	}
 }
 
-// 佇列的排序方向只有 OldestFirst 一處定義：只有篩選審核中是舊到新。
 func TestKYCListInputOldestFirstOnlyForTheSubmittedQueue(t *testing.T) {
 	for _, status := range KYCStatusValues() {
 		if got := (KYCListInput{Status: &status}).OldestFirst(); got != (status == KYCStatusSubmitted) {

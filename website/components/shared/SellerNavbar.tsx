@@ -29,14 +29,6 @@ import { usePathname } from "@/lib/intl/navigation";
 import { isStandaloneFlowPath } from "@/lib/navigation/standalone-flow";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Renders the existing site Navbar for guest/buyer (per spec: "buyer 上方跟現在一樣"),
- * and a dedicated seller header when role === 'seller'.
- *
- * The seller header replaces the public marketing nav with a workspace-style header:
- *   brand · workspace nav (商品/訂單/客戶/分析) · search · notifications · avatar
- */
-
 const SELLER_HEADER =
 	"seller-header relative w-full h-[84px] px-11 max-[768px]:h-[56px] max-[768px]:px-0";
 
@@ -109,27 +101,15 @@ const SELLER_AVATAR = cn(
 	"[box-shadow:var(--page-seller-nav-avatar-shadow)]",
 );
 
-/**
- * ONE list for the three seller workspace surfaces.
- *
- * There used to be three hand-maintained arrays (`sellerNavItems`,
- * `sellerMenuItems`, `sellerRailMenuItems`) that had already drifted: 庫存管理
- * existed only in the rail menu, 市場行情 only in the other two, and 動態 was
- * called 動態 in one place and 動態管理 in the others. Flags make the drift
- * impossible to reintroduce silently.
- *
- * `notification` is new to the account menu: on phones the header's 訊息/通知
- * icon buttons are hidden, and 通知 had no other entry point at all.
- */
 interface SellerWorkspaceRoute {
 	label: string;
 	href: string;
 	icon: AppIconName;
-	/** The horizontal tab row in the workspace header. */
+
 	inNav: boolean;
-	/** The avatar dropdown inside the workspace header. */
+
 	inMenu: boolean;
-	/** The seller dropdown shown on the buyer rail before the workspace lock fires. */
+
 	inRail: boolean;
 }
 
@@ -550,13 +530,6 @@ export function SellerHeader() {
 	);
 }
 
-/**
- * Seller-side dropdown that replaces the buyer's UserMenu when a seller
- * session is the active role. SellerWorkspaceLock confines sellers to
- * /seller-center/*, so this menu mostly exists for the brief frame
- * before the lock fires (and as a manual escape if the lock fails or
- * the seller paste-navigates to a buyer URL).
- */
 export function SellerMenu({
 	onSignOut,
 	chrome,

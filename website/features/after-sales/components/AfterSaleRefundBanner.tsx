@@ -7,12 +7,6 @@ interface Props {
 	progress?: AfterSaleRefundProgress;
 }
 
-/**
- * Buyer-facing refund-state banner:
- *   - refundTaskStatus MANUAL_INTERVENTION → info (staff handling)
- *   - refundFailureMessage → danger
- * Renders nothing when there's no refund progress to surface.
- */
 export function AfterSaleRefundBanner({ progress }: Props) {
 	if (!progress) return null;
 

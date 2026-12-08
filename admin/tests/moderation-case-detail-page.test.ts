@@ -37,11 +37,6 @@ import {
 } from "./fixtures/dom-harness";
 import { versionConflict } from "./fixtures/report-fixtures";
 
-/**
- * 社群檢舉案件詳情（/admin/moderation/cases/[id]）：案件與全部檢舉（舊到新）、進行中才有決定、
- * 決定帶讀到的 etag、版本衝突時重讀；已結案是終態，沒有決定的操作。
- */
-
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 	ToastProvider: unknown;
 };

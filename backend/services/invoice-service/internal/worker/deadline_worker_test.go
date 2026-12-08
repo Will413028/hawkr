@@ -71,10 +71,6 @@ func (f *fakeInboxRepo) FetchDueByType(_ context.Context, eventType string, _ ti
 	return f.rowsOf(eventType, true), nil
 }
 
-// FetchDueActionableByType 是**排除 DEFERRED** 的變體（#3073）。
-//
-// fake 必須真的把那一格差異做出來：實作成「呼叫 FetchDueByType」的話，
-// 「退款走了哪一支」這件事在 fake 裡就消失了，而那正是本檔要驗的東西。
 func (f *fakeInboxRepo) FetchDueActionableByType(_ context.Context, eventType string, _ time.Time, _ int32) ([]domain.InboxEvent, error) {
 	f.fetchedActionableType = append(f.fetchedActionableType, eventType)
 	return f.rowsOf(eventType, false), nil
@@ -171,10 +167,6 @@ func (s *dlStatutory) SweepOverdueStatutoryDeadlines(context.Context, time.Time)
 	return s.n, s.err
 }
 
-// 🔴 申訴那三支的失敗**不得**讓 §5.2.1 的逾期分類被跳過。
-//
-// 兩者是完全不同的軸（申訴 vs 發票文件），而逾期分類守的是法定上傳期限——
-// 那是會罰錢的東西。讓申訴掃描的錯誤阻斷它，等於把一個故障放大成兩個。
 func TestDeadlineWorker_ComplaintFailureDoesNotSkipStatutory(t *testing.T) {
 	sw := &dlSweeper{sweepErr: errors.New("boom"), escErr: errors.New("boom"), revErr: errors.New("boom")}
 	st := &dlStatutory{n: 2}
@@ -188,7 +180,6 @@ func TestDeadlineWorker_ComplaintFailureDoesNotSkipStatutory(t *testing.T) {
 	}
 }
 
-// 反向：逾期分類失敗也要回報，而且不影響申訴那三支已經跑完的事實。
 func TestDeadlineWorker_StatutoryFailureIsReported(t *testing.T) {
 	sw := &dlSweeper{sweepN: 1, escN: 1, revN: 1}
 	st := &dlStatutory{err: errors.New("boom")}
@@ -203,8 +194,6 @@ func TestDeadlineWorker_StatutoryFailureIsReported(t *testing.T) {
 	}
 }
 
-// 未掛時安靜跳過（nil 即跳過，與 overdue 同慣例）——但 DI 那側已改成必要依賴，
-// 所以這一格守的是「本地／測試組裝路徑不會 panic」，不是生產路徑。
 func TestDeadlineWorker_NilStatutoryIsSkipped(t *testing.T) {
 	sw := &dlSweeper{sweepN: 1, escN: 1, revN: 1}
 	w := newDLWorkerWithSweeper(&fakeInboxRepo{claimOK: true, markDoneOK: true}, sw)
@@ -234,12 +223,6 @@ func (s *dlSweeper) EscalateOverdueComplaints(context.Context, time.Time) (int, 
 	return s.escN, s.escErr
 }
 
-// K04 失敗**不得**吃掉 K05。
-//
-// 🔴 這是 2026-09-08 修掉的真實缺陷：原本的 RunOnce 在「inbox 成功、K04 失敗」時直接
-// `return err`，於是接在它後面的任何一段都被靜默跳過。而 K04 最可能失敗的時候
-// （DB 不穩、通知 outbox 寫不進去）正是申訴最需要被升級的時候——兩者的候選集合
-// 完全無關，讓其中一個的錯誤阻斷另一個等於把故障放大。
 func TestDeadlineWorker_SweepFailureDoesNotSkipEscalate(t *testing.T) {
 	sw := &dlSweeper{sweepErr: errors.New("boom"), escN: 2}
 	w := newDLWorkerWithSweeper(&fakeInboxRepo{claimOK: true, markDoneOK: true}, sw)
@@ -259,7 +242,6 @@ func TestDeadlineWorker_SweepFailureDoesNotSkipEscalate(t *testing.T) {
 	}
 }
 
-// 反向：K05 失敗也不得讓 K04 的成功被當成失敗以外的東西——兩支都要跑到，錯誤要回報。
 func TestDeadlineWorker_EscalateFailureIsReported(t *testing.T) {
 	sw := &dlSweeper{sweepN: 1, escErr: errors.New("boom")}
 	w := newDLWorkerWithSweeper(&fakeInboxRepo{claimOK: true, markDoneOK: true}, sw)
@@ -272,7 +254,6 @@ func TestDeadlineWorker_EscalateFailureIsReported(t *testing.T) {
 	}
 }
 
-// 兩支都成功時不得回錯誤（避免上面兩支測試被一個「永遠回 error」的實作矇混過去）。
 func TestDeadlineWorker_BothSweepsSucceed(t *testing.T) {
 	sw := &dlSweeper{sweepN: 1, escN: 1}
 	w := newDLWorkerWithSweeper(&fakeInboxRepo{claimOK: true, markDoneOK: true}, sw)
@@ -302,10 +283,6 @@ func (r *recordingRefundReprocessor) ReprocessFromInbox(_ context.Context, ev do
 	return r.err
 }
 
-// TestDeadlineWorker_ClaimHappensBeforeSideEffect 守規則 ①：搶佔在副作用之前。
-//
-// 反過來的話兩個副本會同時跑 §7.1.2 步驟 5–9（兩支 peer gRPC ＋ Prepare），
-// 而 Prepare 的冪等只擋得住「重複建 document」，擋不住重複打 order/payment。
 func TestDeadlineWorker_ClaimHappensBeforeSideEffect(t *testing.T) {
 	repo := &fakeInboxRepo{rows: []domain.InboxEvent{dlRow(1, 0)}, claimOK: true, markDoneOK: true}
 	uc := &fakeReprocessor{}
@@ -323,10 +300,6 @@ func TestDeadlineWorker_ClaimHappensBeforeSideEffect(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_LostClaimSkipsSideEffect 守「rows=0 不得靜默當成成功」。
-//
-// claim 回 0 ＝ 這一輪被別的副本搶走。此時本副本**什麼都不能做**：既不能重跑
-// （重複副作用），也不能記一次 attempt 失敗（那會替別人的成功列燒退避）。
 func TestDeadlineWorker_LostClaimSkipsSideEffect(t *testing.T) {
 	repo := &fakeInboxRepo{rows: []domain.InboxEvent{dlRow(1, 0)}, claimOK: false, markDoneOK: true}
 	uc := &fakeReprocessor{}
@@ -342,11 +315,6 @@ func TestDeadlineWorker_LostClaimSkipsSideEffect(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_LeaseBaselineIsPerRow 守 §三 第 6 點：租約基準逐筆在 claim 當下取。
-//
-// 提到批次迴圈外算一次的話，不變式會從「**單筆**最壞耗時 < 租約」退化成「**批次總**耗時
-// < 租約」，隨 dlFetchBatch(20) 一起破。做法與 TestIssueWorker_LeaseBaselineIsPerRow 同：
-// 讓第一筆花掉 40ms，再斷言第二筆的 leaseUntil 明顯晚於第一筆（共用基準時兩者完全相等）。
 func TestDeadlineWorker_LeaseBaselineIsPerRow(t *testing.T) {
 	const processDelay = 40 * time.Millisecond
 
@@ -372,27 +340,6 @@ func TestDeadlineWorker_LeaseBaselineIsPerRow(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_LeaseCoversWorstCaseRowTime 守 §三 第 5 點的**下界**。
-//
-// 🔴 這一支存在的理由寫在 di.go 的 dlFetchBatch 註解裡：那組數字是**算出來的**，
-// 而它依賴 peer client 的 per-call deadline。日後有人把某支 peer 的 DefaultDeadline
-// 調大，租約下界就可能不成立（持有者還在打 gRPC、租約已到期、另一個副本合法搶走
-// 同一筆），而在補這支之前**沒有任何東西會轉紅**。
-//
-// 🔴 為什麼它必須成立，而不是「加個 fencing token 就好」：
-// MarkDone／MarkFailed／UpdateAttempt 的 SQL 述詞只有 `id + status`，**沒有租約項**
-// ⇒ 一個租約已到期、卻還在跑的殭屍持有者，它的寫入照樣會落在已被別人接手的那一列上。
-// 換句話說**整條路徑的正確性靠的是一個數字關係**（租約 > 單筆最壞耗時），不是任何機制。
-// 這一支就是那個數字關係的機械保證；它的鑑別力由
-// TestIntegration_DLRace_ExpiredLeaseLetsASecondPodInWhileTheFirstStillRuns 證明
-// （把租約縮到 80ms 讓關係不成立，量出重複處理）。
-//
-// 🔴 2026-08-31 從「手列 order + payment」改成「AST 掃出 internal/client 底下**全部**
-// peer client 的 DefaultDeadline 並加總」。原本的寫法有一個安靜的缺口：它枚舉的是
-// **今天**這條路徑會打的兩支 gRPC，所以「日後有人在 ReprocessFromInbox 加了第三個
-// 外部呼叫」會讓 worst 變大而公式渾然不知 —— 前提破了，測試照樣綠。
-// 加總全部 peer 會**高估** INV.dl 的真實最壞耗時（它只打 order 與 payment），
-// 而高估是下界檢查的安全方向：寧可要求租約更長，也不要在前提破掉時保持綠燈。
 func TestDeadlineWorker_LeaseCoversWorstCaseRowTime(t *testing.T) {
 	const localOverhead = time.Second
 	deadlines := peerClientDeadlines(t)
@@ -430,11 +377,6 @@ func TestDeadlineWorker_LeaseCoversWorstCaseRowTime(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_TerminalFailureParksInsteadOfHotLooping 守 dlParkInterval。
-//
-// 🔴 **invoice_inbox_events 沒有真正的終態**：候選述詞含 'FAILED'。MarkFailed 若把
-// Worker 傳進來的 now 直接寫回 next_attempt_at，這一列下一個 tick（5 分鐘）就會被重撈、
-// 重打兩支 peer gRPC ⇒ 一條沒有退避的熱迴圈，而且完全不會報錯。
 func TestDeadlineWorker_TerminalFailureParksInsteadOfHotLooping(t *testing.T) {
 	repo := &fakeInboxRepo{rows: []domain.InboxEvent{dlRow(1, dlMaxAttempts-1)}, claimOK: true, markDoneOK: true}
 	uc := &fakeReprocessor{err: errors.New("seller tax profile missing")}
@@ -453,11 +395,6 @@ func TestDeadlineWorker_TerminalFailureParksInsteadOfHotLooping(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_RetryableFailureKeepsStatusAndBacksOff 守 UpdateAttempt 與 MarkFailed
-// 的分工：未達上限時只記次數與退避，**不動 status**。
-//
-// 把 status 寫進去 ⇒ 第一次失敗就變成 FAILED，ADM 異常工作台會看到一批其實還在自動
-// 重試的「失敗」。
 func TestDeadlineWorker_RetryableFailureKeepsStatusAndBacksOff(t *testing.T) {
 	repo := &fakeInboxRepo{rows: []domain.InboxEvent{dlRow(1, 0)}, claimOK: true, markDoneOK: true}
 	uc := &fakeReprocessor{err: errors.New("order-service unavailable")}
@@ -478,11 +415,6 @@ func TestDeadlineWorker_RetryableFailureKeepsStatusAndBacksOff(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_MarkDoneRowsZeroIsNotAFailure 守「目標狀態已達成不是錯誤」。
-//
-// MarkProcessed 的 allowed-from 是 RECEIVED/DEFERRED/FAILED，rows=0 代表別的路徑
-// （consumer 自己的 markInboxProcessed）先標過了。把它當錯誤 ⇒ Worker 走 bumpAttempt，
-// 把一列**已經成功**的事件重排進候選集合，下一輪再跑一次兩支 peer gRPC。
 func TestDeadlineWorker_MarkDoneRowsZeroIsNotAFailure(t *testing.T) {
 	repo := &fakeInboxRepo{rows: []domain.InboxEvent{dlRow(1, 0)}, claimOK: true, markDoneOK: false}
 	uc := &fakeReprocessor{}
@@ -494,18 +426,6 @@ func TestDeadlineWorker_MarkDoneRowsZeroIsNotAFailure(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_ScansBothInboxTypes 是 TestDeadlineWorker_OnlyScansOrderPaid
-// 的繼任者（#3073）。舊版釘的是「本波只掃 ORDER_PAID」這個**決定**，而 §7.2.2 落地之後
-// 那個決定變成錯的——退款事件的 RECEIVED／FAILED 列會永遠沒有執行者。
-//
-// 🔴 兩種型別各走**不同的 SQL**，這正是本測試的重點：
-//
-//	ORDER_PAID              → FetchDueByType           （含 DEFERRED）
-//	ORDER_REFUND_FINALIZED  → FetchDueActionableByType （排除 DEFERRED）
-//
-// 退款那一邊若誤用 FetchDueByType，亂序落 DEFERRED 的列會被撈進來，失敗時翻成 FAILED
-// ⇒ ListDeferredByAggregateRef 的反向認領述詞永久不成立，該筆退款再也不會被認領，
-// 而且完全無聲。
 func TestDeadlineWorker_ScansBothInboxTypes(t *testing.T) {
 	repo := &fakeInboxRepo{claimOK: true, markDoneOK: true}
 	if err := newDLWorker(repo, &fakeReprocessor{}).RunOnce(context.Background()); err != nil {
@@ -521,14 +441,6 @@ func TestDeadlineWorker_ScansBothInboxTypes(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_RefundScanNeverTouchesDeferred 是上一支的**鑑別力**來源。
-//
-// 上一支只驗「呼叫了哪一支方法」；這一支驗那個差異真的有效果——一列 DEFERRED 的退款
-// 事件放在 repo 裡，掃描不得碰它。
-//
-// 為什麼這件事值得一支獨立的測試：翻錯一列 DEFERRED 是**永久且無聲**的
-// （反向認領的述詞是 `status='DEFERRED'`，翻成 FAILED 之後它就再也不成立），
-// 而症狀是「某一筆退款沒有折讓單」——沒有錯誤、沒有告警、要對帳才看得出來。
 func TestDeadlineWorker_RefundScanNeverTouchesDeferred(t *testing.T) {
 	repo := &fakeInboxRepo{claimOK: true, markDoneOK: true}
 	repo.rows = []domain.InboxEvent{
@@ -544,10 +456,6 @@ func TestDeadlineWorker_RefundScanNeverTouchesDeferred(t *testing.T) {
 	}
 }
 
-// TestDeadlineWorker_DispatchesByEventType 守 process 的分派。
-//
-// 走錯的後果不是錯誤而是**靜默成功**：兩個 payload struct 的欄名沒有交集 ⇒
-// unmarshal 全部拿到零值 ⇒ 一筆金額 0 的退款會安靜地跑完。
 func TestDeadlineWorker_DispatchesByEventType(t *testing.T) {
 	repo := &fakeInboxRepo{claimOK: true, markDoneOK: true}
 	repo.rows = []domain.InboxEvent{
@@ -567,15 +475,6 @@ func TestDeadlineWorker_DispatchesByEventType(t *testing.T) {
 	}
 }
 
-// TestDeadlineScanCannotPreemptARunningHandler 守 internal/mq 的 handlerLease。
-//
-// consumer 的 Insert 把 next_attempt_at 寫成 `now + handlerLease`。若寫成 `now`，那一列
-// 在 handler 還在跑（兩支 peer gRPC）的時候就已經到期 ⇒ INV.dl 的下一輪可以合法搶走一列
-// **正在被處理**的事件。
-//
-// 🔴 這一支住在 internal/worker 而不是 internal/mq，是因為 internal/mq **不能** import
-// internal/client（client/order 與 client/payment 都 import internal/mq，反向即 cycle），
-// 而這條不變式的右邊正是那兩個 DefaultDeadline。放在這裡才能拿真的常數比，不抄數字。
 func TestDeadlineScanCannotPreemptARunningHandler(t *testing.T) {
 	const localOverhead = time.Second
 	deadlines := peerClientDeadlines(t)

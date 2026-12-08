@@ -9,49 +9,11 @@ import * as codemeta from "../src/lib/codemeta";
 import { ProductStatus, toOptions } from "../src/lib/codemeta";
 import { getStatusMeta, UNKNOWN_STATUS_META } from "../src/lib/product-status";
 
-/**
- * 「第二份碼表」偵測器。
- *
- * ## 這支在防什麼
- *
- * `src/lib/codemeta/generated.ts` 是 backend CodeMeta 的生成物，但**光是有一份正確的
- * 碼表，擋不住有人在別處再寫一份**。ADM 過去就是這樣壞掉的，而且壞了兩輪：
- *
- * 1. 各頁自定義 enum（transactions 頁假想 status 0-6 / payType 1-4，全數錯位）
- * 2. 收斂成單一 `src/lib/codemeta.ts` 之後，那份**本身仍是手抄的**，於是又漂了 5 處
- *
- * 收斂成生成物解決了第 2 輪。這支測試防的是第 1 輪 —— 有人（或某個 AI）圖方便，
- * 在某個頁面裡直接寫 `{ "0": "待付款", "10": "已付款" }`。
- *
- * ## 判準為什麼是「數字碼鍵 + 中文值」
- *
- * 這是手寫 value→label 表**唯一穩定的簽名**。試過的其他判準都不行：
- *
- * - 「掃中文標籤字面值」→ 大量誤報。「買家」「賣家」「物流」「異常訂單」這些既是
- *   CodeMeta 標籤、也是再正常不過的頁面標題與導覽文字，掃出來 9 個命中裡 7 個是誤報。
- *   會誤報的 gate 最後一定會被加一長串 allowlist，然後沒人看得懂它在守什麼。
- * - 「掃 `Record<string, string>`」→ 抓不到，因為顏色表、icon 表也是這個型別，
- *   而那些是正當的呈現層對照（後端不下發顏色）。
- *
- * 「數字碼當鍵、中文當值」則幾乎不可能是別的東西。
- *
- * ## 它擋不住什麼（誠實標註）
- *
- * - 字串碼值的手抄表（`{ HIGH: "高" }`）—— 鍵不是數字，本規則看不到。那類目前靠
- *   review。
- * - 把中文寫在 JSX 而非物件字面值裡（`{status === "0" ? "待付款" : …}`）。
- *
- * 抓不到不代表可以寫。規則是「碼值→顯示文字的對照一律走 codeLabel(生成物)」，
- * 這支只是其中一種形態的機械保證。
- */
-
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const SRC = join(projectRoot, "src");
 
-/** 生成物自己當然滿是這個形狀，要排除。 */
 const EXCLUDED_DIRS = [join(SRC, "lib", "codemeta")];
 
-/** `"0": "待付款"` / `"3001": "黑貓宅急便"` —— 數字碼鍵配含中文的值。 */
 const SECOND_COPY = /"(\d{1,4})"\s*:\s*"([^"\\\n]*[一-鿿][^"\\\n]*)"/g;
 
 function collectSourceFiles(dir: string): string[] {
@@ -114,46 +76,6 @@ test("toOptions 不會漏掉 order 沒列到的值域（新增碼值不會從下
 	]);
 });
 
-/**
- * 「殘缺的碼表」偵測器。
- *
- * ## 這條在補哪個洞
- *
- * 上面的 `SECOND_COPY` 要求「冒號右邊直接是中文字串」。`src/lib/product-status.ts`
- * 曾經長這樣：
- *
- * ```
- * "4001": { label: "草稿",   className: "pending",  icon: "…" },
- * "4003": { label: "已下架", className: "disabled", icon: "…" },
- * "4004": { label: "已上架", className: "approved", icon: "…" },
- * ```
- *
- * 值是**巢狀物件**，於是 `SECOND_COPY` 結構性失明——中文躲在 `label:` 後面，不在
- * 數字鍵的正右邊。它就這樣帶著一個缺口活了下來：`ProductStatus` 有四個值，這張表只有
- * 三個，審核中（4002）的商品在三個頁面顯示「未知狀態(4002)」並套上退回用的紅色徽章。
- *
- * ## 判準：碼值當鍵，就得把那個值域收齊
- *
- * 對每個檔案 × 每個生成 enum，算出「該檔用了這個 enum 的哪幾個值當物件鍵」。
- * 命中 ≥3 個就視為「這個檔案在對這個值域做逐值對照」，那它就必須**收齊**。
- * 例外：只要該檔的數字鍵集合把**某一個** enum 完整覆蓋，就當它已經有主人（多個 enum
- * 值域重疊時避免誤報，例如 `{0,10,20,30,…,80}` 同時是 OrderStatus 的全集與
- * AfterSaleAppealState 的超集）。
- *
- * 為什麼不用「不准把碼值當鍵」這種更強的規則：呈現層對照（顏色 / icon，後端不下發）
- * 本來就得以碼值為鍵，那是正當用法。會出事的從來不是「有這張表」，是「這張表缺一個值」。
- *
- * ## 它擋不住什麼（誠實標註）
- *
- * - 少於 3 個命中的表（例如只列兩種狀態的 tab 清單）——那種通常是刻意的子集。
- * - 鍵不是數字的碼表（`{ HIGH: "高" }`）。
- * - 把碼值寫在 `switch` / 三元運算而不是物件鍵裡。
- *
- * `product-status.ts` 本身現在已經改用 `[ProductStatus.DRAFT]` 這種計算鍵，本規則
- * 看不到它（原始碼裡沒有數字字面值）——它的完整性改由下面那支行為測試守。
- */
-
-/** 生成的 enum：PascalCase 命名（`PRODUCT_STATUS_LABEL` 這種標籤表有底線，排除）。 */
 const GENERATED_ENUMS: Array<{ name: string; values: Set<string> }> =
 	Object.entries(codemeta)
 		.filter(
@@ -167,7 +89,6 @@ const GENERATED_ENUMS: Array<{ name: string; values: Set<string> }> =
 			values: new Set(Object.values(value as Record<string, string>)),
 		}));
 
-/** `"4001":` —— 數字碼當物件鍵。不管值是什麼型別。 */
 const NUMERIC_KEY = /"(\d{1,5})"\s*:/g;
 
 interface PartialTable {
@@ -176,7 +97,6 @@ interface PartialTable {
 	missing: string[];
 }
 
-/** 回傳「命中 ≥3 個值但沒收齊」的 enum；已有某個 enum 被完整覆蓋時回空陣列。 */
 function findPartialTables(source: string): PartialTable[] {
 	const keys = new Set([...source.matchAll(NUMERIC_KEY)].map((m) => m[1]));
 	if (keys.size === 0) return [];
@@ -335,20 +255,6 @@ test("偵測式本身抓得到「還在傳 portal」", () => {
 	);
 });
 
-/**
- * 「查看前後差異」開出來的稽核內容：必須是 modal，而且「變更內容」在最上面。
- *
- * ## 為什麼不是掃原始碼字串
- *
- * 這裡原本兩支是 `assert.match(源碼, /scrollIntoView/)` 與 `/\.focus\(/` —— 守的是
- * 側欄版的補救措施（面板換行到表格下方時把它捲進視野）。那種形態沒有鑑別力：
- * 字串出現在註解裡會過、呼叫在錯的元素上會過、`useEffect` 根本沒觸發也會過。
- * 側欄拆掉之後它們連語意都沒了。
- *
- * 改成把元件真的渲染出來驗 markup。這是本 repo 現行環境的上限：`node --test` ＋ tsx，
- * 沒有 jsdom，`document.activeElement` 這種行為斷言寫不出來（`Dialog` 在無
- * `document` 時就地渲染，正是為了讓這條路走得通）。
- */
 const requireFromTest = createRequire(import.meta.url);
 requireFromTest.extensions[".css"] = () => {};
 
@@ -362,7 +268,6 @@ const AuditDetailDialog = requireFromTest(
 	"../src/features/delegated-operations/components/AuditDetailDialog",
 ).default as unknown;
 
-/** 欄位齊全的一筆稽核紀錄；`changedFields` 非空才驗得到三欄變更表。 */
 const AUDIT_ENTRY = {
 	auditLogId: "7495464541774413824",
 	createdAt: "2026-08-18T06:12:00Z",
@@ -500,53 +405,8 @@ test("稽核內容對話框走共用 Dialog（a11y 三件套在 Dialog 內），
 	);
 });
 
-/**
- * 「字串碼值的殘缺對照表」偵測器。
- *
- * ## 這條在補哪個洞
- *
- * 上面兩條都以**數字鍵**為錨（`"4001":`）。ADM 的檢舉頁把碼表手抄了七份，而那些碼值是
- * `PENDING` / `RESOLVED_HIDDEN` 這種字串 —— 前兩條規則的檔頭自己就寫著抓不到
- * （「字串碼值的手抄表（`{ HIGH: "高" }`）—— 鍵不是數字，本規則看不到」）。它就這樣帶著
- * 一個缺口活了下來：`ReportStatus` 有六個值，頁面那張 `STATUS_LABELS` 只有五個，漏掉
- * `APPEALED`（申訴重開）。後果不只是列表顯示原始碼字串 —— 狀態篩選下拉是照那張表
- * 手寫的，於是**申訴中的檢舉根本篩不出來**。
- *
- * ## 判準：以物件字面值為單位，不是以檔案為單位
- *
- * 沿用上面 `findPartialTables` 的邏輯（命中 ≥3 個值 ⇒ 這是在做逐值對照 ⇒ 必須收齊），
- * 但**範圍縮到單一個 `{ … }` 區塊**。數字鍵那條可以用整個檔案當範圍，因為它靠「某個 enum
- * 被完整覆蓋」來消除值域重疊的誤報；字串鍵不行 —— 同一個檔案裡常常同時有「收齊的表」與
- * 「殘缺的表」（檢舉頁就是：`ACTION_DESCRIPTIONS` 四個裁決動作收得好好的，`STATUS_LABELS`
- * 卻少一個），用檔案當範圍會讓前者替後者擋掉告警。
- *
- * 逐區塊還有第二個好處：`ACTION_DESCRIPTIONS` 這種**正當的**碼值鍵表（操作說明，後端
- * 不下發，不是碼→標籤）在自己的區塊裡是完整的，於是自動合格，不需要 allowlist。
- *
- * ## 它擋不住什麼（誠實標註）
- *
- * - 計算鍵（`[ReportStatus.PENDING]: "warning"`）—— 原始碼裡沒有字面值，看不到。那正是
- *   修好之後該長的樣子，完整性改由型別與 review 守（同 `product-status.ts` 的處境）。
- * - 收齊的手抄表（六個值一個不漏地重打一次）。那種不會有「某個值顯示成原碼」的症狀，
- *   代價是漂移；靠 review。
- * - 🔴 **只有 3 個成員的值域：這道 gate 對它不存在任何「會被抓到」的狀態**——是結構性的，
- *   不是漏網。`incompleteDomains` 的判定是 `present.length >= 3 && missing.length > 0`，
- *   而這兩個條件對 3 成員值域互斥：手抄完整表 ⇒ `missing = 0` 不報；漏掉一個 ⇒
- *   `present = 2 < 3` 也不報。同一個 `>= 3` 門檻由三支共用（數字鍵 `findPartialTables`、
- *   字串鍵 `findPartialStringTables`、`<option>` 下拉），所以三支對它同時失明。
- *
- *   為什麼不把門檻降到 2：那三個標籤（系統／賣家／管理員）都是通用詞，降門檻會讓大量
- *   無關頁面誤報——實測 `Sidebar.tsx` 的導覽區塊標題 `section: "系統"` 與
- *   `disputes/[id]/page.tsx` 的 `partyLabel="賣家"` 都會中。而會誤報的 gate 最後一定會被
- *   加上一長串 allowlist，然後沒人看得懂它在守什麼（與本檔開頭否決「掃中文標籤字面值」
- *   是同一個理由）。這是本規則的固有取捨，不是待修的 bug。
- * - 少於 3 個命中的子集（例如只列兩種狀態的 tab 清單）—— 那種通常是刻意的子集。
- */
-
-/** `PENDING:` —— UPPER_SNAKE 識別字當物件鍵。`case "PENDING":` 這種帶引號的不算。 */
 const IDENT_KEY = /(?:^|[{,;\s])([A-Z][A-Z0-9_]{2,})\s*:/gm;
 
-/** 把原始碼切成一個個 `{ … }` 區塊（含巢狀，內外都會各自出現一次）。 */
 function braceBlocks(source: string): { body: string; open: number }[] {
 	const out: { body: string; open: number }[] = [];
 	const opens: number[] = [];
@@ -561,23 +421,6 @@ function braceBlocks(source: string): { body: string; open: number }[] {
 	return out;
 }
 
-/**
- * 這個 `{` 是不是一張「型別已保證窮盡」的表的開頭？
- *
- * 判準是往回看該宣告有沒有 `Record<T, …>` 而 `T` 是具名型別（不是 `string`）。
- *
- * 為什麼跳過它零損失——這是結構性的，不是信任：`Record<T, …>` 帶具名 `T` 時
- * TypeScript **不允許**漏成員，漏了編不過。所以「命中 ≥3 個值卻少了幾個」這個
- * 形狀在這種區塊上定義上不可能是真的違規，只可能是鍵名與別的值域撞名造成的誤報。
- *
- * ⛔ `Record<string, …>` 不在豁免內：那是任何物件都能戴的帽子，放行等於開後門，
- * 手抄的碼→標籤表只要加個 `: Record<string, string>` 就能規避本 gate。
- *
- * 2026-09-13：backend #2538 把 17 個 Procurement enum 接進 ADMIN_ENUMS 之後，
- * `DELEGATED_AUDIT_RESULT_LABELS`（代行營運稽核結果，三個鍵 SUCCEEDED/FAILED/PENDING）
- * 同時被四個採購 enum 判成「漏了成員」。那張表與採購線毫無關係，只是鍵名撞名——
- * 而 SUCCEEDED/FAILED/PENDING 是最通用的三個狀態字，不修就會一再重演。
- */
 function isExhaustivelyTypedRecord(source: string, open: number): boolean {
 	const before = source.slice(Math.max(0, open - 200), open);
 	return /Record<\s*([A-Za-z_$][\w$]*)\s*,[^<>]*>\s*=\s*$/.test(before)
@@ -585,7 +428,6 @@ function isExhaustivelyTypedRecord(source: string, open: number): boolean {
 		: false;
 }
 
-/** 對一組 key 算出「命中 ≥3 個值但沒收齊」的 enum。 */
 function incompleteDomains(keys: Set<string>): PartialTable[] {
 	if (keys.size === 0) return [];
 	return GENERATED_ENUMS.map((e) => ({
@@ -717,18 +559,6 @@ test("字串碼表偵測式本身有鑑別力", () => {
 	);
 });
 
-/**
- * 篩選下拉裡手寫的 `<option value="PENDING">` 是碼表的另一種寄生形態 —— 它連物件字面值
- * 都不是，所以上面每一條都看不到。檢舉頁的狀態篩選就是這樣寫死五個選項的，`APPEALED`
- * 因此**篩不出來**：管理員沒有任何辦法在 ADM 找出申訴中的檢舉。
- *
- * 這種缺口不會編譯錯、不會測試紅，也不會在畫面上留下痕跡 —— 少一個選項看起來就只是
- * 「這個系統只有五種狀態」。
- *
- * 呈現層可以刻意只列子集（≥3 命中才判定），但一旦在列舉某個值域就得列完；
- * 正解是 `toOptions(XXX_LABEL).map(…)`，SSOT 長出新成員時下拉自動跟上。
- */
-/** `<option value="PENDING"` —— 值是字面值才算；`value={k}` 與 `value=""` 都不是。 */
 const OPTION_VALUE = /<option\s+value="([^"]+)"/g;
 
 test("src/ 沒有任何「手寫 <option> 卻漏掉值域成員」的下拉", () => {

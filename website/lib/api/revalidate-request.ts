@@ -19,29 +19,6 @@ export type RevalidateParseResult =
 				| "invalid event id";
 	  };
 
-/**
- * Two profiles, picked from the tag's shape — never from the caller. A producer
- * knows which record changed; it cannot know which cache entries embed it, so
- * it must not be the one choosing how hard they expire.
- *
- * `{expire: 0}` expires the tag at once: every entry generated before the bust
- * is a miss, so the next reader renders fresh content. `"max"` instead opens a
- * stale window: the next reader is still handed the pre-mutation HTML while the
- * refresh runs behind it.
- *
- * Entity tags key the single-record views a writer looks at straight after
- * saving. Serving those stale shows someone their own edit as if it never
- * happened, which reads as a failed save — so they expire immediately.
- *
- * Aggregate tags key the catalogue, home, market and feed. Expiring those on
- * the spot costs far more than it buys: a hard expiry makes every concurrent
- * reader render inline instead of one regeneration serving all of them, and
- * because `expandAggregateTags` turns a single edit into `products:list` +
- * `posts:list` + `sellers:list`, one price change would do that across the
- * whole catalogue at once. Deferring also keeps the stale-if-error fallback that serves the last good page while
- * the backend is degraded. The readers of an aggregate are not the writer, and
- * one request's lag is invisible to them.
- */
 export const IMMEDIATE_PROFILE = { expire: 0 } as const;
 export const DEFERRED_PROFILE = "max" as const;
 
@@ -70,9 +47,6 @@ const SELLER_AGGREGATE_TAGS = [
 	PUBLIC_CACHE_TAGS.posts,
 ] as const;
 
-/** Constant-time string compare. timingSafeEqual requires equal-length
- * buffers, so the length check short-circuits unequal lengths (itself a safe
- * pre-condition, not a secret-dependent branch on content). */
 function secretsMatch(a: string, b: string): boolean {
 	const ba = Buffer.from(a);
 	const bb = Buffer.from(b);
@@ -98,13 +72,6 @@ export function isAllowedRevalidationTag(tag: string): boolean {
 	);
 }
 
-/**
- * Producers send entity tags only; they cannot know which aggregate embeds the
- * record. Expand once at the trusted web boundary, strictly to the data domains
- * that actually embed the entity — an aggregate that does not carry the entity's
- * fields is deliberately left cached. Explicit caller tags stay first for stable
- * observability.
- */
 function expandAggregateTags(tags: string[]): string[] {
 	const expanded = [...tags];
 	const seen = new Set(tags);
@@ -131,11 +98,6 @@ function expandAggregateTags(tags: string[]): string[] {
 	return expanded;
 }
 
-/**
- * Pure auth + tag-validation for POST /api/revalidate. Kept out of the route
- * handler so it is unit-testable without the Next runtime. Fails closed: a
- * missing configured secret is treated as unauthorized, never as "open".
- */
 export function parseRevalidateRequest(
 	secretHeader: string | null,
 	body: unknown,
@@ -198,20 +160,10 @@ export function parseRevalidateRequest(
 	};
 }
 
-/**
- * An entity tag names one record, so its readers include the person who just
- * changed it. Anything else is a list, whose readers are strangers to the edit.
- */
 export function revalidationProfileFor(tag: string): RevalidationProfile {
 	return ENTITY_TAG.test(tag) ? IMMEDIATE_PROFILE : DEFERRED_PROFILE;
 }
 
-/**
- * Invalidates every tag under the profile its shape earns. Split out of the
- * route handler because `revalidateTag` needs a request scope: keeping the loop
- * here makes the tag-shape-to-profile mapping assertable in a plain unit test
- * instead of only in a deployed environment.
- */
 export function applyRevalidation(
 	tags: string[],
 	revalidate: (tag: string, profile: RevalidationProfile) => void,

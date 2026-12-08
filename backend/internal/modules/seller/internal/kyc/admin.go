@@ -18,9 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-// AdminList 是 admin 的審核佇列：只列送出過的申請（不含草稿，也不含沒送出就取消的），依狀態與關鍵字（店名、公司名稱、統編的
-// 子字串，ILIKE）篩選，keyset，預設 20、上限 100。排序鍵是送出時間，方向由 model.KYCListInput.OldestFirst 決定：篩選審核中時
-// 舊到新，其他新到舊。列名是店名（收款開通 ADR D37）；清單的項目不帶補充文件。
 func (s *Service) AdminList(ctx context.Context, in model.KYCListInput) (model.KYCPage, error) {
 	size, err := pagination.PageSize(in.PageSize, 20, 100)
 	if err != nil {
@@ -82,8 +79,6 @@ func (s *Service) AdminList(ctx context.Context, in model.KYCListInput) (model.K
 	return page, nil
 }
 
-// AdminGet 讀一筆申請的後台檢視：欄位、補充文件（asset 與位置；檢視網址由 handler 組）、審核紀錄。補充文件的讀取紀錄另外分頁（ListDocumentAccesses）。
-// 草稿是賣家自己的，後台讀不到（NotFound）。
 func (s *Service) AdminGet(ctx context.Context, applicationID uuid.UUID) (model.KYCAdminApplication, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.KYCApplicationByID(ctx, applicationID)
@@ -165,7 +160,6 @@ func requireVisible(ctx context.Context, q *store.Queries, applicationID uuid.UU
 	return err
 }
 
-// ListDocumentAccesses 列出一筆申請的補充文件讀取紀錄，新到舊的 keyset，預設 20、上限 100；申請不存在或是草稿回 NotFound。
 func (s *Service) ListDocumentAccesses(ctx context.Context, in model.KYCAuditListInput) (model.KYCDocumentAccessPage, error) {
 	size, err := pagination.PageSize(in.PageSize, 20, 100)
 	if err != nil {
@@ -200,8 +194,6 @@ func (s *Service) ListDocumentAccesses(ctx context.Context, in model.KYCAuditLis
 	return page, nil
 }
 
-// ForStore 以店家讀它目前那一筆還沒取消的申請（帶補充文件，不含審核紀錄）。草稿是賣家自己的，後台讀不到：
-// 沒有申請、已取消或只有草稿時 ok 為 false。
 func (s *Service) ForStore(ctx context.Context, storeID int64) (view model.KYCApplication, ok bool, err error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.KYCApplication{}, false, err
@@ -308,11 +300,6 @@ func (s *Service) reviewReasons(ctx context.Context, q *store.Queries, locked st
 	return model.KYCActionUnavailableReasons(st, state, action), nil
 }
 
-// Approve 核准審核中的申請：鎖住帳號與申請列、在鎖內重新檢查（版本、狀態、店家還在營業、申請人的帳號沒有停權、身分
-// 沒有命中別的帳號生效中的處分）、設為 APPROVED、寫審核紀錄、發 KYCApproved；
-// 收款帳戶「建立中」的列與建立 job 也在同一個 transaction（外部呼叫在 job，不在 transaction 內，盤點 D4、D5）。命中身分時回泛用錯誤，不透露欄位或帳號。
-//
-// 版本不符一律回 VersionConflict（先於狀態檢查），不寫入；不推斷重送：已經核准的申請被舊版本再核准，client 重讀後看到結果。
 func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.KYCAdminApplication, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.KYCAdminApplication{}, err
@@ -362,8 +349,6 @@ func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.
 	return out, err
 }
 
-// Reject 退回審核中的申請：Reason 必填，Issues 是逐項指出的問題（至少一項，欄位與文件必須是這份申請實際有的），InternalNote 是只給
-// 後台看的備註。鎖與重新檢查同 Approve；寫審核紀錄與問題、發 KYCRejected。賣家修改後重送沿用同一筆申請。
 func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KYCAdminApplication, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.KYCAdminApplication{}, err
@@ -422,11 +407,6 @@ func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KY
 	return out, err
 }
 
-// ReadDocument 讀一張公司補充文件。授權是後台的 KYC 讀取權限（路由的 adminperm.SellerKYCDocumentsGet，由 httpapi 檢查；收款開通 ADR D36：補充文件不是證件，
-// 不要理由與限時授權），這裡不再問授權；個資已清除、草稿與已取消的申請或位置沒有文件是 NotFound。
-// 順序是安全性質：（1）在 transaction 內確認文件並寫一列 append-only 的讀取紀錄（誰、哪個位置、實際送出的 asset ID、
-// 何時；不含內容），commit 之後才（2）向 media 讀圖片。紀錄寫不進去就不讀（fail closed）；讀取失敗時紀錄仍在（嘗試也是紀錄）。
-// media 的呼叫在 transaction 之外，讀不到時的結果見 model.ReadSecure。
 func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInput) (model.FileContent, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.FileContent{}, err
@@ -466,8 +446,6 @@ func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInpu
 	return model.ReadSecure(ctx, s.d.Media, doc.AssetID)
 }
 
-// ReadOwnDocument 讀帳號目前店家的申請的一張公司補充文件：授權與 Mine 相同（帳號擁有目前的店家），申請以帳號目前的店家為準；沒有申請、個資已清除
-// （已取消的申請不是目前的申請）或位置沒有文件是 NotFound。文件的資產 ID 與讀取在 media 的機敏讀取，不寫讀取紀錄（賣家讀自己的證件，稽核只針對管理員）。
 func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocumentInput) (model.FileContent, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.FileContent{}, err
@@ -498,10 +476,6 @@ func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocume
 	return model.ReadSecure(ctx, s.d.Media, docs[i].AssetID)
 }
 
-// MatchCertHolder 回報 holderName（政府證書查驗回的業者名稱）是否屬於店家目前已核准的 KYC 的公司名稱（規則在
-// model.MatchCertHolder，名字不出這個函式）。基準只有目前的 stint 上人工核准（KYC APPROVED）的申請的公司名稱（`backend/docs/modules/seller.md` §1.3；
-// 收款帳戶啟用是金流開通，不是身分驗證，所以不是條件）：店家不存在、已關閉、沒有申請、申請不是 APPROVED、個人賣家（沒有公司名稱；收款開通 ADR D37：平台不再收
-// 個人姓名）都是沒有基準（HasReference=false，呼叫方轉人工），不是錯誤；讀取失敗回錯誤，呼叫方必須 fail-closed。
 func (s *Service) MatchCertHolder(ctx context.Context, storeID int64, holderName string) (model.CertHolderMatch, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.CertHolderMatch{}, err

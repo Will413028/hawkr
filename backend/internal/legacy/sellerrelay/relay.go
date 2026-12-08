@@ -1,17 +1,3 @@
-// Package sellerrelay 將 seller 模組事件轉成尚未搬遷的 RabbitMQ 消費者所需訊息（遷移計畫 A3b 步驟 9c）。
-//
-// 每個轉送的模組事件對應一個 job（Kind 為 legacy.seller_<事件>）：OnX 在發布事件的 transaction 內排入，worker 在 transaction
-// 外組出 payload（停權原因在這一刻才讀，不是事件當下的快照），再排入 rabbitmq.PublishArgs。一個模組事件只對應一個 routing
-// key，所以 PublishArgs 以模組事件的 EventID（穩定的 UUIDv7）為唯一鍵不會衝突。wire 與舊 publisher（pkg/mq/events.go）逐欄位
-// 相同——欄位名、JSON 型別、時間格式；差別只有 event_id：舊的生命週期事件每次重試都換新的 UUID，這裡是穩定的。
-//
-// 不轉送的事件：StoreClosed 與 StoreReopened（關店可逆：下游的刪除動作等退場（第一段清理）的 StoreRetired；停權與可曝光的變化各有自己的事件）、StoreOpened（舊的 seller.onboarded 在 topology 沒有 queue、notification 也沒有模板）、StorePendingDeletion
-// （等待刪除不另設 routing key，店家不可曝光由 seller.exposure.changed 涵蓋，ADR 2026-10-05-store-exposure-to-legacy 決策 4）、
-// 平台審核的事件（KYCSubmitted、KYCApproved、KYCRejected、KYCCancelled：不再轉成舊的 merchant.verification.*，
-// 審核與收款開通的結果通知由 notification 模組承接）、治理事件（notification 模組訂閱）。
-// review.created、review.hidden 的 consumer 單體不新增（seller 沒有 rating 欄位）。
-//
-// 隨 seller 的消費者（Java order）搬進單體而退場。通知由 notification 模組直接訂閱單體事件，不經這裡。
 package sellerrelay
 
 import (
@@ -46,23 +32,18 @@ type storeFields struct {
 	AccountID int64 `json:"account_id"`
 }
 
-// StoreRetiredArgs 轉成 seller.deleted。關店可逆（終止合作的申覆期間內可以恢復），所以 StoreClosed 不轉送；退場（第一段清理）發的 StoreRetired
-// 才是不可逆的點，下游此時才刪除店家的資料。
 type StoreRetiredArgs struct{ storeFields }
 
-// StoreSuspendedArgs 轉成 seller.suspended；PeriodID 是 wire 的 suspensionId。
 type StoreSuspendedArgs struct {
 	storeFields
 	PeriodID int64 `json:"period_id"`
 }
 
-// StoreProfileChangedArgs 轉成 seller.profile.changed。
 type StoreProfileChangedArgs struct {
 	eventFields
 	StoreID int64 `json:"store_id"`
 }
 
-// StoreExposureChangedArgs 轉成 seller.exposure.changed。
 type StoreExposureChangedArgs struct {
 	eventFields
 	StoreID   int64 `json:"store_id"`
@@ -83,7 +64,6 @@ func store(f eventFields, storeID, accountID int64) storeFields {
 	return storeFields{eventFields: f, StoreID: storeID, AccountID: accountID}
 }
 
-// OnStoreRetired 等 OnX 在發布事件的 transaction 內把事件轉成 job（transactional outbox）：排入失敗時發布的寫入一起回滾。
 func OnStoreRetired(q jobs.Enqueuer) func(context.Context, seller.StoreRetired) error {
 	return func(ctx context.Context, e seller.StoreRetired) error {
 		return q.Enqueue(ctx, StoreRetiredArgs{store(fields(e.EventID, e.OccurredAt), e.StoreID, e.AccountID)}, nil)
@@ -108,19 +88,16 @@ func OnStoreExposureChanged(q jobs.Enqueuer) func(context.Context, seller.StoreE
 	}
 }
 
-// Stores 是 relay 讀店家目前停權原因的 port；seller.Module 實作它。
 type Stores interface {
 	Store(context.Context, int64) (seller.Store, error)
 }
 
-// Worker 組出舊 publisher 的 payload 並排入送出的 job。
 type Worker struct {
 	Stores Stores
 	Jobs   jobs.Enqueuer
 	Log    *slog.Logger
 }
 
-// NewWorker 建立 Worker。
 func NewWorker(stores Stores, queue jobs.Enqueuer, log *slog.Logger) *Worker {
 	return &Worker{Stores: stores, Jobs: queue, Log: log}
 }
@@ -136,7 +113,6 @@ func (w *typedWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 	return w.work(ctx, job.Args)
 }
 
-// AddWorkers 登記全部 relay 的 River worker。
 func (w *Worker) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &typedWorker[StoreRetiredArgs]{work: w.storeRetired})
 	river.AddWorker(workers, &typedWorker[StoreSuspendedArgs]{work: w.storeSuspended})

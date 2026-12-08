@@ -119,12 +119,6 @@ export default function InvoiceDocumentDetailPage() {
 		error instanceof ApiClientError &&
 		error.code === DOCUMENT_NOT_FOUND_CODE;
 
-	/**
-	 * 端點 49｜重新寄送發票通知。
-	 *
-	 * 沒有 `expectedVersion`：這一支不改任何狀態，只是再送一次通知（request body 只有
-	 * `reason`）。樂觀鎖對它沒有意義——沒有「被別人改掉」這回事。
-	 */
 	const resend = useMutation({
 		mutationFn: async (reason: string) => {
 			const res = await request<InvoiceEnvelope<ResendInvoiceNotificationData>>(
@@ -150,27 +144,6 @@ export default function InvoiceDocumentDetailPage() {
 		},
 	});
 
-	/**
-	 * 端點 73｜把待人工處理、且尚無任何開票作業的文件送回自動線。
-	 *
-	 * ## 為什麼這一顆非有不可
-	 *
-	 * 自動線判定要人工介入時（賣家未完成收據代製授權、平台出資折扣、合併訂單、混合稅別）
-	 * 文件落 `AWAITING_MANUAL`，而 **operation 根本不建**（58 §7.1.3 的 AM 節點明文）。
-	 * A05 工作台是 job-first（後端 SQL 是 `invoice_operations` INNER JOIN `invoice_documents`）
-	 * ⇒ 那些文件在工作台上**看不到**；A06 的三個動作（端點 52 重試／53 取消／56 代錄）
-	 * 全部以 `job_id` 為鍵 ⇒ 對它們**組不出請求**。賣家補完授權也不會回頭處理既有文件。
-	 * 在這一顆之前，那些文件沒有任何角色推得動，買家端永遠停在「處理中」。
-	 *
-	 * ## 三個不自己判的地方
-	 *
-	 * 1. **可見性看 `canResumeFromManual`**，不從 `status` 推導：後端的述詞是
-	 *    「AWAITING_MANUAL **且** 零 operation」，已經有作業的走 A06。
-	 * 2. **`expectedVersion` 取 `documentVersion`**，不是 `relatedJobs[].version`
-	 *    ——這條路徑上還沒有 job。
-	 * 3. **9341 的文案讀後端 message**：它與端點 52 共用碼值但下一步不同
-	 *    （見 `DOCUMENT_RESUME_NOT_ALLOWED_CODE` 的紅字）。
-	 */
 	const resume = useMutation({
 		mutationFn: async (reason: string) => {
 			const res = await request<InvoiceEnvelope<InvoiceJobMutationData>>(
@@ -233,12 +206,6 @@ export default function InvoiceDocumentDetailPage() {
 		}
 	};
 
-	/**
-	 * 端點 73 的錯誤分流。**不共用 `submitting`**：那一支對
-	 * `ACTION_CONFLICT_CODES`（含 9341）套 `actionConflictText`，而 9341 在這裡的兩種
-	 * 成因（狀態不符／已有作業）與端點 52 的「無法確認服務商端」完全無關 ——
-	 * 套過去會給出一句與現場對不上的話，而後端的 message 本來就分得出來。
-	 */
 	const submittingResume = async (run: () => Promise<unknown>) => {
 		try {
 			await run();

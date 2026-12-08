@@ -16,21 +16,10 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TaxEvidenceReader 是把稅籍佐證檔讀回位元組的出向面（實作在 client/media）。
-//
-// refID 是 seller_tax_profiles.id：它與 objectKey、refType 合起來是 media 的授權三元組，
-// refType 由實作端固定，本層不需要知道。
 type TaxEvidenceReader interface {
 	ReadTaxEvidence(ctx context.Context, objectKey string, taxProfileID int64) (data []byte, contentType, filename string, err error)
 }
 
-// TaxEvidenceFile 是後台稅籍審核頁的佐證檔下載 usecase（plan 8f-1）。
-//
-// 授權述詞由 invoice 持有：該 store 的稅務資格存在，且在 document_id 的位置上有一份佐證。
-// 取代已刪除的通用 admin 機敏下載（任何管理員以連號 asset ID 讀任何機敏檔、不驗歸屬）。
-//
-// 🔴 查無 store、查無稅務資格、位置不存在一律回同一個 9301，與 DocumentFile 同一個出口，
-// 不讓呼叫端分辨「這個 store 有資格但沒有這份」與「沒有這個 store」。
 type TaxEvidenceFile struct {
 	issuers  domain.IssuerRepository
 	profiles domain.SellerTaxProfileRepository
@@ -42,14 +31,12 @@ type TaxEvidenceFile struct {
 
 const auditResourceTaxEvidence = "INVOICE_TAX_EVIDENCE"
 
-// TaxEvidenceContent 是下載結果。
 type TaxEvidenceContent struct {
 	Data        []byte
 	ContentType string
 	FileName    string
 }
 
-// NewTaxEvidenceFile 組出稅籍佐證檔下載 usecase。
 func NewTaxEvidenceFile(
 	issuers domain.IssuerRepository,
 	profiles domain.SellerTaxProfileRepository,
@@ -60,14 +47,6 @@ func NewTaxEvidenceFile(
 	return &TaxEvidenceFile{issuers: issuers, profiles: profiles, audit: audit, media: media, now: time.Now, log: log}
 }
 
-// Read 讀 storeID 的稅務資格上第 documentID 份佐證，actorAccountID 是讀取的管理員。
-//
-// 🔴 **先記存取紀錄、再向 media 讀 bytes，fail-closed**：稽核寫不進去就不送內容
-// （同 recordPIIReveal 的裁定；證件影像是 P 類資料，「誰看了什麼」必須留痕）。
-// actor 缺漏（header 沒注入）一律當作查無，不匿名放行。
-//
-// documentID 的定義與 GetTaxReview 的 TaxDocumentInfo.document_id 相同：
-// evidence_object_keys 的 1 起算位置，順序來自 domain.SellerTaxProfile.EvidenceKeys。
 func (u *TaxEvidenceFile) Read(ctx context.Context, actorAccountID, storeID, documentID int64) (TaxEvidenceContent, error) {
 	if actorAccountID <= 0 || storeID <= 0 || documentID <= 0 {
 		return TaxEvidenceContent{}, errDocumentNotFound()

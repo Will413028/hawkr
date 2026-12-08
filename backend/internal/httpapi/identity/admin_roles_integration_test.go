@@ -60,8 +60,6 @@ func (f *fixture) post(t *testing.T, procedure, tok string) (int, string) {
 
 const kycDocument = "/api/files/admin/seller/kyc_applications/not-a-uuid/documents/0"
 
-// 零角色的管理員（Access 白名單登入一次的人）：每一支 admin 方法都被拒絕，只有 GetSession 與 SignOut 成功；檔案與舊 gateway 的
-// 請求被擋在 handler 與轉發之前。沒有管理員 principal 的請求（沒有 token、顧客）照舊轉發。
 func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	t.Parallel()
 	var forwarded atomic.Int64
@@ -115,7 +113,6 @@ func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	}
 }
 
-// OWNER 通過每一道檢查；撤銷之後的下一個請求就被拒（不快取）。
 func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testing.T) {
 	t.Parallel()
 	var forwarded atomic.Int64
@@ -160,7 +157,6 @@ func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testin
 	}
 }
 
-// 顧客的 token 打 admin 的方法與檔案路由仍是 audience 的拒絕。
 func TestCustomerTokenCannotReachAdminRoutes(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})

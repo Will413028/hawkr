@@ -1,6 +1,3 @@
-// Package kyc 是賣家的 KYC 認證：賣家填寫草稿、送出與取消，管理員審核（核准、退回、讀公司補充文件），以及統編的身分比對
-// （ADR 2026-11-13-seller-platform-review-and-identity-matching「申請、草稿與審核」）。申請以 store_id 為鍵；平台不收身分證號、銀行帳號與證件影像（收款開通 ADR D22），統編以 blind index 比對；
-// 人工決定與稽核紀錄在寫入的同一個 transaction，補充文件的 media 引用由收斂 job 維護。
 package kyc
 
 import (
@@ -29,43 +26,37 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Identity 是 KYC 需要的 identity 公開 API：帳號的聯絡信箱（送出時要有，核准時快照到收款帳戶）。
 type Identity interface {
 	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
 }
 
-// Deps 外部依賴；clock 由組裝點注入。MAC 必填（seller.New 檢查）：統編的 blind index 要有金鑰。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Jobs   jobs.ReportingEnqueuer
 	Media  model.Media
-	// Exposure 是可曝光的公告：申請的狀態是開通閘門（平台審核核准）的輸入，每個改變它的寫入在 transaction 的最後呼叫。
+
 	Exposure *exposure.Service
-	// Payment 是收款帳戶的擁有者（payment 模組）：核准的 transaction 內寫「建立中」的列並排入建立 job（收款開通 ADR D16、D28）。
+
 	Payment  Payment
 	Identity Identity
 	MAC      *seal.MAC
-	// Registry 是登記資料來源（公司型申請送件時的查詢快照）；必填：公開資料，沒有「沒有設定」的情形。
+
 	Registry Registry
 	Now      func() time.Time
 	Logger   *slog.Logger
 }
 
-// Payment 是 payment 模組的公開 API 中核准用到的部分。RequestAccount 在呼叫方的 transaction 內只 INSERT 帳戶列（既有的列不改）並排入建立 job，
-// 不鎖 payment 的既有列（全域鎖順序 payment 先於 seller，核准已鎖住店家與申請列）。
 type Payment interface {
 	Configured() bool
 	RequestAccount(ctx context.Context, storeID int64, now time.Time) error
 }
 
-// Service 是 KYC 的 use case。
 type Service struct {
 	d Deps
 	p protector
 }
 
-// New 建立服務。
 func New(d Deps) *Service {
 	if d.Registry == nil || d.Payment == nil || d.Identity == nil {
 		panic("kyc: Registry, Payment and Identity are required")
@@ -81,7 +72,6 @@ func (s *Service) contactEmail(ctx context.Context, accountID int64) (string, bo
 	return c.Address, true, nil
 }
 
-// OwnerContactEmail 回傳店家所屬帳號目前的聯絡信箱（與送審檢查同一個解析：contactEmail）；店家不存在或帳號沒有可用的信箱時 ok 是 false。
 func (s *Service) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
 	owner, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -122,9 +112,6 @@ func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID i
 	return row, model.Authorize(current, c)
 }
 
-// SaveDraft 部分更新草稿（店家還沒有申請時建立，ExpectedVersion 為 0）：被退回的申請在這裡回到 DRAFT 重新編輯。
-// 授權由模組做（申請以帳號目前的店家為準，不接受別人的申請 ID，盤點 D22）；需要 CapStorefrontWrite。全部輸入先驗證才寫入；
-// 補充文件在 transaction 外轉正（不建立引用），寫入的 transaction 內把被換掉的文件記成退場並排入引用的同步。必須在 transaction 外呼叫。
 func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.KYCApplication, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.KYCApplication{}, err
@@ -269,7 +256,6 @@ func (s *Service) lockCurrent(ctx context.Context, q *store.Queries, storeID int
 	return &locked, nil
 }
 
-// Mine 回傳帳號目前店家的申請（帶補充文件與最近一次退回的理由）；沒有申請時回 NotFound。
 func (s *Service) Mine(ctx context.Context, accountID int64) (model.KYCApplication, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.KYCApplication{}, err
@@ -326,9 +312,6 @@ func (s *Service) viewWithReviews(ctx context.Context, q *store.Queries, row sto
 	return out, views, nil
 }
 
-// Submit 送出申請：草稿與被退回的申請都能直接送出，不必先回到草稿；審核中與已核准的不能送出（model.CanEditKYC）。必填欄位齊全才能送出，並先比對身分（命中別的帳號生效中的處分時失敗，回泛用錯誤；權威的
-// 比對在核准時）。同意的文件（AcceptedAgreements）先於一切業務檢查驗證（種類不對回 InvalidInput，版本不是現行版本回
-// FailedPrecondition 的 AGREEMENT_OUTDATED）。寫入、同意紀錄、審核紀錄（SUBMIT）與 KYCSubmitted 在同一個 transaction。
 func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KYCApplication, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.KYCApplication{}, err
@@ -408,8 +391,6 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 	return out, err
 }
 
-// Cancel 取消草稿或審核中的申請（已核准的不能取消；被退回的申請就留著，不需要取消）。取消後申請的證件引用由收斂 job
-// 全部釋放；店家可以重新建立申請。
 func (s *Service) Cancel(ctx context.Context, in model.CancelKYCInput) (model.KYCApplication, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.KYCApplication{}, err

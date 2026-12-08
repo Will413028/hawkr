@@ -97,7 +97,6 @@ func TestManualUnlock_Request_SecondRequestReturns9344WithExistingID(t *testing.
 	}
 }
 
-// 逾期之後可以重新發起——這正是 ExpireStale 存在的理由（partial unique 的名額釋放）。
 func TestManualUnlock_Request_AfterExpiryCanRequestAgain(t *testing.T) {
 	fx := newJobFixture(cancelledJob(5), docAt("ISSUE_FAILED", ""))
 	if _, err := fx.uc.RequestManualUnlock(context.Background(), requestInput()); err != nil {
@@ -172,7 +171,6 @@ func TestManualUnlock_Request_RejectsBadEvidence(t *testing.T) {
 	}
 }
 
-// 1000 字整是**合法**的：邊界寫錯一格會讓 DB 的 CHECK 與應用層互相矛盾。
 func TestManualUnlock_Request_AcceptsExactly1000Runes(t *testing.T) {
 	fx := newJobFixture(cancelledJob(5), docAt("ISSUE_FAILED", ""))
 	in := requestInput()
@@ -243,7 +241,6 @@ func TestManualUnlock_Approve_RejectsSameActorAsRequester(t *testing.T) {
 	}
 }
 
-// 第二道雙人守衛：覆核的人不得是當初**提出取消**的那一位（J29 的 SQL 述詞）。
 func TestManualUnlock_Approve_RejectsCancelRequesterAsApprover(t *testing.T) {
 	fx, unlockID := approveFixture(t)
 
@@ -527,8 +524,6 @@ func TestManualUnlock_Approve_ChainsJ28ThenJ29(t *testing.T) {
 	}
 }
 
-// 覆核者不得是當初提出取消的那一位——J28 這條路徑上，違反它的後果是 DB 的
-// chk_invop_two_person 回 23514（一句 500），所以應用層的 pre-read 必須先擋。
 func TestManualUnlock_Approve_BlockedPathRejectsCancelRequester(t *testing.T) {
 	fx, unlockID := blockedApproveFixture(t)
 
@@ -545,7 +540,6 @@ func TestManualUnlock_Approve_BlockedPathRejectsCancelRequester(t *testing.T) {
 	}
 }
 
-// 駁回不走 J28：job 留在 CANCEL_BLOCKED_UNKNOWN，之後仍可重新發起。
 func TestManualUnlock_Approve_BlockedPathRejectDoesNotConfirmCancel(t *testing.T) {
 	fx, unlockID := blockedApproveFixture(t)
 
@@ -564,11 +558,6 @@ func TestManualUnlock_Approve_BlockedPathRejectDoesNotConfirmCancel(t *testing.T
 	}
 }
 
-// #3112 的根本修法：非開立類不得進入 A4 的解鎖環節。
-//
-// 解鎖的目的是「讓賣家自行開立並回報號碼」（端點 56），而作廢／折讓／查詢
-// 沒有那個號碼 ⇒ 解鎖之後**沒有任何出口**，job 會永遠停在 MANUAL_PROCESS_ALLOWED。
-// 在入口擋掉比在端點 56 才說「走不通」好：後者是已經走進死路才告訴你。
 func TestManualUnlock_Request_RejectsNonIssuanceType(t *testing.T) {
 	for _, ot := range []string{
 		codemeta.InvoiceOperationTypeVoid.Value,
@@ -589,7 +578,6 @@ func TestManualUnlock_Request_RejectsNonIssuanceType(t *testing.T) {
 	}
 }
 
-// 開立類仍走得通（守衛沒有放寬過頭）。
 func TestManualUnlock_Request_IssuanceTypeStillAllowed(t *testing.T) {
 	op := cancelledJob(5)
 	op.OperationType = codemeta.InvoiceOperationTypeReissue.Value
@@ -620,8 +608,6 @@ func (f *fakeUnlockEvidence) FinalizeUnlockEvidence(_ context.Context, token str
 	return f.key, f.err
 }
 
-// ReadUnlockEvidence 鏡射 media 的授權形狀：(objectKey, refID) 一起授權，
-// refID 傳錯的症狀是「資產不存在」而不是「無權存取」⇒ 替身也用 refID 判。
 func (f *fakeUnlockEvidence) ReadUnlockEvidence(_ context.Context, objectKey string, opID int64) ([]byte, string, string, error) {
 	f.readKeys = append(f.readKeys, objectKey)
 	f.readOps = append(f.readOps, opID)
@@ -654,7 +640,6 @@ func TestManualUnlock_Request_FinalizesStagedToken(t *testing.T) {
 	}
 }
 
-// objectKey 與 stagedToken 二擇一：兩個都給時無法判斷哪個才是這次要存的。
 func TestManualUnlock_Request_RejectsBothKeyAndToken(t *testing.T) {
 	fx := newJobFixture(blockedJob(5), docAt("ISSUE_FAILED", ""))
 	fx.uc.unlockEvidence = &fakeUnlockEvidence{key: "k"}
@@ -671,7 +656,6 @@ func TestManualUnlock_Request_RejectsBothKeyAndToken(t *testing.T) {
 	}
 }
 
-// 換發失敗 ⇒ 整筆失敗，不得留下一列指向不存在證據的解鎖請求。
 func TestManualUnlock_Request_FinalizeFailureAborts(t *testing.T) {
 	fx := newJobFixture(blockedJob(5), docAt("ISSUE_FAILED", ""))
 	fx.uc.unlockEvidence = &fakeUnlockEvidence{err: errors.New("media down")}
@@ -688,7 +672,6 @@ func TestManualUnlock_Request_FinalizeFailureAborts(t *testing.T) {
 	}
 }
 
-// #3108 第 4 件：覆核者下載證據檔。
 func TestManualUnlock_ReadEvidence(t *testing.T) {
 	newFx := func(key *string) (*jobFixture, *fakeUnlockEvidence) {
 		fx := newJobFixture(blockedJob(5), docAt("ISSUE_FAILED", ""))

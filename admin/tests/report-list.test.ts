@@ -34,10 +34,6 @@ import {
 } from "../src/lib/policy-category";
 import { report, T0, ts } from "./fixtures/report-fixtures";
 
-/**
- * 商家通報清單的純邏輯：三個分頁各自送給伺服器的請求與篩選、類別選項、空狀態文字、欄位文字。
- */
-
 const [AWAITING, CASES, ALL] = REPORT_LIST_TABS;
 
 test("三個分頁：待分案｜案件｜所有通報，各自的來源與類別選項（檢舉人可選的 12 類、平台判定的 12 類、全部 13 類）", () => {

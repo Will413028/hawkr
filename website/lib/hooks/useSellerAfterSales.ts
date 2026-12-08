@@ -11,30 +11,14 @@ import {
 import { useQueryIdentity } from "./useQueryIdentity";
 
 interface UseSellerAfterSalesResult {
-	/** Raw cases (single page of 100) — drives the 售後處理 case table on the
-	 * 異常處理 tab. Includes terminal cases (50/60/70); the panel filters them
-	 * behind the 顯示已結案 toggle. */
 	records: AfterSaleCase[];
-	/** `orderNo → AfterSaleCase` (latest case per order; rejected/cancelled excluded). */
+
 	lookup: Map<string, AfterSaleCase>;
 	loading: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
 }
 
-/**
- * Seller-side after-sale case lookup, indexed by `orderNo`.
- *
- * Mirrors APP `sellerAfterSaleLookupProvider` (`keepAlive`-cached): the
- * Map drives the order list's "待處理 / 售後處理" chip counts and the
- * expanded row's after-sale summary block. Auto-refetches when the
- * active role flips so a seller-buyer toggle doesn't leak stale data.
- *
- * The lookup excludes REJECTED(60) / CANCELLED(70) cases — those didn't enter
- * the refund flow and would mislead the seller if surfaced on order rows. It
- * keeps CLOSED(50), so completed coupon/refund decisions can still move a
- * delivered order out of the generic 配送中 bucket.
- */
 export function useSellerAfterSales(): UseSellerAfterSalesResult {
 	const identity = useQueryIdentity();
 	const enabled = identity.activeRole === "seller";
@@ -45,7 +29,7 @@ export function useSellerAfterSales(): UseSellerAfterSalesResult {
 			return records;
 		},
 		enabled,
-		// which the global 30s staleTime then treats as up-to-date and skips the
+
 		placeholderData: [] as AfterSaleCase[],
 	});
 	const records = useMemo(

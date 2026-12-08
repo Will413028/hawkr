@@ -32,7 +32,6 @@ const GENERIC_BFF_FORWARDED_HEADERS = new Set([
 	"tracestate",
 ]);
 
-/** Generic browser requests may forward representation/trace metadata only. */
 export function isAllowedGenericBffRequestHeader(name: string): boolean {
 	return GENERIC_BFF_FORWARDED_HEADERS.has(name.toLowerCase());
 }
@@ -57,7 +56,6 @@ export function isReservedDelegatedOperationHeader(name: string): boolean {
 	);
 }
 
-/** The catch-all BFF must never proxy the dedicated operation namespace. */
 export function isDelegatedOperationNamespace(path: string[]): boolean {
 	return path.some((rawSegment) => {
 		let segment = rawSegment;

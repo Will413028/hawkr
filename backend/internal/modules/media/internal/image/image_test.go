@@ -647,7 +647,6 @@ func TestAnimatedWebPOutputCarriesNoMetadata(t *testing.T) {
 	wantNoMetadata(t, load(t, res.Data, image.WebP), res.Data)
 }
 
-// libvips 能解碼、但不在允許清單內的格式必須在辨認階段就被拒絕：回 ErrUnrecognized，且不是解碼失敗的 ErrMalformed。
 func TestDecodableButDisallowedFormatIsUnrecognized(t *testing.T) {
 	src := load(t, pngBytes(t, solid(8, 8, color.NRGBA{1, 2, 3, 255})), image.PNG)
 	tiff, err := src.TiffsaveBuffer(nil)

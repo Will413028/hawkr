@@ -14,7 +14,6 @@ import (
 
 func text(s string) *string { return &s }
 
-// 送出只要求市集登記資料（企業的公司名稱與統編）；身分、銀行、證件與收款聯絡信箱不在申請的必填之內（信箱是帳號的聯絡信箱，送出時另外檢查）。
 func TestRequirementsAreMarketplaceDataOnly(t *testing.T) {
 	var fields []string
 	for _, r := range requirements {
@@ -46,8 +45,6 @@ func (f fakeIdentity) ContactEmail(context.Context, int64) (identity.ContactEmai
 	return f.email, f.ok, f.err
 }
 
-// 送審要求帳號有聯絡信箱：identity 說沒有（含已驗證信箱格式不合又沒自填）回 failed_precondition 與 CONTACT_EMAIL_REQUIRED；有的原樣採用 identity 給的值，seller 不再有第二份格式規則。
-// mutation：requireContactEmail 不檢查 ok → 「none」失敗；seller 又自己正規化 → 「identity 的值原樣」失敗。
 func TestContactEmailIsRequiredAndTakenFromIdentity(t *testing.T) {
 	_, err := (&Service{d: Deps{Identity: fakeIdentity{}}}).requireContactEmail(context.Background(), 1)
 	var ae *apperr.Error

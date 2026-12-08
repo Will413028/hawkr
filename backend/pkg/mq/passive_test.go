@@ -33,10 +33,6 @@ func TestIsNotFound(t *testing.T) {
 	}
 }
 
-// 404（passive 模式下 queue 未佈建）要跟 406 一樣被 partition 成 skip，
-// 不是 abort 整條連線進重連風暴。寫法鏡射 resilient_isolation_test.go:55-68 的
-// TestPartitionConsumable_AllSkipped（簽名：partitionConsumable(subs, declareFunc)
-// 回傳 ([]Subscription, error)——skipped 只 log 不回傳）。
 func TestPartitionConsumableSkipsNotFound(t *testing.T) {
 	subs := []Subscription{{Queue: "missing.queue", Exchange: "x"}}
 	declare := func(sub Subscription) error {

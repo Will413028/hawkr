@@ -1,8 +1,3 @@
-// Package upload 是暫存上傳的生命週期：BeginUpload、CompleteUpload、Confirm、GetUpload 與處理 job 的狀態轉換。
-//
-// 狀態機在 db/schema.sql 的 staged_uploads 上方：每個轉換都是條件式 UPDATE（WHERE state=<預期>），受影響 0 列就是輸給對方
-// （GC、另一次處理、另一個確認），呼叫端重讀該列判斷原因。呼叫物件儲存的函式（BeginUpload、Process）不收 transaction 參數，
-// 並在入口以 model.RequireNoTx 拒絕帶 transaction 的 ctx；Confirm 相反，必須在擁有者的 transaction 內。
 package upload
 
 import (
@@ -32,21 +27,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Deps 是服務的依賴。
 type Deps struct {
 	DB    *db.DB
 	Jobs  jobs.Enqueuer
 	Store storage.Store
-	// Process 是處理 job 的內容：讀暫存物件、驗證、剝除或加密、寫 FinalKey。永久失敗回 model.Permanent，其餘視為暫時失敗。
+
 	Process ProcessFunc
 	NewID   func() uuid.UUID
 	Now     func() time.Time
 	Logger  *slog.Logger
-	// Keyring 是機敏資產的 KEK 金鑰環；nil 時機敏上傳、讀取與重新包裹回 model.ErrNoKeyring。
+
 	Keyring *secure.Keyring
 }
 
-// Service 是暫存上傳的服務。
 type Service struct {
 	d                  Deps
 	secureSlots        chan struct{}
@@ -54,7 +47,6 @@ type Service struct {
 	afterRewrapUploads func(context.Context)
 }
 
-// New 建立服務；必要的依賴缺少時 panic（組裝錯誤，啟動就該失敗）。
 func New(d Deps) *Service {
 	if d.DB == nil || d.Jobs == nil || d.Store == nil || d.Process == nil || d.NewID == nil || d.Now == nil {
 		panic("media/upload：DB、Jobs、Store、Process、NewID 與 Now 是必要的")
@@ -74,15 +66,13 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// BeginInput 是 BeginUpload 的宣告；預簽 PUT 的簽章綁這些值。預簽直傳只給 public，機敏檔案走 BeginSecureUpload 與 PutSecureChunk。
 type BeginInput struct {
 	Size        int64
 	ContentType string
-	// MD5 是內容 MD5 的標準 base64。
+
 	MD5 string
 }
 
-// BeginResult 是 BeginUpload 的結果。Token 只在這裡出現一次，資料表只存雜湊。
 type BeginResult struct {
 	ID        uuid.UUID
 	Token     string
@@ -91,17 +81,15 @@ type BeginResult struct {
 	ExpiresAt time.Time
 }
 
-// Status 是 GetUpload 的結果。
 type Status struct {
 	State        model.UploadState
 	RejectReason model.RejectReason
 	ExpiresAt    time.Time
 }
 
-// ConfirmedAsset 是 Confirm 回傳的資產：只描述這筆暫存對應的資產。
 type ConfirmedAsset struct {
 	ID uuid.UUID
-	// ObjectKey 是公開資產的 object key（擁有者只存 key，URL 讀取時組裝）；機敏資產是前綴 secure/<資產 ID>/。
+
 	ObjectKey   string
 	Visibility  model.Visibility
 	ContentType string
@@ -208,7 +196,6 @@ func (s *Service) own(ctx context.Context, uploader model.Uploader, token string
 	return row, nil
 }
 
-// Begin 建立暫存列並回傳預簽 PUT 與不透明 token。先簽網址、後寫列：寫列失敗時沒有網址外流。不得在 transaction 內呼叫。
 func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginInput) (BeginResult, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return BeginResult{}, err
@@ -240,8 +227,6 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 	return BeginResult{ID: id, Token: token, URL: presigned.URL, Headers: presigned.Headers, ExpiresAt: expiresAt}, nil
 }
 
-// Complete 驗上傳者，把 PENDING（只有 public 會有）轉 UPLOADED、記下正式 key，並在同一個 transaction 排處理 job。重入（已經 UPLOADED 或更後面）
-// 直接成功，不重複排 job。列已過期回 FailedPrecondition。
 func (s *Service) Complete(ctx context.Context, uploader model.Uploader, token string) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		row, err := s.own(ctx, uploader, token)
@@ -268,7 +253,6 @@ func (s *Service) Complete(ctx context.Context, uploader model.Uploader, token s
 	})
 }
 
-// Get 回傳暫存列的狀態與拒絕原因，給 client 輪詢；只有上傳者本人看得到。有 CONFIRMED 認領就是 CONFIRMED（不論 settle 是否已物化）。
 func (s *Service) Get(ctx context.Context, uploader model.Uploader, token string) (Status, error) {
 	row, err := s.own(ctx, uploader, token)
 	if err != nil {
@@ -288,10 +272,6 @@ func (s *Service) Get(ctx context.Context, uploader model.Uploader, token string
 	return st, nil
 }
 
-// Confirm 在擁有者的 transaction 內確認暫存（B1-D25）：只接受 READY、未過期、上傳者相符的列，只新增一列 CONFIRMED 認領，不更新任何 media 既有的列。
-// 同一個 transaction 內重入回同一個資產（資產在同 transaction 已被請求刪除則 MediaAssetUnavailable）；token 已在別的 transaction 確認過回
-// FailedPrecondition，避免一個資產被兩個擁有者共用（B1-D23）。與 GC 搶同一個認領鍵，只有一方成功。
-// want 是擁有者要的可見性，暫存的可見性不符回 InvalidInput，在寫認領之前拒絕。ctx 必須帶 transaction，確認才會與業務列一起提交或回滾。
 func (s *Service) Confirm(ctx context.Context, uploader model.Uploader, token string, want model.Visibility) (ConfirmedAsset, error) {
 	if err := model.RequireTx(ctx); err != nil {
 		return ConfirmedAsset{}, err
@@ -375,12 +355,10 @@ func deriveState(a store.GetAssetViewRow) model.AssetState {
 	return model.DeriveAssetState(model.AssetState(a.State), a.Confirmed, a.DeleteRequested)
 }
 
-// AssetState 回傳資產推導後的狀態（B1-D25）；資產不存在回 pgx.ErrNoRows。給擁有者的測試與診斷，不得在擁有者 transaction 內拿來判斷業務。
 func (s *Service) AssetState(ctx context.Context, assetID uuid.UUID) (model.AssetState, error) {
 	return AssetStateOf(ctx, s.d.DB, assetID)
 }
 
-// AssetStateOf 是 AssetState 的本體：GetAssetView 加 model.DeriveAssetState，不重寫謂詞。
 func AssetStateOf(ctx context.Context, d *db.DB, assetID uuid.UUID) (model.AssetState, error) {
 	a, err := store.New(d.Conn(ctx)).GetAssetView(ctx, assetID)
 	if err != nil {
@@ -389,7 +367,6 @@ func AssetStateOf(ctx context.Context, d *db.DB, assetID uuid.UUID) (model.Asset
 	return deriveState(a), nil
 }
 
-// CountAssetsInState 回傳推導後處於 want 的資產數（逐筆經 GetAssetView，與 AssetStateOf 同一條推導路徑）。
 func CountAssetsInState(ctx context.Context, d *db.DB, want model.AssetState) (int, error) {
 	ids, err := store.New(d.Conn(ctx)).ListAssetIDs(ctx)
 	if err != nil {

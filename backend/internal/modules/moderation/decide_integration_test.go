@@ -48,7 +48,6 @@ func (f *fixture) suspended(t *testing.T, accountID int64) bool {
 	return f.count(t, "SELECT count(*) FROM identity.accounts WHERE id = $1 AND suspended_at IS NOT NULL", accountID) == 1
 }
 
-// SD11 的處置面與 SD10：隱藏、警告、停權各自經擁有處分的模組留下紀錄，來源參照指到案件。
 func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -89,7 +88,6 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	}
 }
 
-// 回滾：處置之後結案 UPDATE 失敗（版本過期），處置與紀錄全部回滾，被處置的內容與帳號狀態不變。
 func TestDecideRollsBackTheActionWhenCloseLosesTheRace(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -134,7 +132,6 @@ func TestDecideRollsBackTheActionWhenCloseLosesTheRace(t *testing.T) {
 	}
 }
 
-// SD10：店家不能被停權，店家寫的內容只能走內容下架；處置種類與對象或作者不搭配時什麼都不寫、案件仍是進行中。
 func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -191,7 +188,6 @@ func TestTakedownCategoryMustApplyToTheTargetContentKind(t *testing.T) {
 	}
 }
 
-// 有店的帳號不能停權：案件仍是進行中，帳號沒有被停權。
 func TestBanRefusesAnAccountThatOwnsAStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -210,7 +206,6 @@ func TestBanRefusesAnAccountThatOwnsAStore(t *testing.T) {
 	}
 }
 
-// 店家分支：店家取自案件快照並向 social 核對內容歸屬，案件記下建立的措施；成功時措施、認定的來源檢舉與結案同一個 transaction，貼文隨之下架。
 func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -253,7 +248,6 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	}
 }
 
-// 內容已在生效中的下架措施之下（例如後台貼文頁先下架）：DecideCase TAKEDOWN 綁定既有措施並結案，不建第二個措施、不產生新的認定。
 func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -286,7 +280,6 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 	}
 }
 
-// 被檢舉的貼文在決議前已被清除：歸屬以案件快照核對，措施照常建立。
 func TestTakedownAfterThePostIsPurgedStillCreatesTheMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -323,7 +316,6 @@ DELETE FROM social.posts WHERE id = $1`, w.post.ID)
 	}
 }
 
-// 鎖順序：moderation 建立內容下架與 accountdeletion 並行，不死結，也沒有半套狀態。
 func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -176,8 +176,6 @@ func (m *monolith) newCustomer(t *testing.T, withStore bool) (token, storeID str
 	return token, storeID
 }
 
-// TestMonolith 對單體的 Connect 入口跑同一份情境（D8）。每個情境用自己的一組帳號與店家（買家是 dev session，賣家是 dev session 加一家可曝光的店）；
-// 管理員是 dev 管理員（OWNER）。全部情境共用一個資料庫，情境只看名稱帶自己 nonce 的商品。
 func TestMonolith(t *testing.T) {
 	m := startMonolith(t)
 	for _, sc := range scenarios {

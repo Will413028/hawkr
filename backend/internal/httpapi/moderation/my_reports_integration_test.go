@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// 真的社群與店家兩個模組、真的資料庫：兩邊的建立時間交錯，分頁讀完不重複、不遺漏、時間序，而且只看得到呼叫者自己的檢舉。
 func TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly(t *testing.T) {
 	s := startAdminStack(t)
 	ctx := t.Context()

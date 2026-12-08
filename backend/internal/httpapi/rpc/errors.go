@@ -21,26 +21,19 @@ import (
 
 const errorDomain = "hawkr"
 
-// LocalizedMessage 回傳給使用者看的文字；locale 一律取自文字本身（Message.Locale 是實際使用的語系，缺字退回 zh-TW 時就是 zh-TW，
-// ADR 2026-10-17-multi-locale-architecture D3），不接受另外傳入的語系。錯誤的 detail 與回應裡非錯誤的使用者文字（例如動作不能做的原因）用同一個型別。
 func LocalizedMessage(m uitext.Message) *errdetails.LocalizedMessage {
 	return &errdetails.LocalizedMessage{Locale: string(m.Locale), Message: m.Text}
 }
 
-// CommonText 回 Connect code 的預設使用者文字：共用文案目錄的 common.error.<CODE>，語系取自 ctx 的請求語系（uitext.LocaleFrom）。
-// 傳輸層自己判斷的錯誤（未登入、無權操作、服務暫時不可用、系統錯誤）的文字只有這一個來源。
 func CommonText(ctx context.Context, code connect.Code) uitext.Message {
 	m, _ := uitext.For(uitext.LocaleFrom(ctx)).CommonError(strings.ToUpper(code.String()))
 	return m
 }
 
-// CommonError 回帶預設文字（CommonText）的 Connect 錯誤；給入口中介層自己寫回應時用。
 func CommonError(ctx context.Context, code connect.Code) *connect.Error {
 	return toConnect(ctx, userError(code, CommonText(ctx, code))).err
 }
 
-// CommonFailure 回帶預設文字（CommonText）的錯誤值，給 handler 以 return 回傳，由 interceptor 轉成 Connect 錯誤；
-// 語系取自 ctx。與 CommonError 不同：CommonError 回的 *connect.Error 不是 toConnect 認得的來源。
 func CommonFailure(ctx context.Context, code connect.Code) error {
 	return userError(code, CommonText(ctx, code))
 }
@@ -53,26 +46,18 @@ type transportError struct {
 
 func (e *transportError) Error() string { return e.code.String() + ": " + e.message }
 
-// Error 回傳傳輸層判斷的錯誤，例如 ID 格式錯、page token 無法解讀、修改沒帶 etag。這些是 client 的錯，
-// message 只給開發者看，不帶 LocalizedMessage：client 顯示該 code 的預設文字。
 func Error(code connect.Code, format string, args ...any) error {
 	return &transportError{code: code, message: fmt.Sprintf(format, args...)}
 }
 
-// UserError 回傳 Connect 的錯誤，帶給使用者看的文字（LocalizedMessage）；給 interceptor 之外、自己寫回應的
-// 中介層用（例如入口在解析 session 失敗時回 unavailable）。
 func UserError(code connect.Code, text string) *connect.Error {
 	return toConnect(context.Background(), userError(code, uitext.Message{Text: text, Locale: uitext.ZhTW})).err
 }
 
-// ConnectError 把模組的錯誤（apperr）轉成 Connect 的錯誤，與 interceptor 的轉換相同；給入口中介層自己寫回應、
-// 又需要帶 ErrorInfo 的 reason 時用。這條路徑在 handler 之外，沒有請求訊息，所以欄位錯誤只有明列的 FieldPaths 能對應
-// （沒有自動的同名對應）；入口中介層的錯誤（session 解析）不是欄位錯誤，沒有缺口。
 func ConnectError(ctx context.Context, err error) *connect.Error {
 	return toConnect(ctx, err).err
 }
 
-// RetryLater 回傳 resource_exhausted，帶共用文案目錄的預設文字（CommonText，語系取自 ctx）與 RetryInfo（wait 之後再試）；給入口的限流用。
 func RetryLater(ctx context.Context, wait time.Duration) *connect.Error {
 	ce := CommonError(ctx, connect.CodeResourceExhausted)
 	addDetail(ce, &errdetails.RetryInfo{RetryDelay: durationpb.New(wait)})
@@ -182,12 +167,6 @@ func addDetail(ce *connect.Error, m proto.Message) {
 	ce.AddDetail(d)
 }
 
-// FieldPaths 把模組回報的欄位（apperr.FieldViolation.Field）對應到請求訊息的路徑（ADR
-// 2026-09-25-api-error-model D4）。key 是模組的欄位名、索引寫成 []；value 是請求裡的 proto 路徑，
-// 其中的 [] 依序填入模組回報的索引，例如 "Banners[].Title" → "banners[].title"。repeated 欄位只列一筆結尾帶 []
-// 的對應："EvidenceTokens[]" → "evidence_staged_tokens[]" 同時涵蓋單一元素的錯誤（"EvidenceTokens[2]" →
-// "evidence_staged_tokens[2]"）與整個欄位的錯誤（"EvidenceTokens" → "evidence_staged_tokens"）。單值欄位被回報成索引欄位
-// （"Reason[2]"）或沒有對應的欄位對應不到，會被當成沒有對應的欄位記錄。
 type FieldPaths map[string]string
 
 func sameNameField(request protoreflect.MessageDescriptor, field string) (string, bool) {
@@ -245,8 +224,6 @@ func withRequest(err error, req any) error {
 	return err
 }
 
-// WithFieldPaths 讓 err 裡的欄位錯誤以 paths 對應到請求的路徑。會回欄位錯誤的模組呼叫，handler 都要
-// 這樣包；對應不到的欄位不放進 BadRequest，interceptor 以 error 等級記錄。
 func WithFieldPaths(err error, paths FieldPaths) error {
 	if err == nil {
 		return nil
@@ -282,8 +259,6 @@ func (p FieldPaths) path(field string) (string, bool) {
 	return path, true
 }
 
-// CheckFieldPaths 回傳 paths 裡在請求訊息 desc 不存在的路徑，給 handler 的測試用：proto 改名時對應表
-// 要跟著改。
 func CheckFieldPaths(desc protoreflect.MessageDescriptor, paths FieldPaths) []string {
 	var missing []string
 	for _, path := range paths {

@@ -274,7 +274,6 @@ func (f *adminFixture) scan(t *testing.T, dest any, query string, args ...any) {
 
 func sid(id int64) string { return strconv.FormatInt(id, 10) }
 
-// 後台的 service 只有管理員能呼叫：沒有登入是 unauthenticated，買家帳號是 permission_denied，而且什麼都不會被寫入。
 func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -330,8 +329,6 @@ func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	}
 }
 
-// 終止合作生效後系統關店：後台的店家讀取帶關店的紀錄（原因 TERMINATION 與造成關店的措施，沒有管理員與理由——它們在措施裡），清單預設不含已關閉的，
-// 明列才有。後台沒有直接關店的方法。
 func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -566,7 +563,6 @@ func (f *adminFixture) deletionState(t *testing.T, accountID, storeID int64) del
 	return out
 }
 
-// DeleteAccount：以管理員為申請者，買家、店家與帳號在同一個 transaction 內關閉與刪除，申請紀錄記下管理員與理由。
 func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -602,7 +598,6 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 	}
 }
 
-// 有未結訂單時帳號、買家與店家一起進入等待（管理員也不能略過），店家等待期間連管理員也不能單獨關店。
 func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -638,7 +633,6 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	}
 }
 
-// 同一個 transaction：關店的最後一步失敗（StoreClosed 的訂閱者回錯誤）時，買家、店家、帳號與申請紀錄整個回滾。
 func TestDeleteAccountRollsEverythingBackWhenAParticipantFails(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -817,7 +811,6 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 	}
 }
 
-// GetStore 的 active_measures 只帶生效中的停權措施：已結束、已撤銷、尚未開始以外的警告都不在；兩個並存的停權措施都帶出。
 func TestGetStoreListsEveryEffectiveSuspensionOfTheAccountAndNothingElse(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -860,10 +853,6 @@ func terminationGrounds(r *adminsellerpb.GetStoreResponse) []pb.TerminationGroun
 	return out
 }
 
-// 措施詳情的關聯帳號帶「建立關聯終止」的生效時機：可以建立的那列有 termination_option（事由 LINKED_ACCOUNT、立即生效不帶時間、zh-TW 的說明句逐字），
-// 已建立關聯終止的那列（不能再建立）不設。
-// mutation：toLinkedAccount 不設 TerminationOption → 可建立的那列斷言失敗；toTerminationOption 不帶 Explanation → 說明句斷言失敗；
-// linkedAccounts 對不能建立的列也填效果 → 已建立的那列斷言失敗。
 func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -937,7 +926,6 @@ func (f *adminFixture) submitKYC(t *testing.T, storeID int64, taxID string) {
 	}
 }
 
-// 內容下架經 Connect 建立：對象與社群類別的認定寫進模組、回應帶對象與不可延長／結束的原因；重送同一個 request_id 回原本那筆；不合格的對象在模組被拒絕，欄位路徑指到 content_takedown。
 func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)

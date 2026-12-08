@@ -14,20 +14,6 @@ import {
 	DelegatedUpstreamUnavailableError,
 } from "../api/_upstream";
 
-/**
- * 交接碼兌換（56 號 §4.5 L1028、S6）。
- *
- * ADM 與代行工作區在兩個不同 host，兩邊的憑證都是 host-only cookie 彼此讀不到。
- * 跨 host 傳遞的是一把**單次、60 秒、與工作階段綁定的兌換碼**；credential 本身
- * 從不離開伺服器之間的連線 —— 它在這支 route handler 內被換到、直接寫進 cookie。
- *
- * ⚠️ **兌換碼絕不出現在 303 的 `Location` 裡**（它是「單獨持有即可操作」的憑證，
- * 放進 URL 等同放進瀏覽器歷史、`Referer` 與任何記錄 URL 的中介層）。
- * ⚠️ **不得自動重試**：code 是單次的，重試必然再失敗。
- * ⚠️ **不得把 gateway 的 `message` 顯示出來**（message 不透傳，§4.4.4）。
- */
-
-/** `dhof_` ＋ 43 字 base64url ＝ 48 字（§8.1.6）。 */
 const HANDOFF_CODE_PATTERN = /^dhof_[A-Za-z0-9_-]{43}$/;
 
 const SECURITY_HEADERS: Record<string, string> = {

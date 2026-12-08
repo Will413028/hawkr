@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 )
 
-// 儲存端 CHECK 的字面上限要等於生成的常數（上限的唯一來源是 api/ 的 limits option）。
 func TestSchemaCheckLimitsMatchGeneratedConstants(t *testing.T) {
 	raw, err := os.ReadFile("../../db/schema.sql")
 	if err != nil {

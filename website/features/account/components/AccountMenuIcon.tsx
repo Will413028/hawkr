@@ -1,14 +1,5 @@
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 
-/**
- * Buyer account menu icons. Used by:
- *   - features/account/components/AccountSidebar.tsx (left rail on /account/*)
- *   - components/shared/Navbar.tsx (buyer dropdown menu)
- *
- * To add an entry, add its key to `AccountMenuIconName` and to
- * `ACCOUNT_MENU_ICONS`.
- */
-
 export type AccountMenuIconName =
 	| "overview"
 	| "orders"

@@ -16,12 +16,10 @@ type adminModule interface {
 	StatsForAdmin(context.Context) (model.AdminStats, error)
 }
 
-// Admin 是 BuyerAdminService 的 handler。
 type Admin struct{ m adminModule }
 
 var _ buyerv1alpha1connect.BuyerAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台 handler。
 func NewAdmin(m adminModule) *Admin { return &Admin{m: m} }
 
 func (h *Admin) GetBuyerStats(ctx context.Context, _ *connect.Request[adminpb.GetBuyerStatsRequest]) (*connect.Response[adminpb.GetBuyerStatsResponse], error) {

@@ -3,11 +3,6 @@ import { ApiClientError, type ApiEnvelope } from "../api/client";
 export type TaggableEvent = { tags?: Record<string, unknown> };
 export type SentryHint = { originalException?: unknown };
 
-/**
- * 把後端 envelope 的 traceId 釘成 Sentry tag `backend_trace_id`，讓前端 error
- * 連到它在 Grafana Tempo 的 trace。設計成純函式，在各 Sentry.init 的 beforeSend
- * 內 compose 使用。非 ApiClientError 或無 traceId 時原樣返回。
- */
 export function tagBackendTrace<T extends TaggableEvent>(
 	event: T,
 	hint?: SentryHint,

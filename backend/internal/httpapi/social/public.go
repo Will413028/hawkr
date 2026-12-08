@@ -1,5 +1,3 @@
-// Package social 是 social 模組的 Connect handler：前台的 hawkr.social.v1alpha1。這裡只做欄位的轉換與顯示資料的組裝
-// （店家卡片來自 seller、買家名稱與頭像來自 buyer、店家封鎖來自 seller 的批次查詢），規則在 internal/modules/social。
 package social
 
 import (
@@ -27,10 +25,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
 )
 
-// DefaultTrending 是 SuggestTrendingPosts 沒有指定 max_results 時回傳的篇數。
 const DefaultTrending = 10
 
-// Reads 是貼文與留言的讀取來源（*social.Module）。
 type Reads interface {
 	PublicPost(ctx context.Context, c social.Caller, id uuid.UUID) (social.Post, error)
 	ListFeed(ctx context.Context, c social.Caller, after *social.PostCursor, size int32) (social.PostPage, error)
@@ -47,20 +43,17 @@ type Reads interface {
 	GetForumThread(ctx context.Context, c social.Caller, storeID int64, threadID uuid.UUID, size int32) (social.ForumThreadView, error)
 }
 
-// Buyers 是呼叫者的買家身分與留言作者顯示資料的來源（*buyer.Module）。
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
-// Stores 是呼叫者此刻的店、店家卡片與店家封鎖的來源（*seller.Module）。
 type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
 }
 
-// ProductInfo 是貼文帶的商品的顯示資料（catalog 的卡片）。
 type ProductInfo struct {
 	ID       uuid.UUID
 	StoreID  int64
@@ -68,12 +61,10 @@ type ProductInfo struct {
 	ImageKey string
 	MinPrice int64
 	MaxPrice int64
-	// Available 是現在可以購買（上架且有庫存）。
+
 	Available bool
 }
 
-// Products 以一個批次取得商品顯示資料；includeInactive 為假時只回上架中的，
-// 缺少的 ID（已刪除或被排除）不在回傳裡。
 type Products interface {
 	Cards(ctx context.Context, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductInfo, error)
 }
@@ -92,12 +83,10 @@ type presenter struct {
 
 const productBudget = 500 * time.Millisecond
 
-// Views 是瀏覽打點的寫入端（*social.Module）。
 type Views interface {
 	RecordView(ctx context.Context, c social.Caller, postID uuid.UUID, v social.Viewer) (bool, error)
 }
 
-// Public 實作 SocialPublicService。
 type Public struct {
 	*presenter
 	reads Reads
@@ -107,7 +96,6 @@ type Public struct {
 
 var _ socialv1alpha1connect.SocialPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立前台的 handler；webOrigin 組貼文的單篇網址，不可是零值；now 是熱門標籤預設時間窗的終點，nil 時用 time.Now。
 func NewPublic(reads Reads, views Views, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, now func() time.Time, log *slog.Logger) (*Public, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
@@ -162,8 +150,6 @@ func (h *Public) GetPost(ctx context.Context, req *connect.Request[pb.GetPostReq
 	return connect.NewResponse(&pb.GetPostResponse{Post: posts[0]}), nil
 }
 
-// RecordPostView 只計觀看者讀得到的貼文，而且店主看自己的貼文不計（由模組依貼文的店家排除）；管理員代行的讀取不記錄（回成功、不寫入）；讀不到與沒有計入都回成功，不洩漏貼文是否存在。
-// 停權的帳號與無效的憑證在入口已經是訪客，這裡自然計為匿名瀏覽。每個來源 IP 的額度在入口（httpapi 的 tierPostView）。
 func (h *Public) RecordPostView(ctx context.Context, req *connect.Request[pb.RecordPostViewRequest]) (*connect.Response[pb.RecordPostViewResponse], error) {
 	id, err := rpc.ParseUUID("post_id", req.Msg.GetPostId())
 	if err != nil {

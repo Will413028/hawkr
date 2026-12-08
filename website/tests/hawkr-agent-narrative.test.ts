@@ -15,8 +15,6 @@ function read(rel: string): string {
 	return readFileSync(path.join(root, rel), "utf8");
 }
 
-/** 註解要先剝掉再比對「不准出現 X」——這些檔案的註解刻意引用被禁的字串來解釋
- * 為什麼不用它。剝法與 scripts/check-no-emoji.ts 同一支。 */
 function stripComments(source: string): string {
 	return source
 		.replace(/\/\*[\s\S]*?\*\//g, "")

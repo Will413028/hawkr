@@ -86,7 +86,6 @@ func (r *chunkedReader) openNext() error {
 	return nil
 }
 
-// Read 實作 io.Reader：一段讀完（含驗過最後一個 AEAD 段）才接下一段；任何錯誤之後不再交出位元組。
 func (r *chunkedReader) Read(p []byte) (int, error) {
 	for {
 		if r.err != nil {
@@ -118,7 +117,6 @@ func (r *chunkedReader) Read(p []byte) (int, error) {
 	}
 }
 
-// Close 關掉目前開著的物件。
 func (r *chunkedReader) Close() error {
 	r.err = errClosed
 	if r.rc == nil {
@@ -132,8 +130,6 @@ func (r *chunkedReader) Close() error {
 
 var errClosed = errors.New("media：機敏讀取已關閉")
 
-// ReadSecure 讀機敏資產的明文：只讀 SECURE 且 ACTIVE 的資產，由擁有者先授權。公開資產回 model.ErrNotSecure，其餘（不存在、STAGED、
-// 已刪除）NotFound。回傳明文串流與上傳時記下的型別。不得在 transaction 內呼叫。
 func (s *Service) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return nil, "", err
@@ -168,8 +164,6 @@ func (s *Service) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadClo
 	return rc, a.ContentType, nil
 }
 
-// ReadStagedSecure 是確認前的預覽：憑 token 讀上傳者自己、READY 且未過期的機敏暫存；資產 ID 不外露。
-// 非上傳者與不存在同一個 NotFound；已確認、被拒、處理中或已過期回 FailedPrecondition；public 的暫存回 model.ErrNotSecure。
 func (s *Service) ReadStagedSecure(ctx context.Context, uploader model.Uploader, token string) (io.ReadCloser, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return nil, err
@@ -204,9 +198,6 @@ func (s *Service) ReadStagedSecure(ctx context.Context, uploader model.Uploader,
 	return s.openAsset(ctx, assetFromView(a))
 }
 
-// RewrapDEKs 把 kek_id 不是 primary 的機敏資產（DELETED 除外）與還在 UPLOADING 的機敏暫存列的 DEK 解包再以 primary 包裹，回傳這次實際更新的筆數。
-// 以 keyset 分批；UPDATE 帶 `kek_id = <舊>`，所以可以重跑、中斷後接著跑，並行的兩次執行只有一方生效。不碰物件儲存。
-// 單列失敗（例如未知的 kek_id）不中止其他列，錯誤合併後回傳。不得在 transaction 內呼叫。
 func (s *Service) RewrapDEKs(ctx context.Context) (int, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return 0, err

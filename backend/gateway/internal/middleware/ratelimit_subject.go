@@ -16,23 +16,14 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
-// SubjectKind classifies WHO a request is charged to, which is a different
-// question from what its quota is. Before this existed, every per-IP mechanism
-// (tier quotas, the auth-failure axis, SSE connection caps) called
-// c.ClientIP() itself, so "one address = one human" was assumed separately each
-// time — and it is false for our own server-side callers: the website's SSR
-// worker, the admin BFF and the CI runner each present ONE address on behalf of
-// an unbounded number of people (#2264).
 type SubjectKind int
 
 const (
-	SubjectVisitor SubjectKind = iota // one human (browser direct, App, or a worker acting for them)
-	SubjectSSR                        // website server-side render, ISR regenerate, build-time prefetch
-	SubjectCI                         // CI runner / E2E / smoke
+	SubjectVisitor SubjectKind = iota
+	SubjectSSR
+	SubjectCI
 )
 
-// String is the metric label form. Kept to three stable values — never derive a
-// label from the subject itself, whose cardinality is unbounded.
 func (k SubjectKind) String() string {
 	switch k {
 	case SubjectSSR:
@@ -77,21 +68,6 @@ type originAuthKeys struct {
 
 var originAuthKeyHolder atomic.Pointer[originAuthKeys]
 
-// SetOriginAuthSecrets installs the verification keys at boot (di.go) and
-// publishes whether each one is active.
-//
-// An EMPTY secret DISABLES verification for the classes it covers; it is
-// neither a boot failure nor a verification against the empty key.
-//
-//   - Not "verify anyway": HMAC("", ·) is computable by anyone, so every claim
-//     would verify — any caller could charge itself to any victim's subject.
-//   - Not "fail to boot": the secrets
-//     are created by hand, once per environment. Making them a startup
-//     requirement means a CrashLoop the first time each environment deploys —
-//     including once on prod, triggered by whoever runs the routine dev → main.
-//
-// Disabled means the affected requests fall back to v:<ClientIP>, i.e. exactly
-// the behaviour before this design, and the gauge says so out loud.
 func SetOriginAuthSecrets(secret, prevSecret, ciSecret string, l *zap.Logger) {
 	originAuthKeyHolder.Store(&originAuthKeys{
 		main: []byte(secret),
@@ -123,15 +99,6 @@ type rateLimitIdentity struct {
 
 const rateLimitIdentityKey = "hk_ratelimit_identity"
 
-// RateLimitSubject answers "which quota does this request spend, and of what
-// kind". It is the single question point: every per-IP quota, block and
-// connection cap goes through it (enforced by the banClientIPForQuota ruleguard
-// rule).
-//
-// Exported because one of its call sites — the SSE stream handler — lives in
-// package handler. It is also a plain function rather than
-// something the limiter middleware hands down, because SSE is tierExempt: the
-// limiter early-returns for it and can never pass anything to the SSE cap.
 func RateLimitSubject(c *gin.Context) (subject string, kind SubjectKind) {
 	id := rateLimitIdentityOf(c)
 	return id.subject, id.kind
@@ -272,9 +239,6 @@ func anyMACMatches(keys [][]byte, body string, got []byte) bool {
 	return ok
 }
 
-// SignOriginAuth mints a signature for tests and for local tooling that needs to
-// exercise a non-visitor axis. Production signers live in the website / admin
-// workers and in CI, each holding only the key for the classes it may claim.
 func SignOriginAuth(secret []byte, kind SubjectKind, visitorIP, method, path string, at time.Time) string {
 	payload, err := json.Marshal(originAuthPayload{
 		V: originAuthVersion, P: kind.String(), IP: visitorIP,

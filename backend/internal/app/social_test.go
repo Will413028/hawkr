@@ -26,8 +26,6 @@ func (fakeSocialSellers) MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.
 	return nil, nil
 }
 
-// 正式組裝路徑把 seller 同時接成 social 的店家讀取與店家封鎖檢查：social.New 缺任何一個必要依賴就 panic，
-// 所以拿掉 StoreBlocks 的接線，這個測試失敗。
 func TestNewSocialWiresStoreBlocks(t *testing.T) {
 	if newSocial(nil, events.NewBus(), nil, nil, fakeSocialSellers{}, nil, nil, socialProducts{}, delegation.NewScheduleAuthorizer(delegation.Deps{Seller: fakeSocialSellers{}}), nil) == nil {
 		t.Fatal("newSocial 要回傳模組")

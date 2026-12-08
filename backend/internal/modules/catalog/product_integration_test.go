@@ -732,8 +732,6 @@ func (f *productFixture) lockedNow(query string, args ...any) bool {
 	return false
 }
 
-// Update 以反過來的 SKU 順序送：它對既有 SKU 列的鎖仍依 ID 升序（與 DeductStock 同序），所以卡在最小 ID 的列時，還沒鎖較大的列。
-// 以固定的交錯斷言順序：外部先持有最小 ID 的列，Update 卡住後較大的列必須還沒被它鎖住。
 func TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
@@ -787,7 +785,6 @@ func TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder(t *testi
 	}
 }
 
-// 並行的 Update（反向輸入）與多品項 DeductStock（升序鎖）不死結，兩邊都成功。
 func TestUpdateAndMultiSkuDeductDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
@@ -823,8 +820,6 @@ func TestUpdateAndMultiSkuDeductDoNotDeadlock(t *testing.T) {
 	wg.Wait()
 }
 
-// 描述的圖片區塊指向 product_images：商品列與圖片在同一份快照讀出。圖片被並行的修改在兩個語句之間清掉時，讀取不能得到
-// 「描述還有圖片、圖片表已經沒有」的錯誤，只能是修改前或修改後的完整內容。
 func TestReadIsOneSnapshotWhileAWriteCommitsBetweenItsParts(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
@@ -906,7 +901,6 @@ func (g *readGate) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQu
 
 func (g *readGate) open() { g.opened.Do(func() { close(g.release) }) }
 
-// 刪除商品時它的 SKU 一併刪除：扣減找不到；刪除之前的扣減仍能歸還（歸還不看刪除）。
 func TestDeleteProductMakesItsSkusUndeductibleButRestorable(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
@@ -953,7 +947,6 @@ func (c *confirmProbe) Confirm(ctx context.Context, u media.Uploader, token stri
 	return c.Fake.Confirm(ctx, u, token, want)
 }
 
-// 上層先呼叫下層的 API 再鎖自己的列（platform/lockorder）：Update 在鎖商品列之前就 Confirm 新圖。
 func TestUpdateConfirmsNewImagesBeforeLockingTheProductRow(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)

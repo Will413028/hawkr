@@ -1,5 +1,3 @@
-// Package slots 是採購需求欄位的規則層：沒有 DB、HTTP、LLM。逐欄位驗證，不合格的欄位丟棄並回報原因，其餘照收（單一欄位抽錯不讓整包消失）。
-// 原因是代碼（Reason），文字由 reply 套件依語系組出，這裡沒有使用者面字串。
 package slots
 
 import (
@@ -13,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// 需求欄位的代碼，值等於 proto SlotKey 的值名（去掉前綴）。
 const (
 	Item               model.SlotKey = "ITEM"
 	ItemResolution     model.SlotKey = "ITEM_RESOLUTION"
@@ -24,46 +21,40 @@ const (
 	DeliveryCity       model.SlotKey = "DELIVERY_CITY"
 	DeliveryDate       model.SlotKey = "DELIVERY_DATE"
 	ExactMatchRequired model.SlotKey = "EXACT_MATCH_REQUIRED"
-	// ItemDisambiguation 只當問題的路由鍵，不是 Set 的欄位。
+
 	ItemDisambiguation model.SlotKey = "ITEM_DISAMBIGUATION"
 )
 
 const (
-	// MaxTextLen 是自由文字欄位的長度上限（以 rune 計），與資料表的 CHECK 一致。
 	MaxTextLen = 200
-	// MaxQuantity、MaxBudgetPerUnit 擋離譜值。
+
 	MaxQuantity      = 1_000_000
 	MaxBudgetPerUnit = 10_000_000
-	// MaxLeadDays 是到貨日可接受的最遠天數（從台北的今天算）。
+
 	MaxLeadDays = 365
-	// DateLayout 是到貨日的唯一文字格式。
+
 	DateLayout = "2006-01-02"
 )
 
-// AllowedUnits 只允許重量單位：KG、CATTY、GRAM 都有公斤換算係數，詢價的計價基準據此決定。
 var AllowedUnits = []string{"KG", "CATTY", "GRAM"}
 
 var requiredSlots = []model.SlotKey{Item, DeliveryCity, Unit}
 
-// ItemResolutionKind 是品項被判定的方式，值等於資料表的 item_resolution_kind。
 type ItemResolutionKind string
 
 const (
-	// CategoryConfirmed 是買家確認過的平台分類。
 	CategoryConfirmed ItemResolutionKind = "CATEGORY_CONFIRMED"
-	// BuyerDescribed 是買家在「找不到符合的品項」時自己描述的品項。
+
 	BuyerDescribed ItemResolutionKind = "BUYER_DESCRIBED"
 )
 
-// Resolution 是品項原話被判定成什麼。
 type Resolution struct {
 	Kind ItemResolutionKind
-	// CategoryID 是 CategoryConfirmed 的平台分類 ID；BuyerDescribed 沒有分類，必為 uuid.Nil()（與 request_revisions 的 CHECK 一致）。
+
 	CategoryID uuid.UUID
 	Label      string
 }
 
-// Set 是一個需求版本的內容；指標欄位 nil 表示買家還沒填；ExactMatchRequired 的 nil 是系統預設（見 ExactMatch）。DeliveryDate 是 UTC 午夜表示的日曆日。
 type Set struct {
 	Item               *string
 	Resolution         *Resolution
@@ -76,7 +67,6 @@ type Set struct {
 	ExactMatchRequired *bool
 }
 
-// Patch 是一次改動：只帶要改的欄位，nil 表示不動。數字用 int64 收，超出範圍時要能被拒絕而不是溢位；到貨日收買家的原文。
 type Patch struct {
 	Item               *string
 	Resolution         *Resolution
@@ -89,10 +79,8 @@ type Patch struct {
 	ExactMatchRequired *bool
 }
 
-// Reason 是欄位被丟棄或被修正的原因代碼。
 type Reason string
 
-// 欄位被拒的原因。
 const (
 	ReasonEmpty                 Reason = "EMPTY"
 	ReasonTruncated             Reason = "TRUNCATED"
@@ -109,13 +97,11 @@ const (
 	ReasonResolutionUnknownKind Reason = "RESOLUTION_UNKNOWN_KIND"
 )
 
-// Rejection 記錄被丟棄或被修正的欄位與原因；不靜默處理。
 type Rejection struct {
 	Key    model.SlotKey
 	Reason Reason
 }
 
-// Apply 把 patch 套到現有內容，回傳新內容與被拒欄位。文字過長是截斷而不是丟棄，同樣回報。
 func (s Set) Apply(p Patch, now time.Time) (Set, []Rejection) {
 	out := s
 	var rejected []Rejection
@@ -242,10 +228,8 @@ func validResolution(r Resolution, reject func(model.SlotKey, Reason)) (Resoluti
 	return Resolution{Kind: r.Kind, CategoryID: r.CategoryID, Label: label}, true
 }
 
-// ExactMatch 是生效的「只找完全相符」：買家沒設過（nil）時是系統預設 true；放寬必須是買家明確同意的動作。
 func (s Set) ExactMatch() bool { return s.ExactMatchRequired == nil || *s.ExactMatchRequired }
 
-// MissingRequired 回傳仍缺的必填欄位，順序固定；全部填齊時是空 slice，不是 nil。
 func (s Set) MissingRequired() []model.SlotKey {
 	filled := map[model.SlotKey]bool{
 		Item:         s.Item != nil,
@@ -261,10 +245,8 @@ func (s Set) MissingRequired() []model.SlotKey {
 	return out
 }
 
-// Ready 是需求齊備：必填都有，而且品項已有解析（沒有分類無法搜尋，品項還在等買家消歧時不算齊備）。
 func (s Set) Ready() bool { return len(s.MissingRequired()) == 0 && s.Resolution != nil }
 
-// IsRequired 回傳這個欄位是不是必填。
 func IsRequired(key model.SlotKey) bool {
 	for _, k := range requiredSlots {
 		if k == key {
@@ -274,7 +256,6 @@ func IsRequired(key model.SlotKey) bool {
 	return false
 }
 
-// DisplayValue 是品項解析給買家看的字串。
 func (r Resolution) DisplayValue() string { return r.Label }
 
 func contains(list []string, v string) bool {

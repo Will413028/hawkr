@@ -36,13 +36,11 @@ const APP_TYPE_TEXT: Record<Exclude<AppType, AppType.UNSPECIFIED>, string> = {
 	[AppType.SELLER]: "賣家",
 };
 
-/** App 種類的顯示文字；UNSPECIFIED 與不認得的值是「未知」。 */
 const appTypeText = (appType: AppType): string =>
 	(APP_TYPE_TEXT as Partial<Record<AppType, string>>)[appType] ?? unknownText();
 
 const FIXED_APP_TYPES: AppType[] = [AppType.BUYER, AppType.SELLER];
 
-/** 修改時列進 update_mask 的欄位：表單上的四個欄位。 */
 const FORM_FIELDS = [
 	"minimum_version",
 	"store_url",
@@ -50,9 +48,6 @@ const FORM_FIELDS = [
 	"notice_body",
 ];
 
-/**
- * 送出前只擋必填：最低版本的格式、商店網址的開頭由伺服器檢查，錯誤標在欄位上（規則只在伺服器一處）。
- */
 function validate(form: { minimumVersion: string }): string | null {
 	return form.minimumVersion.trim() ? null : "最低版本必填";
 }
@@ -95,7 +90,7 @@ const AppVersionGateManagement: React.FC = () => {
 	const [saving, setSaving] = useState(false);
 	const [formError, setFormError] = useState("");
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-	/** 版本衝突時伺服器上的最新值，給使用者對照。 */
+
 	const [latest, setLatest] = useState<AppVersionGate | null>(null);
 	const { showToast } = useToast();
 

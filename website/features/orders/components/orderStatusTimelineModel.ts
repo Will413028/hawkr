@@ -11,10 +11,6 @@ export const ORDER_STATUS_TIMELINE_STEPS: Array<{
 	{ key: "completed", label: "已完成" },
 ];
 
-/**
- * Folds granular backend statuses onto the 5-step display rail.
- * `delivered` collapses into the final "已完成" milestone.
- */
 export const ORDER_STATUS_TIMELINE_INDEX: Record<string, number> = {
 	pending_payment: 0,
 	paid: 1,

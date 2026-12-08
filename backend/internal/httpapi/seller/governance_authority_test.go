@@ -133,8 +133,6 @@ func TestAuthorityFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 來函只輸出契約的欄位：期限只在處理中有；can_* 取自 Availability（不輸出原因）；對象逐家列出涵蓋狀態與店名；沒有店家的帳號標 no_seller_data；
-// 只有指名單一店家時 store_name 有值；etag 是版本；延長歷史與告知。
 func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 	open := toAuthorityOrder(authorityFixture(false))
 	if open.GetState() != adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN || !open.GetDeadline().GetStartTime().AsTime().Equal(governanceNow) ||
@@ -226,7 +224,6 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 	}
 }
 
-// 模組的欄位錯誤（含索引欄位）指到請求的路徑。
 func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(false)}
 	h := NewTestGovernance(t, m)
@@ -279,7 +276,6 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 	}
 }
 
-// 完成、延長與記下告知都要 etag；告知的日期與時間轉成模組的形狀；暫不告知的日期不是有效日期時交給模組（零值）。
 func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(true)}
 	h := NewTestGovernance(t, m)
@@ -349,7 +345,6 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	}
 }
 
-// 來函清單的 page token 綁篩選（狀態與帳號）：換了篩選從第一頁開始。
 func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	cursor := &model.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
 	m := &authorityModule{page: model.AdminAuthorityOrderPage{Items: []model.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
@@ -379,7 +374,6 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	}
 }
 
-// 建立措施帶來源來函：解析成 UUID 放進輸入，認定引用的來函同；不是 UUID 回 invalid_argument。
 func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	m := &measureCapture{}
 	h := NewTestGovernance(t, m)
@@ -425,7 +419,6 @@ func (m *measureCapture) AdminMeasures(_ context.Context, in model.AdminMeasureL
 	return model.MeasurePage{}, nil
 }
 
-// 清單的 page token 也綁來源來函：換一份來函從第一頁開始。
 func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	m := &measureCapture{}
 	h := NewTestGovernance(t, m)
@@ -440,8 +433,6 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 撤銷登記與可用性的輸出：can_* 與 *_unavailabilities 取自同一個 Availability，句子與指令被擋下時的錯誤同一個函式；撤銷的時間、管理員與原因；
-// 每家店的建立措施入口；指令把 id、etag、原因交給模組，already_revoked 照回。
 func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.T) {
 	o := authorityFixture(true)
 	o.Targets[0].Stores[0].CanCreateMeasure, o.Targets[0].Stores[0].CanCreateTermination = false, true

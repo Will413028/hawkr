@@ -356,7 +356,6 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 	}
 }
 
-// 憑證缺少或無效：unauthenticated，不到元件、沒有 session 可歸屬所以不授權也不寫稽核列，只記一筆結構化的安全 log（procedure，不含憑證的值）。
 func TestMissingOrInvalidCredentialIsUnauthenticatedAndOnlyLogged(t *testing.T) {
 	for name, cred := range map[string]string{"沒有標頭": "", "不認得的憑證": "secret-credential-value"} {
 		e := newDelegatedEnv(t, goodSessions())
@@ -378,7 +377,6 @@ func TestMissingOrInvalidCredentialIsUnauthenticatedAndOnlyLogged(t *testing.T) 
 	}
 }
 
-// session 已結束、到期或撤銷：failed_precondition，不到元件；每個被拒絕的請求（含讀取）都交給授權（模組為它寫 FAILED 稽核），帶著該方法的稽核動作。
 func TestEndedSessionsAreRejectedAndAudited(t *testing.T) {
 	for _, status := range []moddelegation.DelegationStatus{moddelegation.DelegationRevoked, moddelegation.DelegationExpired} {
 		e := newDelegatedEnv(t, map[string]moddelegation.DelegationSession{goodSession: delegatedSession(status, allDelegatedCaps...)})
@@ -399,7 +397,6 @@ func TestEndedSessionsAreRejectedAndAudited(t *testing.T) {
 	}
 }
 
-// 缺能力被擋下：每個方法依宣告表的能力，拿掉那一個能力（其他兩個都在）就被 permission_denied 擋下，不到元件。
 func TestMissingCapabilityIsRejected(t *testing.T) {
 	for proc, method := range DelegatedDeclaration.Methods {
 		var caps []moddelegation.Capability
@@ -478,7 +475,6 @@ func TestStartupRejectsMissingOrExtraDeclarations(t *testing.T) {
 	}
 }
 
-// 讀取方法標 NO_SIDE_EFFECTS（client 以 GET 呼叫），寫入方法不得標。
 func TestOnlyReadsAreNoSideEffects(t *testing.T) {
 	reads := []string{"ListStorePosts", "GetStorePost", "GetStoreSocialSummary"}
 	methods := DelegatedDeclaration.Service.Methods()
@@ -501,7 +497,6 @@ func TestOnlyReadsAreNoSideEffects(t *testing.T) {
 	}
 }
 
-// 每個寫入請求都帶 request_id（UUIDv4）與操作原因，缺少或不合法在到元件之前就被擋下，指向 operation 底下的欄位。
 func TestWritesRequireAWellFormedOperation(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	id := uuid.New().String()
@@ -530,7 +525,6 @@ func TestWritesRequireAWellFormedOperation(t *testing.T) {
 	}
 }
 
-// request_id 與店家都由伺服器端確定：request_id 與請求內容雜湊原樣交給元件，店家只來自 session（請求沒有 store_id），原因去除首尾空白，通知預設為是。
 func TestCreatePassesTheOperationAndTheSessionToTheComponent(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	o := delegatedOp()
@@ -619,7 +613,6 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	}
 }
 
-// 重送（元件沒有呼叫寫入）：handler 以第一次寫入的資源 ID 讀回貼文目前的樣子，排程的重送也回排定的時間；social 不被寫第二次。
 func TestReplayReadsBackTheFirstResource(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	e.runner.replayed, e.runner.replayID = true, e.posts.post.ID.String()
@@ -664,7 +657,6 @@ func TestListPassesStatusAndCursorAndPages(t *testing.T) {
 	}
 }
 
-// 元件與 social 回的錯誤帶著各自的分類到 client。
 func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	e.runner.err = apperr.FailedPrecondition("request_id 已用於不同的請求內容")
@@ -683,7 +675,6 @@ func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	}
 }
 
-// 委派建立的 request_id 在 operation 之內：模組回報 RequestID 欄位錯誤時，指向 operation.request_id，不是頂層的 request_id。
 func TestDelegatedCreateMapsRequestIDToTheOperation(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	e.posts.err = apperr.InvalidInputOn([]string{"RequestID"}, "%s", "reused")
@@ -707,8 +698,6 @@ func TestDelegatedCreateMapsRequestIDToTheOperation(t *testing.T) {
 	}
 }
 
-// 每個代行寫入方法的宣告，等於稽核訂閱者對「這個方法發的事件」寫的能力與動作（A7-D27）：宣告由 delegation.PostWriteFor 衍生，
-// 這裡獨立列出每個方法實際發的事件種類（Publish 與 Unpublish 對已經是目標狀態的貼文發 *Repeated），任何一邊改了都會不一致而失敗。
 func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 	emits := map[string][]any{
 		"CreateStorePost":    {social.PostCreated{}},
@@ -731,7 +720,6 @@ func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 	}
 }
 
-// 代行建立只能建草稿（A7-D27、ADR）：CreateStorePostRequest 沒有 publish 欄位，所以建立不會同時發布；要公開走 PublishStorePost（posts.publish 與 POST_PUBLISH 稽核）。
 func TestDelegatedCreateCannotPublish(t *testing.T) {
 	fields := (&pb.CreateStorePostRequest{}).ProtoReflect().Descriptor().Fields()
 	for i := range fields.Len() {
@@ -741,7 +729,6 @@ func TestDelegatedCreateCannotPublish(t *testing.T) {
 	}
 }
 
-// 動態數取自 session 綁定的店家，且與店主的回應同樣每個狀態一項；缺 posts.read 的 session 被攔在 handler 之外。
 func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	resp, err := e.client.GetStoreSocialSummary(t.Context(), withCredential(&pb.SocialDelegatedServiceGetStoreSocialSummaryRequest{}, goodSession))

@@ -3,16 +3,6 @@ import { mapProductRecord, mapProductRecords } from "../productPickerAdapter";
 import onSaleFixture from "./fixtures/public-products-on-sale.json";
 import wireFixture from "./fixtures/public-seller-products.json";
 
-/**
- * 契約測試。fixture 是 2026-08-06 從 dev 實抓的
- * `GET /public/sellers/{id}/products` 與 `GET /public/products` 回應。
- *
- * 這支 adapter 以前讀 `skuId` / `skuName` / `productName` / `image` / `pic` /
- * `images[0]` / `unit` / `price` / `salePrice` —— 九個候選欄位在 wire 上一個都不
- * 存在。所以本檔的重點不只是「新形狀讀得到」，更是**只餵舊 key 時必須讀不到**：
- * 舊 key 還讀得到，就代表猜欄位的 `??` 鏈又長回來了。
- */
-
 const records = wireFixture as Array<Record<string, unknown>>;
 const onSale = onSaleFixture as Array<Record<string, unknown>>;
 

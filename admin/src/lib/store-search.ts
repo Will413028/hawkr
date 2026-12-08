@@ -6,7 +6,6 @@ import {
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-/** 商家清單的篩選分頁（決策簡報 D4 第 1 點）。 */
 export const FILTER_TABS = [
 	"all",
 	"approved",
@@ -27,7 +26,6 @@ export const FILTER_TAB_LABEL: Record<FilterTab, string> = {
 	closed: "已關閉",
 };
 
-/** 網址的 `?filter=`：不認得的值（含舊版的 active、forwarded、rebind）回到「全部」。 */
 export function parseFilterTab(raw: string | null | undefined): FilterTab {
 	return (FILTER_TABS as readonly string[]).includes(raw ?? "")
 		? (raw as FilterTab)
@@ -36,10 +34,6 @@ export function parseFilterTab(raw: string | null | undefined): FilterTab {
 
 type ListStoresInit = MessageInitShape<typeof ListStoresRequestSchema>;
 
-/**
- * 篩選分頁對應的請求欄位。「全部」什麼都不送（不是送 UNSPECIFIED 以外的假值）：不帶 status 就是目前的店家，
- * 已關閉的店要明列 CLOSED。
- */
 export function filterFields(
 	tab: FilterTab,
 ): Pick<
@@ -64,15 +58,14 @@ export function filterFields(
 
 export interface ListStoresInput {
 	tab: FilterTab;
-	/** 店名、聯絡電話或 store_code；空字串不篩選。 */
+
 	query?: string;
-	/** 只列這個帳號的店家（email 搜尋的第二段）。 */
+
 	accountId?: string;
 	pageToken?: string;
 	pageSize: number;
 }
 
-/** 沒有值的欄位不放進請求（空字串、0 與 UNSPECIFIED 都是「不篩選」，不是要送出的值）。 */
 export function listStoresRequest(input: ListStoresInput): ListStoresInit {
 	const request: ListStoresInit = {
 		pageSize: input.pageSize,
@@ -84,7 +77,6 @@ export function listStoresRequest(input: ListStoresInput): ListStoresInit {
 	return request;
 }
 
-/** 搜尋框的字串怎麼查：含 `@` 的是登入信箱（兩段查詢，K5），其他交給 ListStores 的 query。 */
 export type StoreSearch =
 	| { kind: "none" }
 	| { kind: "text"; query: string }
@@ -97,12 +89,10 @@ export function planStoreSearch(keyword: string): StoreSearch {
 	return { kind: "text", query: text };
 }
 
-/** 信箱查帳號每頁的筆數；email 在 identity 不是唯一的（帳號可能重複），所以要走完所有頁。 */
 export const ACCOUNT_LOOKUP_PAGE_SIZE = 20;
-/** 走頁數的上限：完全相符的賣家帳號只會有幾個，超過就是異常，報錯而不是靜默截斷。 */
+
 const ACCOUNT_LOOKUP_MAX_PAGES = 10;
 
-/** 信箱找帳號的請求：完全相符的 email（不分大小寫），而且是賣家角色（買家帳號沒有店家，不能擋掉賣家的帳號）。 */
 export function accountLookupRequest(
 	email: string,
 	pageToken: string,
@@ -120,7 +110,6 @@ export function accountLookupRequest(
 	return pageToken ? { ...request, pageToken } : request;
 }
 
-/** 依 next_page_token 走完所有頁，回傳符合的帳號 ID（依回傳順序，去重複）。 */
 export async function collectAccountIds(
 	email: string,
 	fetchPage: (
@@ -142,7 +131,6 @@ export async function collectAccountIds(
 	);
 }
 
-/** 合併多個帳號的店家：保持各清單的順序與清單間的先後，同一家店（store.id）只留第一次出現。 */
 export function mergeStoreLists<T extends { store?: { id: string } }>(
 	lists: readonly (readonly T[])[],
 ): T[] {
@@ -157,10 +145,8 @@ export function mergeStoreLists<T extends { store?: { id: string } }>(
 	return out;
 }
 
-/** 信箱搜尋時，每個帳號查店家的每頁筆數：一個帳號最多一家目前的店，加上已關閉的也遠小於這個數。 */
 export const STORES_PER_ACCOUNT = 100;
 
-/** 文字搜尋與沒有關鍵字的 ListStores 請求（信箱搜尋走 collectAccountIds + mergeStoreLists）。 */
 export function textSearchRequest(
 	search: Exclude<StoreSearch, { kind: "email" }>,
 	input: Omit<ListStoresInput, "query" | "accountId">,

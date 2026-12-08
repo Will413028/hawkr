@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 
 export type GalleryImagePreset = "card" | "detail" | "banner";
 
-/** Current gateway widths; card also matches this gallery's 4:3 crop. */
 export function galleryImagePreset(
 	width: number,
 	pixelRatio: number,

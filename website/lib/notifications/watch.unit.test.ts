@@ -41,9 +41,9 @@ const workspace = (change: SellerWorkspaceChange) =>
 type Script = Array<{
 	frames?: WatchNotificationsResponse[];
 	error?: Code;
-	/** error 帶的 RetryInfo（毫秒）。 */
+
 	retryMs?: number;
-	/** 送完 frames 之後不結束，等 abort。 */
+
 	hold?: boolean;
 }>;
 

@@ -146,7 +146,6 @@ func coverage(t *testing.T, cal *bizcalendar.Calendar) *adminpb.GetHolidayCalend
 	return resp.Msg
 }
 
-// 今天固定在台北 2026-11-22。
 func TestCoverageMapsYearsAndCoveredThrough(t *testing.T) {
 	msg := coverage(t, calendarOfYears(t, map[int]string{2026: "115.csv"}))
 	if ys := msg.GetYears(); len(ys) != 1 || ys[0].GetYear() != 2026 || ys[0].GetDayCount() != 365 || ys[0].GetHolidayCount() != 120 {
@@ -182,7 +181,6 @@ func TestCoveredThroughStopsBeforeAGapYear(t *testing.T) {
 	}
 }
 
-// 今天所在的年份沒有匯入就是沒有涵蓋（不設），即使之後的年份已匯入。
 func TestCoveredThroughIsUnsetWhenTodaysYearIsNotImported(t *testing.T) {
 	msg := coverage(t, calendarOfYears(t, map[int]string{2027: "116.csv"}))
 	if len(msg.GetYears()) != 1 || msg.GetCoveredThrough() != nil {

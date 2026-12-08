@@ -43,10 +43,6 @@ func caseFactsOf(ctx context.Context, q *store.Queries, caseID uuid.UUID) (model
 	return f, nil
 }
 
-// Decide 決定案件（採取措施或不採取措施），決定即結案，結案是終態：結案時還沒有結果的通報帶入決定的預設結果（採取措施是已採取措施，不採取措施是未違規）與給檢舉人的說明，
-// 每筆帶入的通報各發一個 ReportResolved；已經有結果的通報不受影響；還沒結束的詢問由系統撤回（CASE_CLOSED）。決定必須在 CaseAvailability.Decide 裡可選：「採取措施」要有導出的措施（不論狀態）或已有成員的結果是已採取措施；
-// 「不採取措施」要沒有未撤銷的導出措施，也沒有成員的結果是已採取措施。鎖順序：店家列 → 全部成員通報（依 id）→ 案件列（比對版本）→ 詢問列；成員先讀再鎖：讀之前已鎖店家，
-// 所有改成員的寫入者都先鎖店家，所以成員在讀與鎖之間不會變。補充不改成員，也不鎖案件。
 func (s *Service) Decide(ctx context.Context, in model.DecideCaseInput) (model.AdminCase, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminCase{}, err
@@ -122,8 +118,6 @@ func (s *Service) Decide(ctx context.Context, in model.DecideCaseInput) (model.A
 	return result, err
 }
 
-// ChangeSeverity 修改案件的嚴重度，必須附原因：原因寫成案件的一則內部註記，改前與改後記在那則註記上（同一個 transaction）。只限進行中的案件，新的嚴重度必須和目前的不同。
-// 鎖順序：店家列 → 案件列（比對版本）。
 func (s *Service) ChangeSeverity(ctx context.Context, in model.ChangeCaseSeverityInput) (model.AdminCase, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminCase{}, err
@@ -183,7 +177,6 @@ func (s *Service) ChangeSeverity(ctx context.Context, in model.ChangeCaseSeverit
 	return result, err
 }
 
-// Case 讀取一個案件的後台檢視：移動紀錄、此刻可以做的動作與 etag（Version）。
 func (s *Service) Case(ctx context.Context, caseID uuid.UUID) (model.AdminCase, error) {
 	var out model.AdminCase
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -194,7 +187,6 @@ func (s *Service) Case(ctx context.Context, caseID uuid.UUID) (model.AdminCase, 
 	return out, err
 }
 
-// AdminCases 是 admin 的案件清單：開案時間新到舊，可依狀態、類別與店家篩選；每頁的查詢數固定，與頁大小無關。
 func (s *Service) AdminCases(ctx context.Context, in model.CaseListInput) (model.AdminCasePage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {
@@ -262,8 +254,6 @@ func (s *Service) AdminCases(ctx context.Context, in model.CaseListInput) (model
 	return page, err
 }
 
-// CreateCaseNote 新增案件的一則內部註記：只新增、不帶 etag，也不動 cases（版本與 updated_at 都不變，所以後台依舊 etag 的寫入不受影響）；已結案的案件也可以寫。
-// 案件不存在由外鍵擋下，回 NotFound。改嚴重度的改前改後只由 ChangeSeverity 寫，這裡不接受。
 func (s *Service) CreateCaseNote(ctx context.Context, in model.CreateCaseNoteInput) (model.GovernanceNote, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.GovernanceNote{}, err
@@ -285,7 +275,6 @@ func (s *Service) CreateCaseNote(ctx context.Context, in model.CreateCaseNoteInp
 	return toNote(row), nil
 }
 
-// CaseNotes 是案件的內部註記，舊到新（keyset）；案件不存在回 NotFound。多讀一筆判斷有沒有下一頁。
 func (s *Service) CaseNotes(ctx context.Context, in model.CaseNoteListInput) (model.NotePage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {

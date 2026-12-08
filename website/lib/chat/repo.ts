@@ -1,18 +1,12 @@
-/**
- * 聊天的資料層（`ChatAppService`）。買家方與店家方依集合分成兩組方法，由 `side` 選；
- * 讀取失敗一律拋出，不回空陣列（「讀不到」與「沒有對話」是兩件事）。
- */
-
 import { chatAppClient } from "@/lib/connect/chat";
 import { conversationFromProto, messageFromProto } from "./map";
 import type { ChatMessage, ChatSide, Conversation } from "./types";
 
 type Client = () => ReturnType<typeof chatAppClient>;
 
-/** 對話列表一頁的筆數與最多讀幾頁（上限 500 個對話）。 */
 export const CONVERSATIONS_PAGE_SIZE = 50;
 const CONVERSATIONS_MAX_PAGES = 10;
-/** 訊息一頁的筆數。 */
+
 export const MESSAGES_PAGE_SIZE = 50;
 
 export async function listConversations(
@@ -35,13 +29,11 @@ export async function listConversations(
 }
 
 export interface MessagePage {
-	/** seq 由小到大（舊的在前）。 */
 	messages: ChatMessage[];
 	hasMore: boolean;
 	peerReadSeq: number;
 }
 
-/** 最新一頁（預設）。 */
 export async function listLatestMessages(
 	conversationId: string,
 	client: Client = chatAppClient,
@@ -57,7 +49,6 @@ export async function listLatestMessages(
 	};
 }
 
-/** 斷線補洞：seq 大於 `afterSeq` 的訊息，伺服器已是由小到大。 */
 export async function listMessagesAfter(
 	conversationId: string,
 	afterSeq: number,
@@ -75,7 +66,6 @@ export async function listMessagesAfter(
 	};
 }
 
-/** 送出的內容：文字，或已上傳的圖片（staged token）。 */
 export type OutgoingContent =
 	| { kind: "text"; text: string }
 	| { kind: "image"; stagedToken: string };
@@ -88,15 +78,12 @@ function contentOf(c: OutgoingContent) {
 
 export interface SendTarget {
 	side: ChatSide;
-	/** 既有的對話 ID；沒有時以對方的 ID 開新對話。 */
+
 	conversationId?: string;
-	/** 對方的 ID（買家方是店家 ID，店家方是買家 ID）。 */
+
 	peerId: string;
 }
 
-/**
- * 送出一則訊息。`requestId` 由呼叫端產生（UUIDv4），同一次送出重送回第一次寫入的那則（去重）。
- */
 export async function sendMessage(
 	target: SendTarget,
 	content: OutgoingContent,
@@ -155,7 +142,6 @@ export async function fetchUnreadCount(
 	return Number(res.unreadCount);
 }
 
-/** 對話的對方此刻是否在線（一次最多 50 個對話）。 */
 export async function fetchPresence(
 	side: ChatSide,
 	conversationIds: string[],

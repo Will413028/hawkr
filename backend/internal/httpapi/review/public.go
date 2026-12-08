@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
-// Public 實作 ReviewPublicService。
 type Public struct {
 	*presenter
 	reads Reads
@@ -20,7 +19,6 @@ type Public struct {
 
 var _ reviewv1alpha1connect.ReviewPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立公開讀取的 handler。
 func NewPublic(reads Reads, buyers Buyers, images rpc.Images, log *slog.Logger) (*Public, error) {
 	p, err := newPresenter(buyers, images, log)
 	if err != nil {

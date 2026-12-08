@@ -65,16 +65,6 @@ test("candidate workspace renders a semantic fact table from only current DTO fi
 	assert.doesNotMatch(browser, /candidate\.sellerId|\bsellerId\b/);
 });
 
-/**
- * 這一則取代了原本的 `doesNotMatch(browser, /sellerId|sellerName/)`。
- *
- * 舊斷言的用意是「backend 還沒給資料，前端就不准假裝有商家」——那個前提已由
- * backend #2377（PR #2702）解除。但它守的那個約定（**不做「看起來有、點進去空」的
- * 東西**）仍然成立，只是判準要從「不准出現這些欄位」換成「收斂必須由資料決定」。
- *
- * 所以現在釘的是：候選收斂成商家沒有任何模式開關，唯一入口是 canGroupBySeller 的
- * 資料判準。這同時涵蓋 backend 尚未部署的空窗期與部署窗口內新舊資料混雜。
- */
 test("seller rollup is data-driven, never a toggle that can be empty", () => {
 	assert.doesNotMatch(canvas, /previewAvailable|MODE_ITEMS|候選檢視模式/);
 	assert.doesNotMatch(browser, /previewAvailable|MODE_ITEMS|候選檢視模式/);
@@ -94,13 +84,6 @@ test("seller rollup is data-driven, never a toggle that can be empty", () => {
 	assert.doesNotMatch(browser, /href=\{`\/sellers\/\$\{group\.storeId\}`\}/);
 });
 
-/**
- * 候選的單位是**收件人**不是品項：收斂成商家之後不得再顯示商品層的東西。
- *
- * 這一則是為了擋住「順手把商品名／縮圖／標價加回來」——那些欄位後端刻意沒有交付
- * （backend PR #2702 的說明），而價格尤其不能從這裡長出來：買家該看到的是自己設定的
- * 希望詢價區間（#2403），不是某個平台商品的標價。
- */
 test("seller rows carry recipient identity only, never product-level price", () => {
 	assert.doesNotMatch(browser, /標價|成交價/);
 	assert.doesNotMatch(browser, /priceMin|priceMax|listed-price/);
@@ -244,12 +227,6 @@ test("右欄只含成果，思考固定留在主對話", () => {
 	assert.match(chat, /hawkr-agent-processing-row/);
 });
 
-/**
- * v6 稿 02 的候選卡視覺（A2）。
- *
- * 這一組釘的是「兩條 lane 在卡片上分得出來」與「命中的條件看得出是哪一種」——
- * 都是視覺承載的資訊，沒有任何一條是靠文案講出來的，所以退化了不會有其他測試轉紅。
- */
 test("候選卡用店面圖示與逐列 glyph 承載資訊，不靠讀文字分辨", () => {
 	assert.match(browser, /function CandidateIdentity\(/);
 	assert.match(browser, /<AppIcon name="home" size=\{19\} \/>/);

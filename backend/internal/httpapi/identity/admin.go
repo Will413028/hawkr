@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Admin 實作 IdentityAdminService。授權（只有管理員）由 rpc 的 interceptor 依 service 名稱檢查。
 type Admin struct {
 	m        *identity.Module
 	d        *delegation.Module
@@ -27,7 +26,6 @@ type Admin struct {
 
 var _ identityv1alpha1connect.IdentityAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(m *identity.Module, d *delegation.Module, deletion *accountdeletion.Module) *Admin {
 	return &Admin{m: m, d: d, deletion: deletion}
 }
@@ -89,7 +87,6 @@ func accountProto(a identity.Account) *adminpb.Account {
 	}
 }
 
-// GetAccount 以 ID 讀一個存活的帳號。已刪除的帳號（墓碑）與不存在的都回 not_found，與 ListAccounts 只列存活帳號一致。
 func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.GetAccountRequest]) (*connect.Response[adminpb.GetAccountResponse], error) {
 	id, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
 	if err != nil {
@@ -107,8 +104,6 @@ func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.Get
 
 var deleteAccountPaths = rpc.FieldPaths{"Reason": "reason", "AccountID": "account_id"}
 
-// DeleteAccount 以管理員為申請者刪除整個帳號：accountdeletion 在同一個 transaction 內把買家與目前的店家當參與者關閉並刪帳號，
-// 有未完成的訂單時帳號、買家與店家一起進入等待（管理員也不能略過）。每次受理都記管理員與理由。
 func (h *Admin) DeleteAccount(ctx context.Context, req *connect.Request[adminpb.DeleteAccountRequest]) (*connect.Response[adminpb.DeleteAccountResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -131,7 +126,6 @@ func (h *Admin) DeleteAccount(ctx context.Context, req *connect.Request[adminpb.
 	return connect.NewResponse(&adminpb.DeleteAccountResponse{State: result}), nil
 }
 
-// SignOut 在管理員登出之前結束他進行中的代行（憑證立刻失效，不寫 REVOKED，設計書 56 §4.5）；登出本身由 Access 處理。
 func (h *Admin) SignOut(ctx context.Context, _ *connect.Request[adminpb.SignOutRequest]) (*connect.Response[adminpb.SignOutResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {

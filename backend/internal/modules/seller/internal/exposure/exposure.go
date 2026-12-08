@@ -1,7 +1,3 @@
-// Package exposure 是「店家可以公開曝光」的讀取與公告：規則本身只在 SQL（seller.pub_exposable_stores(at)，db/objects.sql），
-// Classify 是 seller 的 Go 讀它的唯一一處（讀取路徑與公告共用），Announce 把
-// 現在讀出來的可曝光與最後公告的值比對，不同時更新 store_exposures 並在呼叫方的 transaction 內發 StoreExposureChanged
-// （ADR 2026-10-05-store-exposure-to-legacy 決策 1）。
 package exposure
 
 import (
@@ -17,15 +13,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	Events *events.Bus
 }
 
-// Service 套用可曝光的規則並公告。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service {
 	if d.Events == nil {
 		panic("seller/exposure: missing dependency")
@@ -33,16 +26,11 @@ func New(d Deps) *Service {
 	return &Service{d: d}
 }
 
-// Verdict 是一個店家（帶同一刻的停權與條件）與 seller.pub_exposable_stores 對它的判定。
 type Verdict struct {
 	Store     model.Store
 	Exposable bool
 }
 
-// Classify 是 seller 的 Go 讀可曝光規則的唯一一處（at 是判斷停權的時間點，呼叫方自己的時鐘）：可不可以曝光讀自
-// seller.pub_exposable_stores(at)（上層模組在 SQL 裡 join 的同一個函式，所以所有消費端在同一刻得到同一個答案），回傳的店家帶著
-// 同一刻的停權（stint.EffectiveMany）與條件（stint.WithConditions），給呼叫方說明缺什麼（model.MissingExposure）。回傳每一列（依輸入
-// 順序）的判定；固定三次查詢。
 func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, rows []store.SellerStore) ([]Verdict, error) {
 	if len(rows) == 0 {
 		return []Verdict{}, nil
@@ -76,21 +64,10 @@ func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, 
 	return out, nil
 }
 
-// Announce 讓這些店家最後公告的可曝光與 at 這一刻一致（at 是呼叫方在這個 transaction 裡判斷停權用的時間點，不在這裡另讀時鐘；
-// 公告與事件的時間也是 at），必須在呼叫方的寫入 transaction 內呼叫（q 綁著那個 transaction），而且是
-// transaction 裡最後一個鎖：鎖順序是店家列、（申請、註冊）、公告列。
-//
-// 順序是安全性質：先鎖住這些店家的公告列（開店時與店家列一起建立，這裡不插入），鎖住之後才讀店家與算現在的可曝光。先算再鎖，
-// 兩個同時進行的寫入各拿著對方還沒 commit 之前的輸入，後鎖到的會以舊的輸入覆蓋先 commit 的公告。算出來與最後公告的值不同
-// 時，更新那一列（version 加一）並在同一個 transaction 發 StoreExposureChanged；相同時什麼都不寫、不發。算出來是可曝光的店
-// 順便記下公開時間（first_exposed_at 只在這裡寫，已有的不覆寫）。不存在的店家略過，重複的 ID 只算一次；店家存在卻沒有公告列是不變量被破壞，回錯誤。
 func (s *Service) Announce(ctx context.Context, q *store.Queries, at time.Time, storeIDs ...int64) error {
 	return s.announce(ctx, q, at, false, storeIDs)
 }
 
-// Reannounce 與 Announce 是同一個計算與同一條寫入（鎖順序、規則、版本加一、事件、first_exposed_at），差別只有一點：不比對最後公告的值，
-// 每一家存在的店都更新公告列（version 加一）並發 StoreExposureChanged。用在下游的 store_exposure 要從 seller 重建的時候
-// （全量重新公告，ADR 2026-10-05-store-exposure-to-legacy）：版本照常遞增，下游依版本排序，所以重發的事件一定新於它已有的值。
 func (s *Service) Reannounce(ctx context.Context, q *store.Queries, at time.Time, storeIDs ...int64) error {
 	return s.announce(ctx, q, at, true, storeIDs)
 }

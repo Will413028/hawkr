@@ -10,50 +10,26 @@ import { ossImageUrl } from "@/lib/media/cdn";
 import type { StorefrontWriteResult } from "@/lib/seller/repo";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
 
-/**
- * Seller storefront branding preview — scaled-down mock of the buyer-app
- * merchant page (`merchant_screen.dart` in hawkr_buyer) so the seller
- * sees their store the way buyers will.
- *
- * The phone preview is read-only chrome; the actual "更換大頭貼 / 更換背景"
- * affordances are externalised as callout pills with dashed indicator
- * lines pointing into the avatar / cover regions on the device. That keeps
- * the preview crisp and makes the editing action discoverable at a glance.
- */
-
 export interface SellerProfileBrandingProps {
 	logoUrl: string | null | undefined;
 	coverUrl: string | null | undefined;
 	storeName?: string | null;
 	accountId?: string | number | null;
-	/** 對外顯示碼；優先於 accountId 顯示在「ID :」欄位，僅供顯示，不影響下方網址預覽（仍走 accountId）。 */
+
 	storeCode?: string | null;
 	description?: string | null;
 	city?: string | null;
 	district?: string | null;
-	/** Called after the image has been persisted on the store.
-	 * The parent must refetch the store and use its canonical display URL.
-	 *
-	 * ⚠️ 帶著**這一次寫入**的回執：換一張圖就把店面版本（etag）推進一格，呼叫端得用它
-	 * 更新自己的 etag，否則接著按「儲存商店資訊」必版本衝突。 */
+
 	onSaved: (written: StorefrontWriteResult) => void | Promise<void>;
 	onError?: (message: string, cause?: unknown) => void | Promise<void>;
-	/** Reports whether a logo/cover upload is in flight, so the parent can
-	 * gate its save action until the new image URL has been committed. */
+
 	onUploadingChange?: (uploading: boolean) => void;
-	/**
-	 * 店面的 etag：換圖與儲存商店資訊共用同一個版本，每次寫入都必須帶上最新的那一個。
-	 */
+
 	storeEtag: string;
-	/**
-	 * 確認抽屜要指稱的目標店家名稱。
-	 *
-	 * 與 `storeName` 是**兩個不同的值**：那一個是預覽卡用的表單狀態，改名進行中時
-	 * 它是還沒存進去的新名字，拿去說「替 X 更換頭像」會指稱一家目前並不存在的店。
-	 * 未給時退回 `storeName`。
-	 */
+
 	savedStoreName?: string | null;
-	/** 店家目前沒有店面編輯能力（例如停權）：換圖入口不渲染。 */
+
 	readOnly?: boolean;
 }
 
@@ -77,15 +53,7 @@ export function SellerProfileBranding({
 	readOnly = false,
 }: SellerProfileBrandingProps) {
 	const scope = useSellerDataScope();
-	/**
-	 * 換頭像／換封面是兩支獨立的寫入端點（`storefront.write`，§6.1.7）。缺這個
-	 * capability 時整組上傳入口不渲染 —— 判斷放在**擁有那兩顆按鈕的元件裡**，
-	 * 而不是由呼叫端傳旗標進來：後者只要有人忘記傳，寫入 CTA 就又長回來了。
-	 * 預覽本身留著（那是唯讀的，正是唯讀工作階段要看的東西）。
-	 *
-	 * 賣家自己的路徑沒有 scope 能力：店家停權時 `GetMyStore.capabilities` 沒有 STOREFRONT_WRITE，
-	 * 由已經讀了店家的呼叫端以 `readOnly` 傳入。
-	 */
+
 	const canWrite =
 		!readOnly &&
 		(scope.mode !== "delegated" || scope.hasCapability("storefront.write"));
@@ -722,17 +690,6 @@ function TabButton({
 	);
 }
 
-/**
- * 分頁區塊的說明文案。
- *
- * ⚠️ **這四段話不得是對店家現況的宣稱。** 這個預覽是買家商店頁的**版面**示意，
- * 四個分頁一律不發任何查詢 —— 沒有商品、貼文、留言、評價的任何資料來源。原本
- * 寫的是「尚未上架商品」「尚未發布貼文」，那對一個 8 件商品全部上架中的店家是
- * 假的，而畫面上沒有任何東西會告訴你它是假的（拿不到權威資料時正解是不做宣稱，
- * 與「互動數不渲染 0」同一條裁決）。
- *
- * 同理不放行動按鈕：它不是 `<button>`、點不動，卻長得像入口。
- */
 const PREVIEW_PANEL_COPY: Record<
 	SellerPreviewTab,
 	{
@@ -1133,17 +1090,14 @@ function ChevronIcon() {
 	return <AppIcon name="chevron-left" />;
 }
 
-/** Buyer app `HkIconName.back` (`AppIcons.arrowBack`, Material arrow_back). */
 function MerchantBackIcon() {
 	return <AppIcon name="arrow-left" className="h-[14px] w-auto" />;
 }
 
-/** Material `Icons.shopping_cart_outlined` (size 18 in app). */
 function MerchantCartIcon() {
 	return <AppIcon name="buy" className="size-[17px]" />;
 }
 
-/** Buyer app `HkIconName.chat` (`AppIcons.chatBubbleOutline`, Material chat_bubble_outline). */
 function MerchantChatIcon() {
 	return <AppIcon name="chat" className="size-[15px]" />;
 }

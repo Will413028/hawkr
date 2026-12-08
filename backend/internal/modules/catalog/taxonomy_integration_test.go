@@ -7,7 +7,6 @@ import (
 	"uuid"
 )
 
-// 種子分類：10 個頂層分組、52 個葉節點，葉節點都有各自的 Shopify 對照，名稱兩個語系都有。
 func TestSeedTaxonomyShape(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

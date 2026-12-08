@@ -63,8 +63,6 @@ func (f *fixture) publishedAt(t *testing.T, storeID int64) time.Time {
 	return got[0].PublishedAt
 }
 
-// 公開時間是第一次可曝光的時間，不是核准時間：一月核准、三月才補齊 logo 的店，從三月起算；記下之後永久不變（之後被拒絕、
-// 重新核准、時間流逝都不改它）。
 func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -95,8 +93,6 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 	}
 }
 
-// 還沒被記下時間的可曝光店（時間造成的變化，對帳 job 還沒追上）是讀取當下；記下之後固定在記下的時間，不隨時間移動。寫入路徑
-// 一律當場記下，所以這裡直接清掉時間來模擬那個空窗。
 func TestPublishedAtIsTheReadTimeUntilStampedThenTheStamp(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -222,7 +218,6 @@ func TestExposableAgainAfterTheSuspensionEndsOrIsLifted(t *testing.T) {
 	}
 }
 
-// 關閉的 stint 即使處分還生效中也不可曝光。
 func TestClosedStintWithAnActiveSuspensionIsNotExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -274,7 +269,6 @@ func TestExposableStoresValidatesTheBatch(t *testing.T) {
 	}
 }
 
-// CapabilitiesOf 的 PUBLIC_LISTING 與 ExposableStores 是同一條規則：缺少的條件為空 ⇔ 店家在可曝光的清單裡，而且每個狀態都回報對的條件。
 func TestPublicListingAgreesWithExposableStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

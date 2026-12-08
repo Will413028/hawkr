@@ -17,11 +17,6 @@ function loadAppIcon(): Promise<AppIconComponent> {
 	return pendingIcon;
 }
 
-/**
- * `AppIcon` for modules that must not import the icon library statically
- * (the guest and buyer navbar entry). Until the chunk resolves an inert box of
- * the final size holds the layout, so nothing reflows when the glyph appears.
- */
 export default function LazyAppIcon(props: AppIconProps) {
 	const [Icon, setIcon] = React.useState<AppIconComponent | null>(
 		() => loadedIcon,

@@ -4,7 +4,6 @@ package pubsql
 
 import . "github.com/go-jet/jet/v2/postgres"
 
-// SellerExposableStoresHasStoreID 是 EXISTS (SELECT 1 FROM seller.pub_exposable_stores(…) AS pub WHERE pub.store_id = storeID [AND (and…)])。and 放在子查詢裡。
 func SellerExposableStoresHasStoreID(at TimestampzExpression, storeID IntegerExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_exposable_stores("), at, Token(") AS pub WHERE pub.store_id ="), storeID}
 	for _, a := range and {
@@ -14,7 +13,6 @@ func SellerExposableStoresHasStoreID(at TimestampzExpression, storeID IntegerExp
 	return BoolExp(CustomExpression(parts...))
 }
 
-// SellerOpenMatchReviewsHasReviewID 是 EXISTS (SELECT 1 FROM seller.pub_open_match_reviews(…) AS pub WHERE pub.review_id = reviewID [AND (and…)])。and 放在子查詢裡。
 func SellerOpenMatchReviewsHasReviewID(reviewID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_open_match_reviews("), Token(") AS pub WHERE pub.review_id ="), reviewID}
 	for _, a := range and {
@@ -24,7 +22,6 @@ func SellerOpenMatchReviewsHasReviewID(reviewID StringExpression, and ...BoolExp
 	return BoolExp(CustomExpression(parts...))
 }
 
-// SellerOpenMatchReviewsHasContentKind 是 EXISTS (SELECT 1 FROM seller.pub_open_match_reviews(…) AS pub WHERE pub.content_kind = contentKind [AND (and…)])。and 放在子查詢裡。
 func SellerOpenMatchReviewsHasContentKind(contentKind StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_open_match_reviews("), Token(") AS pub WHERE pub.content_kind ="), contentKind}
 	for _, a := range and {
@@ -34,7 +31,6 @@ func SellerOpenMatchReviewsHasContentKind(contentKind StringExpression, and ...B
 	return BoolExp(CustomExpression(parts...))
 }
 
-// SellerOpenMatchReviewsHasContentID 是 EXISTS (SELECT 1 FROM seller.pub_open_match_reviews(…) AS pub WHERE pub.content_id = contentID [AND (and…)])。and 放在子查詢裡。
 func SellerOpenMatchReviewsHasContentID(contentID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_open_match_reviews("), Token(") AS pub WHERE pub.content_id ="), contentID}
 	for _, a := range and {

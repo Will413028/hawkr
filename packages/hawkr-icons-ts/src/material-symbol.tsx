@@ -11,11 +11,11 @@ export type MaterialSymbolName = keyof typeof MATERIAL_SYMBOL_PATHS;
 export interface MaterialSymbolProps
 	extends Omit<React.SVGProps<SVGSVGElement>, "name" | "fill"> {
 	name: MaterialSymbolName;
-	/** Square edge length: a number is px, a string is any CSS length. Defaults to `"1em"` (follows the font size). */
+
 	size?: number | string;
-	/** Use the filled variant. */
+
 	fill?: boolean;
-	/** Accessible name. When omitted the icon is decorative (`aria-hidden`). */
+
 	title?: string;
 }
 

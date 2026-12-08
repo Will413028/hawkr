@@ -127,17 +127,6 @@ describe("normaliseDraftFromApi status", () => {
 	it("maps 審核中/unknown → 0 (draft)", () => expect(norm("4002")).toBe(0));
 });
 
-/**
- * 圖庫映射：fixture 是**實打回應**，不是手寫 wire shape。
- *
- * `fixtures/app-products-866542657374814537.json` ＝
- * `GET https://test-api.example.com/api/v1/app/products/866542657374814537`
- * 的原始回應（dev 環境，賣家 account 2685914682，2026-08-04T17:27:53Z 擷取）。
- *
- * 這件事必須用真回應鎖住：本檔上一版的 fixture 假設後端會回 `images: string[]`，
- * 後端從來沒有這個欄位 —— 於是測試一路綠、編輯頁圖庫一路空，賣家一動圖片就把
- * 既有圖整組洗掉（#430 A1）。手寫的 wire shape 會替 bug 背書。
- */
 const liveDetail = productDetailFixture.data as unknown as SellerProductDetail &
 	Record<string, unknown>;
 

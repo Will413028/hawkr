@@ -2,14 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "./client";
 import { delegatedFetch } from "./delegated";
 
-/**
- * 代行工作區的傳輸契約（56 號 §4.5 L1052）。
- *
- * 這支測試守的是四件「壞掉的時候不會有人發現」的事：URL 沒有被補上 `/app`、非 GET
- * 帶得到 BFF 的 CSRF header、業務碼失敗會 throw（而不是把 `{code:9270}` 當資料回
- * 去畫面）、以及被 middleware 導向時錯誤訊息指得到原因。
- */
-
 function jsonResponse(body: unknown, init: { status?: number } = {}): Response {
 	return new Response(JSON.stringify(body), {
 		status: init.status ?? 200,

@@ -56,7 +56,6 @@ func TestWorkPostsTagsWithTheSecret(t *testing.T) {
 	}
 }
 
-// 5xx 與 429 是暫時的，交給 River 退避重試；其他非 2xx 是設定錯誤，重試也不會好。
 func TestWorkRetriesOnlyTransientStatuses(t *testing.T) {
 	for _, c := range []struct {
 		status int
@@ -127,7 +126,6 @@ func TestWorkIsANoOpWhenDisabled(t *testing.T) {
 	}
 }
 
-// 重試用 River 預設的退避（NextRetry 回零值），次數讓最後一次落在貼文相關快取最長的 TTL 之內。
 func TestRetriesBackOffWithinTheCacheTTL(t *testing.T) {
 	if got := (Args{}).InsertOpts().MaxAttempts; got != 5 {
 		t.Fatalf("MaxAttempts = %d，預期 5", got)
@@ -148,7 +146,6 @@ func TestPostTagIsAnEntityTagWebsiteAccepts(t *testing.T) {
 	}
 }
 
-// ProductTag 是 "product:" 加商品的 UUID 字串（website 以商品 ID 為 key）。
 func TestProductTagUsesTheCatalogUUID(t *testing.T) {
 	id := uuid.MustParse("0192f3a4-7b1c-7d2e-8f3a-000000000700")
 	if got, want := ProductTag(id), "product:0192f3a4-7b1c-7d2e-8f3a-000000000700"; got != want {

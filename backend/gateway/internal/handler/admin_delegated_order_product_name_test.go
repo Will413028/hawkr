@@ -76,8 +76,6 @@ func TestFirstDelegatedProductName(t *testing.T) {
 	}
 }
 
-// 反向的鑑別力：上面那支測的是取值規則，這支測的是「取到的值真的送得出去」。
-// 少了這一欄，前端讀到 undefined ⇒ 商品欄靜默退回破折號，而後端與測試全綠。
 func TestDelegatedOrderListItem_CarriesFirstProductName(t *testing.T) {
 	const field = "firstProductName"
 	for _, f := range collectJSONFieldNames(reflect.TypeOf(DelegatedOrderListItem{}), map[reflect.Type]bool{}) {
@@ -88,17 +86,6 @@ func TestDelegatedOrderListItem_CarriesFirstProductName(t *testing.T) {
 	t.Errorf("DelegatedOrderListItem 缺少 %q —— 搜尋比對品名，列表就必須說得出命中的是哪一件", field)
 }
 
-// 上面兩支合起來仍然驗不出「品名真的送得出去」：一支測純函式的取值規則，一支測 DTO
-// 宣告了那個鍵。把 ListDelegatedOrders 裡 `FirstProductName:` 那一行賦值刪掉、欄位宣告
-// 留著，兩支照樣綠——連 `go build`、gateway 全 package 的 `go test`、
-// scripts/gateway-json-contract-check.py 與 gofmt 也一起放行，而畫面上每一列印的是破折號
-// （前端資料層對「後端沒帶值」的處置就是空字串，渲染層再 `|| "—"`）。
-//
-// 恆為空的欄位比沒有這個欄位更糟：契約上它看起來已經做到了，於是沒有人會再回來做。
-//
-// 這支從 HTTP 回應的 JSON 下手，錨在**值**而不是鍵——鍵沒有 omitempty，永遠都在。
-// 三列一次送出，順帶釘住「每一列取的是自己的第一件」：把取值搬到迴圈外算一次也是綠的
-// 那種寫法，逐列比對才擋得住。
 func TestListDelegatedOrders_ResponseRowsCarryFirstProductName(t *testing.T) {
 	upstream := &orderpb.GetSellerOrdersResponse{
 		Code: 0,

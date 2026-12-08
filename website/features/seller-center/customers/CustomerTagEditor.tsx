@@ -13,16 +13,13 @@ import {
 	removeCustomerTag,
 } from "@/lib/seller/crm";
 
-/** Quick-add presets — mirror the app's tag bottom-sheet suggestions, kept
- * neutral per the brand voice (no judgemental「奧客」labels in web UI). */
 const QUICK_TAGS = ["新客", "回購", "高消費", "VIP", "待聯繫"];
 
 interface Props {
 	buyerId: string | number;
-	/** The customer's tags (`Customer.tags`, with ids), from the list row or the detail. */
+
 	initialTags?: CustomerTag[];
-	/** Fired after a successful add / remove so a host (e.g. the customer list
-	 * behind a drawer) can refresh its tag chips. */
+
 	onChanged?: () => void;
 }
 
@@ -35,12 +32,6 @@ function tagActionKey(tag: CustomerTag): string {
 	return `id-${tag.id}`;
 }
 
-/**
- * Inline tag manager for one CRM customer. Attaches free-text / suggested tags
- * (`AddCustomerTags`) and removes existing ones (`RemoveCustomerTag`); both return
- * the customer, whose tags become the new list. Mutations keep their initiating
- * control mounted while pending.
- */
 export default function CustomerTagEditor({
 	buyerId,
 	initialTags,

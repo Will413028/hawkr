@@ -19,12 +19,6 @@ import (
 )
 
 const (
-	// HeaderOperationCredential 是 www host 組的身分本體：那些請求沒有 ADM cookie
-	// （host-only，工作區在另一個 origin）也沒有 JWT。
-	//
-	// Exported 是因為 router 的三支 guard 讀的是同一個 header：兩個 package 各存一份
-	// 字串就是「兩份必然漂移」的形狀，而漂移的症狀是工作區每一次請求都 9274，看起來
-	// 卻像憑證失效。
 	HeaderOperationCredential = "X-HK-Operation-Session"
 	headerIdempotencyKey      = "Idempotency-Key"
 )
@@ -35,146 +29,100 @@ var (
 	delegationHandoffCodeRE    = regexp.MustCompile(`^dhof_[A-Za-z0-9_-]{43}$`)
 )
 
-// DelegationTargetData 是代行對象店家。
 type DelegationTargetData struct {
 	StoreID string `json:"storeId"`
-	// SellerAccountID 是該店家的登入 principal（accounts PK），不是營運鍵。
-	// 名稱由 56 號契約定版，前端據此比對 preflight ↔ create ↔ current 三者。
+
 	SellerAccountID string `json:"sellerAccountId"`
 	StoreName       string `json:"storeName"`
 }
 
-// DelegationActorData 是執行代行的管理員。
 type DelegationActorData struct {
 	AdminID     string `json:"adminId"`
 	DisplayName string `json:"displayName"`
 }
 
-// DelegationReasonData 是本次代行的事由（工作階段快照內的值）。
 type DelegationReasonData struct {
 	Code                  string `json:"code"`
 	Label                 string `json:"label"`
 	CaseReferenceRequired bool   `json:"caseReferenceRequired"`
 }
 
-// DelegationReasonOptionData 是建立 modal 的事由選項。
 type DelegationReasonOptionData struct {
 	Code                  string `json:"code"`
 	Label                 string `json:"label"`
 	CaseReferenceRequired bool   `json:"caseReferenceRequired"`
 }
 
-// DelegationPreflightData 是 S1 的回應。
-//
-// 拒絕一律走 200 ＋ allowed:false（不是 403），形狀與允許時完全相同、多 deniedCode
-// 與 deniedLabel 兩欄——讓前端的 !ok 分支只承載真正的傳輸／服務錯誤。
-//
-// ⚠️ allowed:false 時 reasonOptions 與 capabilities 仍必須非空：前端在進入 allowed
-// 分支之前就對這兩欄做非空校驗，空陣列會讓整份回應被判契約錯誤（502）並連帶把
-// deniedCode 一起丟掉，操作者只看得到「代行不可用」而看不到真正原因。
 type DelegationPreflightData struct {
 	Allowed       bool                         `json:"allowed"`
 	Target        DelegationTargetData         `json:"target"`
 	Actor         DelegationActorData          `json:"actor"`
 	ReasonOptions []DelegationReasonOptionData `json:"reasonOptions"`
 	Capabilities  []string                     `json:"capabilities"`
-	// TTLSeconds／IdleSeconds 是 §4「數字對外一律 string」的值域安全例外（§6.1.6）：
-	// JSON number，前端以 Number.isSafeInteger 驗證後直接參與時間計算。送 string 即 502。
+
 	TTLSeconds int32 `json:"ttlSeconds"`
-	// IdleSeconds 是設定值的下發（DELEGATION_SESSION_IDLE_SECONDS），供建立 modal 渲染
-	// 「閒置 N 分鐘後自動結束」。單位是秒不是分；前端不得寫死。
+
 	IdleSeconds int32 `json:"idleSeconds"`
-	// CaseReferenceRequired 是 OR：任一 reasonOptions[i].caseReferenceRequired 為 true。
-	// 它回答「這張表單有沒有可能需要案件編號」，不是「這一次一定要填」。
+
 	CaseReferenceRequired bool `json:"caseReferenceRequired"`
-	// 以下兩欄只在 allowed:false 時出現。
+
 	DeniedCode  int32  `json:"deniedCode,omitempty"`
 	DeniedLabel string `json:"deniedLabel,omitempty"`
 }
 
-// DelegationSessionData 是工作階段的對外唯一投影（SessionSummary），S2 create 與 S3
-// GET current 共用同一份 parser。
-//
-// ⚠️ 建立流程結束後瀏覽器會再抓一次 current，與 create 的回應做九欄全等比對
-// （target.storeId／target.sellerAccountId／actor.adminId／reason.code／caseReference／
-// issuedAt／expiresAt／status／revision，外加 capabilities 集合相等）。任一欄漂移即
-// 「目前工作階段與剛建立的稽核上下文不相符」，操作者永遠進不了工作區。
-//
-// ⚠️ operationCredential、任何 seller token／access token／refresh token 絕不得出現
-// 在這個型別內。
 type DelegationSessionData struct {
 	SessionID   string               `json:"sessionId"`
 	DisplayCode string               `json:"displayCode"`
 	Target      DelegationTargetData `json:"target"`
 	Actor       DelegationActorData  `json:"actor"`
 	Reason      DelegationReasonData `json:"reason"`
-	// CaseReference 未設定時必須輸出 JSON null。**不得加 omitempty**：欄位消失
-	// （undefined）即 502，操作者進不了工作區。這是全案最容易被序列化器預設值吃掉
-	// 的一欄，contract test 專門守它。
+
 	CaseReference *string  `json:"caseReference"`
 	Capabilities  []string `json:"capabilities"`
 	IssuedAt      string   `json:"issuedAt"`
 	ExpiresAt     string   `json:"expiresAt"`
-	// Status 恰三值：active / expired / revoked（小寫）。hard 到期與閒置逾時共用
-	// expired，前端不需要也不得區分。
+
 	Status string `json:"status"`
-	// Revision 同為 §4 的值域安全例外：JSON number，安全整數 ≥ 0。
+
 	Revision int64 `json:"revision"`
 }
 
-// DelegationCreateData 是 S2 的回應：handoffCode 與 session。
-//
-// handoffCode 不是 session 的欄位（`GET current` 根本不回它），因此不進九欄對帳。
-// 未兌換的冪等重放改簽 code；已兌換的重放只回 session。
-//
-// ⚠️ handoffCode 是明文憑證，不得進 log／Sentry／metric label。
 type DelegationCreateData struct {
 	HandoffCode string                `json:"handoffCode,omitempty"`
 	Session     DelegationSessionData `json:"session"`
 }
 
-// DelegationEndData 是 S4 的回應，恰為 {"ended": true}，不得附加任何其他 key。
-// 結束摘要的數字另走 GET .../current/summary。
 type DelegationEndData struct {
 	Ended bool `json:"ended"`
 }
 
-// DelegationRevokeData 是 S5 的回應。
 type DelegationRevokeData struct {
 	SessionID string `json:"sessionId"`
 	Status    string `json:"status"`
 	Revision  int64  `json:"revision"`
-	// RevokedAt 冪等重放時回第一次撤銷的時刻，不是 now()：撤銷時刻是稽核舉證欄，
-	// 同一個工作階段不能有兩個。
+
 	RevokedAt string `json:"revokedAt"`
 }
 
-// DelegationRedeemData 是 S6 的回應：credential ＋ 與 GET current 完全相同的 summary。
-// summary 放在 session 這一個 key 之下，不攤平——攤平會讓 website 端需要第二份 parser。
 type DelegationRedeemData struct {
 	OperationCredential string                `json:"operationCredential"`
 	Session             DelegationSessionData `json:"session"`
 }
 
-// CreateDelegatedOperationRequest 是 S2 的 body。
 type CreateDelegatedOperationRequest struct {
 	StoreID    string `json:"storeId"`
 	ReasonCode string `json:"reasonCode"`
-	// CaseReference 用 RawMessage 才分得出「顯式 null」與「整個欄位缺席」：*string
-	// 兩者都是 nil。契約要求顯式送 null，缺席即 9260。
+
 	CaseReference json.RawMessage `json:"caseReference"`
 	Capabilities  []string        `json:"capabilities"`
-	// TTLSeconds 是 JSON number（值域安全例外）。指標型別讓「沒送」與「送 0」可分，
-	// 而 0 是非法值要回 9260。
+
 	TTLSeconds *int32 `json:"ttlSeconds"`
 }
 
-// RevokeDelegatedOperationRequest 是 S5 的 body。
 type RevokeDelegatedOperationRequest struct {
 	RevokeReason string `json:"revokeReason"`
 }
 
-// RedeemDelegationHandoffRequest 是 S6 的 body。
 type RedeemDelegationHandoffRequest struct {
 	HandoffCode string `json:"handoffCode"`
 }
@@ -354,8 +302,6 @@ func toDelegationSessionData(s *accountpb.OperationSessionSummary) DelegationSes
 	return out
 }
 
-// GetDelegatedOperationPreflight 判定此刻能否對該店家開始代行
-// GET /api/v1/admin/sellers/{store_id}/delegated-operation/preflight
 // @Summary      代行營運 preflight
 // @Description  判定目前登入的管理員此刻能否對指定店家開始代行，並回傳可用能力、事由選項與 TTL／閒置窗口。唯讀且可安全重複呼叫：入口每 30 秒重抓、視窗 focus 重抓、每次建立前再抓一次，因此不寫入任何資料、不產生稽核列、不消耗冪等額度。被拒絕時仍回 200 並帶 allowed=false ＋ deniedCode。
 // @Tags         代行營運 (Delegated Operations)
@@ -436,8 +382,6 @@ func (h *Holder) GetDelegatedOperationPreflight(c *gin.Context) {
 	})
 }
 
-// CreateDelegatedOperation 建立代行工作階段
-// POST /api/v1/admin/delegated-operations
 // @Summary      建立代行營運工作階段
 // @Description  建立短效代行工作階段，回傳一次性 handoff code 與工作階段摘要；operation credential 只在兌換時核發。capabilities 由伺服端重新評估（任一項未被核發即 9262，不靜默剔除）；ttlSeconds 由伺服端封頂。同一把 Idempotency-Key 重放回同一個工作階段；兌換前改簽 handoffCode，兌換後不再回 code。
 // @Tags         代行營運 (Delegated Operations)
@@ -544,8 +488,6 @@ func (h *Holder) CreateDelegatedOperation(c *gin.Context) {
 	})
 }
 
-// GetCurrentDelegatedOperation 由 credential 反查當前工作階段
-// GET /api/v1/admin/delegated-operations/current
 // @Summary      查詢當前代行工作階段
 // @Description  由 operation credential 反查工作階段摘要，含終態（status 為 active／expired／revoked 三值之一，hard 到期與閒置逾時共用 expired）。完全唯讀：不 bump revision、不延長 expiresAt、不順延 last_active_at——工作區每 30 秒輪詢一次，把輪詢算成活動閒置逾時就永遠不會觸發。無 query、無 body：目標店家只能由工作階段快照決定。
 // @Tags         代行營運 (Delegated Operations)
@@ -582,8 +524,6 @@ func (h *Holder) GetCurrentDelegatedOperation(c *gin.Context) {
 	response.OK(c, toDelegationSessionData(data))
 }
 
-// EndCurrentDelegatedOperation 結束當前工作階段
-// DELETE /api/v1/admin/delegated-operations/current
 // @Summary      結束當前代行工作階段
 // @Description  結束＝立刻到期（expires_at 收到 now），語意與 expired 一致，不需要任何排程器。冪等：已結束／已到期／已撤銷仍回同樣的 200；credential 無法解析時同樣回 200 {"ended":true}——此時不存在任何以該 credential 進行的代行，而回 401／404 會讓前端判定「結果不明」並把工作區寫入永久封鎖。
 // @Tags         代行營運 (Delegated Operations)
@@ -614,8 +554,6 @@ func (h *Holder) EndCurrentDelegatedOperation(c *gin.Context) {
 	response.OK(c, DelegationEndData{Ended: true})
 }
 
-// RevokeDelegatedOperation 撤銷指定工作階段
-// POST /api/v1/admin/delegated-operations/{session_id}/revoke
 // @Summary      撤銷代行工作階段
 // @Description  ADM 治理動作（不是代行動作）：由主控台對任一工作階段執行，只需要 ADM session，不接受也不需要 operation credential。撤銷即時生效，下一次查詢與任何代行寫入立即 fail-closed（9271／410）。已到期的工作階段仍可撤銷以留下治理痕跡；冪等重放回第一次撤銷的 revokedAt 與 revision，不再 bump。
 // @Tags         代行營運 (Delegated Operations)
@@ -687,8 +625,6 @@ func (h *Holder) RevokeDelegatedOperation(c *gin.Context) {
 	})
 }
 
-// RedeemDelegationHandoff 兌換一次性 handoff code
-// POST /api/v1/admin/delegated-operations/handoff/redeem
 // @Summary      兌換代行交接碼
 // @Description  ADM 與代行工作區在兩個不同 host，兩邊的憑證都是 host-only cookie 彼此讀不到，因此跨 host 傳遞的是一把單次、60 秒、與工作階段綁定的兌換碼，credential 本身從不離開伺服器之間的連線。本端點不要 ADM session、也不要 operation credential，授權完全由 code 自己的四道防護承擔。失敗一律 9282／410：不存在、已兌換、逾時、工作階段已不可用四種成因刻意共用同一個碼——分開等於送給攻擊者一支「這把 code 存在嗎」的探測器。
 // @Tags         代行營運 (Delegated Operations)

@@ -53,7 +53,7 @@ export interface ProcurementChatTurn {
 export interface ProcurementItemResolution {
 	kind: "CATEGORY_CONFIRMED" | "BUYER_DESCRIBED";
 	label?: string;
-	/** 伺服器組好的顯示字串；不用 kind 與 label 自己重拼。 */
+
 	displayValue: string;
 }
 
@@ -64,7 +64,7 @@ export interface ProcurementSlots {
 	packaging?: string;
 	budgetPerUnit?: number;
 	deliveryCity?: string;
-	/** YYYY-MM-DD。 */
+
 	deliveryDate?: string;
 	exactMatchRequired?: boolean;
 	itemResolution?: ProcurementItemResolution;
@@ -86,11 +86,11 @@ export type ProcurementRunStatus =
 
 export interface ProcurementCandidate {
 	candidateId: string;
-	/** 店家卡片的名稱；卡片沒有名稱（個資清除之後）時是「已關閉的店家」。 */
+
 	displayName: string;
 	matchedFacts: Array<{ key: string; label: string }>;
 	unverifiableFacts: Array<{ key: string; reason: string }>;
-	/** RFC3339。 */
+
 	factsAsOf: string;
 	selected: boolean;
 	storeId?: string;
@@ -103,25 +103,25 @@ export interface ProcurementCandidateSearch {
 	runId: string;
 	candidateSetId: string;
 	status: ProcurementRunStatus;
-	/** 沒有失敗時是 UNSPECIFIED。 */
+
 	failureReason: RunFailureReason;
 	candidates: ProcurementCandidate[];
 }
 
 export interface ProcurementInterrupt {
 	interruptId: string;
-	/** InterruptKind 的名稱，例如 CLARIFICATION。 */
+
 	reason: string;
 }
 
 export interface PublishedRfqPublication {
 	publicationId: string;
 	version: string;
-	/** RFC3339。 */
+
 	publishedAt: string;
 	recipientCount: number;
 	queuedCount: number;
-	/** 賣家實際收到內容的 hash；原樣帶進 AcceptSellerQuote 的 expected_seller_facing_hash。 */
+
 	sellerFacingHash: string;
 }
 
@@ -143,14 +143,13 @@ export interface ProcurementSnapshot {
 	openConfirmation:
 		| (ProcurementInterrupt & {
 				question: ClarifyQuestion | null;
-				/** 這個中斷已有進行中的回答 run。 */
+
 				processing: boolean;
 		  })
 		| null;
 	publishedPublication: PublishedRfqPublication | null;
 }
 
-/** 一輪釐清結束時的需求狀態（TurnResult）。 */
 export interface ProcurementTurnResult {
 	requestId: string;
 	revisionId: string;

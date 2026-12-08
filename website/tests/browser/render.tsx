@@ -3,11 +3,6 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { defaultLocale, messagesFor } from "@/lib/intl/config";
 
-/**
- * 掛語系 provider（lib/intl/navigation.ts 的 hook 需要它），並設定 html 的主題與字級倍率。
- * `frameMaxWidth` 以 100% 寬、上限該值的外框包住被測元件。
- * 字級倍率在 `tests/browser/setup.ts` 的 afterEach 還原。
- */
 export function renderWithIntl(
 	ui: ReactElement,
 	options: {

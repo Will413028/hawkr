@@ -249,7 +249,6 @@ func TestWithoutAModuleEveryMethodIsUnavailable(t *testing.T) {
 	}
 }
 
-// 超過上限的宣告由模組的大小檢查擋下：真的模組（驗證在碰資料庫與儲存之前），不發網址、不寫列。
 func TestBeginUploadOverTheLimitIsInvalidArgumentAndIssuesNoURL(t *testing.T) {
 	store := media.NewMemoryStore()
 	m := media.New(media.Deps{DB: &db.DB{}, Jobs: noJobs{}, Store: store, NewID: uuid.NewV7, Now: time.Now})

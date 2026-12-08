@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// SD27：對外的刪除沒刪到回 NotFound；連刪兩次第二次 NotFound、計數只扣一次、不做副作用。
 func TestSD27DeleteOwnPostReportsNotFound(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -55,8 +54,6 @@ func TestSD27DeleteOwnPostReportsNotFound(t *testing.T) {
 	}
 }
 
-// SD26：沒有店的帳號回 NotFound；別家未公開（草稿、下架、已刪除）的貼文 NotFound；別家已發布的貼文，Update、Publish、
-// Unpublish、Delete、Schedule、CancelSchedule 都回 PermissionDenied，且不改動貼文。
 func TestSD26ForeignWriteOnPublishedIsDenied(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

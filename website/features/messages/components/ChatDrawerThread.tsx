@@ -17,10 +17,6 @@ interface ChatDrawerThreadBoundaryProps extends ChatDrawerThreadProps {
 	resource: ChatDrawerThreadResource;
 }
 
-/**
- * The boundary is exported for deterministic loader tests. Production callers
- * use the default wrapper below, which binds the singleton module resource.
- */
 export function ChatDrawerThreadBoundary({
 	resource,
 	...threadProps

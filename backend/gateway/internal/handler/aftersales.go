@@ -9,40 +9,34 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// CreateAfterSaleCaseRequest 申請售後請求
 type CreateAfterSaleCaseRequest struct {
-	OrderNo     string   `json:"orderNo" binding:"required"` // 訂單編號
-	Reason      string   `json:"reason" binding:"required"`  // 退款原因（RefundReason value: 5001=商品瑕疵, 5002=寄錯商品, 5003=與描述不符, 5004=改變心意, 5005=其他）
-	Description string   `json:"description"`                // 補充說明
-	PhotoTokens []string `json:"photoTokens"`                // Media staged_token（最多 3 張）
+	OrderNo     string   `json:"orderNo" binding:"required"`
+	Reason      string   `json:"reason" binding:"required"`
+	Description string   `json:"description"`
+	PhotoTokens []string `json:"photoTokens"`
 }
 
-// SupplementEvidenceRequest 補件請求
 type SupplementEvidenceRequest struct {
-	AdditionalDescription string   `json:"additionalDescription"` // 補充說明
-	PhotoTokens           []string `json:"photoTokens"`           // Media staged_token
+	AdditionalDescription string   `json:"additionalDescription"`
+	PhotoTokens           []string `json:"photoTokens"`
 }
 
-// ResolveAfterSaleCaseRequest 賣家提交決策請求
 type ResolveAfterSaleCaseRequest struct {
-	ResolutionType    string `json:"resolutionType" binding:"required"` // 決策類型（1=退貨退款, 2=部分退款, 3=全額免退, 4=優惠券補償, 5=拒絕）
-	RefundAmount      string `json:"refundAmount"`                      // 退款金額（resolutionType=2 時必填）
-	CouponAmount      string `json:"couponAmount"`                      // 優惠券金額（resolutionType=4 時必填）
-	CouponMinSpend    string `json:"couponMinSpend"`                    // 優惠券門檻（resolutionType=4 時必填）
-	CouponMessage     string `json:"couponMessage"`                     // 優惠券說明
-	RejectReason      string `json:"rejectReason"`                      // 拒絕原因（AfterSaleRejectReason value: 9101=買家保存不當, 9102=超過申訴時效, 9103=證據不足, 9104=商品狀態正常, 9199=其他）（resolutionType=5 時必填）
-	RejectMessage     string `json:"rejectMessage"`                     // 拒絕說明
-	NegotiationReason string `json:"negotiationReason"`                 // 協商說明
+	ResolutionType    string `json:"resolutionType" binding:"required"`
+	RefundAmount      string `json:"refundAmount"`
+	CouponAmount      string `json:"couponAmount"`
+	CouponMinSpend    string `json:"couponMinSpend"`
+	CouponMessage     string `json:"couponMessage"`
+	RejectReason      string `json:"rejectReason"`
+	RejectMessage     string `json:"rejectMessage"`
+	NegotiationReason string `json:"negotiationReason"`
 }
 
-// CancelShipmentRequest 取消出貨請求
 type CancelShipmentRequest struct {
-	Reason string `json:"reason" binding:"required"` // 取消原因（SellerCancelReason value: 9201=天災因素, 9202=商品缺貨, 9203=品質問題, 9299=其他）
-	Remark string `json:"remark"`                    // 備註
+	Reason string `json:"reason" binding:"required"`
+	Remark string `json:"remark"`
 }
 
-// ConfirmReturnReceiptRequest 確認收貨請求（含選填驗貨扣款）
-// 全部欄位皆為選填，未傳 body 等同「無瑕疵退全額」（向後相容）
 type ConfirmReturnReceiptRequest struct {
 	ActualRefundAmount    string   `json:"actualRefundAmount,omitempty"`
 	DeductionReason       string   `json:"deductionReason,omitempty"`
@@ -50,37 +44,35 @@ type ConfirmReturnReceiptRequest struct {
 	InspectionPhotoTokens []string `json:"inspectionPhotoTokens,omitempty"`
 }
 
-// AfterSaleCaseSummaryResponse 售後案件摘要
 type AfterSaleCaseSummaryResponse struct {
 	TemperatureCode       string `json:"temperatureCode"`
 	OrderNo               string `json:"orderNo"`
 	BuyerName             string `json:"buyerName"`
-	BuyerAvatarKey        string `json:"avatarKey"` // 買家頭像 objectKey（SSOT；49 §6.1）
-	BuyerAvatarUrl        string `json:"avatarUrl"` // 買家頭像顯示 URL（Gateway 組）
+	BuyerAvatarKey        string `json:"avatarKey"`
+	BuyerAvatarUrl        string `json:"avatarUrl"`
 	ShippingAddress       string `json:"shippingAddress"`
 	ReturnShippingMethod  string `json:"returnShippingMethod"`
 	CaseNo                string `json:"caseNo"`
-	Status                string `json:"status"` // 案件狀態（AfterSaleCaseStatus value；合法值以 CodeMeta business-status-codes.md 為準）
+	Status                string `json:"status"`
 	Reason                string `json:"reason"`
 	RefundableAmount      string `json:"refundableAmount"`
 	CreatedAt             string `json:"createdAt"`
-	AppealState           string `json:"appealState"`                     // 申訴狀態（AfterSaleAppealState value：0=無申訴 / 10=已申訴 / 20=平台調查中 / 30=已裁決）
-	RefundTaskStatus      string `json:"refundTaskStatus"`                // WorkerTaskStatus value。合法值：0=PENDING, 10=PROCESSING, 20=DONE, 30=FAILED, 40=MANUAL_INTERVENTION；無 refund_task 時為空字串
-	RefundFailureMessage  string `json:"refundFailureMessage"`            // 退款失敗訊息（PayUni 原話，直接透傳），成功時為空字串
-	ProviderStatus        string `json:"providerStatus,omitempty"`        // 聚合 PayUni 原始狀態碼（收斂規範 §6.2；退款看 refund_tasks，退貨物流看 shipments）
-	ProviderMessage       string `json:"providerMessage,omitempty"`       // 聚合 PayUni 原始訊息
-	AutoConfirmAt         string `json:"autoConfirmAt,omitempty"`         // §5.3.10 自動確認收貨截止時間（僅 status=27 RETURN_DELIVERED 有值，前端列表也可秀「N 小時後自動確認」）
-	StorePickupDeadlineAt string `json:"storePickupDeadlineAt,omitempty"` // 2026-05-22 超商待取逾時截止（僅 status=26 RETURN_AT_STORE 有值，前端依此倒數 72h）
-	ShipBackDeadlineAt    string `json:"shipBackDeadlineAt,omitempty"`    // 2026-06-15 買家寄回退貨逾時截止（僅 status=20 RETURN_PENDING 有值，前端依此倒數 7 天）
+	AppealState           string `json:"appealState"`
+	RefundTaskStatus      string `json:"refundTaskStatus"`
+	RefundFailureMessage  string `json:"refundFailureMessage"`
+	ProviderStatus        string `json:"providerStatus,omitempty"`
+	ProviderMessage       string `json:"providerMessage,omitempty"`
+	AutoConfirmAt         string `json:"autoConfirmAt,omitempty"`
+	StorePickupDeadlineAt string `json:"storePickupDeadlineAt,omitempty"`
+	ShipBackDeadlineAt    string `json:"shipBackDeadlineAt,omitempty"`
 }
 
-// AfterSaleCaseDetailResponse 售後案件詳情
 type AfterSaleCaseDetailResponse struct {
 	PartnerId             string `json:"partnerId"`
 	ReturnShipmentNo      string `json:"returnShipmentNo"`
 	BuyerId               string `json:"buyerId"`
 	StoreId               string `json:"storeId"`
-	Status                string `json:"status"` // 案件狀態（AfterSaleCaseStatus value；合法值以 CodeMeta business-status-codes.md 為準）
+	Status                string `json:"status"`
 	Reason                string `json:"reason"`
 	Description           string `json:"description"`
 	RefundableAmount      string `json:"refundableAmount"`
@@ -92,33 +84,32 @@ type AfterSaleCaseDetailResponse struct {
 	CaseNo                string `json:"caseNo"`
 	CreatedAt             string `json:"createdAt"`
 	ClosedAt              string `json:"closedAt"`
-	AppealState           string `json:"appealState"` // 申訴狀態（AfterSaleAppealState value：0=無申訴 / 10=已申訴 / 20=平台調查中 / 30=已裁決）
+	AppealState           string `json:"appealState"`
 	Odno                  string `json:"odno"`
-	RefundTaskStatus      string `json:"refundTaskStatus"`                // WorkerTaskStatus value，無 refund_task 時空字串
-	RefundFailureMessage  string `json:"refundFailureMessage"`            // 退款失敗訊息（PayUni 原話）
-	ProviderStatus        string `json:"providerStatus,omitempty"`        // 聚合 PayUni 原始狀態碼（收斂規範 §6.2）
-	ProviderMessage       string `json:"providerMessage,omitempty"`       // 聚合 PayUni 原始訊息
-	ProcessDeadline       string `json:"processDeadline,omitempty"`       // §5.10 賣家處理截止時間 ISO 8601 UTC；僅 status=PENDING 才有值；前端依此倒數
-	AutoEscalated         bool   `json:"autoEscalated"`                   // §5.10 是否系統自動升級至平台仲裁
-	ProcessDeadlineHours  int32  `json:"processDeadlineHours"`            // §5.10 配置的處理期限小時數（前端展示用，例 24）
-	AutoConfirmAt         string `json:"autoConfirmAt,omitempty"`         // §5.3.10 自動確認收貨截止時間（僅 status=27 RETURN_DELIVERED 才有值；前端依此倒數）
-	ReturnDeliveredAt     string `json:"returnDeliveredAt,omitempty"`     // §5.3.10 退貨送達時間（status>=27 才有值）
-	ReturnProviderStatus  string `json:"returnProviderStatus,omitempty"`  // §5.3.11 PayUni 退貨物流原始狀態碼（status=28 RETURN_FAILED 才有值）
-	ReturnProviderMessage string `json:"returnProviderMessage,omitempty"` // §5.3.11 PayUni 解密後錯誤訊息原文（status=28 才有值，前端直接顯示）
-	// 2026-05-22 逆物流退貨政策修訂欄位
-	StoreArrivedAt        string `json:"storeArrivedAt,omitempty"`        // 超商到店時間 ISO 8601 UTC（PayUni 碼 32 觸發 25→26 stamp）
-	StorePickupDeadlineAt string `json:"storePickupDeadlineAt,omitempty"` // 超商待取逾時截止 ISO 8601 UTC（僅 status=26 RETURN_AT_STORE 有值，前端依此倒數 72h）
-	SellerPickedUpAt      string `json:"sellerPickedUpAt,omitempty"`      // 超商賣家實際取貨時間 ISO 8601 UTC（PayUni 碼 11 觸發 26→27 stamp）
-	AutoCompleteAtStamp   string `json:"autoCompleteAtStamp,omitempty"`   // 系統實際自動完成的時間戳 ISO 8601 UTC（status=31/32 才有值）
-	// 2026-06-15 待寄回逾時政策修訂
-	ShipBackDeadlineAt string                      `json:"shipBackDeadlineAt,omitempty"` // 買家寄回退貨逾時截止 ISO 8601 UTC（僅 status=20 RETURN_PENDING 有值，前端依此倒數 7 天）
+	RefundTaskStatus      string `json:"refundTaskStatus"`
+	RefundFailureMessage  string `json:"refundFailureMessage"`
+	ProviderStatus        string `json:"providerStatus,omitempty"`
+	ProviderMessage       string `json:"providerMessage,omitempty"`
+	ProcessDeadline       string `json:"processDeadline,omitempty"`
+	AutoEscalated         bool   `json:"autoEscalated"`
+	ProcessDeadlineHours  int32  `json:"processDeadlineHours"`
+	AutoConfirmAt         string `json:"autoConfirmAt,omitempty"`
+	ReturnDeliveredAt     string `json:"returnDeliveredAt,omitempty"`
+	ReturnProviderStatus  string `json:"returnProviderStatus,omitempty"`
+	ReturnProviderMessage string `json:"returnProviderMessage,omitempty"`
+
+	StoreArrivedAt        string `json:"storeArrivedAt,omitempty"`
+	StorePickupDeadlineAt string `json:"storePickupDeadlineAt,omitempty"`
+	SellerPickedUpAt      string `json:"sellerPickedUpAt,omitempty"`
+	AutoCompleteAtStamp   string `json:"autoCompleteAtStamp,omitempty"`
+
+	ShipBackDeadlineAt string                      `json:"shipBackDeadlineAt,omitempty"`
 	Resolutions        []ResolutionResponse        `json:"resolutions"`
 	Evidence           []EvidenceResponse          `json:"evidence"`
 	Items              []AfterSaleCaseItemResponse `json:"items"`
 	CanAppeal          bool                        `json:"canAppeal"`
 }
 
-// AfterSaleCaseItemResponse 售後案件明細項目
 type AfterSaleCaseItemResponse struct {
 	OrderItemId     string `json:"orderItemId"`
 	SkuId           string `json:"skuId"`
@@ -126,45 +117,40 @@ type AfterSaleCaseItemResponse struct {
 	Quantity        string `json:"quantity"`
 	OriginalPrice   string `json:"originalPrice"`
 	ActualPayAmount string `json:"actualPayAmount"`
-	ImageKey        string `json:"imageKey"` // 商品圖 objectKey（SSOT；49 §6.1）
-	ImageUrl        string `json:"imageUrl"` // 商品圖顯示 URL（Gateway 組）
+	ImageKey        string `json:"imageKey"`
+	ImageUrl        string `json:"imageUrl"`
 }
 
-// EvidenceResponse 舉證回應
 type EvidenceResponse struct {
 	AssetId  string `json:"assetId"`
-	ImageKey string `json:"imageKey"` // 佐證圖 objectKey（SSOT；49 §6.1）
-	ImageUrl string `json:"imageUrl"` // 佐證圖顯示 URL（Gateway 組）
-	// 舉證類型碼（CodeMeta AfterSaleEvidenceType Value：8601=PHOTO 買家舉證／8602=INSPECTION_PHOTO 賣家驗貨照片）。
-	// 值是數字碼字串，不是 BUYER／SELLER 這類角色字面值——前端依角色分組必須比對 8601／8602。
+	ImageKey string `json:"imageKey"`
+	ImageUrl string `json:"imageUrl"`
+
 	EvidenceType string `json:"evidenceType"`
 	CreatedAt    string `json:"createdAt"`
 }
 
-// ResolutionResponse 決策記錄回應
 type ResolutionResponse struct {
-	ResolutionType    string `json:"resolutionType"` // 決策類型（1=退貨退款, 2=部分退款, 3=全額免退, 4=優惠券補償, 5=拒絕, 6=驗貨扣款）
+	ResolutionType    string `json:"resolutionType"`
 	RefundAmount      string `json:"refundAmount"`
 	CouponAmount      string `json:"couponAmount"`
 	CouponMinSpend    string `json:"couponMinSpend"`
 	CouponMessage     string `json:"couponMessage"`
-	RejectReason      string `json:"rejectReason"` // 拒絕原因（AfterSaleRejectReason value: 9101/9102/9103/9104/9199）
+	RejectReason      string `json:"rejectReason"`
 	RejectMessage     string `json:"rejectMessage"`
 	NegotiationReason string `json:"negotiationReason"`
 	CreatedAt         string `json:"createdAt"`
-	// 驗貨扣款（僅 resolutionType=6 INSPECTION_DEDUCTION 有值）
-	DeductionReason string `json:"deductionReason,omitempty"` // 扣款原因
-	InspectionNote  string `json:"inspectionNote,omitempty"`  // 驗貨備註
+
+	DeductionReason string `json:"deductionReason,omitempty"`
+	InspectionNote  string `json:"inspectionNote,omitempty"`
 }
 
-// ResolveResultResponse 決策結果回應
 type ResolveResultResponse struct {
 	CaseNo           string `json:"caseNo"`
-	Status           string `json:"status"`           // 案件狀態（AfterSaleCaseStatus value；合法值以 CodeMeta business-status-codes.md 為準）
-	ReturnShipmentNo string `json:"returnShipmentNo"` // 退貨物流單號（退貨退款時有值）
+	Status           string `json:"status"`
+	ReturnShipmentNo string `json:"returnShipmentNo"`
 }
 
-// CancelShipmentResultResponse 取消出貨結果回應
 type CancelShipmentResultResponse struct {
 	OrderNo      string `json:"orderNo"`
 	RefundAmount string `json:"refundAmount"`
@@ -295,7 +281,6 @@ func mapResolutionType(s string) string {
 	return s
 }
 
-// CreateAfterSaleCase 申請售後
 // @Summary      申請售後
 // @Description  買家對已完成/已送達的訂單申請售後服務（退款/退貨退款）
 // @Tags         售後 (AfterSales)
@@ -339,7 +324,6 @@ func (h *Holder) CreateAfterSaleCase(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, convertAfterSaleSummary(resp.Data, h.MediaBaseURL))
 }
 
-// GetMyAfterSaleCases 我的售後列表
 // @Summary      我的售後列表
 // @Description  買家查詢自己的售後案件列表，支援分頁和狀態篩選
 // @Tags         售後 (AfterSales)
@@ -388,7 +372,6 @@ func (h *Holder) GetMyAfterSaleCases(c *gin.Context) {
 	})
 }
 
-// GetAfterSaleCaseDetail 售後詳情
 // @Summary      售後詳情
 // @Description  買家查詢售後案件詳情（含明細、舉證、決策記錄）
 // @Tags         售後 (AfterSales)
@@ -429,7 +412,6 @@ func (h *Holder) GetAfterSaleCaseDetail(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, convertAfterSaleDetail(resp.Data, h.MediaBaseURL))
 }
 
-// SupplementEvidence 補件
 // @Summary      補件
 // @Description  買家為售後案件補充舉證照片或描述
 // @Tags         售後 (AfterSales)
@@ -479,7 +461,6 @@ func (h *Holder) SupplementEvidence(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, nil)
 }
 
-// CancelAfterSaleCase 取消售後
 // @Summary      取消售後
 // @Description  買家取消尚未處理的售後案件
 // @Tags         售後 (AfterSales)
@@ -519,7 +500,6 @@ func (h *Holder) CancelAfterSaleCase(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, nil)
 }
 
-// GetSellerAfterSaleCases 賣家售後列表
 // @Summary      賣家售後列表
 // @Description  賣家查詢收到的售後案件列表，支援分頁和狀態篩選
 // @Tags         售後 (AfterSales)
@@ -562,7 +542,6 @@ func (h *Holder) GetSellerAfterSaleCases(c *gin.Context) {
 	})
 }
 
-// GetSellerAfterSaleCaseDetail 售後詳情（賣家視角）
 // @Summary      售後詳情（賣家視角）
 // @Description  賣家查詢售後案件詳情（含明細、舉證、決策記錄）
 // @Tags         售後 (AfterSales)
@@ -598,7 +577,6 @@ func (h *Holder) GetSellerAfterSaleCaseDetail(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, convertAfterSaleDetail(resp.Data, h.MediaBaseURL))
 }
 
-// ResolveAfterSaleCase 提交決策
 // @Summary      提交售後決策
 // @Description  賣家對售後案件提交處理決策（退貨退款/部分退款/全額免退/優惠券補償/拒絕）
 // @Tags         售後 (AfterSales)
@@ -654,7 +632,6 @@ func (h *Holder) ResolveAfterSaleCase(c *gin.Context) {
 	})
 }
 
-// ConfirmReturnReceipt 確認收貨（含選填驗貨扣款）
 // @Summary      確認收到退貨（含驗貨扣款）
 // @Description  賣家確認已收到買家退回的商品。可選填實際退款金額（驗貨扣款）、扣款原因、驗貨照片、備註。詳見設計書 §5.3.3 / §2.5.2。
 // @Description  空 body = 無瑕疵退全額（向後相容）；若傳 actualRefundAmount 則必須 > 0 且 ≤ 決議階段金額，<決議金額時 deductionReason 必填。
@@ -707,7 +684,6 @@ func (h *Holder) ConfirmReturnReceipt(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, nil)
 }
 
-// CancelShipment 取消出貨
 // @Summary      賣家取消出貨
 // @Description  賣家取消已付款未出貨的訂單（僅限 status=10(已付款) / 20(待出貨) 狀態），自動啟動退款流程
 // @Tags         售後 (AfterSales)
@@ -758,62 +734,55 @@ func (h *Holder) CancelShipment(c *gin.Context) {
 
 var _ = strconv.Itoa
 
-// SubmitAppealRequest 買家申訴 Request
 type SubmitAppealRequest struct {
-	Reason              string   `json:"reason" binding:"required,max=128"`   // 申訴理由分類或簡述
-	Description         string   `json:"description" binding:"max=1000"`      // 詳細說明（選填）
-	EvidencePhotoTokens []string `json:"evidencePhotoTokens" binding:"max=5"` // Media stagedToken，最多 5 張
+	Reason              string   `json:"reason" binding:"required,max=128"`
+	Description         string   `json:"description" binding:"max=1000"`
+	EvidencePhotoTokens []string `json:"evidencePhotoTokens" binding:"max=5"`
 }
 
-// SubmitAppealResponse 買家申訴回應
 type SubmitAppealResponse struct {
-	AppealId    string `json:"appealId"`    // = caseNo（一案一申訴）
-	AppealState string `json:"appealState"` // APPEALED=10
+	AppealId    string `json:"appealId"`
+	AppealState string `json:"appealState"`
 }
 
-// ArbitrationResponse 裁決查詢回應（買賣家共用）
 type ArbitrationResponse struct {
 	Decision *PlatformDecisionResponse `json:"decision,omitempty"`
 	State    string                    `json:"state"`
 	Timeline []AppealEventResponse     `json:"timeline"`
 }
 
-// AppealEventResponse 申訴事件項目
 type AppealEventResponse struct {
-	EventType   string `json:"eventType"` // APPEAL_SUBMITTED=1 / DECISION_MADE=2
-	Timestamp   string `json:"timestamp"` // ISO 8601 UTC
+	EventType   string `json:"eventType"`
+	Timestamp   string `json:"timestamp"`
 	Label       string `json:"label"`
 	Description string `json:"description"`
 }
 
-// PlatformDecisionResponse 平台裁決結果
 type PlatformDecisionResponse struct {
-	Outcome      string `json:"outcome"`                // FULL_REFUND=1 / PARTIAL_REFUND=2 / REJECT_APPEAL=3
-	RefundAmount string `json:"refundAmount,omitempty"` // 僅 PARTIAL_REFUND 有值
+	Outcome      string `json:"outcome"`
+	RefundAmount string `json:"refundAmount,omitempty"`
 	Reason       string `json:"reason"`
-	DecidedAt    string `json:"decidedAt"` // ISO 8601 UTC
+	DecidedAt    string `json:"decidedAt"`
 }
 
-// AppealSummaryResponse Admin 列表摘要
 type AppealSummaryResponse struct {
 	CaseNo            string `json:"caseNo"`
 	OrderNo           string `json:"orderNo"`
 	BuyerId           string `json:"buyerId"`
 	StoreId           string `json:"storeId"`
-	AppealState       string `json:"appealState"` // 申訴狀態（AfterSaleAppealState value：10=已申訴 / 20=平台調查中 / 30=已裁決）
+	AppealState       string `json:"appealState"`
 	AppealSubmittedAt string `json:"appealSubmittedAt"`
 	LastRejectedAt    string `json:"lastRejectedAt"`
 	RefundableAmount  string `json:"refundableAmount"`
-	// §10.6.6 Profile 欄位（降級：查詢失敗回空字串，不 fail 整個請求）
+
 	BuyerName       string `json:"buyerName"`
-	BuyerAvatarKey  string `json:"avatarKey"` // 買家頭像 objectKey（SSOT；49 §6.1）
-	BuyerAvatarUrl  string `json:"avatarUrl"` // 買家頭像顯示 URL（Gateway 組）
+	BuyerAvatarKey  string `json:"avatarKey"`
+	BuyerAvatarUrl  string `json:"avatarUrl"`
 	SellerName      string `json:"sellerName"`
-	SellerAvatarKey string `json:"logoKey"` // 商家 logo objectKey（SSOT；49 §6.1）
-	SellerAvatarUrl string `json:"logoUrl"` // 商家 logo 顯示 URL（Gateway 組）
+	SellerAvatarKey string `json:"logoKey"`
+	SellerAvatarUrl string `json:"logoUrl"`
 }
 
-// AdminAppealDetailResponse Admin 單案詳情四層結構（§29 加 providerContext）
 type AdminAppealDetailResponse struct {
 	ProviderContext *AdminProviderContextResponse `json:"providerContext,omitempty"`
 	AdminContext    AdminContextResponse          `json:"adminContext"`
@@ -821,38 +790,34 @@ type AdminAppealDetailResponse struct {
 	CaseDetail      AfterSaleCaseDetailResponse   `json:"caseDetail"`
 }
 
-// AdminProviderContextResponse §29 Admin 對帳 provider 資訊
 type AdminProviderContextResponse struct {
-	ProviderSource   string `json:"providerSource"`             // CodeMeta ProviderSource 子集：PAYMENT_REFUND / SHIPPING；"" = 無第三方環節可對帳
-	ProviderStatus   string `json:"providerStatus"`             // PayUni 原始狀態碼
-	ProviderMessage  string `json:"providerMessage"`            // PayUni 原始訊息
-	ProviderRefundNo string `json:"providerRefundNo,omitempty"` // 僅 PAYMENT_REFUND 有值
-	ShipTradeNo      string `json:"shipTradeNo,omitempty"`      // 僅 SHIPPING 有值
+	ProviderSource   string `json:"providerSource"`
+	ProviderStatus   string `json:"providerStatus"`
+	ProviderMessage  string `json:"providerMessage"`
+	ProviderRefundNo string `json:"providerRefundNo,omitempty"`
+	ShipTradeNo      string `json:"shipTradeNo,omitempty"`
 }
 
-// AdminContextResponse Admin-only 欄位
 type AdminContextResponse struct {
-	DecidedByAdminId       string `json:"decidedByAdminId,omitempty"` // 僅 RESOLVED 有值
-	BuyerAppealReason      string `json:"buyerAppealReason"`          // 從 aftersale_cases.appeal_reason
-	BuyerAppealDescription string `json:"buyerAppealDescription"`     // 從 aftersale_cases.appeal_description
-	SellerRejectReason     string `json:"sellerRejectReason"`         // 最新一筆 REJECT resolution.reject_reason（AfterSaleRejectReason value）
-	SellerRejectMessage    string `json:"sellerRejectMessage"`        // 最新一筆 REJECT resolution.reject_message
-	BuyerName              string `json:"buyerName"`                  // 快照
-	BuyerAvatarKey         string `json:"avatarKey"`                  // 買家頭像 objectKey（SSOT；49 §6.1）
-	BuyerAvatarUrl         string `json:"avatarUrl"`                  // 買家頭像顯示 URL（Gateway 組）
-	SellerName             string `json:"sellerName"`                 // live lookup 降級
-	SellerAvatarKey        string `json:"logoKey"`                    // 商家 logo objectKey（SSOT；49 §6.1）
-	SellerAvatarUrl        string `json:"logoUrl"`                    // 商家 logo 顯示 URL（Gateway 組）
+	DecidedByAdminId       string `json:"decidedByAdminId,omitempty"`
+	BuyerAppealReason      string `json:"buyerAppealReason"`
+	BuyerAppealDescription string `json:"buyerAppealDescription"`
+	SellerRejectReason     string `json:"sellerRejectReason"`
+	SellerRejectMessage    string `json:"sellerRejectMessage"`
+	BuyerName              string `json:"buyerName"`
+	BuyerAvatarKey         string `json:"avatarKey"`
+	BuyerAvatarUrl         string `json:"avatarUrl"`
+	SellerName             string `json:"sellerName"`
+	SellerAvatarKey        string `json:"logoKey"`
+	SellerAvatarUrl        string `json:"logoUrl"`
 }
 
-// DecideAppealRequest Admin 裁決 Request
 type DecideAppealRequest struct {
-	Outcome      string `json:"outcome" binding:"required"`         // 合法值: FULL_REFUND / PARTIAL_REFUND / REJECT_APPEAL
-	RefundAmount string `json:"refundAmount,omitempty"`             // 僅 PARTIAL_REFUND 必填，整數字串；0 < amount ≤ refundableAmount
-	Reason       string `json:"reason" binding:"required,max=1000"` // 裁決理由（對買賣家可見）
+	Outcome      string `json:"outcome" binding:"required"`
+	RefundAmount string `json:"refundAmount,omitempty"`
+	Reason       string `json:"reason" binding:"required,max=1000"`
 }
 
-// DecideAppealResponse Admin 裁決回應
 type DecideAppealResponse struct {
 	CaseNo       string `json:"caseNo"`
 	Outcome      string `json:"outcome"`
@@ -889,7 +854,6 @@ func convertArbitration(data *pb.ArbitrationData) ArbitrationResponse {
 	return resp
 }
 
-// SubmitAppeal 買家提交申訴
 // @Summary      提交申訴
 // @Description  買家對已被賣家拒絕的售後案件向平台提交申訴，72 小時內限一次
 // @Tags         售後 (AfterSales)
@@ -940,7 +904,6 @@ func (h *Holder) SubmitAppeal(c *gin.Context) {
 	})
 }
 
-// GetArbitration 買家查詢裁決
 // @Summary      查詢申訴裁決
 // @Description  買家查詢申訴的 timeline 與裁決結果
 // @Tags         售後 (AfterSales)
@@ -978,7 +941,6 @@ func (h *Holder) GetArbitration(c *gin.Context) {
 	response.GrpcResult(c, resp.GetCode(), resp.GetMessage(), convertArbitration(resp.GetData()))
 }
 
-// GetSellerArbitration 賣家查詢裁決（read-only）
 // @Summary      賣家查詢申訴裁決
 // @Description  賣家 read-only 查看自己售後案件的申訴狀態與裁決結果
 // @Tags         售後-賣家 (AfterSales-Seller)
@@ -1021,7 +983,6 @@ var allowedAppealStateFilters = map[string]struct{}{
 	appealStateFilterAll:                       {},
 }
 
-// ListAppealsForAdmin Admin 待裁決列表
 // @Summary      Admin 待裁決列表
 // @Description  Admin 查詢待裁決的申訴案件列表，預設 appeal_state=10（已申訴）
 // @Tags         售後-Admin (AfterSales-Admin)
@@ -1087,7 +1048,6 @@ func (h *Holder) ListAppealsForAdmin(c *gin.Context) {
 	})
 }
 
-// DecideAppealForAdmin Admin 裁決
 // @Summary      Admin 裁決申訴
 // @Description  Admin 對申訴案件做出裁決（FULL_REFUND / PARTIAL_REFUND / REJECT_APPEAL）
 // @Tags         售後-Admin (AfterSales-Admin)
@@ -1136,7 +1096,6 @@ func (h *Holder) DecideAppealForAdmin(c *gin.Context) {
 	})
 }
 
-// GetAppealDetailForAdmin §10.6.6 Admin 單案詳情
 // @Summary      Admin 單案詳情
 // @Description  Admin 查詢單一售後案件完整資訊，含買家申訴理由 / 證據照片 / 賣家原始拒絕理由等裁決依據。查詢範圍不限 appeal_state。
 // @Tags         售後-Admin (AfterSales-Admin)

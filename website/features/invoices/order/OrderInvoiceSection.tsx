@@ -51,10 +51,6 @@ const C = INVOICE_COMPLAINT_TEXT;
 const SECTION_CLASS =
 	"bg-content1 border border-divider rounded-hkui-lg p-5 mb-0";
 
-/**
- * Phase 1 的 `reasonCode` 只有一個值 ⇒ Dialog 渲染唯讀說明列而不是只有一個選項的
- * `<Select>`。這個陣列長度就是那個開關，Phase 2 增加原因只要多一筆。
- */
 const COMPLAINT_REASONS = [
 	{
 		value: INVOICE_COMPLAINT_REASON_NOT_RECEIVED,
@@ -62,12 +58,6 @@ const COMPLAINT_REASONS = [
 	},
 ];
 
-/**
- * 當前有效的那一份 ＝ **最後一筆 `ISSUED`**。
- *
- * 順序由後端保證（依 `issuedAt` 遞增），前端不再排序。找不到就回 `null`：
- * 下載鍵與通知信箱列都掛在它身上，寧可不渲染也不要掛到一張已作廢的文件上。
- */
 function currentDocument(
 	documents: InvoiceDocumentSummary[],
 ): InvoiceDocumentSummary | null {
@@ -82,34 +72,10 @@ function currentDocument(
 
 interface OrderInvoiceSectionProps {
 	orderNo: string;
-	/** 申訴 Dialog 的唯讀「賣家」列；取不到時那一列不渲染。 */
+
 	sellerName?: string;
 }
 
-/**
- * B04｜訂單詳情—發票與收據區（58A §B04）＋ B07 的申訴入口與案件區塊（§B07）。
- *
- * 四件事值得先讀：
- *
- *   1. **404 ＋ 9301 時整張卡不渲染**，且不顯示任何「無權限」字樣。端點 8 是
- *      Tier A：越權與不存在回同一個碼，前端分得出來就等於把那個旗標補回去。
- *      零元訂單不開票，走的也是這一條——顯示一張「沒有發票」的卡只是噪音。
- *   2. **`documents` 全部渲染**。作廢重開之後常態是「舊的已作廢 ＋ 新的已開立
- *      ＋ 一張折讓」三筆並存，取最後一筆會讓買家看到已經不算數的那張。
- *   3. **零輪詢**（§0.4 ④）。刷新來源在 `useOrderInvoice` 的檔頭。
- *   4. **申訴入口有四種呈現**（依 `canFileComplaint`／`existingComplaintId`），
- *      其中一種是「什麼都不渲染」——已開立且買家已收到，本來就沒有申訴餘地。
- *      入口只長在這張卡上，**前端不提供任何繞過入口的方式**（例如深連結直接開
- *      Dialog）：24 小時時間閘（9311）就是防「申訴變催單管道」。
- *
- *   5. **「修改發票資料」（B06）已於 2026-09-01 接上**：更正執行面 R02–R04
- *      （`Correction.startVoidReissue`／`Voiding.SubmitVoid`／`ConfirmVoid`）已在
- *      `origin/dev`，backend#2909 已 CLOSED。
- *      🔴 入口**只看後端的 `canRequestCorrection`**，不自己算——它涵蓋開票狀態、
- *      法定作廢窗口、是否已有進行中的申請三件事，前端複製一份必然漂移。
- *      `handlingMode`（開票前直接改／開票後作廢重開）同樣由後端決定，前端不得
- *      依「有沒有發票號碼」推導；送出後把 `statusNotice` 原樣顯示。
- */
 export function OrderInvoiceSection({
 	orderNo,
 	sellerName = "",
@@ -128,16 +94,6 @@ export function OrderInvoiceSection({
 	const [correctionNotice, setCorrectionNotice] = React.useState("");
 	const correctionIdem = React.useRef("");
 
-	/**
-	 * 最近一次修改申請的進度（端點 12）。
-	 *
-	 * 🔴 少了這一段，B06 送出之後就進黑箱：`correctionNotice` 只活在 Dialog 的
-	 * state 裡，**重新載入頁面就沒了**，而婉拒理由（`rejectReasonCode`）決定買家
-	 * 該改走折讓還是申訴。2026-09-05 第 6 輪稽核：`fetchInvoiceCorrection` 當時
-	 * 零呼叫端，因為端點 8 沒有給出任何 correction_id。
-	 *
-	 * 失敗時不顯示、也不擋整個區塊：這是補充資訊，發票本體照舊要看得到。
-	 */
 	const latestCorrectionId = invoice?.latestCorrectionId ?? "";
 	const [latestCorrection, setLatestCorrection] =
 		React.useState<InvoiceCorrection | null>(null);
@@ -184,10 +140,7 @@ export function OrderInvoiceSection({
 	};
 	const [submitting, setSubmitting] = React.useState(false);
 	const [dialogError, setDialogError] = React.useState("");
-	/**
-	 * 9310 的補救路徑找回來的案件 id。正常情況下 `existingComplaintId` 會在下一次
-	 * 查詢就補上，但那要等一個 round trip；先放這裡，案件區塊當場就出得來。
-	 */
+
 	const [foundComplaintId, setFoundComplaintId] = React.useState("");
 	const idemKeyRef = React.useRef("");
 	const complaintRef = React.useRef<HTMLElement | null>(null);

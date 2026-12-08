@@ -332,7 +332,6 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// 佐證只以位置與檢視網址出現：asset ID 與 object key 不在任何回應裡（佐證是機敏檔，只經擁有者的端點讀）。
 func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 	report, measure := foodSafetyReport(), riskMeasureFixture()
 	m := &governanceModule{report: report, measure: measure}
@@ -374,7 +373,6 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 	}
 }
 
-// can_* 取自模組的共用判斷，後台的 etag 取自 version。
 func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 	m := riskMeasureFixture()
 	out := toAdminMeasure(m)
@@ -393,7 +391,6 @@ func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 	}
 }
 
-// 不能操作的原因取自模組的同一份判斷：空 ⇔ can_*，順序照模組，每個原因帶模組的文字（同一個函式），店名照 StoreName。
 func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) {
 	m := riskMeasureFixture()
 	m.StoreName = "小農直送"
@@ -444,7 +441,6 @@ func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) 
 	}
 }
 
-// 解除請求：新到舊、帶佐證路徑與提出時的版本、結案的原因與（系統結案沒有的）管理員；冷卻的結束時間與可否裁定取自模組。
 func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	m := riskMeasureFixture()
 	m.Requests = nil
@@ -499,7 +495,6 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	}
 }
 
-// 指令都以呼叫的管理員記錄，列舉照轉（DecideAppeal 的裁定是結果列舉，不是布林）。
 func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	report, measure := foodSafetyReport(), riskMeasureFixture()
 	m := &governanceModule{report: report, measure: measure, cases: caseFixture(model.CaseFacts{})}
@@ -601,7 +596,6 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 建立措施的 request_id 必須是 UUIDv4；依據一定要指定；不合格的請求不呼叫模組。
 func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 	m := &governanceModule{measure: riskMeasureFixture()}
 	h := NewTestGovernance(t, m)
@@ -631,7 +625,6 @@ func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 	}
 }
 
-// 撤銷、結束、重排複審與裁定申覆的 etag 必填：沒帶回 invalid_input，不呼叫模組。
 func TestMeasureCommandsRequireAnEtag(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
@@ -659,7 +652,6 @@ func TestMeasureCommandsRequireAnEtag(t *testing.T) {
 	}
 }
 
-// UpdateMeasure 依 update_mask 合併：只改理由時不帶結束時間；結束時間有變才交給模組（清除是 ChangeEndsAt 加 nil）；etag 必填。
 func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
@@ -697,7 +689,6 @@ func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
 	}
 }
 
-// 新增註記只帶措施 ID 與 body，管理員取自呼叫者。
 func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
@@ -713,7 +704,6 @@ func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 註記是子集合：獨立分頁讀（GetMeasure 不內嵌），page token 綁在措施上，換一筆措施不能沿用。
 func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	measure := riskMeasureFixture()
 	cursor := &model.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
@@ -738,7 +728,6 @@ func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 措施清單的篩選照轉給模組，page token 綁在篩選上。
 func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	m := &governanceModule{}
 	h := NewTestGovernance(t, m)
@@ -775,7 +764,6 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 清單的 page token 綁在篩選上：換了篩選就不能沿用；篩選照轉給模組；清單不帶匿名檢舉人的聯絡方式。
 func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
 	cursor := &model.ReportCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
 	m := &governanceModule{reportPage: model.AdminReportPage{Items: []model.AdminReport{foodSafetyReport()}, Next: cursor}}
@@ -836,8 +824,6 @@ func serveEvidence(m *evidenceModule, log *slog.Logger, ctx context.Context, pat
 	return rec
 }
 
-// 佐證端點：只給管理員；兩條路由各自對應通報與措施上的請求；格式不對的 ID 與位置不呼叫模組；錯誤只有 HTTP 狀態，與證件端點同一套對應
-// （資料不一致 404 加 error log）。
 func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T) {
 	report, request := uuid.NewV7(), uuid.NewV7()
 	reportPath := "/api/files/admin/seller/reports/" + report.String() + "/evidence/1"
@@ -892,7 +878,6 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	}
 }
 
-// handler 的欄位對應表指向請求真的有的欄位：proto 改名時對應表要跟著改。
 func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
@@ -945,7 +930,6 @@ func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis
 	return m
 }
 
-// 終止合作建立請求的對應：事由、依據的認定與來源措施都交給模組，依據由事由推導（不在傳輸層決定）；種類就是設定的是哪一支輸入。
 func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	m := &governanceModule{measure: terminationFixture(model.GroundNotice, model.BasisContract)}
 	h := NewTestGovernance(t, m)
@@ -987,7 +971,6 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 後台看到的終止合作：事由、申覆期限、來源措施、期間的開始時間是 starts_at（不是建立時間）、關聯帳號區塊，以及系統寫入的版本沒有管理員。
 func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing.T) {
 	m := terminationFixture(model.GroundLinkedAccount, model.BasisContract)
 	source, linked := uuid.NewV7(), uuid.NewV7()
@@ -1064,9 +1047,6 @@ func TestAdminViolationOutputsRevokerActor(t *testing.T) {
 	}
 }
 
-// 建立措施的種類就是設定的哪一支輸入：每一支轉成模組的種類與只屬於它的欄位（沒有種類欄位可以和依據對不上）；模組的欄位錯誤依設定的那一支
-// 對應到請求裡的路徑（同一個模組欄位在不同種類的輸入下路徑不同）。
-// mutation：停權的輸入轉成 Kind = 警告 → 種類斷言失敗；停權的 EndsAt 路徑指到 warning.violation 之類的別支 → 路徑斷言失敗。
 func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	violation := &adminpb.ViolationBasis{CitedFindingIds: []string{uuid.NewV7().String()}}
 	risk := &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_FRAUD}}
@@ -1142,7 +1122,6 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	}
 }
 
-// 已讀補充：帶通報 id 與讀到的 etag 照轉（不需要管理員 id 以外的資料）；沒帶 etag 不呼叫模組；回應是模組回的通報。
 func TestMarkReportSupplementsSeenForwardsTheEtag(t *testing.T) {
 	report := foodSafetyReport()
 	m := &governanceModule{report: report}
@@ -1165,7 +1144,6 @@ func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social
 	}, nil
 }
 
-// 內容下架的分支：種類與對象交給模組，依據一定是認定；模組的欄位錯誤對應到 content_takedown 的路徑；回應帶對象。
 func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	measure := riskMeasureFixture()
 	measure.Kind, measure.Basis, measure.RiskGround, measure.EndsAt, measure.ReviewBy, measure.State = model.MeasureContentTakedown, model.BasisViolation, nil, nil, nil, model.StateIssued
@@ -1213,7 +1191,6 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	}
 }
 
-// 內容下架：social 的訂閱者回歸屬錯誤時，欄位路徑指到請求裡那一則（不依賴排序後的順序）；其他錯誤不被改寫。
 func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing.T) {
 	own, bad := uuid.NewV7(), uuid.NewV7()
 	req := &adminpb.CreateMeasureRequest{
@@ -1323,7 +1300,6 @@ func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
 	}
 }
 
-// 標為已檢視：帶措施 id、帳號 id 與管理員 id 照轉；id 格式不對不呼叫模組；模組回 NotFound 原樣回傳。
 func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	measure := uuid.NewV7()
 	m := &governanceModule{}
@@ -1353,7 +1329,6 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	}
 }
 
-// 關聯帳號列帶「在待辦」與已檢視時間（按鈕只看 shared_bank_account_pending）。
 func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 	reviewed := governanceNow
 	got := toLinkedAccount(model.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, SharedBankAccountPending: true})
@@ -1384,8 +1359,6 @@ func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
 	}
 }
 
-// 後台建立內容下架一律帶快照；已刪除、不存在或不是這家店的內容被拒絕。
-// mutation：把 !Exists 檢查拿掉 → 不存在的內容被接受；不帶快照 → 快照斷言失敗。
 func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 	id := uuid.NewV7()
 	ref := []model.ContentRef{{Kind: model.ContentComment, ID: id}}
@@ -1409,8 +1382,6 @@ func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 	}
 }
 
-// 後台建立內容下架時，清單形狀（重複、空、超過上限）先於任何 social 讀取檢查：壞請求不產生讀取。
-// mutation：takedownContents 拿掉開頭的 ValidateContentRefs → 重複的請求仍讀了 social（reads 不為 0）。
 func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
 	id := uuid.NewV7()
 	var many []model.ContentRef

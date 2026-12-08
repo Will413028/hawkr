@@ -3,7 +3,6 @@ import test, { afterEach, beforeEach, mock } from "node:test";
 import { NextRequest } from "next/server";
 import { adminSession } from "../src/lib/session";
 
-/** Access JWT（測試以 mock 取代來源）；null 是沒有憑證。 */
 let adminToken: string | null = "qa-admin-session-token";
 beforeEach(() => {
 	adminToken = "qa-admin-session-token";
@@ -80,7 +79,7 @@ type RuntimeScenario = {
 	name: string;
 	createResponse?: () => Response;
 	summaryResponse: () => Response;
-	/** 成功＝導到 website 兌換；失敗＝導回商家頁並帶原因碼。 */
+
 	expectedError: string | null;
 };
 
@@ -295,11 +294,6 @@ test("create route reconciles upstream state before releasing the handoff code",
 	}
 });
 
-/**
- * 頂層表單提交送不出自訂標頭，原本靠 `Idempotency-Key` 標頭順帶擋下的跨站
- * 提交改由 Origin 檢查承擔。少了它，任何站點都能用一張表單替已登入的管理員
- * 建立工作階段（`SameSite=Lax` 對頂層 POST 不送 cookie，但那是第二層）。
- */
 test("跨站送出在打任何上游之前就被拒絕", async () => {
 	const POST = await loadRoute();
 	const calls: string[] = [];

@@ -17,7 +17,6 @@ func roleChange(admin int64) identity.AdminRoleChangeInput {
 	return identity.AdminRoleChangeInput{AdminID: admin, Role: adminperm.RoleOwner, Reason: "測試撤銷", Source: identity.AdminRoleSourceCLI}
 }
 
-// 開始代行要有 delegation.sessions.create：資格開通、店家授權都齊了，沒有角色的管理員仍被拒絕，沒有寫入任何 session。
 func TestStartDelegationRequiresTheCreatePermission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -41,8 +40,6 @@ func TestStartDelegationRequiresTheCreatePermission(t *testing.T) {
 	}
 }
 
-// 撤銷 OWNER 在同一個 transaction 內撤銷該管理員進行中的代行（原因 admin_role_revoked），其他管理員的代行不受影響；撤銷之後
-// 開始代行立即被拒（不快取）。
 func TestRevokingTheRoleEndsRunningDelegationsInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -74,7 +71,6 @@ func TestRevokingTheRoleEndsRunningDelegationsInTheSameTransaction(t *testing.T)
 	wantDenial(t, err, DenialAdminNotAllowlisted)
 }
 
-// 同一個 transaction：訂閱鏈上後面的訂閱者失敗時，撤銷角色與撤銷代行一起回滾。
 func TestRoleRevocationAndDelegationRevocationRollBackTogether(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

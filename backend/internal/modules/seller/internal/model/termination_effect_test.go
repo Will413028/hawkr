@@ -46,8 +46,6 @@ func TestTerminationEffectTimingAndText(t *testing.T) {
 	}
 }
 
-// 重大違約的說明句帶的天數是 MaterialBreachCure（驗證用的同一個常數）：句子的天數與常數對得上。
-// mutation：MaterialBreachCure 改成 14 日而 Message 的 days 寫死 7 → 這個測試紅。
 func TestTerminationEffectMaterialBreachDaysFollowTheCure(t *testing.T) {
 	days := int(MaterialBreachCure / (24 * time.Hour))
 	want := fmt.Sprintf("立即生效：店家暫停營業。必須引用至少一筆未撤銷、已存在 %d 日以上的認定。", days)
@@ -56,9 +54,6 @@ func TestTerminationEffectMaterialBreachDaysFollowTheCure(t *testing.T) {
 	}
 }
 
-// 需求值與 API 的 TerminationViolationRequirement 對得上在 httpapi（EnumMismatches）；這裡確認說明句與有狀態檢查的天數同一個來源：
-// 只有 CitedFindingMinAge 大於 0 的事由有天數句，其他事由是一般的立即生效句。
-// mutation：Message 改回只看 GroundMaterialBreach 而 CitedFindingMinAge 改成別的事由 → 這個測試紅。
 func TestTerminationEffectDaysSentenceFollowsCitedFindingMinAge(t *testing.T) {
 	now := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	for _, g := range TerminationGroundValues() {

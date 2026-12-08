@@ -1,4 +1,3 @@
-// Package write 是評價的寫入路徑：提交、店家回覆、隱藏與還原。
 package write
 
 import (
@@ -29,19 +28,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Buyers 是提交時查上傳者帳號的 buyer 公開 API（media 轉正要確認 staged token 屬於上傳的帳號；LockActive 是寫入的守門）。
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
-	// LockActive 在 transaction 內以 FOR KEY SHARE 確認買家營運中（申請刪除與已關閉都被擋）。
+
 	LockActive(ctx context.Context, buyerID int64) error
 }
 
-// Stores 是讀店家（取 store_code 組快取失效的 tag）的 seller 公開 API。
 type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-// Deps 是寫入路徑的依賴。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -55,10 +51,8 @@ type Deps struct {
 	Logger *slog.Logger
 }
 
-// Service 是寫入路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立寫入路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -67,8 +61,6 @@ func orderNotFound(l uitext.Locale) error {
 	return model.WithReason(apperr.NotFound("%s", text.ReviewOrderNotFound(l)), model.ReasonOrderNotFound)
 }
 
-// Submit 提交一則評價。順序：輸入驗證 → 詞典 → 訂單擁有者（別人的訂單等同不存在）→ 訂單狀態（唯一的快照來源）→ 買家是否仍營運（提早擋，省掉轉正圖片）→ 期限 → 項目 → transaction 內第一句 buyer.LockActive 守門（與刪帳轉移的買家列 FOR UPDATE 互斥，這次才是定論）、寫列、Confirm 附圖、快取失效、發事件；
-// 任何一步失敗整筆回滾，附圖仍是暫存。
 func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Review, error) {
 	l := uitext.LocaleFrom(ctx)
 	content, rating, err := s.checkSubmit(l, &in)
@@ -230,8 +222,6 @@ func (s *Service) bust(ctx context.Context, storeID int64, productID uuid.UUID) 
 	return s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: tags}, nil)
 }
 
-// Reply 是店家回覆（可覆蓋，每次都重跑詞典）：店家要有 CapMarketing（停權 fail-closed）；擁有權與公開可讀都在 UPDATE 的 WHERE，
-// 先鎖評價列（與 Hide 序列化），0 列時補查分流。不發事件、不排失效（舊行為：回覆不改任何聚合）。
 func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review, error) {
 	l := uitext.LocaleFrom(ctx)
 	if err := seller.Authorize(in.Store, seller.CapMarketing); err != nil {
@@ -287,8 +277,6 @@ func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review,
 	return out, err
 }
 
-// Hide 隱藏一則評價（moderation 的 transaction 內呼叫）；已有未還原的隱藏時回既有的那一筆（Created 為假，冪等，不發事件）。
-// 新隱藏時同 transaction 同步商品評分、發 ReviewHidden 並排快取失效。
 func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
 	in.Text, in.SourceRef = trimtext.Trim(in.Text), trimtext.Trim(in.SourceRef)
 	if err := checkReason(in); err != nil {
@@ -326,7 +314,6 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 	return out, err
 }
 
-// Restore 是管理員更正：還原目前未還原的隱藏（留列不刪，之後可以再隱藏），評價立即可見。沒有未還原的隱藏回 FailedPrecondition。
 func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
 	in.Reason = trimtext.Trim(in.Reason)
 	if in.AdminID <= 0 {

@@ -46,14 +46,10 @@ type yProfiles struct {
 	present bool
 }
 
-// ResetToDraft 在本檔一律回 false（冷卻未到）：handler 測試只驗出口形狀，
-// 而 T01 的述詞邊界由 usecase 與 integration 測試守。
 func (r yProfiles) ResetToDraft(context.Context, int64, time.Time) (bool, error) {
 	return false, nil
 }
 
-// Revoke／RequestSupplement 在本檔一律回 true：handler 測試驗的是出口形狀，
-// CAS 述詞由 usecase 與 integration 測試守。
 func (r yProfiles) Revoke(context.Context, int64, int64, string, time.Time) (bool, error) {
 	return true, nil
 }
@@ -120,11 +116,6 @@ func yProfile(status string) domain.SellerTaxProfile {
 	}
 }
 
-// TestTaxProfile_TierA_ForeignStoreIsByteIdenticalToMissing 驗四支賣家 RPC。
-//
-// 「越權」＝ 打別人的 store_id（yStoreB，解不出 issuer）；
-// 「查無」＝ 自己的 store_id 但還沒有 profile 列（present=false）。
-// 兩者必須回同一個 9320 envelope，因為判定發生在 SQL 的 WHERE，本層沒有第二個分支。
 func TestTaxProfile_TierA_ForeignStoreIsByteIdenticalToMissing(t *testing.T) {
 	cases := []struct {
 		name string
@@ -182,7 +173,6 @@ func TestTaxProfile_TierA_ForeignStoreIsByteIdenticalToMissing(t *testing.T) {
 	}
 }
 
-// ADM 兩支同理：store_id 是 path param，查無一律 9320。
 func TestTaxProfile_TierA_AdminMissingStore(t *testing.T) {
 	s := newTaxServer(false, domain.SellerTaxProfile{})
 
@@ -234,10 +224,6 @@ func TestTaxProfile_StateInvalidReturnsEnvelope(t *testing.T) {
 	}
 }
 
-// 端點 19 的 9324 是全檔唯一一個「非零碼 ＋ data」的出口（preserveData／HTTP 200）。
-//
-// 🔴 沒有 data，gateway 的 response.Biz 會送出一個空 data，前端顯示不出倒數，
-// 而賣家什麼都沒做錯。
 func TestTaxProfile_Submit_CooldownCarriesData(t *testing.T) {
 	row := yProfile("REJECTED")
 	future := yNow.Add(72 * time.Hour)
@@ -258,15 +244,6 @@ func TestTaxProfile_Submit_CooldownCarriesData(t *testing.T) {
 	}
 }
 
-// 裁決 C：未勾條款 ⇒ **9325 envelope**（HTTP 409），不是 gRPC error。
-//
-// 🔴 走 envelope 不走 gRPC error 是有後果的選擇：EnvelopeGuardInterceptor 只看
-// GetCode()，回 gRPC error 的會被 gateway 變成 5xx，而「你還沒同意條款」不是故障
-// ——賣家看到「系統錯誤」就不會去點條款連結，58A §S02 要求的「就地 alert ＋ 連 S04」
-// 也就無從觸發。
-//
-// 同時驗它**不是** InvalidArgument：400 在本檔的語意是「契約違規」（缺欄／值域／長度），
-// accepted_terms=false 是一個格式完整、語意明確的商業回答。
 func TestTaxProfile_Submit_UnacceptedTermsIsEnvelope9325(t *testing.T) {
 	s := newTaxServer(true, yProfile("DRAFT"))
 
@@ -284,10 +261,6 @@ func TestTaxProfile_Submit_UnacceptedTermsIsEnvelope9325(t *testing.T) {
 	}
 }
 
-// 端點 21 必須給得出**當期**條款版本。
-//
-// 🔴 沒有它，未簽過的賣家從 terms_version 只拿得到空字串，而端點 22 要求原樣回送
-// ⇒ S04 的「同意」按鈕對新賣家從來按不成功（補簽路徑實際上是斷的）。
 func TestTaxProfile_Attestation_ExposesCurrentTermsVersion(t *testing.T) {
 	d := toSelfIssueAttestation(yProfile("DRAFT"))
 	if d.GetCurrentTermsVersion() != usecase.SelfIssueTermsVersion {
@@ -310,12 +283,6 @@ func TestTaxProfile_Attestation_ExposesCurrentTermsVersion(t *testing.T) {
 	}
 }
 
-// effective 錨在 review_status，不是 attested_at（裁決 C 的語意分離）。
-//
-// 🔴 這一支守的是一條**會靜默壞掉的業務承諾**：`effective` 若退回 `attested_at != nil`，
-// 每個 SUBMITTED 的賣家都會被標成「自行開票責任生效中」，而同刻 ResolveFulfillmentMode
-// 給的是 LEGACY_MANUAL／TAX_PROFILE_NOT_APPROVED、待審接單上限也不適用 ⇒ 畫面對賣家
-// 做出與後端行為相反的法律告知。編譯、其他測試、CI 全部不會有任何反應。
 func TestTaxProfile_AttestationEffective_AnchorsOnReviewStatus(t *testing.T) {
 	at := yNow
 	v := usecase.SelfIssueTermsVersion
@@ -408,7 +375,6 @@ func TestTaxProfile_ContractViolationsAreInvalidArgument(t *testing.T) {
 	}
 }
 
-// 陽性：ADM 裁決回 DecideTaxReviewForAdminData 的四／五欄，ID 與 version 都是 string（§4）。
 func TestTaxProfile_DecideReturnsStringTypedData(t *testing.T) {
 	s := newTaxServer(true, yProfile("APPROVED_INVOICE_REQUIRED"))
 

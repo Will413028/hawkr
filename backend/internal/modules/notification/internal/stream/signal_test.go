@@ -184,8 +184,6 @@ func (c *flapConn) Wait(context.Context) (string, error) {
 }
 func (c *flapConn) Close(context.Context) {}
 
-// 連上就斷的連線退避遞增到上限，不會每次都從頭等（否則每次重連的重讀訊號約每秒數次）。
-// mutation：Run 連線成功就重設退避 → 第二次起的等待不遞增，失敗。
 func TestRunBackoffKeepsGrowingWhileTheConnectionFlaps(t *testing.T) {
 	got := runFlapping(t, time.Millisecond, 5)
 	want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second}
@@ -194,8 +192,6 @@ func TestRunBackoffKeepsGrowingWhileTheConnectionFlaps(t *testing.T) {
 	}
 }
 
-// 連線穩定維持夠久之後斷線，退避回到起點。
-// mutation：stableAfter 檢查拿掉 → 穩定的連線也不重設，等待遞增，失敗。
 func TestRunBackoffResetsAfterAStableConnection(t *testing.T) {
 	got := runFlapping(t, stableAfter, 4)
 	want := []time.Duration{time.Second, time.Second, time.Second, time.Second}
@@ -204,8 +200,6 @@ func TestRunBackoffResetsAfterAStableConnection(t *testing.T) {
 	}
 }
 
-// 時鐘與等待都不注入（nil）時 Run 不會 panic（連線一律不算穩定）。
-// mutation：Run 不在 now 為 nil 時給預設時鐘 → 第一次連線後呼叫 nil 函式而 panic。
 func TestRunWithoutInjectedClockDoesNotPanic(t *testing.T) {
 	h := NewHub(fakeRead, nil, nil)
 	h.backoffBase, h.backoffMax = time.Millisecond, time.Millisecond

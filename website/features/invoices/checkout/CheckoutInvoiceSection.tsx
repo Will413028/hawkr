@@ -5,17 +5,6 @@ import type { InvoiceMethodSelection } from "@/features/invoices/checkout/Invoic
 import { InvoiceModeBadge } from "@/features/invoices/components/InvoiceModeBadge";
 import type { CheckoutInvoicePreview } from "@/lib/checkout/repo";
 
-/**
- * B01｜結帳—發票與收據卡（58A §B01）。
- *
- * **結帳頁的載具欄位是法定必要、不是可選功能**（58 §3.1 L9：〈電子發票實施作業要點〉
- * 第 21 點第 2、3 項，平臺業者不得拒絕買受人以共通性載具索取雲端發票）
- * ⇒ 不得隱藏、延後或折疊掉這一區。整卡不折疊，只有金額明細用 `<details>`。
- *
- * 🔴 **`invoice` 為 null 時整個區塊不渲染**（呼叫端負責）：後端拿不到發票服務時
- * 不回這個 key，渲染一張空卡片會讓買家以為系統壞了。
- */
-/** 把 B02 的選擇翻成這一行要顯示的字。undefined ⇒ 交還給 defaultProfile。 */
 function describeSelection(s?: InvoiceMethodSelection): string | undefined {
 	if (!s) return undefined;
 	switch (s.kind) {
@@ -37,14 +26,9 @@ export function CheckoutInvoiceSection({
 	sectionIndex,
 }: {
 	invoice: CheckoutInvoicePreview;
-	/** 開 B02（發票方式選擇 Sheet）。尚未實作時傳 undefined ⇒ 不顯示該按鈕。 */
+
 	onChangeMethod?: () => void;
-	/**
-	 * 買家這一單在 B02 選的方式。**undefined ＝ 他沒動過**，此時顯示後端算出的
-	 * `defaultProfile`（預設常用資料）——兩者是不同的東西，不可互相冒充：
-	 * 沒動過時 confirm 會整包省略 invoice 走 USE_BUYER_DEFAULT，
-	 * 動過時才會帶。畫面必須跟 payload 講同一件事。
-	 */
+
 	selection?: InvoiceMethodSelection;
 	sectionIndex: number;
 }) {
@@ -145,12 +129,6 @@ export function CheckoutInvoiceSection({
 	);
 }
 
-/**
- * 金額列。
- *
- * `negative` 只影響**顯示**（前綴 −），不動值本身：後端給的 discountAmount 是正數，
- * 在前端翻成負號是呈現決定；把它變成負數存下去會讓任何後續相加靜默錯掉。
- */
 function AmountRow({
 	label,
 	value,
@@ -181,10 +159,6 @@ function AmountRow({
 	);
 }
 
-/**
- * 後端的金額是**元的整數字串**（API 設計規範：金額走字串避免 JS 精度問題）。
- * 解不出數字時回破折號而不是 `NaN` 或 `0`——後者會讓買家以為金額真的是 0。
- */
 function formatNtd(raw: string): string {
 	const n = Number(raw);
 	if (!raw || !Number.isFinite(n)) return "—";

@@ -131,12 +131,6 @@ type sourceSnapshot struct {
 	TotalActualAmount         int64  `json:"total_actual_amount"`
 }
 
-// SnapshotAmounts 是 A06 第 3 層的金額拆解（#3031）。
-//
-// 🔴 來源是 **order_snapshot_json**，不是 invoice_documents 的金額欄：
-// 那五欄（sales／freeTax／zeroTax／tax／total）是 **AMEGO 的分解**（依稅別），
-// 而 A06 要的是**結帳的分解**（商品／運費／折扣），兩者是同一筆錢的兩種切法。
-// 拿前者去湊後者會得出看似合理、實際對不上結帳頁的數字。
 type SnapshotAmounts struct {
 	ProductAmount  int64
 	ShippingAmount int64
@@ -145,11 +139,6 @@ type SnapshotAmounts struct {
 	TaxCategory    int16
 }
 
-// ParseSnapshotAmounts 從 order_snapshot_json 取出金額拆解。
-//
-// ok=false ⇒ 快照不存在或解不開 ⇒ 呼叫端不要填那個欄位（回 nil）。
-// **不要回一組零值**：A06 會把它畫成「商品 0 元、運費 0 元」，而那是一個看起來
-// 完全正常的錯誤畫面。
 func ParseSnapshotAmounts(raw json.RawMessage) (SnapshotAmounts, bool) {
 	if len(raw) == 0 {
 		return SnapshotAmounts{}, false

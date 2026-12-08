@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AccountSuspendedParams 是 account_suspended 的參數快照，欄位取自 accountsuspension.Suspended。
 type AccountSuspendedParams struct {
 	AccountID    int64           `json:"account_id"`
 	SuspensionID uuid.UUID       `json:"suspension_id"`
@@ -18,7 +17,6 @@ type AccountSuspendedParams struct {
 	SuspendedAt  time.Time       `json:"suspended_at"`
 }
 
-// AccountUnsuspendedParams 是 account_unsuspended 的參數快照，欄位取自 accountsuspension.Unsuspended。
 type AccountUnsuspendedParams struct {
 	AccountID    int64     `json:"account_id"`
 	SuspensionID uuid.UUID `json:"suspension_id"`

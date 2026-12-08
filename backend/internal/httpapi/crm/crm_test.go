@@ -340,8 +340,6 @@ func TestEveryMethodRequiresTheCallersOwnStoreAndTouchesNothingOtherwise(t *test
 	}
 }
 
-// 賣家能力由模組檢查（ADR 2026-09-29 的修訂）：handler 對停權的店照樣把請求交給模組，並原樣回報模組的拒絕。
-// 停權與前置條件沒滿足是兩種拒絕，各自的狀態碼與原因分開斷言。
 func TestSellerCapabilityRejectionsComeFromTheModuleAndKeepTheirReasons(t *testing.T) {
 	ready := seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}
 	suspended := seller.Authorize(seller.Store{StoreID: callerStoreID, Conditions: ready}, crm.RequiredCapability)
@@ -375,7 +373,6 @@ func TestSellerCapabilityRejectionsComeFromTheModuleAndKeepTheirReasons(t *testi
 	}
 }
 
-// 每個方法的欄位格式檢查都先於身分檢查：管理員（會被 permission_denied 擋）帶壞掉的欄位，拿到的是 invalid_argument，模組沒有被碰。
 func TestFieldFormatIsCheckedBeforeIdentityInEveryMethod(t *testing.T) {
 	bad := map[string]func(*env) error{
 		"ListCustomers 負的 page_size": func(e *env) error {
@@ -471,9 +468,6 @@ func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T)
 	}
 }
 
-// 宣告表與模組的檢查一致（對照 social 的 TestOwnerDeclarationsMatchTheModuleChecks）：模組對每個方法都檢查 crm.RequiredCapability
-// （integration 的 TestSuspendedStoreIsRejectedByTheModuleForWritesAndReads 斷言九個方法在停權時全被擋）。這裡由每個方法宣告的能力推導「停權時擋或放」，
-// 並要求九個方法全是「擋」且關閉的店也擋；宣告改成放行停權的能力（例如 CapContentContract）而模組沒跟著改，這裡就會失敗。
 func TestDeclarationsMatchTheModuleChecks(t *testing.T) {
 	suspended := seller.Store{StoreID: callerStoreID, Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}}
 	closed := seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true}}
@@ -673,7 +667,6 @@ func TestUpdateCustomerSetsOnlyTheType(t *testing.T) {
 	}
 }
 
-// 契約：客戶的可見性由模組判斷（寫入前、讀取前回 not_found）；handler 把模組的 not_found 原樣對應，不依 buyer.BatchDisplay 另外判斷。
 func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 	notFound := func() error { return apperr.NotFound("%s", "這家店沒有這位客戶") }
 	wantCode, wantMsg := codeOf(notFound()), rpc.ConnectError(context.Background(), notFound()).Message()
@@ -699,7 +692,6 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 	}
 }
 
-// 模組回了客戶（可見性已由模組判斷）時，buyer 標示已刪除只影響 display.deleted，不改變回應成功與否。
 func TestDeletedDisplayOnlyMapsToDisplayDeleted(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
@@ -1035,7 +1027,6 @@ func TestCustomerAndEveryCrmResponseCarryNoContactFields(t *testing.T) {
 	}
 }
 
-// 走訪本身的自我測試，用只在測試裡建立的 descriptor：一個回應訊息多了 buyer_cellphone（不在 contactTokens 的詞表裡），只有白名單抓得到。
 func TestTheWalkFlagsAnUnlistedContactFieldThatTheNameTokensMiss(t *testing.T) {
 	str := descriptorpb.FieldDescriptorProto_TYPE_STRING
 	opt := descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL

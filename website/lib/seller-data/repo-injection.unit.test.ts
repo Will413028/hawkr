@@ -13,17 +13,6 @@ import {
 } from "@/lib/products/seller-repo";
 import { fetchMyStore, fetchSellerPosts } from "@/lib/seller/repo";
 
-/**
- * 賣家資料層的注入接縫（56 號 §4.5 L1053／L1056 上線阻斷項）。
- *
- * **雙向都要驗，只驗一邊等於沒驗**：
- * ① 代行執行期呼叫**未切換**的賣家資料層 ⇒ 必須當場 throw、不得發出請求
- *    （否則管理員本人剛好也是賣家時，`/app/*` 會用他自己的身分**成功**，
- *     操作到他自己的店、零稽核零告警）
- * ② 賣家自己的 `/seller-center` ⇒ 同一批函式必須照常送出請求、一個都不能 throw
- * ③ 工廠注入的 fetcher ⇒ 在代行執行期照常運作（護欄擋的是傳輸層，不是資料層）
- */
-
 const release: (() => void)[] = [];
 
 function stubBrowserFetch(envelope: unknown = { code: 0, data: null }) {
@@ -51,7 +40,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/** 賣家路徑的具名匯出（元件今天用的就是這些）。 */
 const sellerEntryPoints: ReadonlyArray<[string, () => Promise<unknown>]> = [
 	["fetchSellerProducts", () => fetchSellerProducts({ page: 1, pageSize: 20 })],
 	["fetchMyStore", () => fetchMyStore()],

@@ -31,7 +31,6 @@ func writeDevKey(t *testing.T) string {
 	return path
 }
 
-// 顧客登入已經不由 Clerk 處理：設定表裡沒有 CLERK_ 的鍵，設了也不啟用任何東西、不算設定錯誤，更不影響 DEV_AUTH_KEY_FILE。
 func TestClerkEnvironmentIsNotRead(t *testing.T) {
 	keyFile := writeDevKey(t)
 	clerkKeys := map[string]string{
@@ -65,7 +64,6 @@ func TestClerkEnvironmentIsNotRead(t *testing.T) {
 	}
 }
 
-// DEV_AUTH_KEY_FILE 與 Cloudflare Access 同時設定是設定錯誤；兩者各自單獨設定都可以。
 func TestDevAuthKeyFileExcludesAccess(t *testing.T) {
 	keyFile := writeDevKey(t)
 	access := map[string]string{"CF_ACCESS_TEAM_DOMAIN": "https://team.cloudflareaccess.com", "CF_ACCESS_ADMIN_AUD": "aud"}
@@ -91,8 +89,6 @@ func TestDevAuthKeyFileExcludesAccess(t *testing.T) {
 	}
 }
 
-// 不提供 Sign in with Apple（ADR docs/adr/2026-10-30-identity-self-hosted-federated-login.md 的「重新評估的條件」）：設定表裡沒有 APPLE_ 與 IDENTITY_TOKEN_KEYS 的鍵，設了也不啟用
-// 任何東西、不算設定錯誤（舊的 .env 還留著也能啟動），更不影響 DEV_AUTH_KEY_FILE。
 func TestAppleEnvironmentIsNotRead(t *testing.T) {
 	keyFile := writeDevKey(t)
 	appleEnv := map[string]string{ //nolint:gosec // G101：假的設定值，不是憑證

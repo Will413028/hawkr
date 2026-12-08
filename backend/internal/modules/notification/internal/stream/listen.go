@@ -12,18 +12,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 )
 
-// Conn 是專用的 LISTEN 連線；listenLoop 是唯一的使用者，實作不需要並行安全。
 type Conn interface {
 	Listen(ctx context.Context) error
-	// Wait 等一則通知；ctx 結束或連線壞掉回錯誤。
+
 	Wait(ctx context.Context) (payload string, err error)
 	Close(ctx context.Context)
 }
 
-// Dial 建立一條新的專用連線。
 type Dial func(ctx context.Context) (Conn, error)
 
-// DialPG 以 cfg 建立專用連線：不從連線池借。cfg 必須指向直連或 session 模式的 Postgres，不能經 transaction pooling。
 func DialPG(cfg *pgx.ConnConfig) Dial {
 	return func(ctx context.Context) (Conn, error) {
 		c, err := pgx.ConnectConfig(ctx, cfg.Copy())
@@ -53,9 +50,6 @@ func (p *pgConn) Close(ctx context.Context) { _ = p.c.Close(ctx) }
 
 const stableAfter = 10 * time.Second
 
-// Run 持有這個行程唯一的 LISTEN 連線，把通知扇出給本行程的訂閱者，直到 ctx 結束（回 nil 或 ctx 的錯誤）。
-// 只有 serve 角色跑它（串流在那裡）；worker 只發通知。連線斷掉以指數退避重連（連線維持 stableAfter 以上才重設退避，連上就斷的連續遞增到 backoffMax）；每次連線成功（含第一次）對所有本地訂閱者發一次完整重讀訊號：
-// 斷線期間的通知不會補送，訂閱者以重讀列表為準。
 func (h *Hub) Run(ctx context.Context, dial Dial) error {
 	defer h.shutdown()
 	base, maxWait := h.backoffBase, h.backoffMax
@@ -135,7 +129,6 @@ func (h *Hub) pump(ctx context.Context, c Conn) error {
 	}
 }
 
-// Listening 在第一次 LISTEN 成功之後關閉（測試與啟動順序用）。
 func (h *Hub) Listening() <-chan struct{} { return h.listening }
 
 func (h *Hub) markListening() {

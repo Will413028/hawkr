@@ -585,7 +585,6 @@ func TestSummaryDurationStopsAtIdleTimeout(t *testing.T) {
 	}
 }
 
-// 登出是操作者自己離開：session 結束（憑證立刻失效、ended_at 有值），不是撤銷；結束與撤銷的差別是治理痕跡，不是憑證效力。
 func TestAdminSignOutEndsItsDelegations(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()

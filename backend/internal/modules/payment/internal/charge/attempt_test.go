@@ -13,8 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 )
 
-// 新建付款寫列的參數帶說明：payments_description_check 不接受空字串，沒帶說明的列每一筆都寫不進去；付款金額是各訂單應收的總額。
-// mutation：newPaymentParams 拿掉 Description → 這個測試與 integration 的新建付款測試失敗。
 func TestNewPaymentParamsCarryTheDescriptionAndTheTotalOfTheOrders(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 23, 4, 0, 0, 0, time.UTC)
@@ -28,8 +26,6 @@ func TestNewPaymentParamsCarryTheDescriptionAndTheTotalOfTheOrders(t *testing.T)
 	}
 }
 
-// 入帳卻還沒有 charge 或入帳時間是暫時性的不一致：不是永久失敗（job 會重試），也不是 anomaly（事件不被標記已處理）。
-// mutation：checkSucceededSnapshot 改回 ErrAnomaly → 這個測試失敗。
 func TestAnIncompleteSuccessIsTransientNotAnAnomaly(t *testing.T) {
 	t.Parallel()
 	paid := time.Date(2026, 11, 23, 4, 0, 0, 0, time.UTC)
@@ -51,8 +47,6 @@ func TestAnIncompleteSuccessIsTransientNotAnAnomaly(t *testing.T) {
 	}
 }
 
-// 舊 PaymentIntent 的快照對付款列的處置：晚到成功且列還沒入帳 → 列記成功；列已入帳又成功 → 重複入帳；列已入帳而它還沒結案 → 排取消；其餘只記在嘗試列。
-// mutation：lateOutcomeOf 把「列已入帳又成功」也當成 lateAdopt → 第二筆入帳覆蓋第一筆，這個測試失敗。
 func TestLateOutcomeFollowsTheDecisionTable(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -77,7 +71,6 @@ func TestLateOutcomeFollowsTheDecisionTable(t *testing.T) {
 	}
 }
 
-// 嘗試的狀態值與 payment_attempts_state_check 逐項相同，而且每個有效快照狀態都對得到一個值、不認得的不對應（空字串不是有效值）。
 func TestAttemptStatesMatchTheSchemaCheck(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("../../db/schema.sql")
@@ -108,7 +101,6 @@ func TestAttemptStatesMatchTheSchemaCheck(t *testing.T) {
 	}
 }
 
-// 結案（入帳或取消）的嘗試之外都還要再讀；沒讀過（nil）不算結案。
 func TestAttemptClosedOnlyForSucceededOrCanceled(t *testing.T) {
 	t.Parallel()
 	s := func(v string) *string { return &v }

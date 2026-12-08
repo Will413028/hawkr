@@ -41,7 +41,6 @@ func TestEnumsOfTheSellerInquiryMatchTheModule(t *testing.T) {
 	}
 }
 
-// 賣家只看到說明、期限、狀態與回覆；案件、店家與管理員的識別不輸出，撤回不帶原因與管理員，回覆附件只帶數量。
 func TestSellerInquiryResponseOmitsInternalFields(t *testing.T) {
 	open := toSellerInquiry(sellerInquiryFixture())
 	if open.GetState() != pb.InquiryState_INQUIRY_STATE_OPEN || !open.GetCanReply() || open.GetMessage() != "請提供進貨紀錄" ||
@@ -81,7 +80,6 @@ func TestSellerInquiryResponseOmitsInternalFields(t *testing.T) {
 	}
 }
 
-// 帳號是登入的呼叫者；待回覆數與分頁位置照轉；page token 綁帳號與篩選。
 func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := sellerInquiryFixture()
 	m := &kycModule{inquiry: v, inquiryPage: model.SellerInquiryPage{
@@ -153,7 +151,6 @@ func TestSellerInquiryFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 後台看到賣家中心的回覆：管道是 SELLER_CENTER，回覆的帳號有值，管理員記下的欄位不設；管理員記下的回覆相反。
 func TestAdminInquiryShowsWhoReplied(t *testing.T) {
 	at := sellerInquiryFixture().CreatedAt
 	seller := model.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}

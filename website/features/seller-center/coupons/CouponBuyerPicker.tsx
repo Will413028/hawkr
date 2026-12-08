@@ -24,12 +24,11 @@ import {
 
 interface Props {
 	open: boolean;
-	/** Initially-selected buyer account IDs (as strings to match wire). */
+
 	initialSelected: string[];
-	/** Confirm — receives the selected `SellerCustomer` rows so the parent
-	 * can cache the id → name mapping for the chip display. */
+
 	onConfirm: (selected: SellerCustomer[]) => void;
-	/** Backdrop / × / Esc — leaves the form's existing selection untouched. */
+
 	onClose: () => void;
 }
 
@@ -70,14 +69,6 @@ function rowsFromSelection(
 	);
 }
 
-/**
- * Buyer picker dialog for the create-coupon "指定買家" flow.
- *
- * Backed by `CrmAppService.ListCustomers` (classification and single-tag filters,
- * `page_token` paging, no total or keyword search). Segment actions still resolve to buyer account IDs
- * and reuse the coupon service's existing `targetType=3 + buyerAccountIds`
- * contract, so no new coupon-target enum is required.
- */
 export default function CouponBuyerPicker({
 	open,
 	initialSelected,

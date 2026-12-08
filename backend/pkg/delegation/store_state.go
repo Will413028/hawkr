@@ -9,20 +9,6 @@ const (
 	storeStatusClosed              = "closed"
 )
 
-// StoreOperable answers "can this store be operated on behalf of right now"
-// (§8.1.3 第 8 項). Pure function, no I/O — its only consumer is the Gateway
-// authorization chain (gateway/internal/router/delegated_capability.go).
-//
-// deny-by-default whitelist: only an active, undeleted store is allowed. Any
-// lifecycle value added in the future is refused until someone comes here and
-// decides otherwise.
-//
-// deleted is checked before status because deleted_at being set always implies
-// status='closed' (chk_sellers_deleted_requires_closed); testing status first
-// would report a deleted store as 9272 instead of 9265.
-//
-// A store that cannot be found at all does not reach this function: that is the
-// caller's business (an RPC NOT_FOUND) and it maps to 9265 there.
 func StoreOperable(lifecycleStatus string, deleted bool) (ok bool, deniedCode int32) {
 	if deleted {
 		return false, bizcode.DelegationStoreNotDelegable

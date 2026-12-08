@@ -6,12 +6,6 @@ import {
 	productSeoDescription,
 } from "../lib/seo/product-summary";
 
-/**
- * The four description shapes the wire actually sends (observed on test-api
- * 2026-09-10): runs, legacy `content`, image-only, and no description at all —
- * plus the fact line that stands in when the seller wrote nothing quotable.
- */
-
 const gift = {
 	name: "[範例優選] 文旦禮盒",
 	origin: "屏東",

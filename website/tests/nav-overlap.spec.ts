@@ -6,31 +6,6 @@ import {
 } from "@playwright/test";
 import { discoverLiveEntity } from "./seo/_helpers";
 
-/**
- * Regression guard: fixed nav must not overlap page content.
- *
- * Root cause (2026-04-16, commit 4883e1a): page-content padding-top was reduced
- * to 80px while the actual nav height is 140px (20px padding + 100px inner +
- * 20px padding), causing content to render behind the frosted-glass nav.
- *
- * ── 為什麼不再 `test.skip(!!process.env.CI)`（web#386）─────────────────────
- * 本檔原本整支跳過 CI，理由寫的是「CI only has an empty Postgres for Better
- * Auth」。那個理由**已經不成立**：`discoverLiveEntity` 直接打
- * `API_BASE_URL`（預設 loopback）的 public endpoint，不經本地 proxy；後端不可達時該測試 skip。同一個 helper 已經被
- * `tests/e2e/public-dynamic-routes.spec.ts` 用在 CI 的 smoke 子集裡。
- *
- * 於是這支從「看起來有覆蓋、實際上零保障」變成真的會跑：full E2E（main push /
- * PR 進 main）兩個 project 都跑，dev push 的 chromium smoke 子集不含本檔。
- *
- * viewport 不由本檔決定，而是由 playwright project 決定（chromium = Desktop
- * Chrome 1280px、mobile = Pixel 5 393px）。因此**不要**在測試名稱寫死
- * `(desktop)` / `(mobile)`——原本那三個 `(desktop)` 其實在 mobile project 下
- * 也照跑（其中兩個本來就會過），只有真的需要桌機寬度的那一個要自己 skip。
- */
-
-/** `.market-list-main__sort` 在 `@media (max-width: 768px)` 是 display:none
- *  （styles/features/market-products-list.css:1308）—— 排序列只在更寬的 viewport
- *  存在，所以引用它的那條斷言必須自己收斂 viewport，不能靠測試名稱暗示。 */
 const SORT_NAV_MIN_WIDTH = 769;
 
 async function getNavBottom(page: Page) {

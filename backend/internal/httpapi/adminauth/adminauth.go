@@ -1,7 +1,3 @@
-// Package adminauth 執行後台的逐方法授權（ADR 2026-10-04-admin-roles）：每支 admin 方法與每條 /api/files/admin/… 路由
-// 宣告一個 platform/adminperm 的權限，或明列的豁免；啟動時對照 service 的 descriptor，缺漏、多餘、權限不在目錄裡都
-// 不能啟動，沒有宣告的 procedure 一律拒絕（default deny）。誰是管理員由 Cloudflare Access 與 identity 的認證決定，
-// 這裡只回答「這位管理員能不能做這件事」。
 package adminauth
 
 import (
@@ -205,24 +201,18 @@ func checkDeclarations(table map[string]declaration, svcs []protoreflect.Service
 	})
 }
 
-// Check 對照宣告表與實際掛載的 admin service（ADR 2026-10-04-admin-roles：「宣告＝掛載」）：每個掛載的方法都有宣告、
-// 沒有指向未掛載方法的宣告、每個宣告合法。掛載的 service 由呼叫方從實際掛上的 handler 取得，不由這個套件列舉。
-// rpc.DeferredServices 裡還沒掛的 service 不在比對之內。
 func Check(mounted []protoreflect.ServiceDescriptor) error {
 	return checkDeclarations(rpc.WithoutUnmountedDeferred(declarations, mounted), mounted)
 }
 
-// Procedures 是宣告表裡的全部 procedure，已排序。啟動時 Check 保證它與掛載的 admin 方法一致，測試以它逐一探測。
 func Procedures() []string {
 	return slices.Sorted(maps.Keys(declarations))
 }
 
-// AuditedProcedures 是宣告為 audited 的 procedure（已排序）：它們的 use case 必須在同一個 transaction 內寫後台紀錄，各模組的整合測試逐一驗證。
 func AuditedProcedures() []string {
 	return proceduresWith(auditAudited)
 }
 
-// AuditPendingProcedures 是宣告為 auditPending 的 procedure（已排序）：既有的寫入方法還沒遷移到後台紀錄（D62 延後項）。
 func AuditPendingProcedures() []string {
 	return proceduresWith(auditPending)
 }
@@ -238,10 +228,6 @@ func proceduresWith(mode auditMode) []string {
 	return out
 }
 
-// NewInterceptor 建立掛在每個 Connect service 的 interceptor，要放在 rpc.NewInterceptor 之後（內層），錯誤才會被轉換並記
-// log。非 admin audience 的 procedure 直接放行；admin 的每個請求依宣告表處理：需要權限的方法檢查 principal 的角色是否
-// 允許，不允許回 permission_denied，並以 log 記下管理員與 procedure；豁免的方法不查；沒有宣告的 procedure 一律拒絕。
-// 新增的 admin service 不必自己選用它，宣告表對不上掛載的方法則由 Check 擋下。
 func NewInterceptor(log *slog.Logger) connect.Interceptor {
 	return newInterceptor(declarations, log)
 }

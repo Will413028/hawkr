@@ -12,25 +12,9 @@ import {
 import type { DelegatedAuditLogEntry } from "../governance";
 import CopyIconButton from "./CopyIconButton";
 
-/**
- * 稽核內容對話框（mockup image11 §4.11.4）。
- *
- * ⚠️ 面板上不出現 `beforeSnapshot`／`afterSnapshot` —— 那兩欄沒有 API 出口：
- * 快照存的是投影後的原始值（狀態是數字碼、圖片是張數），渲染出來不可讀；
- * 完整比對走維運 SQL。這裡顯示的是後端已經整理好的 `changedFields` 三欄表。
- *
- * 這裡是 modal 而不是側欄：側欄版是 `.adm-audit-layout`（`flex-wrap: wrap`）裡固定
- * 340px 的一欄，視窗寬度不足時會**換行到表格下方**，按「查看前後差異」的人看到的是
- * 「按了沒反應」（2026-08-21 回報）。修法不是替它補捲動與移焦 —— 那只是讓症狀在某
- * 些寬度下不出現；modal 在任何寬度都在畫面正中，不存在「打開在畫面外」這個狀態。
- *
- * ⚠️ 「變更內容（系統紀錄）」排在 body 第一個。這一頁的讀者按下那顆鈕就是為了看它，
- * 其餘 14 列是佐證欄位。它原本排在第 12 個，開啟後還要捲過整頁定義列表才看得到。
- */
-
 interface AuditDetailDialogProps {
 	entry: DelegatedAuditLogEntry;
-	/** 保留天數是設定值下發（單位天），不得把「2 年」寫死。 */
+
 	auditRetentionDays: number | null;
 	onClose: () => void;
 }

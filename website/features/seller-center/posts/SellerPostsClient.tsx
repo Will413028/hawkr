@@ -53,10 +53,6 @@ function formatCount(value?: number | null): string {
 	return n.toLocaleString();
 }
 
-/** MyPostDetail → PostListItem so a deep-linked post the list page didn't return
- *  (older than the global 50, or a TSID JSON.parse rounded) can still open the
- *  modal. The id comes back through the owner's `/app/sellers/posts/{id}` path,
- *  so it's exact. */
 function detailToListItem(d: MyPostDetail): PostListItem {
 	return {
 		id: d.id,
@@ -148,12 +144,6 @@ function MobilePostThumbnail({
 	);
 }
 
-/**
- * The desktop list intentionally suppresses the routine published state, but a
- * 58px phone summary needs an explicit status to stay scannable. The label still
- * comes from CodeMeta; a missing upstream value remains blank rather than being
- * guessed as published.
- */
 function MobilePostStatus({ post }: { post: PostListItem }) {
 	if (isPostHidden(post)) return <PostHiddenBadge />;
 	if (!post.publishStatus) return null;
@@ -169,7 +159,6 @@ function MobilePostStatus({ post }: { post: PostListItem }) {
 	);
 }
 
-/** Seller posts list backed by the authenticated `/app/sellers/me/posts`. */
 export default function SellerPostsClient() {
 	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();
@@ -208,7 +197,6 @@ export default function SellerPostsClient() {
 		publishError ??
 		(query.error instanceof Error ? query.error.message : null);
 
-	// global 50, or a rounded TSID), fetch its detail by the exact id. Runs once
 	const [deepLinkPost, setDeepLinkPost] = React.useState<PostListItem | null>(
 		null,
 	);
@@ -261,12 +249,6 @@ export default function SellerPostsClient() {
 		deleteMutation.mutate(id);
 	};
 
-	/**
-	 * 發布／下架。**不做樂觀更新**：`publish_status` 是後端算出來的（下架不清
-	 * `published_at`、排程會被一併結束），先在快取裡改一個猜的值，回滾時就得把
-	 * 那些一起猜回去。改成成功後 invalidate 讓列表重抓權威值 —— 一次往返換掉一個
-	 * 會說謊的樂觀值。刪除那一支可以樂觀是因為它的目標狀態只有「這一列消失」。
-	 */
 	const publishMutation = useMutation({
 		mutationFn: ({
 			id,

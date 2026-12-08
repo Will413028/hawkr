@@ -72,7 +72,6 @@ func rawKeys(m map[string]json.RawMessage) []string {
 	return out
 }
 
-// 草稿商品是本案最危險的一格：它正是「代行者要預覽、而買家還看不到」的那一類。
 func TestDelegatedProductDetail_DraftCarriesBuyerVisibilityFlags(t *testing.T) {
 	draft := fullProductDetail("無籽檸檬", "4001", "1")
 	draft.PublicationState = "4011"
@@ -96,8 +95,6 @@ func TestDelegatedProductDetail_DraftCarriesBuyerVisibilityFlags(t *testing.T) {
 	}
 }
 
-// 反向鑑別力：少了這支，一個把 purchasable 寫死成 false 的實作也能讓上面那支全綠，
-// 而它會把每一件上架中的商品都預覽成不可購買。
 func TestDelegatedProductDetail_ActiveProductStaysPurchasable(t *testing.T) {
 	live := fullProductDetail("無籽檸檬", "4004", "12")
 	live.PublicationState = "4012"

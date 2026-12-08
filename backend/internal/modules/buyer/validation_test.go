@@ -12,7 +12,6 @@ import (
 
 var validUUID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
 
-// UUID 型的 ID 不能是零值：在存取資料庫前拒絕。
 func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	module := New(Deps{Now: time.Now})
 	ctx := context.Background()
@@ -165,7 +164,6 @@ func TestFanOutLimitRejectedBeforeDatabaseAccess(t *testing.T) {
 	}
 }
 
-// 補貨事件的發生時間必填：零值不能悄悄退回處理當下的時間（M4 的缺陷）。
 func TestFanOutRejectsZeroOccurrenceTime(t *testing.T) {
 	module := New(Deps{Now: time.Now})
 	_, more, err := module.FanOut(context.Background(), FanOutInput{ProductID: validUUID, SKUID: validUUID, Limit: 100, ProductName: "蘋果"})

@@ -10,15 +10,11 @@ import { cn } from "@/lib/utils/cn";
 let activeOverlayCount = 0;
 const inertRoots = new Map<HTMLElement, boolean>();
 
-/** Fallback exit durations (ms) if the CSS custom properties cannot be read
- *  (SSR-adjacent first paint, or a browser that returns "" for the var). */
 const EXIT_FALLBACK_REDUCED_MS = 180;
 const EXIT_FALLBACK_MS = 400;
-/** The fallback timer must outlast the CSS transition it is backstopping, or it
- *  would clip the exit it exists to guarantee. */
+
 const EXIT_TIMEOUT_BUFFER_MS = 80;
 
-/** Reads a CSS time token ("200ms" / "0.32s") off the document root. */
 function readDurationMs(token: string, fallback: number): number {
 	if (typeof window === "undefined") return fallback;
 	const raw = window
@@ -54,11 +50,6 @@ const sheetMotion: Record<SheetSide, OverlayMotion> = {
 	left: "sheet-left",
 };
 
-/**
- * Everything a Dialog and a Sheet share — which is all of it bar the
- * placement/size vocabulary. `aria-label` comes from `React.HTMLAttributes`
- * and is honoured as the panel's accessible name when there is no `title`.
- */
 interface OverlayBaseProps
 	extends Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "title"> {
 	open: boolean;
@@ -72,11 +63,7 @@ interface OverlayBaseProps
 	isDismissable?: boolean;
 	overlayClassName?: string;
 	bodyClassName?: string;
-	/**
-	 * 開啟時是否把焦點移進面板（預設 true）。純狀態 / 等待型 overlay（例如
-	 * AuthGateWaitModal）設 false：它不搶焦點，後續接手的 overlay 才能把焦點
-	 * 還給使用者真正操作的元素，而不是還給一個即將卸載的面板。
-	 */
+
 	autoFocus?: boolean;
 }
 
@@ -89,7 +76,6 @@ interface SheetProps extends OverlayBaseProps {
 	side?: SheetSide;
 }
 
-/** @import import { Dialog } from '@/components/ui/Dialog'; */
 export function Dialog({
 	open,
 	onClose,
@@ -146,7 +132,6 @@ export function Dialog({
 	);
 }
 
-/** @import import { Sheet } from '@/components/ui/Dialog'; */
 export function Sheet({
 	open,
 	onClose,
@@ -212,8 +197,7 @@ interface OverlayRootProps extends React.HTMLAttributes<HTMLDivElement> {
 	panelClassName?: string;
 	overlayClassName?: string;
 	ariaLabelledBy?: string;
-	/** Used only when there is no `ariaLabelledBy`; an `aria-modal` dialog must
-	 *  never be nameless. */
+
 	ariaLabel?: string;
 	ariaDescribedBy?: string;
 	closeButton?: React.ReactNode;

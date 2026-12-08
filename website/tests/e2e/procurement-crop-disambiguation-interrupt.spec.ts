@@ -55,12 +55,6 @@ function openConfirmation(interruptId: string) {
 	};
 }
 
-/**
- * 有未回覆的中斷（INTERRUPT_KIND_CLARIFICATION）時的覆蓋：turn_result 帶 interrupt 落地、選項走 ResumeRun
- * 再 WatchRun 取回答結果、重新整理後從 GetSnapshot 還原、SubmitTurn 的 FAILED_PRECONDITION 對 reason 敏感。
- *
- * wire 形狀（proto3 JSON、streaming envelope）見 `helpers/mock-procurement-connect.ts`。
- */
 test.describe("procurement assistant — interrupt／resume（Connect）", {
 	tag: ["@ui"],
 }, () => {

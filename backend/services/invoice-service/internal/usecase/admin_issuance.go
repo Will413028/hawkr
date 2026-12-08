@@ -42,49 +42,23 @@ var (
 	ErrIssuanceLineInvalid         = errors.New("invoice: line amount must satisfy net_amount = quantity × unit_price")
 	ErrIssuanceLineSignInvalid     = errors.New("invoice: DISCOUNT lines must be negative and all other lines non-negative")
 	ErrIssuanceLineTypeInvalid     = errors.New("invoice: line_type must be PRODUCT, SHIPPING or DISCOUNT")
-	// ErrIssuanceLineQuantityInvalid ＝ 數量不是正整數（chk_invline_qty，#3089 B 組第 6 項）。
-	//
-	// 🔴 在此之前這條 CHECK **全鏈路零業務守衛**（usecase／grpc／gateway／domain 四層皆無），
-	// 實打 quantity="0" 或 "-1" 都是 **HTTP 500**。而 quantity="0" 正是真實誤操作的形狀
-	// ——ADM 在數量格打 0。
-	//
-	// ⚠️ 它必須擋在 chk_invline_amount 與 chk_invline_sign **之前**：
-	// quantity="-1" unitPrice="-100" netAmount="100" 會讓那兩道都通過
-	// （乘法對得上、非折扣行金額為正），只有本道擋得住。
+
 	ErrIssuanceLineQuantityInvalid = errors.New("invoice: quantity must be a positive integer")
 	ErrIssuanceLineTaxInvalid      = errors.New("invoice: tax_category must be TAXABLE, ZERO_RATED or TAX_EXEMPT")
 	ErrIssuanceRecipientTaxID      = errors.New("invoice: B2B recipient_tax_id must be 8 digits")
 	ErrIssuanceRecipientNameLong   = errors.New("invoice: recipient name exceeds 60 characters")
 	ErrIssuanceTotalNotPositive    = errors.New("invoice: total amount must be greater than zero")
-	// ErrIssuanceHeaderNegative ＝ 表頭某個稅別的加總為負（chk_invdoc_amounts_nonneg）。
-	//
-	// 🔴 與 ErrIssuanceTotalNotPositive 分開是因為**總額為正時它仍可能成立**：
-	// 折扣行與商品行稅別不同時，一個稅別為負、另一個為正，總額看起來完全正常。
-	// 每一行單獨看也都合法（qty／amount／sign 三道全過）——只有表頭看得出來。
+
 	ErrIssuanceHeaderNegative = errors.New("invoice: 折扣行的稅別必須與被折抵的商品行一致，否則單一稅別的銷售額會是負數")
 
-	// ErrIssuanceOrderSnapshotUnavailable 是 ORDER_SNAPSHOT 分支的能力缺口。
-	//
-	// 🔴 它是**故障不是業務結果**（走 codes.Unimplemented，不是 envelope 的業務碼）：
-	// ORD 的 GetOrderInvoiceSnapshotInternal 回傳裡沒有 `store_id` 也沒有 `buyer_id`
-	// ⇒ 本服務無法驗「這張訂單的賣家 ＝ 請求裡的 issuer.storeId」（矩陣最後一列的 9346），
-	// 也無法取得 I-47 歸屬驗證所需的 orders.buyer_id。
-	// 拿請求裡 ADM 手填的 buyerId 代替是**明確禁止**的（I-47：buyer_id 只能取自訂單），
-	// 那會讓 A11 變成一個可以把任何人的常用發票資料綁到任何訂單上的 IDOR 入口。
-	// 缺口與所需的 proto 欄位登記在交付回報。
 	ErrIssuanceOrderSnapshotUnavailable = errors.New(
 		"invoice: ORDER_SNAPSHOT issuance needs order_no → (store_id, buyer_id) resolution, which OrderInvoiceSnapshotData does not carry")
 )
 
-// ManualIssuanceConfig 是端點 57 需要的環境值。
-//
-// PlatformTaxID ＝ AMEGO_PLATFORM_INVOICE。它是 issuer_tax_id_snapshot 的唯一來源
-// （invoice_issuers 沒有統編欄，而 PLATFORM 沒有 seller_tax_profiles 那一列）。
 type ManualIssuanceConfig struct {
 	PlatformTaxID string
 }
 
-// AdminIssuance 是 A11 的寫入 usecase。
 type AdminIssuance struct {
 	tx       database.TxManager
 	issuers  domain.IssuerRepository
@@ -100,7 +74,6 @@ type AdminIssuance struct {
 	log   *zap.Logger
 }
 
-// NewAdminIssuance 組出 A11 的寫入 usecase。
 func NewAdminIssuance(
 	tx database.TxManager,
 	issuers domain.IssuerRepository,
@@ -121,7 +94,6 @@ func NewAdminIssuance(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (u *AdminIssuance) WithClock(now func() time.Time) *AdminIssuance {
 	if now != nil {
 		u.now = now
@@ -129,14 +101,13 @@ func (u *AdminIssuance) WithClock(now func() time.Time) *AdminIssuance {
 	return u
 }
 
-// ManualIssuanceIssuer／Recipient／Source 是端點 57 的三段輸入（proto 同名 message）。
 type ManualIssuanceIssuer struct {
-	Kind    string // SELLER / PLATFORM
-	StoreID int64  // Kind=SELLER 時必填
+	Kind    string
+	StoreID int64
 }
 
 type ManualIssuanceRecipient struct {
-	Kind         string // BUYER / SELLER / EXTERNAL
+	Kind         string
 	BuyerID      int64
 	StoreID      int64
 	Name         string
@@ -152,7 +123,7 @@ type ManualIssuanceLine struct {
 	Quantity    int32
 	UnitPrice   int64
 	NetAmount   int64
-	TaxCategory string // InvoiceTaxCategory 的 **Code**（TAXABLE/ZERO_RATED/TAX_EXEMPT）
+	TaxCategory string
 }
 
 type ManualIssuanceSource struct {
@@ -161,7 +132,6 @@ type ManualIssuanceSource struct {
 	Lines   []ManualIssuanceLine
 }
 
-// ManualIssuanceInput 是端點 57 的輸入。
 type ManualIssuanceInput struct {
 	ActorAccountID int64
 	Issuer         ManualIssuanceIssuer
@@ -173,10 +143,6 @@ type ManualIssuanceInput struct {
 	IdempotencyKey string
 }
 
-// ManualIssuanceResult 是端點 57 的輸出（proto CreateManualIssuanceForAdminData）。
-//
-// Duplicate=true ⇒ **HTTP 200 ＋ 9347 ＋ data.documentId**（§6.1.15）：同一份請求內容
-// 已經建過文件，把既有那一份指回去，不是再開一張。
 type ManualIssuanceResult struct {
 	JobID      int64
 	DocumentID int64
@@ -198,7 +164,6 @@ var allowedIssuanceCombos = []issuanceCombo{
 	{codemeta.InvoiceIssuerTypePlatform.Value, codemeta.InvoiceRecipientTypeExternal.Value, issuanceSourceManualLines},
 }
 
-// Create 手動開立一張發票／收據（端點 57）。
 func (u *AdminIssuance) Create(ctx context.Context, in ManualIssuanceInput) (ManualIssuanceResult, error) {
 	if !in.Confirmed {
 		return ManualIssuanceResult{}, ErrIssuanceConfirmRequired

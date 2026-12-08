@@ -109,8 +109,6 @@ func TestResend_SellerHandlerSuccess(t *testing.T) {
 	}
 }
 
-// 🔴 三支端點的 9352 都必須是 ResourceExhausted（HTTP 429），且 message 帶
-// `[9352] ` 前綴讓 Gateway 還原得出業務碼。
 func TestResend_TooFrequentIsResourceExhausted(t *testing.T) {
 	ctx := context.Background()
 	cases := map[string]func(*InvoiceServer) error{
@@ -143,7 +141,6 @@ func TestResend_TooFrequentIsResourceExhausted(t *testing.T) {
 	}
 }
 
-// Tier A：越權與查無同回 9301（envelope 業務碼，不是 gRPC error）。
 func TestResend_ForeignDocumentIsNotFound(t *testing.T) {
 	s := nrServer(true)
 	resp, err := s.ResendInvoiceNotification(context.Background(), &pb.ResendInvoiceNotificationRequest{

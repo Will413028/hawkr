@@ -52,10 +52,6 @@ func TestOnboardingIncludesShippingFeeTaskOutsideCompleteGate(t *testing.T) {
 	}
 }
 
-// 每個任務的每個狀態與下一步：完成看店家讀出的條件，讀取結果只決定狀態句與下一步；讀取失敗只讓需要它的任務是 UNKNOWN。
-// mutation 1：PLATFORM_REVIEW 的完成改看 KYC 讀取結果（Found 且 APPROVED）而不是 Conditions.KYCApproved → KYC 已核准但讀取失敗的列變成 UNKNOWN，失敗。
-// mutation 2：PAYMENT_ACCOUNT 的完成改看帳戶狀態 ENABLED 而不是 TransfersActive 副本 → 「帳戶 ENABLED 但副本 false」的列變成 COMPLETED，失敗。
-// mutation 3：KYC 讀取失敗時整個函式回空清單（模擬讓 RPC 失敗）→ 其他任務消失，失敗。
 func TestOnboardingTaskStatesAndActions(t *testing.T) {
 	t.Parallel()
 	enabled := OnboardingPaymentRead{Found: true, Status: "ENABLED", Configured: true}
@@ -144,10 +140,6 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 	}
 }
 
-// 店家沒有 CapStorefrontWrite（停權、等待刪除）時，後續 RPC 會被擋下的下一步是 NONE，狀態與句子不變；聯絡客服不需要能力，照舊。判斷與能力推導同一個 Store.Can。
-// mutation 1：OnboardingTasksOf 不看 Store.Can（停權時照給下一步）→ 停權與等待刪除的列失敗。
-// mutation 2：聯絡客服也被清成 NONE → 建立失敗與被停用的列失敗。
-// mutation 3：把狀態與句子也改掉（例如清成 LOCKED）→ 與能完成寫入的同一份輸入比對失敗。
 func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
 	t.Parallel()
 	suspended := Store{Status: Active, Sanctions: SanctionedBy(EffectiveMeasure{}), Conditions: conds(false, false, false)}
@@ -199,7 +191,6 @@ func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
 	}
 }
 
-// UNKNOWN 只表示來源讀取失敗：沒有任何讀取失敗時，任何輸入都不會產生 UNKNOWN，也不會產生沒設的 state 或 action。
 func TestOnboardingUnknownOnlyOnReadFailure(t *testing.T) {
 	t.Parallel()
 	kycs := []OnboardingKYCRead{{}, {Found: true, Status: KYCStatusDraft}, {Found: true, Status: KYCStatusSubmitted}, {Found: true, Status: KYCStatusApproved},
@@ -227,9 +218,6 @@ func TestOnboardingUnknownOnlyOnReadFailure(t *testing.T) {
 	}
 }
 
-// 公開曝光的每個條件都對應到恰好一種處理者：一個以上的開通任務，或公告頁（STORE_ACTIVE、NOT_SUSPENDED、NOT_PENDING_DELETION）；兩者不並存。
-// 對照表 requirementCovers 就是商店資料任務挑條件用的表（profileTask 經 requirementsOf 讀它），不是平行的副本。
-// mutation：CapPublicListing 的 needs 加一個沒有在 requirementCovers 的新條件（並列入 Requirements()）→ 這個測試失敗。
 func TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage(t *testing.T) {
 	t.Parallel()
 	var notice []Requirement
@@ -291,7 +279,6 @@ func TestOnboardingGateTasksAgreeWithPublicListing(t *testing.T) {
 	}
 }
 
-// 句子依語系：en 取英文，缺字時由產生器補 zh-TW（Locale 標示實際用的語系）；商店資料缺項的名詞取共用目錄、以語系的分隔詞連接。
 func TestOnboardingProfileMissingNamesTheMissingItems(t *testing.T) {
 	t.Parallel()
 	c := conds(true, true, false)

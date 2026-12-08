@@ -18,7 +18,6 @@ interface SellerFeatureOverviewIconProps {
 	icon: SellerFeatureOverviewIconName;
 }
 
-/** Decorative glyph beside a feature heading; the heading carries the meaning. */
 export default function SellerFeatureOverviewIcon({
 	icon,
 }: SellerFeatureOverviewIconProps) {

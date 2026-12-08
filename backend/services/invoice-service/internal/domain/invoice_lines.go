@@ -15,26 +15,15 @@ var (
 	lineTypeDiscount = codemeta.InvoiceLineTypeDiscount.Value
 )
 
-// DescriptionMaxRunes 是 AMEGO 對 ProductItem.Description 的長度上限（實測 256 PASS／257 → 3040139）。
 const DescriptionMaxRunes = 256
 
-// ShippingDescription 與 DiscountDescription 是兩種非商品行的固定品名。
 const (
 	ShippingDescription = "運費"
 	DiscountDescription = "優惠折抵"
 )
 
-// ErrZeroAmount 表示訂單實付金額為 0（全額折抵）⇒ 不開票。
-//
-// 這是正常分支不是失敗：呼叫端要建 invoice_documents 一列、status='NOT_APPLICABLE'、
-// not_applicable_reason='ZERO_AMOUNT'，訂單詳情顯示原因。刻意不走 InvariantError。
 var ErrZeroAmount = errors.New("invoice: order total actual amount is zero")
 
-// DiscountFunding 回答「這筆折扣是誰出的錢」。
-//
-// 零值必須是 Unknown（＝擋下來）而不是 Seller：未來新增一條建構快照的路徑而忘了填時，
-// 行為是 fail-closed 而不是 fail-open。靜默把平台補貼的那一段從賣家銷售額扣掉 ＝ 賣家
-// 短漏報銷售額，那是稅務錯誤，要等國稅局查帳才浮現。
 type DiscountFunding int
 
 const (
@@ -43,67 +32,43 @@ const (
 	DiscountFundingPlatform DiscountFunding = 2
 )
 
-// OrderItem 是建立明細行所需的單列 order_items 快照。
-//
-// 刻意不收 actual_pay_amount／share_discount：明細行一律從 unit_price × quantity、shipping_fee、
-// discount_amount 三個原始欄位重建。既有分攤器 CheckoutService.allocateShareDiscount 用浮點
-// 四捨五入、尾差歸最後一筆、負值夾成 0，三者都會讓加總不變式失效；收了那兩個欄位就會有人拿去算金額。
 type OrderItem struct {
 	OrderItemID int64
-	SkuID       string // catalog SKU UUID；空字串表示 non-catalog 行
+	SkuID       string
 	ProductName string
 	SkuName     string
 	Quantity    int32
-	UnitPrice   int64 // 含稅，成交價（不是 list_price）
+	UnitPrice   int64
 }
 
-// OrderSnapshot 是建立一份發票文件所需的訂單快照。
-//
-// TotalOriginalAmount 欄名誤導：orders 那一欄叫 original 但存的是成交價小計
-// （Σ unit_price × quantity），原價在 order_items.list_price、僅供前端刪除線。
 type OrderSnapshot struct {
-	TotalOriginalAmount int64 // S
-	ShippingFee         int64 // F，已是買家實際被收的金額；免運成立時自己就是 0
-	DiscountAmount      int64 // D
-	TotalActualAmount   int64 // ＝ max(0, S + F − D)，也是發票總額的唯一權威
+	TotalOriginalAmount int64
+	ShippingFee         int64
+	DiscountAmount      int64
+	TotalActualAmount   int64
 	DiscountFunding     DiscountFunding
 	Items               []OrderItem
 }
 
-// Line 是一列 invoice_document_lines。
-//
-// NetAmount 就是本章正文說的 gross_amount：同一個欄位、同一個值（＝ quantity × unit_price、
-// 送 AMEGO 的 ProductItem.Amount）。寫 SQL／sqlc query／struct tag 時一律 net_amount。
 type Line struct {
 	LineSeq     int32
-	LineType    string // codemeta InvoiceLineType 的 Value
-	OrderItemID int64  // 0 表示 NULL（SHIPPING／DISCOUNT）
-	SkuID       string // 空字串表示 NULL
+	LineType    string
+	OrderItemID int64
+	SkuID       string
 	Description string
 	Quantity    int32
 	UnitPrice   int64
-	NetAmount   int64 // ＝ Quantity × UnitPrice
+	NetAmount   int64
 	TaxCategory TaxCategory
 
-	// AllocatedDiscount 是分攤到本行的折扣；AllowanceableBase = NetAmount − AllocatedDiscount。
-	// SHIPPING 行的 AllocatedDiscount 不可省略——溢出額已被算進 DISCOUNT 行的負數，
-	// 不同時從 SHIPPING 行的基數扣掉，同一筆折扣就被兩處各自認帳，而折讓守衛 I3／A17
-	// 用的正是同一組 base ⇒ 它擋不住自己算錯的數。唯一攔截點是 A23。
 	AllocatedDiscount int64
 	AllowanceableBase int64
 
-	// AllowancedAmount 是已折讓累計。沒有它就只能每次拿原始基數當權重，
-	// 已折完的行會被再折一次（§5A.9.2）。建立文件時恆為 0。
 	AllowancedAmount int64
 }
 
-// Emitted 回報本行是否會出現在送給 AMEGO 的 ProductItem 陣列中。
-//
-// gross_amount == 0 的行一律不輸出，但仍落庫供對帳 ⇒ 有 0 元行時 line_seq 與陣列索引必然錯開，
-// 兩者不得互相推導（折讓端用 invoice_document_lines 逐行對應、不用索引）。
 func (l Line) Emitted() bool { return l.NetAmount != 0 }
 
-// EmittedLines 回傳會被送出的行，維持原本的 line_seq 順序。
 func EmittedLines(lines []Line) []Line {
 	out := make([]Line, 0, len(lines))
 	for _, l := range lines {
@@ -136,15 +101,6 @@ func productDescription(it OrderItem) string {
 	return truncateRunes(name, DescriptionMaxRunes)
 }
 
-// BuildLines 依 §5A.3／§5A.5 從訂單快照組出全部明細行（含 gross == 0 的落庫行）。
-//
-// 產生順序即 line_seq（1-based），決定性、不依賴 map 迭代序：
-//
-//	1..N   PRODUCT   每列 order_items 一行，依 order_items.id 升冪
-//	N+1    SHIPPING  shipping_fee > 0 時恰好一行，TaxType 恆為 1（應稅）
-//	N+2..  DISCOUNT  依稅別聚合，每個「分到折扣 > 0」的稅別一行，稅別碼升冪
-//
-// 實付為 0 時回 ErrZeroAmount（正常分支）。
 func BuildLines(snap OrderSnapshot, resolver TaxCategoryResolver) ([]Line, error) {
 	if resolver == nil {
 		return nil, fmt.Errorf("invoice: BuildLines requires a TaxCategoryResolver")

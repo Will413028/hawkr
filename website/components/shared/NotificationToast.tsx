@@ -1,23 +1,5 @@
 "use client";
 
-/**
- * In-app drop-down notification toasts — the web counterpart of the seller /
- * buyer apps' `NotificationBanner`. Each toast slides down from the top with a
- * type-tinted icon, title + body, an optional avatar, a close button, and a
- * countdown bar synced to its auto-dismiss. Tapping the body navigates to
- * `href`.
- *
- * Toasts that share a `groupKey` (same chat sender, same notification title)
- * are collapsed into ONE iOS-style stack: the newest card sits on top with the
- * older ones peeking behind and a count badge. Hovering (desktop) or tapping
- * the stack (touch) fans the cards out into a list; tapping the badge again —
- * or moving away — collapses them. Every card can be flicked sideways to
- * dismiss. All motion runs through GSAP.
- *
- * Rendered through a portal by `NotificationToastViewport` so it floats above
- * the whole app. Triggers are wired in `NotificationToastBridge`.
- */
-
 import type { gsap } from "gsap";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -40,8 +22,6 @@ function loadGsap(): Promise<Gsap> {
 	return gsapLoading;
 }
 
-/** Runs synchronously when gsap is already loaded (the normal case, see
- *  above); otherwise queues after the load so call order is preserved. */
 function withGsap(run: (g: Gsap) => void): void {
 	if (gsapModule) {
 		run(gsapModule);
@@ -50,13 +30,6 @@ function withGsap(run: (g: Gsap) => void): void {
 	void loadGsap().then(run);
 }
 
-/**
- * Every animation in this file is GSAP-driven, so `motion-reduce:` variants
- * cannot reach any of it. Callers pass the tween they want and the final pose
- * it lands on; under reduced motion the pose is `set` instantly and the
- * tween's `onComplete` still runs, so dismissal / layout logic is identical —
- * only the movement disappears.
- */
 function animate(
 	target: gsap.TweenTarget,
 	vars: gsap.TweenVars,
@@ -78,34 +51,23 @@ function animate(
 }
 
 export type ToastKind = "order" | "message" | "system";
-/**
- * Semantic colour palette for outcome-oriented toasts (付款成功 / 失敗 等)。
- * `default` 保留既有「主色綠 icon + 主色 countdown bar」行為,所有原 caller
- * 預設走這條,零回歸風險。指定 variant 時覆蓋 icon + 顏色 + countdown bar。
- */
+
 export type ToastVariant = "default" | "success" | "error" | "warning";
 
 export interface ToastView {
 	id: number;
 	kind?: ToastKind;
-	/**
-	 * Semantic colour. 預設 default = 既有主色;指定 success/error/warning
-	 * 時 icon 換成對應的 ✓/✗/! 且 icon 容器、countdown bar 換對應色系。
-	 */
+
 	variant?: ToastVariant;
 	title: string;
 	body?: string;
 	imageUrl?: string;
-	/** Navigation target when the toast body is tapped. */
+
 	href?: string;
 	durationMs?: number;
-	/** Suppress duplicates while an identical toast is still showing. */
+
 	dedupeKey?: string;
-	/**
-	 * Collapse toasts sharing this key into one expandable stack (e.g.
-	 * `chat:<senderId>`, `notif:<title>`). Omit → the toast is its own
-	 * singleton stack (every action toast keeps standing alone).
-	 */
+
 	groupKey?: string;
 }
 
@@ -116,36 +78,9 @@ const MAX_PEEK = 2;
 const EXPANDED_GAP = 10;
 const SCALE_STEP = 0.05;
 const OPACITY_STEP = 0.16;
-/** 堆疊底緣與 sonner toaster 的間距（=viewport 容器 gap-2）。 */
+
 const SONNER_CLEARANCE_PX = 8;
 
-/**
- * 通知堆疊的上緣淨空（#374）：原本只留「安全區 + 12px」的 padding-top，
- * 把卡片貼在畫面最上緣，整疊直接蓋住 navbar（桌機浮動膠囊 y16–100、手機 56px
- * 平頂條）約 4 秒。改成讓開 navbar 佔位再加 12px 呼吸空間。
- * 其中的安全區項已於 web#417 移除：本站 viewport（components/shared/RootDocument.tsx）沒有
- * `viewport-fit: cover`，那個值在任何環境（含真機）都是 0。
- *
- * ⚠️ 註解裡**不要**寫出完整的 Tailwind class 字面值（`pt-[ … ]` 那種形式，
- * 中括號裡刻意留空白才不會被當成候選字）：Tailwind v4 的候選字掃描是純正則、
- * 不跳過註解，寫出來就會把那個已經沒人用的 utility 重新編進 CSS ——被移除的
- * 死碼會從註解裡復活（web#417 實測）。若寫的是 `…` 之類的佔位符，產出的還會是
- * `padding-top: …` 這種**不合法的 CSS**，Lightning CSS 直接 parse 失敗
- * （見 tests/tailwind-comment-candidates.test.ts）。
- *
- * 幾何沿用 navbar 自己的 token（`floating-navigation.css`）而非自訂數字：
- *   - `--floating-nav-height` / `--floating-nav-top-gap` 就是 `.auto-nav`
- *     min-height 的兩個項，≤768px 時同檔會把它們換成 `var(--nav-height,56px)`
- *     與 `0px`，所以同一條 calc 在桌機得 84+16+12、手機得 56+0+12，不需要 JS
- *     斷點，也不會出現第二套幾何。
- *   - fallback 值對齊該檔宣告，變數缺席時 calc 仍成立。
- *
- * 與 sonner 的關係：`AppToaster` 的 `DESKTOP_TOP_OFFSET` = 同一條 calc 再加
- * `var(--hk-notif-toast-h)`。本容器的 padding 不計入 ResizeObserver 的
- * `contentRect.height`（見下方 setStackContainer），因此 sonner 首卡正好落在
- * 通知堆疊底緣下方 SONNER_CLEARANCE_PX —— 兩者同時可見且都不壓 navbar。
- * 手機（≤840px）sonner 改停底部，與本堆疊不再共用區域。
- */
 const NAVBAR_CLEARANCE_CLASS =
 	"pt-[calc(var(--floating-nav-height,84px)+var(--floating-nav-top-gap,16px)+12px)]";
 
@@ -157,9 +92,9 @@ const KIND_ICON: Record<ToastKind, ToastIconKind> = {
 
 interface VariantStyle {
 	icon: ToastIconKind;
-	/** icon container 背景 (color-mix tint) + icon stroke 色 */
+
 	containerClass: string;
-	/** countdown bar 顏色 (Tailwind class with arbitrary value) */
+
 	barClass: string;
 }
 
@@ -191,15 +126,15 @@ const DEFAULT_BAR_CLASS =
 
 interface ToastCardProps {
 	toast: ToastView;
-	/** Dismiss just this card. */
+
 	onDismiss: (id: number) => void;
-	/** Body tap — expand the stack (collapsed multi) or navigate. */
+
 	onActivate: (toast: ToastView) => void;
-	/** Freeze the countdown (stack hovered / expanded) so it can be read. */
+
 	paused: boolean;
-	/** Hide the countdown bar for cards tucked behind a collapsed stack. */
+
 	showProgress: boolean;
-	/** Allow flick-to-dismiss only on interactive (front / expanded) cards. */
+
 	swipeable: boolean;
 }
 
@@ -426,7 +361,6 @@ function ToastStack({
 	items,
 	onDismiss,
 }: {
-	/** Newest-first; index 0 renders on top of the collapsed pile. */
 	items: ToastView[];
 	onDismiss: (id: number) => void;
 }) {
@@ -576,8 +510,6 @@ function ToastStack({
 	);
 }
 
-/** Group toasts by `groupKey` (singletons get their own key), newest card
- *  first within a group, newest group on top. */
 function groupToasts(toasts: ToastView[]): ToastView[][] {
 	const groups = new Map<string, ToastView[]>();
 	for (const t of toasts) {

@@ -8,12 +8,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TestPrepare_PreferenceOwnershipMismatchGoesToAwaitingManual 是 I-47 在 usecase 這一側
-// 的落點：ORD adapter 判出「這筆常用發票資料不屬於本訂單的買家」之後，決策樹必須把它
-// 翻成 AWAITING_MANUAL ＋ PREFERENCE_OWNERSHIP_MISMATCH。
-//
-// 🔴 反面（＝這支測試真正在守的東西）：**不得** fallback 成「無載具但照常開票」。
-// 那會把一次 IDOR 嘗試靜默吞掉——發票照開、當事人不知道有人拿他的載具去對別人的訂單試。
 func TestPrepare_PreferenceOwnershipMismatchGoesToAwaitingManual(t *testing.T) {
 	h := newHarness(t, approvedProfile(1), activeAccount())
 	in := baseInput()
@@ -43,9 +37,6 @@ func TestPrepare_PreferenceOwnershipMismatchGoesToAwaitingManual(t *testing.T) {
 	}
 }
 
-// TestPrepare_PreferenceOwnershipMismatchDoesNotHijackOtherLeaves：這一格只作用在
-// 真的會送出去的那條路徑。賣家還沒串接（LEGACY_MANUAL）時本來就不開票，拿這個理由碼去
-// 蓋它會讓 ADM 工作台上出現一個與事實無關的原因。
 func TestPrepare_PreferenceOwnershipMismatchDoesNotHijackOtherLeaves(t *testing.T) {
 	draft := domain.SellerTaxProfile{ReviewStatus: codemeta.SellerTaxReviewStatusDraft.Value}
 	h := newHarness(t, draft, activeAccount())
@@ -64,8 +55,6 @@ func TestPrepare_PreferenceOwnershipMismatchDoesNotHijackOtherLeaves(t *testing.
 	}
 }
 
-// TestPrepare_NoMismatchKeepsHappyPath 是鑑別力那一半：沒有歸屬錯誤時，同樣的輸入
-// 必須照常走到 PENDING ＋ READY。少了它，上面那支「轉紅」可能只是因為所有輸入都轉紅。
 func TestPrepare_NoMismatchKeepsHappyPath(t *testing.T) {
 	h := newHarness(t, approvedProfile(1), activeAccount())
 	in := baseInput()

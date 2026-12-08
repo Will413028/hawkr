@@ -14,20 +14,13 @@ import { useRoutedLocale } from "@/lib/intl/routed-locale";
 import { queryKeys } from "@/lib/query/keys";
 import { DISPLAY_ROW } from "./settings-row";
 
-/** 連結完成或失敗後單體 302 回來的設定頁（站內路徑，語系由出口加）。 */
 export const SETTINGS_PATH = "/account/settings";
 
-/** provider 名稱是品牌名，不翻譯。 */
 const PROVIDERS: readonly { provider: LoginProvider; name: string }[] = [
 	{ provider: "google", name: "Google" },
 	{ provider: "line", name: "LINE" },
 ];
 
-/**
- * 設定頁「帳號安全」卡片內的「登入方式」（無自己的外框，由 `SettingsPage` 的 `extra` 放進卡片）：每家一列，已連結顯示「已連結」，未連結是導向單體
- * `/api/auth/{provider}/start?link=1` 的連結（整頁導覽，不是 fetch）。連結失敗時單體回到這頁並帶
- * `?link_error=<代碼>`，顯示在小標下方、列上方。
- */
 export default function SignInMethodsSection() {
 	const t = useTranslations("account.signInMethods");
 	const tCommon = useTranslations("common");

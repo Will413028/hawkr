@@ -38,11 +38,6 @@ import {
 	validateReason,
 } from "../src/app/admin/merchants/[id]/store-detail";
 
-/**
- * 商家詳情頁的顯示判斷與輸入驗證（store-detail.ts）。畫面只把這裡的結果接上去，這裡釘的是：哪個狀態隱藏哪個操作、
- * 停權原因的文字窮舉 enum、違規停權去哪裡、送出前擋下哪些輸入。契約本身由 proto 與後端測試守。
- */
-
 function measure(patch: MessageInitShape<typeof MeasureSchema> = {}): Measure {
 	return create(MeasureSchema, {
 		id: "m1",

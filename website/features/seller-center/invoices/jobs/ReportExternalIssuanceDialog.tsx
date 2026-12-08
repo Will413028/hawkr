@@ -1,32 +1,5 @@
 "use client";
 
-/**
- * 端點 62｜回報自行開立的發票號碼（S07 ⑦／S08 ⑤ 共用）。
- *
- * ── 兩個畫面共用同一顆 dialog，不各寫一份 ──────────────────────────────────
- * S07（訂單詳情的發票卡，停權賣家也看得到）與 S08（發票異常詳情，停權 BLOCK）
- * 回報的是同一件事、送同一支端點。寫兩份的代價不是重複，而是**兩份會分岔**：
- * 號碼格式或必填規則改一邊、另一邊靜默過期。
- *
- * ── 前端驗證只做「後端逐字寫下來的那幾條」 ────────────────────────────────
- * `invoiceNumber` 的 `^[A-Z]{2}[0-9]{8}$` 與 `note` 的 500 字上限都是從
- * `lib/invoices/seller-repo.ts` 的常數來，而那兩個常數抄自 invoice-service 的
- * `externalInvoiceNoPattern`／`adminNoteMaxRunes`。前端先擋是因為後端的 400 會把
- * 一句英文（`invoice: invoice_no must match ...`）直接印到賣家臉上。
- *
- * 🔴 **不自己驗「發票日不得早於付款日」**：那個判定要付款時點，而本畫面沒有它
- * （端點 33／62R 都不給 `issueNotBefore`）。自己算等於猜，猜錯的方向是「擋住一個
- * 其實合法的日期」——賣家會卡在一個前端造出來的死路上。交給後端擋。
- *
- * 🔴 **沒有佐證截圖上傳**：端點 62 只收 media objectKey，而本 repo 的 secure 上傳
- * 產出的是 staged token（`lib/media/secure-upload.ts`）⇒ 放一個上傳元件在這裡，
- * 賣家傳完之後會拿到 400。空陣列是合法的（後端 `validateEvidenceAssetKeys` 只驗
- * 數量與形狀，不驗非空）。
- *
- * ⚠️ 這是**不可逆**的動作：回報成功後該筆作業轉 `RESOLVED_EXTERNALLY`，平台不會
- * 再開立。所以送出鍵前面有一句明說後果的話，而不是只有一個「確定」。
- */
-
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -47,7 +20,7 @@ export interface ReportExternalIssuanceDialogProps {
 		note: string;
 	}) => void;
 	submitting: boolean;
-	/** `9351`：上一次操作還在跑。**不是失敗**——顯示進度並鎖住送出鍵。 */
+
 	inProgress: boolean;
 	error: unknown;
 }

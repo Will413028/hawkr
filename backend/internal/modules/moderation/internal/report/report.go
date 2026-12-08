@@ -37,19 +37,16 @@ const maxAttempts = 4
 
 var errRetry = errors.New("moderation：並行競爭，重來")
 
-// Reviews 是送出檢舉用到的 review 方法（*review.Module）：唯讀的證據讀取。
 type Reviews interface {
 	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.ReportedReview, error)
 	FreezeEvidenceSnapshots(ctx context.Context, in review.EvidenceFreezeInput) ([]review.EvidenceSnapshot, error)
 }
 
-// Chats 是送出檢舉用到的 im 方法（*im.Module）：唯讀的證據讀取。
 type Chats interface {
 	MessageForReport(ctx context.Context, messageID uuid.UUID, reporter im.Party, window int) (im.ReportedMessage, error)
 	FreezeReportEvidence(ctx context.Context, in im.ReportEvidenceFreezeInput) (im.EvidenceSnapshot, error)
 }
 
-// Deps 是送出檢舉的依賴，全部必填。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -62,20 +59,17 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是檢舉送出的 use case。
 type Service struct {
 	d         Deps
 	accountOf func(ctx context.Context, in model.SubmitInput) (int64, error)
 }
 
-// New 建立服務。
 func New(d Deps) *Service {
 	s := &Service{d: d}
 	s.accountOf = s.reporterAccountID
 	return s
 }
 
-// Validate 檢查輸入的形狀並正規化說明（去頭尾空白）；不查資料庫。
 func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, error) {
 	l := uitext.LocaleFrom(ctx)
 	if (in.ReporterBuyerID > 0) == (in.ReporterStoreID > 0) || in.ReporterBuyerID < 0 || in.ReporterStoreID < 0 {
@@ -101,8 +95,6 @@ func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, err
 	return in, nil
 }
 
-// Submit 送出一筆檢舉。對象不存在、已刪除、被隱藏或不是公開可讀回 NotFound；檢舉自己的內容或自己回 InvalidInput；到每日上限且是新的檢舉回 ResourceExhausted。
-// 這位檢舉人對這個對象在進行中案件裡已有檢舉時回傳既有的那一筆（Created 為假），不吃每日額度；案件結案後可以再檢舉（開新案件）。
 func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.SubmitResult, error) {
 	in, err := Validate(ctx, in)
 	if err != nil {
@@ -332,7 +324,6 @@ func requestHash(in model.SubmitInput) []byte {
 	return idempotency.Hash("report", string(in.Target.Kind), id, string(in.Category), in.Description)
 }
 
-// MyReports 是檢舉人自己的檢舉，新的在前（keyset，不回總數）；每筆的結果由所屬案件的決定推導。
 func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -353,7 +344,6 @@ func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.Rep
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-// MyStoreReports 是店家檢舉人自己的檢舉（只有聊天訊息），形狀同 MyReports。
 func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {

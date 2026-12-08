@@ -36,7 +36,6 @@ func (f *fakeRestockBuyers) PurgeRestockSKUs(_ context.Context, skuIDs []uuid.UU
 	return nil
 }
 
-// NotifyRestocked 一批批呼叫 FanOut 直到 SKU 沒有待通知的訂閱，每一批帶同一份 SKU、商品與快照。
 func TestNotifyRestockedFansOutUntilTheSKUHasNoMoreSubscriptions(t *testing.T) {
 	buyers := &fakeRestockBuyers{more: []bool{true, true, false}}
 	occurred := time.Date(2026, 12, 1, 9, 5, 0, 0, time.UTC)
@@ -64,7 +63,6 @@ func TestNotifyRestockedStopsOnAnError(t *testing.T) {
 	}
 }
 
-// 剩下的訂閱被別的 transaction 鎖著時 FanOut 一筆也處理不到卻仍回 more：回錯誤交給 worker 退避，不空轉。
 func TestNotifyRestockedFailsWhenABatchMakesNoProgress(t *testing.T) {
 	buyers := &fakeRestockBuyers{more: []bool{true, true, true}, notified: []int{1, 0, 1}}
 	err := (catalogRestock{buyer: buyers}).NotifyRestocked(t.Context(), catalog.RestockedSKU{ProductID: uuid.NewV7(), SKUID: uuid.NewV7(), OccurredAt: time.Now()})

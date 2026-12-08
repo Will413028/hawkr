@@ -1,7 +1,3 @@
-// Package purge 是買家刪帳與店家退場的實體清除，以及瀏覽去重資料的週期清理。買家刪帳的可見性在 job 跑之前已經改好：訂閱者在買家刪帳的
-// transaction 內把他記進 inactive_authors 並讓他的內容重新求值（旗標與計數一起改，stats.Service.MarkAuthorInactive），讀取看旗標；店家：
-// seller.pub_exposable_stores 在讀取時擋住。job 冪等（以「還沒刪除」與「還存在」為述詞、分批處理），重跑結果相同。每一批在一個 transaction 內寫入
-// （計數由內容與讚的 trigger 在同一個 transaction 加減；買家的內容旗標已是不計入，軟刪的差額是 0），並排受影響貼文的快取失效。
 package purge
 
 import (
@@ -27,17 +23,15 @@ const batchSize = 200
 
 const sweepBatch = 100
 
-// SweepInterval 是保底掃描的間隔。
 const SweepInterval = 15 * time.Minute
 
-// Deps 是清除的依賴。
 type Deps struct {
 	DB    *db.DB
 	Jobs  jobs.Enqueuer
 	Media model.Media
 	Stats *stats.Service
 	Cache readcache.Cache
-	// Cancel 取消店家貼文的待發布排程（貼文被清除軟刪的同一個 transaction）。
+
 	Cancel   schedule.Canceler
 	Evidence EvidencePurger
 	Now      func() time.Time
@@ -47,81 +41,60 @@ type EvidencePurger interface {
 	PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind, authorID int64) (int64, error)
 }
 
-// Service 執行清除。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// PurgeBuyerContentArgs 清除一位買家的社群內容。
 type PurgeBuyerContentArgs struct {
 	BuyerID int64 `json:"buyer_id" river:"unique"`
 }
 
-// Kind 是 River 的 job 種類。
 func (PurgeBuyerContentArgs) Kind() string { return "social.purge_buyer_content" }
 
-// InsertOpts 讓同一位買家還沒結束的 job 合併（申請刪除與關閉各排一次，冪等）：唯一鍵是 BuyerID，涵蓋排隊中、執行中與重試中的狀態
-// （River 的規定：執行中也要在內），不含已完成的。執行中被略過的那一次不會漏：買家進入刪除中之後沒有新內容（buyer.LockActive），
-// 執行中的 job 會處理完剩下的。
 func (PurgeBuyerContentArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-// PurgeStoreContentArgs 清除一家退場店家的社群內容。
 type PurgeStoreContentArgs struct {
 	StoreID int64 `json:"store_id" river:"unique"`
 }
 
-// Kind 是 River 的 job 種類。
 func (PurgeStoreContentArgs) Kind() string { return "social.purge_store_content" }
 
-// InsertOpts 同 PurgeBuyerContentArgs，唯一鍵是 StoreID。
 func (PurgeStoreContentArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-// SweepArgs 是清除的保底掃描。
 type SweepArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (SweepArgs) Kind() string { return "social.purge_sweep" }
 
-// InsertOpts 以 SweepInterval 為唯一性的時間窗：同一個週期內的排程與重啟合併，窗過了就能再排。
 func (SweepArgs) InsertOpts() river.InsertOpts {
 	o := jobs.SweepOpts(SweepInterval)
 	o.MaxAttempts = 1
 	return o
 }
 
-// CleanupViewsArgs 清掉瀏覽去重用的舊資料。
 type CleanupViewsArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (CleanupViewsArgs) Kind() string { return "social.cleanup_views" }
 
-// InsertOpts 讓同一個時段內的排程與重啟合併。
 func (CleanupViewsArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(12 * time.Hour)
 }
 
-// EnqueueBuyer 排入買家的清除 job（在呼叫方的 transaction 內）。
 func EnqueueBuyer(ctx context.Context, jc jobs.Enqueuer, buyerID int64) error {
 	opts := PurgeBuyerContentArgs{}.InsertOpts()
 	return jc.Enqueue(ctx, PurgeBuyerContentArgs{BuyerID: buyerID}, &opts)
 }
 
-// EnqueueStore 排入店家的清除 job（在呼叫方的 transaction 內）。
 func EnqueueStore(ctx context.Context, jc jobs.Enqueuer, storeID int64) error {
 	opts := PurgeStoreContentArgs{}.InsertOpts()
 	return jc.Enqueue(ctx, PurgeStoreContentArgs{StoreID: storeID}, &opts)
 }
 
-// Sweep 是清除的保底：job 用完 MaxAttempts 被丟棄後，買家已不營運（pub_inactive_buyers）或店家已退場（pub_retired_stores）又還有清除 job 找得到的內容；
-// 買家與店家各以 ID 的游標逐頁（每頁 sweepBatch 個、每頁一個 transaction）走完全部，同一個對象還沒開始的 job 由唯一鍵合併；
-// 每頁固定上限，前面的對象一直失敗也不會餓死後面的。回傳這次檢查到的買家與店家總數。
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	buyers, err := sweepPages(ctx, s, func(q *store.Queries, after int64) ([]int64, error) {
 		return q.ListInactiveBuyersWithSocialContent(ctx, store.ListInactiveBuyersWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
@@ -190,10 +163,6 @@ func (s *Service) finish(ctx context.Context, b *batch) error {
 	return nil
 }
 
-// PurgeBuyer 清除買家的內容：軟刪他的留言與討論區留言、刪他的讚與分享，最後清掉他全部已刪除的留言與討論區留言的內文（保留列，見 scrubBodies）。重跑只處理剩下的。買家此時已不是營運中（進入刪除中之後，他的
-// 寫入被 buyer.LockActive 擋下），所以資料集不會再長。
-// 買家的內容在申請刪除（或直接關閉）的 transaction 就已經不計入、不可見（訂閱者經 MarkAuthorInactive 修好旗標與計數），所以這裡不必再求值：
-// 之後的軟刪由 trigger 照常維護，申請之後被作者或店家刪掉的留言也因為旗標已是假而差額為 0。
 func (s *Service) PurgeBuyer(ctx context.Context, buyerID int64) error {
 	for {
 		b := &batch{}
@@ -309,9 +278,6 @@ func (s *Service) scrubBodies(ctx context.Context, buyerID int64) error {
 	}
 }
 
-// 店面頁的失效：整店已不可曝光，退場時 seller 自己送店面頁的 tag（seller 的清除與 stint 退場），這裡只送貼文的 tag。
-// PurgeStore 清除退場店家的內容：軟刪它的貼文並把圖片標記刪除、軟刪它的討論區留言（含買家寫的）與店家身分的留言、
-// 刪它身分的留言讚。重跑只處理剩下的。計數由內容的 trigger 維護。
 func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 	for {
 		b := &batch{}
@@ -411,7 +377,6 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 	}
 }
 
-// CleanupViews 刪掉瀏覽去重用的舊資料：前一個台北日以前的 salt 與前兩個台北日以前的去重列（去重只需要當日與前一日）。刪除不扣瀏覽數。
 func (s *Service) CleanupViews(ctx context.Context) error {
 	today := twtime.Day(s.d.Now().UTC())
 	q := s.q(ctx)
@@ -449,13 +414,11 @@ type sweepWorker struct {
 	svc *Service
 }
 
-// Work 執行保底掃描。
 func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error {
 	_, err := w.svc.Sweep(ctx)
 	return err
 }
 
-// Timeout 是一次掃描的時間上限。
 func (w *sweepWorker) Timeout(*river.Job[SweepArgs]) time.Duration { return time.Minute }
 
 type cleanupWorker struct {
@@ -468,7 +431,6 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupViewsArgs]
 }
 func (w *cleanupWorker) Timeout(*river.Job[CleanupViewsArgs]) time.Duration { return 5 * time.Minute }
 
-// AddWorkers 登記清除的 worker。
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &purgeBuyerWorker{svc: s})
 	river.AddWorker(workers, &purgeStoreWorker{svc: s})
@@ -476,7 +438,6 @@ func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &sweepWorker{svc: s})
 }
 
-// PeriodicJobs 是每日清理瀏覽去重資料與每 SweepInterval 的清除保底掃描（啟動時都跑一次）。
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(

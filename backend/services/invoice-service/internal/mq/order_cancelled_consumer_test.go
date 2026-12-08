@@ -112,13 +112,6 @@ func producerShapedCancelledBody(t *testing.T, overrides map[string]any) []byte 
 	return b
 }
 
-// TestOrderCancelled_RealProducerPayloadIsConsumed 是 #2904 的主證明。
-//
-// 斷言四件事同時成立，缺一都可能是「看起來修好了」：
-//  1. producer 形狀（buyer_id 是 JSON **數字**）的 body 解得開
-//  2. invoice_cancelled_orders 真的落了一列，且 buyer_id 對
-//  3. inbox 那一列被推進 PROCESSED（不是留在 RECEIVED）
-//  4. 讀路徑用得到它（IsCancelledForBuyer 回 true）
 func TestOrderCancelled_RealProducerPayloadIsConsumed(t *testing.T) {
 	ctx := context.Background()
 	c, inbox, cancelled, _ := newCancelledFixture(t)
@@ -159,11 +152,6 @@ func TestOrderCancelled_RealProducerPayloadIsConsumed(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_StringBuyerIDIsRejected 是**反例**：把 refund payload 的慣例
-// （每一欄都是字串）套到這條 queue 上。
-//
-// 🔴 它必須失敗。若哪天 producer 真的把 buyer_id 改成 String，本測試會轉紅並指出
-// 「payload 型別變了」——那正是我們要的訊號，不是「測試過時了」。
 func TestOrderCancelled_StringBuyerIDIsRejected(t *testing.T) {
 	c, inbox, cancelled, _ := newCancelledFixture(t)
 	body := producerShapedCancelledBody(t, map[string]any{"buyer_id": "2623900520"})
@@ -178,7 +166,6 @@ func TestOrderCancelled_StringBuyerIDIsRejected(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_MalformedBodyGoesToDLQ 釘住慣例①：反序列化失敗 return error。
 func TestOrderCancelled_MalformedBodyGoesToDLQ(t *testing.T) {
 	c, inbox, _, _ := newCancelledFixture(t)
 	if err := c.Handle(context.Background(), pkgmq.RoutingKeyOrderCancelled, []byte("{not json")); err == nil {
@@ -190,7 +177,6 @@ func TestOrderCancelled_MalformedBodyGoesToDLQ(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_MissingBuyerIDIsRejected 釘住慣例②：授權述詞缺失不得吞成零值。
 func TestOrderCancelled_MissingBuyerIDIsRejected(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -214,7 +200,6 @@ func TestOrderCancelled_MissingBuyerIDIsRejected(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_EmptyOrderNoIsRejected 同上，另一個冪等鍵欄位。
 func TestOrderCancelled_EmptyOrderNoIsRejected(t *testing.T) {
 	c, _, cancelled, _ := newCancelledFixture(t)
 	body := producerShapedCancelledBody(t, map[string]any{"order_no": ""})
@@ -226,7 +211,6 @@ func TestOrderCancelled_EmptyOrderNoIsRejected(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_BadOccurredAtIsRejected 釘住「時間解析失敗不得吞成零值」。
 func TestOrderCancelled_BadOccurredAtIsRejected(t *testing.T) {
 	c, _, cancelled, _ := newCancelledFixture(t)
 	body := producerShapedCancelledBody(t, map[string]any{"occurred_at": "30/08/2026"})
@@ -238,10 +222,6 @@ func TestOrderCancelled_BadOccurredAtIsRejected(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_AcceptsEveryProducerTimeLayout 涵蓋 producer 真的會送的三種形狀。
-//
-// LocalDateTime.toString() 在秒與奈秒同為 0 時**連秒都省略** ⇒ 只用 RFC3339 解必定失敗，
-// 而 occurred_at 解不開的後果是整則事件進 DLQ、該訂單的文案永遠不會被修正。
 func TestOrderCancelled_AcceptsEveryProducerTimeLayout(t *testing.T) {
 	for _, raw := range []string{
 		"2026-08-30T11:58:03.123456789",
@@ -262,10 +242,6 @@ func TestOrderCancelled_AcceptsEveryProducerTimeLayout(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_NullCancelReasonIsNormal 釘住「買家自願取消時 producer 送 null」。
-//
-// 空的 cancel_reason **不是**錯誤（producer 的 blankToNull ／ 建構子傳 null），
-// 拿它當 fail-loud 依據會讓買家自願取消的訂單整批進 DLQ。
 func TestOrderCancelled_NullCancelReasonIsNormal(t *testing.T) {
 	c, _, cancelled, _ := newCancelledFixture(t)
 	body := producerShapedCancelledBody(t, map[string]any{"cancel_reason": nil})
@@ -281,14 +257,6 @@ func TestOrderCancelled_NullCancelReasonIsNormal(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_FailureRollsBackTheDedupKey 守住本設計唯一的理由。
-//
-// 🔴 C1／C2 是「先寫去重列、再做業務」，所以失敗時去重鍵已經留下 ⇒ 重投的第二次
-// 會被自己擋掉 ⇒ 訊息**永遠進不了 DLQ**，`mq_consume_total{result="dlq"}` 結構上恆 0。
-// C3 把兩者放進同一個交易就是為了不要有那個性質。
-//
-// 這一支的鑑別力：把 handler 改回「兩個獨立交易」時，第二次 Handle 會因為去重鍵還在
-// 而 return nil（假裝成功），本測試就會紅在「第二次應該仍然回錯」。
 func TestOrderCancelled_FailureRollsBackTheDedupKey(t *testing.T) {
 	ctx := context.Background()
 	c, inbox, cancelled, tx := newCancelledFixture(t)
@@ -320,7 +288,6 @@ func TestOrderCancelled_FailureRollsBackTheDedupKey(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_DuplicateDeliveryIsAcked 釘住 at-least-once 的正常路徑。
 func TestOrderCancelled_DuplicateDeliveryIsAcked(t *testing.T) {
 	ctx := context.Background()
 	c, inbox, cancelled, _ := newCancelledFixture(t)
@@ -339,11 +306,6 @@ func TestOrderCancelled_DuplicateDeliveryIsAcked(t *testing.T) {
 	}
 }
 
-// TestOrderCancelled_DedupIsKeyedOnOrderNoNotEventID 釘住冪等鍵的選擇。
-//
-// order_outbox 的重投會保留原 event_id，但「換一個 event_id 重送」在本 repo 是真實
-// 存在的形狀（aftersales 的 RefundSyncWorker 每小時換一個新 UUID）。用 order_no
-// 當業務鍵讓那件事在這條 queue 上也不成立。
 func TestOrderCancelled_DedupIsKeyedOnOrderNoNotEventID(t *testing.T) {
 	ctx := context.Background()
 	c, _, cancelled, _ := newCancelledFixture(t)
@@ -364,10 +326,6 @@ func TestOrderCancelled_DedupIsKeyedOnOrderNoNotEventID(t *testing.T) {
 	}
 }
 
-// TestCancelledFixtureCoversEveryProducerField 守住**測試 fixture 自己**。
-//
-// 缺陷能活下來的原因是「自己跟自己對」。所以 fixture 的欄位集合與**型別**也要對
-// Java 原始碼，不能只對 Go struct。
 func TestCancelledFixtureCoversEveryProducerField(t *testing.T) {
 	comps := parseJavaRecord(t,
 		"services/java/order-service/src/main/java/io/github/will413028/hawkr/order/mq/dto/OrderCancelledPayload.java")

@@ -1,7 +1,3 @@
-/**
- * 站內的 warning tone 提示條（`<p role="status">`）：預告終止橫幅與帳號停權橫幅共用。
- * 樣式只用既有 warning token 與 dark-mode 覆寫（同 `AfterSaleStatusBadge`），不帶自己的 props 語彙。
- */
 export default function WarningNotice({
 	children,
 }: {

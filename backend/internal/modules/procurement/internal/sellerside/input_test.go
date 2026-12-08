@@ -155,7 +155,6 @@ func TestNormalizeDraftChecksShapeOnly(t *testing.T) {
 	}
 }
 
-// 整份草稿的大小只由 DB 的 CHECK 量：Go 端不因為 JSON 把 < > & 轉成六位元組的轉義就拒絕（jsonb 存的是原字元）；正式回價也不受草稿大小限制。
 func TestNormalizeDoesNotCapTheSerializedSize(t *testing.T) {
 	in := validInput()
 	in.SpecNote, in.TermsNote, in.DeviationDisclosure, in.ConversionBasis = strings.Repeat("&", 1000), strings.Repeat("<", 1000), strings.Repeat(">", 1000), strings.Repeat("&", 500)

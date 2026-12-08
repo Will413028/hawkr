@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// CrmCustomerNotFound 是模組句子 crm.customer_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmCustomerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -18,7 +17,6 @@ func CrmCustomerNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這位客戶", Locale: uitext.ZhTW}
 }
 
-// CrmCustomerTypeInvalid 是模組句子 crm.customer_type_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmCustomerTypeInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -27,12 +25,10 @@ func CrmCustomerTypeInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "客戶分類不合法", Locale: uitext.ZhTW}
 }
 
-// CrmStoreIdsInvalidArgs 是 CrmStoreIdsInvalid 的參數。
 type CrmStoreIdsInvalidArgs struct {
 	Max int
 }
 
-// CrmStoreIdsInvalid 是模組句子 crm.store_ids_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmStoreIdsInvalid(l uitext.Locale, a CrmStoreIdsInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -41,12 +37,10 @@ func CrmStoreIdsInvalid(l uitext.Locale, a CrmStoreIdsInvalidArgs) uitext.Messag
 	return uitext.Message{Text: "店家必須是 1 到 " + strconv.Itoa(a.Max) + " 個正整數", Locale: uitext.ZhTW}
 }
 
-// CrmTagLimitCustomerArgs 是 CrmTagLimitCustomer 的參數。
 type CrmTagLimitCustomerArgs struct {
 	Max int
 }
 
-// CrmTagLimitCustomer 是模組句子 crm.tag_limit_customer；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmTagLimitCustomer(l uitext.Locale, a CrmTagLimitCustomerArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -55,12 +49,10 @@ func CrmTagLimitCustomer(l uitext.Locale, a CrmTagLimitCustomerArgs) uitext.Mess
 	return uitext.Message{Text: "每位客戶最多 " + strconv.Itoa(a.Max) + " 個標籤", Locale: uitext.ZhTW}
 }
 
-// CrmTagLimitStoreArgs 是 CrmTagLimitStore 的參數。
 type CrmTagLimitStoreArgs struct {
 	Max int
 }
 
-// CrmTagLimitStore 是模組句子 crm.tag_limit_store；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmTagLimitStore(l uitext.Locale, a CrmTagLimitStoreArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -69,12 +61,10 @@ func CrmTagLimitStore(l uitext.Locale, a CrmTagLimitStoreArgs) uitext.Message {
 	return uitext.Message{Text: "每家店最多 " + strconv.Itoa(a.Max) + " 個標籤", Locale: uitext.ZhTW}
 }
 
-// CrmTagNameInvalidArgs 是 CrmTagNameInvalid 的參數。
 type CrmTagNameInvalidArgs struct {
 	Max int
 }
 
-// CrmTagNameInvalid 是模組句子 crm.tag_name_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmTagNameInvalid(l uitext.Locale, a CrmTagNameInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -83,7 +73,6 @@ func CrmTagNameInvalid(l uitext.Locale, a CrmTagNameInvalidArgs) uitext.Message 
 	return uitext.Message{Text: "標籤名稱必須是 1 到 " + strconv.Itoa(a.Max) + " 個字，且不可只有空白", Locale: uitext.ZhTW}
 }
 
-// CrmTagNameTaken 是模組句子 crm.tag_name_taken；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmTagNameTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -92,12 +81,10 @@ func CrmTagNameTaken(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個標籤名稱已經存在", Locale: uitext.ZhTW}
 }
 
-// CrmTagNamesInvalidArgs 是 CrmTagNamesInvalid 的參數。
 type CrmTagNamesInvalidArgs struct {
 	Max int
 }
 
-// CrmTagNamesInvalid 是模組句子 crm.tag_names_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmTagNamesInvalid(l uitext.Locale, a CrmTagNamesInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -106,7 +93,6 @@ func CrmTagNamesInvalid(l uitext.Locale, a CrmTagNamesInvalidArgs) uitext.Messag
 	return uitext.Message{Text: "一次最多加上 " + strconv.Itoa(a.Max) + " 個標籤，且至少要有一個", Locale: uitext.ZhTW}
 }
 
-// CrmTagNotFound 是模組句子 crm.tag_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CrmTagNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

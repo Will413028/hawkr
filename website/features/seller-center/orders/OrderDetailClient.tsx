@@ -62,8 +62,7 @@ export default function OrderDetailClient({
 	bare = false,
 }: {
 	orderNo: string;
-	/** Rendered inside the orders-list drawer — hide the「← 返回」links since
-	 * the Sheet already provides a close button and stays on the list. */
+
 	bare?: boolean;
 }) {
 	const { order, loading, error, refresh } = useOrder(orderNo, {

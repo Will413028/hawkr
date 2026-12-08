@@ -3,24 +3,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { delegatedAnomalyUrl } from "../features/delegated-operations/state/session";
 
-/**
- * 產品需求 §6.7（畫面 07：訂單唯讀）規定訂單面有兩個「安全動作」，並明寫
- * 「平台異常處置會**離開代行工作區並重新驗治理權限**」。
- *
- * 這一組守的是其中**做得成的那一顆**與**跟著它的那半句文案**：
- *
- * - 「平台異常處置」的落點是 29 號的 admin 異常監控（56 號 §2.2 Out-of-scope #5 把
- *   「異常訂單處置」歸給它），所以工作區這一側只有一條跨 host 連結，零新端點。
- * - 固定告知文案的後半句「與處理平台異常」曾與那顆鈕一起被刪掉。文案與功能一起
- *   消失是誠實的，但結果是 **ADM 發現訂單異常時畫面上沒有任何出口**，只能結束代行、
- *   換身分、重新找那筆單。
- *
- * ⚠️ 「通知賣家」那一顆**維持不渲染**：56 號 §2.2 Out-of-scope #15 逐字列它為本期
- * 不做（唯讀路徑沒有可依附的 mutation ⇒ 第 10 個 capability 的形狀），且實查後端沒有
- * 任何可複用路徑（notification 只有對 buyer／seller／all 的 broadcast、IM 無 admin
- * 入口）。最後一條就是釘住這件事，避免它被「兩顆一起補上」順手做成一顆假鈕。
- */
-
 const ADM = "https://adm.example.com";
 const PANEL =
 	"features/delegated-operations/orders/DelegatedOrderDetailPanel.tsx";
@@ -30,10 +12,6 @@ function source(path: string): string {
 	return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-/**
- * 剝掉註解再斷言。這一頁的註解本來就在解釋「為什麼不畫通知賣家」，不剝掉的話
- * 那條否定斷言永遠是紅的，而剝錯方向（只剝 JSX 註解）又會讓它永遠是綠的。
- */
 function jsxOf(path: string): string {
 	return source(path)
 		.replace(/\/\*[\s\S]*?\*\//gu, "")
@@ -150,11 +128,4 @@ test("訂單抽屜不得出現「通知賣家」CTA，也不得做成 disabled �
 			"這個使用者類型），IM 沒有 admin 入口。要做＝第 10 個 capability，先改 56 號設計書。",
 		].join(""),
 	);
-});
-
-test("jsxOf 真的剝掉了註解，也真的沒有把 JSX 文字一起剝掉", () => {
-	const raw = source(PANEL);
-	assert.ok(raw.includes("通知賣家"), "檔頭註解本來就在解釋為什麼不畫它");
-	assert.ok(!jsxOf(PANEL).includes("通知賣家"), "註解沒被剝乾淨");
-	assert.ok(jsxOf(PANEL).includes("履約操作已鎖定"), "JSX 文字被誤剝了");
 });

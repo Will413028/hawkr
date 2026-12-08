@@ -171,8 +171,6 @@ func TestSubscribeValidatesAudienceAndStore(t *testing.T) {
 	}
 }
 
-// 讀取內容失敗時，已取走的收件匣標記與提示放回去，下一次 Next 重讀並帶出提示；第一則（連線建立）也一樣。
-// mutation：Next 讀取失敗不呼叫 restoreInbox → 重試時沒有訊號（逾時）或提示遺失，失敗。
 func TestFailedReadKeepsTheDirtyMarkAndHints(t *testing.T) {
 	fail := true
 	h := newHub(func(ctx context.Context, key Key, storeID int64) (Inbox, error) {

@@ -20,30 +20,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// ReportModule 是通報入口使用的模組方法。
 type ReportModule interface {
 	SubmitReport(context.Context, model.SubmitReportInput) (model.SubmitReportResult, error)
 	BuyerReport(context.Context, int64, uuid.UUID) (model.Report, error)
 	AddReportSupplement(context.Context, model.AddSupplementInput) (model.Report, error)
 }
 
-// Buyers 解析登入帳號目前的買家（每個存活的帳號都是買家，ADR 2026-09-30-account-created-provisions-buyer）。
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 }
 
-// Quota 是一個時間窗內的次數上限。
 type Quota struct {
 	Limit  int
 	Window time.Duration
 }
 
-// ReportSubmitQuotas 是送出檢舉的兩個時間窗（10 分鐘 5 次、1 小時 10 次；治理 ADR 2026-09-18 決策六，2026-10-02 保留）：
-// CreateReport 與 AddReportSupplement 由這裡以帳號計數（Limiter，計數表滿時拒絕），兩個 procedure 各自計數。兩個時間窗全部在額度內才一起計，被拒絕的請求都不計（沒被服務的請求不燒掉
-// 長的時間窗，同舊 gateway 的 DualWindowRateLimit 的理由）。
 var ReportSubmitQuotas = []Quota{{Limit: 5, Window: 10 * time.Minute}, {Limit: 10, Window: time.Hour}}
 
-// Reports 是 SellerReportAppService 的 handler。
 type Reports struct {
 	m       ReportModule
 	buyers  Buyers
@@ -52,7 +45,6 @@ type Reports struct {
 
 var _ sellerv1alpha1connect.SellerReportAppServiceHandler = (*Reports)(nil)
 
-// NewReports 建立通報入口的 handler；limiter 是登入通報的帳號額度，必須提供（與賣家宣告表的 limitedTo 同一個 limiter）。
 func NewReports(m ReportModule, buyers Buyers, limiter Limiter) (*Reports, error) {
 	if limiter == nil {
 		return nil, errors.New("httpapi/seller：通報的帳號額度需要 limiter")
@@ -85,7 +77,6 @@ func (h *Reports) callerBuyer(ctx context.Context) (accountID, buyerID int64, er
 	return p.ID, buyerID, rpc.BuyerInvariant(p.ID, err)
 }
 
-// ToStoreReport 是模組的通報對應契約的 StoreReport（moderation 的合併清單也用它）。
 func ToStoreReport(r model.Report) *pb.StoreReport {
 	out := &pb.StoreReport{
 		Id: r.ID.String(), StoreId: rpc.FormatID(r.StoreID), ProductId: deref(r.ProductID), OrderNo: deref(r.OrderNo),
@@ -102,9 +93,6 @@ func ToStoreReport(r model.Report) *pb.StoreReport {
 	return out
 }
 
-// CreateReport 以呼叫者的買家身分檢舉。去重期間內同一個買家已經檢舉過、而且還沒有結果（同店、同類別、同一個台北日）時，這次的內容補充到原本那一筆，回成功：
-// supplemented 為 true，report 是原本那一筆（去重的鍵含買家，所以一定是呼叫者自己的，不洩漏別人的資料），notice 說明發生了什麼；原本那一筆已有 10 則補充時
-// 模組回 failed_precondition。原本那一筆已經有結果時，這次是新的檢舉。店家屬於呼叫者的帳號時模組回 invalid_argument（store_id）。
 func (h *Reports) CreateReport(ctx context.Context, req *connect.Request[pb.CreateReportRequest]) (*connect.Response[pb.CreateReportResponse], error) {
 	accountID, buyerID, err := h.callerBuyer(ctx)
 	if err != nil {
@@ -136,7 +124,6 @@ func (h *Reports) CreateReport(ctx context.Context, req *connect.Request[pb.Crea
 	return connect.NewResponse(out), nil
 }
 
-// GetMyReport 讀呼叫者自己的一筆店家檢舉；別人的或不存在的 id 一律 not_found。
 func (h *Reports) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMyReportRequest]) (*connect.Response[pb.GetMyReportResponse], error) {
 	_, buyerID, err := h.callerBuyer(ctx)
 	if err != nil {
@@ -158,7 +145,6 @@ func (h *Reports) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMy
 
 var addSupplementPaths = rpc.FieldPaths{"Description": "description", "EvidenceTokens[]": "evidence_staged_tokens[]"}
 
-// AddReportSupplement 為呼叫者自己、還沒有結果的檢舉補充內容；寫入與 CreateReport 去重併入的補充同一條路徑（同一串、同一個上限）。
 func (h *Reports) AddReportSupplement(ctx context.Context, req *connect.Request[pb.AddReportSupplementRequest]) (*connect.Response[pb.AddReportSupplementResponse], error) {
 	accountID, buyerID, err := h.callerBuyer(ctx)
 	if err != nil {

@@ -16,10 +16,6 @@ export type ProduceIconProps = Omit<AppIconProps, "name"> & {
 	name: ProduceIconName;
 };
 
-/**
- * Generic farm-produce glyphs. Material Symbols has no per-fruit shapes, so
- * the set is a handful of produce, leaf and grass marks.
- */
 export default function ProduceIcon({ name, ...rest }: ProduceIconProps) {
 	return <AppIcon {...rest} name={name} data-produce-icon={name} />;
 }

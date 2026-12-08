@@ -11,16 +11,6 @@ type SellerShowcaseWindow = Window & {
 	__hkSellerShowcaseImageWarmers?: HTMLImageElement[];
 };
 
-/**
- * Warm the static showcase images from a client boundary at the top of the
- * seller page. The carousel itself sits several viewports below the hero, so
- * React/Chromium may defer hydrating and fetching its clipped slides until the
- * user scrolls near it even when their <img> tags use loading="eager".
- *
- * This intentionally uses Image objects instead of <link rel="preload">. The
- * requests still start during initial page hydration, while visitors who never
- * reach the carousel do not receive "preloaded but not used" console warnings.
- */
 export default function SellerShowcaseImageWarmer() {
 	const imageWarmers = useRef<HTMLImageElement[]>([]);
 

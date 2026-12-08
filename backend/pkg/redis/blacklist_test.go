@@ -26,10 +26,6 @@ func newTestClient(t *testing.T) *redis.Client {
 	return rdb
 }
 
-// A live Redis must produce the two DEFINITE states, never the unknown one:
-// the whole degraded path hangs off "unknown means the cache did not answer",
-// so a healthy answer leaking through as unknown would send every request to
-// the SSOT.
 func TestCheckAccountBlocked_LiveRedis_IsDefinite(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -48,10 +44,6 @@ func TestCheckAccountBlocked_LiveRedis_IsDefinite(t *testing.T) {
 	}
 }
 
-// THE #2050 distinction. An unreachable Redis must report UNKNOWN, not
-// NotBlocked: the old bool said "false" here, which is indistinguishable from
-// a healthy Redis confirming the account is fine, and that is what left the
-// degraded path with nothing to act on.
 func TestCheckAccountBlocked_RedisDown_IsUnknownNotNotBlocked(t *testing.T) {
 	badRdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:19999"})
 	t.Cleanup(func() { _ = badRdb.Close() })
@@ -64,8 +56,6 @@ func TestCheckAccountBlocked_RedisDown_IsUnknownNotNotBlocked(t *testing.T) {
 	}
 }
 
-// "Never injected" carries exactly as much information as "down", and must not
-// panic: JWTAuth used to skip the check entirely for a nil client.
 func TestCheckAccountBlocked_NilClient_IsUnknown(t *testing.T) {
 	if got := pkgredis.CheckAccountBlocked(context.Background(), nil, 1); got != pkgredis.AccountBlockUnknown {
 		t.Fatalf("got %v, want AccountBlockUnknown", got)
@@ -99,10 +89,6 @@ func TestAccountBlockedTTL_TracksSessionTTLEnvOverride(t *testing.T) {
 	}
 }
 
-// ClearAccountBlocked is the cache half of lifting a suspension (#2053). It must
-// delete the ONE key both the soft-delete writers and the suspension writer use,
-// regardless of which TTL set it — otherwise "which block do I clear?" becomes a
-// question the caller has to get right.
 func TestClearAccountBlocked_RemovesTheKeyWhicheverTTLWroteIt(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -124,8 +110,6 @@ func TestClearAccountBlocked_RemovesTheKeyWhicheverTTLWroteIt(t *testing.T) {
 	}
 }
 
-// Clearing an absent key is a success, not an error: an unsuspend on an account
-// that was never blocked must not report failure to the operator.
 func TestClearAccountBlocked_AbsentKeyIsSuccess(t *testing.T) {
 	rdb := newTestClient(t)
 	if err := pkgredis.ClearAccountBlocked(context.Background(), rdb, 9900000010); err != nil {
@@ -133,9 +117,6 @@ func TestClearAccountBlocked_AbsentKeyIsSuccess(t *testing.T) {
 	}
 }
 
-// The three functions are deliberately asymmetric about a missing client, and
-// the asymmetry is the point: only the WRITE may not report success, because a
-// block that was never written is a suspension that never happened.
 func TestBlacklist_NilClientSemanticsDifferPerOperation(t *testing.T) {
 	ctx := context.Background()
 
@@ -151,10 +132,6 @@ func TestBlacklist_NilClientSemanticsDifferPerOperation(t *testing.T) {
 	}
 }
 
-// Suspension's TTL must cover the bearer JWT, whose lifetime is set independently
-// of SESSION_TTL_SECONDS. Pinning the floor is what stops someone shortening the
-// session TTL and silently shortening every suspension below the tokens it has to
-// outlive.
 func TestAccountSuspendedTTL_FloorsAtBearerLifetimePlusBuffer(t *testing.T) {
 	longBearer := pkgredis.AccountBlockedTTL() + 30*24*time.Hour
 	if got := pkgredis.AccountSuspendedTTL(longBearer); got <= longBearer {

@@ -6,7 +6,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 )
 
-// 決定表：列是平台收件、而且 provider 支援的內嵌執行環境與呼叫端宣告的有交集才內嵌，其餘一律託管連結。
 func TestChooseSessionIsEmbeddedOnlyForStripePlatformRowsWhenTheCallerCanEmbed(t *testing.T) {
 	connect := []model.EmbeddedRuntime{model.RuntimeStripeConnectJS}
 	for _, tc := range []struct {

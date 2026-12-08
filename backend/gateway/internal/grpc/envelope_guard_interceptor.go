@@ -51,11 +51,6 @@ var envelopeCodePreserveData = map[int32]bool{
 	9347: true,
 }
 
-// EnvelopeGuardInterceptor 是 gRPC client interceptor，
-// 自動將 envelope error（gRPC OK + resp.Code != 0）轉換為 gRPC error。
-//
-// 這樣 Gateway handler 只需檢查 err != nil，不需要手動檢查 resp.Code，
-// 也不會因為忘記檢查而觸發 resp.Data nil dereference panic。
 func EnvelopeGuardInterceptor() grpc.UnaryClientInterceptor {
 	return func(ctx context.Context, method string, req, reply interface{},
 		cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {

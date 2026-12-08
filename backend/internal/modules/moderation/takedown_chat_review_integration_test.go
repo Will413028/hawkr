@@ -39,7 +39,6 @@ func (f *fixture) storeParty(t *testing.T, storeID int64) im.Party {
 	return im.Party{Kind: im.PartyStore, Store: &st}
 }
 
-// 店家寫的聊天訊息被檢舉並下架：措施與案件綁定，列表與預覽對雙方都是墓碑，im 沒有隱藏紀錄；撤銷措施後訊息回來。
 func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -84,7 +83,6 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 	}
 }
 
-// 評價回覆被下架只遮回覆，評價照常；撤銷措施後回覆回來；回覆被下架後不能再被檢舉。
 func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -122,7 +120,6 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	}
 }
 
-// 回覆被下架期間店家不能覆蓋回覆（比照社群：被隱藏的留言不能編輯）；撤銷後可再回覆。
 func TestReplyIsRejectedWhileItsTakedownIsEnforced(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -147,7 +144,6 @@ func TestReplyIsRejectedWhileItsTakedownIsEnforced(t *testing.T) {
 	}
 }
 
-// 沒有回覆的評價不能被檢舉回覆；買家與評價作者的 WARN、HIDE 不適用於回覆。
 func TestReviewReplyReportRequiresAReplyAndRejectsBuyerActions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -168,7 +164,6 @@ func TestReviewReplyReportRequiresAReplyAndRejectsBuyerActions(t *testing.T) {
 	}
 }
 
-// 店家檢舉人只收聊天訊息、而且要是那段對話的一方、不能檢舉自己；去重、冪等與額度依檢舉人種類各自計。
 func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -214,7 +209,6 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	}
 }
 
-// 店家的每日額度 20，與買家各自計數：店家用完後買家仍能檢舉，反之亦然。
 func TestStoreDailyQuotaIsCountedSeparatelyFromTheBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -239,7 +233,6 @@ func TestStoreDailyQuotaIsCountedSeparatelyFromTheBuyer(t *testing.T) {
 	}
 }
 
-// 檢舉人恰好一欄：三張表的 CHECK 都擋掉兩欄皆空與兩欄皆有。
 func TestReporterKindCheckRejectsNoneAndBoth(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -271,7 +264,6 @@ func TestReporterKindCheckRejectsNoneAndBoth(t *testing.T) {
 	}
 }
 
-// 訂閱者核對歸屬：別家店的訊息、買家寄的訊息不能被這家店的措施下架，措施整個回滾。
 func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -308,7 +300,6 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	}
 }
 
-// 鎖序 seller(4) → im(13) → moderation(24)：同一則店家訊息上 TAKEDOWN 的 Decide、店家身分的抹除與買家 Send 並行，無死鎖、無鎖序違規。
 func TestTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -358,7 +349,6 @@ func TestTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	}
 }
 
-// 鎖序 seller(4) → review(12) → moderation(24)：同一則評價上回覆下架的 Decide 與評價的 Hide 並行，無死鎖。
 func TestReplyTakedownRacesWithReviewHideWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

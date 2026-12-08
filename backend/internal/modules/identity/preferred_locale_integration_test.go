@@ -21,7 +21,6 @@ func (f *fixture) updatedAt(t *testing.T, id int64) time.Time {
 	return at
 }
 
-// 新帳號的語系是預設 zh-TW；語系不同才寫（回 true），相同是 no-op（不動 updated_at）。
 func TestPreferredLocaleDefaultsAndUpdatesOnlyWhenItDiffers(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -69,7 +68,6 @@ func TestPreferredLocaleRejectsUnsupportedAndMissingAccounts(t *testing.T) {
 	}
 }
 
-// 已刪除的帳號不更新語系（墓碑保持刪除當時的值）。
 func TestPreferredLocaleIsNotUpdatedOnATombstone(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -86,7 +84,6 @@ func TestPreferredLocaleIsNotUpdatedOnATombstone(t *testing.T) {
 	}
 }
 
-// 登入帶語系：新帳號與既有帳號都記成請求的語系；沒有語系資訊（空字串）不動。
 func TestLoginRecordsTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

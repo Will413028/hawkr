@@ -12,14 +12,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestModule_GraphResolves 驗 Layer 4.5 的 fx 圖解得開。
-//
-// fx 的接線錯誤只有**開機時**才會發現，而那時已經在叢集裡了。這一支特別重要的地方是
-// 三個具名 *outbox.Metrics（`obs_issue` / `obs_outbox` / `obs_deadline`）：少掛一個 name
-// tag 的症狀是「重複提供 *outbox.Metrics」而不是「少了一個」，錯誤訊息不會告訴你是哪幾個。
-//
-// ⚠️ ValidateApp **不呼叫任何建構函式** ⇒ 它驗的是圖的形狀，不是 promauto 的重複註冊。
-// 後者由 TestMain 的單次 NewMetrics 保證（同名第二次註冊會 panic）。
 func TestModule_GraphResolves(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Schedule.IssueMaxRetry = 13
@@ -60,12 +52,6 @@ func TestModule_GraphResolves(t *testing.T) {
 	}
 }
 
-// TestOutboxLeaseExceedsPublisherConfirmTimeout 守 §4.3.3 第 3 組的租約下界。
-//
-// 下界 ＝ publisher confirm timeout ＋ stamp ⇒ 租約若小於 confirm timeout，持有者還在
-// 等 broker ack 的時候就被另一個副本合法搶走 ⇒ **同一則事件被發兩次**。
-// newOutboxWorker 由 INVOICE_MQ_PUBLISH_TIMEOUT_SECONDS 推導租約，就是為了讓這兩個
-// 數字不可能各自漂移；這一支把那條推導釘住。
 func TestOutboxLeaseExceedsPublisherConfirmTimeout(t *testing.T) {
 	for _, confirmSeconds := range []int{1, 5, 10, 30, 60} {
 		cfg := &config.Config{}

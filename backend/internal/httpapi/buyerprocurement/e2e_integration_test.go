@@ -414,7 +414,6 @@ func TestSubmitTurnRejectsMessagesAndUnknownRequestsBeforeAnyRun(t *testing.T) {
 	}
 }
 
-// 新建的需求以 UUIDv7 為 ID：回給 client 的 request_id 要能原樣帶回來做後續的一輪。
 func TestFollowUpSubmitTurnWithTheReturnedRequestIDSucceeds(t *testing.T) {
 	c := newClient(t, &stubLLM{reply: func(int) string { return ready }})
 	first := submit(t, c, "", cid1)

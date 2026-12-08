@@ -33,23 +33,13 @@ func tierLabel(t tier) string {
 	return tierNames[t]
 }
 
-// RateLimitPolicy carries the per-tier quotas (requests per Window) and the
-// fallback sizing. Values come from config (env-tunable); see config.Config.
 type RateLimitPolicy struct {
 	ModeratePerWindow int
-	// ModerateSSRPerWindow / ModerateCIPerWindow are the moderate tier's quotas
-	// for our own server-side callers. Only this tier splits by kind: it is the
-	// anonymous-public-read tier, and 7 days of measurement found no CI traffic
-	// in any other tier at all. Inventing values for axes with zero producers
-	// would put unmeasured numbers in production dressed as measured ones.
+
 	ModerateSSRPerWindow int
 	ModerateCIPerWindow  int
 	DefaultPerWindow     int
-	// AuthFailurePerWindow caps how many 401 responses one IP may collect per
-	// Window before its further AUTHENTICATED requests are refused (see
-	// authFailureAxisApplies for the scope). This is a separate axis from the
-	// per-tier quotas: a client stuck in a failure loop stays well inside its
-	// tier's quota and is never throttled by it. 0 disables.
+
 	AuthFailurePerWindow int
 	Window               time.Duration
 	FallbackCapacity     int
@@ -125,18 +115,6 @@ func newBlockLogSampler() *logSampler {
 	return newLogSampler(blockLogWindow, blockLogMaxLinesPerWindow)
 }
 
-// TieredRateLimiter is the global limiter middleware. It classifies each request
-// by route into a tier and enforces that tier's per-IP quota via the shared
-// (cross-pod) limiter. Exempt routes pass straight through.
-//
-// It additionally throttles sources that keep failing authentication. The
-// per-tier quotas alone do not cover this: on 2026-07-29 a broken client looped
-// `DELETE /app/notifications/device-token` at 4.8 req/s — every response a 401 —
-// for hours, because tierDefault allows 300 req/60s (5.0 req/s) and the loop sat
-// 4% under that ceiling. It never tripped a single limit. A request that cannot
-// authenticate is worth strictly less than one that can, so it gets its own,
-// much tighter budget — spent only on authenticated traffic, never on the
-// anonymous public reads (authFailureAxisApplies).
 func TieredRateLimiter(limiter *ratelimit.Limiter, policy RateLimitPolicy) gin.HandlerFunc {
 	return tieredRateLimiter(limiter, policy, newBlockLogSampler())
 }
@@ -207,10 +185,6 @@ func truncateForLog(v string, max int) string {
 	return v[:max] + "...(truncated)"
 }
 
-// NewRateLimiter builds the global tiered limiter, reusing the Redis client
-// already injected via SetRedisClient so counting is shared across pods; when
-// Redis is unavailable it falls back to a bounded in-memory limiter. Called once
-// at engine construction.
 func NewRateLimiter(policy RateLimitPolicy, logger *zap.Logger) gin.HandlerFunc {
 	policy.publishQuotas(logger)
 	limiter := ratelimit.New(GuardRedisClient(), policy.FallbackCapacity, logger)

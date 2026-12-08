@@ -2,9 +2,6 @@
 
 import ErrorState from "@/components/shared/ErrorState";
 
-/**
- * 措施與申覆頁的 error boundary：不在賣家中心外框裡，錯誤停在這一段，重試或回措施列表。
- */
 export default function SellerMeasuresError({
 	error,
 	reset,

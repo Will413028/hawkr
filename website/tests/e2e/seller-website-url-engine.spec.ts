@@ -4,26 +4,6 @@ import {
 	isValidWebsiteUrl,
 } from "../../lib/seller/website-url";
 
-/**
- * 這支守的不是畫面，是**引擎**。
- *
- * `new URL()` 對非法主機名的處置逐引擎相反：Chrome 把它 percent-encode 後照收
- * （`https://not a url` → hostname `not%20a%20url`），Node 直接拋 `Invalid URL`。
- * 於是任何「靠 new URL 拋不拋」寫成的前端驗證，在 `tests/*.test.ts`（純 Node）
- * 裡恆綠、在使用者的瀏覽器裡完全不存在——這正是 `isValidWebsiteUrl` 曾經的形狀：
- * 賣家在官方網站欄位填 `not a url` 一路放行到後端才被 9260 擋下。
- *
- * 所以這一層的斷言只能在真的瀏覽器引擎裡下。做法是把**出貨的那份實作原始碼**
- * 送進頁面執行，而不是在測試裡重寫一次判準（重寫＝第二份實作，它會與正本各自
- * 演化）。兩個函式都自帶正則、不引用模組作用域的任何東西，所以 `toString()`
- * 就是一份可直接執行的完整來源。
- *
- * ⚠️ `tests/e2e/**` 只在 push dev/main 或進 main 的 PR 跑（10 檔 §17.5）。改動
- * `lib/seller/website-url.ts` 之後要主動 `PW_CHANNEL=chrome pnpm exec playwright
- * test tests/e2e/seller-website-url-engine.spec.ts`，不能等 merge。
- */
-
-/** 這些在瀏覽器裡都「解析成功」，正是單元測試在 Node 裡看不到的那條路。 */
 const REJECTED = [
 	"https://not a url",
 	"https://exa mple.com/x",
@@ -32,7 +12,6 @@ const REJECTED = [
 	"https://a*b",
 ];
 
-/** 收緊主機名判準的反向錨：兩個引擎都解析得出，且必須維持合法。 */
 const ACCEPTED = [
 	"https://example.com",
 	"http://example.com/shop",

@@ -125,17 +125,7 @@ func resolveDelegationSession(c *gin.Context, deps delegationDeps, countsAsActiv
 
 	resp, err := deps.resolver.GetCurrentDelegationSession(c.Request.Context(), credential, countsAsActivity, deps.deadlineMs)
 	if err != nil {
-		// 先問一句：這個 err 是「上游真的不可用」，還是「上游明確拒絕了這把憑證」？
-		//
-		// delegation 模組對無效憑證回的是 gRPC OK ＋ 非零 envelope code（9274 等），
-		// 而 EnvelopeGuardInterceptor 會把非零碼轉成 gRPC error 並在 message 前面加上
-		// "[9274] " 前綴（gateway/internal/grpc/envelope_guard_interceptor.go:104）。
-		// 少了這一步還原，下面那個 resp.GetCode() != 0 分支永遠進不去（碼在到達前就
-		// 變成 err 了），憑證無效會一律回 9280/424。
-		//
-		// 那個差別對使用者是實質的：424「代行服務暫時不可用，請稍後再試」會讓前端
-		// 顯示可重試的錯誤，而重試永遠不會好——憑證不會因為再試一次就變有效。
-		// 401 才會把人導回 ADM 重新建立工作階段。
+
 		if code, bizMsg := envelope.ParseBizMessage(grpcstatus.Convert(err).Message()); code > 0 {
 			if bizMsg == "" {
 				bizMsg = delegationDenyMessage(code)

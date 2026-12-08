@@ -5,11 +5,6 @@ import ContentIcon from "@/features/content/shared/ContentIcon";
 import { useAuth } from "@/lib/auth/context";
 import { sellerGuideChapters } from "@/lib/content/seller-guide-data";
 
-/**
- * Seller guide as a plain text manual: every chapter and step is on the page
- * (searchable, copyable, readable by screen readers). The content is
- * `lib/content/seller-guide-data.ts`.
- */
 export default function SellerGuidePage() {
 	const { activeRole, status } = useAuth();
 	const frameWidthClass =

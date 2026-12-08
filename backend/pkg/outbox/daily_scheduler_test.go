@@ -100,18 +100,6 @@ func TestDailyScheduler_StopBeforeTargetPreventsRun(t *testing.T) {
 	}
 }
 
-// TestDailyScheduler_ConcurrentAsyncStartAndStop_NoDataRace reproduces
-// a caller pattern where a slow startup step runs in its own goroutine before Start is ever called, while Stop can fire
-// concurrently from a different goroutine (fx's OnStop) — e.g.
-// `go func() { catchUp(ctx); scheduler.Start(ctx) }()` racing an OnStop that
-// calls `scheduler.Stop()` before the goroutine reaches Start. Before the
-// mutex added to Start/Stop, `go test -race` reliably caught a write/read
-// race on the unexported cancel field under this exact pattern. This test
-// exists to catch a regression if that locking is ever removed, not to
-// assert any particular outcome ordering (either "Stop before Start" or
-// "Start before Stop" are valid orderings here — the local repro just proves
-// neither ordering, run many times under -race, ever produces a race
-// detector failure).
 func TestDailyScheduler_ConcurrentAsyncStartAndStop_NoDataRace(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		s := NewDailyScheduler(23, 59, "race_repro", func(_ context.Context) {}, zap.NewNop())

@@ -17,17 +17,8 @@ import type { BuyerQuoteAcceptanceResponse } from "../buyer-quote-contract";
 import QuoteBatchSummary from "../QuoteBatchSummary";
 import type { RfqDealTruthCounts } from "../useRfqRuntimeSnapshot";
 
-/**
- * 稿 R-02 三區版面（issue #2538 A8 後半）。
- *
- * 這支測試的重心是**空狀態不得被藏起來或美化**：第三張卡是 v6.0 §V.11.4
- * 「Delivery truth」的視覺落地，沒有回價就得誠實顯示 0 筆、成交價格尚未成立、
- * 訂單尚未建立。順帶鎖住 D3：`CREATING_ORDER` 不得被寫成已成交或已下單。
- */
-
 afterEach(cleanup);
 
-/** 稿 R-02 ①的需求來源。legacy `QuoteBatch` 已從這個面板下架。 */
 const slots: ProcurementSlots = {
 	item: "蘋果",
 	quantity: 100,
@@ -103,7 +94,6 @@ function mount(overrides: Partial<Props> = {}) {
 	};
 }
 
-/** 讀「目前交易真相」的某一列（dt 與 dd 同在一個 row 容器裡）。 */
 function truthValue(label: string): string {
 	const term = screen.getByText(label);
 	const row = term.parentElement as HTMLElement;
@@ -360,12 +350,6 @@ describe("CTA", () => {
 	});
 });
 
-/**
- * legacy `QuoteBatch` 下架後這一區塊改吃 publication 的三個 count。
- *
- * ⛔ 三個 count 是發布當下的意圖分布，不是投遞結果（後端刻意不放
- * `sentCount`），所以 `queuedCount` 不得被講成「已送出」。
- */
 describe("這次發布的收件人", () => {
 	function factValue(label: string): string {
 		const term = screen.getByText(label);
@@ -411,11 +395,6 @@ describe("這次發布的收件人", () => {
 	});
 });
 
-/**
- * ⛔ 撤回入口已從這個面板移除：背後的 `quote-batches/{id}/withdraw` 是 doc 64
- * §7 明列退場的 legacy 端點，publication 側沒有對應的撤回。這一則擋的是「順手
- * 補一顆停用的按鈕」——那等於宣稱功能還在。
- */
 describe("撤回入口", () => {
 	it("面板上沒有任何撤回動作", () => {
 		mount();

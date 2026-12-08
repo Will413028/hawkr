@@ -42,10 +42,6 @@ import {
 } from "./fixtures/dom-harness";
 import { versionConflict } from "./fixtures/report-fixtures";
 
-/**
- * 站外業者的疑似重複、合併、統編對帳，與修改時的合併出口實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）。
- */
-
 const h = React.createElement;
 const doc = () => dom.window.document;
 
@@ -121,7 +117,7 @@ function transportWith(handlers: Handlers): Transport {
 		service(SellerProspectAdminService, handlers as never);
 	});
 }
-/** 指定的方法以網路層失敗回應（像 fetch 斷線：connect-es 把 TypeError 包成 ConnectError），其他交給原本的 transport。 */
+
 function noResponseOn(inner: Transport, methodName: string): Transport {
 	return {
 		...inner,
@@ -142,7 +138,6 @@ async function type(el: Element, value: string) {
 	});
 }
 
-/** 兩邊各自的版本：重讀會拿到新的 etag。 */
 function versionedProspects(
 	byId_: Record<string, Init>,
 	versions: Record<string, number>,

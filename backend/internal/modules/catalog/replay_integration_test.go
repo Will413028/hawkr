@@ -64,8 +64,6 @@ func TestCreateLoserReadsBackTheWinnerWhenItsImageTokenWasConfirmedElsewhere(t *
 	}
 }
 
-// 在 B4-2b 時期寫下的 ADJUST 操作沒有 request_hash；migration 20261125175058 以操作唯一的 movement 重算它，
-// 同鍵重送（同內容）因此仍是重送，不同內容仍是鍵重用；沒有 movement 的操作任何重送都是鍵重用。
 func TestMigrationBackfillsTheRequestHashOfPreexistingAdjustOperations(t *testing.T) {
 	t.Parallel()
 	const target = "20261125175058"

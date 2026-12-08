@@ -12,8 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// LookupOperation 查同一個 session 的同一把 request_id 是否已有 SUCCEEDED 的稽核列（呼叫資源模組之前的重送偵測，在任何 transaction 之外）：沒有回 found 為 false；
-// 內容相同（動作、資源種類、資源 ID 或內容雜湊）回那一列，呼叫方據 ResourceID 讀回資源目前的樣子；內容不同回 DenialIdempotencyKeyReused。
 func (m *Module) LookupOperation(ctx context.Context, in model.OperationAuditInput) (model.AuditLog, bool, error) {
 	if err := validateOperation(in); err != nil {
 		return model.AuditLog{}, false, err
@@ -54,13 +52,6 @@ func deref[T any](p *T) T {
 	return *p
 }
 
-// RecordOperation 是代行互動寫入的單段稽核，由資源模組的事件訂閱者在寫入的同一個 transaction 內呼叫（A7-D26）：檢查 session 此刻還能用且帶有 in.Capability
-// （model.CheckSession，讀的是這個 transaction 內的 session），寫一列 SUCCEEDED（冪等鍵是 in.RequestID，資源與版本寫入後才知道，由 outcome 給），
-// 稽核列要通知賣家時，完成事件在同一個 transaction 內排入送出。呼叫方的寫入失敗時整個 transaction rollback，稽核列跟著消失，所以「稽核成功」一定對應「寫入成功」。
-// 同一把 request_id 已有列時不寫、回 ErrOperationKeyTaken（呼叫方回傳它讓 transaction rollback）。必須在 transaction 內呼叫。
-//
-// 鎖：只有 INSERT（外鍵對 session 列的 FOR KEY SHARE 與所有 session 寫入的 NO KEY UPDATE 相容）與 UPDATE 自己剛寫的列，沒有先鎖 delegation 既有的列；
-// 資源模組的貼文列鎖在這之前，仍在 delegation 的任何會與之衝突的列鎖之前。
 func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error {
 	if err := validateOperation(in); err != nil {
 		return err
@@ -164,8 +155,6 @@ func validateOperation(in model.OperationAuditInput) error {
 	return nil
 }
 
-// RecordFailure 寫一列 FAILED 的稽核（失敗的代行請求：被拒絕或寫入的業務失敗），在自己的 transaction 內：被稽核的寫入若已 rollback，這一列仍要留下。
-// 沒有冪等鍵，不占用 request_id。呼叫方不得在 transaction 內呼叫（那會與外層一起 rollback）。
 func (m *Module) RecordFailure(ctx context.Context, in model.FailureAuditInput) error {
 	if !in.Action.Known() || !in.ResourceType.Valid() || !in.Capability.Valid() {
 		return fmt.Errorf("delegation：失敗稽核的動作、資源種類或能力不在登錄的值域內：%s %s %s", in.Action, in.ResourceType, in.Capability)

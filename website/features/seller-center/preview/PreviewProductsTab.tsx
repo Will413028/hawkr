@@ -19,7 +19,6 @@ const wrapPagination = (pagination: React.ReactNode) => (
 
 export const PREVIEW_PRODUCTS_PAGE_SIZE = 12;
 
-/** 商品分頁：讀店主端商品列表，只列上架中的商品，轉成市集卡片用的形狀。 */
 export default function PreviewProductsTab() {
 	const { view } = usePreviewStore();
 	const [page, setPage] = useUrlPageParam();

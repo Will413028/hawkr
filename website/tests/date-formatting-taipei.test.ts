@@ -5,52 +5,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { DateLike } from "../lib/date/taipei";
 
-/**
- * #391 — 日期／時間格式化必須走 `lib/date/taipei`，不得在呼叫點裸用 `toLocale*`。
- *
- * root cause 與 #374 同一條：`toLocaleDateString` / `toLocaleTimeString` /
- * `Date.prototype.toLocaleString` 的輸出同時吃 **runtime 時區** 與 **runtime ICU 版本**。
- * 站台 server 端跑在 UTC、client 端跑在使用者的瀏覽器（多為
- * UTC+8），同一個 instant 在 16:00Z 之後就會產出差一天的文字：
- *   - 有 SSR 的畫面 → hydration mismatch（React #418，#374 當時把 Sentry ingest 打成 429）
- *   - 純 server 算完才下傳的畫面 → 沒有 mismatch，但**所有**使用者看到 UTC 日期，
- *     台北使用者在跨日窗口看到差一天 —— 是資料正確性缺陷，不只是視覺不一致。
- *
- * #374 只修掉當時炸掉的那幾處，剩下 16 個「日期＋時間」變體留在原地：它們現在多數
- * 是 client-only 渲染所以沒炸，但任何一處日後加上 SSR 就會複製一次 #374。本檔把
- * 「不准再長回來」變成機制，而不是靠人記得（#391 就是靠人記得的失敗案例：#374 的
- * 關票 comment 寫了「建議一次收尾」，然後沒有票、沒有 owner，懸空了整整一輪）。
- *
- * ── 規則 ────────────────────────────────────────────────────────────────
- * 1. `toLocaleDateString` / `toLocaleTimeString`：**一律禁止**（純日期 API，沒有
- *    「其實我在格式化數字」的可能）。
- * 2. `toLocaleString`：**數字用途放行、日期用途禁止**。判定為日期用途的條件（任一）：
- *      a. options 物件出現任何日期／時間欄位（`year` / `hour` / `timeZone` / `hour12` …）
- *      b. receiver 是 `Date(...)` 的回傳值（`new Date(x).toLocaleString(...)`）
- *      c. receiver 的識別字是日期形狀（`created` / `dt` / `xxxAt` / `xxxTime` …）
- *    金額千分位（`Number(x).toLocaleString()`、`amount.toLocaleString("zh-TW", {
- *    maximumFractionDigits: 0 })`）不受時區影響，維持放行。
- *
- * 掃描前會先把註解與字串**內容**抹掉（保留引號），所以說明文字裡出現這些 API 名稱
- * 不會誤判 —— `lib/date/taipei.ts` 的檔頭與本檔都在講它們。
- */
-
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
-/** 產品程式碼的根目錄。`tests/` 自己不掃（測試會需要示範舊寫法來做反向驗證）。 */
 const SCAN_ROOTS = ["app", "components", "features", "lib"];
 
-/**
- * 刻意要用「使用者裝置本地時區」而非台北時區的呼叫點。
- *
- * 目前是空的 —— 全站的日期都是業務時間（下單 / 評價 / 匯入工作 / 仲裁裁決 /
- * 最後訊息），一律以台北牆上時間呈現才正確。真的出現「顯示你裝置上的時間」這種
- * 需求時，把 `檔案:接近的識別字` 加進來，**並在該行程式碼寫明理由**——留白名單而
- * 不寫理由，下一個人只會看到一個沒人敢動的例外。
- */
 const INTENTIONAL_DEVICE_TIMEZONE: readonly string[] = [];
 
-/** `Intl.DateTimeFormat` 的日期／時間欄位。與數字格式化的欄位沒有交集。 */
 const DATE_OPTION_KEYS = [
 	"year",
 	"month",
@@ -71,22 +31,6 @@ const DATE_OPTION_KEYS = [
 	"calendar",
 ];
 
-/**
- * 把註解換成等長空白、把字串字面值的**內容**清空（保留引號），
- * 但**保留樣板字面值 `${…}` 裡的運算式**。
- *
- * 為什麼不用 regex 一次替換：`"https://…"` 裡的 `//` 會被當成行註解，整行後面
- * 都被吃掉 —— 那正好會把違規藏起來，是個會靜默失效的閘門。這裡逐字元掃描並追蹤
- * 引號狀態，換行一律保留，行號才對得上。
- *
- * ⚠️ `${…}` 必須留下來：日期渲染最常見的長相就是
- * `` `${d.getFullYear()}/${pad(d.getMonth() + 1)}` `` 與
- * `` `${date.toLocaleDateString("zh-TW")}` ``。把整段樣板內容抹掉的話，
- * **本檔全部三條閘門都會對這個最常見的形狀視而不見**（第一版就是這樣，
- * 加 local-time getter 帳本時才發現）。
- *
- * 用堆疊追蹤巢狀：樣板裡可以有 `${}`、`${}` 裡可以再有樣板／字串／物件字面值。
- */
 function stripCommentsAndStringBodies(src: string): string {
 	type Frame = { kind: "template" } | { kind: "expr"; depth: number };
 	const stack: Frame[] = [];
@@ -185,7 +129,6 @@ function stripCommentsAndStringBodies(src: string): string {
 	return out;
 }
 
-/** 從 `(` 開始取出配對的引數字串（不含外層括號）。 */
 function argumentText(code: string, openParen: number): string {
 	let depth = 0;
 	for (let i = openParen; i < code.length; i += 1) {
@@ -198,13 +141,6 @@ function argumentText(code: string, openParen: number): string {
 	return code.slice(openParen + 1);
 }
 
-/**
- * 取出 `.toLocaleString` 左邊那個 receiver 的「最後一段」。
- *
- * `Number(x)` / `Math.round(n)` / `parsePriceValue(p)` 這種以 `)` 結尾的，往回配對
- * 括號後回傳被呼叫的函式名（`Number` / `round` / `parsePriceValue`），因為判定日期
- * 與否要看的是它 —— `new Date(iso).toLocaleString()` 的關鍵字就是 `Date`。
- */
 function receiverToken(code: string, dotIndex: number): string {
 	let end = dotIndex;
 	while (end > 0 && /\s/.test(code[end - 1])) end -= 1;
@@ -228,7 +164,6 @@ function receiverToken(code: string, dotIndex: number): string {
 	return match ? match[1] : "";
 }
 
-/** receiver 名稱看起來是不是一個 Date／時間戳。 */
 function looksLikeDateReceiver(token: string): boolean {
 	if (!token) return false;
 	if (token === "Date") return true;
@@ -242,29 +177,6 @@ function looksLikeDateReceiver(token: string): boolean {
 	return /(At|Date|Time|Deadline)$/.test(token);
 }
 
-/**
- * ── 第二種長相：local-time getter／setter（#391 第二輪）──────────────────
- *
- * `getFullYear` / `getHours` / `setHours(0,0,0,0)` / `new Date(y, m, d)` 全部以
- * **runtime 本地時區**解讀，和 `toLocale*` 是同一個 root cause，只是它們不呼叫
- * `Intl`，所以躲得過上面那條閘門。第一輪修完 `toLocale*` 之後，這一族還剩 23 個
- * 渲染點——護欄留著這個洞，下一個人只會以為日期問題已經解決了。
- *
- * ⚠️ 這一族**沒辦法**像 `toLocale*` 那樣用語法形狀分辨對錯：
- *   - `${d.getFullYear()}/...`  → 渲染，錯的
- *   - `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`（聊天分組鍵）→ 也是樣板
- *     字串，但它是**分組鍵不是畫面**，改時區會連帶改「今天/昨天」的邊界
- *   - `new Date(y, m, d)`（日期選擇器）→ 操作的是民曆日期不是 instant，本地時區
- *     在那裡反而是**正確**語意
- * 三者的語法長相一模一樣。硬套啟發式規則只會製造假紅，然後被 `// biome-ignore`
- * 式的敷衍繞過。
- *
- * 所以改用**帳本**：每個還在用這一族的檔案，登記「幾個 + 為什麼」。
- * 斷言是**精確相等**，兩個方向都會紅：
- *   - 多了 → 有人新增了本地時區用法，先確認是不是渲染路徑（是就走 lib/date/taipei）
- *   - 少了 → 有人修掉了一個，把數字調降（順手把 reason 更新成剩下的那些）
- * 帳本本身就是文件：讀的人一眼看到「這些是刻意的、理由是什麼」，而不是一片沉默。
- */
 const LOCAL_TIME_MEMBERS = [
 	"getFullYear",
 	"getMonth",
@@ -282,9 +194,8 @@ const LOCAL_TIME_MEMBERS = [
 ];
 
 interface LocalTimeBudget {
-	/** 本檔目前仍以本地時區運作的呼叫點數量（含 `new Date(y, m, d)` 建構式）。 */
 	count: number;
-	/** 為什麼這裡用本地時區是對的／為什麼還沒動。 */
+
 	reason: string;
 }
 
@@ -347,13 +258,6 @@ function listSourceFiles(dir: string, acc: string[]): string[] {
 	return acc;
 }
 
-/**
- * 數一個檔案裡「以本地時區運作」的呼叫點：
- *   1. `LOCAL_TIME_MEMBERS` 列出的 getter／setter
- *   2. `new Date(y, m, d)` 這種多引數建構式（也是本地時區；`new Date(ms)` /
- *      `new Date(iso)` / `new Date()` 都是安全的，不計）
- * `getUTC*` / `setUTC*` / `getTime` / `getTimezoneOffset` 不在名單內，天生不受影響。
- */
 function countLocalTimeUsages(code: string): number {
 	let total = 0;
 
@@ -527,7 +431,6 @@ test("helper 提供的具名輸出涵蓋全站四種日期呈現", () => {
 	}
 });
 
-/** 橫跨 UTC+8 兩側的代表性時區（含最東的 +14 與美西 -7）。 */
 const TZ_MATRIX = [
 	"Asia/Taipei",
 	"Asia/Tokyo",
@@ -537,7 +440,6 @@ const TZ_MATRIX = [
 	"Pacific/Niue",
 ];
 
-/** 每一種 wire 上會出現的時間表示法，都必須是時區不變量。 */
 const TZ_INVARIANT_INPUTS: readonly DateLike[] = [
 	"2026/07/19",
 	"2026/01/01",

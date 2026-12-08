@@ -1,15 +1,11 @@
 import { parseDate } from "@hawkr/api/proto/date";
 
-/** 匯入的請求：year 是宣告年份（整數），csvContent 是檔案全文。 */
 export function buildImportRequest(declaredYear: string, csvContent: string) {
 	return { year: Number(declaredYear), csvContent };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * 距耗盡天數：伺服器回報的 covered_through（從今天起連續涵蓋的最後一天）與今天（台北日期，呼叫端傳入）的天數差；沒有涵蓋（空字串）或已過期回 -1。
- */
 export function coverageDaysLeft(
 	coveredThrough: string,
 	today: string,
@@ -38,7 +34,6 @@ export function coverageBadge(days: number): {
 const YEARS_BEFORE = 1;
 const YEARS_AFTER = 2;
 
-/** 可選的匯入年份：台北今年的前 1 年到後 2 年。 */
 export function yearOptions(thisYear: number): number[] {
 	return Array.from(
 		{ length: YEARS_BEFORE + YEARS_AFTER + 1 },
@@ -46,7 +41,6 @@ export function yearOptions(thisYear: number): number[] {
 	);
 }
 
-/** 預設匯入年份：已涵蓋最後一年的下一年（在可選範圍內），否則今年。 */
 export function defaultImportYear(
 	thisYear: number,
 	coveredThrough: { year: number } | undefined,

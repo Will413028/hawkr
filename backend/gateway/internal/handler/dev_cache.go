@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// FlushAllCaches 清除所有服務的 Redis 快取
 // @Summary      清除所有服務快取
 // @Description  清除所有 Redis 快取（開發用，無需驗證，僅 local/dev 環境註冊）
 // @Tags         開發工具 (Dev)
@@ -32,7 +31,6 @@ func (h *Holder) FlushAllCaches(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// FlushServiceCache 清除指定服務的 Redis 快取
 // @Summary      清除指定服務快取
 // @Description  依服務名稱清除對應 Redis 快取（可用值：product, cart, address, seller, favorite）
 // @Tags         開發工具 (Dev)

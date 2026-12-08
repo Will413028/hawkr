@@ -1,10 +1,3 @@
-// Command new-module 產生單體模組的骨架（遷移計畫 0.5）：模板從第一個搬進來的 content 抽出。開發時由
-// make new-module、make new-characterization 呼叫，不部署（唯一部署的 binary 是 cmd/hawkr）。
-//
-//	go run ./cmd/new-module module <模組> [-from <舊服務>]            # internal/modules/<模組>，並登記到 internal/app
-//	go run ./cmd/new-module characterization <模組> [-legacy <舊服務>] # internal/httpapi/<模組>/characterization
-//
-// 在 backend/ 執行。產生的檔案刻意留著會讓測試失敗的空位（沿用盤點的空列、沒有情境），填好才算完成。
 package main
 
 import (

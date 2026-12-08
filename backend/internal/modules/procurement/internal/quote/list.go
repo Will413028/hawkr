@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ListInput 是 ListSellerResponses 的輸入。
 type ListInput struct {
 	BuyerID                  int64
 	RequestID, PublicationID uuid.UUID
@@ -25,16 +24,14 @@ type ListInput struct {
 	PageToken                string
 }
 
-// 分頁 token 的列表種類。
 const (
 	TokenSellerResponses    = "seller_responses"
 	TokenSellerPublications = "seller_publications"
 )
 
-// Token 是 next_page_token 的內容：列表種類與上一頁最後一列的 (排序時間, ID)，base64url 的 JSON，對 client 不透明。
 type Token struct {
-	Kind      string    `json:"k"` // 發出這個 token 的列表；別的列表的 token 不收
-	CreatedAt int64     `json:"c"` // Unix 微秒（與 timestamptz 同精度）
+	Kind      string    `json:"k"`
+	CreatedAt int64     `json:"c"`
 	ID        uuid.UUID `json:"i"`
 }
 
@@ -57,9 +54,6 @@ func DecodeToken(kind, raw string) (Token, bool) {
 	return t, true
 }
 
-// List 回傳一次發布收到的賣家回價，每位賣家只列目前版本（撤回的目前版本照列、標狀態），依回價身分列的 (created_at DESC, 回價 ID DESC) 分頁（身分列不可變，賣家改版不影響翻頁）。
-// pageSize 為 0 用預設，超過上限以上限計，負數回 INVALID_ARGUMENT（page_size）；pageToken 不是這個方法發出的 token 回 INVALID_ARGUMENT（page_token）。
-// 發布不存在、不屬於這位買家或不屬於這張需求回 NOT_FOUND。
 func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePage, error) {
 	pageSize := in.PageSize
 	switch {

@@ -7,38 +7,12 @@ import {
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";
 
-/**
- * A04 ②｜恢復 AMEGO 連線（58A §A04，端點 66 ＝ 58 §7.3.4 P15）。
- *
- * ## 這一顆是 `SUSPENDED` 的唯一出邊之一
- *
- * 端點 66／67 補上之前，被停用的賣家**沒有任何 API、排程或 MQ consumer 走得回來**
- * ——每筆訂單只能走人工開立。所以這一支不是「補齊」而是把一條死路接上。
- *
- * ## 恢復 ≠ 回到已啟用
- *
- * `ReactivateForAdmin` 走的是 `SUSPENDED → CREDENTIAL_VERIFYING → （重新驗證結果）`。
- * UI **不得**寫成「已恢復啟用」：憑證可能早就被 AMEGO 撤銷了，宣告恢復正常之後
- * 每一筆開票都會失敗，而畫面上看起來一切正常。成功文案一律是「已送出重新驗證」。
- *
- * ## 沒有 checkbox，但 wire 上仍然帶 `confirmed: true`
- *
- * 58A 逐字「**無 `confirmed`**、沒有 checkbox」——恢復是可逆的，再多一個勾選只會
- * 讓真正不可逆的那一顆（撤銷）失去份量。但實作端 `usecase.ReactivateForAdmin` 對
- * `confirmed != true` 一律回 `ErrProviderConfirmRequired`（400）⇒ 不帶就是 100% 失敗。
- * ⇒ 值由呼叫端固定帶 true，**畫面維持 58A 的樣子**。這個落差登記在交付回報。
- *
- * ## 送出中的等待要有語音回饋
- *
- * 這一支同步等 AMEGO，最長兩分鐘。沒有 `role="status"` ＋ `aria-live="polite"` 的話，
- * 讀螢幕的人會以為當掉了（58A §A04 A11y 逐字）。
- */
 export default function ProviderReactivateDialog({
 	onClose,
 	onSubmit,
 }: {
 	onClose: () => void;
-	/** 送出端點 66。reject 時對話框留在原地並就地顯示原因。 */
+
 	onSubmit: (reason: string) => Promise<void>;
 }) {
 	const [reason, setReason] = useState("");

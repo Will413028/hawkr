@@ -10,7 +10,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
-// 機敏上傳的暫存 token 不進 span 的名稱與任何屬性，內層 handler 仍看到真的路徑。
 func TestTracingRedactsSecureUploadToken(t *testing.T) {
 	const token = "SECRETTOKEN123"
 	for _, path := range []string{
@@ -51,7 +50,6 @@ func TestTracingRedactsSecureUploadToken(t *testing.T) {
 	}
 }
 
-// token 換成 {token}，路由的其餘部分留著：顧客與後台（代行營運）的兩個前綴各自保留自己的路徑，trace 上分得出是哪一條路由。
 func TestRedactedTokenPathKeepsTheRoute(t *testing.T) {
 	for in, want := range map[string]string{
 		"/api/files/secure_uploads/T/chunks/0":                 "/api/files/secure_uploads/{token}/chunks/0",

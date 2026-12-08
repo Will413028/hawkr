@@ -1,22 +1,3 @@
-#!/usr/bin/env node
-/**
- * 對**已部署**的 Image Gateway 實測 `motion` preset。
- *
- * 為什麼需要它：動畫保不保留取決於 Cloudflare 的編碼器，本機 Miniflare 模擬器做不到
- * （`image/gif` 回 `GIF output is not supported in local mode`；`image/webp` 靜默吐單幀），
- * 所以單元測試只守得住我方那一側的前提（格式、anim 旗標）。「輸出真的會動而且真的變小」
- * 只有對真 binding 打一次才知道。
- *
- * 另一個必須實測的理由：Worker 的 degrade 語意是「轉換失敗就直出原檔」（49 號 §7.3）。
- * 對 motion 來說那等於**退回原本那顆 10 MB**，而 HTTP 仍然是 200 —— 只看狀態碼會把
- * 完全沒生效的情況當成成功。
- *
- * 用法：
- *   node scripts/verify-motion-preset.mjs <mediaBaseUrl> <objectKey>
- * 例：
- *   node scripts/verify-motion-preset.mjs https://test-media.example.com \
- *     public/post/2636840881/20260826/3df09cc3-e312-4f18-b099-2ad4d5845161.gif
- */
 
 const [, , baseUrl, objectKey] = process.argv;
 if (!baseUrl || !objectKey) {
@@ -24,24 +5,13 @@ if (!baseUrl || !objectKey) {
   process.exit(2);
 }
 
-/**
- * 這顆輸出還會動嗎？**結構化解析，不做位元組樣式掃描。**
- *
- * ⚠️ 第一版是掃 `21 F9`（GIF 的 Graphic Control Extension 前綴）出現幾次。對同一顆
- * 真實貼文動圖，它數出 190，而 PIL 解碼出來是 **73**——壓縮後的影像資料裡碰巧含有
- * 那組位元組。方向錯得很危險：它會**高估**，而高估意味著一顆單幀 GIF 也可能被判成
- * 動圖通過，那正是這支腳本唯一要防的事。
- *
- * 改成走容器結構：GIF 逐區塊走訪、只數 Image Descriptor（0x2C）；WebP 走 RIFF
- * chunk 表、只認真正的 ANMF chunk。
- */
 function inspectGif(bytes) {
   if (bytes.length < 13) return null;
   let p = 10;
   const packed = bytes[p];
   p = 13;
   if (packed & 0x80) {
-    p += 3 * (1 << ((packed & 0x07) + 1)); // Global Color Table
+    p += 3 * (1 << ((packed & 0x07) + 1));
   }
   const skipSubBlocks = () => {
     while (p < bytes.length) {

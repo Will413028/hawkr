@@ -15,17 +15,6 @@ import {
 	mapDelegatedProductItem,
 } from "../lib/seller-data/delegated-repos";
 
-/**
- * 代行工作區三個面的資料層（56 號 §6.1.7／§6.1.8／§6.1.9）。
- *
- * 這裡驗的是**線上真的送出去了什麼**，不是「函式有沒有被呼叫」：代行的失敗形狀幾乎
- * 都是「請求完全合法、回 code: 0，而賣家的資料被改壞」——
- * - 少送 `operationReason` ⇒ 9260，表單完全不能用
- * - PATCH 把沒改過的欄位一起送 ⇒ 靜默覆寫賣家自己填的內容
- * - 上下架送 `status` 值而不是打命令端點 ⇒ 端點根本不存在
- * 所以每一條斷言都盯著 **path ＋ body 的實際內容**。
- */
-
 const STORE_ID = "2685914682";
 const META = { operationReason: "協助完成新品上架", notifySeller: true };
 
@@ -384,13 +373,6 @@ test("貼文：刪除在代行沒有端點（能做的是下架）", async () =>
 	assert.equal(sent.length, 0);
 });
 
-/**
- * 逐面路由是薄殼：內容一律 import 既有的賣家中心元件。
- *
- * 這條守的是 A28 的核心（工作區自動跟上賣家中心的演進）：一旦有人在代行路由裡另外
- * 抄一份畫面，兩邊就會各自演化，而「代行看到的與賣家看到的是同一個畫面」這個前提
- * 沒有任何東西會告訴你它已經不成立了。
- */
 test("逐面路由是薄殼，內容 import 既有賣家中心元件", () => {
 	const faces: [string, string][] = [
 		["storefront", "features/seller-center/profile/SellerProfileClient"],
@@ -412,12 +394,6 @@ test("逐面路由是薄殼，內容 import 既有賣家中心元件", () => {
 	}
 });
 
-/**
- * 代行工作區不得沿用登入身分的快取鍵（§4.5 定案第 4 條）。
- *
- * 沿用的後果是靜默的：代行的瀏覽器在 www 上沒有登入態，`accountId`／`activeRole`
- * 恆為 `null` ⇒ 先後代行 A 店與 B 店共用同一個快取槽，第二家直接看到第一家的資料。
- */
 test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／queryKeys.buyer", () => {
 	const files = [
 		"features/delegated-operations/state/DelegatedSellerDataProvider.tsx",
@@ -435,15 +411,6 @@ test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／
 	}
 });
 
-/**
- * 「可操作」與「有具名路由」必須是同一個集合（§6.1.14 第 1 列）。
- *
- * 分岔的兩個方向都是靜默的：
- * - `nav-policy` 說可操作、卻沒有具名路由 ⇒ 請求落到同層的 `[...area]` catch-all，
- *   側欄那一項是 active、主區卻寫著「不在本次代行授權範圍」（總覽曾經如此，而
- *   `[...area]` 的註解列舉未開放模組時根本沒提到它）
- * - 有具名路由、`nav-policy` 卻沒宣告 ⇒ 一個側欄到不了、也沒有被任何一份表承認的入口
- */
 test("nav-policy 的可操作段 ↔ 工作區的具名路由目錄，雙向對得起來", () => {
 	const workspaceRoot = "app/(delegated)/adm/[storeId]";
 	const prefix = "/adm/1/";
@@ -470,14 +437,6 @@ test("nav-policy 的可操作段 ↔ 工作區的具名路由目錄，雙向對�
 	}
 });
 
-/**
- * 建立商品的入口與它背後的三樣東西必須同時存在（否則是一顆死按鈕）。
- *
- * 上一輪這顆 CTA 被整顆移除，理由是「按下去沒有東西接」——移除入口等於讓一個已實作、
- * 已有 capability、已進 boot 斷言 registry 的後端能力永遠用不到。正解是接線，而
- * 「接線」是四件事同時成立：資料層真的送出去、具名路由存在、兩個落點用同一個
- * capability。任一件退回去，這條就轉紅。
- */
 test("建立商品：兩個入口、具名路由、資料層，四者對得起來", () => {
 	const topNav = readFileSync(
 		"features/delegated-operations/components/AdmTopNav.tsx",
@@ -509,13 +468,6 @@ test("建立商品：兩個入口、具名路由、資料層，四者對得起�
 	);
 });
 
-/**
- * 版本衝突（9266）的 UI 契約：**兩個出口**，兩條寫入路徑都要有（L5346／mockup §3.4）。
- *
- * 只給「重新載入最新版本」＝ 操作者剛打的內容白打；只給「複製我的內容」＝ 覆寫賣家
- * 較新的修改。而單筆上下架原本連分支都沒有，只吐一行「代行請求失敗（代碼 9266）」，
- * 那句話唯一能引導出的動作是再按一次 —— 再按一次仍然是 9266。
- */
 test("版本衝突 9266：編輯頁與單筆上下架都提供兩個出口", () => {
 	const edit = readFileSync(
 		"features/delegated-operations/products/DelegatedProductEditPage.tsx",
@@ -538,20 +490,6 @@ test("版本衝突 9266：編輯頁與單筆上下架都提供兩個出口", () 
 	assert.match(list, /setStatusConflict/u);
 });
 
-/**
- * `/adm/{storeId}` 的導向必須留在 HTTP 層。
- *
- * 它原本是一支 server-component `redirect()` 別名頁。root layout 會 streaming，
- * 等 page 呼叫 redirect() 時回應已經開始送，Next 於是把它降級成 client-side 導向
- * ——實測（2026-08-20，本機 next dev）`GET /adm/2685914682` 回 200 ＋ 69 KB HTML
- * 而且**沒有 Location**，導向藏在 RSC payload 裡。訪客要下載兩份文件，HTTP client
- * 與爬蟲則拿到一份內容不對的 200。next.config.ts 的別名群組（/seasonal、
- * /account/find-sellers…）早就為同一個形狀定了規矩，這一支當時沒跟上。
- *
- * 這條守的是「不要搬回去」：把 page.tsx 加回來不會讓任何測試轉紅，症狀也只在
- * 真正發 HTTP 請求時才看得見（瀏覽器點連結一路走 client 導航，完全正常）。
- * 實際的 307 由 tests/e2e/site-links.spec.ts 的 delegated 區塊斷言。
- */
 test("/adm/{storeId} 的導向在 next.config，不在 server component", () => {
 	assert.ok(
 		!existsSync("app/(delegated)/adm/[storeId]/page.tsx"),

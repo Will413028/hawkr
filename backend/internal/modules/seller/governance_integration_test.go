@@ -198,8 +198,6 @@ func TestSubmitReportValidatesTheInput(t *testing.T) {
 	}
 }
 
-// 通報的類別只接受檢舉人可選的子集（platform/policy）：全部除了 PLATFORM_ABUSE。空字串、已經改名的舊值與不認得的值都是
-// invalid_argument，而且什麼都不寫入。清單的類別篩選是「生效的類別」：可以是全部 13 個，不認得的值 invalid_argument。
 func TestReportCategoryIsLimitedToWhatAReporterCanPick(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -255,8 +253,6 @@ func TestReportCategoryIsLimitedToWhatAReporterCanPick(t *testing.T) {
 	}
 }
 
-// 不能檢舉自己的店：擋下（invalid_argument 指到 StoreID）；從沒公開過的店仍是 not_found（不洩漏店家是不是那個帳號的）；
-// 別的帳號可以檢舉。
 func TestAReporterCannotReportTheirOwnStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -293,8 +289,6 @@ func (f *fixture) mustAccountOf(t *testing.T, storeID int64) int64 {
 	return id
 }
 
-// 去重的日以台北時間為界（盤點：舊的是 UTC）。台北 23:30 與隔天 00:30 在 UTC 是同一天。去重期間內、還沒有結果的那一筆存在時，
-// 這次的內容補充到它（Supplemented），不是新的通報。
 func TestReportDedupUsesTheTaipeiDay(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -315,7 +309,6 @@ func TestReportDedupUsesTheTaipeiDay(t *testing.T) {
 	}
 }
 
-// 去重只比對還沒有結果的通報：原本那一筆有了結果之後，同一天的下一次送出是新的通報（包含被判濫報的人）。
 func TestAReportWithAnOutcomeIsNoLongerDeduplicated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -337,7 +330,6 @@ func TestAReportWithAnOutcomeIsNoLongerDeduplicated(t *testing.T) {
 	}
 }
 
-// 補充：重複的送出併入原通報（只新增），佐證接在後面編號、帶 supplement_id，三張佐證都在送出的 transaction 內確認；通報的版本前進、案件的版本不變；每次送出各發一個 ReportReceived。
 func TestSupplementsAttachToTheOriginalReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -396,7 +388,6 @@ func TestSupplementsAttachToTheOriginalReport(t *testing.T) {
 	}
 }
 
-// 每筆通報最多 10 則補充：第 11 次送出回 failed_precondition，整筆回滾（佐證仍是暫存），什麼都不存、不發事件。
 func TestSupplementLimitIsTen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -436,7 +427,6 @@ func TestSupplementLimitIsTen(t *testing.T) {
 	}
 }
 
-// 事件失敗時整筆回滾：新的檢舉沒有寫入、補充沒有存下、結果沒有設定。
 func TestEventFailuresRollBackTheWholeCommand(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -478,7 +468,6 @@ func (f *fixture) newCaseForRollback(t *testing.T, storeID int64) (AdminCase, []
 	return f.newCase(t, storeID, policy.Counterfeit, SeverityLow, 1)
 }
 
-// 兩個 admin 同時對同一筆通報設定結果：只有一個成功，另一個因為版本已經前進而回版本衝突（以版本與目前的狀態為條件，不是讀了再覆寫）。
 func TestConcurrentResolutionsTransitionOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -507,7 +496,6 @@ func TestConcurrentResolutionsTransitionOnce(t *testing.T) {
 	}
 }
 
-// admin 清單是一張表一個 keyset：翻完每一筆剛好出現一次（盤點：舊的兩張表各自 limit／offset 再合併）。
 func TestAdminInboxKeysetHasNoGapsOrDuplicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -589,7 +577,6 @@ func TestAdminInboxKeysetHasNoGapsOrDuplicates(t *testing.T) {
 	}
 }
 
-// 通報的佐證在送出的 transaction 內確認（只確認、從不標為刪除）。撞到重複時，這次的內容與佐證併入原通報成為補充（位置接在後面），一樣在同一個 transaction 內確認。
 func TestReportEvidenceIsConfirmedInTheSubmittingTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -633,7 +620,6 @@ func TestReportEvidenceIsConfirmedInTheSubmittingTransaction(t *testing.T) {
 	}
 }
 
-// 來源通報的結果否定了它（未違規、內容不足、濫報），就不能成立認定；其餘（沒有結果、已採取措施、重複）可以。與 API 的 can_cite_as_source 同一個規則（Report.Supporting）。
 func TestMeasureRejectsASourceReportWhoseOutcomeNegatesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -661,8 +647,6 @@ func TestMeasureRejectsASourceReportWhoseOutcomeNegatesIt(t *testing.T) {
 	}
 }
 
-// 建立措施鎖住來源通報（店家列之後、通報列）：另一個 admin 正在把通報結案為未違規（交易還沒 commit）時，建立要等它，等到之後看到的是未違規。
-// 通報列沒鎖的話，建立讀到結案之前的狀態，認定的來源通報就是被否定的。
 func TestMeasureLocksTheSourceReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -691,8 +675,6 @@ func TestMeasureLocksTheSourceReport(t *testing.T) {
 
 const maxSourceReports = 20
 
-// 來源通報有任何一筆不合格，整個建立都不寫入：別的店家的（invalid_argument，指到那一筆）、結果被否定的（failed_precondition）、
-// 不存在的（not_found）；筆數超過上限與重複也是 invalid_argument。
 func TestMeasureRejectsAnyInvalidSourceReportAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -737,7 +719,6 @@ func TestMeasureRejectsAnyInvalidSourceReportAndWritesNothing(t *testing.T) {
 	}
 }
 
-// 重複提交（補充）回呼叫者自己那一筆（去重的鍵含買家，所以不會是別人的通報）與說明發生了什麼的句子。
 func TestDuplicateSubmissionReturnsTheCallersOwnReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -799,7 +780,6 @@ func TestStoreMeasureFindingCategoryIsLimitedToStoreAssessable(t *testing.T) {
 	}
 }
 
-// 申覆的佐證在提出申覆的 transaction 內確認（請求 ID 在 transaction 內才產生），只確認、從不標為刪除。
 func TestAppealEvidenceIsConfirmedInTheSubmittingTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -823,7 +803,6 @@ func (f *fixture) warningFrom(storeID int64, sources ...uuid.UUID) CreateMeasure
 	}
 }
 
-// 一個認定可以有多筆來源通報（同一家店）：寫入 finding_reports，建立的回應、措施與認定的讀取都依通報 id 升序列出。
 func TestMeasureStoresAndReadsMultipleSourceReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -862,8 +841,6 @@ func TestMeasureStoresAndReadsMultipleSourceReports(t *testing.T) {
 	}
 }
 
-// 建立措施的冪等：來源通報與引用的認定是集合，同一個 request_id 帶同一組 id 換了順序（管理員取消勾選再勾回）是同一個請求，
-// 回傳原本的措施、不會再建一個；少一筆或換一筆就是不同的內容（invalid_argument，欄位 RequestID）。
 func TestCreateMeasureRequestIDIgnoresTheOrderOfSourceReportsAndCitedFindings(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -925,7 +902,6 @@ func TestCreateMeasureRequestIDIgnoresTheOrderOfSourceReportsAndCitedFindings(t 
 	}
 }
 
-// 同一個 request_id 帶不同的來源通報是不同的內容（invalid_argument）；同樣的來源通報重送回原本的措施。
 func TestCreateMeasureRequestIDCoversTheSourceReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -952,7 +928,6 @@ func TestCreateMeasureRequestIDCoversTheSourceReports(t *testing.T) {
 	}
 }
 
-// finding_reports 的 migration：既有認定的單筆來源通報搬進關聯表，沒有來源的不產生列，violations.source_report_id 消失。
 func TestFindingReportsMigrationMovesTheSingleSourceReport(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -992,8 +967,6 @@ func TestFindingReportsMigrationMovesTheSingleSourceReport(t *testing.T) {
 	}
 }
 
-// 升到 7b 時 DB 可能已經有 7a 的處分列（開發用的 DB）：新的 migration 要能套用，回填 source = 'ADMIN'、把 suspension_id
-// 換成 UUID，並丟掉 stores.suspension（CR-2、DR A-4）。
 func TestGovernanceMigrationAppliesOnADatabaseWithSevenAData(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1035,8 +1008,6 @@ func TestGovernanceMigrationAppliesOnADatabaseWithSevenAData(t *testing.T) {
 	}
 }
 
-// 帳號欄位的 migration（suspension_account_id）：先套用它之前的全部，寫入一筆舊形狀的管理員停權，再套用它：既有的列由店家的
-// account_id 回填，之後才設 NOT NULL（不能在 NULL 的列上失敗）。
 func TestSuspensionAccountIDMigrationBackfillsFromTheStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

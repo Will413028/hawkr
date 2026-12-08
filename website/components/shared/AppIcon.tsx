@@ -128,18 +128,13 @@ export interface AppIconProps
 	extends Omit<React.SVGProps<SVGSVGElement>, "name" | "fill"> {
 	name: AppIconName;
 	size?: number;
-	/** Accessible label. When omitted the icon is decorative. */
+
 	title?: string;
-	/** Filled variant, for selected or active states. */
+
 	fill?: boolean;
 	spin?: boolean;
 }
 
-/**
- * The only static icon entrypoint for product UI. Feature code chooses a
- * semantic name here and never owns SVG geometry; the glyphs are Material
- * Symbols drawn by `@hawkr/icons`.
- */
 export default function AppIcon({
 	name,
 	size = 24,

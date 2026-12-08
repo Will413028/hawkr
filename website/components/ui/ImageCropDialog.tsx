@@ -66,67 +66,25 @@ import {
 } from "@/lib/media/seller-cover";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Instagram-style crop step for photo uploads.
- *
- * The crop frame stays fixed while the photo pans (drag) and zooms (wheel /
- * pinch / slider); the dimmed area outside the frame is the part of the
- * upload that will not be shown. A preview strip underneath renders the
- * same crop onto every real surface it will appear on (product card 4:3,
- * PDP 1:1, circular avatars, …) so users see the final visible range
- * before the file is uploaded.
- *
- * Feed it a queue of Files: each confirmed (or skipped) file is emitted
- * through `onCropped` and rides the existing staged-upload pipeline —
- * no backend changes involved. Closing mid-queue drops the remaining files.
- *
- * PROPOSED (needs the owner's sign-off) — split this module.
- * One ~2.4k-line component currently switches between FIVE editors through
- * four booleans on the crop config (`postEditor` / `sellerCoverEditor` /
- * `productEditor` / `avatarEditor` / generic), and the render is a five-way
- * nested ternary. Every consumer pays for all five plus react-easy-crop and
- * the HeroUI colour pickers. Suggested shape, no behaviour change:
- *   components/ui/image-crop/
- *     ImageCropDialog.tsx        — queue, Dialog shell, confirm / skip / close,
- *                                  processing + error state, editor selection
- *     useCropQueue.ts            — file queue, decode, natural size, cropReady
- *     editors/PostImageEditor.tsx        (ratio band, custom W:H, GIF branch)
- *     editors/SellerCoverEditor.tsx      (fill mode, background colour)
- *     editors/ProductImageEditor.tsx     (contain zoom, pan transform)
- *     editors/AvatarEditor.tsx           (fit switch, logo drag, backgrounds)
- *     editors/GenericCropEditor.tsx      (plain Cropper + zoom)
- *     SurfacePreviewStrip.tsx    — the shared canvas preview row
- * Each editor is then `next/dynamic`-loaded from the shell so a page that only
- * uploads avatars never ships the post/GIF path. Out of scope for this pass:
- * the five editors share ~15 pieces of state and the preview-draw effect, so
- * the split needs its own review rather than riding an a11y/token sweep.
- */
-
 export interface CropSurfacePreview {
 	label: string;
-	/** Aspect ratio of the destination surface (w / h). */
+
 	aspect: number;
-	/** How the final surface places the image. Defaults to cover. */
+
 	fit?: "cover" | "contain";
-	/** Rendered preview height in px. Defaults to 84. */
+
 	size?: number;
 	circle?: boolean;
 }
 
 export interface CropAspectOption {
 	label: string;
-	/** Frame aspect (w / h). */
+
 	aspect: number;
 }
 
-/** Canonical frame shared by the editor viewport and the feed-card preview. */
 export const POST_FEED_ASPECT = 4 / 3;
 
-/**
- * Feed-post ratio band supported by Hawkr's post editor. The upload keeps
- * the shape the seller chooses while the surface preview shows how the fixed
- * 4:3 feed card will frame it. Ordered tall → wide for predictable scanning.
- */
 export const POST_ASPECT_OPTIONS: ReadonlyArray<CropAspectOption> = [
 	{ label: "4:5 直式", aspect: 4 / 5 },
 	{ label: "1:1 方形", aspect: 1 },
@@ -138,7 +96,6 @@ export const POST_MIN_ASPECT = 4 / 5;
 export const POST_MAX_ASPECT = 1.91;
 type PostAspectMode = "original" | "preset" | "custom";
 
-/** Parse the second-level custom W:H control without guessing invalid input. */
 export function parseCustomAspectInput(
 	widthInput: string,
 	heightInput: string,
@@ -159,16 +116,6 @@ export function parseCustomAspectInput(
 	return aspect;
 }
 
-/**
- * The option closest to a photo's own shape, used as the per-file default so
- * the uploader usually never touches the control.
- *
- * Distance is measured in log space: a linear `|a - b|` would put 4:5 (0.8)
- * 0.2 from square but 4:3 (1.33) only 0.33 away while 1.91 sits 0.91 out, so
- * every portrait photo would drift toward the wider option. In log space a
- * ratio and its reciprocal are equidistant from square, which is what "closest
- * shape" means to a human.
- */
 export function closestAspectOption(
 	options: ReadonlyArray<CropAspectOption>,
 	naturalAspect: number,
@@ -188,28 +135,23 @@ export function closestAspectOption(
 }
 
 export interface CropConfig {
-	/** Crop frame aspect (w / h), or "original" to keep the photo's own. */
 	aspect: number | "original";
-	/**
-	 * When present the dialog renders a ratio picker. Generic configs default to
-	 * `closestAspectOption`; the post editor starts from the original photo.
-	 * `aspect` stays the fallback for files that fail to decode.
-	 */
+
 	aspectOptions?: ReadonlyArray<CropAspectOption>;
 	shape?: "rect" | "circle";
-	/** Destination surfaces rendered in the live preview strip. */
+
 	surfaces?: CropSurfacePreview[];
-	/** Shows a "使用原圖" action that forwards the file untouched. */
+
 	allowSkip?: boolean;
-	/** Enables the seller-cover fill-mode and background-colour editor. */
+
 	sellerCoverEditor?: boolean;
-	/** Enables full-image-first framing on the canonical 4:3 product canvas. */
+
 	productEditor?: boolean;
-	/** Enables portrait fill and complete-logo modes on a canonical canvas. */
+
 	avatarEditor?: boolean;
-	/** Enables the image-first, progressively disclosed post crop experience. */
+
 	postEditor?: boolean;
-	/** Long-side cap for the encoded output (px). */
+
 	maxOutput?: number;
 	title?: string;
 	description?: string;
@@ -324,12 +266,11 @@ const AVATAR_FIT_TOGGLE_CLASS =
 const IMAGE_CROP_EXIT_CONTENT_MS = 450;
 
 export interface ImageCropDialogProps {
-	/** Pending queue. Empty array = dialog closed. */
 	files: File[];
 	crop: CropPreset | CropConfig;
-	/** Fires once per file, in order, with the cropped (or skipped) File. */
+
 	onCropped: (file: File, index: number) => void;
-	/** Queue finished, or the user dismissed mid-way (remaining files drop). */
+
 	onClose: () => void;
 }
 

@@ -11,10 +11,8 @@ import { queryKeys } from "@/lib/query/keys";
 import type { SseConnectionStatus } from "@/lib/sse/client";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/** 250ms 合併連續事件，避免統計卡抖動與 API storm。 */
 export const SELLER_WORKSPACE_DEBOUNCE_MS = 250;
 
-/** 賣家工作區串流的連線狀態；訂單頁讀它顯示「即時同步已暫停」。provider 之外是 idle。 */
 export const SellerWorkspaceRealtimeStatusContext =
 	React.createContext<SseConnectionStatus>("idle");
 
@@ -22,7 +20,6 @@ export function useSellerWorkspaceRealtimeStatus(): SseConnectionStatus {
 	return React.useContext(SellerWorkspaceRealtimeStatusContext);
 }
 
-/** `enabled` 為 false（賣場還沒建立完成）時不開連線。回傳串流的連線狀態。 */
 export function useSellerWorkspaceRealtime(
 	enabled = true,
 ): SseConnectionStatus {

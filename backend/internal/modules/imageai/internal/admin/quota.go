@@ -30,7 +30,6 @@ func (s *Service) toQuota(ctx context.Context, r store.ImageaiQuota) (model.Admi
 	return model.AdminQuota{StoreID: r.StoreID, WeeklyLimit: r.WeeklyLimit, WeeklyUsage: used, Memo: r.Memo, Custom: true, Version: r.Version, UpdatedAt: r.UpdatedAt}, nil
 }
 
-// GetQuota 回傳一家店的每週額度與本週使用量；沒有個別設定時回預設額度（Custom 為 false）。店家不存在回 NotFound（A9-D41）。
 func (s *Service) GetQuota(ctx context.Context, storeID int64) (model.AdminQuota, error) {
 	if err := storeNotFound(ctx, s.d.Stores.Exists(ctx, storeID)); err != nil {
 		return model.AdminQuota{}, err
@@ -49,8 +48,6 @@ func (s *Service) GetQuota(ctx context.Context, storeID int64) (model.AdminQuota
 	return s.toQuota(ctx, row)
 }
 
-// UpdateQuota 為一家店個別設定每週額度（0 到 MaxWeeklyLimit）。沒有個別設定時不帶版本的呼叫建立它；已經有個別設定卻沒帶版本回 AlreadyExists
-// （VERSION_CONFLICT）；版本與目前的不符、或帶了版本但個別設定已被刪除回 VersionConflict。店家不存在或已退場回 NotFound（A9-D41）。
 func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (model.AdminQuota, error) {
 	l := loc(ctx)
 	if in.WeeklyLimit < 0 || in.WeeklyLimit > model.MaxWeeklyLimit {
@@ -100,7 +97,6 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 	return s.toQuota(ctx, row)
 }
 
-// DeleteQuota 刪除一家店的個別設定，回到預設額度。version 為 0 表示不檢查版本；不為 0 時必須與目前的相符。店家不存在（A9-D41）或沒有個別設定回 NotFound。
 func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID int64, version int64) error {
 	return s.d.Tx(ctx, func(ctx context.Context) error {
 		if err := storeNotFound(ctx, s.d.Stores.LockNotRetired(ctx, storeID)); err != nil {

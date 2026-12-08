@@ -265,7 +265,6 @@ func TestParseSkipsBlankLines(t *testing.T) {
 	}
 }
 
-// 引號欄位內含換行時，後面的錯誤行號仍是檔案的實際行號。
 func TestParseReportsTheRealLineAfterAMultiLineQuotedField(t *testing.T) {
 	content := csvOf(2026, func(d, l string) string {
 		switch d {

@@ -25,21 +25,14 @@ import { reviewerName } from "@/lib/reviews/reviewer-name";
 
 const PAGE_SIZE = 10;
 
-/** Wire `createdAt` is unix seconds or ms; render as a Taipei date. */
 function formatReviewDate(ts: number): string {
 	return formatTaipeiDate(ts);
 }
 
-/** Reply `repliedAt` is ISO 8601 UTC; render as a Taipei date. */
 function formatRepliedAt(iso: string): string {
 	return formatTaipeiDate(iso);
 }
 
-/**
- * Seller reply block under one buyer review: shows the existing 賣家回覆 (or a
- * 尚未回覆 hint) and an inline composer to post / edit it. On success it
- * invalidates the product-reviews query so the list re-fetches the saved reply.
- */
 function SellerReplyBlock({
 	review,
 	productId,
@@ -188,14 +181,6 @@ function SellerReplyBlock({
 	);
 }
 
-/**
- * Buyer reviews for one seller product, shown inside the 商品管理 reviews drawer.
- * Reads the same public list a buyer sees on the PDP (`fetchProductReviews`),
- * which now carries each review's seller `reply` ({ content, repliedAt }).
- *
- * Each review gets a 賣家回覆 block (SellerReplyBlock) to post / edit a reply via
- * `POST /app/sellers/reviews/{id}/reply` (#1174).
- */
 export default function ProductReviewsPanel({
 	productId,
 	productImage,

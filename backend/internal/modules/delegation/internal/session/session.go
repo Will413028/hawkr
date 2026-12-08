@@ -46,10 +46,6 @@ func toDelegationSession(s store.DelegationDelegatedOperationSession, now time.T
 	}
 }
 
-// DelegationPreflight 依序判斷（設計書 56 §7.1.4 P1）：管理員有沒有開通、店家存不存在、能不能營運、有沒有有效的
-// 授權、管理員或店家是不是已經在代行。只讀、可以重複呼叫（入口每 30 秒、focus 與每次建立前都會問）：不寫任何列。
-// 讀店家狀態失敗時原樣回傳 seller 的錯誤（seller 在行程內，沒有跨服務的「暫時讀不到」），不回「不允許」（那會告訴操作者
-// 一家大概可以代行的店不能代行）。
 func (m *Module) DelegationPreflight(ctx context.Context, in model.DelegationPreflightInput) (model.DelegationPreflight, error) {
 	return m.preflight(ctx, m.q(ctx), in, m.d.Now(), true)
 }
@@ -106,12 +102,6 @@ func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.Deleg
 
 const displayCodeAttempts = 3
 
-// StartDelegation 建立代行的 session，或重放同一把冪等鍵的 session（backend/docs/modules/delegation.md §3）：
-//   - 同一把 key：回既有的 session；尚未兌換時改簽 handoff code，已兌換時不回 code；內容不同是 9267。
-//   - 不同的 key、管理員已經在代行：9268；店家已經被代行：9269。
-//
-// 「同一位管理員、同一家店、不同的 key 就回既有的 session」是禁止的：回應會帶上一次請求的理由與案件編號，前端逐字
-// 比對後 502，操作者無從自救。能力由伺服端重新評估：要求的能力不在目前的授權內是 9262，不會被悄悄丟掉。
 func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationInput) (model.StartedDelegation, error) {
 	if err := validateStart(in); err != nil {
 		return model.StartedDelegation{}, err
@@ -296,8 +286,6 @@ func sameStartPayload(s store.DelegationDelegatedOperationSession, in model.Star
 	return s.ExpiresAt.Sub(s.IssuedAt) == time.Duration(in.TTLSeconds)*time.Second
 }
 
-// RedeemDelegationHandoff 以一次性的 handoff code 簽發 session 的 credential（設計書 56 §4.5、A29）。前面的端點沒有
-// 任何其他憑證，授權全靠 code：判斷是一句 CAS（見 RedeemDelegationHandoff 的 query），沒有列一律是 9282。
 func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (model.RedeemedDelegation, error) {
 	invalid := model.Deny(model.DenialHandoffInvalid, "此代行連結已失效，請回管理後台重新開始")
 	if !model.WellFormedToken(code, model.HandoffPrefix) {
@@ -317,9 +305,6 @@ func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (mode
 	return model.RedeemedDelegation{Credential: credential, Session: toDelegationSession(row, now)}, nil
 }
 
-// ResolveDelegation 以 credential 找回 session。activity 為 false 時完全唯讀（GET current 每 30 秒輪詢，輪詢若算活動，
-// 閒置逾時永遠不會發生）；為 true 時（代行資源的路由）在同一句順延閒置逾時。兩者回傳的內容相同。
-// 終態的 session 照常回傳（Status 是 expired 或 revoked），由呼叫方決定怎麼處理。
 func (m *Module) ResolveDelegation(ctx context.Context, credential string, activity bool) (model.DelegationSession, error) {
 	if credential == "" {
 		return model.DelegationSession{}, model.Deny(model.DenialCredentialInvalid, "缺少代行憑證")
@@ -346,7 +331,6 @@ func (m *Module) ResolveDelegation(ctx context.Context, credential string, activ
 	return toDelegationSession(row, now), nil
 }
 
-// TouchDelegation 順延進行中 session 的閒置逾時（代行請求成功之後呼叫），不回列；已結束、逾時或撤銷的 session 不受影響。
 func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
 	now := m.d.Now()
 	if err := m.q(ctx).TouchDelegationSessionByID(ctx, store.TouchDelegationSessionByIDParams{Now: now, IdleSince: model.IdleSince(now), ID: sessionID}); err != nil {
@@ -355,8 +339,6 @@ func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
 	return nil
 }
 
-// EndDelegation 結束 session（立刻到期）。任何方向都冪等：已經結束、到期、撤銷，甚至對不到任何 session 的 credential
-// 都成功——回 401 或 404 會讓前端停在「結果未知」而永遠關不掉工作區。
 func (m *Module) EndDelegation(ctx context.Context, credential string) error {
 	if credential == "" {
 		return nil
@@ -375,11 +357,6 @@ func (m *Module) EndDelegation(ctx context.Context, credential string) error {
 	return nil
 }
 
-// RevokeDelegation 撤銷 session（治理的動作，不是代行的能力）。已經到期或結束的也能撤銷，留下治理的痕跡；重放回傳
-// 第一次撤銷的列（revoked_at 不變、revision 不再加一）。
-//
-// 刻意不檢查管理員有沒有開通代行：撤銷只會讓權限變少，它也是治理側主動止血的路徑，鎖在
-// allowlist 後面等於在最需要剎車時讓剎車失效（設計書 56 §6.1.1）。
 func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegationInput) (model.DelegationSession, error) {
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > 200 {
 		return model.DelegationSession{}, model.Deny(model.DenialInvalidCommand, "revokeReason 必須為 1–200 字")
@@ -409,8 +386,6 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 	return out, err
 }
 
-// EndDelegationsOfAdmin 結束管理員進行中的代行（後台登出）。登出是操作者自己離開，不是不再信任這個人或授權：session 寫 ended_at 並把
-// expires_at 拉回現在（憑證立刻失效），不寫 REVOKED，它發起的排程也不取消，到點由重驗依當下的授權決定。
 func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error {
 	now := m.d.Now()
 	ids, err := m.q(ctx).EndActiveDelegationsOfActor(ctx, store.EndActiveDelegationsOfActorParams{
@@ -425,8 +400,6 @@ func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error
 	return nil
 }
 
-// EndDelegationsOfStore 結束這家店進行中的代行（憑證立刻失效，不寫 REVOKED）；店家停權、關店或等待刪除時呼叫，呼叫方要先取消該店的排程（social 的列在 delegation 之前鎖）。
-// 只有 UPDATE，在 seller 的 transaction 內呼叫時鎖順序是 seller 之後 delegation（由下往上）。
 func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID int64) error {
 	now := m.d.Now()
 	ids, err := m.q(ctx).EndActiveDelegationsOfStore(ctx, store.EndActiveDelegationsOfStoreParams{
@@ -441,8 +414,6 @@ func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID int64) error
 	return nil
 }
 
-// OnAdminRoleRevoked 在 identity 撤銷管理員角色的 transaction 內，若剩下的角色不再允許 delegation.sessions.create，
-// 撤銷這位管理員進行中的代行，不等代行自己到期。撤銷與事件同一個 transaction：這裡失敗時角色不會被撤銷。
 func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRevoked) error {
 	allowed, err := m.d.Identity.AdminAllows(ctx, e.AdminID, adminperm.DelegationSessionsCreate)
 	if err != nil {
@@ -491,7 +462,6 @@ func (m *Module) revokeActiveDelegationsOfAdmin(ctx context.Context, adminID int
 	return nil
 }
 
-// SetAdminEligibility 開通或撤回管理員的代行資格；撤回時一併取消他發起的排程、撤銷進行中的工作階段。
 func (m *Module) SetAdminEligibility(ctx context.Context, in model.AdminEligibilityChange) error {
 	if in.AdminID <= 0 || in.OperatorAdminID <= 0 {
 		return model.Deny(model.DenialAdminRequired, "缺少管理員身分")
@@ -516,7 +486,6 @@ func (m *Module) SetAdminEligibility(ctx context.Context, in model.AdminEligibil
 	})
 }
 
-// AdminEligible 判斷管理員是否已開通代行。
 func (m *Module) AdminEligible(ctx context.Context, adminID int64) (bool, error) {
 	return m.q(ctx).AdminDelegationEligible(ctx, adminID)
 }

@@ -1,25 +1,5 @@
 "use client";
 
-/**
- * S04｜自行開票責任條款（58A §S04）。
- *
- * 角色：①條款全文的閱讀處 ②**補簽**與推進 `SELF_ISSUE_PENDING` 的唯一路徑。
- * （裁決 C 之後本頁不再是 S02 送審的前置——勾選框已在送審表單裡。）
- *
- * 🔴 **主 CTA 的判準是 `taxReviewStatus === "SUBMITTED"`，不是 `effective === false`。**
- * 判準退化的兩種方向都會壞，而且都不會轉紅：
- *   讀「簽過沒」⇒ 端點 19 送審時就寫了 `attested_at` ⇒ CTA 對送過審的人永遠不渲染
- *   讀 `effective === false` ⇒ 在 `DRAFT` 也成立 ⇒ 對還沒送審的人渲染一顆必回 9321 的鍵
- * ⇒ 本頁因此**必須同時消費端點 17**，不能只靠端點 21。
- *
- * 🔴 **不渲染「接受帳號」**：端點 21 的 `acceptedByAccountId` 恆為空字串
- * （`seller_tax_profiles` 沒有存接受人，見 `grpc/query.go`）。渲染一個永遠空白的欄位
- * 比不顯示更糟。要查是誰簽的走 ADM 稽核主控台的狀態歷程。
- *
- * 🔴 **「下載條款」不走 `termsKey`**：它同樣恆為空字串。連到既有的服務條款正文
- * （已上線、被 `tests/legal-policy-consistency.test.ts` 覆蓋），不給一個點不開的連結。
- */
-
 import * as React from "react";
 import { BackLink } from "@/components/shared/BackLink";
 import Link from "@/components/shared/Link";
@@ -43,7 +23,7 @@ import {
 
 const OVERVIEW_HREF = "/seller-center/invoices";
 const TAX_STATUS_HREF = "/seller-center/invoices/tax-status";
-/** 既有權威正文：服務條款第二章已明定賣家為發票銷售人。 */
+
 const TERMS_FULLTEXT_HREF = "/terms#fees";
 
 export function SelfIssueTermsPage() {

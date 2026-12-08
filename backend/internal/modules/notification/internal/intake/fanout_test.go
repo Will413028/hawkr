@@ -13,8 +13,6 @@ import (
 	"github.com/riverqueue/river/rivertype"
 )
 
-// fan-out 的排頁 job：同一頁尚未結束的合併；River 的唯一性選項要求 ByState 含 available、pending、running、scheduled（缺任何一個，Insert 就回
-// 選項錯誤），Completed 排除（完成的頁不擋之後的重跑）。
 func TestFanoutPageJobStatesFollowRiverRulesAndExcludeCompleted(t *testing.T) {
 	t.Parallel()
 	o := fanoutOpts().UniqueOpts
@@ -33,7 +31,6 @@ func TestFanoutPageJobStatesFollowRiverRulesAndExcludeCompleted(t *testing.T) {
 	}
 }
 
-// 用真的 River client 排入：選項驗證在碰資料庫之前，連不上資料庫的錯誤代表驗證已通過；假的 enqueuer 會吞掉選項錯誤。
 func TestRiverAcceptsTheFanoutInsertOpts(t *testing.T) {
 	t.Parallel()
 	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/none?connect_timeout=1")

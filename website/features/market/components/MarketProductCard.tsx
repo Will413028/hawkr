@@ -17,27 +17,17 @@ import { sellerPath } from "@/lib/seo/urls";
 interface Props {
 	product: MarketProductItem;
 	priority?: boolean;
-	/**
-	 * Lists that render a complete initial dataset use eager loading so a
-	 * vertical scroll never becomes the trigger for an existing card image.
-	 * `priority` remains separate and is reserved for the single LCP card.
-	 */
+
 	imageLoading?: "eager" | "lazy";
-	/** GA4 item_list context, threaded from the list that renders this card. */
+
 	listContext?: { listId: string; listName: string };
 	index?: number;
-	/**
-	 * 預覽模式：layout 與真實列表完全一致，但鎖掉所有互動
-	 * — FavoriteButton / 數量步進器 / AddToCartButton / RestockNotifyButton 全部不能按；
-	 * 改用「預覽」chip 取代右上角愛心位置。
-	 * 點圖片 / 標題仍會走 `product.href`（由父層設成預覽詳情頁路徑）。
-	 */
+
 	previewMode?: boolean;
-	/** Seller storefront preview: the primary card link opens a read-only drawer. */
+
 	storefrontPreviewMode?: boolean;
 }
 
-/** 1.2萬-style compaction so six-digit counts don't blow out the price row. */
 function formatCompactCount(value: number): string {
 	if (value < 10000) return String(value);
 	const wan = Math.round((value / 10000) * 10) / 10;

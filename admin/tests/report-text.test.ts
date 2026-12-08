@@ -14,11 +14,6 @@ import {
 	reportStatusText,
 } from "../src/app/admin/violation-reports/report-text";
 
-/**
- * 通報與案件的名稱（admin 的單端表）：契約的每個值都有名稱，UNSPECIFIED 與不認得的值是「未知」；
- * 契約新增一個值而這張表沒補，測試會轉紅，而不是畫面上默默顯示「未知」。
- */
-
 function valuesOf<E extends number>(
 	enumObject: Record<string, string | E>,
 	unspecified: E,

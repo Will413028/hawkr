@@ -1,4 +1,3 @@
-// Package profile 提供買家 profile 與頭像操作。
 package profile
 
 import (
@@ -25,7 +24,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB             *db.DB
 	Media          model.Media
@@ -34,12 +32,10 @@ type Deps struct {
 	Logger         *slog.Logger
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service {
 	if deps.NicknameNumber == nil {
 		deps.NicknameNumber = func() int {
@@ -53,9 +49,6 @@ func New(deps Deps) *Service {
 	return &Service{deps: deps}
 }
 
-// Create 在建帳的 transaction 內建立帳號唯一的買家（ADR 2026-09-30-account-created-provisions-buyer）。買家不是
-// identity 的角色，不授予任何角色。一個帳號一生只有一個買家：同一帳號再建立違反 buyers_account，回錯誤使建帳整筆
-// 回滾，不重讀、不補建。
 func (service *Service) Create(ctx context.Context, accountID int64, suggested string) error {
 	if err := model.Positive(accountID); err != nil {
 		return err
@@ -78,7 +71,6 @@ func (service *Service) Create(ctx context.Context, accountID int64, suggested s
 	return nil
 }
 
-// Profile 讀取帳號目前存活的 stint。
 func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Profile{}, err
@@ -90,7 +82,6 @@ func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, e
 	return stint.Profile(buyerRow), nil
 }
 
-// CurrentBuyerID 只讀取現任 stint 的業務鍵。
 func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (int64, error) {
 	if err := model.Positive(accountID); err != nil {
 		return 0, err
@@ -102,7 +93,6 @@ func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (in
 	return id, nil
 }
 
-// ProfileByBuyerID 讀取存活 profile；closed stint 回 NotFound。
 func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.Profile, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Profile{}, err
@@ -117,7 +107,6 @@ func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.P
 	return stint.Profile(buyerRow), nil
 }
 
-// LockActive 在呼叫方的 transaction 內以 FOR KEY SHARE 確認 stint 是營運中；沒有 transaction 是呼叫端的錯誤。
 func (service *Service) LockActive(ctx context.Context, id int64) error {
 	if err := model.Positive(id); err != nil {
 		return err
@@ -128,7 +117,6 @@ func (service *Service) LockActive(ctx context.Context, id int64) error {
 	return stint.RequireActiveShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
-// LockNotClosed 在呼叫方的 transaction 內以 FOR KEY SHARE 確認 stint 尚未關閉（刪除中也放行）；沒有 transaction 是呼叫端的錯誤。
 func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
 	if err := model.Positive(id); err != nil {
 		return err
@@ -139,8 +127,6 @@ func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
 	return stint.RequireNotClosedShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
-// ShareLockByAccount 在呼叫方的 transaction 內以 FOR KEY SHARE 鎖住帳號唯一的買家列，並回報買家是否已關閉（CLOSED）；
-// 刪除中（PENDING_DELETION）還不算關閉。帳號沒有買家回 NotFound；沒有 transaction 是呼叫端的錯誤。
 func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error) {
 	if err := model.Positive(accountID); err != nil {
 		return false, err
@@ -155,7 +141,6 @@ func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64)
 	return row.Status == string(model.Closed) || row.PiiClearedAt != nil, nil
 }
 
-// AccountIDByBuyerID 只讀取 stint 的帳號鍵，包含已關閉的歷史 stint。
 func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64, error) {
 	if err := model.Positive(id); err != nil {
 		return 0, err
@@ -167,8 +152,6 @@ func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64
 	return row.AccountID, nil
 }
 
-// ListLiveAccounts 回傳 buyer_id 大於 afterBuyerID、尚未關閉（營運中與刪除中）的買家與其帳號，依 buyer_id 由小到大，最多 limit 筆
-// （1 到 MaxLiveAccountsPage）；回傳不足 limit 筆即沒有更多。不加鎖：讀到的買家之後可能被關閉，寫入端要自己用 ShareLockByAccount 守門。
 func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID int64, limit int) ([]model.AccountRef, error) {
 	if afterBuyerID < 0 || limit < 1 || limit > model.MaxLiveAccountsPage {
 		return nil, apperr.InvalidInput("買家分頁參數不合法")
@@ -184,7 +167,6 @@ func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID int64
 	return out, nil
 }
 
-// BatchDisplay 批次讀取顯示資料，CLOSED stint 回 Deleted 且不回個資。
 func (service *Service) BatchDisplay(ctx context.Context, ids []int64) ([]model.Display, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -211,7 +193,6 @@ func (service *Service) BatchDisplay(ctx context.Context, ids []int64) ([]model.
 	return result, err
 }
 
-// BatchMeta 批次讀取存活 profile；未找到的 ID 略過。
 func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Profile, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -227,7 +208,6 @@ func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Pro
 	return result, err
 }
 
-// ResolvePrincipals 回傳存活 buyer_id 到 account_id 的映射；未回傳的 ID 為 unresolved。
 func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map[int64]int64, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -243,7 +223,6 @@ func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map
 	return result, err
 }
 
-// BuyerIDsByAccount 列出帳號所有目前與歷史 stint。
 func (service *Service) BuyerIDsByAccount(ctx context.Context, id int64) ([]int64, error) {
 	if err := model.Positive(id); err != nil {
 		return nil, err
@@ -255,13 +234,11 @@ func (service *Service) BuyerIDsByAccount(ctx context.Context, id int64) ([]int6
 	return result, nil
 }
 
-// StatsForAdmin 計算目前存活買家數量。
 func (service *Service) StatsForAdmin(ctx context.Context) (model.AdminStats, error) {
 	count, err := store.New(service.deps.DB.Conn(ctx)).Stats(ctx)
 	return model.AdminStats{Total: count}, err
 }
 
-// Validate 驗證提供的 profile 欄位，並正規化聯絡電話。
 func Validate(input *model.UpdateProfileInput, now time.Time) error {
 	if input.DisplayName != nil {
 		name := strings.TrimSpace(*input.DisplayName)
@@ -298,10 +275,6 @@ func nullableText(value string) *string {
 	return &value
 }
 
-// UpdateProfile 在買家列鎖內合併提供的欄位；未提供的欄位保留原值。
-// ExpectedVersion 必填；沒有任何欄位改變、也沒有換頭像時不寫入，版本不變。
-// AvatarStagedToken 帶上傳完成的 staged token 時換頭像：在同一個版本條件的 transaction 內，通過版本與合併後的文字驗證後 Confirm 新資產，
-// 寫入文字欄位與頭像，並把被換掉的資產 MarkDeleted；任何一步失敗整筆回滾，新資產仍是暫存。
 func (service *Service) UpdateProfile(ctx context.Context, input model.UpdateProfileInput) (model.Profile, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.Profile{}, err

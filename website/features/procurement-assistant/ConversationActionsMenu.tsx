@@ -5,29 +5,17 @@ import { createPortal } from "react-dom";
 import AppIcon from "@/components/shared/AppIcon";
 
 interface ConversationActionsMenuProps {
-	/** 給 aria-label 用的對話名稱（沒有標題時是最後一則訊息）。 */
 	label: string;
 	onRename: () => void;
 	onDelete: () => void;
 }
 
-/** 與 CSS 的 min-width 同值；用來把選單右緣對齊觸發鈕右緣。 */
 const MENU_WIDTH = 148;
-/** 距視窗邊緣的安全距離。 */
+
 const VIEWPORT_EDGE = 12;
 
 type MenuPosition = { left: number; top: number };
 
-/**
- * 側欄 agent 列的「⋯」動作選單。就地彈出（錨定在觸發鈕下方），不從右側
- * 滑出 Drawer——ChatGPT／Codex 的列動作都是就地小選單，滑出面板對「改個
- * 名字」這種輕動作太重。
- *
- * a11y 語法沿用 seller-orders 那一組既有的列動作選單（`aria-haspopup`／
- * `aria-expanded`／`role="menu"`＋`role="menuitem"`、點外面與 Esc 關閉、
- * 關閉後焦點回觸發鈕）——同一個互動語意不長出第二套慣例。改名不在這裡
- * 開輸入框：選了之後由列本身進入就地編輯，選單只負責發號令。
- */
 export default function ConversationActionsMenu({
 	label,
 	onRename,
@@ -45,21 +33,6 @@ export default function ConversationActionsMenu({
 		if (returnFocus) triggerRef.current?.focus();
 	}, []);
 
-	/**
-	 * 量觸發鈕的位置，用 fixed 座標開選單。
-	 *
-	 * 不能用 absolute：側欄是 `overflow: hidden`、列表是 `overflow-y: auto`
-	 * （styles/features/messages.css），absolute 子層會被裁掉——實機上就是
-	 * 只露出第一個項目、第二個被切掉。fixed 不受祖先 overflow 裁切。
-	 * 右對齊用 `right` 而不是 `left`，就不必先量選單自己的寬度。
-	 * 下方空間不足時往上開。
-	 */
-	/**
-	 * 用 left／top 而不是 right／bottom：那兩個是相對「初始包含塊」的邊，
-	 * 而它的寬高不一定等於 innerWidth／clientWidth（捲軸算法差 15px，實測
-	 * 對不齊）。left／top 與 getBoundingClientRect 同一個原點，沒有這問題。
-	 * 高度不用估——先往下開，落地後由 layout effect 依實測高度決定要不要翻上。
-	 */
 	const reposition = React.useCallback((): boolean => {
 		const rect = triggerRef.current?.getBoundingClientRect();
 		if (!rect) return false;

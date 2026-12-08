@@ -43,11 +43,6 @@ func TestRecheck_J24_PassesCancelEvidenceThrough(t *testing.T) {
 	}
 }
 
-// J23／J25 一律不帶那兩欄（傳 nil）。
-//
-// 🔴 這不只是「用不到」：SQL 那側是 COALESCE(narg, 原值) ⇒ nil 代表**不動它**。
-// 若這裡誤傳了值，J23（取消請求被回絕）會在資料上留下一份「取消成立」的證據，
-// 而那次取消其實沒有生效。
 func TestRecheck_NonJ24_LeavesCancelEvidenceUntouched(t *testing.T) {
 	cases := []struct {
 		name  string

@@ -107,8 +107,6 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 	}
 }
 
-// 舊的 BaseEvent 帶 correlation_id 與 metadata（omitempty）：relay 的 baseEvent 少了這兩個，是因為舊 publisher 從來不設它們。
-// 這個測試守住「舊的 omitempty」這個前提。
 func TestLegacyBaseEventOmitsTheKeysTheRelayDoesNotCarry(t *testing.T) {
 	old := oldFields(t, mqEvents, "BaseEvent")
 	mine := newFields(reflect.TypeOf(baseEvent{}))

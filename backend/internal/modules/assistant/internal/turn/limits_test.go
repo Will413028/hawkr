@@ -23,7 +23,6 @@ func wantLimit(t *testing.T, err error, sentinel error) {
 	}
 }
 
-// 同一位買家同時進行中的輪次（跨對話）最多 2 輪；第 3 輪被擋、別的買家不受影響，輪次結束後釋放名額。
 func TestAtMostTwoConcurrentTurnsPerBuyerAcrossSessions(t *testing.T) {
 	g := newGatedLLM()
 	e := newExecutor(t, g, &fakeOrders{}, func(c *Config) { c.MaxSubmitsPerMinute = 100 })
@@ -52,7 +51,6 @@ func TestAtMostTwoConcurrentTurnsPerBuyerAcrossSessions(t *testing.T) {
 	collect(t, e, buyer, ref.TurnID, "")
 }
 
-// 每分鐘最多 10 次：第 11 次被擋，窗口過去後恢復；被擋的送出不佔名額。
 func TestAtMostTenSubmitsPerMinutePerBuyer(t *testing.T) {
 	clock := newClock()
 	e := newExecutor(t, textLLM("嗨"), &fakeOrders{}, func(c *Config) {
@@ -82,7 +80,6 @@ func TestAtMostTenSubmitsPerMinutePerBuyer(t *testing.T) {
 	collect(t, e, buyer, ref.TurnID, "")
 }
 
-// 已受理請求的冪等重送不計入也不受上限影響：次數用完、同時輪次已滿時仍回原本的 Ref。
 func TestIdempotentReplayIsExemptFromBothLimits(t *testing.T) {
 	g := newGatedLLM()
 	e := newExecutor(t, g, &fakeOrders{}, func(c *Config) {
@@ -106,7 +103,6 @@ func TestIdempotentReplayIsExemptFromBothLimits(t *testing.T) {
 	collect(t, e, buyer, first.TurnID, "")
 }
 
-// 失敗路徑都釋放同時輪次的名額：建立對話失敗多次之後，仍不會撞上同時輪次上限。
 func TestFailedSubmitsReleaseTheConcurrencySlot(t *testing.T) {
 	e := newExecutor(t, textLLM("嗨"), &fakeOrders{}, func(c *Config) {
 		c.Sessions = failingSessions{c.Sessions}
@@ -124,7 +120,6 @@ func TestFailedSubmitsReleaseTheConcurrencySlot(t *testing.T) {
 	}
 }
 
-// 受理前失敗的送出（建立對話失敗、對話不存在）不留紀錄，不佔每分鐘的名額：失敗次數超過上限之後，成功的送出仍被受理。
 func TestFailedSubmitsDoNotCountTowardsThePerMinuteLimit(t *testing.T) {
 	clock := newClock()
 	var failing atomic.Bool
@@ -163,7 +158,6 @@ func (s toggledFailingSessions) Create(ctx context.Context, req *session.CreateR
 	return s.Service.Create(ctx, req)
 }
 
-// 兩個上限都超過時，RetryAfter 取較長的那個，而且被擋的送出不記進每分鐘的次數。
 func TestBothLimitsExceededReturnsTheLongerRetryAfter(t *testing.T) {
 	clock := newClock()
 	g := newGatedLLM()
@@ -186,7 +180,6 @@ func TestBothLimitsExceededReturnsTheLongerRetryAfter(t *testing.T) {
 	collect(t, e, buyer, ref.TurnID, "")
 }
 
-// Abort 讓進行中的一輪以失敗結束：終止事件是 error，名額釋放，同一個對話可以再送。
 func TestAbortEndsTheTurnAsFailedAndReleasesTheSession(t *testing.T) {
 	g := newGatedLLM()
 	e := newExecutor(t, g, &fakeOrders{}, nil)
@@ -229,7 +222,6 @@ func (f *failOnceCreate) Create(ctx context.Context, req *session.CreateRequest)
 	return f.Service.Create(ctx, req)
 }
 
-// 第一次受理還在進行時，同一個鍵、不同內容的重送要等第一次的結果；第一次失敗不留紀錄，所以這個重送當新請求受理，不是內容不符。
 func TestMismatchedRetryWaitsForAFailingFirstAcceptance(t *testing.T) {
 	f := &failOnceCreate{Service: session.InMemoryService(), entered: make(chan struct{}, 1), release: make(chan struct{})}
 	e := newExecutor(t, textLLM("嗨"), &fakeOrders{}, func(c *Config) { c.Sessions = f })

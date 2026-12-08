@@ -9,8 +9,6 @@ function requestFor(imageUrl: string): NextRequest {
 	return new NextRequest(`${PROXY}?url=${encodeURIComponent(imageUrl)}`);
 }
 
-/** Stub global fetch so an allowed upstream returns a tiny image — proves the
- *  request cleared the host allowlist without touching the network/MSW. */
 function stubImageFetch(): ReturnType<typeof vi.fn> {
 	const mock = vi.fn(async () => {
 		return new Response(new Uint8Array([1, 2, 3]), {

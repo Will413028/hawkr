@@ -36,10 +36,6 @@ func (m *Service) q(ctx context.Context) *store.Queries {
 	return store.New(m.d.DB.Conn(ctx))
 }
 
-// CheckAppVersion 判斷 clientVersion 是否低於門檻、必須強制更新。
-//
-// 一律 fail-open：沒有設定、門檻或 App 送來的版本格式不對，都回傳不需要更新，不讓設定錯誤把
-// 使用者擋在門外。這兩種情況各記一筆 log，是發現設定漏填的唯一線索。
 func (m *Service) CheckAppVersion(ctx context.Context, appType model.AppType, clientVersion string) (model.VersionCheck, error) {
 	if err := validateAppType(appType); err != nil {
 		return model.VersionCheck{}, err
@@ -73,7 +69,6 @@ func (m *Service) CheckAppVersion(ctx context.Context, appType model.AppType, cl
 	return result, nil
 }
 
-// AppVersionGate 回傳一組門檻設定（後台）。
 func (m *Service) AppVersionGate(ctx context.Context, appType model.AppType) (model.AppVersionGate, error) {
 	if err := validateAppType(appType); err != nil {
 		return model.AppVersionGate{}, err
@@ -88,7 +83,6 @@ func (m *Service) AppVersionGate(ctx context.Context, appType model.AppType) (mo
 	return toGate(row), nil
 }
 
-// ListAppVersionGates 回傳全部門檻設定（後台）。
 func (m *Service) ListAppVersionGates(ctx context.Context) ([]model.AppVersionGate, error) {
 	rows, err := m.q(ctx).ListAppVersionGates(ctx)
 	if err != nil {
@@ -101,8 +95,6 @@ func (m *Service) ListAppVersionGates(ctx context.Context) ([]model.AppVersionGa
 	return out, nil
 }
 
-// CreateAppVersionGate 建立一組還沒有設定的門檻（後台）。那一組已經存在時回 AlreadyExists、不覆寫：
-// 以 key 建立而沒有帶版本，就只能建立（ADR 2026-09-25-optimistic-concurrency-etag D3）。
 func (m *Service) CreateAppVersionGate(ctx context.Context, g model.AppVersionGate) (model.AppVersionGate, error) {
 	if err := validateGate(g); err != nil {
 		return model.AppVersionGate{}, err
@@ -124,8 +116,6 @@ func (m *Service) CreateAppVersionGate(ctx context.Context, g model.AppVersionGa
 	return toGate(row), nil
 }
 
-// UpdateAppVersionGate 整筆覆寫一組已經存在的門檻（後台）。version 是讀取時拿到的版本，
-// 與目前的不符就回 VersionConflict、不寫入。
 func (m *Service) UpdateAppVersionGate(ctx context.Context, g model.AppVersionGate, version int64) (model.AppVersionGate, error) {
 	if err := validation.RequireVersion("版本門檻", version); err != nil {
 		return model.AppVersionGate{}, err

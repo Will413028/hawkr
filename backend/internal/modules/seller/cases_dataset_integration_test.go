@@ -58,8 +58,6 @@ func idsOfReports(reports []AdminReport) []uuid.UUID {
 	return out
 }
 
-// 清單的篩選與判定式是同一個定義：ListReports(state) 的集合等於 Report.State() 的集合，ListCases(state) 同理，生效的類別、店家、案件篩選也一致；
-// 翻頁不漏不重。資料集含每種通報狀態：待分案、在進行中的案件、沒有案件而有結果、在已結案的案件、移動過、原案件被清空。
 func TestListMembershipEqualsTheStatePredicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -186,11 +184,6 @@ func TestListMembershipEqualsTheStatePredicates(t *testing.T) {
 	}
 }
 
-// 案件導出的措施的定義在 SQL 有四處寫法：CaseMeasureCounts（可用性用），與措施清單三支查詢（AdminMeasures、AdminMeasuresPendingRequests、AdminMeasuresReviewDue）的
-// source_case_id 篩選；source_report_id 的篩選在三支清單查詢也各一份。四處都要等於預期的集合，所以資料集同時要讓三條清單路徑各自有成員、也各自有「導出但不屬於這條路徑」
-// 與「屬於這條路徑但沒有導出」的措施：只有明確連結的（RISK 停權沒有來源通報）、認定以案件的通報為來源的、引用既有認定的、已撤銷的、兩個案件共用一個認定（來源通報在不同案件）、
-// 與案件無關的；待處理的請求（申覆與解除請求，收件匣）；複審到期與還沒到期的 RISK 措施。
-// RISK 措施沒有認定，所以複審到期這條路徑只有明確連結的那一邊（source_case_id = 案件）有成員，source_report_id 的篩選在這條路徑上一定是空的。
 func TestDerivedMeasuresHaveOneDefinitionInAllFourQueries(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -335,8 +328,6 @@ func (f *fixture) warningCitingExisting(t *testing.T, storeID int64, from Measur
 	return r.Measure
 }
 
-// 從案件建立措施：任何種類與依據都可以連到案件；別家店的案件是 invalid_argument（SourceCaseID）、不存在的也是、已結案的是 failed_precondition；
-// 連結之後的措施算案件導出的措施；同一個 request_id 換了案件是不同的請求。
 func TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -431,8 +422,6 @@ func TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore(t *testing.T) {
 	}
 }
 
-// can_cite_as_source 與 can_* 的表格：每個情境各嘗試一次每個動作，動作成功 ⇔ 可用性說可以。每個情境、每個動作都在新建立的店家與案件上做（動作會改狀態）。
-// 涵蓋通報的每個原因（已有結果、已分案、還沒分案、不在進行中的案件、認定的來源、案件有導出措施而它是最後一筆、結果被否定、店家已關閉）與案件的每個原因。
 func TestReportAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 	t.Parallel()
 	type scenario struct {
@@ -742,7 +731,6 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 	}
 }
 
-// 隨機的指令序列（固定種子）：每個動作都先看可用性，指令成功 ⇔ 可用性說可以；每個指令之後全部案件的跨列不變量都成立（I1–I6）。
 func TestRandomCommandSequencesKeepTheInvariantsAndAvailabilityHonest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

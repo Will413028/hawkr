@@ -48,18 +48,9 @@ interface UseMarketProductsOptions {
 	fetchParams: MarketFetchParams;
 	restoredSnapshot?: MarketListSnapshot | null;
 	enableActivationRefresh?: boolean;
-	/** Enable freshness checks for filtered/sorted/viewer-scoped lists without
-	 * switching their requests to the canonical endpoint. Preview stays opt-out. */
+
 	enableScopedActivationRefresh?: boolean;
-	/**
-	 * Whether `initialProducts` are the authoritative page-1 for `fetchParams`.
-	 * The canonical (no-filter) `/market/products` first page is server-rendered
-	 * into the ISR HTML (true); a client-applied filter passes false so the query
-	 * fetches its own page 1 instead of seeding from the canonical products of a
-	 * different key. A back-navigation snapshot always seeds regardless.
-	 * Defaults to true so existing callers (e.g. the seller import preview, which
-	 * seeds authoritative preview products) keep their current behaviour.
-	 */
+
 	seedInitialData?: boolean;
 }
 

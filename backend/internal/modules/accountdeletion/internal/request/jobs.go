@@ -14,7 +14,6 @@ import (
 
 const pendingBatchSize int32 = 100
 
-// Reconcile 按 account_id 掃描待辦；單筆失敗不阻斷同批或後續批次。
 func (s *Service) Reconcile(ctx context.Context) error {
 	var cursor int64
 	var failures []error

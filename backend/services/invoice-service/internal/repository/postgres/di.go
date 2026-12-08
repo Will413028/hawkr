@@ -1,8 +1,3 @@
-// Package postgres 是 Layer 2：thin adapter。
-//
-// 每個 repo 用 fx.Annotate + fx.As 綁到 internal/domain 的介面；querier 一律
-// gen.New(database.GetDBTX(ctx, pool)) 現取，交易感知，不自己 Begin/Commit。
-// mapper.go 是 AppKey 密文↔明文的唯一收斂點（§4.2.1）。
 package postgres
 
 import (
@@ -15,7 +10,6 @@ import (
 	"go.uber.org/fx"
 )
 
-// Module 是 Layer 2 的組裝。
 var Module = fx.Module("repository.postgres",
 	fx.Provide(NewKeyRing),
 
@@ -39,14 +33,6 @@ var Module = fx.Module("repository.postgres",
 	fx.Provide(fx.Annotate(NewProviderCutoverRepository, fx.As(new(domain.ProviderCutoverRepository)))),
 )
 
-// NewKeyRing 由 Config ＋ config.Module 已 provide 的 current cipher 組出 KeyRing。
-//
-// 為什麼 prev cipher 在這裡建而不是在 config：KeyRing 唯一的消費者是本 package 的
-// mapper，而「回 nil 代表沒有 fallback 可試」這個約定是解密語意的一部分。config 那層
-// provide 一個可能為 nil 的 *crypto.Cipher 進 fx 圖，只會讓其他消費者踩到 nil。
-//
-// 🔴 三個 fail-closed 檢查都在 boot 期：起不來遠比「跑起來之後每一列都解不開」好，
-// 後者的症狀是 AMEGO 回 code 16，看起來像賣家貼錯 key。
 func NewKeyRing(cfg *config.Config, current *crypto.Cipher) (*KeyRing, error) {
 	cur, err := toKeyVersion(cfg.Encryption.MasterKeyVersion, "INVOICE_ENCRYPTION_MASTER_KEY_VERSION")
 	if err != nil {
@@ -82,11 +68,6 @@ func toKeyVersion(v int, envName string) (int16, error) {
 	return int16(v), nil
 }
 
-// RepositorySet 把全部 17 個 repository 介面聚成一個 fx.In，只有一個用途：讓
-// di_test.go 一次要求全部，圖裡少任何一個都會在測試裡紅，而不是等到開機。
-//
-// 業務程式碼**不要**注入它——那會讓 usecase 拿到它用不到的十幾個依賴，
-// 也讓「這個 usecase 真正依賴什麼」從簽章上看不出來。
 type RepositorySet struct {
 	fx.In
 

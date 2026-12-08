@@ -31,48 +31,24 @@ export interface SortLink {
 
 interface MarketProductsListProps {
 	products: MarketProductItem[];
-	/**
-	 * Pre-resolved sort options with hrefs. The parent server component
-	 * builds the URLs (it already owns URL state) so this client doesn't
-	 * need a function prop — functions can't cross the server/client
-	 * boundary in App Router.
-	 */
+
 	sortLinks: SortLink[];
 	currentSort: string;
-	/**
-	 * True when the "追蹤中" tab is active. Drives the empty-state copy
-	 * and triggers an on-mount page-1 fetch through the BFF, because SSR
-	 * cannot reach the authenticated `followed_seller_only` endpoint.
-	 */
+
 	isFollowMode?: boolean;
 	hasActiveFilters?: boolean;
-	/** Filter snapshot reused for load-more requests. */
+
 	fetchParams: MarketFetchParams;
-	/** Page size for both the initial SSR fetch and follow-up pages. */
+
 	pageSize: number;
-	/** True when the initial SSR page was already the last one. */
+
 	initialDone: boolean;
-	/**
-	 * Whether `products` are the authoritative page-1 for `fetchParams`. The
-	 * canonical (no-filter) route seeds true; a client-applied filter passes
-	 * false so the grid fetches its own page 1. Defaults to true (preview seeds
-	 * its own authoritative products).
-	 */
+
 	seedInitialData?: boolean;
-	/**
-	 * Preview mode for the seller-side import preview shell. Skips snapshot
-	 * persistence, pagination, analytics emission
-	 * and turns the sort nav into non-interactive labels. Cards already honor
-	 * their own `previewMode` for cart / favourite / restock gating.
-	 */
+
 	previewMode?: boolean;
 }
 
-/**
- * Pure product grid. Tab state, login gating, and nearby sorting all
- * live one level up in `MarketClientShell` → `FeedStories`, mirroring
- * the feed page (`InfiniteFeed` is similarly stateless about tabs).
- */
 export default function MarketProductsList({
 	products: initialProducts,
 	sortLinks,

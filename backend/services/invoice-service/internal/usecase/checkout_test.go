@@ -106,12 +106,6 @@ func TestResolveMode_LeafR1_InvoiceExemptToPlatformReceipt(t *testing.T) {
 		"")
 }
 
-// 🔴 preview 與 Prepare 必須把 **同一個** SellerReceiptAuthorized 值餵進決策樹。
-//
-// 為什麼不在 previewOf 那一層驗：ResolveModeOutput **沒有 status 欄位**，而已授權與
-// 未授權的差別正好只在 status（PENDING vs AWAITING_MANUAL）⇒ 從 preview 的輸出看
-// 兩者完全相同，那樣的測試對這條線零鑑別力（拿掉 checkout.go 那一行也不會轉紅）。
-// 所以直接驗組裝函式本身。
 func TestFulfillmentInputFor_CarriesReceiptAuthorization(t *testing.T) {
 	authorized := time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
 	now := time.Date(2026, time.September, 2, 0, 0, 0, 0, time.UTC)
@@ -192,10 +186,6 @@ func TestResolveMode_LeafB2C_AmegoAuto(t *testing.T) {
 	}
 }
 
-// TestResolveMode_LeafB2B_AmegoAuto 走 E 節點的「是」分支。
-//
-// preview 沒有買家輸入可讀（那是 confirm 的事），所以 B2B 的來源只有一個：
-// 買家的預設常用發票資料是 TAX_ID 型。這也是 §6.1.2(a) 的 defaultProfile 的用途。
 func TestResolveMode_LeafB2B_AmegoAuto(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	h.prefs.def, h.prefs.defFound = taxIDPreference(), true
@@ -269,10 +259,6 @@ func TestResolveMode_AmountBreakdownIsClampedAtZero(t *testing.T) {
 	}
 }
 
-// TestResolveMode_IntakeLimitOnlyDuringPendingWindow 守 §6.1.2(a) 的
-// 「`intakeLimit` 非待審期間為 null」。
-//
-// 陰性面才是保證本身：已核定的賣家若回一組全 0 的上限，前端會顯示「已達上限」。
 func TestResolveMode_IntakeLimitOnlyDuringPendingWindow(t *testing.T) {
 	approved := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	if approved.previewOf(t, nil).IntakeLimit.Applicable {
@@ -299,9 +285,6 @@ func TestResolveMode_IntakeLimitOnlyDuringPendingWindow(t *testing.T) {
 	}
 }
 
-// TestResolveMode_IntakeLimitIsOrNotAnd 守 §6.1.2 C5 第 2 條：兩個上限是 OR。
-//
-// 寫成 AND 的話，筆數爆掉但金額還沒爆的賣家會繼續接單 —— 而那正是上限要防的情況。
 func TestResolveMode_IntakeLimitIsOrNotAnd(t *testing.T) {
 	h := newCheckoutHarness(t, domain.SellerTaxProfile{
 		ReviewStatus:            codemeta.SellerTaxReviewStatusSelfIssuePending.Value,
@@ -316,8 +299,6 @@ func TestResolveMode_IntakeLimitIsOrNotAnd(t *testing.T) {
 	}
 }
 
-// TestResolveMode_BlockedStillReturnsOK 守 §6.1.2(a)：blocked=true 時 preview 仍回 code 0
-// （「是狀態不是錯誤」），閘門在 confirm。
 func TestResolveMode_BlockedStillReturnsOK(t *testing.T) {
 	h := newCheckoutHarness(t, blockedPendingProfile(), activeAccount())
 	out, err := h.uc.ResolveMode(context.Background(), ResolveModeInput{
@@ -411,16 +392,6 @@ func TestValidateInput_OmittedInvoiceBlockIsAccepted(t *testing.T) {
 	}
 }
 
-// 法定告知**不再擋門**（DEC-20260831-210934：只顯示不強制勾選）。
-//
-// 本測試取代了三支舊測試（DisclosureRequiredWhenNotAmegoAuto／DisclosureVersionMismatch／
-// DisclosureAcceptedPasses），它們斷言的是「沒勾就回 9314」。**刪掉不補會讓新保證
-// 無人看守**：迴歸成擋門不會有任何測試變紅，而症狀是免用統一發票賣家的結帳全部 500 不了、
-// 是靜默地全部被 409 擋住。
-//
-// 🔴 這一格守的是「**不擋**」，所以它必須用最容易被擋的那個情境：
-// 賣家已核定免用統一發票（disclosureFor 對它回 Required=true），且請求完全不帶任何
-// 告知欄位（那兩欄已從 proto 移除、欄號 reserved）。
 func TestValidateInput_DisclosureNeverBlocks(t *testing.T) {
 	h := newCheckoutHarness(t, domain.SellerTaxProfile{
 		ReviewStatus:       codemeta.SellerTaxReviewStatusApprovedInvoiceExempt.Value,
@@ -436,10 +407,6 @@ func TestValidateInput_DisclosureNeverBlocks(t *testing.T) {
 	}
 }
 
-// disclosureFor 的職責沒有消失：它決定**要不要顯示、顯示哪一段文案**。
-//
-// 拿掉擋門之後這支特別容易被順手刪掉，而刪了的症狀是免用統一發票的買家完全不知道
-// 自己拿到的是收據——那正是這次裁決想保住的唯一價值。
 func TestDisclosureStillTellsFrontendWhatToShow(t *testing.T) {
 	exempt := disclosureFor(codemeta.InvoiceFulfillmentModePlatformReceipt.Value)
 	if !exempt.Required {
@@ -455,8 +422,6 @@ func TestDisclosureStillTellsFrontendWhatToShow(t *testing.T) {
 	}
 }
 
-// TestValidateInput_DisclosureNotRequiredForAmegoAuto 是 9314 的陰性面：
-// 一般賣家不該被要求勾一個不存在的告知框。
 func TestValidateInput_DisclosureNotRequiredForAmegoAuto(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	if out := h.validate(t, nil); !out.Valid {
@@ -464,8 +429,6 @@ func TestValidateInput_DisclosureNotRequiredForAmegoAuto(t *testing.T) {
 	}
 }
 
-// TestValidateInput_ProfileOwnershipIsInThePredicate 守 §8.1.4(b)：
-// buyer_id 必須進到查詢述詞，不是查回來再比對。
 func TestValidateInput_ProfileOwnershipIsInThePredicate(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	h.prefs.err = notFoundErr(bizcode.InvoiceProfileNotFound)
@@ -481,7 +444,6 @@ func TestValidateInput_ProfileOwnershipIsInThePredicate(t *testing.T) {
 	}
 }
 
-// TestValidateInput_MissingBuyerIDDoesNotSkipOwnership：沒有買家鍵時**不得退化成不驗**（I-47）。
 func TestValidateInput_MissingBuyerIDDoesNotSkipOwnership(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	out := h.validate(t, func(in *ValidateInvoiceInput) {
@@ -566,10 +528,6 @@ func TestValidateInput_ValidTaxIDPasses(t *testing.T) {
 	}
 }
 
-// TestValidateInput_TargetConflictGoesThroughA15 是 9306 —— 三選一的唯一攔截點。
-//
-// AMEGO 對這三種組合實測全部通過（§6.1.1），所以這裡漏掉一種，就會開出一張
-// 買受人身分自相矛盾的憑證，而 provider 不會有任何抱怨。
 func TestValidateInput_TargetConflictGoesThroughA15(t *testing.T) {
 	cases := []struct {
 		name string
@@ -611,7 +569,6 @@ func conflictPreference(withTaxID bool, carrierValue, donation string) domain.Bu
 	return p
 }
 
-// TestValidateInput_IntakeLimitReached 是 9326：回 code≠0 但 **data.intakeLimit 必須有值**。
 func TestValidateInput_IntakeLimitReached(t *testing.T) {
 	h := newCheckoutHarness(t, blockedPendingProfile(), activeAccount())
 	out := h.validate(t, func(in *ValidateInvoiceInput) {
@@ -628,10 +585,6 @@ func TestValidateInput_IntakeLimitReached(t *testing.T) {
 	}
 }
 
-// TestValidateInput_InvoiceAmountIsRecomputedNotTrusted：呼叫端送來的 invoice_amount
-// 不採信，一律由 product/shipping/discount 重算。
-//
-// 採信它 ＝ 讓上游決定要開多少錢的發票，而發票金額是稅。
 func TestValidateInput_InvoiceAmountIsRecomputedNotTrusted(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	out := h.validate(t, func(in *ValidateInvoiceInput) {
@@ -653,10 +606,6 @@ func TestValidateInput_InvoiceAmountIsRecomputedNotTrusted(t *testing.T) {
 	}
 }
 
-// TestValidateInput_SnapshotCarriesNoPII 守 §5.4.3 表註解「零 PII，密文一律留在 invoice-service」。
-//
-// 判準是**欄位集合**而不是「有沒有看到某個值」：上游長胖時新欄位會靜默流出去，
-// 而只斷言「沒有 carrier_value」的測試對新欄位全盲。
 func TestValidateInput_SnapshotCarriesNoPII(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	out := h.validate(t, func(in *ValidateInvoiceInput) {
@@ -688,7 +637,6 @@ func TestValidateInput_SnapshotCarriesNoPII(t *testing.T) {
 	}
 }
 
-// TestValidateInput_SnapshotVersionIsNeverInvented 守 I-50：本服務不遞增 snapshot_version。
 func TestValidateInput_SnapshotVersionIsNeverInvented(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	out := h.validate(t, func(in *ValidateInvoiceInput) { in.SnapshotVersion = 7 })
@@ -697,10 +645,6 @@ func TestValidateInput_SnapshotVersionIsNeverInvented(t *testing.T) {
 	}
 }
 
-// TestValidateInput_ExplicitPreferenceSnapshot 走「指定既有常用發票資料」的完整路徑。
-//
-// 這是唯一會在快照裡填 buyer_invoice_preference_id 的分支（chk_ois_pref_pair 是雙向等式），
-// 也是唯一需要 resolved_display_value 是遮罩值的分支 —— 載具明碼不出服務邊界。
 func TestValidateInput_ExplicitPreferenceSnapshot(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	mask := "/ABC***9"
@@ -734,12 +678,6 @@ func TestValidateInput_ExplicitPreferenceSnapshot(t *testing.T) {
 	}
 }
 
-// TestValidateInput_UnsavedOneOffCarrierIsRejected 記錄一個**設計書矛盾下的取捨**：
-// §6.1.2(b) 允許結帳時手動輸入載具，而 §5.4.3 的快照沒有任何欄位或模式承載它
-// （carrier_selection_mode 只有 4 值、載具值一律留在 invoice-service）。
-//
-// 本波取 fail-closed 的那一邊：擋在結帳（買家看得到、改得掉、還沒付錢），
-// 而不是靜默開成無載具（發票不可回收、載具歸戶落空）。
 func TestValidateInput_UnsavedOneOffCarrierIsRejected(t *testing.T) {
 	h := newCheckoutHarness(t, approvedProfile(1), activeAccount())
 	out := h.validate(t, func(in *ValidateInvoiceInput) {

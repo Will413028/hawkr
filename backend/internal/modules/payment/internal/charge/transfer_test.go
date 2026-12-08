@@ -10,7 +10,6 @@ import (
 	"uuid"
 )
 
-// 轉帳與撤回的錯誤分類：只有 ErrPermanent 取消 job（不重試）；平台餘額不足與逾時是一般錯誤，job 照常重試。
 func TestOnlyAPermanentTransferErrorCancelsTheJob(t *testing.T) {
 	t.Parallel()
 	insufficient := errors.New("insufficient available funds")
@@ -26,7 +25,6 @@ func TestOnlyAPermanentTransferErrorCancelsTheJob(t *testing.T) {
 	}
 }
 
-// Fake 能驅動轉帳與撤回的四種結果：成功、永久失敗、平台餘額不足（一般錯誤）、回應遺失（已建立但呼叫方拿不到結果，同一把鍵取回同一筆）。
 func TestFakeDrivesTransferAndReversalOutcomes(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
@@ -63,8 +61,6 @@ func TestFakeDrivesTransferAndReversalOutcomes(t *testing.T) {
 	}
 }
 
-// 同一把冪等鍵送不同的金額是永久失敗（Stripe 比對參數）：轉帳的金額綁著冪等鍵，只有換新鍵才會重算。
-// mutation：Fake.CreateTransfer 拿掉金額比對 → 同鍵不同額被當成重送成功，失敗。
 func TestFakeRefusesTheSameTransferKeyWithAnotherAmount(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
@@ -81,8 +77,6 @@ func TestFakeRefusesTheSameTransferKeyWithAnotherAmount(t *testing.T) {
 	}
 }
 
-// 轉帳等進行中的退款終局是預期的等待：job 以 transferWaitDelay snooze（不計嘗試、不是錯誤），其他錯誤照 jobError。
-// mutation：transferJobResult 對 errRefundsInFlight 改回回傳錯誤 → 不是 snooze，失敗。
 func TestAWaitingTransferSnoozesTheJobInsteadOfFailingIt(t *testing.T) {
 	t.Parallel()
 	waiting := fmt.Errorf("外層：%w", &refundsInFlightError{transferID: uuid.New(), refundIDs: []uuid.UUID{uuid.New()}})
@@ -103,8 +97,6 @@ func TestAWaitingTransferSnoozesTheJobInsteadOfFailingIt(t *testing.T) {
 	}
 }
 
-// 喚醒轉帳的 job 以退款 ID 進唯一鍵：同一筆轉帳正在 snooze 的 job（WakeRefundID 為零值）不會把它合併掉，同一筆退款重複喚醒則合併。
-// mutation：TransferArgs.WakeRefundID 拿掉 river:"unique" → 喚醒被 snooze 中的 job 合併而沒有效果，失敗。
 func TestTheTransferWakeJobIsDistinctFromTheSnoozedOneByTheRefundID(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"TransferID", "WakeRefundID"} {

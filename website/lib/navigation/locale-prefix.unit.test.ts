@@ -29,11 +29,6 @@ import {
 	isStandaloneFlowTransition,
 } from "./standalone-flow";
 
-/**
- * Every classifier that reads a path the browser shows must judge `/en/feed` exactly as it judges
- * `/feed`: the rules are written once, on the locale-free route (lib/intl/paths.ts `stripLocale`).
- * A classifier that forgets to strip works in zh-TW and silently changes behavior in English.
- */
 const ROUTES = [
 	"/",
 	"/feed",

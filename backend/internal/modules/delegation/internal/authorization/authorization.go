@@ -109,7 +109,6 @@ func (m *Module) authorizationAdmins(ctx context.Context, rows []store.Delegatio
 	return admins, nil
 }
 
-// DelegationAuthorizations 列出店家的授權（治理總覽），新到舊，不含全域列。
 func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDelegationAuthorizationsInput) (model.DelegationAuthorizationPage, error) {
 	adminID, f, p := in.AdminID, in.Filter, in.Paging
 	q := m.q(ctx)
@@ -152,7 +151,6 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	return page, nil
 }
 
-// DelegationAuthorizationOfStore 回傳單店的授權面板：只看店家層級的那一列，不退回全域列。
 func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID, storeID int64) (model.DelegationAuthorizationPanel, error) {
 	q := m.q(ctx)
 	if _, err := m.governingAdmin(ctx, adminID); err != nil {
@@ -207,9 +205,6 @@ func validateAuthorizationChange(in model.DelegationAuthorizationChange) error {
 	return model.ValidateCapabilities("grantedCapabilities", in.Capabilities)
 }
 
-// GrantDelegationAuthorization 開通一家店，或重新開通已撤回的店（每店終生一列，重新開通是同一列）。已經有有效的授權
-// 時是 9285；同一把冪等鍵重放時回第一次的答案。store 是呼叫方讀到的店家狀態：店家不存在時不開通（target_store_id
-// 沒有 FK，這是唯一擋住打錯 ID 的地方）。
 func (m *Module) GrantDelegationAuthorization(ctx context.Context, in model.DelegationAuthorizationChange) (model.GrantedAuthorization, error) {
 	admin, err := m.governingAdmin(ctx, in.AdminID)
 	if err != nil {
@@ -307,9 +302,6 @@ func (m *Module) grantReplay(ctx context.Context, q *store.Queries, in model.Del
 	return model.GrantedAuthorization{Authorization: a, Outcome: outcome}, err
 }
 
-// UpdateDelegationAuthorization 調整有效授權的範圍、依據與期限（全量取代）。刻意與開通分開（CAS 的述詞相反）：合成一個
-// upsert 的話，過時的畫面按「調整範圍」會把已撤回的店靜默地重新開通。沒有授權是 9286，已撤回是 9264（引導去開通與
-// 去重新開通，不能合成一個模糊的錯誤）。
 func (m *Module) UpdateDelegationAuthorization(ctx context.Context, in model.DelegationAuthorizationChange) (model.DelegationAuthorization, error) {
 	admin, err := m.governingAdmin(ctx, in.AdminID)
 	if err != nil {
@@ -367,8 +359,6 @@ func (m *Module) UpdateDelegationAuthorization(ctx context.Context, in model.Del
 	return out, err
 }
 
-// RevokeDelegationAuthorization 撤回一家店的授權，並在同一個 transaction 內中止這家店進行中的代行（分開做會留下「授權
-// 已撤回、代行還在跑」的窗口）。已經撤回時成功、保留第一次的撤回，不補寫第二列歷史。
 func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.DelegationAuthorizationRevocation) (model.RevokedAuthorization, error) {
 	admin, err := m.governingAdmin(ctx, in.AdminID)
 	if err != nil {
@@ -422,8 +412,6 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 	return out, err
 }
 
-// DelegationAuthorizationHistory 回傳單店的治理歷史，新到舊。從來沒有開通的店是 9286，不是空的一頁：「沒有授權」與
-// 「有授權但沒改過」是兩回事，而後者不會發生（開通本身就寫第一列）。
 func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.DelegationAuthorizationHistoryInput) (model.AuthorizationHistoryPage, error) {
 	adminID, storeID, p := in.AdminID, in.StoreID, in.Paging
 	q := m.q(ctx)

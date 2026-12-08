@@ -142,7 +142,6 @@ func TestGetMyDashboardMapsEverySectionFromTheRightSource(t *testing.T) {
 	}
 }
 
-// 台北日的界線：00:30（UTC 還是前一天）以台北的今天為準，期間不含今天。
 func TestDashboardPeriodsFollowTheTaipeiDayAndPassTheSameWindowsToEveryPort(t *testing.T) {
 	for _, tc := range []struct {
 		name                         string
@@ -191,7 +190,6 @@ func TestDashboardPeriodsFollowTheTaipeiDayAndPassTheSameWindowsToEveryPort(t *t
 	}
 }
 
-// 每一個區塊獨立：它的來源失敗、逾時、回傳不合法或放不進 int32 的值時，只有它不設，其他區塊照樣有值，方法本身仍然成功。
 func TestEachDashboardSectionIsIndependentlyUnsetWhenItsSourceIsUnusable(t *testing.T) {
 	boom := errors.New("down")
 	tooBig := int64(math.MaxInt32) + 1
@@ -252,7 +250,6 @@ func TestEachDashboardSectionIsIndependentlyUnsetWhenItsSourceIsUnusable(t *test
 	}
 }
 
-// 四個來源全部壞掉：方法仍然成功，只剩期間。
 func TestDashboardWithEveryDownstreamFailingStillSucceedsWithOnlyThePeriods(t *testing.T) {
 	boom := errors.New("down")
 	src := &dashSources{salesErr: boom, countsErr: boom, followersErr: boom, viewsErr: boom}
@@ -265,7 +262,6 @@ func TestDashboardWithEveryDownstreamFailingStillSucceedsWithOnlyThePeriods(t *t
 	}
 }
 
-// 真的是 0 就是 0：成立訂單、粉絲與瀏覽都是 0 的店家，區塊有設、數字是 0。
 func TestDashboardReportsARealZeroAsZero(t *testing.T) {
 	src := &dashSources{sales: []SalesStats{{}, {}}, followers: buyer.SubscriberStats{New: []int64{0, 0}}}
 	d := getDashboard(t, dashboardHandler(t, src, clockAtTaipeiDayBoundary))
@@ -277,7 +273,6 @@ func TestDashboardReportsARealZeroAsZero(t *testing.T) {
 	}
 }
 
-// int32 的邊界：剛好放得進的值照樣回傳。
 func TestDashboardAcceptsTheLargestInt32(t *testing.T) {
 	src := healthy()
 	src.viewsCurrent = math.MaxInt32
@@ -287,7 +282,6 @@ func TestDashboardAcceptsTheLargestInt32(t *testing.T) {
 	}
 }
 
-// handler 沒有宣告能力時 ctx 裡沒有店家，回沒有分類的錯誤，不去讀任何來源。
 func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) {
 	src := healthy()
 	_, err := dashboardHandler(t, src, clockAtTaipeiDayBoundary).GetMyDashboard(context.Background(), connect.NewRequest(&pb.GetMyDashboardRequest{}))
@@ -299,8 +293,6 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 	}
 }
 
-// 儀表板要 CapMarketing（行銷經營）：停權與等待刪除的店家沒有這個能力，營運中的有。停權的拒絕帶 SELLER_SUSPENDED 由
-// seller_integration_test 的 TestSuspendedSellerCanReadAndCloseButNotWrite 經完整的 interceptor 驗證。
 func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *testing.T) {
 	d, ok := declarations[sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure]
 	if !ok || d.capability != model.CapMarketing {

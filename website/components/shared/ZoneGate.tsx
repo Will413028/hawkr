@@ -6,16 +6,6 @@ import { ACCESS_CLASSES, type RequiredAccess } from "@/lib/auth/redirect";
 import { requireZone } from "@/lib/auth/require-zone";
 import { ZoneIdentityProvider } from "@/lib/auth/zone-context";
 
-/**
- * Wraps an access-scoped zone (`/account/*` and `/checkout/*` for buyers, `/seller-center/*` for sellers,
- * `/seller/measures/*` for any signed-in account). The server decides who may open it from the DAL's
- * `verifySession()` (`lib/auth/zone.ts`): a visitor goes to the login page, a signed-in account without
- * the zone's role goes home. middleware only does the optimistic "is the session cookie present" redirect.
- * The workspace (buyer or seller view) is client state and is aligned by `WorkspaceAlign`.
- *
- * The decision reads cookies and headers, so it sits behind a `<Suspense>` that shows the workspace
- * skeleton while the session answer streams in.
- */
 export default function ZoneGate({
 	required,
 	children,

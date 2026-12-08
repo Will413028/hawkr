@@ -44,28 +44,14 @@ export interface CategorySelectorTreeSource {
 interface Props {
 	value: number | undefined;
 	onChange: (categoryId: number | undefined) => void;
-	/** Seller product forms may create an immediately-active L2/L3 category. */
+
 	allowCreate?: boolean;
-	/** Read-only consumers may supply the public ACTIVE tree and avoid the
-	 * product-management capability required by `/app/categories/tree`. */
+
 	treeSource?: CategorySelectorTreeSource;
-	/** Fires on every L1/L2/L3 dropdown change with the raw path, including
-	 * partial (pre-leaf) selections that `onChange` doesn't report (it only
-	 * fires once a leaf L3 is reached). Additive and optional — existing
-	 * consumers that don't pass it see no behavior change. */
+
 	onPathChange?: (path: [string, string, string]) => void;
 }
 
-/**
- * Three-level cascading category picker. Mirrors mobile's UX of L1 → L2 →
- * L3 selection but compresses to a single row of three searchable
- * <Dropdown>s (same control as the 單位 / 縣市 selectors) so deep variety
- * lists can be filtered by typing a keyword.
- *
- * The full tree comes back from `/app/categories/tree` in one request
- * (mobile does the same); `useCategoryTree` keeps it in the shared query
- * cache — no refetch when navigating between create/edit.
- */
 export default function CategorySelector({
 	value,
 	onChange,

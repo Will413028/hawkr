@@ -39,7 +39,6 @@ func names[T ~string](vs []T) []string {
 	return out
 }
 
-// 狀態用 Go 型別加 CHECK：兩邊的清單必須逐項相同，新增或改名只改一邊會在這裡失敗。
 func TestStatusTypesMatchTheSchemaChecks(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -65,8 +64,6 @@ func TestStatusTypesMatchTheSchemaChecks(t *testing.T) {
 	}
 }
 
-// provider 名稱同時是 payments.provider 與 inbox 的 provider 名稱：必須符合兩邊共同的格式（payments_provider_check、inbox 的 providerPattern）。
-// 與收款帳戶 provider 同名會讓 inbox 的 Register panic，由整合測試 TestAChargeProviderNamedLikeTheAccountProviderPanicsAtAssembly 守住（內部依賴圖不允許這裡 import account）。
 func TestTheFakeProviderNameMatchesTheProviderColumnFormat(t *testing.T) {
 	t.Parallel()
 	if !regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`).MatchString(NewFake().Name()) {
@@ -87,8 +84,6 @@ func constraintBody(t *testing.T, constraint string) string {
 	return string(m[1])
 }
 
-// 外部 ID 不只在 SUCCEEDED 存得下來：provider 已回 ID 的狀態（退款 REFUNDING、建立之後才失敗的 FAILED、轉帳的 FAILED）都允許，入帳一定要有 ID，
-// 還沒呼叫 provider 的狀態不能有。行為由整合測試 TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne 守，這裡守 schema 的宣告不被改回「ID 與 SUCCEEDED 一一對應」。
 func TestExternalIDsAreAllowedInEveryStateTheProviderHasAlreadyAnswered(t *testing.T) {
 	t.Parallel()
 	for constraint, want := range map[string][]string{
@@ -120,7 +115,6 @@ func checkValuesIn(t *testing.T, constraint string) []string {
 	return out
 }
 
-// 補差額只存在於已失敗的退款列上（賣家少收的錢才補），而且原因碼、外部 ID 與狀態一一對應：守 schema 的宣告不被放寬。行為由整合測試守。
 func TestTheTopUpColumnsAreOnlyAllowedOnFailedRefundsAndKeepReasonAndExternalIDInStep(t *testing.T) {
 	t.Parallel()
 	if body := constraintBody(t, "refunds_topup_only_failed_check"); !regexp.MustCompile(`topup_status = 'NONE' OR status = 'FAILED'`).MatchString(body) {

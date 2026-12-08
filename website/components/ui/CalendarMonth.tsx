@@ -33,31 +33,13 @@ interface CalendarMonthProps
 	onSelectDate?: (date: Date) => void;
 	yearDisplayMode?: CalendarYearDisplayMode;
 	showTaiwanYearFlag?: boolean;
-	/**
-	 * Show year + month <select> jump-pickers in the header so users can
-	 * navigate years/decades without clicking the prev arrow hundreds of
-	 * times (essential for birthday inputs). When omitted, the picker is
-	 * shown automatically whenever the resolved year range spans more
-	 * than ~2 years; set `false` to force the legacy static title.
-	 */
+
 	showJumpPickers?: boolean;
-	/**
-	 * Explicit min/max year for the year <select>. Defaults to:
-	 *   - `minDate.year` / `maxDate.year` when provided
-	 *   - otherwise current year ± 50
-	 */
+
 	yearRange?: { min: number; max: number };
-	/**
-	 * Element used for the month title. Popovers already sit inside a
-	 * labelled dialog, so a hard-coded `h2` there injects a bogus level-2
-	 * landmark into the page outline — those callers pass `"p"`.
-	 */
+
 	titleAs?: "h2" | "h3" | "p";
-	/**
-	 * Move DOM focus onto the active day cell as soon as the grid mounts.
-	 * Used by `DatePicker` when the popover is opened from the keyboard so
-	 * the arrow keys work immediately.
-	 */
+
 	autoFocusDay?: boolean;
 }
 
@@ -105,7 +87,6 @@ function addDays(date: Date, amount: number) {
 	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-/** PageUp / PageDown：同一個「日」跳到相鄰月份，月底不足則夾到當月最後一天。 */
 function addMonthsKeepingDay(date: Date, amount: number) {
 	const target = addMonths(date, amount);
 	const lastDayOfTarget = new Date(
@@ -174,7 +155,6 @@ function buildMonthGrid({
 	});
 }
 
-/** @import import { CalendarMonth } from '@/components/ui/CalendarMonth'; */
 export const CalendarMonth = React.forwardRef<
 	HTMLDivElement,
 	CalendarMonthProps

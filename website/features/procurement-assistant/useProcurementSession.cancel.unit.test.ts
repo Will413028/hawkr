@@ -23,11 +23,6 @@ import {
 } from "./testing/watch-events";
 import { useProcurementSession } from "./useProcurementSession";
 
-/**
- * 「停止任務」的資料層：取消命令只帶 run_id，回 OK 不等於「已取消」，`cancel_disposition` 原樣帶到畫面層。
- * 沿用 `useProcurementSession.interrupt.unit.test.ts` 的 renderHook 慣例，以 in-memory Connect transport 當伺服器。
- */
-
 const rpc = vi.hoisted(() => ({
 	handlers: {} as Record<string, (request: never) => unknown>,
 }));
@@ -108,7 +103,6 @@ function renderProcurementSession() {
 	});
 }
 
-/** 送出一輪並讓 WatchRun 停在飛行中：pendingTurn 為 true 的期間才有東西可以停。 */
 async function renderWithPendingTurn(live = true) {
 	rpc.handlers.getSnapshot = () => snapshotResponse();
 	rpc.handlers.getConversationMessages = () => transcriptResponse();

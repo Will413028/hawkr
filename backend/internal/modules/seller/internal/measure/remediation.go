@@ -23,10 +23,6 @@ func errRemediationUnavailable(l uitext.Locale, m model.Measure) error {
 	return apperr.FailedPrecondition("%s", us[0].Message)
 }
 
-// RequestRemediation 賣家對自己帳號、依據風險類型且生效中的措施請求解除（條款第 17.4 條）。可以重複提出，但同時只能有一筆待處理
-// 的請求（申覆與解除請求合計）、冷卻期內不能提出（Measure.NextRemediationTime）。資格、版本、佐證與寫入的規則同 SubmitAppeal：帳號
-// 擁有這筆措施（不是回 NotFound），版本不符回 VersionConflict（先於狀態檢查），後台的版本加一、賣家的版本不變，所以請求生效後再送
-// 一次回 FailedPrecondition。發出 MeasureRequestSubmitted{REMEDIATION}。
 func (s *Service) RequestRemediation(ctx context.Context, in model.RequestRemediationInput) (model.Measure, error) {
 	return s.submitRequest(ctx, requestSpec{
 		kind:        model.RequestKindRemediation,
@@ -36,10 +32,6 @@ func (s *Service) RequestRemediation(ctx context.Context, in model.RequestRemedi
 	}, model.SubmitAppealInput(in))
 }
 
-// DecideRemediation admin 裁定措施待處理的解除請求；版本要與讀到的相符（不符回 VersionConflict，先於狀態檢查，不推斷重送）。接受與駁回
-// 都必須附理由。措施必須生效中（CanDecideRemediation）：已結束而仍待處理的解除請求沒有標的，回 FailedPrecondition。接受時同一個
-// transaction 寫一版結束時間是現在的新版本（作者是裁定的管理員、statement 不變）、重算停權狀態、發 MeasureEnded（不是撤銷，認定與撤銷
-// 原因不動，也不經 CanEnd），賣家與後台的版本都變；駁回時措施不變、只有後台的版本加一，並計入冷卻。發出 MeasureRequestDecided{REMEDIATION}。
 func (s *Service) DecideRemediation(ctx context.Context, in model.DecideRemediationInput) (model.Measure, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.Measure{}, err

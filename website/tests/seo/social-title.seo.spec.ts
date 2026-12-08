@@ -2,38 +2,9 @@ import { expect, test } from "@playwright/test";
 import { SITE_NAME } from "@/lib/seo/metadata";
 import { metaFromHtml, titleFromHtml } from "./_helpers";
 
-/**
- * The share card must name the PAGE, not the site.
- *
- * Next resolves a social title by falling back twitter → openGraph →
- * `metadata.title`, and each link fires only when the previous one is empty.
- * Because segment merging hands a parent's `openGraph` to every descendant that
- * declares none, one title spelled into the ROOT openGraph short-circuits that
- * chain for the entire site — and does so invisibly, since each page's own
- * <title> keeps rendering perfectly in the tab. Measured before the fix: 84 of
- * 98 routes served the home page's title as their og:title AND twitter:title.
- *
- * tests/seo-metadata.test.ts guards the cause (root declares no social title)
- * in milliseconds on every push. This guards the EFFECT, in the served HTML,
- * which is the only place the fallback chain actually runs — a unit test on
- * buildRootMetadata() cannot tell whether Next still fills the way we think it
- * does after an upgrade, and this can.
- *
- * Read via request.get() rather than a browser: these are head-only assertions,
- * several routes are private (a synthetic session cookie is enough for
- * middleware to serve the real document), and raw HTML sidesteps the streaming
- * stalls the entity specs hit.
- */
-
-/** What the root serves when a page supplies no title of its own. */
 const ROOT_DEFAULT_TITLE = "Hawkr — 在地職人的市集";
 const BRAND_SUFFIX = ` | ${SITE_NAME}`;
 
-/**
- * Routes whose social title is ALLOWED to equal the root default — i.e. pages
- * that legitimately are the site. Named individually, never by prefix: a
- * directory-wide exemption is how the 84 hid in the first place.
- */
 const ROOT_TITLE_IS_CORRECT = new Set<string>(["/"]);
 
 const ROUTES = [

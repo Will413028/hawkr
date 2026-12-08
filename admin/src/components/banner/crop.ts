@@ -9,9 +9,6 @@ export interface CropRect {
 	sHeight: number;
 }
 
-/**
- * 計算以 16:9 為目標長寬比的置中裁切座標與尺寸。
- */
 export function calculateCenterCrop(
 	srcWidth: number,
 	srcHeight: number,
@@ -39,9 +36,6 @@ export function calculateCenterCrop(
 	return { sx: 0, sy, sWidth: srcWidth, sHeight };
 }
 
-/**
- * 在瀏覽器環境將使用者上傳的圖片 File 經 16:9 置中裁切後轉換為標準 16:9 的 PNG File。
- */
 export async function cropImageFileTo16x9(file: File): Promise<File> {
 	if (typeof window === "undefined" || typeof document === "undefined") {
 		return file;

@@ -9,8 +9,6 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// 全量重新公告：每一列公告列（含從來沒公告過、與已關閉的店）都更新並發事件，不比對最後公告的值，版本照常加一；算出來的可曝光與
-// 一般的公告是同一個計算（這裡可曝光的店仍是 true，不可曝光的仍是 false）。
 func TestReannounceExposuresAnnouncesEveryRowWithoutComparing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

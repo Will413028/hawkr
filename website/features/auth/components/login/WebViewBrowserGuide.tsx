@@ -22,7 +22,7 @@ interface WebViewBrowserGuideProps {
 	browser: InAppBrowserInfo;
 	role: LoginRoleHint;
 	variant: WebViewBrowserGuideVariant;
-	/** 內建瀏覽器用不了 Google 時，改用的另一種登入方式（sheet 版放按鈕）。 */
+
 	alternativeAction?: React.ReactNode;
 	open?: boolean;
 	onClose?: () => void;
@@ -33,7 +33,6 @@ type ActiveAction = "primary" | "copy" | null;
 const FOCUSABLE_SELECTOR =
 	"a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-/** Diagonal pointers are the vertical arrow turned 45° toward the corner. */
 const GUIDE_ARROW_GLYPHS = {
 	"left-up": { name: "arrow-up", rotateDeg: -45 },
 	"right-up": { name: "arrow-up", rotateDeg: 45 },

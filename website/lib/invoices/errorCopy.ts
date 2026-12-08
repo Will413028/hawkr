@@ -1,29 +1,10 @@
-/**
- * 發票業務碼 → 使用者文案（§B-2.3 (1)）。
- *
- * 🔴 一律讀 envelope 的 `code`，**不讀 HTTP status**（§0.4 ①／§B-2.0 T09）：
- * 碼表裡 7 條標 `preserveData` 的 HTTP 恆為 200，照 status 分流會把「憑證被拒」
- * 當成成功。`ApiClientError` 已帶 `code`，前綴形式的 `[NNNN]` 由
- * `invoiceBizCode()` 一併處理。
- *
- * 回 `null` ＝「這不是發票業務碼」⇒ 呼叫端交回通用錯誤處理，不要在這裡兜底成
- * 一句萬用的「操作失敗」（那會把 5xx 與網路中斷也吃掉）。
- *
- * ⚠️ 本表只收**有路徑到得了**的碼。「寫進來備用」的文案永遠不會被讀到，卻會讓
- * 後來的人以為那條路已經接好了。
- *
- * 2026-08-31：S02 的**送審**（端點 19）接上 ⇒ 補 `9321`／`9322`／`9324`／`9325` 四條。
- * 2026-09-02：端點 62（回報自行開立）接上 ⇒ 補 `9343`／`9349`／`9350`／`9351` 四條。
- * 其餘 mutation 專屬碼（`9323`）仍無路徑，隨各自的 CTA 一起補。
- */
-
 import { invoiceBizCode } from "./buyer-repo";
 import { SELLER_INVOICE_BIZ_CODE } from "./seller-repo";
 
 export interface InvoiceErrorCopy {
 	title: string;
 	description?: string;
-	/** 這個錯誤重試有沒有意義。`false` ＝ 就地小字，不給重試鍵。 */
+
 	retryable: boolean;
 }
 
@@ -127,14 +108,12 @@ const COPY: Record<number, InvoiceErrorCopy> = {
 	},
 };
 
-/** 把任意 error 折成發票文案；不是發票業務碼時回 `null`。 */
 export function invoiceErrorCopy(error: unknown): InvoiceErrorCopy | null {
 	const code = invoiceBizCode(error);
 	if (!code) return null;
 	return COPY[code] ?? null;
 }
 
-/** 這個 error 是不是某一個特定的發票業務碼。 */
 export function isInvoiceBizCode(error: unknown, code: number): boolean {
 	return invoiceBizCode(error) === code;
 }

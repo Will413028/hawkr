@@ -8,11 +8,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (relativePath: string) =>
 	readFileSync(path.join(root, relativePath), "utf8");
 
-/**
- * 掃「有沒有寫某個 API」時必須先把註解拿掉：本檔要禁的東西，正好也是那些檔案的
- * 註解裡會逐字解釋「為什麼不用它」的東西 ⇒ 不去註解就會抓到自己的說明文字，而那
- * 是假紅，修法會變成「把註解刪掉」。
- */
 const stripComments = (source: string) =>
 	source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 

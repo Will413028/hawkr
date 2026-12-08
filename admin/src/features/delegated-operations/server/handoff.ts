@@ -1,13 +1,7 @@
 import { hasAsciiControlCharacters } from "../policy";
 
-/** `dhof_` ＋ 43 字 base64url ＝ 48 字（56 號 §8.1.6）。 */
 const HANDOFF_CODE_PATTERN = /^dhof_[A-Za-z0-9_-]{43}$/u;
 
-/**
- * The operation credential never reaches the browser: it is read from the
- * create response, spent on the reconciling `GET current`, and dropped. This
- * guard only keeps a malformed value out of an outbound header.
- */
 export function isSafeOperationCredential(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
@@ -24,11 +18,6 @@ export function isDelegatedHandoffCode(value: unknown): value is string {
 	return typeof value === "string" && HANDOFF_CODE_PATTERN.test(value);
 }
 
-/**
- * 兌換去向只能來自部署設定，**不得由請求的 `Host` 推導**：那讓任何能控制
- * `Host` 標頭的人指定 credential 的兌換去向。缺少或形狀不對時回 `null`，
- * 呼叫端據此拒絕建立工作階段（fail-closed）。
- */
 export function resolveWebOrigin(
 	env: Record<string, string | undefined>,
 ): string | null {
@@ -57,12 +46,6 @@ export function buildHandoffLocation(
 	return `${webOrigin}/adm/enter?code=${encodeURIComponent(handoffCode)}`;
 }
 
-/**
- * 建立工作階段是頂層表單導覽（瀏覽器要能跟著 303 跨 host），因此送不出
- * `X-Requested-With` 這類自訂標頭 —— 原本靠自訂標頭順帶擋下的跨站表單提交，
- * 改由這道 `Origin` 檢查承擔。`SameSite=Lax` 已擋掉跨站 POST 的 cookie，
- * 兩者是同一件事的兩層。
- */
 export function isSameOriginSubmission(headers: Headers): boolean {
 	const origin = headers.get("origin");
 	const host = headers.get("host");

@@ -50,7 +50,6 @@ function statusBadgeVariant(status: ProspectStatus): BadgeVariant {
 	}
 }
 
-/** 統計卡的數字：第一頁的筆數，後面還有下一頁時加「+」。 */
 function countCardValue(
 	isError: boolean,
 	count: number | undefined,

@@ -26,11 +26,6 @@ const EMPTY_PAGE: AgentConversationPage = {
 	available: false,
 };
 
-/**
- * Hawkr Agent 對話列表。照 useConversations 的慣例：
- * identity-scoped key、placeholderData（非 initialData）、30s 全域
- * staleTime。還沒讀到列表時是 available:false 的空頁，側欄不長出 agent 區段。
- */
 export function useAgentConversations(enabled = true) {
 	const status = useAccountStatus();
 	const queryIdentity = useQueryIdentity();
@@ -48,15 +43,6 @@ export function useAgentConversations(enabled = true) {
 	});
 	const page = shouldFetch ? (query.data ?? EMPTY_PAGE) : EMPTY_PAGE;
 
-	/**
-	 * hover／focus 某一列時先把該對話的紀錄與快照抓進快取。
-	 *
-	 * 冷快取切換實測會閃約 370ms 的骨架（右側 workspace 因路由參數變更而
-	 * remount，掛載時快取沒東西可讀）。滑過去的那段時間剛好夠抓完，點下去
-	 * 就直接有內容。prefetchQuery 會遵守 staleTime，所以同一列反覆 hover
-	 * 不會重打；snapshot 這裡刻意給 15s staleTime（避免 hover 洗 API），
-	 * 還原路徑仍用 staleTime 0 在背景校正 stage。
-	 */
 	const prefetch = async (conversationId: string) => {
 		if (!shouldFetch) return;
 		const transcript = await queryClient
@@ -88,7 +74,7 @@ export function useAgentConversations(enabled = true) {
 		prefetch,
 		conversations: page.records,
 		available: page.available,
-		/** 後端還有更多沒抓下來——側欄用它讓「找不到對話」的文案誠實。 */
+
 		hasMore: page.hasMore,
 		loading:
 			status === "unknown" ||
@@ -121,9 +107,7 @@ export function useAgentConversations(enabled = true) {
 			void invalidate();
 			return true;
 		},
-		/** 刪除＝樂觀移除＋sonner 復原（規劃 Wave 4 規格）。契約沒有還原
-		 * 端點，所以「復原」是取消尚未送出的 DELETE，不是 un-delete——
-		 * toast 存活期間不打後端，逾時或關閉才真正送出。 */
+
 		async remove(conversationId: string) {
 			await queryClient.cancelQueries({ queryKey });
 			const previous =

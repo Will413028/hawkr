@@ -22,7 +22,6 @@ export interface StoreNameState {
 	settled: boolean;
 }
 
-/** 店名：還沒讀到時顯示骨架；讀完仍沒有卡片時不顯示文字（與 buyer-app 一致，不退回快照）。 */
 export function StoreName({ name, settled }: StoreNameState) {
 	if (name) return <span>{name}</span>;
 	if (settled) return null;
@@ -35,7 +34,6 @@ export function StoreName({ name, settled }: StoreNameState) {
 	);
 }
 
-/** 一個畫面一次的店卡讀取；`nameOf` 回傳某店的呈現狀態。 */
 export function useStoreNames(storeIds: readonly string[]) {
 	const { views, settled } = useStoreCardViews(storeIds);
 	return (storeId: string): StoreNameState => ({

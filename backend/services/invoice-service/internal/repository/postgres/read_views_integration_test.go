@@ -1,16 +1,5 @@
 //go:build integration
 
-// 讀取視圖（分頁列表 ＋ owner-scoped 明細）的真 SQL 測試。
-//
-// 這一批的兩個核心失效形狀**都不是編譯錯，也都不會讓 happy path 轉紅**：
-//
-//	① 擁有者述詞漏掉／寫錯 ⇒ A 讀得到 B 的發票。只驗「A 讀得到自己的」永遠是綠的
-//	   ——每一支都必須同時斷言**陰性**（A 讀不到 B 的），那才是 Tier A 的保證本身。
-//	② List 與 Count 的述詞漂移 ⇒ 總數說有 N 筆、翻到某一頁是空的。只驗第一頁抓不到，
-//	   必須**跨頁**把每一頁的筆數加起來與 total 對帳。
-//
-// 跑法：`make test-integration`（需要本機 Docker daemon）。共用 integration_test.go
-// 的容器與 dbtest 設定。
 package postgres
 
 import (

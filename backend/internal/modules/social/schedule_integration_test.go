@@ -84,8 +84,6 @@ func (f *fixture) pendingCount(t *testing.T, postID uuid.UUID) int64 {
 	return f.scalar(t, "SELECT count(*) FROM social.post_schedules WHERE post_id = $1 AND state = 'PENDING'", postID)
 }
 
-// 排程與到點的 job 在同一個 transaction 寫入：job 帶 schedule_id、ScheduledAt 是 publish_at；到點的執行發布貼文、排程轉 PUBLISHED，
-// 事件的 origin 是 SCHEDULED 並帶排程 ID 與發起者；快取失效在同一個 transaction 排。
 func TestScheduledPostIsPublishedWhenDue(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -137,7 +135,6 @@ func TestManualPublishEmitsDirectOrigin(t *testing.T) {
 	}
 }
 
-// job 重試或重複執行只發布一次（排程列是真相，不是 PENDING 就什麼都不做）。
 func TestScheduledPublishIsIdempotent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -231,7 +228,6 @@ func TestScheduleStateAndVersionRules(t *testing.T) {
 
 func mustErr[T any](_ T, err error) error { return err }
 
-// 重新排程：舊的待發布排程轉 REPLACED（取消原因凍結、發事件），同一篇貼文同時只有一個 PENDING。
 func TestRescheduleReplacesThePendingSchedule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -325,7 +321,6 @@ func TestTakedownCancelsTheSchedule(t *testing.T) {
 	}
 }
 
-// 到點時貼文已被下架（排程之後才建立的複本直接寫入，模擬取消沒涵蓋到的路徑）：social 自己的檢查擋下，原因 TAKEN_DOWN，不問授權。
 func TestDueScheduleOfATakenDownPostIsCanceledWithoutAskingTheAuthorizer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -343,7 +338,6 @@ func TestDueScheduleOfATakenDownPostIsCanceledWithoutAskingTheAuthorizer(t *test
 	}
 }
 
-// 到點時貼文列已被軟刪但排程仍是 PENDING（直接寫 SQL 模擬）：轉 DELETED，不發布。
 func TestDueScheduleOfAGonePostIsCanceled(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -357,8 +351,6 @@ func TestDueScheduleOfAGonePostIsCanceled(t *testing.T) {
 	f.wantSchedule(t, s.ID, "CANCELED", "DELETED")
 }
 
-// 到點時貼文不再滿足公開要件（直接寫 SQL 把內文清空，模擬編輯後的漏網）：轉 NOT_PUBLISHABLE、發 PostScheduleCanceled、不重試也不發布；
-// 再跑一次（sweep 或重送的 job）什麼都不做，不會回到 PENDING。
 func TestDueScheduleOfAnUnpublishablePostIsCanceledAndNotRetried(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -443,7 +435,6 @@ func TestOwnerCancelsTheSchedule(t *testing.T) {
 	}
 }
 
-// 授權實作拒絕：排程轉 CANCELED（AUTHORITY_LOST），貼文不發布、不重試（呼叫沒有錯誤）、不會卡在 PENDING；其他錯誤讓 job 重試，整個 transaction 回滾。
 func TestAuthorizerDenialCancelsWithoutRetry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -485,7 +476,6 @@ func TestAuthorizerDenialCancelsWithoutRetry(t *testing.T) {
 	}
 }
 
-// 授權實作通過：代行排程發布，事件帶發起者；店主排程不問授權實作。
 func TestAuthorizerIsConsultedPerKind(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -573,7 +563,6 @@ func sameScheduleIDs(got []uuid.UUID, want ...uuid.UUID) bool {
 	return true
 }
 
-// 發布與取消鎖同一列貼文而序列化：不論誰先，結束時排程與貼文的狀態一致（發布成功：PUBLISHED 加貼文公開；取消成功：CANCELED 加貼文仍是草稿）。
 func TestScheduledPublishAndOwnerCancelSerialize(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -613,7 +602,6 @@ func TestScheduledPublishAndOwnerCancelSerialize(t *testing.T) {
 	t.Logf("發布先 %d 次、取消先 %d 次", published, canceled)
 }
 
-// 編輯排程中的貼文仍要滿足公開要件（不能清掉唯一的圖或把內文清空）；沒有排程的草稿可以不完整。
 func TestEditingAScheduledPostStillMeetsPublishRequirements(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -667,7 +655,6 @@ func TestListPendingSchedulesIsKeysetByPublishTime(t *testing.T) {
 	}
 }
 
-// 排程列的 CHECK 與索引：取消原因只在 CANCELED 有值、resolved_at 在離開 PENDING 時有值、同一篇貼文同時只有一個 PENDING。
 func TestScheduleRowConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -700,7 +687,6 @@ func TestScheduleRowConstraints(t *testing.T) {
 	must(t, ins("PUBLISHED", nil, now))
 }
 
-// 排程加入呼叫方的 transaction：回滾時排程列一起消失（job 的 transaction 性質由 platform/jobs 的 integration 測試守）。
 func TestScheduleRollsBackWithTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -723,7 +709,6 @@ func TestScheduleRollsBackWithTheCallersTransaction(t *testing.T) {
 	}
 }
 
-// 店主排程到點時要過和手動發布同一個店家授權：店家已不能經營（這裡是等待刪除）就取消為 AUTHORITY_LOST，不發布。
 func TestOwnerScheduleIsCanceledWhenTheStoreHasNoRightToPost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -742,7 +727,6 @@ func TestOwnerScheduleIsCanceledWhenTheStoreHasNoRightToPost(t *testing.T) {
 	}
 }
 
-// 店家只是暫時不滿足前置條件（等待刪除）不是永久失去權利：job 回錯誤重試，排程維持 PENDING。
 func TestOwnerScheduleIsRetriedWhileThePreconditionIsMissing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -761,7 +745,6 @@ func TestOwnerScheduleIsRetriedWhileThePreconditionIsMissing(t *testing.T) {
 	}
 }
 
-// 到點時貼文已經是公開的（直接寫 SQL 模擬取消沒涵蓋到的路徑）：排程轉 CANCELED（REPLACED）並發事件，不重試、不再發布，也不會卡在 PENDING。
 func TestDueScheduleOfAnAlreadyPublishedPostResolvesAsReplaced(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -785,7 +768,6 @@ func TestDueScheduleOfAnAlreadyPublishedPostResolvesAsReplaced(t *testing.T) {
 	}
 }
 
-// 排程遞增貼文版本：舊的 etag 隨之失效，編輯與發布要重新讀取；重排要帶新版本。
 func TestScheduleBumpsThePostVersion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -814,7 +796,6 @@ func TestScheduleBumpsThePostVersion(t *testing.T) {
 	}
 }
 
-// 被內容下架的貼文不能排程。
 func TestScheduleRejectsAPostUnderTakedown(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -832,7 +813,6 @@ func TestScheduleRejectsAPostUnderTakedown(t *testing.T) {
 	}
 }
 
-// 公開要件只在寫入之前檢查：發布之後訂閱者的 InvalidInput 不是 NOT_PUBLISHABLE，整個 transaction 回滾、排程維持 PENDING、job 重試。
 func TestSubscriberFailureAfterPublishRollsBackInsteadOfCancelingAsNotPublishable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -856,7 +836,6 @@ func TestSubscriberFailureAfterPublishRollsBackInsteadOfCancelingAsNotPublishabl
 	}
 }
 
-// 系統取消（授權失效、下架、不可發布、過期）都遞增貼文版本，持有舊 etag 的編輯與發布要重新讀取。
 func TestEverySystemCancelBumpsThePostVersion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -904,7 +883,6 @@ func TestEverySystemCancelBumpsThePostVersion(t *testing.T) {
 	}
 }
 
-// 到點超過 ScheduleExpiry 不補發，取消為 EXPIRED 而且不問授權；恰好在期限上仍發布。
 func TestDueScheduleBeyondTheExpiryWindowIsCanceledAsExpired(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -927,7 +905,6 @@ func TestDueScheduleBeyondTheExpiryWindowIsCanceledAsExpired(t *testing.T) {
 	}
 }
 
-// 重試用盡：最後一次失敗在自己的 transaction 把排程取消為 RETRY_EXHAUSTED 並記 error log；還沒到最後一次不動。
 func TestRetryExhaustionCancelsTheSchedule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

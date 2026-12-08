@@ -1,115 +1,70 @@
-/**
- * Product management — seller-side under `/app/products`.
- *
- *   GET  /app/products                  list my products (auth)
- *   POST /app/products                  create
- *   PUT  /app/products/{id}             update
- *   GET  /app/products/{id}             edit-form payload (full incl. SKU)
- *   GET  /app/products/{id}/skus        SKU list
- *
- * Status filter values mirror the buyer Flutter app: 0=draft, 1=active,
- * 2=offshelf, etc. Backends differ — we just pass through.
- */
-
 import { fetchProducts } from "../api";
 import { ApiClientError, apiClient, authedFetch } from "../api/client";
 import type { DelegatedMutationMeta, RepoFetcher } from "../api/delegated";
 
 export interface SellerProductListItem {
 	id: number | string;
-	/**
-	 * 樂觀鎖版本 —— **只有代行路徑有值**（56 號 §6.1.8）。上架／下架／批次下架的
-	 * `expectedVersion` 取自這裡；賣家自助端的列表不回它。
-	 */
+
 	version?: string;
 	name: string;
-	/** Snake-case alias kept for back-compat with existing renderers
-	 *  (SellerProductGridCard, InventoryPage). Filled from wire `imageUrl`. */
+
 	main_image?: string;
-	/** Mirror of wire `imageUrl` (a fully-qualified URL). */
+
 	image_url?: string;
-	/** Single-price legacy field. Not in the new wire shape; consumers
-	 *  should fall back to `price_min` / `price_max`. */
+
 	price?: string;
-	/** Effective sale price aggregated from SKUs (priceMin/Max in wire). */
+
 	price_min?: string;
 	price_max?: string;
-	/** Original list price — used for strikethrough display when a sale is
-	 *  active (listPriceMin/Max in wire). */
+
 	list_price_min?: string;
 	list_price_max?: string;
-	/** Per-SKU sale-price aggregate (salePriceMin/Max in wire). Empty when
-	 *  no SKU has a discount running. */
+
 	sale_price_min?: string;
 	sale_price_max?: string;
-	/** Wire emits a numeric category id; legacy snake_case payloads sometimes
-	 *  shipped it as a string, hence the union — `SellerProductDetail`
-	 *  narrows back to `number` for the editor form. */
+
 	category_id?: string | number;
-	/** Display label like "蔬果" / "水果" — taken from wire `categoryName`. */
+
 	category_name?: string;
 	origin?: string;
-	/** Aggregate rating, wire returns as string. */
+
 	rating?: string;
-	/** NOT in the seller list endpoint today — the backend `GET /app/products`
-	 *  (handler.SellerProductItem) does not emit stock / sales / favourites. Kept
-	 *  on the type (and mapped below) so the columns light up automatically once
-	 *  the backend ticket adds them; until then the table renders "—".
-	 *  See docs/backend-issues/B-192-seller-product-list-metrics.md. */
+
 	stock?: number;
-	/** Σ(sku.stock × price) for the whole product. NOT in the list endpoint
-	 *  today (B-192); mapped forward-compat so 庫存管理 can drop its per-product
-	 *  `/skus` N+1 the moment the backend ships it. */
+
 	inventory_value?: number;
 	sales_count?: number;
-	/** 被收藏數 — how many buyers favourited this product (favoriteCount on the
-	 *  wire). Pending backend support; see B-192. */
+
 	favorite_count?: number;
-	/**
-	 * Product lifecycle. Wire emits a CodeMeta string ("4001"=草稿,
-	 * "4002"=審核中, "4003"=未啟用, "4004"=啟用); legacy server paths may
-	 * still return a numeric code, hence the union.
-	 */
+
 	status?: string | number;
-	/**
-	 * 後端下發的狀態顯示名（CodeMeta Label：`啟用`／`未啟用`／`草稿`／`審核中`）——
-	 * **只有代行路徑有值**。前端自建一份對照表會在後端新增狀態時顯示成空白或代碼，
-	 * 所以有 label 就用 label，沒有才退回本地表。
-	 */
+
 	status_label?: string;
-	/** Free-form / preset tags (#當季、#禮盒…). The list endpoint emits these as
-	 *  `hashtags`; values may be plain strings or `{name}` objects. */
+
 	hashtags?: Array<string | { name?: string }>;
-	/** Seller's account id (wire `ownerId`). All of a seller's own products
-	 *  share the same value — used to backfill 銷量 from the public list. */
+
 	owner_id?: string;
 	created_at?: number | string;
 }
 
 export interface SellerProductDetail extends SellerProductListItem {
-	/**
-	 * Backend now returns the structured shape; legacy listings may still come
-	 * back as a plain string. Editor code reads with `parseDescription()` and
-	 * always writes the structured form.
-	 */
 	description?: string | ProductDescription;
 	images?: ProductImageDraft[];
 	category_id?: number;
 	category_name?: string;
-	/** Free-form / preset tags (#當季、#禮盒、#媽媽推薦…) used for search,
-	 *  filter chips, and product-card badges. */
+
 	tags?: string[];
-	/** ISO 3166-2 region or city/county; surfaced as 「產地」 on PDP. */
+
 	origin?: string;
-	/** Pre-order: ship-after-order date in ISO yyyy-mm-dd. */
+
 	preorder_ship_at?: string | null;
-	/** Lower bound for "low stock" warning in seller dashboard. */
+
 	low_stock_threshold?: number;
-	/** Best-before days; combined with check-in time to compute "即期" badge. */
+
 	expiry_days?: number;
-	/** Per-order purchase cap. */
+
 	max_per_order?: number;
-	/** Whether seller wants the storefront to show countdown when sale active. */
+
 	show_sale_countdown?: boolean;
 	skus?: ProductSku[];
 }
@@ -121,24 +76,19 @@ export interface SkuShippingMethod {
 }
 
 export interface ProductSku {
-	/** Backend SKU TSID (string-on-the-wire)；新建未存的 SKU 為 `""`。
-	 *  禁止改回 number — 18 位 TSID 超出 JS Number 安全範圍 (2^53)，
-	 *  Number() 解析會精度遺失導致 PUT 後 backend selectById miss。 */
 	id: string;
 	sku_name?: string;
 	spec_name?: string;
 	price?: string;
-	/** Original "list" price; when sale_price is set + active, store shows it
-	 *  with strikethrough and computes discount %. */
+
 	original_price?: string;
-	/** Active sale price for the SKU. */
+
 	sale_price?: string;
 	stock?: number;
-	/** 重量單位（WeightUnit code：3301 公斤 / 3302 台斤 / 3303 公克）。後端 product_sku.unit
-	 *  嚴格驗證為 WeightUnit；重量（weight）以此單位計，結帳依此換算算運費。 */
+
 	unit?: string;
 	weight?: string;
-	/** 包裝尺寸（公分，字串）→ 後端 lengthCm / widthCm / heightCm，用於運費試算。 */
+
 	length_cm?: string;
 	width_cm?: string;
 	height_cm?: string;
@@ -161,15 +111,6 @@ interface ServerListEnv {
 	page_size?: number | string;
 }
 
-/**
- * `GET /app/products` (handler.SellerProductItem) emits camelCase fields
- * — `imageUrl`, `priceMin`, `categoryName`, `status` as a CodeMeta string
- * ("4001".."4004"), etc. Every page-side consumer of this repo was written
- * against an older snake_case shape, so we mirror each wire field onto its
- * snake_case alias here. Existing snake_case fields (legacy responses,
- * tests) win when present, so this stays compatible with anything still on
- * the old shape.
- */
 function num(value: unknown): number | undefined {
 	if (value == null || value === "") return undefined;
 	const n = Number(value);
@@ -244,40 +185,14 @@ export interface SellerProductListParams {
 	status?: number | string;
 }
 
-/**
- * 商品寫入的回執。
- *
- * `version` **只有代行路徑會回**（56 號 §6.1.8，Gateway `delegatedMutationData` 的
- * 註解寫得最直白：「the NEW version after the write — the front end feeds it straight
- * back as the next expectedVersion」）。它是**同一次載入內第二次寫入**的唯一版本
- * 來源：每成功一次就把版本推進一格，呼叫端手上那個 `expectedVersion` 在那一刻就
- * 過期了。丟掉它的失敗形狀是「第一次上架成功、第二次下架必 9266」，而畫面上寫的是
- * 「資料已被更新」—— 現場只有代行者一個人在改，那句話讀起來像系統壞了，還會在稽核
- * 表留下一列 FAILED。
- *
- * ⚠️ **不得改成「背景 refetch 回來就把版本抄進本地狀態」**：那等於把賣家在這段期間
- * 的修改當成自己的版本，樂觀鎖從此永遠不會擋 —— 用一個「會被擋下來的錯誤」換一次
- * 「無聲的覆寫」。只有「自己這一次寫入的回應」可以更新版本。
- * （店面側的同一條規則見 `lib/seller/repo.ts` 的 `StorefrontWriteResult`。）
- */
 export interface ProductWriteResult {
 	version?: string;
 }
 
-/** 建立商品的回執：新資源 id ＋（代行才有的）版本。 */
 export interface ProductCreateResult extends ProductWriteResult {
 	id?: number | string;
 }
 
-/**
- * 商品資料層的介面（56 號 §4.5 L1053）。
- *
- * 代行工作區沿用賣家中心的元件，而元件不得自己取得傳輸層 —— 一律經工廠注入。
- * 賣家路徑注入 `authedFetch`、代行路徑注入 `delegatedFetch`（`lib/api/delegated.ts`）。
- *
- * `meta` 是代行寫入類 mutation 的共通三欄（`expectedVersion`／`operationReason`／
- * `notifySeller`）：**賣家路徑一律不傳**，賣家實作也不讀它。
- */
 export interface SellerProductRepo {
 	fetchSellerProducts(
 		params?: SellerProductListParams,
@@ -286,15 +201,7 @@ export interface SellerProductRepo {
 		id: number | string,
 	): Promise<SellerProductDetail | null>;
 	fetchProductSkus(id: number | string): Promise<ProductSku[]>;
-	/**
-	 * 建立商品。
-	 *
-	 * ⚠️ `version` 只有代行路徑會回：代行的「建立並上架」是**兩支端點**（`POST
-	 * .../products` → `POST .../products/{id}/publish`），而第二支的 `expectedVersion`
-	 * 沒有第二個來源 —— 少了它就只能先建立、再重抓一次 detail，那一次重抓與建立
-	 * 之間的任何寫入都會讓上架打在別人的版本上。賣家路徑沒有這個概念，恆為
-	 * `undefined`。
-	 */
+
 	createProduct(
 		body: ProductWriteBody,
 		meta?: DelegatedMutationMeta,
@@ -304,7 +211,7 @@ export interface SellerProductRepo {
 		body: Partial<ProductWriteBody>,
 		meta?: DelegatedMutationMeta,
 	): Promise<void>;
-	/** 上／下架。代行實作把它對映到 `/publish`／`/unpublish` 兩支命令端點。 */
+
 	updateProductStatus(
 		id: number | string,
 		status: "4003" | "4004",
@@ -314,7 +221,6 @@ export interface SellerProductRepo {
 }
 
 export interface SellerProductRepoOptions {
-	/** 資源根。賣家 `/app/products`；代行由自己的工廠決定（BFF 路徑不同形）。 */
 	root?: string;
 }
 
@@ -408,22 +314,12 @@ export function createSellerProductRepo(
 	};
 }
 
-/** 賣家路徑的預設實例。`/seller-center` 既有呼叫端全部經由下面的具名匯出用它。 */
 export const sellerProductRepo = createSellerProductRepo(authedFetch);
 
 export const fetchSellerProducts: SellerProductRepo["fetchSellerProducts"] = (
 	params,
 ) => sellerProductRepo.fetchSellerProducts(params);
 
-/**
- * Backfill 銷量 for the seller's own products from the PUBLIC list, which DOES
- * return `salesCount` (`handler.ProductItem`) — unlike the seller list endpoint
- * (`handler.SellerProductItem`, see B-192). One extra request, no per-product
- * N+1. Caveat: `/public/products` only returns 上架中 (status 4004) products, so
- * drafts / 未啟用 stay unmapped (they have ~0 sales anyway). Returns a
- * `productId → salesCount` map. Delete this once B-192 ships `salesCount` on the
- * seller list (the list mapping already reads `sales_count` forward-compat).
- */
 export async function fetchSellerSalesCounts(
 	sellerStoreId: string | number,
 	pageSize = 100,
@@ -448,9 +344,6 @@ export async function fetchSellerSalesCounts(
 export const fetchSellerProductEdit: SellerProductRepo["fetchSellerProductEdit"] =
 	(id) => sellerProductRepo.fetchSellerProductEdit(id);
 
-/** Map a raw `handler.SellerSkuResponse` (camelCase, all-string fields) onto
- *  our snake_case `ProductSku`. The list endpoint only carries `price` +
- *  `stockQty` (no sale window), so the sale fields stay undefined here. */
 function mapWireSku(raw: unknown): ProductSku {
 	const r = (raw ?? {}) as Record<string, unknown>;
 	return {
@@ -469,14 +362,6 @@ function mapWireSku(raw: unknown): ProductSku {
 export const fetchProductSkus: SellerProductRepo["fetchProductSkus"] = (id) =>
 	sellerProductRepo.fetchProductSkus(id);
 
-/**
- * Structured product description matching mobile's contract.
- * `version: "1.0"` is the only schema in production today.
- */
-/**
- * Inline run（02 §3.6 inline-run 模型）。text block 的 `runs` 與 table cell 的
- * `runs` 皆用此型別；句中任意片段可獨立帶粗體 / 斜體 / 底線 / 顏色 / 連結。
- */
 export interface InlineRun {
 	text: string;
 	bold?: boolean;
@@ -489,21 +374,18 @@ export interface InlineRun {
 export interface ProductDescriptionBlock {
 	type: "text" | "table" | "list" | "image";
 	id?: string;
-	/** text blocks：行內 runs（取代 legacy content） */
+
 	runs?: InlineRun[];
 	content?: string;
-	/** table blocks：`{ withHeadings, rows:[[{runs,textAlign?}]] }` 的 JSON 字串 */
+
 	tableJson?: string;
-	/** list blocks：`{ ordered, items:[{runs}] }` 的 JSON 字串 */
+
 	listJson?: string;
 	assetId?: string;
 	stagedToken?: string;
-	/** 圖片 objectKey（wire `imageKey`；讀寫兩面同名，backend#2235 起與 gallery
-	 *  條目、商品卡、購物車項、貼文商品共用同一組欄名，49 §6.1）。 */
+
 	imageKey?: string;
-	/** Full CDN URL the backend builds from `imageKey`; the only renderable src
-	 *  for a saved image — the bare key resolves to a 404 relative URL in the
-	 *  browser. Read-only：送出時只送 `imageKey`。 */
+
 	imageUrl?: string;
 	alt?: string;
 	width?: string;
@@ -511,47 +393,18 @@ export interface ProductDescriptionBlock {
 	style?: Record<string, unknown>;
 }
 
-/**
- * 送後端的 gallery 圖片（對齊 `handler.CreateProductImageInput`）。兩種身分擇一：
- *   - `stagedToken` — 這次新上傳的圖，後端 finalize 後入庫
- *   - `assetId`     — 商品既有的圖，後端以此在既有 gallery 內比對保留
- * 後端 `ProductService#processImageUpdate` 依送出陣列的順序逐項組裝，兩種可交錯混用；
- * **沒出現在陣列裡的既有圖會被移除**，所以送出時務必包含全部要保留的圖。
- */
 export type ProductImageInput = { stagedToken: string } | { assetId: string };
 
-/**
- * 表單 draft 的 gallery 圖片。
- *   - `url`         顯示用（`buildImageUrl` 可再套 preset）
- *   - `assetId`     既有圖的媒體資產 TSID，來自 detail 回應的 `gallery[].assetId`；
- *                   存檔時原樣送回即可保留該圖，不需重新下載+上傳
- *   - `stagedToken` 這次新上傳（或既有圖重傳）後拿到的 staged token
- * 兩者皆無 = 只有一個外部 url 的來源圖（商品匯入），存檔前必須重傳取得 stagedToken。
- */
 export interface ProductImageDraft {
 	url: string;
 	assetId?: string;
 	stagedToken?: string;
 }
 
-/**
- * An update to the product image gallery — either a replacement array or a
- * functional updater. The functional form is the escape hatch concurrent
- * uploads need: each in-flight upload appends onto the *latest* gallery state
- * instead of a stale closure snapshot, so multi-select / overlapping uploads
- * accumulate every image instead of last-write-wins clobbering down to one.
- */
 export type ImageGalleryUpdate =
 	| ProductImageDraft[]
 	| ((prev: ProductImageDraft[]) => ProductImageDraft[]);
 
-/**
- * Paragraph-level visual style stored on a text block. Each property is
- * persisted as a flat key on `block.style` and reapplied verbatim on the
- * public PDP and the seller-side editor preview. Anything not on this
- * whitelist is dropped on read so seller-supplied JSON can never inject
- * arbitrary CSS (e.g. `background-image: url(javascript:...)`).
- */
 export type BlockTextStyle = {
 	fontSize?: string;
 	fontWeight?: 400 | 700;
@@ -587,12 +440,6 @@ const FONT_SIZE_VALUES = new Set(BLOCK_FONT_SIZES.map((o) => o.value));
 const TEXT_ALIGN_VALUES = new Set(["left", "center", "right"]);
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-/**
- * Read `block.style` from whatever the backend handed back and produce a
- * React-safe CSS object. Drops unknown keys, rejects non-hex colors, and
- * snaps fontSize to one of the allowed steps so styling stays predictable
- * across editor → preview → PDP.
- */
 export function sanitizeBlockStyle(input: unknown): BlockTextStyle {
 	if (!input || typeof input !== "object") return {};
 	const raw = input as Record<string, unknown>;
@@ -621,15 +468,6 @@ export interface ProductDescription {
 	blocks: ProductDescriptionBlock[];
 }
 
-/**
- * 送出用的描述文件：`imageUrl` 是後端由 `imageKey` 組出來的顯示值，回送它就是把一個
- * 衍生欄當成輸入。
- *
- * 放在型別的家而不是各呼叫端自己剝：代行的 body 走
- * `json.Decoder.DisallowUnknownFields()`（`admin_delegated_common.go:121`），多一個
- * `imageUrl` 就是 **9260／400，整張表單完全送不出去**，而漏剝的那一處不會有任何東西
- * 提醒你 —— 直到有人在該頁編輯了一張圖片。
- */
 export function toDescriptionWireInput(description: ProductDescription): {
 	version: string;
 	blocks: ProductDescriptionBlock[];
@@ -653,11 +491,6 @@ function newIdempotencyKey(): string {
 	return `key-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-/**
- * Coerce whatever the backend returns into a ProductDescription. Older
- * listings may come back as a plain string; new ones are already structured.
- * Empty input returns an empty document so the editor can render.
- */
 export function parseDescription(
 	input: string | ProductDescription | null | undefined,
 ): ProductDescription {
@@ -684,10 +517,6 @@ export function parseDescription(
 	};
 }
 
-/**
- * Trim empty trailing blocks; keeps the doc tidy before submit so we don't
- * persist `{ blocks: [{ type: "text", content: "" }] }` rows.
- */
 export function compactDescription(
 	doc: ProductDescription,
 ): ProductDescription {
@@ -716,24 +545,11 @@ export interface CategoryNode {
 	children?: CategoryNode[];
 }
 
-/**
- * GET /app/categories/tree — full L1→L2→L3 tree in one request. Mobile uses
- * the same endpoint; safe to cache for the session.
- */
 export async function fetchCategoryTree(): Promise<CategoryNode[]> {
 	const env = await authedFetch<CategoryNode[]>("/app/categories/tree");
 	return Array.isArray(env.data) ? env.data : [];
 }
 
-/**
- * GET /public/categories/tree — 同一棵樹的匿名版本。
- *
- * 代行工作區用這一支：那個瀏覽器在 www 上**沒有登入態**，`/app/categories/tree` 會
- * 401，而失敗形狀是「分類下拉恆為空 ⇒ 商品建不出來」而不是任何錯誤訊息。
- *
- * ⚠️ 它與 `/app` 那支不是同一份內容：`/app` 會帶上賣家自建的候選分類。所以快取鍵
- * 必須分開，兩者混在同一格會讓賣家中心的分類選單少掉自建分類。
- */
 export async function fetchPublicCategoryTree(): Promise<CategoryNode[]> {
 	const { data } =
 		await apiClient.public.get<CategoryNode[]>("/categories/tree");
@@ -745,12 +561,6 @@ export interface CreateCategoryInput {
 	name: string;
 }
 
-/**
- * Create an immediately-active seller category under an existing L1/L2 node.
- * The backend transparently returns an existing ACTIVE category when the same
- * parent already carries the same name, so callers can treat both outcomes as
- * a successful selection.
- */
 export async function createCategory(
 	input: CreateCategoryInput,
 ): Promise<CategoryNode> {
@@ -768,23 +578,12 @@ export async function createCategory(
 	return category;
 }
 
-/** Category nodes → `Dropdown` items. Ids are numbers on the wire, values are strings. */
 export function categoryDropdownItems(
 	nodes: readonly CategoryNode[],
 ): { value: string; label: string }[] {
 	return nodes.map((node) => ({ value: String(node.id), label: node.name }));
 }
 
-/**
- * Walk the tree to find the L1/L2/L3 path that contains `targetId`.
- * Returns ["","",""] when nothing matches.
- *
- * Lives here rather than next to its first caller (`CategorySelector`) because
- * the delegated product pages need the same seeding without pulling that
- * component's authed `useCategoryTree` / `createCategory` graph into their
- * bundle — the delegated browser has no login session on www, so those calls
- * are 401s there.
- */
 export function findCategoryPath(
 	tree: CategoryNode[],
 	targetId: number | string | undefined,
@@ -807,11 +606,6 @@ export function findCategoryPath(
 	return ["", "", ""];
 }
 
-/**
- * Insert or replace a category in the cached tree without mutating the
- * previous query value. This lets the newly-created option become selectable
- * immediately while the server tree is marked stale for the next refresh.
- */
 export function upsertCategoryNode(
 	tree: CategoryNode[],
 	parentId: string | number,
@@ -850,14 +644,12 @@ export function upsertCategoryNode(
 	return foundParent ? next : tree;
 }
 
-/** camelCase SKU exactly as `handler.CreateSkuInput` wants it on the wire. */
 export interface SkuWriteInput {
 	id?: string;
 	skuName: string;
 	price: string;
 	salePrice?: string;
-	/** Omitted only on the `includeStock:false` path (defer to 庫存管理);
-	 *  the backend binds it `required` whenever a SKU is sent. */
+
 	stockQty?: string;
 	unit: string;
 	weight?: string;
@@ -871,13 +663,6 @@ export interface SkuWriteInput {
 	}>;
 }
 
-/**
- * camelCase product body matching the gateway's `handler.CreateProductRequest`
- * / `UpdateProductRequest`. The backend binds these with `binding:"required"`
- * on camelCase keys (`categoryId`, `skuName`, `unit`, `price`, `stockQty`), so
- * the form's snake_case draft must be serialised to this shape — see
- * `draftToSubmitBody`.
- */
 export interface ProductWriteBody {
 	idempotencyKey?: string;
 	name: string;
@@ -888,7 +673,7 @@ export interface ProductWriteBody {
 	hashtags?: string[];
 	skus?: SkuWriteInput[];
 	status?: string | number;
-	/** UpdateProductRequest only: replace hashtags wholesale when true. */
+
 	updateHashtags?: boolean;
 }
 
@@ -901,9 +686,6 @@ export const updateProduct: SellerProductRepo["updateProduct"] = (
 	meta,
 ) => sellerProductRepo.updateProduct(id, body, meta);
 
-/** Target status codes accepted by `PUT /app/products/{id}/status`.
- * 4004 = 上架, 4003 = 下架. Backend allows 草稿→上架, 上架→下架, 下架→上架;
- * 審核中 (4002) cannot be toggled. */
 export const PRODUCT_STATUS = { ON: "4004", OFF: "4003" } as const;
 
 export const updateProductStatus: SellerProductRepo["updateProductStatus"] = (
@@ -912,7 +694,5 @@ export const updateProductStatus: SellerProductRepo["updateProductStatus"] = (
 	meta,
 ) => sellerProductRepo.updateProductStatus(id, status, meta);
 
-/** Soft-delete a product. Backend only permits this for 草稿 (4001) or
- * 已下架 (4003) products. */
 export const deleteProduct: SellerProductRepo["deleteProduct"] = (id) =>
 	sellerProductRepo.deleteProduct(id);

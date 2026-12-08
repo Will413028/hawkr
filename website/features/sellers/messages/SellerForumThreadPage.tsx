@@ -17,7 +17,6 @@ interface Props {
 
 const FORUM_PAGE_SIZE = 20;
 
-/** 單一討論串的頁面是連結目標，不重複收錄：標題沿用店家留言頁，canonical 指向店家的留言分頁。 */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { id, locale } = await params;
 	const seller = await getCachedStore(id);
@@ -36,7 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	};
 }
 
-/** 單一討論串（`/sellers/[id]/messages/[threadId]`）：伺服器端讀第一份資料，討論串不存在或讀不到回 404。 */
 export default async function ForumThreadPage({ params }: Props) {
 	const { id, threadId: rawThreadId, locale } = await params;
 	const threadId = canonicalThreadId(rawThreadId);

@@ -9,13 +9,6 @@ import {
 	OnboardingTaskState,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-/**
- * 商家詳情的開通摘要卡（OnboardingSummaryCard）實際渲染出來的 HTML。
- *
- * 守的是：標題與狀態句逐字來自伺服器、client 不依 id／state／action 自己造文字；UNKNOWN 與不認得的狀態不套用已完成的圖示與色調；
- * 總徽章在有來源讀不到時不宣稱「未開通」。寫法同 merchant-payment-account-card.test.ts。
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 

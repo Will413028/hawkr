@@ -16,9 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AnswerExecutor 是 CLARIFICATION_RESUME 類型 run 的 executor（A9-D26、A9-D30）：把回答套到被回答中斷的 payload（ApplyAnswer，沒有模型呼叫），
-// 成功時走與 TURN 相同的 commit 寫一個 source = ANSWER 的新版本，提交點（Ledger 的 commitAnswer）同 transaction 解決中斷與提問的 run。
-// 答案被拒絕時 run 以 ANSWER_REJECTED 失敗，中斷維持 PENDING，不還原任何東西。不扣額度（run.ChargesQuota）。
 type AnswerExecutor struct {
 	DB       *db.DB
 	Ledger   run.Ledger
@@ -29,7 +26,6 @@ type AnswerExecutor struct {
 
 var _ run.Executor = AnswerExecutor{}
 
-// Execute 執行一個 CLARIFICATION_RESUME run。回傳 nil 之前 run 已 SUCCEEDED 或 WAITING_FOR_INPUT（又問了下一張卡）；錯誤由 Dispatcher 轉 FAILED。
 func (a AnswerExecutor) Execute(ctx context.Context, r store.ProcurementAgentRun) error {
 	e := Executor{DB: a.DB, Ledger: a.Ledger, Resolver: a.Resolver, Now: a.Now, Logger: a.Logger}
 	if r.InterruptID == nil {

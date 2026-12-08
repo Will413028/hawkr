@@ -163,7 +163,6 @@ func TestReceiptAuth_Revoke(t *testing.T) {
 	}
 }
 
-// 非免用統一發票核准賣家 ⇒ 9335。不是 400：賣家的輸入沒有問題，是資格不符。
 func TestReceiptAuth_Confirm_NotEligibleReturns9335(t *testing.T) {
 	e := newTaxEnv(t, exemptProfile(func(p *domain.SellerTaxProfile) {
 		p.ReviewStatus = codemeta.SellerTaxReviewStatusApprovedInvoiceRequired.Value
@@ -190,7 +189,6 @@ func TestReceiptAuth_Confirm_VersionConflictReturns9322(t *testing.T) {
 	}
 }
 
-// CAS 在 pre-read 之後被搶先（另一個 pod 改走了）⇒ 仍必須回 9322，不得靜默成功。
 func TestReceiptAuth_Confirm_CASLostRaceReturns9322(t *testing.T) {
 	e := newTaxEnv(t, exemptProfile(nil))
 	e.profiles.casFails = true
@@ -224,7 +222,6 @@ func TestReceiptAuth_Confirm_RejectsBadConsentVersion(t *testing.T) {
 	}
 }
 
-// 取消授權不需要 consentVersion（那是「同意哪一版」的欄位，取消沒有這回事）。
 func TestReceiptAuth_RevokeDoesNotRequireConsentVersion(t *testing.T) {
 	e := newTaxEnv(t, exemptProfile(nil))
 	if _, err := e.uc.ConfirmReceiptAuthorization(context.Background(), ConfirmReceiptAuthorizationInput{
@@ -311,7 +308,6 @@ func TestReceiptBasis_Rejected(t *testing.T) {
 	}
 }
 
-// 不指名（兩欄皆空）是合法的：端點 28 於是回 NOT_DESIGNATED。
 func TestReceiptBasis_OptionalOnApprove(t *testing.T) {
 	e := newTaxEnv(t, underReviewProfile())
 	if _, err := e.uc.Decide(context.Background(), TaxDecisionInput{

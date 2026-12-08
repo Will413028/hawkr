@@ -4,12 +4,9 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 
 interface Props {
-	/** Backend's `shipBackDeadlineAt` (unix ms). Null/undefined = render
-	 *  nothing — the caller is expected to gate on status === "20"
-	 *  (RETURN_PENDING) too, but we also short-circuit defensively. */
 	deadline?: number | null;
 	className?: string;
-	/** Wrap output in a different tag — defaults to span. */
+
 	as?: "span" | "div" | "strong";
 }
 
@@ -40,18 +37,6 @@ function formatRemaining(deadline: number, now: number): Remaining {
 	return { expired: false, label: `剩 ${seconds} 秒將解除退款資格` };
 }
 
-/**
- * Live countdown for a status=20 (RETURN_PENDING) case's
- * `shipBackDeadlineAt`. Re-renders every second while < 1 hour remains
- * (so HH:mm:ss reads correctly at the end), every 30s otherwise (saves
- * a few ticks per minute on long waits). After expiry it stops the
- * timer and just shows "已逾時" — the caller is expected to re-fetch
- * the case at that point because the server-side scheduler will flip
- * status to 33 AUTO_COMPLETED_RETURN_PENDING_TIMEOUT on its next sweep.
- *
- * Forked from `OrderPaymentCountdown` so the buyer-facing visual
- * vocabulary (clock icon, warning palette, cadence) stays identical.
- */
 export default function ShipBackDeadlineCountdown({
 	deadline,
 	className,

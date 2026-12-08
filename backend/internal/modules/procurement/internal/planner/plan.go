@@ -5,10 +5,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 )
 
-// Act 是這一輪要對買家說的哪一類話。
 type Act string
 
-// 這一輪會被選中的 act。
 const (
 	AckAndAskRequired           Act = "ACK_AND_ASK_REQUIRED"
 	AckAndAskOptional           Act = "ACK_AND_ASK_OPTIONAL"
@@ -20,59 +18,48 @@ const (
 	ItemNeedsDisambiguation     Act = "ITEM_NEEDS_DISAMBIGUATION"
 )
 
-// All 是所有 act，供測試窮舉。
 var All = []Act{
 	AckAndAskRequired, AckAndAskOptional, CorrectionApplied, InputRejected,
 	RequestBasicsReady, RfqReconfirmRequired, PublicationApprovalRequired,
 	ItemNeedsDisambiguation,
 }
 
-// RfqState 是這個需求未過期的待執行發布核准相對於現行版本的狀態（A9-D35）。
 type RfqState int
 
-// 詢價確認狀態。
 const (
-	// RfqNone 是沒有未過期的待執行發布核准。
 	RfqNone RfqState = iota
-	// RfqStale 是有核准，但對應的不是現行版本。
+
 	RfqStale
-	// RfqConfirmed 是有核准，且對得上現行版本。
+
 	RfqConfirmed
 )
 
-// MaxSalientFacts 是敘述最多帶幾個這一輪記下的事實。
 const MaxSalientFacts = 2
 
-// Input 是 Plan 的輸入；planner 不做 I/O，只消費呼叫端算好的狀態。
 type Input struct {
 	Current, Next slots.Set
 	Rejected      []slots.Rejection
 	Recorded      []slots.Recorded
-	// Question 是這一輪算出的下一題，沒有時 nil；品項消歧中時是 BuildItemDisambiguation 的結果。
+
 	Question *Question
 	Rfq      RfqState
-	// PrevStreak 與 Skipped 是上一輪持久化的連續選填計數與買家跳過的欄位；CapExhausted 是 PickNext 這一輪回的第二個值。
+
 	PrevStreak   int
 	Skipped      []model.SlotKey
 	CapExhausted bool
 }
 
-// Plan 是這一輪的決策。
 type Plan struct {
 	Act     Act
 	Salient []slots.Recorded
-	// Adjusted 是值有保留但被調整過的欄位（例如過長被截斷）；它們不會讓這一輪變成「輸入被拒」。
+
 	Adjusted []slots.Rejection
 	Question *Question
-	// OptionalStreak 與 Skipped 是這一輪要持久化的選填進度（turns.optional_streak、turns.skipped_slots），下一輪帶回 Input。
+
 	OptionalStreak int
 	Skipped        []model.SlotKey
 }
 
-// Decide 選出這一輪的 act。優先序：有欄位被拒、更正已有的欄位、品項消歧、必填未齊、發布核准過期、核准待執行、
-// 還有選填問題、需求齊備。被截斷但值有保留的欄位只是調整提示，不算被拒。
-// 品項消歧中（執行器已中斷）時，被拒與更正的回覆由 reply 在警告或更正文字之後接上消歧問句。
-// 更正的欄位排在 Salient 最前面，而且一定全數帶入（其餘事實補到 MaxSalientFacts 為止），敘述才說得出改了什麼。
 func Decide(in Input) Plan {
 	rejected, adjusted := splitRejections(in.Rejected)
 	corrected, others := splitCorrected(in)

@@ -23,7 +23,6 @@ type SellerSidebarIconProps = Omit<AppIconProps, "name"> & {
 	name: SellerSidebarIconName;
 };
 
-/** Seller navigation glyphs; the sidebar row's visible label names the entry. */
 export default function SellerSidebarIcon({
 	name,
 	size = 24,

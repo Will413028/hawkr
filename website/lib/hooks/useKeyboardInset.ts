@@ -2,40 +2,6 @@
 
 import * as React from "react";
 
-/**
- * Pin a full-height layout above the on-screen keyboard.
- *
- * The chat shell sizes itself to `calc(100dvh - … - var(--keyboard-inset))`.
- * On Android Chrome the `interactive-widget=resizes-content` viewport meta
- * already shrinks `dvh` when the soft keyboard opens, but iOS Safari ignores
- * that meta entirely: `dvh`/`vh`/`innerHeight` stay at the full layout
- * viewport, the keyboard just overlays the bottom, and Safari scrolls the
- * document up to reveal the focused field — exposing the footer in the gap
- * between the compose bar and the keyboard.
- *
- * This hook closes that gap by measuring the keyboard from `visualViewport`
- * and publishing it as a CSS variable the layout can subtract:
- *
- *   inset = innerHeight − visualViewport.height − visualViewport.offsetTop
- *
- * Because the iOS dynamic URL bar moves `innerHeight` and `visualViewport`
- * together, toolbar collapse/expand cancels out and only the keyboard shows
- * up as a non-zero inset. On Android the layout viewport shrinks with the
- * keyboard too, so the inset stays ~0 and there's no double subtraction.
- *
- * Side effects (on `document.documentElement`, reset on unmount):
- *  · `--keyboard-inset` — keyboard height in px (`0px` when closed)
- *  · `data-keyboard-open` — present while the keyboard is open, so floors
- *    like the shell's `min-height` can be released to let it shrink.
- *
- * Robustness: the inset is only meaningful while a text field holds focus, so
- * we gate the measured value on `activeElement` being editable. That turns the
- * iOS "stuck inset" failure mode — Safari sometimes leaves a shrunken
- * `visualViewport` / non-zero `offsetTop` behind after the keyboard dismisses,
- * or simply stops firing `resize`/`scroll` — into a guaranteed reset: no field
- * focused → inset 0. A short cascade of re-checks after `focusout` also rides
- * out the ~250ms iOS close animation in case no final viewport event arrives.
- */
 function isEditableTarget(): boolean {
 	const el = document.activeElement;
 	if (!el) return false;

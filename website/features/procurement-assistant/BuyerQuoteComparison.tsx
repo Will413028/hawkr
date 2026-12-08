@@ -24,31 +24,9 @@ import {
 	TAX_INCLUSION_BASIS_LABEL,
 } from "./buyer-quote-contract";
 
-/**
- * 買家端「報價比較與接受」（issue #2538 A8 前半，稿 B-02）。
- *
- * 這支元件只做四件事：列出每個 immutable 版本並可橫向比較、呈現單一報價的
- * 明細、提供 exact-version 的接受 CTA 與確認流程、呈現接受之後的狀態。
- *
- * ⛔ 刻意**不**做的事，每一條都是契約而不是待辦：
- *   - 不自行判斷可否接受（不比 `validUntil`、不比版本號大小、不看 `status`）。
- *   - 不算、也不顯示任何「每單位價」——各家 `unitBasis` 可以不同，壓成一個數字
- *     就是把「不可直接比較」講成「可以直接比較」。
- *   - 不把不可接受的版本從清單移除：它們是稽核軌跡的一部分，只是按不下去。
- *   - 不在 acceptance 的 body 帶任何金額。
- *   - 不宣稱「已成交」「已下單」——ACK 不帶 `orderNo`，`CREATING_ORDER` 是買家
- *     看得到的中間狀態。
- *
- * props 走 `on*` 命令回呼（與 `RfqDraftFlow` 同型）而不是自己拿 hook：資料層在
- * `useBuyerQuoteComparison`，這裡保持可單獨掛載、可注入假回呼測試。
- */
-
 export interface BuyerQuoteComparisonProps {
 	responses: readonly BuyerFacingSellerResponse[];
-	/**
-	 * 賣家實際收到的詢價內容的 hash（`PublishedRfq.seller_facing_hash`），接受時原樣回送做
-	 * 比對。空字串＝這個畫面沒有可用的比對權杖，所有接受一律 fail closed。
-	 */
+
 	sellerFacingHash: string;
 	onToggleShortlist: (
 		target: QuoteShortlistTarget,
@@ -57,9 +35,9 @@ export interface BuyerQuoteComparisonProps {
 	onAcceptQuote: (
 		command: BuyerQuoteAcceptanceCommand,
 	) => Promise<BuyerQuoteResult<BuyerQuoteAcceptanceResponse>>;
-	/** 一次送出動作一個 client_request_id；重試沿用同一個是本元件的責任。 */
+
 	createClientRequestId: () => string;
-	/** 報價已變動、快照已過期這類錯誤要能讓買家重新載入清單。 */
+
 	onRefresh?: () => void;
 }
 
@@ -104,13 +82,11 @@ function quoteTarget(
 
 const NOT_PROVIDED = "未提供";
 
-/** 時間欄位一律走台北固定偏移；空字串代表沒有這個事實，整格不顯示。 */
 function taipeiOrDash(raw: string): string {
 	const text = formatTaipeiDateTime(raw);
 	return text ? `${text}（Asia/Taipei）` : NOT_PROVIDED;
 }
 
-/** 空字串＝賣家沒有承諾交期。 */
 function leadTimeText(leadTimeDays: string): string {
 	return leadTimeDays === "" ? NOT_PROVIDED : `${leadTimeDays} 天`;
 }

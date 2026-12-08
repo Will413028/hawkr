@@ -21,7 +21,6 @@ func (c *countingGetStore) Get(ctx context.Context, key string) (io.ReadCloser, 
 	return c.Fake.Get(ctx, key)
 }
 
-// Close 發生在段邊界（上一段讀完、下一段還沒開）時，之後的 Read 不得再開下一段的物件。
 func TestChunkedReader_CloseAtASegmentBoundaryStopsLaterReads(t *testing.T) {
 	st := &countingGetStore{Fake: storage.NewFake()}
 	if err := st.Put(t.Context(), storage.PutInput{Key: "k1", Body: bytes.NewReader([]byte("x")), Size: 1, ContentType: "application/octet-stream"}); err != nil {

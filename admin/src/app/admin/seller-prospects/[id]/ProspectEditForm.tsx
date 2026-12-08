@@ -42,12 +42,6 @@ import ProspectMatchDialog, { taxIdHolderId } from "../ProspectMatchDialog";
 import { useProspectMatchRetry } from "../use-prospect-match-retry";
 import "@/styles/pages/DelegatedOperations.css";
 
-/**
- * 站外業者欄位編輯。草稿與它開啟時的基準分開存：送出時 update_mask 只列和基準不同的欄位。
- * 頁面持有唯一的 `prospect`（含 etag），文字表單與圖片區塊都以它的 etag 寫入；別人（或換圖）寫入使 etag 換新時，
- * 圖片以外的可寫欄位都等於基準才沿用新 etag，否則當作衝突：草稿保留、管理員沒改過的欄位換成新版本的值。
- */
-
 const UPDATE_FAILED_TEXT = "更新失敗，請確認欄位後再試一次。";
 const UPDATE_CONFLICT_TEXT =
 	"資料已被其他操作更新。畫面已重新讀取，你輸入的內容還在，請確認後再送出。";
@@ -78,10 +72,10 @@ export default function ProspectEditForm({
 	readOnly = false,
 }: {
 	prospect: Prospect;
-	/** 寫入成功後以回應換掉頁面持有的業者。 */
+
 	onUpdated: (prospect: Prospect) => void;
 	reload: () => Promise<unknown>;
-	/** 非進行中的業者：欄位只供檢視，沒有儲存鍵。 */
+
 	readOnly?: boolean;
 }) {
 	const router = useRouter();

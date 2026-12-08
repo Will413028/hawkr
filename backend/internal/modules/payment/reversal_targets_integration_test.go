@@ -49,9 +49,6 @@ func (f *chargeFixture) segments(t *testing.T, refundID interface{ String() stri
 	return out
 }
 
-// 補差額成功之後，全額退款收回的是原轉帳加補差額轉帳（賣家淨收 0）：兩列撤回列，目標各自是原轉帳與補差額轉帳，額度 70 與 30；兩個目標的累計撤回額各自累加，彙總進 REVERSED。
-// mutation：reservableReversal 不加 DoneTopupCapacity（上限只算原轉帳）→ 預留只有 70，失敗。
-// mutation：startReversals 只分給第一個目標（迴圈在第一個有額度的目標之後 break）→ 只有一列、補差額轉帳沒被收回，失敗。
 func TestAFullRefundAfterATopUpRecoversTheOriginalTransferAndTheTopUpExactly(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -88,8 +85,6 @@ func TestAFullRefundAfterATopUpRecoversTheOriginalTransferAndTheTopUpExactly(t *
 	f.noViolations(t)
 }
 
-// 還沒成功的補差額轉帳不算進上限：補差額在 SENDING 時全額退款只預留原轉帳的 70；補差額轉帳只有 DONE 才能被撤回。
-// mutation：DoneTopupCapacity 拿掉 topup_status = 'DONE' 的過濾 → 預留 100，失敗。
 func TestATopUpThatIsNotDoneIsNotCountedInTheReversalCap(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -104,9 +99,6 @@ func TestATopUpThatIsNotDoneIsNotCountedInTheReversalCap(t *testing.T) {
 	}
 }
 
-// 一列撤回結果不明不擋另一列：原轉帳那列回應遺失（provider 已撤回）、補差額那列照常成立；過了視窗只查回，找到就收下，不再呼叫 provider，彙總收斂成 REVERSED。
-// mutation：reverse() 在第一列失敗時就 return（不繼續處理其他列）→ 補差額那列沒被呼叫，第一段失敗。
-// mutation：reverseSegment 過了視窗仍呼叫 ReverseTransfer → 呼叫次數增加，失敗。
 func TestAnUnknownOutcomeOfOneSegmentConvergesByLookupWithoutBlockingTheOther(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -129,9 +121,6 @@ func TestAnUnknownOutcomeOfOneSegmentConvergesByLookupWithoutBlockingTheOther(t 
 	}
 }
 
-// 撤回列各自進 ANOMALY：補差額那列查回連續失敗進 ANOMALY，彙總是 ANOMALY；原轉帳那列不受影響；
-// 人工結案這一列（撤回列 ID）成功要核對 provider 證據，成立之後累加補差額轉帳的撤回額、彙總進 REVERSED。
-// mutation：resolveReversal 成功時不累加 AddTopupReversal → 補差額轉帳的撤回額仍是 0，失敗。
 func TestASegmentAnomalyHoldsTheReservationAndIsResolvedPerSegment(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -170,10 +159,6 @@ func TestASegmentAnomalyHoldsTheReservationAndIsResolvedPerSegment(t *testing.T)
 	}
 }
 
-// 併發：兩筆退款合計 100 同時開始收回，不管誰先，原轉帳與補差額轉帳各自的累計撤回額不超過各自的額度（70、30），總額恰好 100，provider 端恰好建立 3 筆撤回（同一個撤回列被兩個 worker 同時處理時以同一把冪等鍵重送，provider 回同一筆，所以數建立的撤回而不是呼叫次數）；
-// 目標累計撤回額由 CHECK 守，超過額度的寫入被擋下。
-// mutation：startReversals 不扣進行中撤回列佔走的額度（OpenReversalTotalOnTransfer 回 0）→ 兩筆退款都從原轉帳分 70，超過原轉帳額度，失敗。
-// mutation：拿掉 refunds_topup_reversed_check → 超過額度的寫入沒被擋下，失敗。
 func TestConcurrentRefundsNeverReverseMoreThanEachTransferOrTheTotal(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -224,9 +209,6 @@ func TestConcurrentRefundsNeverReverseMoreThanEachTransferOrTheTotal(t *testing.
 	f.noViolations(t)
 }
 
-// 撤回列的額度超過補差額轉帳的剩餘可撤額度（另一邊已經撤回了一部分）：不呼叫 provider、這一列進 ANOMALY（原因 reversal_exceeds_remaining），原轉帳那列照常成立；
-// 彙總是 ANOMALY，預留持續佔住。
-// mutation：checkSegmentTarget 的補差額剩餘額度不扣 topup_reversed_amount → 超額的撤回照樣呼叫 provider，失敗。
 func TestASegmentBeyondTheTopUpRemainingGoesToAnomalyWithoutCallingTheProvider(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -245,9 +227,6 @@ func TestASegmentBeyondTheTopUpRemainingGoesToAnomalyWithoutCallingTheProvider(t
 	}
 }
 
-// 彙總以最重的撤回列為準：原轉帳那列因目標剩餘額度不足進 ANOMALY，補差額那列暫時性失敗還在 REVERSING 時，彙總是 ANOMALY（預留持續佔住）；
-// 補差額那列重試成立之後彙總仍是 ANOMALY；人工把異常那列結案成失敗（RELEASED）之後，所有列終局，彙總是 RELEASED（原因 admin_resolved），已成立的 30 留在 reversal_recovered。
-// mutation：SettleRefundReversal 把 REVERSING 排在 ANOMALY 之前 → 第一段彙總是 REVERSING，失敗。
 func TestTheRefundAggregateIsAnomalyWhileAnotherSegmentIsStillReversing(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

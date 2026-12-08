@@ -8,20 +8,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TestNormalizeBuyerIdentity_CarrierHiddenCodeMirrorsDisplay 守住一件在 2026-09-05
-// 之前**讓每一張帶載具的統一發票都開不出來**的事：AMEGO 的 f0401 要求顯碼與隱碼相符，
-// 而這裡曾經固定回 `carrierID2 = ""`。
-//
-// 為什麼沒有任何東西轉紅：
-//   - 落庫沒問題（carrier_id2_ciphertext 可為 NULL，chk_invdoc_exclusive 不管它）
-//   - 我方的讀路徑只用 carrier_id1（B04／B05 顯示、遮罩、hash 比對）
-//   - 唯一會抱怨的是 AMEGO，而那是**部署之後、真的付款之後**才發生的事
-//
-// dev 實證（2026-09-05）：帶載具的 B2C 憑證 ISSUED = 0、ISSUE_FAILED = 2，
-// provider_code 都是 3040131「載具顯碼、隱碼不相符」。
-//
-// 判準錨在《AMEGO 電子發票 API 總覽》§2.18.2 的實測矩陣：
-// 「顯碼 ≠ 隱碼／只給顯碼、隱碼留空 → 3040131」。
 func TestNormalizeBuyerIdentity_CarrierHiddenCodeMirrorsDisplay(t *testing.T) {
 	const b2c = "B2C"
 
@@ -55,10 +41,6 @@ func TestNormalizeBuyerIdentity_CarrierHiddenCodeMirrorsDisplay(t *testing.T) {
 	}
 }
 
-// TestNormalizeBuyerIdentity_NoCarrierLeavesBothEmpty 是上一支的陰性面。
-//
-// 沒有載具時**兩欄都必須空**：只填其中一欄同樣是 3040131／3040133 的觸發條件，
-// 而「顯碼隱碼皆空」才是 AMEGO 接受的「這張發票沒有載具」。
 func TestNormalizeBuyerIdentity_NoCarrierLeavesBothEmpty(t *testing.T) {
 	t.Run("捐贈", func(t *testing.T) {
 		draft := &domain.IssueDraft{CarrierType: domain.AmegoCarrierNone}

@@ -70,7 +70,6 @@ class FakeBroadcastChannel {
 	}
 }
 
-/** Commits what is pending, then lets React Query's batched notifications (a macrotask each) reach the observers. */
 async function flushMacrotasks() {
 	for (let i = 0; i < 3; i++) {
 		await act(async () => {
@@ -79,7 +78,6 @@ async function flushMacrotasks() {
 	}
 }
 
-/** A message from another tab. */
 function peerAnnounces(data: unknown) {
 	const peer = new FakeBroadcastChannel("hk-auth-session");
 	peer.postMessage(data);
@@ -94,7 +92,6 @@ function deferred<T>() {
 	return { promise, resolve };
 }
 
-/** Every context value the consumer rendered, in order: the first one is the first screen. */
 async function render(
 	session: SessionState | Promise<SessionState>,
 	client = new QueryClient(),
@@ -136,7 +133,7 @@ async function render(
 	return {
 		...hook,
 		rendered,
-		/** What the refreshed root layout does: hand the provider a new promise. */
+
 		async adopt(next: SessionState | Promise<SessionState>) {
 			sessionPromise = Promise.resolve(next);
 			await act(async () => {
@@ -153,7 +150,6 @@ async function render(
 const storage = new Map<string, string>();
 
 beforeEach(() => {
-	// Node's own backendless `localStorage` global shadows jsdom's.
 	vi.stubGlobal("localStorage", {
 		getItem: (k: string) => storage.get(k) ?? null,
 		setItem: (k: string, v: string) => void storage.set(k, v),

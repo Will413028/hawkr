@@ -2,20 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-/**
- * B01／B02 在結帳頁的**接線**契約。
- *
- * 🔴 這支測試守的是一種特別安靜的失效：**元件在 bundle 裡，但沒有任何東西能打開它。**
- *
- * 2026-09-01 dev 實測抓到：`InvoiceMethodSheet` 已渲染在頁尾、`invoiceSheetOpen`
- * state 也在、`confirmInvoiceOf` 也接進了 payload——唯獨
- * `<CheckoutInvoiceSection>` 少了 `onChangeMethod` ⇒ 沒有任何東西呼叫
- * `setInvoiceSheetOpen(true)` ⇒ 買家在結帳頁**看不到「變更發票方式」那顆鍵**，
- * B02 整個功能不可達。
- *
- * TypeScript 不叫（`onChangeMethod` 是選填 prop）、biome 不叫（import 有被用到，
- * 因為 Sheet 確實渲染了）、既有測試不叫。只有真的去看一眼結帳頁才會發現。
- */
 const SOURCE = readFileSync(
 	new URL("../features/checkout/screens/CheckoutClient.tsx", import.meta.url),
 	"utf8",

@@ -15,19 +15,6 @@ import { useAuth } from "@/lib/auth/context";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import { usePathname } from "@/lib/intl/navigation";
 
-/**
- * Persistent left-rail navigation for `/account/*` pages.
- *
- * Mirrors the seller-center sidebar (.seller-sidebar) — same glass card
- * chrome, grouped nav with uppercase eyebrow headings, signature 44px
- * pill items with lift-on-hover. The two surfaces share the visual
- * grammar so users switching between buyer + seller modes feel like
- * they're in the same product family.
- *
- * Menu data comes from `BUYER_MENU_GROUPS` (groups) — same items as the
- * flat `BUYER_MENU_ITEMS` consumed by the navbar dropdown, just bucketed
- * into 購物 / 優惠與會員 / 互動 / 個人設定 sections.
- */
 export default function AccountSidebar() {
 	const pathname = usePathname() ?? "";
 	const { signOut } = useAuth();

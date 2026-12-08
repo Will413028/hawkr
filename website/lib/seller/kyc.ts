@@ -1,12 +1,3 @@
-/**
- * 商家認證（KYC）的 Connect 資料層與表單對照。
- *
- * 申請是店家的單例資源：沒有申請 ID，也沒有 Create。`GetMyKYC` 回 not_found 就是還沒有申請（或已取消）；
- * 沒有申請時不帶 etag 的 `SaveKYCDraft` 建立它，之後每次寫入帶讀到的 etag。表單是整份字串狀態，
- * 伺服器版本是 baseline：只有和 baseline 不同的欄位才列進 update_mask。平台只收市集審核的資料（統編與公司資料、
- * 補充文件）；身分與銀行資料由金流商收集，不在這個表單裡。還缺什麼由伺服器的 `missing_fields` 決定，client 不重寫完整性規則。
- */
-
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
@@ -61,7 +52,6 @@ export const EMPTY_KYC_FORM: KycForm = {
 	companyPhone: "",
 };
 
-/** 一張補充文件圖片：已在申請上的（assetId）或剛上傳還沒存檔的（stagedToken），preview 是顯示用的網址。 */
 export interface KycDoc {
 	assetId: string;
 	stagedToken: string;
@@ -121,10 +111,6 @@ export function kycDocsOf(app: KYCApplication | null): KycDocs {
 	};
 }
 
-/**
- * 建立草稿時別處已經建立了申請：原樣採用那一份。表單、補充文件與 baseline 都取自申請，店家的預設值（公司電話）
- * 只屬於全新的申請，不能當成使用者的修改保留下來而被自動存檔寫進既有的申請。
- */
 export function adoptExistingApplication(app: KYCApplication): {
 	form: KycForm;
 	docs: KycDocs;
@@ -137,7 +123,6 @@ export function adoptExistingApplication(app: KYCApplication): {
 	return { form, docs, baseline: form, baselineDocs: docs, etag: app.etag };
 }
 
-/** 表單欄位對應的 update_mask 路徑（一個欄位可能與別的欄位同路徑，例如公司地址）。 */
 const MASK_PATHS_OF_FORM_KEY: Partial<Record<keyof KycForm, string[]>> = {
 	productType: ["product_type"],
 	taxId: ["business.tax_id"],
@@ -149,11 +134,6 @@ const MASK_PATHS_OF_FORM_KEY: Partial<Record<keyof KycForm, string[]>> = {
 	companyPhone: ["business.company_phone"],
 };
 
-/**
- * 存檔成功之後的 baseline：這次請求真的送出的欄位（`sentPaths`，取自請求的 update_mask）的 baseline 變成送出的值，沒送出的欄位
- * 維持原本的 baseline。「存檔之後有沒有改動」因此只看目前的輸入和送出的值，與伺服器怎麼正規化（去前後空白、電話去橫線）無關：
- * 不會重送，也不需要把伺服器的值寫回輸入中的表單；格式不合而沒送出的欄位仍與 baseline 不同，輸入原樣保留。
- */
 export function baselineAfterSave(
 	previous: KycForm,
 	sent: KycForm,
@@ -195,14 +175,10 @@ export interface KycDraftSource {
 	docs: KycDocs;
 	baseline: KycForm;
 	baselineDocs: KycDocs;
-	/** 已經有申請時的 etag；沒有申請（要建立）時不帶。 */
+
 	etag?: string;
 }
 
-/**
- * 表單相對於 baseline 的差異，組成 `SaveKYCDraft`。沒有申請（沒有 etag）時是建立：subject 一定設，所有非零值都送；
- * 已經有申請時只列有改的欄位，etag 必帶。沒有改動回 null。
- */
 export function buildSaveKycDraftRequest(
 	src: KycDraftSource,
 ): SaveKYCDraftRequest | null {
@@ -311,7 +287,6 @@ interface FieldMeta {
 	section: CertificationSectionId;
 }
 
-/** 伺服器的欄位（缺項、退回要補的欄位）所在的區塊；名稱取自共用文案目錄（`kycFieldLabel`）。表單沒有的欄位不在這裡。 */
 export const KYC_FIELDS: Partial<Record<KYCField, FieldMeta>> = {
 	[KYCField.KYC_FIELD_PRODUCT_TYPE]: { section: "company" },
 	[KYCField.KYC_FIELD_WEBSITE_URL]: { section: "other" },
@@ -332,17 +307,10 @@ function metaOf(field: KYCField): FieldMeta | undefined {
 	return KYC_FIELDS[field];
 }
 
-/**
- * 欄位的呈現名稱（共用文案目錄）；UNSPECIFIED 與不認得的欄位回 undefined（不顯示一個空白或原始列舉名）。
- * 表單已經沒有的欄位（舊申請的退回問題可能指到它們）照樣有名稱，退回提示要說出是哪一項。
- */
 export function kycFieldLabel(ut: UiText, field: KYCField): string | undefined {
 	return optionalText(ut, sellerKYCField(field));
 }
 
-/**
- * 伺服器的 `missing_fields` 轉成畫面的缺項清單，依欄位順序；表單沒有的欄位（不應再出現）與沒有名稱的欄位略過。
- */
 export function missingItemsOf(
 	ut: UiText,
 	missing: readonly KYCField[],
@@ -356,7 +324,6 @@ export function missingItemsOf(
 	});
 }
 
-/** 續填的位置：由 `missing_fields` 推導——第一個還有缺項的區塊；沒有缺項回 null。 */
 export function resumeSectionOf(
 	missing: readonly KYCField[],
 ): CertificationSectionId | null {
@@ -366,9 +333,6 @@ export function resumeSectionOf(
 	return SECTION_ORDER.find((s) => sections.has(s)) ?? null;
 }
 
-/**
- * 衝突之後的表單：使用者改過的欄位（與舊 baseline 不同）保留輸入，沒改的欄位換成最新版本。
- */
 export function mergeLatestForm(
 	current: KycForm,
 	oldBaseline: KycForm,
@@ -381,7 +345,6 @@ export function mergeLatestForm(
 	return next as unknown as KycForm;
 }
 
-/** 補充文件的同一規則：使用者換過、移除過或新傳的清單保留，其餘換成最新版本。 */
 export function mergeLatestDocs(
 	current: KycDocs,
 	oldBaseline: KycDocs,
@@ -397,10 +360,6 @@ export function mergeLatestDocs(
 	};
 }
 
-/**
- * 存檔回應之後的補充文件：剛傳的（staged）換成申請上的圖片，預覽沿用本機的（不必重新載入），
- * 使用者在存檔期間又動過的清單不碰。
- */
 export function adoptSavedDocs(
 	current: KycDocs,
 	sent: KycDocs,
@@ -427,19 +386,16 @@ const FORM_KEY_OF_FIELD: Partial<Record<KYCField, keyof KycForm>> = {
 	[KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS]: "companyAddressDetail",
 };
 
-/** SaveKYCDraft 的欄位錯誤（BadRequest 的 field 是 `application.` 開頭的路徑）對應回表單的欄位。 */
 export function kycFormKeyOfDraftPath(path: string): keyof KycForm | undefined {
 	const field = kycFieldOfPath(path.replace(/^application\./, ""));
 	return field === undefined ? undefined : FORM_KEY_OF_FIELD[field];
 }
 
-/** 賣家還沒處理的退回問題（伺服器的 `outstanding_issues`），整理成表單上各處要顯示的說明。 */
 export interface KycIssueMessages {
-	/** 表單欄位的說明。 */
 	form: Partial<Record<keyof KycForm, string>>;
-	/** 指到某一張公司文件的說明，key 是 asset ID。 */
+
 	companyDocumentByAsset: Record<string, string>;
-	/** 公司文件沒有指到特定一張的說明。 */
+
 	companyDocuments: string | null;
 }
 
@@ -447,10 +403,6 @@ function joinMessages(current: string | undefined, next: string): string {
 	return current ? `${current}；${next}` : next;
 }
 
-/**
- * 待處理的問題對照到畫面：哪些是已處理由伺服器判定（欄位的值被改過、指到的文件被移除或替換），client 不推導。
- * 同一處有多項問題時說明接在一起。
- */
 export function kycIssueMessages(
 	app: KYCApplication | null | undefined,
 ): KycIssueMessages {
@@ -480,7 +432,6 @@ export function kycIssueMessages(
 	return out;
 }
 
-/** 表單可以編輯：沒有申請（要建立），或申請是草稿、被退回（送出審核中與已通過的申請不能改）。 */
 export function kycEditable(app: KYCApplication | null): boolean {
 	return (
 		!app ||
@@ -489,7 +440,6 @@ export function kycEditable(app: KYCApplication | null): boolean {
 	);
 }
 
-/** 申請狀態卡的色調；沒有色調（UNSPECIFIED、不認得的值）回 undefined。 */
 export function kycStatusTone(status: KYCStatus): StatusBannerTone | undefined {
 	switch (status) {
 		case KYCStatus.KYC_STATUS_DRAFT:
@@ -505,21 +455,14 @@ export function kycStatusTone(status: KYCStatus): StatusBannerTone | undefined {
 	}
 }
 
-/** 審核中的申請可以取消。 */
 export function kycCancellable(status: KYCStatus | undefined): boolean {
 	return status === KYCStatus.KYC_STATUS_SUBMITTED;
 }
 
-/** 草稿可以放棄。 */
 export function kycDraftDiscardable(app: KYCApplication): boolean {
 	return app.status === KYCStatus.KYC_STATUS_DRAFT;
 }
 
-/**
- * BadRequest 的欄位路徑（`business.tax_id`）對應回 `KYCField`；路徑指到訊息欄位底下（`business.company_address.town_code`）時，
- * 取最長的前綴（`business.company_address`）；重複欄位裡的單一元素（`business.company_documents[2]`）指到整個欄位
- * （表單不分文件標示，標在那個欄位上）；不認得的路徑回 undefined。
- */
 export function kycFieldOfPath(path: string): KYCField | undefined {
 	const segments = path.replace(/\[\d+\]/g, "").split(".");
 	for (let length = segments.length; length > 0; length--) {
@@ -530,15 +473,10 @@ export function kycFieldOfPath(path: string): KYCField | undefined {
 	return undefined;
 }
 
-/** 補充文件欄位：值是上傳的圖片，不在表單的文字欄位裡（`FORM_KEY_OF_FIELD` 沒有它）。 */
 export function isKycDocumentField(field: KYCField): boolean {
 	return field === KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS;
 }
 
-/**
- * 補充文件欄位的錯誤在提示裡的文字：欄位名稱加上伺服器的訊息；單一元素（`business.company_documents[2]`）註明第幾張。
- * 不是補充文件欄位回 undefined。
- */
 export function kycDocumentNotice(
 	ut: UiText,
 	path: string,
@@ -555,7 +493,6 @@ export function kycDocumentNotice(
 
 type SellerClient = ReturnType<typeof sellerAppClient>;
 
-/** 目前的申請；還沒有申請（或已取消）是 null，不是錯誤。 */
 export async function fetchMyKyc(
 	client: () => SellerClient = sellerAppClient,
 ): Promise<KYCApplication | null> {
@@ -602,7 +539,6 @@ export async function cancelKyc(
 	return client().cancelKYC({ etag });
 }
 
-/** 統編查到的登記資料，轉成表單用的值；查無這個統編是 null。 */
 export interface BusinessLookup {
 	name: string;
 	registerDate: string;

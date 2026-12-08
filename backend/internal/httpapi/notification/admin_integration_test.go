@@ -75,8 +75,6 @@ func fieldsOf(t *testing.T, err error) []string {
 	return fields
 }
 
-// 後台公告的兩支 RPC 經真的 Connect handler 與資料庫：建立回公告（受眾排序、尚未派送）、同一個 request_id 重送回同一則、內容不同與欄位錯誤是 invalid_argument 指向請求欄位，
-// 建立寫一筆後台紀錄（動作是 procedure、管理員是呼叫者），列表新到舊並可分頁。
 func TestAnnouncementAdminRPCs(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(
@@ -165,8 +163,6 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 	}
 }
 
-// 重送與未觸達查詢經真的 Connect handler 與資料庫：重送改回待送並寫稽核紀錄（dry run 不寫）、欄位錯誤是 invalid_argument 指向請求欄位；
-// 未觸達回總筆數與只有參考 ID 的明細，列舉轉成契約值並可分頁。
 func TestDeliveryAdminRPCs(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(

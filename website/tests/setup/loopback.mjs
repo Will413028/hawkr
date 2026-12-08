@@ -1,4 +1,3 @@
-/** What counts as "this machine" for the test guard (tests/setup/hermetic.mjs). Pure: importing it patches nothing. */
 export function isLoopbackHost(host) {
 	const name = String(host ?? "")
 		.toLowerCase()
@@ -11,7 +10,6 @@ export function isLoopbackHost(host) {
 	);
 }
 
-/** An API base the guard leaves alone: a loopback URL, or a relative same-origin path such as `/api/v1`. */
 export function isLoopbackBase(value) {
 	if (value.startsWith("/")) return true;
 	try {

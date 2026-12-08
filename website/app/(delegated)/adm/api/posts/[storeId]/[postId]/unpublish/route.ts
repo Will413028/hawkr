@@ -10,8 +10,6 @@ import {
 	operationOf,
 } from "../../../_post-wire";
 
-/** `POST /adm/api/posts/{storeId}/{postId}/unpublish` → `SocialDelegatedService.UnpublishStorePost`（`posts.publish`）。 */
-
 type RouteContext = { params: Promise<{ storeId: string; postId: string }> };
 
 export async function POST(

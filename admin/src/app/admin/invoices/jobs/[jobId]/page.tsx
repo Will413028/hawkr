@@ -50,13 +50,6 @@ import "@/styles/pages/DelegatedOperations.css";
 import "@/styles/pages/Invoice.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 這一頁六個對話框的識別。
- *
- * `approveUnlock` 與 `rejectUnlock` 打同一支端點（55），差別只在 `approved` ——
- * 分成兩個值而不是一個 boolean state，是為了讓「哪一顆鍵開了哪一個框」在 JSX 上
- * 讀得出來，而不是靠兩個 state 的組合去推。
- */
 type JobDialog =
 	| "retry"
 	| "cancel"
@@ -109,33 +102,27 @@ export default function InvoiceJobDetailPage() {
 	const params = useParams<{ jobId: string }>();
 	const jobId = String(params?.jobId ?? "");
 
-	/** 開著的對話框。`approveUnlock`／`rejectUnlock` 打同一支端點、`approved` 不同。 */
 	const [openDialog, setOpenDialog] = useState<JobDialog>(null);
 	const [banner, setBanner] = useState<InvoiceBanner | null>(null);
-	/** 端點 52 專屬：折扣資金來源裁決（只有 needsFundingDecision 時才要）。 */
+
 	const [fundingDecision, setFundingDecision] = useState("");
-	/** 端點 53 專屬：取消後是否允許人工開立。 */
+
 	const [allowManualAfterCancel, setAllowManualAfterCancel] = useState(false);
-	/** 端點 54 專屬：向服務商查證的說明與時點。 */
+
 	const [checkEvidence, setCheckEvidence] = useState("");
 	const [checkedAt, setCheckedAt] = useState("");
-	/** J28 的證據種類／檔案鍵（只有 `CANCEL_BLOCKED_UNKNOWN` 那條路徑要填）。 */
+
 	const [evidenceKind, setEvidenceKind] = useState("");
 	const [evidenceObjectKey, setEvidenceObjectKey] = useState("");
-	/** 證據檔上傳（backend #3108）：拿到 stagedToken 後由後端換發成 objectKey。 */
+
 	const [evidenceToken, setEvidenceToken] = useState("");
 	const [evidenceFileName, setEvidenceFileName] = useState("");
 	const [evidenceUploading, setEvidenceUploading] = useState(false);
-	/** 端點 56 專屬：賣家自行開立的發票內容。 */
+
 	const [externalNo, setExternalNo] = useState("");
 	const [externalDate, setExternalDate] = useState("");
 	const [externalAmount, setExternalAmount] = useState("");
 
-	/**
-	 * 冪等鍵。送出失敗不換（可能已生效而回應沒送到），收到回應之後要換
-	 * （`uq_invadmaudit_client_request` 走 `ON CONFLICT DO NOTHING`，沿用同一把鍵的
-	 * 第二次操作會靜靜地不寫稽核列）。
-	 */
 	const [idempotencyKey, setIdempotencyKey] = useState(
 		createInvoiceAdminIdempotencyKey,
 	);
@@ -162,32 +149,18 @@ export default function InvoiceJobDetailPage() {
 	const amount = detail?.amountBreakdown;
 	const unlock = detail?.manualUnlock;
 	const hasUnlock = (unlock?.unlockId ?? "") !== "";
-	/**
-	 * 樂觀鎖的值。取自**這一次載入讀到的那筆** job（端點 54／55 用的也是 job 的版本，
-	 * 不是 unlock 的版本——後端 `ApproveManualUnlock` 比對的是 `op.Version`）。
-	 */
+
 	const expectedVersion = job?.version ?? "";
 	const actionPath = (action: string) =>
 		`${JOBS_ENDPOINT}/${encodeURIComponent(jobId)}/${action}`;
 
-	/**
-	 * 端點 54 的 allowed-from 有**兩個**狀態（後端 `RequestManualUnlock` 的守衛）：
-	 *
-	 * - `CANCELLED_BY_ADMIN`      受控取消已落地，只差解鎖 → 覆核時只走 J29
-	 * - `CANCEL_BLOCKED_UNKNOWN`  取消受阻、服務商狀態不明 → 發起時要附證據，
-	 *   覆核時同一交易內走 **J28 → J29**
-	 *
-	 * 🔴 第二個是 2026-09-04 補的。在那之前這顆按鈕只認第一個狀態，
-	 * 而 `CANCEL_BLOCKED_UNKNOWN` 的**唯一出邊**就是這條路徑
-	 * ⇒ 落到那個狀態的工作在 ADM 上沒有任何可執行的動作，會一直卡著。
-	 */
 	const isCancelBlockedUnknown =
 		job?.status === InvoiceOperationStatus.CANCEL_BLOCKED_UNKNOWN;
 	const canRequestUnlock =
 		(job?.status === InvoiceOperationStatus.CANCELLED_BY_ADMIN ||
 			isCancelBlockedUnknown) &&
 		(!hasUnlock || unlock?.status !== MANUAL_UNLOCK_AWAITING);
-	/** 端點 55 只在有一筆等待覆核的請求時成立。 */
+
 	const canApproveUnlock =
 		hasUnlock && unlock?.status === MANUAL_UNLOCK_AWAITING;
 
@@ -226,10 +199,6 @@ export default function InvoiceJobDetailPage() {
 		return false;
 	};
 
-	/**
-	 * 送出包裝。分流不能放在 `useMutation` 的 `onError`：那個回呼丟出去的例外不會傳到
-	 * `mutateAsync` 的呼叫端，dialog 會把「狀態已變」也顯示成一則就地錯誤。
-	 */
 	const submitting = async (run: () => Promise<unknown>) => {
 		try {
 			await run();
@@ -239,7 +208,6 @@ export default function InvoiceJobDetailPage() {
 		}
 	};
 
-	/** 五支寫入共用的送出（回應形狀分兩種，各自的 onSuccess 再處理）。 */
 	const postAction = <T,>(action: string, body: Record<string, unknown>) =>
 		request<InvoiceEnvelope<T>>(actionPath(action), {
 			method: "POST",
@@ -259,7 +227,6 @@ export default function InvoiceJobDetailPage() {
 			void refetch();
 		};
 
-	/** 端點 52｜安全重試。R09 的唯一觸發者。 */
 	const retry = useMutation({
 		mutationFn: (reason: string) =>
 			postAction<InvoiceJobMutationData>("retries", {
@@ -270,7 +237,6 @@ export default function InvoiceJobDetailPage() {
 		onSuccess: finishJobMutation("已送出安全重試。"),
 	});
 
-	/** 端點 53｜受控取消。 */
 	const cancel = useMutation({
 		mutationFn: (reason: string) =>
 			postAction<InvoiceJobMutationData>("cancellations", {
@@ -281,7 +247,6 @@ export default function InvoiceJobDetailPage() {
 		onSuccess: finishJobMutation("已取消這件發票工作。"),
 	});
 
-	/** 端點 54｜發起人工出口解鎖（雙人第一步）。 */
 	const requestUnlock = useMutation({
 		mutationFn: (reason: string) =>
 			postAction<ManualUnlockInfo>("manual_unlocks", {
@@ -313,7 +278,6 @@ export default function InvoiceJobDetailPage() {
 		},
 	});
 
-	/** 端點 55｜覆核人工出口解鎖（雙人第二步）。駁回也是成功回應。 */
 	const approveUnlock = useMutation({
 		mutationFn: ({ approved, reason }: { approved: boolean; reason: string }) =>
 			request<InvoiceEnvelope<ManualUnlockInfo>>(
@@ -339,7 +303,6 @@ export default function InvoiceJobDetailPage() {
 		},
 	});
 
-	/** 端點 56｜回報賣家自行開立的結果。 */
 	const reportManual = useMutation({
 		mutationFn: (note: string) =>
 			postAction<InvoiceJobMutationData>("manual_results", {

@@ -21,7 +21,6 @@ type CardComponent = <T extends React.ElementType = "div">(
 	props: CardProps<T>,
 ) => React.ReactElement | null;
 
-/** @import import { Card } from '@/components/ui/Card'; */
 export const Card = React.forwardRef(function Card(
 	{
 		shadow = "md",
@@ -75,7 +74,6 @@ export const Card = React.forwardRef(function Card(
 	);
 }) as CardComponent;
 
-/** @import import { CardHeader } from '@/components/ui/Card'; */
 export const CardHeader = React.forwardRef<
 	HTMLDivElement,
 	React.HTMLAttributes<HTMLDivElement>
@@ -91,7 +89,6 @@ export const CardHeader = React.forwardRef<
 	);
 });
 
-/** @import import { CardBody } from '@/components/ui/Card'; */
 export const CardBody = React.forwardRef<
 	HTMLDivElement,
 	React.HTMLAttributes<HTMLDivElement>
@@ -103,7 +100,6 @@ export const CardBody = React.forwardRef<
 	);
 });
 
-/** @import import { CardFooter } from '@/components/ui/Card'; */
 export const CardFooter = React.forwardRef<
 	HTMLDivElement,
 	React.HTMLAttributes<HTMLDivElement>
@@ -124,8 +120,7 @@ export const CardFooter = React.forwardRef<
 
 interface CardMediaProps extends React.HTMLAttributes<HTMLDivElement> {
 	src: string;
-	/** Required: product / media artwork carries meaning. Pass `alt=""` only
-	 *  when the image really is decorative and the name is already in text. */
+
 	alt: string;
 	ratio?: "square" | "video" | "portrait";
 	sizes?: string;

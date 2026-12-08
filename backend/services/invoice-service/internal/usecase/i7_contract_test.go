@@ -306,18 +306,6 @@ func callersOf(target i7Func, funcs []i7Func) []string {
 	return out
 }
 
-// TestProviderResultAlwaysCarriesMessage 守 #3082 的另一半。
-//
-// `MarkOperationProviderResult` 有 ProviderCode／ProviderMessage 兩欄，而 2026-09-04
-// dev 實測發現 4 個寫入點裡有 3 個只填了 code：重試一筆 REISSUE 之後
-// `provider_code=3040122` 有落庫、`provider_message` 仍是 NULL。
-//
-// 🔴 **LastError 不能代替它**：那是我方組出來的診斷字串
-// （`amego: /json/f0401: code=… class=… kind=…`），而 provider_message 要的是
-// 對方**原樣回的那句話**（APIError.Msg）——§8.2.1 稱它「落庫供稅務舉證」，
-// 被稽核時拿得出來的是它，不是我方的 log 格式。
-//
-// 判準是結構性的（掃 composite literal），不依賴命名或註解。
 func TestProviderResultAlwaysCarriesMessage(t *testing.T) {
 	funcs := usecaseFuncs(t)
 	if len(funcs) == 0 {
@@ -387,19 +375,6 @@ func writesSubject(name string, funcs []i7Func, subject string, depth int) bool 
 	return false
 }
 
-// TestI7_ComplaintAxisRecordsRealActor 守申訴軸的 **actor_type**。
-//
-// 🔴 I7 的主測試只問「有沒有寫」，不問「寫對了誰」。而
-// `appendStatusHistory`／`appendStatusHistoryDetail` 把 `ActorType` **硬寫成 SYSTEM**，
-// 於是 #3109 接上申訴軸留痕時，三條路徑（買家 K12/K13/K14、賣家 K02/K03、ADM K09/K10）
-// 全部把「誰按的」抹成系統。dev 實測（2026-09-05，complaint 7501677659433205760）：
-// 賣家按下「已重新寄送」之後的 `OPEN → SELLER_RESPONDED` 那一列
-// `actor_type = SYSTEM`、`actor_account_id = NULL` —— 而 A10 稽核與 AuditTrailDrawer
-// 讀的就是這一欄。
-//
-// 判準錨在**原始碼**（同本檔其餘部分）：這三個函式必須呼叫帶 actor 的變體，
-// 且呼叫點附近要出現該路徑對應的 actor 常數。
-// ⚠️ 期望值硬寫字面值，不引用被測 code 用到的常數——否則常數一改，斷言跟著變。
 func TestI7_ComplaintAxisRecordsRealActor(t *testing.T) {
 	funcs := usecaseFuncs(t)
 	want := []struct {
@@ -439,11 +414,6 @@ func TestI7_ComplaintAxisRecordsRealActor(t *testing.T) {
 	}
 }
 
-// TestI7StripComments 守剝註解本身。
-//
-// 它是本判準的前提：剝錯的後果不是「少抓一個」而是「整段程式碼被吃掉」，
-// 而那會讓判準對真正的缺口靜默放行。案例①②來自 2026-09-05 的實際誤報，
-// ③ 來自 `.claude/rules/06-no-small-tails.md` §3.10 記載的 ADM 事故形狀。
 func TestI7StripComments(t *testing.T) {
 	cases := []struct {
 		name string

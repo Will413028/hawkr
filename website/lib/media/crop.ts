@@ -1,14 +1,3 @@
-/**
- * Client-side image cropping for the upload flow.
- *
- * `cropImageFile` renders the selected crop area onto a canvas and re-packs
- * it as a File, so the cropped result rides the existing staged-upload
- * pipeline (`uploadImageFile`) with zero backend changes. Browsers apply
- * EXIF orientation at decode time (`image-orientation: from-image` is the
- * default), so the crop coordinates from react-easy-crop always match what
- * the user saw on screen.
- */
-
 export interface CropAreaPixels {
 	x: number;
 	y: number;
@@ -17,12 +6,8 @@ export interface CropAreaPixels {
 }
 
 export interface CropOutputOptions {
-	/** Long-side cap in px for the encoded output. Defaults to 2048. */
 	maxOutput?: number;
-	/**
-	 * When set, place the selected crop inside a transparent canvas with this
-	 * aspect ratio instead of stretching the output to the crop itself.
-	 */
+
 	containAspect?: number;
 }
 
@@ -39,7 +24,6 @@ function assertPositiveDimension(value: number): void {
 	}
 }
 
-/** Complete-image destination geometry; spare pixels remain transparent. */
 export function calculateCropContainRect(
 	sourceWidth: number,
 	sourceHeight: number,
@@ -110,7 +94,6 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
 	});
 }
 
-/** PNG keeps its alpha channel; legacy crops otherwise re-encode as JPEG. */
 function outputMime(sourceType: string): "image/png" | "image/jpeg" {
 	return sourceType === "image/png" ? "image/png" : "image/jpeg";
 }

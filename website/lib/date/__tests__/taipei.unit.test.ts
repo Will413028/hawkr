@@ -12,20 +12,6 @@ import {
 	toEpochMs,
 } from "../taipei";
 
-/**
- * Regression: hawkr-website#374 — 全站日期原本走
- * `new Date(x).toLocaleDateString("zh-TW")`，同一個 instant 的輸出跟著 runtime
- * 時區飄：
- *   - server render 的頁面（賣家評價第一頁）→ Workers(UTC) vs 瀏覽器時區文字不同
- *     → React #418，量大到把 Sentry ingest 打成 429。
- *   - server 算完才序列化下傳的頁面（PDP 評價）→ 沒有 mismatch，但全部使用者看到
- *     UTC 日期，台北使用者在跨日窗口看到差一天 —— 資料正確性缺陷。
- *
- * 這支測試釘住「輸出與 runtime 時區脫鉤」：
- *  - 反向驗證段先證明舊寫法真的會飄（否則本測試沒有守住任何東西）
- *  - 正向段釘住固定台北日期字串；以 `TZ=<任意值> vitest` 跑都必須一致
- */
-
 const CROSS_MIDNIGHT_ISO = "2026-07-30T16:30:00Z";
 const SAME_DAY_ISO = "2026-07-30T02:00:00Z";
 
@@ -113,11 +99,6 @@ describe("formatTaipeiIsoDate（YYYY-MM-DD，表單控制項的值）", () => {
 	});
 });
 
-/**
- * #391：16 個「日期＋時間」呼叫點原本散落三種 `toLocaleString("zh-TW", …)` 變體
- * （`2026/7/30 下午3:05:09` / `2026/7/30 15:05:09` / `2026/07/30 下午03:05`），
- * 全部收斂到下面這三個具名輸出。時間部分一律 24 小時制、補零、不含秒。
- */
 describe("formatTaipeiDateTime（YYYY/MM/DD HH:mm）", () => {
 	it("跨日窗口的日期與時間都以台北牆上時間計算", () => {
 		expect(formatTaipeiDateTime(CROSS_MIDNIGHT_ISO)).toBe("2026/07/31 00:30");
@@ -187,11 +168,6 @@ describe("formatTaipeiMonthDay（M月D日）", () => {
 	});
 });
 
-/**
- * #391 第二輪：另外 23 個渲染點原本用 `getFullYear` / `getHours` 家族自己組字串
- * （不呼叫 `Intl`，所以躲過第一輪的護欄，但輸出照樣跟著瀏覽器時區跑）。
- * 下面兩個 formatter 與 `taipeiParts` 逃生門是那一輪的收斂目標。
- */
 describe("formatTaipeiShortDate（M/D，不補零）", () => {
 	it("跨日窗口取台北當日", () => {
 		expect(formatTaipeiShortDate(CROSS_MIDNIGHT_ISO)).toBe("7/31");

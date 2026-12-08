@@ -4,7 +4,6 @@ import {
 } from "@hawkr/icons/material-symbol";
 import type { ReactNode } from "react";
 
-/** 詳情頁的欄位：標籤加值，值可以跨整列（fullWidth）。 */
 export function Field({
 	label,
 	children,
@@ -22,7 +21,6 @@ export function Field({
 	);
 }
 
-/** 詳情頁的區塊：圖示加標題（id 給 aria-labelledby），內容在卡片裡。 */
 export function Section({
 	id,
 	icon,

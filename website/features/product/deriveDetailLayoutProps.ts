@@ -1,18 +1,3 @@
-/**
- * PDP layout props derive helper（pure function）。
- *
- * Server PDP（`ProductDetailPage`）與代行預覽 PDP
- * 共用同一條 render path：兩者拿到 product / seller / reviews 之後，全部走本
- * helper 展平成 `ProductDetailLayout` 接得到的 props，避免 adapter 自己又翻譯
- * 一次資料形狀（會塞 placeholder 字串 / 假 origin / 假 unit）。
- *
- * 設計重點：
- *   - 純函式：無 async、無 fetch、無 React。
- *   - 缺欄位就是空 — 不寫死 placeholder（如「我的賣場」「預覽」「件」「—」）。
- *   - 與正式 PDP 取不到 dims 時行為一致：descriptionImageDims 空 Map 時
- *     layout 對 image block 走 fallback `<img>`，不爆。
- */
-
 import type { PurchaseBoxSku } from "@/features/product/components/ProductPurchaseBox";
 import { formatUnitLabel, ShippingMethod } from "@/lib/codemeta/enums";
 import { formatTaipeiDate } from "@/lib/date/taipei";
@@ -27,10 +12,7 @@ export interface DeriveInput {
 	seller: unknown;
 	sellerStats: unknown;
 	reviewsResult: { reviews: Review[]; total: number } | null;
-	/**
-	 * pair 內第一個元素必須與 product.description.blocks 內的 image block 同
-	 * reference（descriptionImageDims Map key 用 object identity 比對）。
-	 */
+
 	descriptionImageDimEntries: ReadonlyArray<
 		readonly [Record<string, unknown>, { width: number; height: number } | null]
 	>;
@@ -114,10 +96,6 @@ function getProductCategoryTrail(product: Record<string, unknown>): string[] {
 	return flat ? [flat] : [];
 }
 
-/**
- * Carrier mini-spec：對應到的 ShippingMethod enum 值 + 短 label。
- * layout 只負責 render。
- */
 export const CARRIER_META: ReadonlyArray<{
 	method: string;
 	label: string;
@@ -199,12 +177,6 @@ function shippingNoteFromMethods(methods: unknown): string {
 	return `滿 NT$ ${min.toLocaleString()} 免運`;
 }
 
-/**
- * Normalise the live reviews endpoint payload (`getCachedProductReviews`) into
- * the `ProductReview` shape the layout renders. Shared by the synchronous derive
- * (preview path) and the streamed `ReviewsAsync` server component so the two
- * never drift in how they read username/avatar/createdAt.
- */
 export function mapLiveReviews(
 	reviewsResult: { reviews: Review[]; total: number } | null,
 ): { reviews: ProductReview[]; total: number } {

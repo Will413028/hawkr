@@ -6,7 +6,6 @@ import {
 } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
 import { createLocalPrivateStore } from "@/lib/state/createLocalPrivateStore";
 
-/** 篩選的分類：UNSPECIFIED 是「全部」（請求不帶 type）。 */
 export type SellerCustomersTypeFilter = CustomerType;
 
 type SellerCustomersPersistedState = {

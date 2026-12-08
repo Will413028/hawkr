@@ -1,4 +1,3 @@
--- Create "invoice_cancelled_orders" table
 CREATE TABLE "invoice_cancelled_orders" (
   "order_no" character varying(64) NOT NULL,
   "buyer_id" bigint NOT NULL,
@@ -8,5 +7,4 @@ CREATE TABLE "invoice_cancelled_orders" (
   PRIMARY KEY ("order_no"),
   CONSTRAINT "chk_invcanord_buyer" CHECK (buyer_id > 0)
 );
--- Create index "idx_invcanord_order_buyer" to table: "invoice_cancelled_orders"
 CREATE INDEX "idx_invcanord_order_buyer" ON "invoice_cancelled_orders" ("order_no", "buyer_id");

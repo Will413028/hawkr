@@ -7,31 +7,6 @@ import type { InvoiceAuditLogItem } from "@/features/invoices/types";
 import { codeLabel, INVOICE_OPERATION_TYPE_LABEL } from "@/lib/codemeta";
 import { formatDateTime } from "@/lib/format";
 
-/**
- * A10 的「查看前後差異」明細（58A §A10）。
- *
- * ## 為什麼是 modal 而不是側欄
- *
- * 逐字沿用 `AuditDetailDialog.tsx` 的判斷：側欄版是 `flex-wrap: wrap` 裡固定寬度的一欄，
- * 視窗不夠寬時會**換行到表格下方**，按鈕按下去的人看到的是「按了沒反應」（2026-08-21
- * 回報）。modal 在任何寬度都在畫面正中。
- *
- * ## 為什麼沒有「欄位｜變更前｜變更後」三欄表
- *
- * 58A §A10 寫「明細 dialog：變更前／後三欄表，**只顯示後端整理好的差異**」——那句話的
- * 前提是後端有一個 `changedFields`（代行稽核台的 DTO 就有）。**端點 61 沒有**：Gateway
- * 的 `InvoiceAuditLogItem` 只有 `beforeJson` / `afterJson` 兩個**字串**。
- * 自己把 JSON 解析成三欄表就是 58A 同一節明令禁止的事（「必須是 `<pre>` 收合區塊、
- * 且不做任何解析後的重新呈現」）——解析等於把前端契約綁死一個歷史結構，而稽核表保存
- * 5 年，那個結構一定會變。⇒ 兩塊 `<pre>`，原樣呈現。
- *
- * ## 遮罩
- *
- * `beforeJson` / `afterJson` 是 invoice-service **寫入時**就遮好的（查詢時才遮罩等於
- * DB 裡躺著五年份明文 PII）。前端零遮罩邏輯、零「顯示完整」切換——沒有完整值可顯示。
- * ⚠️ 若在這裡看到未遮罩的個資，那是**後端的洩漏**：回報，不要在前端補遮（前端補遮會
- * 讓那個洩漏永遠沒有人發現，而 DB 裡的明文一樣留著）。
- */
 function DetailRow({
 	label,
 	children,

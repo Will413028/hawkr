@@ -10,35 +10,16 @@ import {
 import type { DelegatedOperationPreflight } from "@/features/delegated-operations/model";
 import { createDelegatedOperationIdempotencyKey } from "@/services/delegated-operations";
 
-/**
- * 工作區在另一個 host。送出走**原生表單導覽**而不是 `fetch`：跨 host 的 303
- * 只有瀏覽器跟得動（`fetch` 的 `redirect: "manual"` 拿到的是 opaqueredirect，
- * 讀不到 `Location`；`redirect: "follow"` 則會由 fetch 自己去打 www，一次性
- * 兌換碼當場燒掉、cookie 也落不到瀏覽器上）。
- *
- * ⚠️ 因此表單控制項**不得**在送出當下被 `disabled` —— React 會在預設行為之前
- * 沖掉 state 更新，被停用的欄位不會進到序列化結果裡。要擋重複送出只停用按鈕。
- *
- * 表單帶 `noValidate`：`required` 的原生氣泡會在 submit 事件**之前**攔下送出，於是
- * `handleSubmit` 裡兩則寫好的訊息（「請選擇代行原因。」與「請填寫可追溯的案件編號或
- * 工單編號。」）從來沒有機會出現 —— 操作者看到的是通用的「請填寫這個欄位。」，而那個
- * 氣泡還正好蓋住下方寫著格式要求的說明文字。關掉原生提示後由 `handleSubmit` 全權負責
- * （它已逐項檢查），錯誤走本元件自己的 `.adm-operation-error`；`route.ts` 的
- * `CASE_REFERENCE_REQUIRED` 仍是最後一道，關掉的只是瀏覽器那一層提示，不是驗證本身。
- * `required` 屬性保留：它同時是 a11y 語意（對 AT 曝光 `aria-required`）。
- */
 const START_ACTION = "/api/admin/delegated-operations";
 
 interface OperationPreflightLoadError {
 	title: string;
 	message: string;
 	traceId?: string;
-	/** preflight 的業務碼（9264／9269／9272／9286…）。文字說明給人看，這個給客服／工單追。 */
+
 	deniedCode?: number;
 }
 
-/** Shorter windows the operator may pick; the server-issued value is always
- *  offered as well and is the longest option. */
 const TTL_SHORTCUT_SECONDS = [5 * 60, 10 * 60, 15 * 60] as const;
 
 function ttlOptionsFor(ttlSeconds: number): number[] {
@@ -48,13 +29,10 @@ function ttlOptionsFor(ttlSeconds: number): number[] {
 	];
 }
 
-/** Dev environments run TTL and idle windows down to a few seconds, so a
- *  minutes-only label would round them to a number the server never uses. */
 function formatDurationLabel(seconds: number): string {
 	return seconds % 60 === 0 ? `${seconds / 60} 分鐘` : `${seconds} 秒`;
 }
 
-/** 舊瀏覽器沒有 `crypto.randomUUID`；空字串在送出時被擋下並顯示原因。 */
 function safeIdempotencyKey(): string {
 	try {
 		return createDelegatedOperationIdempotencyKey();
@@ -68,7 +46,7 @@ interface OperationPreflightDialogProps {
 	requestedStoreId: string;
 	loading?: boolean;
 	loadError?: OperationPreflightLoadError;
-	/** 上一次送出失敗時帶回來的 key，讓同一次申請的重試仍是同一個請求。 */
+
 	resumedIdempotencyKey?: string;
 	onRetry?: () => void;
 	onClose: () => void;

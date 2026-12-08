@@ -76,12 +76,9 @@ type SellerContentKind = "posts" | "reviews" | "forum";
 
 interface PageFixtures {
 	productId?: string;
-	/**
-	 * Canonical storefront path segment (`store_code`), never the `store_id` the
-	 * product feed exposes. See `discoverPageFixtures`.
-	 */
+
 	defaultSellerId?: string;
-	/** Canonical `store_code` per content kind — same contract as above. */
+
 	content: Partial<Record<SellerContentKind, string>>;
 }
 
@@ -212,12 +209,6 @@ async function watchProductionMediaDom(page: Page) {
 	});
 }
 
-/**
- * 記下「這份文件自己宣告的」預載提示。DOMContentLoaded 代表 HTML（含串流的
- * 部分）已經全部解析完，所以此刻在場的 link[rel=preload] 就是作者寫進頁面的
- * 那些；router 為下一條路由插入的暖身提示一律晚於此。兩者的差別是這條 gate
- * 唯一分得清缺陷與暖身的依據，見 helpers/preload-hygiene.ts。
- */
 async function recordAuthoredResourceHints(page: Page) {
 	await page.addInitScript(() => {
 		const target = window as StabilityWindow;
@@ -419,19 +410,6 @@ async function collectionCount(
 	);
 }
 
-/**
- * Builds the fixtures the long-page tests navigate to.
- *
- * Seller fixtures are resolved to CANONICAL urls (`/sellers/{store_code}`)
- * even though the product feed only exposes `store_id` — see
- * `canonicalSellerSegment`. These tests measure whether a settled long page
- * shifts, remounts a fallback, or self-paginates while the user scrolls, i.e.
- * the stability of the storefront page itself; entering by `store_id` measures
- * the `308` in front of it instead. Sellers the backend says have no store_code
- * are dropped rather than visited non-canonically, so the set that is measured
- * is always the set that renders directly; a lookup that could not be answered
- * at all fails the run instead of silently shrinking that set.
- */
 async function discoverPageFixtures(
 	request: APIRequestContext,
 ): Promise<PageFixtures> {
@@ -603,20 +581,6 @@ async function inspectInitialImageScheduling(page: Page) {
 	});
 }
 
-/**
- * The user-facing half of "no pop-in": every image the viewport currently shows
- * must be decoded, not an empty box the visitor watches fill in.
- *
- * Deliberately expressed over what is ON SCREEN rather than over request
- * timing. Whether Chromium has already fetched a below-fold `loading="lazy"`
- * image by the time we scroll is decided by its lazy-load root margin, which is
- * derived from the effective connection type (measured: 4g ⇒ ~1250px,
- * 3g/unknown ⇒ 2500-5000px) — an environment property, not a property of this
- * page. Asserting on it made this suite disagree between a dev machine and CI
- * (hawkr-website#370). A jump-scroll also removes the head start that
- * margin normally provides, so the check polls: the contract is "the visitor
- * does not sit in front of a blank image", not "loading takes zero time".
- */
 async function assertViewportImagesDecoded(page: Page, route: string) {
 	await expect
 		.poll(

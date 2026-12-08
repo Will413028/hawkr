@@ -12,12 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// The three counts are the arithmetic §6.1.1 / §13.1 G5 states: 32 endpoints total,
-// of which 14 enter the delegated registry and 18 are named exceptions (six S
-// endpoints, three summary/audit queries, the seven
-// #2444 授權列治理端點, and the two §11.3 P1 跨工作階段查詢). 18 of the 32 skip
-// requireAdmin(). Writing it as "registry 沒有的就略過" instead would let any future
-// resource endpoint that forgot to register slip through with it.
 func TestDelegatedRouteInventory(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -93,13 +87,6 @@ func delegatedAdmHostRoutes() []string {
 	}
 }
 
-// 限流命中時要回代行專用的 9273（56 號 §6.1.0 行 2317），而限流跑在所有 handler 之前，
-// 唯一問得到的問題是「c.FullPath() 是不是代行路由」。答案來自掛載時的登錄，本測試守住
-// 「登錄 ≡ 掛載」——漏登錄的症狀是那一支端點被節流時回裸 429，前端拿到一個沒登錄的碼，
-// 不會有任何東西轉紅。
-//
-// 前綴式判斷之所以不行也在這裡看得見：14 支資源端點掛在 /sellers/:store_id/ 這一段，
-// 而同一段也可以掛非代行的端點，前綴規則分不出兩者，所以這裡逐條對照登錄與掛載。
 func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -140,8 +127,6 @@ func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
 	}
 }
 
-// 註冊字串必須是 snake_case：`:storeId` 會與 routes_admin.go 既有的 `:store_id`
-// 在同一路徑段衝突而讓 gin 啟動不了，而 metric 的 path label 取自 c.FullPath()。
 func TestDelegatedRoutesUseSnakeCaseParams(t *testing.T) {
 	for _, rr := range append(authz.RegisteredAdmin(), regsFrom(adminNoAuthWhitelist)...) {
 		for _, seg := range strings.Split(rr.Path, "/") {
@@ -249,8 +234,6 @@ func TestBootCheckG_NoAuthWhitelist(t *testing.T) {
 	}
 }
 
-// 端到端：真實路由表 + 一支登記在 credential-only 群組卻不在白名單的路由 → panic。
-// 直接操作 registry（同 package）而不是掛真路由，才不會把污染留給其他測試。
 func TestAssertRouteCoveragePanicsOnRogueCredentialOnlyRoute(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

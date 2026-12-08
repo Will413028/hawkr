@@ -1,4 +1,3 @@
-// Package profile 是店家 profile、logo 與封面的讀寫；寫入以版本做樂觀鎖（ADR 2026-09-25-optimistic-concurrency-etag）。
 package profile
 
 import (
@@ -26,27 +25,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Jobs   jobs.Enqueuer
 	Media  model.Media
-	// Exposure 是可曝光規則的套用與公告（classify 與每個寫入的公告都經它）；必填。
+
 	Exposure *exposure.Service
 	Now      func() time.Time
 	Logger   *slog.Logger
 }
 
-// Service 是 profile 的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func errVersionConflict() error { return apperr.VersionConflict("店家資料已被修改") }
 
-// CurrentStore 讀取帳號目前的 stint；沒有時回 NotFound。
 func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Store, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.Store{}, err
@@ -59,7 +54,6 @@ func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Stor
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
-// Store 讀取指定的 stint，包含已關閉的。
 func (s *Service) Store(ctx context.Context, storeID int64) (model.Store, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.Store{}, err
@@ -72,11 +66,6 @@ func (s *Service) Store(ctx context.Context, storeID int64) (model.Store, error)
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
-// ExposableStores 從 storeIDs 中挑出可以公開曝光的店家（規則只有 seller.pub_exposable_stores，經 exposure.Classify），依輸入順序、重複的 ID 只算一次，
-// 不存在或不可曝光的略過。回傳的 PublishedAt 是公開時間：stores.first_exposed_at；還沒被記下的（公告函式與對帳 job 記下，空窗最多一個對帳週期）
-// 是讀取當下，視為剛公開（這個規則只在 classify 寫一次）。固定四次查詢（店家、處分、條件、pub_exposable_stores），與 ID 數量無關；停權經 stint.EffectiveMany
-// （與 Derive 同一支查詢），條件經 stint.WithConditions。任何一次讀取失敗都回錯誤，
-// 不回部分結果（fail-closed）。
 func (s *Service) ExposableStores(ctx context.Context, storeIDs []int64) ([]model.ExposableStore, error) {
 	exposed, err := s.exposed(ctx, storeIDs)
 	if err != nil {
@@ -89,8 +78,6 @@ func (s *Service) ExposableStores(ctx context.Context, storeIDs []int64) ([]mode
 	return out, nil
 }
 
-// PublicStores 從 storeIDs 中挑出可以公開曝光的店家並回傳完整的店家資料；篩選、順序與讀取次數與 ExposableStores 相同
-// （同一個 exposed）。
 func (s *Service) PublicStores(ctx context.Context, storeIDs []int64) ([]model.Store, error) {
 	exposed, err := s.exposed(ctx, storeIDs)
 	if err != nil {
@@ -103,8 +90,6 @@ func (s *Service) PublicStores(ctx context.Context, storeIDs []int64) ([]model.S
 	return out, nil
 }
 
-// PublicStoreByCode 以 store_code 讀取可以公開曝光的店家；不存在與不可曝光一律是同一個 NotFound（不洩漏哪些店存在但
-// 不公開）。key 只有 store_code：store_id 是連號、可以逐號列舉，不當成這裡的鍵。
 func (s *Service) PublicStoreByCode(ctx context.Context, storeCode int64) (model.PublicStore, error) {
 	if err := model.Positive(storeCode); err != nil {
 		return model.PublicStore{}, err
@@ -132,10 +117,6 @@ func (s *Service) PublicStoreByCode(ctx context.Context, storeCode int64) (model
 	return publicStore(exposed[0], row.UpdatedAt, row.FirstExposedAt, announcedAt), nil
 }
 
-// ListPublicStores 依 store_id 由小到大列出最後公告為可曝光的店家（store_exposures，keyset），取 PageSize+1 家候選判斷有沒有下一頁，
-// 再對這一頁經 classify（與 PublicStoreByCode 同一個規則）濾掉公告落後現況、此刻其實不可曝光的店：一頁可以少於 PageSize，
-// 結束只看 Next 是不是 nil。cursor 是這一頁最後一個候選的 store_id（被濾掉的也算），下一頁從它之後讀；翻頁途中店家變得可曝光或不可曝光
-// 只影響還沒讀到的部分，不會讓已讀過的店重複。剛變得可曝光、公告還沒追上的店，在公告之後才出現。
 func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error) {
 	pageSize, err := pagination.PageSize(in.PageSize, 100, 1000)
 	if err != nil {
@@ -289,11 +270,6 @@ func (s *Service) exposedRows(ctx context.Context, q *store.Queries, rows []stor
 	return out, nil
 }
 
-// StoreCards 從 storeIDs 中挑出「曾經公開過」的店家，回傳卡片資料（店名、logo、封面、營運狀態），依輸入順序、重複的 ID
-// 只算一次；不存在與從沒公開過的略過（store_id 在過渡期連號、可列舉，沒公開過的店名不能被逐號讀出）。曾經公開過是
-// first_exposed_at 有值（公告函式寫入），或此刻可以公開曝光（涵蓋 job 還沒追上的空窗）；曝光規則仍只有 exposedRows。
-// 營運狀態由 model.CardStatusOf 推導：OPEN 是此刻可以公開曝光，已關閉是 CLOSED，其餘（停權、等待刪除、申請未核准、收款帳戶未啟用、
-// 缺店名／logo／所在地）是 PAUSED。任何一次讀取失敗都回錯誤，不回部分結果。
 func (s *Service) StoreCards(ctx context.Context, storeIDs []int64) ([]model.StoreCard, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
@@ -321,12 +297,6 @@ func (s *Service) StoreCards(ctx context.Context, storeIDs []int64) ([]model.Sto
 	return out, nil
 }
 
-// UpdateProfile 在店家列鎖內合併提供的欄位、驗證合併後的結果，再以版本條件寫入。店家要有 CapStorefrontWrite（停權、
-// 等待刪除時拒絕）。合併後沒有任何欄位改變、也沒有換圖時不寫入：回傳目前的店家，版本與 etag 不變、不發事件（重送同樣的
-// 修改是冪等的；版本仍要相符，過期的版本照樣回 VersionConflict）。
-//
-// LogoToken、CoverToken 非空時換圖：在同一個版本條件的 transaction 內，通過能力、版本與合併後的驗證後 Confirm 新資產，寫入文字欄位與
-// 圖片的 key 與 asset ID，並把被換掉的資產 MarkDeleted；任何一步失敗整筆回滾，新資產仍是暫存，被拒絕的請求不消耗 token。
 func (s *Service) UpdateProfile(ctx context.Context, in model.UpdateProfileInput) (model.Store, error) {
 	if err := model.Positive(in.StoreID); err != nil {
 		return model.Store{}, err
@@ -522,9 +492,6 @@ func (s *Service) changed(ctx context.Context, row store.SellerStore) error {
 	return stint.Invalidate(ctx, s.d.Jobs, row)
 }
 
-// CompleteOnboarding 標記新手引導完成：只設這個旗標，不重新驗證其他欄位（已存的值可能不再通過現行的驗證，例如退役的
-// 鄉鎮市區代碼，這不該擋住完成引導）。要 CapStorefrontWrite，版本不符回 VersionConflict；已完成時回傳目前的店家、
-// 不寫入（冪等，版本仍要相符）。
 func (s *Service) CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.Store{}, err
@@ -578,8 +545,6 @@ func (s *Service) CompleteOnboarding(ctx context.Context, storeID, expectedVersi
 	return updated, err
 }
 
-// BatchStores 批次讀取店家（含已關閉的 stint，每個帶推導的停權），依輸入順序、重複的 ID 只算一次，不存在的略過；不套用曝光規則。
-// 固定兩次查詢（店家、處分），與 ID 數量無關；任何讀取失敗都回錯誤。
 func (s *Service) BatchStores(ctx context.Context, storeIDs []int64) ([]model.Store, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
@@ -622,8 +587,6 @@ func (s *Service) loadMany(ctx context.Context, q *store.Queries, rows []store.S
 	return out, nil
 }
 
-// StoresWithExposure 是 BatchStores 加上每個店家此刻是否可以公開曝光：與 ExposableStores 同一個 classify（規則只有
-// seller.pub_exposable_stores）。固定四次查詢（店家、處分、條件、pub_exposable_stores）。
 func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]model.StoreExposure, error) {
 	all, err := s.classifiedStores(ctx, storeIDs)
 	if err != nil {
@@ -653,7 +616,6 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFac
 	return facts, nil
 }
 
-// ResolvePrincipals 回傳存活（沒有關閉）的 stint 的 store_id 到所屬帳號的對照；已關閉與不存在的 ID 不在結果裡。一次查詢。
 func (s *Service) ResolvePrincipals(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
@@ -675,7 +637,6 @@ func (s *Service) ResolvePrincipals(ctx context.Context, storeIDs []int64) (map[
 	return out, nil
 }
 
-// StoreIDsByAccount 列出帳號全部的 stint（含已關閉的），依 store_id；沒有時是空清單。
 func (s *Service) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
 	if err := model.Positive(accountID); err != nil {
 		return nil, err
@@ -690,9 +651,6 @@ func (s *Service) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int
 	return ids, nil
 }
 
-// ExposableStoreIDsByCounty 列出每個縣市（內政部 5 碼縣市代碼）裡最後公告為可曝光的店家 ID，依 store_id；結果對每個要求的縣市
-// 都有一個鍵（沒有店家是空清單）。讀的是 store_exposures（公告函式與對帳 job 維護），不是現算的規則：Java 的過濾依同一份公告
-// 的事件，所以兩邊對「這家店可不可曝光」只有一個答案，落後最多一個對帳週期。不是現行縣市代碼的輸入回 InvalidInput。
 func (s *Service) ExposableStoreIDsByCounty(ctx context.Context, countyCodes []string) (map[string][]int64, error) {
 	known := make(map[string]bool)
 	for _, c := range twaddr.Counties() {

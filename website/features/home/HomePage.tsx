@@ -27,7 +27,6 @@ import { queryKeys } from "@/lib/query/keys";
 export const HOME_SNAPSHOT_STALE_MS = HOME_TAB_BOOTSTRAP_FRESH_MS;
 const HOME_SNAPSHOT_GC_MS = 30 * 60 * 1000;
 
-/** ErrorState expects a real Error (it logs + shows the digest). */
 function toError(value: unknown): Error & { digest?: string } {
 	return value instanceof Error
 		? value

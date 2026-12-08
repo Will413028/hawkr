@@ -1,12 +1,3 @@
-/**
- * lib/after-sales/normalize.ts — wire → domain normalization. The backend
- * mixes camelCase and snake_case across the buyer/seller views, so these
- * tests pin the defensive coercion the UI gating relies on, in particular:
- *   - `appealState` (the platform-arbitration lock input — once non-empty,
- *     buyer appeal and seller resolve/confirm are gated off in the UI)
- *   - buyer vs seller evidence splitting.
- */
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -154,17 +145,6 @@ test("normalizeDetail merges a nested refundProgress block over flat fields", ()
 	assert.equal(d.refundProgress?.refundFailureMessage, "卡號錯誤");
 });
 
-/**
- * Contract fixture — captured from the dev Gateway response for case
- * A882981464 (`GET /app/after_sales/A882981464`, 2026-08-05; the seller view
- * `GET /app/seller/after_sales/A882981464` returns an identical `evidence[]`).
- * Field names, types and values are as they came off the wire; only one long
- * free-text `negotiationReason` was shortened.
- * The point of pinning the real shape is `evidenceType`: it is a CodeMeta
- * AfterSaleEvidenceType NUMERIC code ("8601" 買家舉證 / "8602" 賣家驗貨照片),
- * NOT a "BUYER"/"SELLER" role literal — those never existed anywhere in the
- * chain, and comparing against them made 驗貨照片 render 0 張 forever (#430 A3).
- */
 const CASE_DETAIL_WIRE = {
 	caseNo: "A882981464",
 	orderNo: "O271105429",

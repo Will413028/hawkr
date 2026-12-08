@@ -83,7 +83,6 @@ func (f *fakeReads) GetReview(_ context.Context, id uuid.UUID, viewer int64) (re
 	return f.one, f.err
 }
 
-// ReviewStore 以 one 的 StoreID 與 hidden 回傳；err 設了就回錯。
 func (f *fakeReads) ReviewStore(_ context.Context, id uuid.UUID) (review.ReviewStore, error) {
 	f.calls = append(f.calls, "ReviewStore")
 	f.gotID = id
@@ -781,7 +780,6 @@ func TestListOwnStoreReviewsWithoutAStoreIsNotFound(t *testing.T) {
 	}
 }
 
-// 能力宣告表與 ReviewAppService 的方法一一對應：缺一個或多一個都不能啟動（NewApp 檢查的就是這個）。
 func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	svc := serviceDescriptor()
 	if err := checkDeclarations(declarations, svc); err != nil {

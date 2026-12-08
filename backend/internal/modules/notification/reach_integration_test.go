@@ -67,8 +67,6 @@ func (f *fixture) resendWindow(in reach.ResendInput) reach.ResendInput {
 	return in
 }
 
-// 重送只動永久失敗且原因可重送、落在失敗時間窗內的投遞：改回待送、清掉失敗原因、同一個 transaction 排一個與原 job 不同鍵的渠道 job；
-// 已送出、待送、不可重送的原因（來源事實已不成立、停寄名單、收件人已刪除）與窗外的一律不動；第二次呼叫什麼都不再選中；dry run 不改資料、不排 job、不寫稽核紀錄。
 func TestResendRequeuesOnlyEligibleFailedDeliveriesOnce(t *testing.T) {
 	f := setupIntake(t)
 	svc := f.reachService()
@@ -137,7 +135,6 @@ func TestResendRequeuesOnlyEligibleFailedDeliveriesOnce(t *testing.T) {
 	}
 }
 
-// 批次上限：MaxCount 限制一次的筆數並回報還有更多（依失敗時間由舊到新）。
 func TestResendHonorsTheBatchLimit(t *testing.T) {
 	f := setupIntake(t)
 	svc := f.reachService()
@@ -162,7 +159,6 @@ func TestResendHonorsTheBatchLimit(t *testing.T) {
 
 }
 
-// 條件：分類、渠道、收件人與失敗原因篩選只選符合的；不可重送的原因與 INBOX 渠道回 InvalidInput。
 func TestResendFiltersSelectOnlyMatchingDeliveries(t *testing.T) {
 	f2 := setupIntake(t)
 	svc2 := f2.reachService()
@@ -199,8 +195,6 @@ func TestResendFiltersSelectOnlyMatchingDeliveries(t *testing.T) {
 	}
 }
 
-// 重送是把投遞排回渠道 job，送出仍走全部檢查：重送後收件人有了 token 就送出一次，已送出的再重送不會選中、再執行 job 也不重送；
-// 收件人在重送前已刪除時，投遞被重排但送出前仍標永久失敗（recipient_gone），provider 沒被呼叫。
 func TestResentDeliveryIsSentOnceAndNeverToADeletedRecipient(t *testing.T) {
 	f := setupIntake(t)
 	svc := f.reachService()
@@ -246,7 +240,6 @@ func TestResentDeliveryIsSentOnceAndNeverToADeletedRecipient(t *testing.T) {
 	}
 }
 
-// 失敗時間窗以失敗時間（updated_at）計：重送後又失敗的投遞晚於窗的終點，依 has_more 連續呼叫不會重複選到它。
 func TestResentDeliveryThatFailsAgainIsNotSelectedAgainInTheSameWindow(t *testing.T) {
 	f := setupIntake(t)
 	svc := f.reachService()
@@ -261,8 +254,6 @@ func TestResentDeliveryThatFailsAgainIsNotSelectedAgainInTheSameWindow(t *testin
 	}
 }
 
-// 未觸達：近 N 天交易必要型別的通知，某個收件人的所有投遞都永久失敗才算。任一渠道送出、還在待送、刻意不送、收件人已刪除、非交易型別、窗外、沒有投遞紀錄的都不算；
-// 只有收件匣列的不算觸達。回應只有參考 ID，分頁依意圖建立時間新到舊。
 func TestUnreachedCountsOnlyTransactionalRecipientsWithoutAnySuccessfulChannel(t *testing.T) {
 	f := setupIntake(t)
 	svc := f.reachService()

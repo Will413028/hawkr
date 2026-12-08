@@ -31,8 +31,8 @@
       "id": "module-sentence-ignores-request-locale",
       "stack": "go",
       "file": "backend/internal/modules/coupon/internal/model/model.go",
-      "old": "\treturn f(uitext.LocaleFrom(ctx))\n}\n\n// NotFound",
-      "new": "\treturn f(uitext.ZhTW)\n}\n\n// NotFound",
+      "old": "\treturn f(uitext.LocaleFrom(ctx))\n}\n\nfunc NotFound",
+      "new": "\treturn f(uitext.ZhTW)\n}\n\nfunc NotFound",
       "test": "internal/modules/coupon/internal/model ^TestErrorsCarryTheLocaleTheSentenceWasProducedIn$",
       "why": "模組的句子不依請求語系產生，en 請求拿到 zh-TW 句子，測試要紅。"
     },

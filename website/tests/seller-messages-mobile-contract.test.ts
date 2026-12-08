@@ -4,15 +4,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * Source contracts for the seller message workspace's phone layout.
- *
- * These assertions intentionally stop at source seams: node:test has no layout
- * engine, so it cannot measure wrapping, overflow, or sticky columns. The real
- * browser behavior remains an E2E concern; this file prevents the declarations
- * that make that behavior possible from being silently removed or relocated.
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function source(relativePath: string): string {

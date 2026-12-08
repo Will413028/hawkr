@@ -35,10 +35,6 @@ func (c *redactingCore) With(fields []zapcore.Field) zapcore.Core {
 	return &redactingCore{Core: c.Core.With(redactFields(fields))}
 }
 
-// Check 一定要覆寫。zapcore.Core 是 interface embedding，若不覆寫，
-// promoted 方法會呼叫底層 core 自己的 Check，而底層實作內部一律
-// 用自己的 receiver 呼叫 ce.AddCore(entry, <底層 core 本身>)，等於把
-// 底層 core 直接註冊成 entry writer，完全繞過這層的 Write，遮蔽形同虛設。
 func (c *redactingCore) Check(entry zapcore.Entry, ce *zapcore.CheckedEntry) *zapcore.CheckedEntry {
 	if c.Enabled(entry.Level) {
 		return ce.AddCore(entry, c)

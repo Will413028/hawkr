@@ -41,7 +41,6 @@ func TestIssueCustomerTokenForExistingAccount(t *testing.T) {
 	}
 }
 
-// 帳號不存在是錯誤，不能默默建立一個（建了就變成拿不到預期帳號的 token）。
 func TestIssueCustomerTokenRefusesAMissingAccount(t *testing.T) {
 	f := &fakeDevSessions{live: map[int64]bool{}}
 	var out, errOut bytes.Buffer

@@ -1,13 +1,3 @@
-/**
- * GIF helpers shared by the upload and display paths.
- *
- * Persisted post media is selected before the Image Gateway reads object
- * metadata, so a stable `.gif` object-key suffix is part of the animation
- * contract. Browser pickers occasionally omit MIME for extension-only files;
- * normalize that narrow case without treating an arbitrary non-image file as a
- * GIF merely because its name ends in `.gif`.
- */
-
 export function isGifMedia(value: string | null | undefined): boolean {
 	if (!value) return false;
 	const pathname = value.trim().split(/[?#]/, 1)[0];

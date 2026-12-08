@@ -7,10 +7,6 @@ export interface ReplyDraftState {
 	canSubmit: boolean;
 }
 
-/**
- * 回覆表單的送出條件：內文去掉頭尾空白後有字、不超過上限（以 rune 計，與伺服器同一個算法），沒有上傳失敗的附件，
- * 沒有附件還在上傳（送出會漏掉它，詢問又只能回覆一次），且不在送出中。附件張數的上限由伺服器給（`replyAttachmentMax`），由上傳元件限制。
- */
 export function replyDraftState(input: {
 	body: string;
 	hasFailedPhoto: boolean;
@@ -31,9 +27,6 @@ export function replyDraftState(input: {
 	};
 }
 
-/**
- * `evidence_staged_tokens[i]` 指的是送出的第 i 個 token；用 token 記錄錯誤，之後增刪照片才不會標錯張。
- */
 export function itemErrorsByToken(
 	byIndex: Record<number, string>,
 	submittedTokens: readonly string[],

@@ -29,10 +29,6 @@ export interface SubmitSellerLeadDeps {
 	onAccepted: (context: SellerLeadTrackingContext) => void;
 }
 
-/**
- * Submit one seller lead and reveal only non-PII categorical context to
- * analytics after the server explicitly accepts it.
- */
 export async function submitSellerLeadRequest(
 	submission: SellerLeadSubmission,
 	deps: SubmitSellerLeadDeps,

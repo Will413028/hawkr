@@ -18,7 +18,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ListBuyerInvoiceProfiles 是 B08「我的發票資料」列表（端點 5）。
 func (s *InvoiceServer) ListBuyerInvoiceProfiles(
 	ctx context.Context, req *pb.ListBuyerInvoiceProfilesRequest,
 ) (*pb.ListBuyerInvoiceProfilesResponse, error) {
@@ -55,7 +54,6 @@ func (s *InvoiceServer) ListBuyerInvoiceProfiles(
 	}, nil
 }
 
-// GetInvoiceComplaint 是買家看自己的一件申訴（端點 15）。
 func (s *InvoiceServer) GetInvoiceComplaint(
 	ctx context.Context, req *pb.GetInvoiceComplaintRequest,
 ) (*pb.InvoiceComplaintResponse, error) {
@@ -78,7 +76,6 @@ func (s *InvoiceServer) GetInvoiceComplaint(
 	return &pb.InvoiceComplaintResponse{Code: 0, Message: msgSuccess, Data: toBuyerComplaintInfo(view)}, nil
 }
 
-// GetSellerTaxProfile 是 S02 稅務身分現況（端點 20）。
 func (s *InvoiceServer) GetSellerTaxProfile(
 	ctx context.Context, req *pb.GetSellerTaxProfileRequest,
 ) (*pb.SellerTaxProfileResponse, error) {
@@ -96,7 +93,6 @@ func (s *InvoiceServer) GetSellerTaxProfile(
 	return &pb.SellerTaxProfileResponse{Code: 0, Message: msgSuccess, Data: s.toSellerTaxProfileData(ctx, view)}, nil
 }
 
-// GetSelfIssueAttestation 是 S04 自行開票責任條款的現況（端點 23）。
 func (s *InvoiceServer) GetSelfIssueAttestation(
 	ctx context.Context, req *pb.GetSelfIssueAttestationRequest,
 ) (*pb.SelfIssueAttestationResponse, error) {
@@ -116,7 +112,6 @@ func (s *InvoiceServer) GetSelfIssueAttestation(
 	}, nil
 }
 
-// GetSellerProviderAccount 是 S03 AMEGO 憑證現況（端點 24）。
 func (s *InvoiceServer) GetSellerProviderAccount(
 	ctx context.Context, req *pb.GetSellerProviderAccountRequest,
 ) (*pb.SellerProviderAccountResponse, error) {
@@ -134,7 +129,6 @@ func (s *InvoiceServer) GetSellerProviderAccount(
 	return &pb.SellerProviderAccountResponse{Code: 0, Message: msgSuccess, Data: toProviderAccountData(view)}, nil
 }
 
-// GetTaxReviewForAdmin 是 A03 稅務身分審核詳情（端點 39）。
 func (s *InvoiceServer) GetTaxReviewForAdmin(
 	ctx context.Context, req *pb.GetTaxReviewForAdminRequest,
 ) (*pb.GetTaxReviewForAdminResponse, error) {
@@ -155,7 +149,6 @@ func (s *InvoiceServer) GetTaxReviewForAdmin(
 	return &pb.GetTaxReviewForAdminResponse{Code: 0, Message: msgSuccess, Data: s.toSellerTaxProfileData(ctx, view)}, nil
 }
 
-// GetProviderAccountForAdmin 是 A04 AMEGO 串接監控詳情（端點 42）。
 func (s *InvoiceServer) GetProviderAccountForAdmin(
 	ctx context.Context, req *pb.GetProviderAccountForAdminRequest,
 ) (*pb.GetProviderAccountForAdminResponse, error) {
@@ -176,10 +169,6 @@ func (s *InvoiceServer) GetProviderAccountForAdmin(
 	return &pb.GetProviderAccountForAdminResponse{Code: 0, Message: msgSuccess, Data: toProviderAccountData(view)}, nil
 }
 
-// GetInvoiceDocumentForAdmin 是 A06 發票詳情（端點 48）。
-//
-// 這一支會揭露 P 類資料（買受人 email／載具明碼、provider 往返原文）⇒ usecase 在回資料
-// 之前先寫一列 INVOICE_PII_REVEAL 稽核，寫不進去就不回（fail-closed，§8.1.3(c) 裁定 2）。
 func (s *InvoiceServer) GetInvoiceDocumentForAdmin(
 	ctx context.Context, req *pb.GetInvoiceDocumentForAdminRequest,
 ) (*pb.GetInvoiceDocumentForAdminResponse, error) {
@@ -203,7 +192,6 @@ func (s *InvoiceServer) GetInvoiceDocumentForAdmin(
 	}, nil
 }
 
-// GetInvoiceJobForAdmin 是 A06 開票作業詳情（端點 51）。同樣留 PII 揭露稽核。
 func (s *InvoiceServer) GetInvoiceJobForAdmin(
 	ctx context.Context, req *pb.GetInvoiceJobForAdminRequest,
 ) (*pb.GetInvoiceJobForAdminResponse, error) {
@@ -225,7 +213,6 @@ func (s *InvoiceServer) GetInvoiceJobForAdmin(
 	return &pb.GetInvoiceJobForAdminResponse{Code: 0, Message: msgSuccess, Data: s.toAdminJobDetail(ctx, view)}, nil
 }
 
-// GetInvoiceComplaintForAdmin 是 A07/A08 申訴詳情（端點 59）。同樣留 PII 揭露稽核。
 func (s *InvoiceServer) GetInvoiceComplaintForAdmin(
 	ctx context.Context, req *pb.GetInvoiceComplaintForAdminRequest,
 ) (*pb.InvoiceComplaintResponse, error) {

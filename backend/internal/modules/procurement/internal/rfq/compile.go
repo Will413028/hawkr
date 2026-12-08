@@ -48,7 +48,6 @@ func assemble(a store.ProcurementRfqPublicationApproval, rev store.ProcurementRe
 	return c, err
 }
 
-// SellerFacingOf 由核准與它的需求版本組出賣家看得到的內容與它的 hash（純函式，沒有 I/O；不需要受眾名單，賣家端也用它）。需求版本沒有單位回錯誤（資料不一致）。
 func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.ProcurementRequestRevision) (model.SellerFacing, string, error) {
 	if rev.Unit == nil {
 		return model.SellerFacing{}, "", fmt.Errorf("rfq：核准 %s 的需求版本沒有單位", a.ID)
@@ -63,7 +62,6 @@ func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.Procure
 	return payload, hash, err
 }
 
-// SellerFacingHash 回傳核准對應的賣家可見內容的 hash（由核准與它的需求版本重算）；讀取模型的 PublishedRfq 用它，與預覽、執行回的是同一個值。
 func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (string, error) {
 	owner := buyerID
 	a, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &owner})

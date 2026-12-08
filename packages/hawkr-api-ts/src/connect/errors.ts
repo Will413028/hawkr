@@ -9,7 +9,6 @@ import {
 } from "../gen/google/rpc/error_details_pb";
 import { ErrorReason } from "../gen/hawkr/common/v1alpha1/error_reason_pb";
 
-/** ErrorInfo 的 domain：只有這個 domain 的 reason 是我們的 ErrorReason。 */
 export const ERROR_DOMAIN = "hawkr";
 
 export type ErrorAction =
@@ -20,23 +19,21 @@ export type ErrorAction =
 	| "fields"
 	| "message";
 
-/** 一個欄位的錯誤。field 是請求訊息的 proto 路徑，例如 `banner.title`。 */
 export interface FieldError {
 	field: string;
-	/** 伺服器給使用者的欄位文字（LocalizedMessage）；undefined 表示沒有，由呼叫端補預設文字。 */
+
 	message: string | undefined;
 }
 
-/** 分類器的輸入。 */
 export interface ErrorFacts {
 	code: Code;
-	/** 沒有收到伺服器的回應（連線失敗、斷線）。 */
+
 	noResponse: boolean;
 	idempotency: MethodOptions_IdempotencyLevel;
 	hasRequestId: boolean;
 	reason?: string;
 	reasonDomain?: string;
-	/** ErrorInfo.metadata（API 設計規範 §八：key 是 lowerCamelCase，值是字串）；只在 ErrorInfo 的 domain 是我們的時候才有值。 */
+
 	metadata: Readonly<Record<string, string>>;
 	localizedMessage?: string;
 	fieldErrors: FieldError[];
@@ -45,17 +42,16 @@ export interface ErrorFacts {
 
 export interface ErrorDecision {
 	action: ErrorAction;
-	/** action 是 retry 時：伺服器指定的等待時間；undefined 表示用退避。 */
+
 	retryDelayMs?: number;
 	reason?: ErrorReason;
-	/** action 是 reason 時：該 reason 的 ErrorInfo.metadata（清單值用 metadataList 拆開）。 */
+
 	metadata?: Readonly<Record<string, string>>;
 	fields?: FieldError[];
-	/** 伺服器給使用者的文字（LocalizedMessage）；undefined 表示顯示該 code 的預設文字。 */
+
 	message?: string;
 }
 
-/** 依 D7 的順序分派：取消 → 可以安全重送而且可以重試 → 重新取得身分 → 認得的 reason → 欄位錯誤 → 文字。 */
 export function classifyError(f: ErrorFacts): ErrorDecision {
 	if (f.code === Code.Canceled) return { action: "ignore" };
 	const safe =
@@ -89,13 +85,8 @@ export function classifyError(f: ErrorFacts): ErrorDecision {
 	return { action: "message", message: f.localizedMessage };
 }
 
-/**
- * 沒有 LocalizedMessage 時顯示的該 code 的預設文字（D3，client 的呈現層）。文字在共用文案目錄
- * （`@hawkr/ui-text`，依賴本套件，所以由呼叫端注入）；Canceled 不顯示，不會傳進來。
- */
 export type DefaultErrorText = (code: Exclude<Code, Code.Canceled>) => string;
 
-/** 顯示給使用者的文字：伺服器的 LocalizedMessage，沒有時用 [defaults] 給的該 code 的預設文字；取消時是 undefined。 */
 export function userMessage(
 	err: unknown,
 	defaults: DefaultErrorText,
@@ -105,15 +96,10 @@ export function userMessage(
 	return e.findDetails(LocalizedMessageSchema)[0]?.message ?? defaults(e.code);
 }
 
-/**
- * 一定有字的 [userMessage]：伺服器的 LocalizedMessage，沒有時是該 code 的預設文字；取消（目錄沒有 canceled 的文字）當成
- * [Code.Internal]，與 `submitError` 和 Dart 的 `errorText` 同一條規則。呼叫點不各自補一句寫死的文字。
- */
 export function errorText(err: unknown, defaults: DefaultErrorText): string {
 	return userMessage(err, defaults) ?? defaults(Code.Internal);
 }
 
-/** 從 ConnectError 與呼叫的方法取出分類需要的事實。 */
 export function factsFromError(
 	err: ConnectError,
 	method?: DescMethod,
@@ -144,14 +130,10 @@ export function factsFromError(
 	};
 }
 
-/**
- * 規範的清單值：以逗號連接。缺少或空字串是空清單；不排序、不轉型（順序由伺服器保證，值的型別由呼叫方解析）。
- */
 export function metadataList(value: string | undefined): string[] {
 	return value === undefined || value === "" ? [] : value.split(",");
 }
 
-/** 請求訊息有沒有帶 AIP-155 的 `request_id`。 */
 export function carriesRequestId(
 	method: DescMethod | undefined,
 	request: Message | undefined,
@@ -171,11 +153,6 @@ function knownReason(name: string | undefined): ErrorReason | undefined {
 		: undefined;
 }
 
-/**
- * 沒有收到回應的傳輸失敗（網路中斷、DNS、CORS、被擋掉）：fetch 失敗時丟 TypeError，connect-es 以 ConnectError.from 包成
- * Unknown、cause 是那個 TypeError；還沒被包過的 TypeError 也算。伺服器回的錯誤沒有這樣的 cause，解碼失敗的 cause 是
- * SyntaxError 或 Error，都不算。classifyError 的 noResponse 事實與各 client 對「網路失敗」的判斷共用這一支，不各自再寫一份。
- */
 export function isNoResponse(err: unknown): boolean {
 	if (err instanceof TypeError) return true;
 	return err instanceof ConnectError && err.cause instanceof TypeError;

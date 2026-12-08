@@ -58,7 +58,6 @@ func secureServiceWith(t *testing.T, wrap func(*storage.Fake) storage.Store) (*S
 	return svc, d, st
 }
 
-// 最後的 transaction 回錯誤、其實已經提交：abortDirect 看到列是 READY，照成功回傳，而且不刪物件。
 func TestAbortDirect_CommittedDespiteErrorReturnsSuccessAndKeepsObject(t *testing.T) {
 	svc, d, st := secureService(t)
 	res, err := svc.PutPublic(t.Context(), model.Uploader{ID: 1001}, bytes.NewReader(tinyPNG(t)))
@@ -82,7 +81,6 @@ func TestAbortDirect_CommittedDespiteErrorReturnsSuccessAndKeepsObject(t *testin
 	}
 }
 
-// 列已經被 GC 標為 DELETING（輸給 GC）：回 FailedPrecondition「已過期」，不刪物件（物件的主人是 GC）。
 func TestAbortDirect_RowAlreadyDeletingReturnsExpiredAndKeepsObject(t *testing.T) {
 	svc, d, st := secureService(t)
 	if _, err := svc.PutPublic(t.Context(), model.Uploader{ID: 1001}, bytes.NewReader(tinyPNG(t))); err != nil {
@@ -139,8 +137,6 @@ func (h *hookStore) Delete(ctx context.Context, key string) error {
 	return h.Fake.Delete(ctx, key)
 }
 
-// 寫物件失敗時刪自己這次物件的 Delete 在 WithoutCancel 之後仍帶 deadline，儲存卡住時不會永久佔住名額；ctx 已取消也照樣收尾。
-// 失敗的這一段不動會話：仍 UPLOADING、next_index 不變，client 可以重送同一段。
 func TestPutSecureChunk_PutFailureCleanupRunsWithADeadlineEvenWhenTheRequestIsCancelled(t *testing.T) {
 	var hs *hookStore
 	svc, d, _ := secureServiceWith(t, func(f *storage.Fake) storage.Store {
@@ -167,8 +163,6 @@ func TestPutSecureChunk_PutFailureCleanupRunsWithADeadlineEvenWhenTheRequestIsCa
 	}
 }
 
-// Put 之後暫存列被 GC 轉成 DELETING，推進影響 0 列：這一段回「已過期」，沒有資產列與段記錄，自己剛寫的物件被刪（物件不歸 GC，
-// 因為它還沒記進 secure_chunks）。
 func TestPutSecureChunk_LosingToGCReturnsExpiredAndDeletesItsOwnObject(t *testing.T) {
 	var hs *hookStore
 	var d *db.DB
@@ -214,7 +208,6 @@ func (c *countingBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// PutSecure 不整檔緩衝：寫第一段的物件時，body 只被讀走第一段的位元組。
 func TestPutSecure_BuffersOneChunkAtATimeNotTheWholeBody(t *testing.T) {
 	var hs *hookStore
 	svc, _, _ := secureServiceWith(t, func(f *storage.Fake) storage.Store {
@@ -238,7 +231,6 @@ func TestPutSecure_BuffersOneChunkAtATimeNotTheWholeBody(t *testing.T) {
 	}
 }
 
-// 推進的錯誤不是 errLost（commit 結果不明）時，不刪自己的物件（等資產刪除或暫存過期回收時移除）；errLost 才刪。
 func TestSettleLostChunk_OnlyARollbackDeletesTheObject(t *testing.T) {
 	svc, d, st := secureService(t)
 	data := []byte("%PDF-1.7\nhello")
@@ -277,7 +269,6 @@ func TestSettleLostChunk_OnlyARollbackDeletesTheObject(t *testing.T) {
 	}
 }
 
-// RewrapDEKs 掃完上傳中的會話、掃資產之前，另一個還用舊主金鑰的行程完成了一次上傳：新資產仍要被這次重新包裹接到。
 func TestRewrapDEKs_AssetCompletedBetweenThePhasesIsStillRewrapped(t *testing.T) {
 	svc, d, st := secureService(t)
 	ring2, err := secure.ParseKeyring("k2:AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=,k1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")

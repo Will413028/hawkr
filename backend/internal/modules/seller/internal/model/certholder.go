@@ -6,19 +6,14 @@ import (
 	"unicode"
 )
 
-// CertHolderField 是業者名稱相符的欄位；值是 legacy 的 `MatchCertificateHolderResponse.matched_field`，稽核只記欄位名稱。
 type CertHolderField string
 
 const (
-	// CertHolderCompanyName 與 KYC 的公司名稱相符。
 	CertHolderCompanyName CertHolderField = "COMPANY_NAME"
-	// CertHolderNone 沒有相符的欄位。
+
 	CertHolderNone CertHolderField = "NONE"
 )
 
-// CertHolderMatch 是業者名稱歸屬比對的結果。Matched 與 HasReference 不是冗餘的：Matched=false 而 HasReference=true 是「跟已核准的名稱
-// 比過、不符」，兩者都是 false 是「完全沒有可比的名稱」，前者是這張證書的證據，後者是賣家 KYC 狀態的證據；兩者都送人工審核，
-// 但稽核紀錄要能分辨。
 type CertHolderMatch struct {
 	Matched      bool
 	Field        CertHolderField
@@ -40,8 +35,6 @@ func sortByLengthDesc(in []string) []string {
 	return out
 }
 
-// NormalizeHolderName 把業者名稱化成比對用的形狀：去掉空白、全形英數標點轉半形、英文小寫、剝掉尾端的公司型態。結果可以是空字串
-// （只有「有限公司」不帶身分），呼叫方一律把空字串當成「沒有可比的東西」，不是一個可以相符的值（MatchCertHolder 就是這樣）。
 func NormalizeHolderName(name string) string {
 	var b strings.Builder
 	b.Grow(len(name))
@@ -78,9 +71,6 @@ func stripHolderSuffixes(s string) string {
 	}
 }
 
-// MatchCertHolder 回報 holderName 是否屬於 KYC 的公司名稱 companyName（正規化後完全相同）。基準只有公司名稱（收款開通 ADR D37：平台不再收個人姓名，
-// 個人賣家沒有基準）。公司名稱正規化後是空字串（個人賣家，或沒有公司名稱）時沒有基準（HasReference=false），要轉人工，不是放行也不是拒絕；
-// holderName 正規化後是空字串一律不相符。
 func MatchCertHolder(holderName string, companyName *string) CertHolderMatch {
 	holder := NormalizeHolderName(holderName)
 	company := ""

@@ -86,8 +86,6 @@ func TestModuleEnglishOverridesAndPlural(t *testing.T) {
 	}
 }
 
-// 模組句子可以宣告 staff 受眾：只有 zh-TW，函式沒有語系參數，Message.Locale 固定 zh-TW；staff 的 en 文字、en 的 staff 段、
-// 同一句同時在 default 與 staff 都是錯誤（ADR D1：staff 受眾的文字只有 zh-TW）。
 func TestModuleStaffSentences(t *testing.T) {
 	staffEntry := Entry{
 		Message:     "{days, plural, other {建立後 {days} 天生效}}",
@@ -136,7 +134,6 @@ func TestModuleStaffSentences(t *testing.T) {
 	}), "termination.effect", "缺 description")
 }
 
-// §2.2 第 9 條：key 是 lower_snake 的點分路徑，其餘同 3–6。
 func TestModuleErrors(t *testing.T) {
 	mod := func(f func(map[string]*File)) func(*Inputs) {
 		return func(in *Inputs) {

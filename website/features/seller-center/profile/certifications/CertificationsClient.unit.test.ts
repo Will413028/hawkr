@@ -69,7 +69,7 @@ const mocks = vi.hoisted(() => ({
 	contactLoadError: null as Error | null,
 	setContactEmail: vi.fn(),
 	refetchContact: vi.fn(),
-	/** GetMyOnboarding 的回應；null 是還沒讀到或讀取失敗。 */
+
 	onboarding: null as unknown,
 	onboardingLoading: false,
 	onboardingError: null as Error | null,
@@ -918,7 +918,6 @@ describe("D4：開頁不寫入", () => {
 	});
 });
 
-/** 摘要（伺服器）裡平台審核的狀態。 */
 function summary(state: OnboardingTaskState) {
 	mocks.onboarding = onboardingFixture([
 		{

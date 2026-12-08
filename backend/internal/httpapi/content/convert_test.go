@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
 
-// 對應表的每個路徑都在請求訊息裡：proto 改名時這裡會失敗，而不是讓欄位錯誤少一個路徑。
 func TestFieldPathsExistInTheRequests(t *testing.T) {
 	actions := []*contentpb.BannerAction{
 		nil,
@@ -48,7 +47,6 @@ func TestFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 契約的列舉與模組的值域雙向一致（ADR 2026-09-25-codemeta-retirement D3 的第二道測試）。
 func TestEnumsMatchTheModule(t *testing.T) {
 	for _, problems := range [][]string{
 		rpc.EnumMismatches[contentpb.AppType](content.AppTypes()),

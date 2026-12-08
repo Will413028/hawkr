@@ -72,8 +72,6 @@ func sellerInquiries(ctx context.Context, q *store.Queries, rows []store.SellerC
 	return out, nil
 }
 
-// AccountInquiries 是賣家帳號全部店家上的詢問，新到舊（keyset），含已回覆（含管理員代記的系統外回覆）與已撤回的唯讀紀錄；
-// PendingReplyCount 是同一個快照裡待回覆的總數，不受篩選與分頁影響。
 func (s *Service) AccountInquiries(ctx context.Context, in model.AccountInquiryListInput) (model.SellerInquiryPage, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.SellerInquiryPage{}, err
@@ -117,7 +115,6 @@ func (s *Service) AccountInquiries(ctx context.Context, in model.AccountInquiryL
 	return page, err
 }
 
-// AccountInquiry 讀賣家帳號的一筆詢問。
 func (s *Service) AccountInquiry(ctx context.Context, accountID int64, id uuid.UUID) (model.SellerInquiry, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.SellerInquiry{}, err
@@ -139,10 +136,6 @@ func (s *Service) AccountInquiry(ctx context.Context, accountID int64, id uuid.U
 	return out, err
 }
 
-// ReplyToInquiry 賣家在賣家中心回覆自己店家的詢問（內容加最多 MaxEvidence 份附件），回覆之後詢問結束。一則詢問一次回覆：已回覆（含管理員記下的）
-// 與已撤回回 failed_precondition，重送也一樣（不寫入）。逾期後仍可回覆，直到撤回或案件結案（逾期標記照舊留給 admin）。收到與記下是同一個時刻，案件的
-// 「待決定」從此刻重新起算。必須在 transaction 外呼叫：附件（機敏上傳的 staged token）先以賣家帳號為上傳者轉正，擁有者與狀態先預檢（不屬於這個帳號的詢問不轉正附件），
-// 轉正之後沒有寫入的資產由 media 的 GC 在建立滿 7 天後回收。鎖順序：店家列 → 案件列 → 詢問列。
 func (s *Service) ReplyToInquiry(ctx context.Context, in model.ReplyToInquiryInput) (model.SellerInquiry, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.SellerInquiry{}, err

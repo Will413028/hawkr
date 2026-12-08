@@ -26,7 +26,7 @@ import { queryKeys } from "@/lib/query/keys";
 import { readMainTabRuntime } from "@/lib/state/main-tab-freshness-store";
 
 type FeedPostsPage = FeedHeadPage;
-/** 頁碼只是畫面上的計數；真正續讀靠 page_token（伺服器沒有頁碼與總數）。 */
+
 interface FeedPageParam {
 	page: number;
 	token: string;
@@ -43,19 +43,14 @@ interface PendingFeedRefresh {
 interface UseFeedPostsOptions {
 	initialPosts: PostListItem[];
 	initialPage?: number;
-	/** The page_token after the server-rendered seed page; empty or omitted
-	 * means the seed is the whole list. */
+
 	initialNextPageToken?: string;
 	pageSize: number;
 	sellerId?: number | string;
 	hashtag?: string;
-	/** Omits synthetic empty initialData after a failed server seed so TanStack
-	 * performs page one's client recovery request immediately. */
+
 	initialSeedFailed?: boolean;
-	/** Declares that `initialPosts` was fetched server-side for *this* scope
-	 * (seller / hashtag), not for the canonical feed. Scoped routes that render
-	 * their own page one (e.g. the seller posts tab) set it so the seed is
-	 * trusted instead of being refetched on the client. */
+
 	initialPostsMatchQuery?: boolean;
 	restoredSnapshot?: FeedListSnapshot | null;
 }
@@ -73,7 +68,6 @@ function dedupePosts(pages: FeedPostsPage[]) {
 	return posts;
 }
 
-/** 要重新對帳的頁數：1..N，N 是目前載入到的最後一頁（回上一頁還原時整串存成一頁，`page` 記最後一頁）。 */
 function feedPageCountToReconcile(pages: FeedPostsPage[]): number {
 	const onlyPage = pages.length === 1 ? pages[0] : undefined;
 	if (onlyPage && onlyPage.page > 1) return onlyPage.page;

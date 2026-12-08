@@ -1,5 +1,3 @@
-// Package assistant 實作買家助理 Connect API 的傳輸：請求驗證、錯誤對應、串流的 100 秒窗口與事件轉換。
-// 輪次的邏輯（佔用、冪等、緩衝、owner 檢查）都在 modules/assistant，這裡不重做。
 package assistant
 
 import (
@@ -21,10 +19,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// WatchWindow 是一條 WatchAssistantTurn 串流的最長時間（Vercel 外部 rewrite 的上限），到了正常結束，client 以 cursor 接續。
 const WatchWindow = 100 * time.Second
 
-// Module 是助理業務的介面（*assistant.Module）。
 type Module interface {
 	SubmitTurn(ctx context.Context, in model.SubmitTurnInput) (model.TurnRef, error)
 	WatchTurn(ctx context.Context, buyerID int64, turnID, cursor string) (iter.Seq2[model.TurnEvent, error], error)
@@ -32,7 +28,6 @@ type Module interface {
 	AbortTurn(buyerID int64, turnID string)
 }
 
-// App 是 AssistantAppService 的 handler。
 type App struct {
 	m      Module
 	buyers rpc.BuyerLookup
@@ -42,7 +37,6 @@ type App struct {
 
 var _ assistantv1alpha1connect.AssistantAppServiceHandler = (*App)(nil)
 
-// NewApp 建立 handler；buyers 把登入的帳號對到買家（*buyer.Module）。
 func NewApp(m Module, buyers rpc.BuyerLookup, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -50,7 +44,6 @@ func NewApp(m Module, buyers rpc.BuyerLookup, log *slog.Logger) *App {
 	return &App{m: m, buyers: buyers, log: log, window: WatchWindow}
 }
 
-// WithWatchWindow 改串流的最長時間，只給測試用。
 func (h *App) WithWatchWindow(d time.Duration) *App {
 	h.window = d
 	return h
@@ -62,7 +55,6 @@ func (h *App) caller(ctx context.Context) (int64, error) {
 
 var sendPaths = rpc.FieldPaths{"RequestID": "client_request_id"}
 
-// SendAssistantMessage 受理一則訊息，立刻回輪次 ID。
 func (h *App) SendAssistantMessage(ctx context.Context, req *connect.Request[pb.SendAssistantMessageRequest]) (*connect.Response[pb.SendAssistantMessageResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -122,7 +114,6 @@ func sendError(err error) error {
 	return err
 }
 
-// WatchAssistantTurn 訂閱一輪的事件；每條串流最長 WatchWindow，這一輪結束（終止事件之後）也結束。
 func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.WatchAssistantTurnRequest], stream *connect.ServerStream[pb.WatchAssistantTurnResponse]) error {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -188,7 +179,6 @@ func eventToProto(ev model.TurnEvent) (*pb.WatchAssistantTurnResponse, error) {
 	return out, nil
 }
 
-// GetLatestAssistantSession 回呼叫者最近一次的對話與訊息。
 func (h *App) GetLatestAssistantSession(ctx context.Context, _ *connect.Request[pb.GetLatestAssistantSessionRequest]) (*connect.Response[pb.GetLatestAssistantSessionResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {

@@ -10,12 +10,7 @@ import (
 
 type txCtxKey struct{}
 
-// TxManager provides transaction management functionality.
 type TxManager interface {
-	// WithTx executes the given function within a transaction.
-	// If the function returns an error, the transaction is rolled back.
-	// If the function returns nil, the transaction is committed.
-	// If the function panics or calls runtime.Goexit, the transaction is rolled back and the panic propagates.
 	WithTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
@@ -27,13 +22,10 @@ type txBeginner interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-// NewTxManager creates a new TxManager with the given connection pool.
 func NewTxManager(pool *pgxpool.Pool) TxManager {
 	return &pgxTxManager{pool: pool}
 }
 
-// WithTx executes the function within a transaction.
-// Supports nested transactions by reusing an existing transaction from context.
 func (m *pgxTxManager) WithTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	if _, ok := ctx.Value(txCtxKey{}).(pgx.Tx); ok {
 		return fn(ctx)
@@ -61,8 +53,6 @@ func (m *pgxTxManager) WithTx(ctx context.Context, fn func(ctx context.Context) 
 	return tx.Commit(ctx)
 }
 
-// TxFromContext extracts the transaction from context, if present.
-// Returns nil if no transaction is found.
 func TxFromContext(ctx context.Context) pgx.Tx {
 	if tx, ok := ctx.Value(txCtxKey{}).(pgx.Tx); ok {
 		return tx
@@ -70,8 +60,6 @@ func TxFromContext(ctx context.Context) pgx.Tx {
 	return nil
 }
 
-// DBTX represents a database connection or transaction.
-// This interface is compatible with sqlc generated code.
 type DBTX interface {
 	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
@@ -79,8 +67,6 @@ type DBTX interface {
 	CopyFrom(ctx context.Context, tableName pgx.Identifier, columnNames []string, rowSrc pgx.CopyFromSource) (int64, error)
 }
 
-// GetDBTX returns the transaction from context if present, otherwise returns the pool.
-// Use this in repository implementations to automatically use transactions when available.
 func GetDBTX(ctx context.Context, pool *pgxpool.Pool) DBTX {
 	if tx := TxFromContext(ctx); tx != nil {
 		return tx

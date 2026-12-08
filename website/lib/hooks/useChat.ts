@@ -36,22 +36,16 @@ import { uploadImageFile } from "@/lib/media/upload";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/** 目前頁面所在工作區對應的對話方（賣家中心是店家方）。 */
 export function useChatSide(): ChatSide {
 	const pathname = usePathname() || "";
 	return chatSideOf(chatWorkspaceRole(pathname));
 }
 
-/** 對方在線狀態的重新查詢間隔。 */
 export const PRESENCE_REFETCH_MS = 30_000;
 
 export function useConversations({
 	subscribeToSocket = true,
 }: {
-	/**
-	 * 只有常駐的收件匣 layout 負責即時更新對話列表；ThreadClient 也讀同一個 query 來解析對方，
-	 * 但不再多訂一份串流事件。
-	 */
 	subscribeToSocket?: boolean;
 } = {}) {
 	const side = useChatSide();
@@ -84,7 +78,7 @@ export function useConversations({
 
 	return {
 		items,
-		/** 讀取失敗與「沒有對話」分開：失敗時 `error` 有值，`items` 不能當成空清單的證據。 */
+
 		loading: status === "unknown" || query.isPending,
 		error: query.error ? errorText(query.error, defaults) : null,
 		refresh: async () => {
@@ -101,28 +95,22 @@ export interface ThreadData {
 const EMPTY_THREAD: ThreadData = { messages: [], peerReadSeq: 0 };
 
 interface UseChatThreadResult {
-	/** seq 由小到大，樂觀訊息在最後。 */
 	messages: ChatMessage[];
 	loading: boolean;
 	error: string | null;
 	connectionState: ConnectionState;
-	/** 對方此刻是否在線；`null` 是還不知道。 */
+
 	peerOnline: boolean | null;
-	/** 對方已讀到的 seq（我送出的訊息 seq 不大於它就是已讀）。 */
+
 	peerReadSeq: number;
-	/** 我是對話的哪一方。 */
+
 	side: ChatSide;
 	send: (text: string) => Promise<void>;
-	/** 上傳圖片並以圖片訊息送出。 */
+
 	sendImage: (file: File) => Promise<void>;
 	refresh: () => Promise<void>;
 }
 
-/**
- * 管理一個對話：讀最新一頁訊息、訂閱共用串流（新訊息、可見度改變、對方已讀、Resync）、
- * 以 seq 偵測缺口並用 `after_seq` 補，送出用 `request_id` 去重。
- * `targetId` 是對方的 ID（買家方是店家 ID）；對話不存在（還沒聊過）時沒有訊息，第一則訊息送出時才開對話。
- */
 export function useChatThread(
 	targetId: string | undefined,
 ): UseChatThreadResult {

@@ -1,12 +1,3 @@
-/**
- * 從 `@material-symbols/svg-400` 取出 `src/names.ts` 列出的圖示，寫成
- * `src/material-symbols.gen.ts`（名稱 → outlined 與 filled 的 path data）。
- * 輸出只由名稱清單與鎖定的上游版本決定，重跑沒有 diff。
- *
- * 用法（在 repo 根目錄）：
- *   pnpm --filter @hawkr/icons gen
- * tests/drift.test.ts 在記憶體重跑 `render()`，與 checked-in 的生成檔逐字比對。
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MATERIAL_SYMBOL_NAMES } from "../src/names";

@@ -9,28 +9,6 @@ import (
 	"testing"
 )
 
-// TestHandlerLeaseOnlyHasToCoverWorkBeforeMarkProcessed 守住讓 handlerLease=60s
-// 「夠用」的那個**排序**不變式。
-//
-// 背景：handlerLease 的註解把下界推導成「單筆最壞耗時 ≈ 6.6s（ORD 3s ＋ PAY 3s ＋
-// 本地 ~0.6s）」。那個推導只涵蓋 prepareFromPayload，**不涵蓋 reclaimDeferred**——
-// 而 reclaimDeferred 的成本是 O(N)（ListDeferredInboxEventsByAggregateRef **沒有
-// LIMIT**），逐列還各打一次 ApplyRefund ＋ MarkProcessed。
-//
-// 那份推導之所以仍然成立，唯一的理由是**排序**：Handle 先 markInboxProcessed
-// （該列離開 idx_invinbox_due 的候選集合）才 reclaimDeferred。於是那段無上界的工作
-// 發生在租約**不再重要**之後。
-//
-// 🔴 把這兩行對調（或把 markInboxProcessed 移到 reclaim 之後），下界推導立刻失效：
-// 一個有 N 筆 DEFERRED 退款的訂單會讓 handler 在候選集合內停留 O(N)，
-// INV.dl 可以合法搶走一列正在被處理的事件，兩條路徑同時跑 §7.1.2 步驟 5–9。
-// 那個改動不會有任何編譯錯、不會有任何既有測試轉紅——所以要有這一支。
-//
-// ⚠️ 對照：worker 那條路徑（ReprocessFromInbox）**沒有**這個保護，reclaimDeferred
-// 就在 pkg/outbox.Worker 的 MarkDone 之前、租約仍然有效的窗口內。也就是說
-// dlClaimLease(5min) 必須涵蓋 O(N) 的 reclaim，而 handlerLease(60s) 不必——
-// 兩個租約的推導是同一句話抄兩次，但它們涵蓋的工作量並不相同。
-// 今天 5 分鐘對現實的 N（一張訂單的退款筆數）綽綽有餘，這裡只記錄該差異。
 func TestHandlerLeaseOnlyHasToCoverWorkBeforeMarkProcessed(t *testing.T) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "order_paid_consumer.go", nil, 0)

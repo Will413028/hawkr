@@ -15,8 +15,7 @@ interface CheckoutValidationState {
 	deliveryTempIntersection: string[] | null;
 	loading: boolean;
 	error: string | null;
-	/** Thrown ApiClientError's envelope `code`（例：46 §7.2 的 9241 賣家停權）。
-	 * 未知/非 ApiClientError 的失敗維持 undefined，呼叫端不可誤判為某個特定碼。 */
+
 	errorCode?: number;
 	validationErrors: CheckoutValidationError[];
 	valid: boolean | null;
@@ -49,11 +48,6 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-/**
- * Debounced wrapper over `/app/checkout/validate`. Returns a null
- * `deliveryTempIntersection` when disabled (guest / empty selection / items
- * missing productId).
- */
 export function useCheckoutValidation(
 	items: CheckoutItemInput[],
 	enabled: boolean,

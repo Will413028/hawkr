@@ -91,7 +91,6 @@ func (f *adminFixture) documentGET(t *testing.T, token, path string) (int, http.
 	return resp.StatusCode, resp.Header, string(body)
 }
 
-// 審核佇列、單筆檢視（讀申請本身不寫讀取紀錄）、核准與退回（etag、理由、欄位、審核者是呼叫的管理員）。
 func TestAdminReviewsKYCOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -240,9 +239,6 @@ func TestAdminReviewsKYCOverConnect(t *testing.T) {
 	}
 }
 
-// 補充文件的讀取（D36）：有後台的 KYC 讀取權限就能讀（不要理由、不要限時授權），沒有登入、買家、沒有角色的管理員讀不到；每次讀取都寫一列
-// 讀取紀錄（誰、哪一張、何時），寫不進去就不送內容；回應不可快取。
-// mutation：端點不檢查 adminperm.SellerKYCDocumentsGet → 沒有角色的管理員那段失敗；不寫讀取紀錄 → 紀錄筆數的斷言失敗；先送內容再寫紀錄 → fail closed 那段失敗。
 func TestKYCDocumentsNeedTheKYCReadPermissionAndEveryReadIsRecorded(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -348,7 +344,6 @@ func TestKYCDocumentsNeedTheKYCReadPermissionAndEveryReadIsRecorded(t *testing.T
 	}
 }
 
-// 新的後台方法都只有管理員能呼叫：沒登入是 unauthenticated，買家是 permission_denied，什麼都不會被寫入。
 func TestAdminKYCMethodsRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -418,7 +413,6 @@ func protoText(t *testing.T, m proto.Message) string {
 	return string(raw)
 }
 
-// 補充文件端點掛在入口的限流底下：同一個身分超過額度回 429 加 Retry-After（沒登入的訪客也算，端點在授權之前就先計數）。
 func TestDocumentEndpointIsRateLimited(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -442,8 +436,6 @@ func TestDocumentEndpointIsRateLimited(t *testing.T) {
 	}
 }
 
-// 登記資料查詢走完整的 Connect 路徑：公司型送件排入查詢，job 寫入結果後後台看得到登記資料與比對；etag 是版本加查詢序號，
-// 重新查詢產生新結果之後舊 etag 的核准是 aborted、格式錯誤是 invalid_argument，用新 etag 核准成功並在審核紀錄留下依據。
 func TestAdminKYCRegistrationCheckOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)

@@ -1,4 +1,3 @@
--- Create "invoice_status_history" table
 CREATE TABLE "invoice_status_history" (
   "id" bigserial NOT NULL,
   "subject_type" character varying(24) NOT NULL,
@@ -15,9 +14,7 @@ CREATE TABLE "invoice_status_history" (
   CONSTRAINT "chk_invhist_actor" CHECK ((actor_type)::text = ANY ((ARRAY['SYSTEM'::character varying, 'ADMIN'::character varying, 'SELLER'::character varying, 'BUYER'::character varying, 'PROVIDER'::character varying])::text[])),
   CONSTRAINT "chk_invhist_subject" CHECK ((subject_type)::text = ANY ((ARRAY['DOCUMENT'::character varying, 'ADJUSTMENT'::character varying, 'OPERATION'::character varying, 'CORRECTION_REQUEST'::character varying, 'TAX_PROFILE'::character varying, 'PROVIDER_ACCOUNT'::character varying, 'COMPLAINT'::character varying])::text[]))
 );
--- Create index "idx_invhist_subject" to table: "invoice_status_history"
 CREATE INDEX "idx_invhist_subject" ON "invoice_status_history" ("subject_type", "subject_id", "occurred_at");
--- Create "invoice_admin_audit_logs" table
 CREATE TABLE "invoice_admin_audit_logs" (
   "id" bigserial NOT NULL,
   "actor_account_id" bigint NOT NULL,
@@ -39,21 +36,15 @@ CREATE TABLE "invoice_admin_audit_logs" (
   CONSTRAINT "chk_invadmaudit_reason" CHECK (length(reason_detail) >= 1),
   CONSTRAINT "chk_invadmaudit_two_person" CHECK ((approval_actor_account_id IS NULL) OR (approval_actor_account_id <> actor_account_id))
 );
--- Create index "idx_invadmaudit_actor" to table: "invoice_admin_audit_logs"
 CREATE INDEX "idx_invadmaudit_actor" ON "invoice_admin_audit_logs" ("actor_account_id", "occurred_at" DESC);
--- Create index "idx_invadmaudit_resource" to table: "invoice_admin_audit_logs"
 CREATE INDEX "idx_invadmaudit_resource" ON "invoice_admin_audit_logs" ("resource_type", "resource_id", "occurred_at" DESC);
--- Create index "uq_invadmaudit_client_request" to table: "invoice_admin_audit_logs"
 CREATE UNIQUE INDEX "uq_invadmaudit_client_request" ON "invoice_admin_audit_logs" ("actor_account_id", "action", "request_id") WHERE (request_id IS NOT NULL);
--- Create "invoice_business_day_mirror" table
 CREATE TABLE "invoice_business_day_mirror" (
   "holiday_date" date NOT NULL,
   "synced_at" timestamptz NOT NULL,
   PRIMARY KEY ("holiday_date")
 );
--- Set comment to table: "invoice_business_day_mirror"
 COMMENT ON TABLE "invoice_business_day_mirror" IS '台灣國定假日唯讀鏡像。owner 是 shipping-service 的 holidays 表；本表每日由 INV.gov 整段覆蓋。禁止人工寫入、禁止 ADM 編輯、禁止在本服務加 seed migration。';
--- Create "invoice_outbox_events" table
 CREATE TABLE "invoice_outbox_events" (
   "id" bigserial NOT NULL,
   "aggregate_type" character varying(24) NOT NULL,
@@ -72,9 +63,7 @@ CREATE TABLE "invoice_outbox_events" (
   CONSTRAINT "chk_invoutbox_attempts" CHECK (attempt_count >= 0),
   CONSTRAINT "chk_invoutbox_status" CHECK ((status)::text = ANY ((ARRAY['pending'::character varying, 'done'::character varying, 'failed'::character varying])::text[]))
 );
--- Create index "idx_invoutbox_pending" to table: "invoice_outbox_events"
 CREATE INDEX "idx_invoutbox_pending" ON "invoice_outbox_events" ("next_attempt_at") WHERE ((status)::text = 'pending'::text);
--- Create "invoice_issuers" table
 CREATE TABLE "invoice_issuers" (
   "id" bigint NOT NULL,
   "issuer_type" character varying(16) NOT NULL,
@@ -92,9 +81,7 @@ CREATE TABLE "invoice_issuers" (
   CONSTRAINT "chk_invoice_issuers_type" CHECK ((issuer_type)::text = ANY ((ARRAY['SELLER'::character varying, 'PLATFORM'::character varying])::text[])),
   CONSTRAINT "chk_invoice_issuers_version_nonneg" CHECK (version >= 0)
 );
--- Create index "uq_invoice_issuers_ref" to table: "invoice_issuers"
 CREATE UNIQUE INDEX "uq_invoice_issuers_ref" ON "invoice_issuers" ("issuer_type", "issuer_ref_id");
--- Create "invoice_inbox_events" table
 CREATE TABLE "invoice_inbox_events" (
   "id" bigserial NOT NULL,
   "event_id" character varying(64) NOT NULL,
@@ -120,15 +107,10 @@ CREATE TABLE "invoice_inbox_events" (
   CONSTRAINT "chk_invinbox_skip_reason" CHECK (((status)::text <> 'SKIPPED'::text) OR (disposition IS NOT NULL)),
   CONSTRAINT "chk_invinbox_status" CHECK ((status)::text = ANY ((ARRAY['RECEIVED'::character varying, 'DEFERRED'::character varying, 'PROCESSED'::character varying, 'SKIPPED'::character varying, 'FAILED'::character varying])::text[]))
 );
--- Create index "idx_invinbox_deferred_aggregate" to table: "invoice_inbox_events"
 CREATE INDEX "idx_invinbox_deferred_aggregate" ON "invoice_inbox_events" ("aggregate_ref") WHERE ((status)::text = 'DEFERRED'::text);
--- Create index "idx_invinbox_due" to table: "invoice_inbox_events"
 CREATE INDEX "idx_invinbox_due" ON "invoice_inbox_events" ("next_attempt_at") WHERE ((status)::text = ANY ((ARRAY['RECEIVED'::character varying, 'DEFERRED'::character varying, 'FAILED'::character varying])::text[]));
--- Create index "uq_invinbox_business_key" to table: "invoice_inbox_events"
 CREATE UNIQUE INDEX "uq_invinbox_business_key" ON "invoice_inbox_events" ("event_type", "business_dedup_key");
--- Create index "uq_invinbox_event_id" to table: "invoice_inbox_events"
 CREATE UNIQUE INDEX "uq_invinbox_event_id" ON "invoice_inbox_events" ("event_id");
--- Create "buyer_invoice_preferences" table
 CREATE TABLE "buyer_invoice_preferences" (
   "id" bigint NOT NULL,
   "buyer_id" bigint NOT NULL,
@@ -157,15 +139,10 @@ CREATE TABLE "buyer_invoice_preferences" (
   CONSTRAINT "chk_bip_superseded_pair" CHECK ((superseded_at IS NULL) = (superseded_by_id IS NULL)),
   CONSTRAINT "chk_bip_tax_id" CHECK ((tax_id IS NULL) OR ((tax_id)::text ~ '^[0-9]{8}$'::text))
 );
--- Create index "idx_bip_buyer" to table: "buyer_invoice_preferences"
 CREATE INDEX "idx_bip_buyer" ON "buyer_invoice_preferences" ("buyer_id", "created_at" DESC) WHERE ((deleted_at IS NULL) AND (superseded_at IS NULL));
--- Create index "uq_bip_carrier_dedup" to table: "buyer_invoice_preferences"
 CREATE UNIQUE INDEX "uq_bip_carrier_dedup" ON "buyer_invoice_preferences" ("buyer_id", "carrier_type", "carrier_value_hash") WHERE ((carrier_value_hash IS NOT NULL) AND (deleted_at IS NULL) AND (superseded_at IS NULL));
--- Create index "uq_bip_default" to table: "buyer_invoice_preferences"
 CREATE UNIQUE INDEX "uq_bip_default" ON "buyer_invoice_preferences" ("buyer_id") WHERE (is_default AND (deleted_at IS NULL) AND (superseded_at IS NULL));
--- Create index "uq_bip_taxid_dedup" to table: "buyer_invoice_preferences"
 CREATE UNIQUE INDEX "uq_bip_taxid_dedup" ON "buyer_invoice_preferences" ("buyer_id", "tax_id") WHERE ((tax_id IS NOT NULL) AND (deleted_at IS NULL) AND (superseded_at IS NULL));
--- Create "invoice_documents" table
 CREATE TABLE "invoice_documents" (
   "id" bigint NOT NULL,
   "issuer_id" bigint NOT NULL,
@@ -285,37 +262,21 @@ END) <= 1),
   CONSTRAINT "chk_invdoc_versions" CHECK ((snapshot_version >= 1) AND (issue_attempt_seq >= 1) AND (version >= 0)),
   CONSTRAINT "chk_invdoc_voided_pair" CHECK (((status)::text = 'VOIDED'::text) = (voided_at IS NOT NULL))
 );
--- Create index "idx_invdoc_deadline" to table: "invoice_documents"
 CREATE INDEX "idx_invdoc_deadline" ON "invoice_documents" ("statutory_deadline_at") WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ISSUING'::character varying, 'ISSUE_FAILED'::character varying, 'AWAITING_MANUAL'::character varying])::text[]));
--- Create index "idx_invdoc_issuer_status" to table: "invoice_documents"
 CREATE INDEX "idx_invdoc_issuer_status" ON "invoice_documents" ("issuer_id", "status", "created_at" DESC);
--- Create index "idx_invdoc_pdf_fetch" to table: "invoice_documents"
 CREATE INDEX "idx_invdoc_pdf_fetch" ON "invoice_documents" ("pdf_fetch_next_at") WHERE ((pdf_fetch_next_at IS NOT NULL) AND (pdf_object_key IS NULL));
--- Create index "idx_invdoc_recipient" to table: "invoice_documents"
 CREATE INDEX "idx_invdoc_recipient" ON "invoice_documents" ("recipient_type", "recipient_ref_id", "status", "created_at" DESC);
--- Create index "idx_invdoc_source_ref" to table: "invoice_documents"
 CREATE INDEX "idx_invdoc_source_ref" ON "invoice_documents" ("source_ref") WHERE ((source_type)::text = 'ORDER'::text);
--- Create index "idx_invdoc_upload_recheck" to table: "invoice_documents"
 CREATE INDEX "idx_invdoc_upload_recheck" ON "invoice_documents" ("upload_recheck_next_at") WHERE (((status)::text = 'ISSUED'::text) AND (upload_recheck_next_at IS NOT NULL) AND ((provider_upload_status IS NULL) OR (provider_upload_status = ANY (ARRAY[1, 2, 3, 31, 32]))));
--- Create index "uq_invdoc_order_identity" to table: "invoice_documents"
 CREATE UNIQUE INDEX "uq_invdoc_order_identity" ON "invoice_documents" ("issuer_id", "source_ref", "document_kind", "snapshot_version", "issue_attempt_seq") WHERE ((source_type)::text = 'ORDER'::text);
--- Create index "uq_invdoc_provider_invoice_no" to table: "invoice_documents"
 CREATE UNIQUE INDEX "uq_invdoc_provider_invoice_no" ON "invoice_documents" ("provider", "provider_invoice_no") WHERE (provider_invoice_no IS NOT NULL);
--- Create index "uq_invdoc_provider_request_no" to table: "invoice_documents"
 CREATE UNIQUE INDEX "uq_invdoc_provider_request_no" ON "invoice_documents" ("provider_request_no") WHERE (provider_request_no IS NOT NULL);
--- Create index "uq_invdoc_receipt_no" to table: "invoice_documents"
 CREATE UNIQUE INDEX "uq_invdoc_receipt_no" ON "invoice_documents" ("receipt_no") WHERE (receipt_no IS NOT NULL);
--- Set comment to table: "invoice_documents"
 COMMENT ON TABLE "invoice_documents" IS '稅務文件（發票／收據）。法定保存 5 年，列為 PII 清理例外：帳號刪除不得連帶刪除本表任何一列，只關閉對外查詢（授權層）。本服務不存在任何 DELETE FROM invoice_documents 的路徑（不變式 I-40）。';
--- Set comment to column: "recipient_name" on table: "invoice_documents"
 COMMENT ON COLUMN "invoice_documents"."recipient_name" IS 'AMEGO BuyerName。永不寫入自然人真實姓名：B2C 恆為常數「消費者」、B2B 為公司抬頭、RECEIPT／MANUAL 為 ADM 或賣家手填抬頭。因此本欄是明文且不進遮罩清單。';
--- Set comment to column: "external_invoice_no" on table: "invoice_documents"
 COMMENT ON COLUMN "invoice_documents"."external_invoice_no" IS '賣家自行開立並回報的發票號碼（status=RESOLVED_EXTERNALLY 專用）。與 provider_invoice_no 互斥且永不互相 fallback：平台不冒充開立人。';
--- Set comment to column: "statutory_deadline_at" on table: "invoice_documents"
 COMMENT ON COLUMN "invoice_documents"."statutory_deadline_at" IS '法定存證期限（自然日）：自 invoice_date_taipei 之翌日起算，B2C 2 日、B2B 7 日，末日 23:59:59 Asia/Taipei，不因假日延長；RECEIPT 無法定期限故為 NULL。禁止以 +48h 計算。本欄是權威值，invoice_operations 上的同名欄是它的反正規化副本（I-52）。';
--- Set comment to column: "source_snapshot" on table: "invoice_documents"
 COMMENT ON COLUMN "invoice_documents"."source_snapshot" IS '開票判定依據的白名單快照（已遮罩）。禁存收件人姓名／電話／地址／買家 email／載具值。';
--- Create "invoice_adjustments" table
 CREATE TABLE "invoice_adjustments" (
   "id" bigint NOT NULL,
   "document_id" bigint NOT NULL,
@@ -354,17 +315,11 @@ CREATE TABLE "invoice_adjustments" (
   CONSTRAINT "chk_invadj_type" CHECK ((adjustment_type)::text = ANY ((ARRAY['VOID'::character varying, 'ALLOWANCE'::character varying])::text[])),
   CONSTRAINT "chk_invadj_version_nonneg" CHECK (version >= 0)
 );
--- Create index "idx_invadj_document" to table: "invoice_adjustments"
 CREATE INDEX "idx_invadj_document" ON "invoice_adjustments" ("document_id", "created_at");
--- Create index "idx_invadj_status" to table: "invoice_adjustments"
 CREATE INDEX "idx_invadj_status" ON "invoice_adjustments" ("status", "created_at") WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'BLOCKED_UNKNOWN_DOCUMENT'::character varying, 'BLOCKED_PENDING_CORRECTION'::character varying, 'SENDING'::character varying, 'WAITING_CONFIRMATION'::character varying, 'FAILED_UNKNOWN'::character varying])::text[]));
--- Create index "uq_invadj_allowance_number" to table: "invoice_adjustments"
 CREATE UNIQUE INDEX "uq_invadj_allowance_number" ON "invoice_adjustments" ("allowance_number") WHERE (allowance_number IS NOT NULL);
--- Create index "uq_invadj_allowance_refund" to table: "invoice_adjustments"
 CREATE UNIQUE INDEX "uq_invadj_allowance_refund" ON "invoice_adjustments" ("document_id", "refund_no") WHERE (((adjustment_type)::text = 'ALLOWANCE'::text) AND (refund_no IS NOT NULL) AND ((status)::text <> 'CANCELLED'::text));
--- Create index "uq_invadj_void_once" to table: "invoice_adjustments"
 CREATE UNIQUE INDEX "uq_invadj_void_once" ON "invoice_adjustments" ("document_id") WHERE (((adjustment_type)::text = 'VOID'::text) AND ((status)::text <> 'CANCELLED'::text));
--- Create "invoice_document_lines" table
 CREATE TABLE "invoice_document_lines" (
   "id" bigserial NOT NULL,
   "document_id" bigint NOT NULL,
@@ -396,9 +351,7 @@ CREATE TABLE "invoice_document_lines" (
   CONSTRAINT "chk_invline_tax_category" CHECK (tax_category = ANY (ARRAY[1, 2, 3])),
   CONSTRAINT "chk_invline_type" CHECK ((line_type)::text = ANY ((ARRAY['PRODUCT'::character varying, 'SHIPPING'::character varying, 'DISCOUNT'::character varying])::text[]))
 );
--- Create index "uq_invline_doc_seq" to table: "invoice_document_lines"
 CREATE UNIQUE INDEX "uq_invline_doc_seq" ON "invoice_document_lines" ("document_id", "line_seq");
--- Create "invoice_adjustment_lines" table
 CREATE TABLE "invoice_adjustment_lines" (
   "id" bigserial NOT NULL,
   "adjustment_id" bigint NOT NULL,
@@ -422,11 +375,8 @@ CREATE TABLE "invoice_adjustment_lines" (
   CONSTRAINT "chk_invadjline_seq" CHECK ((line_seq >= 1) AND (line_seq <= 9999)),
   CONSTRAINT "chk_invadjline_tax_category" CHECK (tax_category = ANY (ARRAY[1, 2, 3]))
 );
--- Create index "idx_invadjline_source" to table: "invoice_adjustment_lines"
 CREATE INDEX "idx_invadjline_source" ON "invoice_adjustment_lines" ("source_line_id") WHERE (source_line_id IS NOT NULL);
--- Create index "uq_invadjline_seq" to table: "invoice_adjustment_lines"
 CREATE UNIQUE INDEX "uq_invadjline_seq" ON "invoice_adjustment_lines" ("adjustment_id", "line_seq");
--- Create "invoice_complaints" table
 CREATE TABLE "invoice_complaints" (
   "id" bigint NOT NULL,
   "document_id" bigint NOT NULL,
@@ -460,19 +410,12 @@ CREATE TABLE "invoice_complaints" (
   CONSTRAINT "chk_invcomp_version_nonneg" CHECK (version >= 0),
   CONSTRAINT "chk_invcomp_violation_needs_decider" CHECK (((status)::text <> 'VIOLATION_CONFIRMED'::text) OR (decided_by_account_id IS NOT NULL))
 );
--- Create index "idx_invcomp_buyer_review_due" to table: "invoice_complaints"
 CREATE INDEX "idx_invcomp_buyer_review_due" ON "invoice_complaints" ("buyer_review_due_at") WHERE ((status)::text = 'SELLER_RESPONDED'::text);
--- Create index "idx_invcomp_issuer_status" to table: "invoice_complaints"
 CREATE INDEX "idx_invcomp_issuer_status" ON "invoice_complaints" ("issuer_id", "status", "created_at" DESC);
--- Create index "idx_invcomp_overdue_escalate" to table: "invoice_complaints"
 CREATE INDEX "idx_invcomp_overdue_escalate" ON "invoice_complaints" ("overdue_at") WHERE ((status)::text = 'OVERDUE'::text);
--- Create index "idx_invcomp_sla_overdue" to table: "invoice_complaints"
 CREATE INDEX "idx_invcomp_sla_overdue" ON "invoice_complaints" ("sla_due_at") WHERE ((status)::text = 'OPEN'::text);
--- Create index "idx_invcomp_violation" to table: "invoice_complaints"
 CREATE INDEX "idx_invcomp_violation" ON "invoice_complaints" ("issuer_id", "resolved_at") WHERE ((status)::text = 'VIOLATION_CONFIRMED'::text);
--- Create index "uq_invcomp_open_per_document" to table: "invoice_complaints"
 CREATE UNIQUE INDEX "uq_invcomp_open_per_document" ON "invoice_complaints" ("document_id") WHERE ((status)::text = ANY ((ARRAY['OPEN'::character varying, 'OVERDUE'::character varying, 'SELLER_RESPONDED'::character varying, 'ESCALATED_TO_ADM'::character varying, 'RESOLVED'::character varying])::text[]));
--- Create "invoice_complaint_events" table
 CREATE TABLE "invoice_complaint_events" (
   "id" bigserial NOT NULL,
   "complaint_id" bigint NOT NULL,
@@ -488,9 +431,7 @@ CREATE TABLE "invoice_complaint_events" (
   CONSTRAINT "chk_invcompev_actor" CHECK ((actor_type)::text = ANY ((ARRAY['BUYER'::character varying, 'SELLER'::character varying, 'ADMIN'::character varying, 'SYSTEM'::character varying])::text[])),
   CONSTRAINT "chk_invcompev_actor_id" CHECK (((actor_type)::text = 'SYSTEM'::text) OR (actor_account_id IS NOT NULL))
 );
--- Create index "idx_invcompev_complaint" to table: "invoice_complaint_events"
 CREATE INDEX "idx_invcompev_complaint" ON "invoice_complaint_events" ("complaint_id", "occurred_at");
--- Create "invoice_correction_requests" table
 CREATE TABLE "invoice_correction_requests" (
   "id" bigint NOT NULL,
   "document_id" bigint NOT NULL,
@@ -518,9 +459,7 @@ CREATE TABLE "invoice_correction_requests" (
   CONSTRAINT "chk_invcorr_status" CHECK ((status)::text = ANY ((ARRAY['REQUESTED'::character varying, 'REJECTED'::character varying, 'UPDATED_BEFORE_ISSUE'::character varying, 'VOID_REISSUE_IN_PROGRESS'::character varying, 'COMPLETED'::character varying, 'REISSUE_FAILED'::character varying])::text[])),
   CONSTRAINT "chk_invcorr_version_nonneg" CHECK (version >= 0)
 );
--- Create index "uq_invcorr_open_per_document" to table: "invoice_correction_requests"
 CREATE UNIQUE INDEX "uq_invcorr_open_per_document" ON "invoice_correction_requests" ("document_id") WHERE ((status)::text = ANY ((ARRAY['REQUESTED'::character varying, 'VOID_REISSUE_IN_PROGRESS'::character varying])::text[]));
--- Create "invoice_operations" table
 CREATE TABLE "invoice_operations" (
   "id" bigint NOT NULL,
   "document_id" bigint NOT NULL,
@@ -569,19 +508,12 @@ CREATE TABLE "invoice_operations" (
   CONSTRAINT "chk_invop_unknown_pair" CHECK ((unknown_result = false) = (unknown_since IS NULL)),
   CONSTRAINT "chk_invop_version_nonneg" CHECK (version >= 0)
 );
--- Create index "idx_invop_adjustment" to table: "invoice_operations"
 CREATE INDEX "idx_invop_adjustment" ON "invoice_operations" ("adjustment_id", "created_at" DESC) WHERE (adjustment_id IS NOT NULL);
--- Create index "idx_invop_document" to table: "invoice_operations"
 CREATE INDEX "idx_invop_document" ON "invoice_operations" ("document_id", "created_at" DESC);
--- Create index "idx_invop_due" to table: "invoice_operations"
 CREATE INDEX "idx_invop_due" ON "invoice_operations" ("next_attempt_at") WHERE ((status)::text = ANY ((ARRAY['READY'::character varying, 'RETRY_SCHEDULED'::character varying, 'SENDING'::character varying])::text[]));
--- Create index "idx_invop_recheck_due" to table: "invoice_operations"
 CREATE INDEX "idx_invop_recheck_due" ON "invoice_operations" ("next_attempt_at") WHERE ((status)::text = ANY ((ARRAY['WAITING_CONFIRMATION'::character varying, 'PROVIDER_STATUS_RECHECK'::character varying, 'FAILED_UNKNOWN'::character varying, 'CANCEL_REQUESTED'::character varying, 'CANCEL_BLOCKED_UNKNOWN'::character varying])::text[]));
--- Create index "uq_invop_open_adjustment_per_document" to table: "invoice_operations"
 CREATE UNIQUE INDEX "uq_invop_open_adjustment_per_document" ON "invoice_operations" ("document_id") WHERE (((operation_type)::text = ANY ((ARRAY['VOID'::character varying, 'REISSUE'::character varying, 'ALLOWANCE'::character varying, 'VOID_ALLOWANCE'::character varying])::text[])) AND ((status)::text <> ALL ((ARRAY['SUCCEEDED'::character varying, 'NOT_APPLICABLE'::character varying, 'CANCELLED_BEFORE_ISSUE'::character varying, 'RESOLVED_EXTERNALLY'::character varying, 'CANCELLED_BY_ADMIN'::character varying])::text[])));
--- Create index "uq_invop_operation_key" to table: "invoice_operations"
 CREATE UNIQUE INDEX "uq_invop_operation_key" ON "invoice_operations" ("operation_key");
--- Create "invoice_provider_accounts" table
 CREATE TABLE "invoice_provider_accounts" (
   "id" bigint NOT NULL,
   "issuer_id" bigint NOT NULL,
@@ -617,13 +549,9 @@ CREATE TABLE "invoice_provider_accounts" (
   CONSTRAINT "chk_ipa_tax_id" CHECK ((provider_tax_id)::text ~ '^[0-9]{8}$'::text),
   CONSTRAINT "chk_ipa_version_nonneg" CHECK (version >= 0)
 );
--- Create index "idx_ipa_health" to table: "invoice_provider_accounts"
 CREATE INDEX "idx_ipa_health" ON "invoice_provider_accounts" ("health_check_next_at") WHERE ((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'DEGRADED'::character varying])::text[]));
--- Create index "uq_ipa_fingerprint" to table: "invoice_provider_accounts"
 CREATE UNIQUE INDEX "uq_ipa_fingerprint" ON "invoice_provider_accounts" ("provider", "credential_fingerprint") WHERE ((status)::text = ANY ((ARRAY['CREDENTIAL_SUBMITTED'::character varying, 'CREDENTIAL_VERIFYING'::character varying, 'ACTIVE'::character varying, 'INVALID_CREDENTIAL'::character varying, 'PROVIDER_REJECTED'::character varying, 'PROVIDER_UNAVAILABLE'::character varying, 'ROTATION_PENDING'::character varying, 'DEGRADED'::character varying, 'SUSPENDED'::character varying])::text[]));
--- Create index "uq_ipa_issuer_provider" to table: "invoice_provider_accounts"
 CREATE UNIQUE INDEX "uq_ipa_issuer_provider" ON "invoice_provider_accounts" ("issuer_id", "provider");
--- Create "invoice_provider_audit_logs" table
 CREATE TABLE "invoice_provider_audit_logs" (
   "id" bigserial NOT NULL,
   "operation_id" bigint NULL,
@@ -645,11 +573,8 @@ CREATE TABLE "invoice_provider_audit_logs" (
   CONSTRAINT "chk_invpaudit_attempt" CHECK (attempt_seq >= 1),
   CONSTRAINT "chk_invpaudit_latency" CHECK ((latency_ms IS NULL) OR (latency_ms >= 0))
 );
--- Create index "idx_invpaudit_issuer_time" to table: "invoice_provider_audit_logs"
 CREATE INDEX "idx_invpaudit_issuer_time" ON "invoice_provider_audit_logs" ("issuer_id", "occurred_at" DESC);
--- Create index "idx_invpaudit_operation" to table: "invoice_provider_audit_logs"
 CREATE INDEX "idx_invpaudit_operation" ON "invoice_provider_audit_logs" ("operation_id", "attempt_seq");
--- Create "seller_tax_profiles" table
 CREATE TABLE "seller_tax_profiles" (
   "id" bigint NOT NULL,
   "issuer_id" bigint NOT NULL,
@@ -696,11 +621,7 @@ CREATE TABLE "seller_tax_profiles" (
   CONSTRAINT "chk_stp_tax_id" CHECK ((tax_id IS NULL) OR ((tax_id)::text ~ '^[0-9]{8}$'::text)),
   CONSTRAINT "chk_stp_valid_until_needs_approved" CHECK ((approval_valid_until IS NULL) OR ((approved_at IS NOT NULL) AND (approval_valid_until > approved_at)))
 );
--- Create index "idx_stp_pending_expiry" to table: "seller_tax_profiles"
 CREATE INDEX "idx_stp_pending_expiry" ON "seller_tax_profiles" ("pending_valid_until") WHERE ((review_status)::text = ANY ((ARRAY['SELF_ISSUE_PENDING'::character varying, 'SUPPLEMENT_REQUIRED'::character varying])::text[]));
--- Create index "idx_stp_recheck_due" to table: "seller_tax_profiles"
 CREATE INDEX "idx_stp_recheck_due" ON "seller_tax_profiles" ("approval_valid_until") WHERE ((review_status)::text = ANY ((ARRAY['APPROVED_INVOICE_REQUIRED'::character varying, 'APPROVED_INVOICE_EXEMPT'::character varying])::text[]));
--- Create index "idx_stp_review_queue" to table: "seller_tax_profiles"
 CREATE INDEX "idx_stp_review_queue" ON "seller_tax_profiles" ("review_status", "created_at") WHERE ((review_status)::text = ANY ((ARRAY['SUBMITTED'::character varying, 'UNDER_REVIEW'::character varying, 'SUPPLEMENT_REQUIRED'::character varying, 'SELF_ISSUE_PENDING'::character varying])::text[]));
--- Create index "uq_seller_tax_profiles_issuer" to table: "seller_tax_profiles"
 CREATE UNIQUE INDEX "uq_seller_tax_profiles_issuer" ON "seller_tax_profiles" ("issuer_id");

@@ -69,14 +69,6 @@ func providerFailureReason(code string) string {
 	return r
 }
 
-// CreateRefund 是建立退款的入口（D4；售後與訂單一方的 CreateRefund 呼叫，自動退款帶 Auto）：在一個 transaction 內鎖付款列（LockPaymentByOrderNo，FOR UPDATE）、
-// 以 (付款, request_key) 找既有的退款（同一把鍵回同一筆，內容不同回 FailedPrecondition）、確認付款已入帳、加總非失敗的退款（進行中與 ANOMALY 都算）守累計上限，
-// 寫 PENDING 的退款列並排退款 job；provider 在 transaction 外由 job 呼叫（規則 5）。退款先退買家，轉帳的任何狀態都可以退款（D11、ADR D69），向賣家收回依付款的轉帳決定：
-//   - 沒有有效轉帳（或轉帳都已 FAILED），或轉帳還沒承諾金額（PENDING 且 called_at 為空）：不必收回（reversal_status NONE），轉帳第一次送出時的金額已扣掉這筆退款。
-//   - 轉帳金額已承諾（PENDING 已呼叫、SUCCEEDED 或 ANOMALY）：預留 reversal_amount = min(退款額, 轉帳金額 − 已撤回 + 成功的補差額轉帳的（退款額 − 已撤回） − 其他預留)；大於 0 寫 WAITING，等 provider 接受退款且轉帳 SUCCEEDED 才開始收回（依目標分成一或多次 provider 撤回，見 startReversals）；
-//     是 0（剩餘額度已被預留或撤光，款項在平台手上）寫 NONE。
-//
-// 付款不存在回 NotFound；付款未入帳、超過累計上限回 FailedPrecondition；金額不是正數或鍵不合回 InvalidInput。呼叫方不能在 transaction 內呼叫。
 func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (model.Refund, error) {
 	if err := s.requireProvider(); err != nil {
 		return model.Refund{}, err
@@ -204,13 +196,6 @@ func toRefund(r store.PaymentRefund) model.Refund {
 	return out
 }
 
-// Refund 是退款 job（payment.refund_create）的內容：退款是 PENDING 時依結果三分收斂（ADR D68，同 Transfer）。
-//   - 呼叫前先記 refund_called_at（這把鍵的第一次呼叫，獨立提交），帶列上的冪等鍵與付款的外部 ID 呼叫 provider，成功依快照進 REFUNDING、SUCCEEDED 或 FAILED；provider 一接受（REFUNDING 或 SUCCEEDED）就讓等待中的撤回開始（轉帳已成立時排撤回 job）。
-//   - 終局拒絕（ErrPermanent）進 FAILED（不佔額度，job 完成）；可重試拒絕（只在這把鍵的第一次呼叫被拒絕）換新鍵並回錯誤由 River 重試，不計期限。
-//   - 結果不明回錯誤，同鍵重送到 ResendWindow，之後只以 FindRefund 查回：找到就收下，查無滿 NotFoundAfter 才進 FAILED，未滿回錯誤稍後再查；查回連續失敗進 ANOMALY。
-//   - 付款沒有外部 ID、不是已入帳或屬於別的 provider、provider 回的外部 ID 或金額與列不符進 ANOMALY（佔額度、補掃不再重試、發 MoneyAnomaly；job 完成）。
-//
-// 已不是 PENDING 的退款什麼都不做。final 為 true 時暫時性失敗只記警示 log 並回 nil，留給週期掃描。呼叫方不能在 transaction 內呼叫。
 func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
@@ -428,10 +413,6 @@ func (s *Service) publishRefundResult(ctx context.Context, q *store.Queries, r s
 	return nil
 }
 
-// SyncRefund 是退款同步 job（payment.refund_sync）的內容：REFUNDING 的退款在 transaction 外重讀 provider 的退款（不信事件內容），在 transaction 內依狀態進 SUCCEEDED 或 FAILED
-// （還在處理就維持 REFUNDING），並把讀取開始前收到的事件標為已處理。讀不到這筆退款（永久失敗）或與列不符進 ANOMALY。已不是 REFUNDING 的退款只標記事件。
-// 暫時性失敗與不認得的狀態回錯誤由 River 重試，事件保持未處理（掃描會重排）。付款屬於別的 provider 的退款不讀也不標記（那個 provider 的退款 ID 與目前的無關，同付款同步丟棄別的 provider 快照）。
-// again 為 true 表示讀取期間又收到事件：呼叫方稍後再跑一輪（同付款同步）。呼叫方不能在 transaction 內呼叫。
 func (s *Service) SyncRefund(ctx context.Context, refundID uuid.UUID) (again bool, err error) {
 	if s.d.Provider == nil {
 		return false, nil

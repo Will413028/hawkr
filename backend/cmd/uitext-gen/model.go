@@ -12,99 +12,87 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// Audience 是文案的受眾。
 type Audience string
 
 const (
-	// AudDefault 是賣家與買家面。
 	AudDefault Audience = "default"
-	// AudStaff 是後台員工（只有 zh-TW）。
+
 	AudStaff Audience = "staff"
 )
 
 const staffLocale = "zh-TW"
 
-// ParamKind 是參數的型別。
 type ParamKind int
 
 const (
-	// ParamString 是已格式化的字串。
 	ParamString ParamKind = iota + 1
-	// ParamInteger 是整數。
+
 	ParamInteger
-	// ParamEnum 是只能用在 select 的列舉值。
+
 	ParamEnum
-	// ParamNoun 是名詞參數：以同語系、同受眾的目錄名詞填入。
+
 	ParamNoun
 )
 
-// Param 是函式的參數。
 type Param struct {
 	Name string
 	Kind ParamKind
 	Enum *EnumInfo
 }
 
-// Msg 是一則解析後的訊息。
 type Msg struct {
 	Text string
 	AST  *icu.Message
 }
 
-// Case 是一個 key（函式的一個值，或單一訊息）。
 type Case struct {
 	Key   *Key
 	Value string
-	// Msgs 是明確寫在來源檔的訊息：受眾 → 語系 → 訊息。
+
 	Msgs map[Audience]map[string]*Msg
-	// Params 是這則訊息宣告的參數。
+
 	Params map[string]Param
 }
 
-// FuncKind 是函式的種類。
 type FuncKind int
 
 const (
-	// FuncNoun 是 enum 值的名詞。
 	FuncNoun FuncKind = iota + 1
-	// FuncVariant 是依值的句子。
+
 	FuncVariant
-	// FuncSentence 是訊息句。
+
 	FuncSentence
-	// FuncUnknown 是 common.unknown。
+
 	FuncUnknown
-	// FuncError 是 common.error.*。
+
 	FuncError
 )
 
-// Func 是兩端各生成一個 API 函式的單位。
 type Func struct {
 	ID      string
 	Kind    FuncKind
 	Enum    *EnumInfo
 	Variant string
-	// Params 是各 case 參數的聯集，依名稱排序。
+
 	Params []Param
 	Cases  []*Case
-	// Omit 是依受眾「沒有文字」的值。
+
 	Omit map[Audience]map[string]bool
-	// HasStaff 表示這個函式有 staff 受眾的訊息。
+
 	HasStaff bool
 }
 
-// Model 是通過驗證的目錄。
 type Model struct {
 	Schema *Schema
 	Config *Config
 	Funcs  []*Func
-	// Catalog 是來源檔（-write 要寫回的正規形式）。
+
 	Catalog map[string]*File
 	Modules []*ModuleModel
-	// Coverage 是非 required 語系的覆蓋率報告。
+
 	Coverage []string
 }
 
-// Inputs 是生成器的輸入。
 type Inputs struct {
 	Image                   *descriptorpb.FileDescriptorSet
 	Config                  *Config
@@ -113,9 +101,7 @@ type Inputs struct {
 	EnforceUnavailableShape bool
 }
 
-// ModuleInput 是一個模組的 text/ 目錄。
 type ModuleInput struct {
-	// Dir 是相對於 repo 根目錄的目錄，例如 backend/internal/modules/seller/internal/text。
 	Dir   string
 	Files map[string]*File
 }
@@ -149,7 +135,6 @@ func (e errList) err() error {
 	return errors.New(strings.Join(sorted, "\n"))
 }
 
-// Build 驗證輸入（§2.2）並建立模型。任何一條失敗都回錯誤，訊息逐行點名 key。
 func Build(in Inputs) (*Model, error) {
 	var errs errList
 	if err := validateConfig(in.Config); err != nil {
@@ -741,8 +726,6 @@ func (b *builder) coverage(in Inputs) {
 	}
 }
 
-// Effective 回受眾 a、語系 loc 在 case c 的有效訊息；沒有文字（omit）回 nil。
-// 非 required 語系缺 key 時退回來源語系的文字（§2.4）；staff 沒有的 key 退回預設受眾。
 func (f *Func) Effective(m *Model, c *Case, a Audience, loc string) *Msg {
 	src := m.Config.SourceLocale
 	if a == AudStaff {

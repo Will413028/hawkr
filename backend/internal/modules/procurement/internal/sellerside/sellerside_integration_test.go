@@ -197,7 +197,6 @@ func TestDraftCreateUpdateAndVersionConflicts(t *testing.T) {
 	}
 }
 
-// 草稿建立在已有草稿時由 ON CONFLICT 擋下（併發建立只有一個贏）：第二次插入沒有列回來，也不改原內容。
 func TestInsertSellerDraftKeepsTheFirstPayloadOnConflict(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
@@ -319,8 +318,6 @@ func TestSubmitReplayWithDifferentExpectedFieldsIsRejected(t *testing.T) {
 	}
 }
 
-// 草稿的大小只由 DB 的 CHECK（jsonb 文字的位元組數）量：Go 序列化未超過上限、jsonb 文字（鍵值之間多了空白）卻超過的草稿回 INVALID_ARGUMENT，不是 INTERNAL；
-// 含大量 < > & 的草稿（Go 轉義成六位元組，jsonb 不轉義）在上限之內要被收下。
 func TestDraftSizeIsMeasuredByTheDatabase(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
@@ -362,7 +359,6 @@ func TestDraftSizeIsMeasuredByTheDatabase(t *testing.T) {
 	wantConflict(t, err, sellerside.TargetDraft)
 }
 
-// 正式回價不受草稿大小限制：各欄位都在自己的上限內就收。
 func TestSubmitIsNotCappedByTheDraftSize(t *testing.T) {
 	f := newFixture(t)
 	q := f.validQuote()
@@ -691,8 +687,6 @@ func TestSubmitAndAcceptSerializeOnTheResponseRow(t *testing.T) {
 	}
 }
 
-// 賣家寫入交易持有發布列的 FOR SHARE 時，買家刪除的 UPDATE 要等它提交：檢查與寫入之間不會插進買家刪除。
-// 用 pg_stat_activity 的 Lock 等待判斷「被擋住」，不靠時間長短。
 func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()

@@ -4,14 +4,6 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { ossImageUrl } from "@/lib/media/cdn";
 
-/**
- * Chat-peer avatar with an icon default. While the peer's real avatar is
- * still loading — or when there is none (a brand-new thread shows just
- * `對話對象 #id`) — we paint the "person" icon instead of a bare "?".
- * The real image fades in over it on load and the icon stays put if the URL
- * is empty or 404s.
- */
-
 function normalizeAvatar(src: string | null | undefined): string {
 	const trimmed = src?.trim() ?? "";
 	if (!trimmed) return "";

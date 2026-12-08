@@ -40,8 +40,6 @@ func evidenceProfile(keys ...string) domain.SellerTaxProfile {
 	return domain.SellerTaxProfile{ID: 7001, EvidenceObjectKeys: raw}
 }
 
-// 🔴 file_asset_id 是 Gateway 組下載路徑的唯一輸入。缺它的症狀是
-// 「看得到檔名、點不下去」——與 latest_job_id 缺失時是同一個形狀。
 func TestToTaxDocuments_FillsMetadata(t *testing.T) {
 	r := &fakeEvidenceMeta{byKey: map[string]media.AssetMetadata{
 		"secure/tax/a.pdf": {AssetID: "882527259574290339", FileName: "a.pdf",
@@ -70,7 +68,6 @@ func TestToTaxDocuments_FillsMetadata(t *testing.T) {
 	}
 }
 
-// 降級不中止查詢：退回「只有檔案路徑」正是修這件事之前的畫面，不會更差。
 func TestResolveEvidenceMetadata_Degrades(t *testing.T) {
 	s := &InvoiceServer{evidenceMeta: &fakeEvidenceMeta{err: errors.New("media down")}, log: zap.NewNop()}
 	if got := s.resolveEvidenceMetadata(context.Background(), []string{"k"}, 7001); len(got) != 0 {

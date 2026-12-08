@@ -58,10 +58,6 @@ function formatTime(unixSeconds: number): string {
 	return formatTaipeiShortDate(ms);
 }
 
-/** Nearest scrollable ancestor — the surface that actually scrolls around this
- *  comments list (the viewer aside, the bottom sheet body, the seller modal).
- *  Used instead of `scrollIntoView`, which would walk the whole box chain and
- *  jolt the feed pager surface (see PostDetailViewer's handleRequestComments). */
 function findScrollParent(el: HTMLElement): HTMLElement | null {
 	let node = el.parentElement;
 	while (node) {
@@ -91,9 +87,6 @@ function revealInScrollParent(el: HTMLElement, offset = 80) {
 	});
 }
 
-/** Gentle primary-tint flash so the eye lands on the right row, then fades out.
- *  Colour matches the feed's primary tint; radius is temporary so the pulse
- *  reads as a rounded highlight without leaving layout changes behind. */
 function highlightComment(el: HTMLElement) {
 	const prevRadius = el.style.borderRadius;
 	el.style.borderRadius = "14px";
@@ -114,42 +107,26 @@ function highlightComment(el: HTMLElement) {
 
 interface PostCommentsProps {
 	postId: string;
-	/**
-	 * 這則貼文依觀看者算的留言權限與身分（`Post.viewer_can_comment`、`viewer_actor`）。貼文已經是依觀看者讀的
-	 * （賣家中心的店主清單）時傳進來；不傳就由元件向伺服器讀單篇。
-	 */
+
 	viewer?: PostViewerState;
-	/**
-	 * 賣家中心的留言區：別人寫的、店家能刪的留言多一個「封鎖此人」（呼叫賣家的 `BlockBuyer`）。
-	 * 公開頁不傳：封鎖名單屬於店家的賣家中心。
-	 */
+
 	allowBlockAuthor?: boolean;
-	/**
-	 * Whether the comment SSE stream should be open for this post. Single-
-	 * post surfaces (bottom sheet, seller post modal) leave the default
-	 * `true`; the snap pager passes `active={isActive}` so only the
-	 * currently-shown page holds a live connection.
-	 */
+
 	active?: boolean;
 }
 
-/** Avatar shown next to a composer (new comment / reply). It follows the
- *  server's `viewer_actor`: the store logo when the viewer comments as the
- *  shop, otherwise the member's own avatar. */
 type ComposerAvatar = {
 	src?: string | null;
 	alt: string;
 	entity: "buyer" | "seller";
 };
 
-/** Inline reply composer shown under a comment when the viewer taps 回覆. */
 function ReplyComposer({
 	placeholder,
 	avatar,
 	onSubmit,
 	onCancel,
 }: {
-	/** 提示字：店家身分時是「以「店名」身分回覆…」，否則依被回覆者。 */
 	placeholder: string;
 	avatar: ComposerAvatar;
 	onSubmit: (content: string) => Promise<void>;
@@ -247,7 +224,6 @@ function ReplyComposer({
 	);
 }
 
-/** 送出中或伺服器那份還不在已載入頁的留言與回覆：只顯示，沒有任何操作。 */
 function OptimisticCommentRow({
 	comment,
 	variant,
@@ -296,8 +272,6 @@ function OptimisticCommentRow({
 	);
 }
 
-/** A reply row under a parent comment — same layout as CommentItem but tighter,
- *  no nested replies (we only render one thread level deep). */
 function ReplyItem({
 	reply,
 	onRemoved,
@@ -484,7 +458,6 @@ function ReplyItem({
 	);
 }
 
-/** A top-level comment row with its reply composer + reply thread. */
 function CommentItem({
 	comment,
 	postId,
@@ -498,7 +471,7 @@ function CommentItem({
 }: {
 	comment: Comment;
 	postId: string;
-	/** 店家身分時的回覆提示字；不是店家身分時是 undefined，改用依被回覆者的提示。 */
+
 	replyPlaceholder?: string;
 	composerAvatar: ComposerAvatar;
 	onLike: (id: string) => Promise<void>;

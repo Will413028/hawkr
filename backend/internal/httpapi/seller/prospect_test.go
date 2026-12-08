@@ -126,8 +126,6 @@ func prospectHandler(t *testing.T, m *prospectModule) *Prospects {
 	return NewProspects(m, images)
 }
 
-// 逐欄位對照：模組的 Prospect 每個欄位都對應到 proto 的一個欄位；proto 的欄位除了 INPUT_ONLY 的上傳（只在請求）以外都要被填。
-// 沒有對應的欄位：模組的 Version 轉成 etag、LogoKey 與 CoverKey 轉成 Image，ConvertedAt 轉成 convert_time。
 func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 	h := prospectHandler(t, &prospectModule{})
 	got, err := h.toProspect(fullProspect())
@@ -172,7 +170,6 @@ func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 	}
 }
 
-// 模組的每個欄位都在 proto 有對應：模組的值域與契約的列舉一一對應。
 func TestProspectEnumsMatchTheModule(t *testing.T) {
 	for name, mismatches := range map[string][]string{
 		"ProspectStatus": rpc.EnumMismatches[adminpb.ProspectStatus](model.ProspectStatusValues()),
@@ -189,7 +186,6 @@ func TestProspectEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// 每個錯誤欄位對應都指到請求訊息裡真的存在的路徑（proto 改名時對應表要跟著改）。
 func TestProspectFieldPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		desc  protoreflect.MessageDescriptor
@@ -209,7 +205,6 @@ func TestProspectFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 寫入的指令都用呼叫的管理員，ID 由字串解析，confirmed_distinct_prospect_ids 轉成整數。
 func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -257,7 +252,6 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 格式不對的 ID 與沒有登入的管理員在呼叫模組之前就被擋下。
 func TestProspectCommandsRejectBadIDsBeforeTheModule(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -290,7 +284,6 @@ func TestProspectCommandsRejectBadIDsBeforeTheModule(t *testing.T) {
 	}
 }
 
-// Update、Archive、Merge（兩邊）、Convert 的 etag 必填：沒帶回 invalid_argument、不呼叫模組；Restore 不帶 etag。
 func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -321,7 +314,6 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	}
 }
 
-// 版本衝突原樣轉出（ABORTED 與 VERSION_CONFLICT 由 rpc 的轉換點負責，wire 上的結果在 integration 測試）。
 func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T) {
 	m := &prospectModule{err: apperr.VersionConflict("業者已被修改")}
 	h := prospectHandler(t, m)
@@ -332,7 +324,6 @@ func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T)
 	}
 }
 
-// 模組帶 reason 與 metadata 的錯誤原樣轉出（reason 由模組附上，傳輸層沒有特例；wire 上的 ErrorInfo 在 integration 測試）。
 func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
 	matched := apperr.FailedPrecondition("相符").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
 	m := &prospectModule{err: matched}
@@ -351,8 +342,6 @@ func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
 	}
 }
 
-// UpdateProspect 依 update_mask 只送選到的欄位：沒選到是保留（nil），選到卻沒有值是清掉；OUTPUT_ONLY、IDENTIFIER 與 etag
-// 列在 mask 裡也不當成資料。
 func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -409,7 +398,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	}
 }
 
-// 列了 outreach_status 卻沒有值不能默默重設成 NOT_CONTACTED（模組把空值當成預設值）；有值時照送。
 func TestUpdateProspectNeverTreatsAnUnsetOutreachStatusAsAValue(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -435,7 +423,6 @@ func TestUpdateProspectNeverTreatsAnUnsetOutreachStatusAsAValue(t *testing.T) {
 	}
 }
 
-// INPUT_ONLY 的上傳：列進 mask 才送，帶 staged token 與來源網址；沒列就沿用；列了卻沒有上傳是自相矛盾；建立時不收。
 func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -474,7 +461,6 @@ func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	}
 }
 
-// 清單的 page token 綁在篩選上；篩選照轉給模組；UNSPECIFIED 的篩選不送；解得開但內容不合法的 token 被拒絕。
 func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 	cursor := &model.ProspectCursor{UpdatedAt: prospectNow, ProspectID: 9}
 	m := &prospectModule{page: model.ProspectPage{Items: []model.Prospect{fullProspect()}, Next: cursor}}
@@ -508,7 +494,6 @@ func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 重複與統編對帳的 token 同樣要有效；回傳的每一筆帶兩邊或店家的欄位。
 func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	left, right := fullProspect(), fullProspect()
 	right.ID = 10
@@ -546,7 +531,6 @@ func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 預覽把請求原樣交給模組，回傳比對的層級與命中的鍵。
 func TestPreviewProspectMapsTheMatches(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -564,7 +548,6 @@ func TestPreviewProspectMapsTheMatches(t *testing.T) {
 	}
 }
 
-// 標記配對用呼叫的管理員，不帶 etag；ID 格式不對在呼叫模組之前就被擋下；模組的錯誤（同一個 ID 等）照欄位對應。
 func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 	m := &prospectModule{}
 	h := prospectHandler(t, m)
@@ -595,7 +578,6 @@ func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 	}
 }
 
-// 建立時的上傳被拒絕時，錯誤指到實際設定的那一個欄位。
 func TestCreateProspectUploadRejectionNamesTheFieldThatWasSet(t *testing.T) {
 	h := prospectHandler(t, &prospectModule{})
 	up := &adminpb.ProspectImageUpload{StagedToken: "tok"}
@@ -611,7 +593,6 @@ func TestCreateProspectUploadRejectionNamesTheFieldThatWasSet(t *testing.T) {
 	}
 }
 
-// update_mask 的 "*" 選到所有可寫的欄位，包含上傳與 outreach_status，所以它們都必須有值；都有時全部送出。
 func TestUpdateProspectWildcardMaskRequiresUploadsAndOutreachStatus(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -643,7 +624,6 @@ func TestUpdateProspectWildcardMaskRequiresUploadsAndOutreachStatus(t *testing.T
 	}
 }
 
-// 模組的命中原因與契約的列舉一一對應：對不上的值轉成 UNSPECIFIED 會被這裡擋下。
 func TestMatchReasonsMatchTheContractEnum(t *testing.T) {
 	if got := rpc.EnumMismatches[adminpb.ProspectMatchReason](model.MatchReasonValues()); len(got) != 0 {
 		t.Fatalf("mismatches: %v", got)

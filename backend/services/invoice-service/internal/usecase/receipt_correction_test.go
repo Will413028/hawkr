@@ -11,15 +11,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// 🔴 收據不得進入更正鏈路（#3026 收尾稽查，dev 實測 O481452453 的收據
-// canRequestCorrection 回 true）。
-//
-// 整條更正鏈路是**發票語意**：buildReissueDraft 寫死 B2C／B2B、執行面是 AMEGO
-// 作廢重開，而收據沒有 provider_invoice_no、不打 AMEGO ⇒ 會在 provider 那一段
-// 才炸，而買家早就按下送出了。
-//
-// 為什麼那一格原本會回 true：`tax_period_code` 被無條件填給了收據（實測收據帶著
-// 11505，而收據根本沒有稅期別）⇒ WithinVoidWindow 照樣成立。
 func TestCanRequestCorrection_FalseForReceipt(t *testing.T) {
 	period := "11505"
 	receipt := domain.Document{
@@ -39,11 +30,6 @@ func TestCanRequestCorrection_FalseForReceipt(t *testing.T) {
 	}
 }
 
-// 🔴 陰性對照：**發票線不得被一起關掉**。這是這次修改最容易造成的附帶損害
-// ——把守衛寫成「非 B2C 就擋」會讓 B2B 也失去更正入口。
-//
-// 用「除了 document_kind 之外完全相同」的兩份文件對照：收據 false、發票 true。
-// 只驗收據那一格的話，把 `return false` 寫成無條件也會綠。
 func TestCanRequestCorrection_ReceiptGuardDoesNotAffectInvoices(t *testing.T) {
 	period := "11505"
 	q := (&Query{}).WithClock(func() time.Time {
@@ -73,7 +59,6 @@ func TestCanRequestCorrection_ReceiptGuardDoesNotAffectInvoices(t *testing.T) {
 	}
 }
 
-// 🔴 真正的入口守衛在寫入面：藏按鈕擋不住直接打端點的人（§17.6 收斂點）。
 func TestCorrectionIntake_RejectsReceipt(t *testing.T) {
 	u := &CorrectionIntake{deps: CorrectionIntakeDeps{
 		Documents: &fakeReceiptDocs{doc: domain.Document{
@@ -107,24 +92,6 @@ func (f *fakeReceiptDocs) ListOrderDocumentsForBuyer(
 	return []domain.Document{f.doc}, nil
 }
 
-// #3089 第 9 項：讀端的 canRequestCorrection 漏了 AlreadyReported。
-//
-// 兩個時間窗**不重合**，而讀端原本只看前者：
-//
-//	WithinVoidWindow  到「跨期後單月 5 日 23:59:59」為 true（AMEGO 關帳硬牆）
-//	ReportedStatus    從**期末**起就不再是 NOT_REPORTED（先 UNKNOWN、
-//	                  過了申報期限才 REPORTED），而寫端 AlreadyReported
-//	                  ＝ `reported != NOT_REPORTED` ⇒ 直接拒絕
-//
-// 交集之外那一段：**每兩個月的單月 1–5 日整整五天，上一期的每一張發票
-// 都是「按鈕亮著、按下去必得 ALREADY_REPORTED」**。它不是邊角案例——
-// 那五天涵蓋上一期的全部發票。
-//
-// 期別 11505 ＝ 民國 115 年第 5 期（2026 年 9–10 月）：
-//
-//	期末       2026-10-31 23:59:59（台北）
-//	關帳硬牆   2026-11-05 23:59:59（台北）
-//	申報期限   2026-11-15 23:59:59（台北）
 func TestCanRequestCorrection_ClosedBeforeFilingDueIsNotOffered(t *testing.T) {
 	period := "11505"
 	doc := domain.Document{

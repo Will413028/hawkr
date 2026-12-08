@@ -50,7 +50,6 @@ func TestResolvesStoreIDToSellerAccount(t *testing.T) {
 	}
 }
 
-// TestUnresolvableStoreIDDoesNotBlockDispatch 守「解析失敗不阻斷派送」。
 func TestUnresolvableStoreIDDoesNotBlockDispatch(t *testing.T) {
 	r := &onlyStore{storeID: 2685914682, accountID: 1}
 	got := apply(t, map[string]any{"store_id": "7304857280000000001", "buyer_id": "2623900520"}, r, nil)
@@ -62,14 +61,6 @@ func TestUnresolvableStoreIDDoesNotBlockDispatch(t *testing.T) {
 	}
 }
 
-// TestAbsentStoreIDIsWarned 是本次新增的訊號。
-//
-// 🔴 這一支之前是**完全靜默**的：payload 沒有 store_id 鍵就直接跳過，
-// notify_seller_account_id 填 "0"，沒有 warn、沒有 metric、沒有 DLQ。而
-// 「payload 根本沒有 store_id」正是 P0-4（全 camelCase）與「新增事件型別忘了帶
-// store_id」在執行期的樣子——兩者都讓賣家向通知 100% 消失。
-//
-// 鑑別力：resolver **一次都不該被問**（缺席不是解析失敗），而 warn 必須出現。
 func TestAbsentStoreIDIsWarned(t *testing.T) {
 	core, logs := observer.New(zapcore.WarnLevel)
 	r := &onlyStore{storeID: 2685914682, accountID: 1}
@@ -87,7 +78,6 @@ func TestAbsentStoreIDIsWarned(t *testing.T) {
 	}
 }
 
-// TestExistingNotifyFieldIsNotOverwritten 守重送時不重算（既有契約）。
 func TestExistingNotifyFieldIsNotOverwritten(t *testing.T) {
 	r := &onlyStore{storeID: 1, accountID: 999}
 	got := apply(t, map[string]any{"store_id": "1", KeyNotifySellerAccountID: "555"}, r, nil)
@@ -99,8 +89,6 @@ func TestExistingNotifyFieldIsNotOverwritten(t *testing.T) {
 	}
 }
 
-// TestParseStringIDRejectsTruncatedTSID 守「已經被 float64 截斷過的 TSID 不得靜默使用」
-// ——它會指向另一筆資料。
 func TestParseStringIDRejectsTruncatedTSID(t *testing.T) {
 	if _, err := ParseStringID(float64(1) + 0.5); err == nil {
 		t.Error("非整數 float64 必須被拒絕")

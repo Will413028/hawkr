@@ -14,7 +14,6 @@ type noBlocks struct{}
 
 func (noBlocks) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
 
-// 缺少任何一種發起者的授權實作時，social.New 在啟動時失敗（不是到點才發現）：每一種 ScheduleKind，除了 social 自己提供的 OWNER，都要在 Deps 給。
 func TestNewRequiresAnAuthorizerForEveryScheduleKind(t *testing.T) {
 	t.Parallel()
 	allow := social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return nil })

@@ -43,10 +43,6 @@ type Step =
 	| { kind: "succeeded" }
 	| { kind: "error"; message: string };
 
-/**
- * 結帳確認後的付款步驟（`/orders/{orderNo}`）：CreatePayment 取得 session，以 Stripe Payment Element 收款。
- * 付款結果只認 GetPayment；`confirmPayment` 的回報不是結果（見 `lib/payments/confirm.ts`）。
- */
 export default function PaymentLandingClient({
 	orderNo,
 }: PaymentLandingClientProps) {

@@ -176,8 +176,6 @@ func addressInput(buyerID int64) AddressInput {
 	}
 }
 
-// 一個帳號一生只有一個買家（W3）：建帳事件建立並授予一次；重送或關閉後再建都違反 buyers_account，
-// 回錯誤讓建帳整筆回滾，不重讀、不建第二個 stint。
 func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -310,8 +308,6 @@ func TestDeletionLifecycle(t *testing.T) {
 	}
 }
 
-// 每個買家最多 MaxAddresses（20）筆地址（W4）：第 21 筆回 FailedPrecondition 且不寫入；刪掉一筆後可再新增。
-// 預設頁大小就是上限，一頁即完整清單。
 func TestAddressCap(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -518,7 +514,6 @@ func TestEventFailuresRollBack(t *testing.T) {
 	}
 }
 
-// 補貨訂閱以 SKU 為粒度（D26）：FanOut 只通知並刪除那個 SKU 的訂閱，同商品其他 SKU 的訂閱不被通知也不被刪；事件帶 SKU 與商品。
 func TestRestockFanOutIsPerSKU(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -555,7 +550,6 @@ func TestRestockFanOutIsPerSKU(t *testing.T) {
 	}
 }
 
-// PurgeRestockSKUs 只刪那些 SKU 的訂閱，沒有訂閱的 SKU 與空清單是 no-op，可重複呼叫。
 func TestPurgeRestockSKUs(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -579,7 +573,6 @@ func TestPurgeRestockSKUs(t *testing.T) {
 	}
 }
 
-// 瀏覽紀錄以 UUID 商品 ID 寫入與讀出，同一商品只留最近一次。
 func TestVisitsRoundTripUUIDProductIDs(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)

@@ -9,10 +9,6 @@ interface AgentSidePanelProps {
 	hidden?: boolean;
 }
 
-/**
- * 成果工作台。思考與處理進度留在主對話區，這裡只承載候選、比較與詢價資料。
- * 收起時使用 hidden，保留 CandidateCanvas 的檢視、選取與確認草稿。
- */
 export default function AgentSidePanel({
 	children,
 	onClose,

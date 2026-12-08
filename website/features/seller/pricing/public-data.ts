@@ -20,10 +20,6 @@ export interface PublicSellerPlan {
 	icon: AppIconName;
 }
 
-/**
- * 公開頁只輸出這兩筆資料。Free 沿用既有 STARTER 帳務代碼，避免改名
- * 造成既有訂單、申請與合約附件失聯；舊版方案只留在伺服器相容層。
- */
 export const PUBLIC_SELLER_PLANS: PublicSellerPlan[] = [
 	{
 		id: "starter",

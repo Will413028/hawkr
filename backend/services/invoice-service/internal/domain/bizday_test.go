@@ -50,7 +50,6 @@ func TestComplaintSlaDueAtSkipsHolidays(t *testing.T) {
 	}
 }
 
-// 🔴 未涵蓋的日期一律視為假日 ⇒ 落在硬上限（偏晚），**不得**退化成 3 自然日。
 func TestComplaintSlaDueAtFallsBackToHardCapWhenMirrorEmpty(t *testing.T) {
 	created := tpe(2026, 3, 2, 10)
 	cal := NewBusinessCalendar(nil, nil)
@@ -65,7 +64,6 @@ func TestComplaintSlaDueAtFallsBackToHardCapWhenMirrorEmpty(t *testing.T) {
 	}
 }
 
-// 台北日界：UTC 前八小時建立的申訴必須算進台北的當天，不是前一天。
 func TestComplaintSlaDueAtUsesTaipeiDayBoundary(t *testing.T) {
 	created := tpe(2026, 3, 3, 1)
 	cal := NewBusinessCalendar(nil, syncedNear(created))
@@ -105,7 +103,6 @@ func TestRemainingBusinessDays(t *testing.T) {
 	}
 }
 
-// 涵蓋不到就明說算不出來——回 0 會被前端讀成「今天到期」。
 func TestRemainingBusinessDaysUncoveredReturnsNotOK(t *testing.T) {
 	cal := NewBusinessCalendar(nil, nil)
 	if _, ok := cal.RemainingBusinessDays(tpe(2026, 3, 3, 9), tpe(2026, 3, 6, 0)); ok {
@@ -119,7 +116,6 @@ func TestRemainingBusinessDaysUncoveredReturnsNotOK(t *testing.T) {
 	}
 }
 
-// 兩套曆制不可互相代入：同一個起點，自然日與工作天必須給出不同答案。
 func TestBusinessDaysAndNaturalDaysDiverge(t *testing.T) {
 	created := tpe(2026, 3, 5, 10)
 	cal := NewBusinessCalendar(nil, syncedNear(created))
@@ -131,8 +127,6 @@ func TestBusinessDaysAndNaturalDaysDiverge(t *testing.T) {
 	}
 }
 
-// 涵蓋區間取自儲存的區間，不由推送時間（SyncedAt）加固定窗口推得：
-// 推送時間在區間之外很遠時，區間之外的日子照樣算「未涵蓋」、區間之內的照樣算涵蓋。
 func TestNewBusinessCalendarUsesStoredRangeNotSyncedAt(t *testing.T) {
 	cal := NewBusinessCalendar(nil, &BusinessDayCoverage{
 		From:     tpe(2026, 12, 1, 0),

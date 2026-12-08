@@ -23,11 +23,6 @@ import {
 	waitingText,
 } from "../src/app/admin/measures/measure-inbox";
 
-/**
- * 措施收件匣（/admin/measures）的純邏輯：分頁對應的伺服器篩選、請求文字、已等候天數。
- * 時間都用注入的 now，不讀時鐘，也不斷言實際耗時。
- */
-
 const HOUR = 60 * 60 * 1000;
 const SUBMIT = new Date("2026-10-10T02:00:00Z");
 

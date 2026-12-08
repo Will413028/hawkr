@@ -7,7 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// ReturnPolicyClosing 是模組句子 return_policy.closing；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReturnPolicyClosing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -16,7 +15,6 @@ func ReturnPolicyClosing(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "需要我協助您申請退貨嗎？", Locale: uitext.ZhTW}
 }
 
-// ReturnPolicyFacts 是模組句子 return_policy.facts；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReturnPolicyFacts(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -25,7 +23,6 @@ func ReturnPolicyFacts(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "📋 退貨條件：\n• 收到商品後 24hr 內可申請退貨\n• 商品需保持完整包裝及標籤\n• 生鮮商品需確保冷藏/冷凍狀態\n\n📝 申請步驟：\n1. 已完成訂單點選商品評分，進到商品評分頁的右上角，進入售後服務\n2. 上傳商品照片，填寫退貨原因，按下送出申請按鈕\n3. 等待賣家回覆審核\n4. 審核通過後安排退款\n\n⏰ 退款時間：\n• 信用卡：7-14 個工作天\n• ATM轉帳：3-5 個工作天", Locale: uitext.ZhTW}
 }
 
-// ReturnPolicyTitle 是模組句子 return_policy.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReturnPolicyTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -34,7 +31,6 @@ func ReturnPolicyTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "🔄 退貨申請流程說明：", Locale: uitext.ZhTW}
 }
 
-// TurnFailed 是模組句子 turn.failed；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TurnFailed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -43,7 +39,6 @@ func TurnFailed(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "查詢失敗，請稍後再試。", Locale: uitext.ZhTW}
 }
 
-// TurnInterrupted 是模組句子 turn.interrupted；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TurnInterrupted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

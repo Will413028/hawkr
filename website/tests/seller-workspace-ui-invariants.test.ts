@@ -4,18 +4,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * 賣家工作區與代行工作區的「被切掉／讀不出」不變式。
- *
- * 這一組全部來自 56 號 dev 驗收的 188 張截圖人工覆核，共同性質是**壞掉時完全沒有
- * 訊號**：tsc 過、biome 過、單元測試過、build 過，只有真的把畫面截下來看才發現。
- * 每一條都對應一張已存證的截圖，修法各自寫在對應的 CSS 註解裡。
- *
- * ⚠️ 這裡刻意比對**源碼文字**而不是渲染結果：這些缺陷全部是 CSS 特異度／繼承／
- * 溢出，jsdom 不算版面，渲染出來也判不出來。要換成真的量測就得起瀏覽器，那屬於
- * `tests/e2e`。文字比對前先把空白收斂，才不會被 biome 的換行決定弄紅。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function css(path: string): string {
@@ -32,12 +20,6 @@ const DELEGATED_CSS = "styles/features/delegated-operations.css";
 const SELLER_CSS = "styles/features/seller-center.css";
 const SELLER_SHARE_CARD_CSS = "styles/features/seller-share-card.css";
 
-/**
- * A2 — 「新增圖片」那一格也是 `<li>` ＋ 直接子 `<button>`，所以移除鈕那條
- * `> li > button`（0-1-2）會壓過 `.adm-product-edit__image-add > button`（0-1-1），
- * 把 120×120 的上傳鈕變成右上角 28×28 的絕對定位小圓，內容被 `overflow: hidden`
- * 切成「新增圖」。截圖：`lane-W/W4-create-via-page-button.png`（三張穩定重現）。
- */
 test("移除圖片鈕的樣式不得套到「新增圖片」那一格", () => {
 	const text = css(DELEGATED_CSS);
 	assert.ok(
@@ -52,11 +34,6 @@ test("移除圖片鈕的樣式不得套到「新增圖片」那一格", () => {
 	);
 });
 
-/**
- * A3 — `bordered` 的 hover 是 `bg-[var(--hkui-primary-50)]`，而那個 token 沒有 dark
- * 值（近白 `#f3f6ed`）。dark 補丁只改了 border 與 color，於是 hover 變成米黃字疊近白底
- * （實測約 1.05:1）。截圖：`lane-W/W18-end-dialog-sidebar-dark.png`。
- */
 test("adm-quiet-button 的 dark 補丁必須連 hover 底色一起補", () => {
 	const text = css(DELEGATED_CSS);
 	const hover = text.match(
@@ -73,39 +50,6 @@ test("adm-quiet-button 的 dark 補丁必須連 hover 底色一起補", () => {
 	);
 });
 
-/**
- * A4 — `[data-theme="dark"] body a:not([data-hkui-button])`（0-2-2）會壓過
- * `.seller-orders__btn--primary` 的白字（0-1-0），實心森林綠底配橄欖綠字（實測約
- * 4.4:1）。`<button>` 版本不受影響，只有 `<Link>`／`<a>` 版本要宣告自己是按鈕。
- * 截圖：`lane-S/shots/S-chen-products-1440-dark.png`。
- *
- * ⚠️ **這一條的掃描範圍是全 repo 的 `.tsx`，而且 CTA class 是從 CSS 推導出來的**，
- * 兩件事都是刻意的：
- *
- *   1. 病因那條規則是 **`body a`**，作用域是整個站，不分賣家／代行／買家。原本這條
- *      只讀 `features/seller-center/products/ProductsPage.tsx` 一個檔、只認
- *      `seller-orders__btn--primary` 一個 class —— 於是它對另外 10 顆同形狀的
- *      CTA 連結**系統性失明**：代行工作區的 `.adm-topnav__cta`／`.adm-blocked__link`
- *      （5 顆，其中 `.adm-topnav__cta` 與 ProductsPage 那顆是**同一個畫面上**的
- *      同名按鈕）、賣家自己的 `.seller-orders__action`（3 顆）、買家面的
- *      `.post-viewer__follow`／`.chat-context__cta`（2 顆）。全部是實心底＋白字的
- *      連結，dark 下白字全被換成 `#b7cc89`，而測試是綠的。
- *      守一條全站規則就得用全站的掃描面。
- *   2. class 清單若手寫，下一顆新的實心 CTA class 依然不會被看見（就是上面那個
- *      失明的形狀）。改成從 CSS 推導：**自帶不透明 `background` ＋ 自帶淺色前景
- *      token** 的單一 class 選擇器，就是「這個 class 擁有自己的表面與字色」，任何
- *      套上它的 `<a>` 都必須 opt out。
- *
- * ⚠️ 判準刻意**不含**「只宣告前景、背景來自祖先」的情形（例：`.adm-rail__link`
- * 在固定深色側欄上宣告白字）。那一類 dark 下也會變橄欖綠，但落在深色底上仍可讀
- * （`#b7cc89` on `#2d4023` ＝ 6.4:1），要不要跟著改是設計決定，不是可讀性缺陷；
- * 混進來只會讓這條測試開始否決正常的內文連結。
- *
- * 與 `tests/cart-feedback-contract.test.ts` 互補：那一支守 `components/ui/Button.tsx`
- * 這個共用元件本身有沒有帶標記，這一支守**沒有走 Button 元件的手刻 CTA 連結**。
- */
-
-/** 淺色／反色前景 token —— 這些值代表「我這顆的字是要壓在深色實心底上的」。 */
 const INVERSE_FOREGROUND =
 	/color\s*:\s*(?:var\(\s*--(?:color-neutral-white|color-neutral-cream|hkui-primary-foreground|hk-text-inverse)\b|#fff\b|#ffffff\b|white\b|rgb\(\s*var\(\s*--color-neutral-white-rgb)/i;
 
@@ -130,12 +74,6 @@ function walk(dir: string, ext: string): string[] {
 	return out;
 }
 
-/**
- * 從樣式表推導「自帶實心表面＋自帶淺色字」的 class 名。
- *
- * 只收**單一 class 選擇器**（`.foo`）：複合（`.a.b`）與後代（`.a b`）選擇器的
- * 命中條件不是「元素帶了這個 class」，拿來當清單會誤判。
- */
 function solidCtaClasses(): Set<string> {
 	const found = new Set<string>();
 	for (const file of walk("styles", ".css")) {
@@ -156,21 +94,6 @@ function solidCtaClasses(): Set<string> {
 	return found;
 }
 
-/**
- * 逐個吐出 `<a …>` / `<Link …>` 的開頭標籤，**註解已剝除**。
- *
- * 兩個坑，都踩過：
- *
- *   1. ⚠️ 不能用 `/<Link\b[\s\S]*?>/`：屬性裡的 `onClick={(e) => …}`、`ref={(el) => …}`
- *      與 `{a > b}` 都含 `>`，正則會在那裡截斷，後面的 `className` 就看不到 ⇒ **漏報**。
- *      實測本 repo 有 6 個 `<a>`／`<Link>` 會被那個正則截掉 className，其中一個正是
- *      `components/ui/Button.tsx`。所以這裡追蹤大括號深度與引號，只在 depth 0 的 `>` 收尾。
- *   2. ⚠️ **註解必須剝掉**：這些標籤上方通常就寫著「少了 `data-hkui-button` 會怎樣」，
- *      若把註解算進標籤文字，`tag.includes("data-hkui-button")` 會被那句說明滿足 ——
- *      把屬性整行刪掉，測試照樣是綠的（本條第一版就是這樣，變異測試當場抓到）。
- *      剝除同時解決第二個問題：註解裡的引號、反引號與 `>`（例如寫到 `<button>`）
- *      本來會擾亂上面那個狀態機。
- */
 function openingAnchorTags(text: string): { index: number; tag: string }[] {
 	const out: { index: number; tag: string }[] = [];
 	for (const m of text.matchAll(/<(?:a|Link)(?=[\s/>])/g)) {
@@ -238,7 +161,7 @@ test("實心主 CTA 只要是連結就必須帶 data-hkui-button（全 repo）",
 
 	const hasClass = (tag: string, name: string) =>
 		new RegExp(`(?<![A-Za-z0-9_-])${name}(?![A-Za-z0-9_-])`).test(tag);
-	/** 必須是**屬性**位置，不是被提到。註解已由 `openingAnchorTags` 剝掉，這是第二道。 */
+
 	const optsOut = (tag: string) =>
 		/(?:^|\s)data-hkui-button(?=[\s=/>])/.test(tag);
 
@@ -272,10 +195,6 @@ test("實心主 CTA 只要是連結就必須帶 data-hkui-button（全 repo）",
 	);
 });
 
-/**
- * A5 — 分享名片只顯示商店 ID；專屬網址留在 QR、分享與複製流程中，
- * 不再以容易擠壓版面的長字串出現在名片預覽。
- */
 test("名片不顯示網址，並保留置中的商店 ID", () => {
 	const text = css(SELLER_SHARE_CARD_CSS);
 	const storeIdBlock = text.match(
@@ -287,12 +206,6 @@ test("名片不顯示網址，並保留置中的商店 ID", () => {
 	assert.match(storeIdBlock[1], /font-variant-numeric:\s*tabular-nums/);
 });
 
-/**
- * A11 — 代行商品表的可用寬度會被情境列與側欄吃掉（實測 1440／1536 兩個視窗下卡片各只
- * 剩 851／839px，而表寬底線 956px），「操作」欄整欄落在裁切線外只露出「操」一個字。
- * 那一欄是單筆編輯與預覽的唯一入口，所以釘在右側。
- * 截圖：`lane-E2E/cache-partition/01-store-A.png`、`lane-W/C-partial-W3-products.png`。
- */
 test("代行商品表的「操作」欄釘在右側", () => {
 	const text = css(DELEGATED_CSS);
 	const block = text.match(
@@ -313,11 +226,6 @@ test("代行商品表的「操作」欄釘在右側", () => {
 	);
 });
 
-/**
- * A12 — ADM 窄欄在 ≤960px 轉成橫條後，三塊固定短詞跟一串 email 擠在同一列，而 flex
- * 子項可以縮到 min-content ——中文的 min-content 是一個字，實測「操作紀錄」直排成四行。
- * 截圖：`lane-W/W2-dashboard-375.png`。
- */
 test("窄視窗的 ADM 橫條：品牌與連結不換行、不被壓縮", () => {
 	const text = css(DELEGATED_CSS);
 	const narrow = text.match(
@@ -332,11 +240,6 @@ test("窄視窗的 ADM 橫條：品牌與連結不換行、不被壓縮", () => 
 	assert.match(block[1], /flex:\s*none/);
 });
 
-/**
- * F — 縮圖框的底色曾是兩層近乎不透明的白（0.7／0.9），把 `--hkui-content2` 完全蓋掉，
- * 於是 dark 模式下一整排無圖商品變成刺眼的亮白方塊，而框裡什麼都沒有。
- * 截圖：`lane-W/W3-products-dark-1536.png`。
- */
 test("商品縮圖框的底色要透得出主題色，且無圖時有圖示", () => {
 	const text = css(SELLER_CSS);
 	const block = [
@@ -359,7 +262,6 @@ test("商品縮圖框的底色要透得出主題色，且無圖時有圖示", ()
 	);
 });
 
-/** 只剝註解、保留換行 —— 要靠縮排分辨「頂層規則」與「@media 內的規則」。 */
 function cssKeepLines(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8").replace(
 		/\/\*[\s\S]*?\*\//g,
@@ -367,7 +269,6 @@ function cssKeepLines(path: string): string {
 	);
 }
 
-/** 取頂層（非 @media 內）那一份規則本體：頂層規則的收尾 `}` 在第 0 欄。 */
 function topLevelBlock(text: string, selector: string): string | null {
 	const re = new RegExp(
 		`^${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{\\n([\\s\\S]*?)\\n\\}`,
@@ -376,7 +277,6 @@ function topLevelBlock(text: string, selector: string): string | null {
 	return text.match(re)?.[1] ?? null;
 }
 
-/** 把 `background` 的值切成一層一層（只在括號深度 0 的逗號切）。 */
 function backgroundLayers(block: string): string[] {
 	const value = block.match(/(?:^|;)\s*background:\s*([^;]*)/)?.[1];
 	if (!value) return [];
@@ -397,18 +297,6 @@ function backgroundLayers(block: string): string[] {
 	return layers;
 }
 
-/**
- * A1 — 設計書兩條常駐列都不常駐。
- *
- * 設計書把情境列的元件名寫成 **Persistent** Context Bar（§5.2），§6.3「ADM 差異：
- * 上方金色情境列固定可見」與 §7.1「進入 /operate/overview，Context Bar 固定可見」
- * 各再要求一次；圖 5 的儲存列則是覆蓋在預覽卡上的固定列（水梨圖被切掉下半）。
- * 實作兩條都會捲走：`.adm-context-bar` 完全沒有 `position`，而
- * `.seller-profile__save-bar` 的 sticky 被包在 `@media (max-width: 540px)` 內。
- * 店面設定頁 1536 寬下整頁 1843px（約 1.8 屏）⇒ 代行中狀態、倒數、capability
- * chips、**結束代行**（唯一中止出口）與代行寫入警語會一起離開視窗。
- * 截圖：`lane-W/W14-storefront-light-1536.png`。
- */
 test("金色情境列必須釘在視窗頂端，且底下要有一層不透明色", () => {
 	const text = css(DELEGATED_CSS);
 	const bar = text.match(/\.adm-context-bar \{([^}]*)\}/);
@@ -481,13 +369,6 @@ test("店面設定的儲存列在所有寬度都釘住，不只 ≤540px", () =>
 	);
 });
 
-/**
- * A1（續）—— sticky 最惡劣的壞法是**靜默**：祖先鏈上只要有一個捲動容器，元素照樣
- * 排版、就是不釘，而 tsc／biome／單元測試／build 全綠。所以把那條鏈本身變成不變式。
- *
- * `overflow-x: clip` 是允許的（它不建立捲動容器，`.page-wrapper` 的既有註解就是為此
- * 特地選 clip 而不是 hidden）；`hidden`／`auto`／`scroll` 一律不行。
- */
 const STICKY_ANCESTORS = [
 	"page-wrapper",
 	"page-content",

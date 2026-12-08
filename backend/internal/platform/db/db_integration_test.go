@@ -129,7 +129,6 @@ func TestConnOutsideTransactionAutocommits(t *testing.T) {
 	}
 }
 
-// 快照內的多個語句看見同一份資料：快照開始之後別的連線提交的改動，同一次讀取內看不到；快照結束後看得到。
 func TestInReadSnapshotSeesOneSnapshot(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -155,7 +154,6 @@ func TestInReadSnapshotSeesOneSnapshot(t *testing.T) {
 	}
 }
 
-// 快照是唯讀的：寫入以 read_only_sql_transaction（SQLSTATE 25006）失敗，錯誤傳回並 rollback。
 func TestInReadSnapshotIsReadOnly(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -166,8 +164,6 @@ func TestInReadSnapshotIsReadOnly(t *testing.T) {
 	}
 }
 
-// fn 回傳錯誤：錯誤原樣傳回，連線已歸還連線池、沒有留下進行中的 transaction（唯讀的 rollback 與 commit 看不出差別，
-// 保證的是 transaction 結束、連線釋放）。後續查詢帶短期限，連線洩漏時會失敗而不是卡住。
 func TestInReadSnapshotReturnsTheErrorAndReleasesTheConnection(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -192,7 +188,6 @@ func TestInReadSnapshotReturnsTheErrorAndReleasesTheConnection(t *testing.T) {
 	}
 }
 
-// fn panic：往外傳，transaction 已 rollback、連線已釋放。
 func TestInReadSnapshotRollsBackOnPanicAndRepanics(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -217,7 +212,6 @@ func TestInReadSnapshotRollsBackOnPanicAndRepanics(t *testing.T) {
 	}
 }
 
-// 已經在 transaction 內時拒絕，不加入外層，也不執行 fn。
 func TestInReadSnapshotRejectsAnOuterTransaction(t *testing.T) {
 	t.Parallel()
 	d := setup(t)

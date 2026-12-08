@@ -21,9 +21,6 @@ func delegatedSessionForAuditColumns() *accountpb.OperationSessionSummary {
 	}
 }
 
-// 沒有任何 inbound trace header 的請求（＝代行工作區的每一個請求）仍必須拿到非空的
-// requestId／correlationId，而且必須是 TracingMiddleware 決定的那一個 —— 用回應 header
-// 對拍，因為那正是操作者回報問題時手上唯一的線索。
 func TestResolveDelegatedRequest_TraceColumnsComeFromTracingNotInboundHeader(t *testing.T) {
 	shutdown := middleware.InitTracer(zap.NewNop())
 	t.Cleanup(func() { _ = shutdown(context.Background()) })
@@ -67,8 +64,6 @@ func TestResolveDelegatedRequest_TraceColumnsComeFromTracingNotInboundHeader(t *
 	}
 }
 
-// 相反方向：呼叫端真的送了 trace header（curl／腳本直打 gateway）時仍必須沿用它，
-// 否則「同一次請求在 gateway 與稽核列上是同一個 id」這件事在該路徑上不成立。
 func TestResolveDelegatedRequest_KeepsInboundTraceHeadersWhenPresent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()

@@ -5,16 +5,6 @@ import { fileURLToPath } from "node:url";
 import { requiredAccessForPath } from "../../lib/auth/redirect";
 import { stripLocale } from "../../lib/intl/paths";
 
-/**
- * How `next build` prerendered each route, read from the prerender manifest it wrote
- * (`pnpm run test:build-output`, run after the build).
- *
- * `PARTIALLY_STATIC` is a static shell plus dynamic holes resumed per request. The session answer
- * (`verifySession()` in the root layout, read by `AuthProvider` behind a `<Suspense>`) and the zone
- * layouts' access decision (`ZoneGate`) are those holes, so every page that shows the header or sits
- * behind a zone must be `PARTIALLY_STATIC`. A page that falls back to `STATIC` has frozen one
- * visitor's answer into HTML for everyone; one that stops being prerendered at all has lost its shell.
- */
 const MANIFEST = fileURLToPath(
 	new URL("../../.next/prerender-manifest.json", import.meta.url),
 );

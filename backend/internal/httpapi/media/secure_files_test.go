@@ -141,7 +141,6 @@ func TestChunkRequiresAccount(t *testing.T) {
 	}
 }
 
-// 宣告的長度在上限內、實際 body 超過：由 MaxBytesReader 擋下（直接呼叫 handler，真的 client 不會多送）。
 func TestChunkOverSegmentSizeIsRejected(t *testing.T) {
 	f := &fakeSecure{}
 	h := NewSecureUploads(f, nil).Chunk()
@@ -161,7 +160,6 @@ func TestChunkOverSegmentSizeIsRejected(t *testing.T) {
 	}
 }
 
-// 宣告的 Content-Length 超過段大小：在進模組前就回 413。
 func TestChunkDeclaredLengthOverSegmentSizeIs413(t *testing.T) {
 	f := &fakeSecure{}
 	srv := secureServer(t, f, time.Minute)
@@ -214,7 +212,6 @@ func chunkRequest(body io.Reader) *http.Request {
 	return req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 7}))
 }
 
-// 錯誤出自讀 body（client 斷線）：400，不記 error。
 func TestChunkClientAbortIs400WithoutErrorLog(t *testing.T) {
 	for _, err := range []error{
 		context.Canceled,
@@ -233,7 +230,6 @@ func TestChunkClientAbortIs400WithoutErrorLog(t *testing.T) {
 	}
 }
 
-// 儲存寫入的 EPIPE（不是讀 body）是伺服器的錯：500 並記 error。
 func TestChunkStorageWriteErrorIs500WithErrorLog(t *testing.T) {
 	for _, err := range []error{syscall.EPIPE, syscall.ECONNRESET, io.ErrUnexpectedEOF, net.ErrClosed} {
 		sink := &logSink{}
@@ -246,7 +242,6 @@ func TestChunkStorageWriteErrorIs500WithErrorLog(t *testing.T) {
 	}
 }
 
-// 預覽沒有 body：儲存的 ECONNRESET 是伺服器的錯，500 並記 error。
 func TestPreviewStorageResetIs500WithErrorLog(t *testing.T) {
 	sink := &logSink{}
 	h := NewSecureUploads(&fakeSecure{previewErr: fmt.Errorf("讀暫存：%w", syscall.ECONNRESET)}, slog.New(sink)).Preview()
@@ -356,7 +351,6 @@ func TestPreviewUnknownTypeIsOpaque(t *testing.T) {
 	}
 }
 
-// 預覽讀不到第一段：在送 header 前回錯誤狀態，不是帶著壞內容的 200。
 func TestPreviewFirstSegmentFailureIsNot200(t *testing.T) {
 	f := &fakeSecure{previewReader: errReader{err: errors.New("kek 解不開")}}
 	srv := secureServer(t, f, time.Minute)
@@ -366,7 +360,6 @@ func TestPreviewFirstSegmentFailureIsNot200(t *testing.T) {
 	}
 }
 
-// 預覽送出中途失敗：連線被中止，client 讀不到完整回應。
 func TestPreviewMidStreamFailureAbortsResponse(t *testing.T) {
 	head := strings.Repeat("a", 2<<20)
 	f := &fakeSecure{previewReader: io.MultiReader(strings.NewReader(head), errReader{err: errors.New("第二段壞了")})}
@@ -428,8 +421,6 @@ func delegatedSecureServerWith(t *testing.T, f *fakeSecure, timeout time.Duratio
 	return srv
 }
 
-// 代行的段上傳：上傳者來自 session（{ID: session 的管理員, Admin: true, Store: session 的店家}），原始位元組原樣交給模組；
-// 只帶顧客帳號或管理員身分、沒有代行憑證的請求被拒絕，模組沒有被呼叫；成功的請求順延 session 的閒置逾時。
 func TestDelegatedChunkUploaderComesFromTheSession(t *testing.T) {
 	f := &fakeSecure{}
 	sessions := delegatedSessions()
@@ -462,7 +453,6 @@ func TestDelegatedChunkUploaderComesFromTheSession(t *testing.T) {
 	}
 }
 
-// 代行路由沿用顧客段路由的語意：超過段大小 413、index 不符 409 加 Hawkr-Next-Index、慢速 body 408。
 func TestDelegatedChunkSharesTheChunkSemantics(t *testing.T) {
 	url := "/api/files/delegated/secure_uploads/tok/chunks/0"
 	big := strings.NewReader(strings.Repeat("a", media.SecureChunkSize+1))
@@ -506,7 +496,6 @@ func delegatedPut(t *testing.T, srv *httptest.Server, cred string) reply {
 	return reply{StatusCode: resp.StatusCode, Header: resp.Header}
 }
 
-// 代行段上傳要有效的代行 session：缺憑證與無效憑證 401；已撤銷、已逾時、被移除 media.upload 的 session 403；模組都沒被呼叫，被拒絕的 session 記下稽核宣告。
 func TestDelegatedChunkRequiresALiveDelegationSession(t *testing.T) {
 	mutate := func(f func(s *moddelegation.DelegationSession)) *fakeSessions {
 		fs := delegatedSessions()
@@ -545,7 +534,6 @@ func TestDelegatedChunkRequiresALiveDelegationSession(t *testing.T) {
 	}
 }
 
-// 代行預覽：上傳者同為 session 的管理員加店家；沒有有效 session 一律被擋；只帶顧客帳號沒有憑證 401；成功的預覽順延閒置逾時。
 func TestDelegatedPreviewUsesTheSessionUploader(t *testing.T) {
 	f := &fakeSecure{preview: "%PDF-1.4 hi"}
 	sessions := delegatedSessions()
@@ -577,7 +565,6 @@ func TestDelegatedPreviewUsesTheSessionUploader(t *testing.T) {
 	}
 }
 
-// 店家此刻不可代行（關店、停權、撤回代行授權；模組回 FailedPrecondition）：續傳與預覽都 403、模組沒被呼叫、恰好一列 FAILED 稽核、不順延閒置逾時。
 func TestDelegatedRoutesRejectAStoreThatIsNoLongerDelegable(t *testing.T) {
 	sessions := delegatedSessions()
 	sessions.storeErr = apperr.FailedPrecondition("此店家目前不可代行")

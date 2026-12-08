@@ -25,13 +25,7 @@ interface BaseFieldProps {
 	className?: string;
 	wrapperClassName?: string;
 	id?: string;
-	/**
-	 * Floating-label mode (Material-style). The label sits as a placeholder
-	 * while the field is empty and unfocused, then floats to the top of the
-	 * field, shrinks to 12px and stays visible once the field has focus or
-	 * content. When set, the top-of-field label is suppressed and this label
-	 * absorbs the role.
-	 */
+
 	floatingLabel?: boolean;
 }
 
@@ -44,7 +38,6 @@ function useFieldId(provided?: string) {
 	return provided ?? `field-${generatedId}`;
 }
 
-/** @import import { Input } from '@/components/ui/Input'; */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 	function Input(
 		{
@@ -237,20 +230,10 @@ interface TextareaProps
 	extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "size">,
 		BaseFieldProps {
 	minRows?: number;
-	/**
-	 * Renders a colour-highlight backdrop behind the textarea — e.g. to tint
-	 * #hashtags as the user types. The function receives the current value and
-	 * returns the same text with the parts you want coloured wrapped in <span>s.
-	 * The textarea's own glyphs are made transparent (caret stays visible) so the
-	 * aligned backdrop shows through. Requires a controlled `value`.
-	 * Return the original text without changing its font, weight, spacing, or
-	 * display layout: highlights may change colour, but must preserve caret and
-	 * selection geometry. Floating-label space is outside the highlight viewport.
-	 */
+
 	renderHighlight?: (value: string) => React.ReactNode;
 }
 
-/** @import import { Textarea } from '@/components/ui/Input'; */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
 	function Textarea(
 		{
@@ -508,7 +491,6 @@ const ChevronDownIcon = () => (
 	</svg>
 );
 
-/** @import import { Select } from '@/components/ui/Input'; */
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
 	function Select(
 		{

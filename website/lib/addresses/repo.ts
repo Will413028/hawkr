@@ -1,5 +1,3 @@
-/** BuyerAppService address methods mapped to the account address view. */
-
 import {
 	AddressSchema,
 	type Address as BuyerAddress,
@@ -13,14 +11,13 @@ export interface Address {
 	etag: string;
 	receiverName: string;
 	receiverPhone: string;
-	/** 內政部 8 碼鄉鎮市區代碼；縣市是前 5 碼，名稱與郵遞區號由 twaddr.gen 依代碼取得。 */
+
 	townCode: string;
-	/** 鄉鎮市區之後的明細，最多 255 字。 */
+
 	addressDetail: string;
 	isDefault: boolean;
 }
 
-/** 組出完整地址字串（縣市＋鄉鎮市區＋明細，內政部寫法）。 */
 export function addressText(
 	a: Pick<Address, "townCode" | "addressDetail">,
 ): string {

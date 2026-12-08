@@ -9,15 +9,6 @@ import {
 	writeEndPendingSessionId,
 } from "../features/delegated-operations/state/end-pending-latch";
 
-/**
- * 「結束結果不明」的封鎖必須活過一次 document load。
- *
- * 伺服器在結束未獲證明時刻意不清 credential、不終止工作階段，所以封鎖若只是一個
- * React state，操作者按 F5 就會回到可寫入的工作區 —— fail-closed 保證整個消失。
- * 本檔守兩件事：① 旗標的語意（什麼情況鎖、什麼情況放）② provider 真的接了它
- * （沒有執行環境可以渲染 provider，所以第二件靠原始碼契約守）。
- */
-
 function fakeStore(initial: Record<string, string> = {}) {
 	const data = new Map(Object.entries(initial));
 	return {
@@ -118,11 +109,6 @@ test("沒有 storage 時三支都不得 throw（SSR／私密模式）", () => {
 	assert.doesNotThrow(() => clearEndPendingSessionId(hostile));
 });
 
-/**
- * 上面全是純函式，provider 把它們全部拔掉照樣綠 —— 而那正是這個 bug 的原樣。
- * 沒有 DOM 測試環境可以渲染 provider（vitest 跑 node、tests/ 只有
- * renderToStaticMarkup），所以接線由原始碼契約守。
- */
 test("provider 真的接了持久化封鎖", () => {
 	const source = readFileSync(
 		new URL(

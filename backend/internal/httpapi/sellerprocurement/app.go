@@ -1,7 +1,3 @@
-// Package sellerprocurement 實作賣家採購 Connect API（SellerProcurementAppService）的傳輸：請求驗證、店家身分的推導、錯誤與欄位路徑對應、
-// 模組結果轉成 proto。可見性、版本、冪等與停止寫入的規則都在 modules/procurement，賣家能力也由模組檢查，這裡不重做。
-//
-// 實作 6 支方法：ListSellerPublications、GetSellerPublication、UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse、DeclineRfqPublication。
 package sellerprocurement
 
 import (
@@ -20,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
 )
 
-// Module 是賣家採購業務的介面（*procurement.Module）。
 type Module interface {
 	ListSellerPublications(ctx context.Context, storeID int64, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
 	GetSellerPublication(ctx context.Context, storeID int64, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
@@ -30,12 +25,10 @@ type Module interface {
 	DeclineRfqPublication(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
 }
 
-// Stores 是呼叫者目前的店的來源（*seller.Module）；賣家能力由 procurement 模組檢查，不在這裡。
 type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 }
 
-// App 是 SellerProcurementAppService 的 handler。
 type App struct {
 	m      Module
 	stores Stores
@@ -44,7 +37,6 @@ type App struct {
 
 var _ procurementv1alpha1connect.SellerProcurementAppServiceHandler = (*App)(nil)
 
-// NewApp 建立 handler。能力宣告表（declarations）與 SellerProcurementAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(m Module, stores Stores, log *slog.Logger) (*App, error) {
 	return newApp(declarations, m, stores, log)
 }
@@ -117,7 +109,6 @@ func clientRequestID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
 func (h *App) ListSellerPublications(ctx context.Context, req *connect.Request[pb.ListSellerPublicationsRequest]) (*connect.Response[pb.ListSellerPublicationsResponse], error) {
 	storeID, err := h.storeID(ctx)
 	if err != nil {
@@ -138,7 +129,6 @@ func (h *App) ListSellerPublications(ctx context.Context, req *connect.Request[p
 	return connect.NewResponse(out), nil
 }
 
-// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者自己的草稿與目前的正式回價。
 func (h *App) GetSellerPublication(ctx context.Context, req *connect.Request[pb.GetSellerPublicationRequest]) (*connect.Response[pb.GetSellerPublicationResponse], error) {
 	publicationID, err := rpc.ParseUUID("publication_id", req.Msg.GetPublicationId())
 	if err != nil {
@@ -159,7 +149,6 @@ func (h *App) GetSellerPublication(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(out), nil
 }
 
-// UpsertSellerResponseDraft 建立或更新回價草稿。
 func (h *App) UpsertSellerResponseDraft(ctx context.Context, req *connect.Request[pb.UpsertSellerResponseDraftRequest]) (*connect.Response[pb.UpsertSellerResponseDraftResponse], error) {
 	msg := req.Msg
 	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
@@ -188,7 +177,6 @@ func (h *App) UpsertSellerResponseDraft(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&pb.UpsertSellerResponseDraftResponse{Draft: pd}), nil
 }
 
-// SubmitSellerResponse 送出正式回價，產生不可變的新版本。
 func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.SubmitSellerResponseRequest]) (*connect.Response[pb.SubmitSellerResponseResponse], error) {
 	msg := req.Msg
 	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
@@ -225,7 +213,6 @@ func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(&pb.SubmitSellerResponseResponse{SellerResponse: pv}), nil
 }
 
-// WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）。
 func (h *App) WithdrawSellerResponse(ctx context.Context, req *connect.Request[pb.WithdrawSellerResponseRequest]) (*connect.Response[pb.WithdrawSellerResponseResponse], error) {
 	msg := req.Msg
 	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
@@ -247,7 +234,6 @@ func (h *App) WithdrawSellerResponse(ctx context.Context, req *connect.Request[p
 	return connect.NewResponse(&pb.WithdrawSellerResponseResponse{Closure: closureToProto(c)}), nil
 }
 
-// DeclineRfqPublication 婉拒一筆詢價（目標狀態的方法）。
 func (h *App) DeclineRfqPublication(ctx context.Context, req *connect.Request[pb.DeclineRfqPublicationRequest]) (*connect.Response[pb.DeclineRfqPublicationResponse], error) {
 	msg := req.Msg
 	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())

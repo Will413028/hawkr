@@ -10,7 +10,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ResendInvoiceNotification 是端點 32（賣家重新寄送）。
 func (s *InvoiceServer) ResendInvoiceNotification(
 	ctx context.Context, req *pb.ResendInvoiceNotificationRequest,
 ) (*pb.ResendInvoiceNotificationResponse, error) {
@@ -26,11 +25,6 @@ func (s *InvoiceServer) ResendInvoiceNotification(
 	return s.resendResponse(ctx, "invoice.seller.notification_resend.failed", res, err)
 }
 
-// ResendBuyerInvoiceNotification 是端點 71（買家重新寄送）。
-//
-// 它與賣家版**必須是兩支 RPC**：買家版的請求只有 buyer_id，而賣家版只有 store_id ——
-// 共用一支的話 Gateway 送不出買家身分，§8.1.4 的 Tier A 擁有者述詞在服務端建不起來
-// （＝任何人都能觸發任何人的重寄）。
 func (s *InvoiceServer) ResendBuyerInvoiceNotification(
 	ctx context.Context, req *pb.ResendBuyerInvoiceNotificationRequest,
 ) (*pb.ResendInvoiceNotificationResponse, error) {
@@ -46,10 +40,6 @@ func (s *InvoiceServer) ResendBuyerInvoiceNotification(
 	return s.resendResponse(ctx, "invoice.buyer.notification_resend.failed", res, err)
 }
 
-// ResendInvoiceNotificationForAdmin 是端點 49（ADM 重新寄送）。
-//
-// 與端點 32 **共用同一個 10 分鐘計數器**（key ＝ document_id，不是 document_id × actor）：
-// 否則 ADM 幫忙點一次、賣家再點一次，買家會在十分鐘內收到兩封。
 func (s *InvoiceServer) ResendInvoiceNotificationForAdmin(
 	ctx context.Context, req *pb.ResendInvoiceNotificationForAdminRequest,
 ) (*pb.ResendInvoiceNotificationResponse, error) {

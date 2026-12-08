@@ -101,7 +101,6 @@ func TestRedactBody_PaymentTokens(t *testing.T) {
 	}
 }
 
-// Critical: exact normalized-key matching must NOT over-redact look-alike keys.
 func TestRedactBody_BenignTokenFamily(t *testing.T) {
 	cases := []struct{ body, key, value string }{
 		{`{"completion_tokens":1234}`, "completion_tokens", "1234"},
@@ -169,8 +168,6 @@ func TestRedactBody_TruncatesAfterRedaction(t *testing.T) {
 	}
 }
 
-// Dash-case keys must redact: the key char class allows '-' and normalizeKey
-// strips it, so "id-card-no" collapses onto the same key as "id_card_no".
 func TestRedactBody_DashCaseKeys(t *testing.T) {
 	body := `{"id-card-no":"A123456789","access-token":"aaa","bank-account":"00012345678"}`
 	out := redactBody([]byte(body))
@@ -181,8 +178,6 @@ func TestRedactBody_DashCaseKeys(t *testing.T) {
 	}
 }
 
-// In-place value replacement must preserve the original key text and the
-// whitespace around the colon (single-pass index replacement, not rebuild).
 func TestRedactBody_PreservesFormatting(t *testing.T) {
 	out := redactBody([]byte(`{"accountId": "700123456", "password" : "hunter2"}`))
 	if !strings.Contains(out, `"accountId": "700123456"`) {
@@ -196,10 +191,6 @@ func TestRedactBody_PreservesFormatting(t *testing.T) {
 	}
 }
 
-// A long token whose value straddles the maxBodyLogSize boundary must still be
-// fully redacted: scanLimit's headroom over maxBodyLogSize must exceed any single
-// secret length, otherwise the closing quote falls outside the scan window and
-// the quoted-string branch fails to match.
 func TestRedactBody_SecretStraddlingTruncationBoundary(t *testing.T) {
 	secret := strings.Repeat("S", 1500)
 	var sb strings.Builder
@@ -217,8 +208,6 @@ func TestRedactBody_SecretStraddlingTruncationBoundary(t *testing.T) {
 	}
 }
 
-// Bodies larger than scanLimit must not panic; content past the limit is dropped
-// by truncateBody anyway, and any sensitive key within the window is redacted.
 func TestRedactBody_BeyondScanLimit(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`{"password":"leakme","filler":"`)
@@ -230,9 +219,6 @@ func TestRedactBody_BeyondScanLimit(t *testing.T) {
 	}
 }
 
-// staged token 是 media-service 簽出的 JWT，而 validateStagedToken 把「never logged」寫成不變式——在補上遮罩之前那個不變式沒有
-// 任何機械保證：access log 同時記 req_body 與 resp_body，掛載端點的請求與 complete
-// 端點的回應正好各洩漏一半。本測試逐一釘住這個家族的每種欄名形態。
 func TestRedactBody_StagedTokenFamily(t *testing.T) {
 	cases := []struct{ name, body, secret string }{
 		{"camelCase 單值（logo / cover 的 request）",
@@ -261,7 +247,6 @@ func TestRedactBody_StagedTokenFamily(t *testing.T) {
 	}
 }
 
-// 預簽上傳 URL：授權寫在 URL 裡，單獨持有即可覆寫該暫存物件（§10.3）。
 func TestRedactBody_PresignedUploadURL(t *testing.T) {
 	body := `{"code":0,"data":{"sessionId":"aacf5737-3501-4d2e-9c1f-0a0","uploadUrl":"https://bucket.r2.cloudflarestorage.com/tmp/20260814/abc.png?X-Amz-Signature=deadbeef","expiresIn":"1800"}}`
 	out := redactBody([]byte(body))
@@ -273,8 +258,6 @@ func TestRedactBody_PresignedUploadURL(t *testing.T) {
 	}
 }
 
-// 純量陣列現在會被當成單一 value 比對，所以要同時釘住反向：非敏感的字串陣列必須
-// 原樣留在 log 裡（代行工作區的 productIds 這類欄位正是除錯時要看的）。
 func TestRedactBody_BenignScalarArraySurvives(t *testing.T) {
 	out := redactBody([]byte(`{"productIds":["2685914682","2632049831"],"tags":["水果","梨山"]}`))
 	for _, keep := range []string{"2685914682", "2632049831", "水果", "梨山"} {

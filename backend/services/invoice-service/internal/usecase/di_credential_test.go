@@ -9,9 +9,6 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// 守 #3269：平台憑證只有一半時，barcode verifier 會靜默停用——這支測試要求它**不靜默**。
-//
-// ⚠️ 三個 case 不能並行：gauge 是 package-level 單例，並行會互相覆寫。
 func TestNewPreference_PlatformCredentialSignal(t *testing.T) {
 	cases := []struct {
 		name         string

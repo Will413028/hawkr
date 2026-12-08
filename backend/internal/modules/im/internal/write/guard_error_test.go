@@ -9,8 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 兩個守門都回 NotFound 時，以寄件人那一方為準：店家寄件人雙方都停用是「寄件人已停用」，不是 RECEIVER_DELETED；
-// 只有收件人停用才是 RECEIVER_DELETED；都通過回 nil。
 func TestClosedGuardErrorPrefersTheSender(t *testing.T) {
 	s := New(Deps{})
 	l := uitext.LocaleFrom(context.Background())

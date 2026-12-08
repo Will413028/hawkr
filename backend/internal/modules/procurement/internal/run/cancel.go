@@ -12,29 +12,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// 取消命令的結果（對應 proto CancelDisposition）。
 const (
 	DispositionRequested        = "REQUESTED"
 	DispositionAlreadyCancelled = "ALREADY_CANCELLED"
 	DispositionAlreadyTerminal  = "ALREADY_TERMINAL"
 )
 
-// Canceller 是取消路徑：轉 CANCEL_REQUESTED 與取消 River job 在同一個 transaction。
-// 買家取消不退額度；executor 收到 ctx 取消後轉 CANCELLED；job 已被 River 直接取消（還沒被領走）的在同一個 transaction 轉 CANCELLED；
-// 等待輸入的 run 沒有 job，直接轉 CANCELLED（A9-D23）。其餘由 reconciler 收斂。
 type Canceller struct {
 	DB     *db.DB
 	Ledger Ledger
 	Jobs   JobQueue
 }
 
-// CancelOutcome 是取消命令的結果：Status 是命令之後 run 的狀態。
 type CancelOutcome struct {
 	Status      string
 	Disposition string
 }
 
-// Cancel 取消買家自己的 run；不是這位買家的 run 回 NOT_FOUND。冪等。
 func (c Canceller) Cancel(ctx context.Context, buyerID int64, runID uuid.UUID) (CancelOutcome, error) {
 	var out CancelOutcome
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {
@@ -45,8 +39,6 @@ func (c Canceller) Cancel(ctx context.Context, buyerID int64, runID uuid.UUID) (
 	return out, err
 }
 
-// CancelAllOfRequest 取消需求所有還沒結束的 run（含等待輸入的），在呼叫端已開的 transaction 內，沿用 Cancel 的每一條路徑；
-// 依 id 升序逐個鎖並重讀狀態（提問的 run 的 id 先於回答它的 run，符合鎖順序；已被前一個取消順帶處理的回答 run 重讀後走冪等分支）。
 func (c Canceller) CancelAllOfRequest(ctx context.Context, buyerID int64, requestID uuid.UUID) error {
 	ids, err := store.New(c.DB.Conn(ctx)).ListUnfinishedRunIDsByRequest(ctx, store.ListUnfinishedRunIDsByRequestParams{RequestID: requestID, BuyerID: buyerID})
 	if err != nil {

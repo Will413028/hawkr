@@ -32,14 +32,6 @@ function boundedPageParam(raw: string | null, max: number): number | null {
 	return value >= 1 && value <= max ? value : Number.NaN;
 }
 
-/**
- * 授權變更歷程（append-only 稽核，新到舊）。
- *
- * 這張表存在的理由：每店終生一列 ⇒ 復權會就地覆寫前一次撤回的 `revokedAt`／
- * `revokedByAdminId`／`revokeReason`，「這家店曾經被撤回過」在授權列上不留痕跡。
- * 從未開通過的店回 9286 而不是空清單——「查無此店的授權」與「有授權但沒改過」是
- * 兩件事，而後者不可能發生（開通本身就會留下第一列）。
- */
 export async function GET(request: NextRequest, context: Context) {
 	const { storeId } = await context.params;
 	if (!isAuthorizationStoreId(storeId)) {

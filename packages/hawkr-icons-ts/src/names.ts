@@ -1,9 +1,3 @@
-/**
- * 用到的 Material Symbols 名稱（手寫）。`tools/gen.ts` 依這份清單與鎖定的
- * `@material-symbols/svg-400` 版本生成 `material-symbols.gen.ts`；新增圖示時
- * 在這裡加名稱後執行 `pnpm --filter @hawkr/icons gen`。
- * 名稱要與上游檔名（`outlined/<name>.svg`、`outlined/<name>-fill.svg`）一致，。生成器會依字母序輸出。
- */
 export const MATERIAL_SYMBOL_NAMES = [
 	"account_balance_wallet",
 	"add",

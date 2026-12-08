@@ -18,32 +18,11 @@ import (
 	"go.uber.org/zap"
 )
 
-// ClaimForSubmit 在**單一事務**內做兩件必須同時成立的事：
-//
-//	① operation READY／RETRY_SCHEDULED／SENDING → SENDING（J07，CAS，租約推到 now+120s）
-//	② document PENDING／ISSUE_FAILED → ISSUING（M1 的對應邊）
-//
-// 為什麼綁在一起：M1 那條邊的觸發者就是 ①，拆開之後只要 ② 失敗，document 會停在 PENDING
-// 而 operation 已經在 SENDING —— 賣家看到「待開立」而系統正在送，兩邊都不會報錯。
-//
-// 回 false 代表沒搶到（別的副本先拿到，或租約未到期）。呼叫端跳過這一列，**不得**改走
-// 別的路徑重試：另開一條旁路等於製造第二個 SENDING 持有者（§8.4.1 I10）。
-//
-// 🔴 leaseUntil 逐筆在 claim 當下現算（不是在批次迴圈外算一次）：算一次會讓不變式從
-// 「單筆最壞耗時 < 租約」退化成「批次總耗時 < 租約」，隨 batch-size 一起破。
 func (u *Issuance) ClaimForSubmit(ctx context.Context, operationID int64) (bool, error) {
 	now := u.now()
 	return u.ClaimForSubmitAt(ctx, operationID, now, now.Add(u.cfg.IssueLease))
 }
 
-// ClaimForSubmitAt 是 ClaimForSubmit 的顯式租約版本，給 pkg/outbox.Worker 用。
-//
-// 存在的理由只有一個：`Repository[T].Claim` 的租約基準由 **worker 逐筆現算**
-// （`pkg/outbox/worker.go` 的 processRow：`time.Now().Add(cfg.ClaimLease)`），
-// 而 CAS 上界用的是該批次的 tickNow。兩個值必須從 worker 傳進來，不能在這裡各算一次
-// ——各算一次的話，「租約基準逐筆取」這條不變式就會有兩份實作，而其中一份沒有測試守著。
-//
-// now 同時是 `started_at` 的 COALESCE 值與 CAS 的 `claimable_before` 上界。
 func (u *Issuance) ClaimForSubmitAt(ctx context.Context, operationID int64, now, leaseUntil time.Time) (bool, error) {
 	claimed := false
 	err := u.tx.WithTx(ctx, func(ctx context.Context) error {
@@ -68,10 +47,6 @@ func (u *Issuance) ClaimForSubmitAt(ctx context.Context, operationID int64, now,
 	return claimed, err
 }
 
-// Submit 送出一次開票。呼叫端（INV.op worker）必須已經 ClaimForSubmit 成功。
-//
-// 回 error 代表「這一輪沒有得到結論、且列上的狀態已經寫好」——呼叫端不需要再做補償。
-// 本函式**不自己重試**：重試一律在 worker 層（照 PayUni client 慣例，§4.2.2）。
 func (u *Issuance) Submit(ctx context.Context, operationID int64) error {
 	op, err := u.ops.GetByID(ctx, operationID)
 	if err != nil {
@@ -167,28 +142,6 @@ const (
 	amegoCodeBarcodeNotFound  = "9000113"
 )
 
-// SweepOverdueStatutoryDeadlines 把**已逾法定上傳期限**的文件標成 AWAITING_MANUAL ＋
-// manual_reason_code=DEADLINE_MISSED（設計書 §5.2.1）。
-//
-// 🔴 這支在 2026-09-09 之前**不存在**，而 §5.2.1 逐字寫著「過期者由同一支掃描標
-// AWAITING_MANUAL ＋ manual_reason_code='DEADLINE_MISSED'」。實查：
-// `FetchApproachingStatutoryDeadlines` 零 usecase／worker 呼叫端、`DEADLINE_MISSED`
-// 零生產者（business-alerts.yml 的 InvoiceStatutoryDeadlineOverdue 註解 2026-09-05
-// 已記載，並警告「照那句話等掃描把它清掉的人會一直等下去」）。
-//
-// ⚠️ **這不是把 critical 降級**：逾期文件轉進 AWAITING_MANUAL 之後由 M32
-// （invoice_documents_awaiting_manual）接手，而 `InvoiceAwaitingManualDeadlineAtRisk`
-// 的述詞含 `bucket=~"overdue|..."` 且 severity 同樣是 **critical**。換的是桶不是等級，
-// 而新桶的語意（「這件事在等人處理」）才是逾期文件的真實狀態。
-//
-// 🔴 只標 PENDING 與 ISSUE_FAILED：
-//   - ISSUING 代表**正在送 AMEGO**，逾期了也該等它跑完（MarkAwaitingManual 的
-//     allowed-from 是 ('PENDING','ISSUE_FAILED') ⇒ 天然擋住，這裡的 continue 只是
-//     省一次無謂的 UPDATE 與一列誤導的 history）
-//   - AWAITING_MANUAL 已經在目標狀態（本查詢的述詞含它，是為了「逼近告警」那個用途）
-//
-// **不動 operation**：它可能已是終態、也可能還在候選集合裡，而 document 轉
-// AWAITING_MANUAL 是分類不是中止。動它會與 INV.op 的 lease 搶同一列。
 func (u *Issuance) SweepOverdueStatutoryDeadlines(ctx context.Context, now time.Time) (int, error) {
 	rows, err := u.docs.FetchApproachingStatutoryDeadlines(ctx, now, statutorySweepBatch)
 	if err != nil {
@@ -443,13 +396,7 @@ func (u *Issuance) settleRetry(ctx context.Context, doc domain.Document, op doma
 func (u *Issuance) settlePermanent(ctx context.Context, doc domain.Document, op domain.Operation, providerCode, providerMessage, lastError string, now time.Time) error {
 	return u.tx.WithTx(ctx, func(ctx context.Context) error {
 		ok, err := u.ops.MarkFailedWithProviderResult(ctx, domain.MarkOperationProviderResult{
-			// 🔴 ProviderMessage 是**原文**（APIError.Msg），與 LastError 不是同一件事
-			// （#3082 收尾，2026-09-04 dev 實測發現）：LastError 是我方組的診斷字串
-			// （`amego: /json/f0401: code=… class=… kind=…`），provider_message 要的是
-			// 對方原樣回的那句話——§8.2.1 稱它「落庫供稅務舉證」。
-			//
-			// dev 實證：重試一筆 REISSUE 後 provider_code=3040122 有落庫、
-			// provider_message 仍是 NULL ⇒ 本票的宣稱只修好了一半。
+
 			ID:              op.ID,
 			ProviderCode:    providerCode,
 			ProviderMessage: providerMessage,

@@ -8,23 +8,6 @@ import type { RepoFetcher } from "../lib/api/delegated";
 import { createSellerProductRepo } from "../lib/products/seller-repo";
 import { createDelegatedProductRepo } from "../lib/seller-data/delegated-repos";
 
-/**
- * 商品上下架：**同一次載入內的第二次寫入必須帶新版本**（56 號 §3.4 樂觀鎖）。
- *
- * 與商店設定那一支（`delegated-storefront-version-echo.test.ts`）是同一個 root cause
- * 的另一半。商品列表在一次載入內可以對**同一個商品**連按上架、下架，而
- * `/publish`／`/unpublish` 每成功一次就把版本推進一格（Gateway `delegatedMutationData`
- * 的註解：「the NEW version after the write — the front end feeds it straight back as
- * the next expectedVersion」）。原本資料層回 `void`、清單只 patch `status` 不 patch
- * `version`，於是第二次送出帶的仍是頁面剛載入時那個版本 ⇒ **必 9266「資料已被更新」**，
- * 畫面接著彈出版本衝突面板叫人重新載入 —— 而現場只有代行者一個人在改。
- *
- * ⚠️ **不得改用「背景 refetch 回來就把版本抄進本地狀態」的一行修法**：那等於把賣家
- * 這段期間的修改當成自己的版本，送出時 `expectedVersion` 相符、回 `code: 0`，樂觀鎖
- * 從此永遠不會擋 —— 拿「一個會被擋下來的錯誤」換「一次無聲的覆寫」。所以本檔第二節
- * 反向釘住版本的來源只能是**這一次寫入的回應**。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const STORE_ID = "2685914682";
 const META = { operationReason: "協助賣家調整上架狀態", notifySeller: true };
@@ -35,7 +18,6 @@ function read(file: string): string {
 	return readFileSync(join(ROOT, file), "utf8");
 }
 
-/** 依序吐出多筆 mutation envelope 的假 fetcher；記下每一次送出的路徑與 body。 */
 function scriptedFetcher(responses: unknown[]) {
 	const sent: Array<{ path: string; json?: Record<string, unknown> }> = [];
 	let index = 0;
@@ -97,14 +79,6 @@ test("賣家自助路徑：請求形狀與回傳語意都不因為新簽章而�
 	assert.equal(written.version, undefined);
 });
 
-/**
- * 這個 repo 沒有 DOM 測試環境（`vitest.config.ts` 是 `environment: "node"`，也沒有
- * jsdom／testing-library），連續兩次上下架無法真的點兩下驗證。所以接線這一段沿用
- * 姊妹檔的原始碼掃描形式 —— 它擋不住邏輯寫錯，但擋得住「整條接線被拿掉」與「有人把
- * 版本改回從背景 refetch 抄」這兩種讓 bug 原樣長回來的改法。
- */
-
-/** 抓出 `patchStatusLocal` 的**程式碼**（註解剝掉，理由同姊妹檔：說明文字會打到述詞）。 */
 function patchStatusLocalCode(source: string): string {
 	const start = source.indexOf("const patchStatusLocal = React.useCallback(");
 	assert.notEqual(

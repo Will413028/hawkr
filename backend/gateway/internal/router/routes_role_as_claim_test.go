@@ -11,10 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// A buyer+seller account in "seller" view (單體解析 X-Active-Role 後送 X-Login-Role:2) must pass BOTH
-// requireSeller and requireBuyer (authz checks the role set), and downstream
-// routes must receive X-Account-Id=909 (ownership unaffected by active role) —
-// the structural #832 fix: no role-mismatch 401/403.
 func TestRoleAsClaim_DualRoleSession_PassesAllGates(t *testing.T) {
 	prevSkip := middleware.SkipRoleCheck
 	middleware.SkipRoleCheck = false

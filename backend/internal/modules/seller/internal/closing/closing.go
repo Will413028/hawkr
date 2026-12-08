@@ -1,10 +1,3 @@
-// Package closing 是 stint 的關閉與恢復：隨帳號刪除的等待與關閉（accountdeletion 的參與者）、賣家自己關店、終止合作生效後由系統關店
-// （termination.go），以及終止合作撤銷時恢復營業（Reopen）。關店可逆：停權不阻擋關閉，關閉之後 logo 與封面、media 的引用與下游資料都留著，到退場
-// （purge 的第一段清理）才釋放並發 StoreRetired。所有關店走同一條路徑（close）：結束帳號上預告期間的預告終止（條款第 21.2 條）、移除 SELLER、發
-// StoreClosed。
-//
-// 鎖順序：identity 帳號鎖 → LockAccountStores（帳號全部的 stint，依 store_id）。措施的寫入只鎖 LockAccountStores，所以關店不能先鎖目前的 stint 再寫措施
-// （與措施寫入的升序鎖會互鎖）。
 package closing
 
 import (
@@ -29,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// Identity 是關店與恢復需要的 identity 公開 API：鎖帳號列（鎖順序：帳號列先於店家列）、關閉時移除 SELLER、恢復時授予 SELLER 並確認帳號仍是存活的。
 type Identity interface {
 	LockAccount(context.Context, int64) error
 	RemoveRole(context.Context, identity.RemoveRoleInput) error
@@ -37,13 +29,10 @@ type Identity interface {
 	Account(context.Context, int64) (identity.Account, error)
 }
 
-// Orders 回報店家有沒有未結訂單（售後處理中的也算）。訂單在 Java 期間是遠端查詢，只能在 transaction 外呼叫；
-// accountdeletion 的刪帳號用同一個實作。回傳錯誤時關店一律拒絕（fail-closed）。
 type Orders interface {
 	HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error)
 }
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -54,21 +43,17 @@ type Deps struct {
 	Now      func() time.Time
 }
 
-// Service 是關閉的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 
-// Lock 在呼叫方的 transaction 內鎖住店家所屬帳號的店家列，不改任何東西。前置條件同 BeginDeletion。
 func (s *Service) Lock(ctx context.Context, storeID int64) error {
 	_, err := stint.LockAccountOf(ctx, store.New(s.d.DB.Conn(ctx)), storeID)
 	return err
 }
 
-// LockNotRetired 在呼叫方的 transaction 內以 FOR KEY SHARE 確認店家尚未退場；沒有 transaction 是呼叫端的錯誤（鎖在語句結束就放掉）。
 func (s *Service) LockNotRetired(ctx context.Context, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
@@ -79,8 +64,6 @@ func (s *Service) LockNotRetired(ctx context.Context, storeID int64) error {
 	return stint.RequireNotRetiredShared(ctx, store.New(s.d.DB.Conn(ctx)), storeID)
 }
 
-// ListLiveStoreAccounts 回傳 store_id 大於 afterStoreID、尚未退場的店家與其帳號，依 store_id 由小到大，最多 limit 筆（1 到 MaxLiveStoresPage）。
-// 不加鎖：讀到的店家之後可能退場，寫入端要自己用 LockNotRetired 守門。
 func (s *Service) ListLiveStoreAccounts(ctx context.Context, afterStoreID int64, limit int) ([]model.StoreAccount, error) {
 	if afterStoreID < 0 || limit < 1 || limit > model.MaxLiveStoresPage {
 		return nil, apperr.InvalidInput("店家分頁參數不合法")
@@ -96,11 +79,6 @@ func (s *Service) ListLiveStoreAccounts(ctx context.Context, afterStoreID int64,
 	return out, nil
 }
 
-// BeginDeletion 讓目前的 stint 隨帳號刪除進入等待，同一個 transaction 發出 StorePendingDeletion 並排入快取失效；已在
-// 等待時不做任何事（不重發），已關閉時成功（重送安全）。
-//
-// 前置條件：只由 accountdeletion 在它已以 identity.LockAccount 鎖住帳號列的 transaction 內呼叫（鎖順序：帳號列先於
-// 買家列、店家列）。
 func (s *Service) BeginDeletion(ctx context.Context, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
@@ -131,9 +109,6 @@ func (s *Service) BeginDeletion(ctx context.Context, storeID int64) error {
 	})
 }
 
-// CloseForDeletion 關閉 stint；已關閉時成功（重送安全）。
-//
-// 前置條件同 BeginDeletion：只由 accountdeletion 在已鎖住帳號列、並在同一個 transaction 刪除帳號時呼叫。
 func (s *Service) CloseForDeletion(ctx context.Context, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
@@ -153,9 +128,6 @@ type closer struct {
 	measureID *uuid.UUID
 }
 
-// CloseCurrent 關閉帳號目前的店家（賣家自己關店）；帳號與買家留著。店家要有 CapAccountClose：停權中也可以關；等待刪除的
-// 店家回 FailedPrecondition（它由刪除帳號的流程關閉）。店家還有未結訂單（含未付款與售後處理中）時回 FailedPrecondition，
-// 查詢失敗回 Unavailable、不關店。沒有目前的店家時回 NotFound。
 func (s *Service) CloseCurrent(ctx context.Context, accountID int64) (model.Store, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.Store{}, err
@@ -297,13 +269,6 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID in
 	return len(notices), nil
 }
 
-// ReopenPlan 回答撤銷終止合作之後要不要恢復帳號因終止合作而關閉的店家（要在改動任何請求與措施之前問：恢復與否不能被同一個 transaction 裡結案的待處理申覆改變，
-// 否則「期滿前提出、期滿後裁定接受」的申覆會因為 legal hold 在裁定的那一刻消失而不能恢復）。revoking 是同一個 transaction 要撤銷的全部措施（含連帶撤銷的）。
-// 恢復 ⇔ 帳號最近的 stint 是由終止合作關閉的、還沒退場（第一段清理之後下游已刪除），而且造成關店的那一筆（目前關店紀錄的 closed_by_measure_id，關店當時的事實）已撤銷（這次撤銷之前就已撤銷，或在 revoking 裡）、
-// 撤銷之後帳號沒有任何仍生效中的終止合作（預定生效的預告終止不算：預告期間店家照常營業，由 job 之後關店）、保留期還沒滿（RetireDueStores 不選它，或申覆的 legal hold
-// 擋著；與清理同一個判斷式，已撤銷的終止不延長保留期）、帳號是存活的（不在等待刪除）。被別的終止關閉的店不會因為另一筆終止撤銷而重開（條款第 21.4 條：預告終止先關店，
-// 之後在同一個已關閉的店建立並撤銷 21.3，店仍因預告終止而關閉）。帳號已開新店時最近的 stint 是新店，不恢復。回傳該 stint 的 store_id；不恢復時為 0。
-// 呼叫方已鎖住帳號列與帳號全部的 stint。
 func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
 	target, err := q.LatestStoreOfAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -370,9 +335,6 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 	return target.StoreID, nil
 }
 
-// Reopen 在撤銷終止合作的 transaction 內恢復 ReopenPlan 決定的店家：同一個店家（store_id、店號、商品、KYC、資料都在）CLOSED → ACTIVE，
-// 結束目前的關店紀錄（歷史留在 store_closures），重新授予 SELLER，重新公告可曝光，發 StoreReopened。
-// 措施已先撤銷（呼叫方先寫），所以公告的可曝光不含它的停權；停權期間由呼叫方稍後的 Recompute 對齊。呼叫方已鎖住帳號列與帳號全部的 stint。
 func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID int64, now time.Time) error {
 	ended, err := q.EndStoreClosure(ctx, store.EndStoreClosureParams{StoreID: storeID, Now: &now})
 	if err != nil {

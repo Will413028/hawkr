@@ -211,9 +211,6 @@ func TestKYCSubmitsDirectlyFromRejectedWithoutASave(t *testing.T) {
 	}
 }
 
-// 平台不收身分證號、負責人身分證號、銀行代碼與帳號、存摺與身分證影像、本名、英文姓名、生日與證件發證資料（收款開通 ADR D22、D37）：KYC 的表
-// （information_schema.columns）與申請的輸入、檢視型別都沒有這些欄位，儲存這些資料的表（kyc_reveals、kyc_identity_hashes）也不存在，申請也不再有自己的統編 hash 欄位（D42，防詐保存只在 account_identity_hashes）。
-// mutation：在 kyc_applications 加回任何一個被刪的欄位（例如 real_name）、或在 KYCDraftInput 加回欄位 → 本測試失敗（只在 CI 的 integration 驗證）。
 func TestKYCHasNoPersonalIdentityOrBankColumnsOrFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -265,7 +262,6 @@ func TestKYCHasNoPersonalIdentityOrBankColumnsOrFields(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 D12）：舊實作的日期解析失敗只 log、欄位沿用舊值或留空。壞日期整筆拒絕、不寫入，原本的值與版本不變。
 func TestKYCInvalidDatesAreRejectedNotKept(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -303,8 +299,6 @@ func TestKYCInvalidDatesAreRejectedNotKept(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 D20）：舊實作靠 sellers.current_certification_id 找目前的申請，寫入失敗只 log，之後會再建一筆。新的以 store_id 為鍵，
-// 一個店家同時最多一筆還沒取消的申請由 DB 保證；取消後可以重新建立。
 func TestOneOpenKYCApplicationPerStoreIsEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -334,8 +328,6 @@ func TestOneOpenKYCApplicationPerStoreIsEnforcedByTheDatabase(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 D6）：舊實作的 FOR UPDATE 不在 transaction 內，鎖立刻釋放，同時核准與退回各自成功。新的在 transaction 內先鎖
-// 帳號的 stint 再鎖申請列，鎖內重新確認；兩個決定同時進來只有一個成立。
 func TestKYCApproveAndRejectAreSerialisedUnderTheLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -406,7 +398,6 @@ func TestKYCStaleVersionsConflict(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 D21）：舊實作核准前不看申請人的帳號有沒有被停權。
 func TestKYCApproveRejectsASuspendedApplicant(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -427,8 +418,6 @@ func TestKYCApproveRejectsASuspendedApplicant(t *testing.T) {
 	}
 }
 
-// 身分比對：別的帳號有生效中處分的統編，不能通過認證；送出時先查，核准時在鎖內再查一次（以後者為準）；錯誤是泛用的，不透露命中哪個欄位。
-// 個人賣家沒有身分欄位，不被比對。
 func TestKYCIdentityMatchBlocksAcrossAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -460,7 +449,6 @@ func TestKYCIdentityMatchBlocksAcrossAccounts(t *testing.T) {
 	}
 }
 
-// 核准時在鎖內再查一次，以後者為準：送出時還沒有處分，核准前另一個帳號被停權，核准就要失敗。
 func TestKYCApproveRechecksTheIdentityInsideTheTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -478,8 +466,6 @@ func TestKYCApproveRechecksTheIdentityInsideTheTransaction(t *testing.T) {
 	}
 }
 
-// 措施結束或到期之後不再擋，快照也刪掉：解除在同一個 transaction 刪除；到期的處分，時間一過就不擋（stint.Derive，不等
-// job），到期 job 與對帳再把快照刪掉。違規產生的處分一樣有快照。
 func TestKYCLiftedOrExpiredSanctionNoLongerBlocksAndItsSnapshotIsDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -529,7 +515,6 @@ func TestKYCLiftedOrExpiredSanctionNoLongerBlocksAndItsSnapshotIsDeleted(t *test
 	}
 }
 
-// 對帳：到期 job 遺失、帳號沒有任何期間可掃時，措施結束後留下的快照由對帳刪除。
 func TestReconcileDeletesSnapshotsOfEndedSanctions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -598,7 +583,6 @@ func TestKYCSchemaConstraints(t *testing.T) {
 	}
 }
 
-// DB 的值集合等於 Go 的 Values()（同 TestChecksMatchGo）。
 func TestKYCChecksMatchGo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -630,7 +614,6 @@ func TestKYCChecksMatchGo(t *testing.T) {
 	}
 }
 
-// 公司文件在寫入申請的同一個 transaction 內確認：換圖後只有被換掉的那一張標為刪除，取消後全部標為刪除。
 func TestKYCDocumentsAreConfirmedWithTheApplicationAndReplacedOnesMarkedDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -679,7 +662,6 @@ func TestKYCDocumentsAreConfirmedWithTheApplicationAndReplacedOnesMarkedDeleted(
 	f.wantAsset(t, individualAssets[0], "STAGED")
 }
 
-// 授權由模組做（盤點 D22）：申請以帳號目前的店家為準；停權的賣家不能改申請，已關閉的店家沒有申請。
 func TestKYCAuthorizationFollowsTheAccountsCurrentStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -743,7 +725,6 @@ func TestKYCSwitchingSellerTypeClearsTheOtherTypesFields(t *testing.T) {
 	}
 }
 
-// 換成個人賣家時公司文件一併清掉：全部在同一個 transaction 內標為刪除。
 func TestKYCSwitchingToIndividualRetiresTheCompanyDocuments(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -836,8 +817,6 @@ func TestAdminKYCListFiltersAndPaginates(t *testing.T) {
 	}
 }
 
-// 審核佇列（篩選審核中）依送出時間舊到新，等最久的在最前面；其他狀態與沒有篩選新到舊。排序鍵是送出時間，不是草稿的建立
-// 時間：先建立草稿、後送出的申請，排在後建立草稿、先送出的後面。翻頁不漏不重，同一個送出時間以申請 ID 定序。
 func TestAdminKYCQueueIsOrderedBySubmitTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -918,7 +897,6 @@ func TestAdminKYCQueueIsOrderedBySubmitTime(t *testing.T) {
 	}
 }
 
-// 佇列用店名、公司名稱與統編找申請（D37：不再用負責人的本名）。
 func TestAdminKYCListSearchesCompanyNameAndTaxID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -965,7 +943,6 @@ func collectKYC(t *testing.T, f *fixture, in KYCListInput) []KYCApplication {
 	}
 }
 
-// 能力在鎖內重新檢查（同 SaveDraft）：賣家的送出與取消讀到「沒有停權」之後、拿到店家列的鎖之前，帳號被停權時要被拒絕。
 func TestKYCSubmitAndCancelRecheckTheCapabilityInsideTheLock(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -1011,8 +988,6 @@ func TestKYCSubmitAndCancelRecheckTheCapabilityInsideTheLock(t *testing.T) {
 	}
 }
 
-// 啟動檢查：資料庫參照的金鑰（blind index 的 ID、措施身分快照的 ID）都要在設定的金鑰環裡。輪替時新的金鑰
-// 放前面、舊的留著就通過；把舊的拿掉就失敗，並列出缺的 ID。
 func TestStartupChecksThatEveryKeyReferencedByTheDatabaseIsConfigured(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1043,8 +1018,6 @@ func TestStartupChecksThatEveryKeyReferencedByTheDatabaseIsConfigured(t *testing
 	}
 }
 
-// 證件是狀態：公司文件整個換成請求的清單（現有的以 asset ID 保留、新的以 staged token）；
-// 指定不是這份申請的證件、重複、超過上限都是 InvalidInput；被換掉的圖片標為刪除；在位置之間移動（順序反過來）的證件不刪。
 func TestKYCDocumentsAreReplacedAsState(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1099,7 +1072,6 @@ func TestKYCDocumentsAreReplacedAsState(t *testing.T) {
 	f.wantAsset(t, assets[2], "DELETING")
 }
 
-// 統編走和登記資料查詢同一個規則（格式加 2023 年起的檢查碼）：格式對、檢查碼不對的統編草稿也收不下，整筆不寫入。
 func TestKYCRejectsATaxIDWithABadChecksum(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1115,7 +1087,6 @@ func TestKYCRejectsATaxIDWithABadChecksum(t *testing.T) {
 	}
 }
 
-// 同一個 staged token（同一張圖片）不能放進兩個位置：確認之前就擋下；現有的圖片也不能在同一份清單出現兩次（保留路徑）。
 func TestKYCSameStagedTokenCannotFillTwoDocumentPositions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1135,8 +1106,6 @@ func TestKYCSameStagedTokenCannotFillTwoDocumentPositions(t *testing.T) {
 	}
 }
 
-// missing_fields 與送出檢查同一份規則：缺的欄位依 KYCFieldNames 的順序，企業專屬的項目依型態，補齊之後是空的，
-// 而且送出缺項時回的違規正好是這份清單。身分、銀行與證件不在必填之內。
 func TestKYCMissingFieldsFollowTheSubmissionRule(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1170,9 +1139,6 @@ func TestKYCMissingFieldsFollowTheSubmissionRule(t *testing.T) {
 	}
 }
 
-// 送出只要求市集登記資料與收款聯絡信箱：不帶身分、銀行、證件的個人與企業申請都能送出並核准。
-// mutation：把身分欄位加回 requirements → 本測試與 TestRequirementsAreMarketplaceDataOnly 失敗；
-// kyc_applications_complete_check 改回含身分與銀行欄位 → 送出被資料庫的約束擋下，本測試失敗（只在 CI 的 integration 驗證）。
 func TestSubmitAndApproveWithoutIdentityBankOrDocuments(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1206,9 +1172,6 @@ func TestSubmitAndApproveWithoutIdentityBankOrDocuments(t *testing.T) {
 	}
 }
 
-// 回歸：送出 KYC 要店家的必填資料（地址、客服信箱）齊全，聯絡人姓名與手機是選填；店家的狀態不在請求裡，缺的不是欄位違規而是
-// failed_precondition，缺哪些看申請檢視的 missing_store_fields（與送出的檢查同一份規則）；申請自己的缺項先回 invalid_argument；
-// 補齊之後才能送出。
 func TestSubmitKYCRequiresTheStoreContactData(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1259,8 +1222,6 @@ func TestSubmitKYCRequiresTheStoreContactData(t *testing.T) {
 	}
 }
 
-// 核准的 comment 是選填，但有長度上限（與理由同一條規則）：超過上限在寫入之前就回 InvalidInput，不是讓 DB 的 CHECK 擋成
-// internal；被拒絕的核准什麼都不寫（申請仍在審核中、沒有審核紀錄）。
 func TestApproveCommentIsValidatedBeforeTheDatabaseSeesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1317,9 +1278,6 @@ func (f *fixture) accessPages(t *testing.T, applicationID uuid.UUID) []KYCDocume
 	}
 }
 
-// 後台的 KYC 讀取權限由路由檢查（httpapi 的測試），模組只管讀取紀錄：位置沒有文件是 NotFound（不寫讀取紀錄）；先寫讀取紀錄、再問媒體——
-// 紀錄寫不進去就不讀（fail closed）；媒體讀失敗時紀錄仍在（嘗試也是紀錄）；每次成功的讀取各寫一列。
-// mutation：讀取之後才寫紀錄、或成功時不寫紀錄 → 本測試失敗（只在 CI 的 integration 驗證）。
 func TestKYCDocumentAccessIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1370,7 +1328,6 @@ func TestKYCDocumentAccessIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	}
 }
 
-// 賣家讀自己申請的補充文件（B1-D19）：授權是帳號目前的店家，位置定址；不寫後台的讀取紀錄；別的帳號、沒有申請、位置沒有文件、取消之後都是 NotFound。
 func TestSellerReadsOwnKYCDocumentsOnly(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1407,7 +1364,6 @@ func TestSellerReadsOwnKYCDocumentsOnly(t *testing.T) {
 	}
 }
 
-// 個資清除之後（關店滿保留期）文件不能再讀：NotFound，不寫讀取紀錄、不問媒體。
 func TestKYCDocumentAccessOfAPurgedApplicationIsNotFound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1427,7 +1383,6 @@ func TestKYCDocumentAccessOfAPurgedApplicationIsNotFound(t *testing.T) {
 	}
 }
 
-// 補充文件的讀取紀錄不內嵌在申請檢視裡，分頁（新到舊）；申請不存在或是草稿回 NotFound（不是空的一頁）；頁大小的規則同其他清單。
 func TestKYCAuditListsPageAndCheckTheParent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1469,7 +1424,6 @@ func TestKYCAuditListsPageAndCheckTheParent(t *testing.T) {
 	}
 }
 
-// 核准與退回回傳的後台檢視在同一個 transaction 內讀：含剛寫入的審核紀錄與新的狀態、版本（呼叫方不必事後再讀一次）。
 func TestApproveAndRejectReturnTheAdminViewIncludingTheirOwnReview(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1489,8 +1443,6 @@ func TestApproveAndRejectReturnTheAdminViewIncludingTheirOwnReview(t *testing.T)
 	}
 }
 
-// 補充文件必須是機敏上傳：公開的圖片在寫入的 transaction 內就被拒絕（invalid_argument，欄位違規指向那個文件），整筆回滾：
-// 什麼都不寫，公開資產仍是暫存。
 func TestKYCDocumentsMustBeSecureAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1515,8 +1467,6 @@ func TestKYCDocumentsMustBeSecureAssets(t *testing.T) {
 	f.wantAsset(t, secureAssets[0], "ACTIVE")
 }
 
-// media 讀不到補充文件時的結果：我們有這份檔而 media 說沒有（資料不一致，ErrFileMissing）、不是機敏資產（media.ErrNotSecure 原樣）。
-// 兩種都先寫了讀取紀錄（嘗試也是紀錄）。
 func TestKYCDocumentReadFailuresAreDistinguished(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1545,8 +1495,6 @@ func TestKYCDocumentReadFailuresAreDistinguished(t *testing.T) {
 	}
 }
 
-// 佇列的兩支 SQL（舊到新與新到舊）篩選條件必須一致：同一組篩選，審核中的結果集合相同，只有順序相反。沒有篩選（新到舊）的結果
-// 裡取出審核中的，要等於篩選審核中（舊到新）的結果反過來。
 func TestAdminKYCQueueVariantsFilterIdentically(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1605,7 +1553,6 @@ func TestAdminKYCQueueVariantsFilterIdentically(t *testing.T) {
 	}
 }
 
-// 取消的申請沒有可讀的文件：取消時文件已記成退場並解除引用（kyc_documents 的列還在），所以讀文件是 NotFound，不寫讀取紀錄、不問 media。
 func TestCancelledApplicationHasNoReadableDocuments(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1623,8 +1570,6 @@ func TestCancelledApplicationHasNoReadableDocuments(t *testing.T) {
 	}
 }
 
-// media 拒絕的 staged token（無效、過期或不屬於這個帳號）是那個證件位置的欄位錯誤：單張的位置指到位置，公司文件指到請求清單的
-// 第幾張（索引是請求裡的位置，不是只算有新 token 的），media 的原因留在錯誤裡給 log。
 func TestKYCRejectedUploadPointsAtTheDocumentPosition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1658,7 +1603,6 @@ func TestKYCRejectedUploadPointsAtTheDocumentPosition(t *testing.T) {
 	}
 }
 
-// 所有被 media 拒絕的 token 一次回報（各指到請求清單的位置）；確認失敗的請求不寫入任何文件，其餘的 token 仍是暫存。
 func TestKYCReportsEveryRejectedUploadAtOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1682,8 +1626,6 @@ func TestKYCReportsEveryRejectedUploadAtOnce(t *testing.T) {
 	f.wantAsset(t, assets[0], "STAGED")
 }
 
-// 單一元素的問題（資產與 token 同時指定、空白、重複的 token、不是目前證件的現有圖片）指到那一張（CompanyDocuments[i]）；只有整個清單
-// 的問題（張數上限）不帶索引。
 func TestKYCCompanyDocumentElementProblemsAreIndexed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1735,7 +1677,6 @@ func hasField(e *apperr.Error, field string) bool {
 	return false
 }
 
-// 回歸：店家目前的申請在審核中或已核准時，地址與客服信箱不能清掉；草稿、已退回與沒有申請時可以清；聯絡人姓名與手機任何時候都能清掉。
 func TestRequiredStoreFieldsCannotBeClearedWhileTheApplicationIsSubmittedOrApproved(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1794,7 +1735,6 @@ func TestRequiredStoreFieldsCannotBeClearedWhileTheApplicationIsSubmittedOrAppro
 	}
 }
 
-// 回歸：DB 的 CHECK 接受 D39 的新上限（姓名 50 字、信箱 254），並拒絕超過的值；已退回的申請可以清掉地址與客服信箱；審核中可以清聯絡人姓名與手機。
 func TestStoreContactLimitsAndRejectedApplicationAreEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1848,8 +1788,6 @@ func TestStoreContactLimitsAndRejectedApplicationAreEnforcedByTheDatabase(t *tes
 	}
 }
 
-// 儲存草稿與送出只看申請的狀態：草稿與已退回的可以；審核中只能取消；已核准的不能編輯也不能重送，而且被擋下時沒有寫入。
-// mutation：model.CanEditKYC 把 APPROVED 算進可編輯 → 已核准的申請被改成草稿，這個測試失敗。
 func TestSavingAndSubmittingDependOnlyOnTheApplicationStatus(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1904,7 +1842,6 @@ func TestSavingAndSubmittingDependOnlyOnTheApplicationStatus(t *testing.T) {
 	}
 }
 
-// 店名與介紹沒有鎖：審核中與核准之後都能改。
 func TestStoreNameAndDescriptionStayEditableWhileSubmittedAndAfterApproval(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1933,7 +1870,6 @@ func fileData(t *testing.T, c FileContent) []byte {
 	return data
 }
 
-// 公司證件必須是機敏上傳：media.Fake 記著 token 的可見性，公開的 token 放進證件位置回與真的 media 相同的欄位錯誤，沒有認領。
 func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

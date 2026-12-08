@@ -62,7 +62,6 @@ type Script = (
 	cursors: Record<string, bigint>,
 ) => AsyncGenerator<ChatEvent>;
 
-/** 等到 abort 才結束（模擬一直沒有 frame 的半開連線）。 */
 function hang(signal: AbortSignal): Promise<never> {
 	return new Promise((_, reject) => {
 		signal.addEventListener("abort", () =>

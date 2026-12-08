@@ -1,11 +1,3 @@
-// Package delegationservice 是遷移期的暫時轉接：單體替 gateway 與 social-service 提供 account-service 的
-// DelegationService（設計書 56 的代行營運），實作是 delegation 模組。代行的編排搬進單體（遷移計畫 A10）、gateway 刪除之後
-// 刪除。
-//
-// wire 的行為照舊（呼叫方是這樣判斷的）：業務的拒絕放在回應的 code 與 message（92xx 的業務碼），成功是 code 0 與
-// "success"；其他錯誤一律是 gRPC 的 internal（#3330：gateway 的斷路器把 internal 當成「對方是健康的」，unavailable 會
-// 連帶打開整個 account-service 的斷路器）。ID 是字串：管理員、店家與 session 是數字，稽核列與授權列是 UUID。時間是
-// ISO 8601 UTC、秒精度。
 package delegationservice
 
 import (
@@ -22,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 )
 
-// Server 實作 DelegationService。RevokeSessionsByActor 沒有實作（回 unimplemented）：
-// 後台登出由單體的 HTTP handler 直接呼叫 delegation 撤銷代行。
 type Server struct {
 	accountconnect.UnimplementedDelegationServiceHandler
 	m   *delegation.Module
@@ -32,7 +22,6 @@ type Server struct {
 
 var _ accountconnect.DelegationServiceHandler = (*Server)(nil)
 
-// New 建立 server。
 func New(m *delegation.Module, log *slog.Logger) *Server {
 	return &Server{m: m, log: log}
 }

@@ -43,10 +43,8 @@ func checkMaxResults(n int32) error {
 	return nil
 }
 
-// DecodeCursor 與 NextToken 給 buyer 的「追蹤中」動態用：同一種游標與 token 編碼，scope 由呼叫端綁定（買家與 procedure）。
 func DecodeCursor(scope, token string) (*catalog.ListCursor, error) {
 	return decodeCursor(scope, token)
 }
 
-// NextToken 見 DecodeCursor。
 func NextToken(scope string, next *catalog.ListCursor) string { return nextToken(scope, next) }

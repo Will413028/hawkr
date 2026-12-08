@@ -32,7 +32,6 @@ func (c *callCounter) handler(t *testing.T) http.HandlerFunc {
 	}
 }
 
-// 經 Service 的開通入口（只差讀列）：平台收件的 Stripe 帳戶，呼叫端不宣告內嵌就只建 Account Link，不建 Account Session；宣告了才建 Account Session。
 func TestOpenSessionNeverCreatesAnAccountSessionForACallerThatDoesNotDeclareEmbedding(t *testing.T) {
 	ext := "acct_1"
 	done := time.Now()
@@ -59,7 +58,6 @@ func TestOpenSessionNeverCreatesAnAccountSessionForACallerThatDoesNotDeclareEmbe
 	}
 }
 
-// 形狀只看帳戶列保存的收件方式，不看 provider 目前的設定：adapter 設定成金流商收件，平台收件的列仍開內嵌 session。
 func TestOpenSessionReadsTheStoredCollectionNotTheCurrentConfiguration(t *testing.T) {
 	ext := "acct_1"
 	done := time.Now()
@@ -91,7 +89,6 @@ func (p shapeProvider) CreateOnboardingSession(context.Context, SessionInput) (m
 	return p.shape, nil
 }
 
-// provider 回來的形狀與要求的 Kind 不一致是伺服器的錯：不把 client_secret 交給沒有宣告內嵌的呼叫端。
 func TestOpenSessionRejectsAShapeThatDiffersFromTheRequestedKind(t *testing.T) {
 	ext := "acct_1"
 	fake := NewFake()
@@ -113,7 +110,6 @@ func TestOpenSessionRejectsAShapeThatDiffersFromTheRequestedKind(t *testing.T) {
 	}
 }
 
-// Fake 不支援內嵌：被要求內嵌時回錯，不假裝成託管連結。
 func TestFakeRefusesAnEmbeddedSession(t *testing.T) {
 	if _, err := NewFake().CreateOnboardingSession(context.Background(), SessionInput{ExternalAccountID: "acct_1", Kind: SessionEmbedded}); !errors.Is(err, ErrPermanent) {
 		t.Fatalf("err = %v", err)

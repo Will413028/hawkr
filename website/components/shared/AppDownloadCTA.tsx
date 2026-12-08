@@ -11,14 +11,9 @@ const AppDownloadModal = dynamic(
 );
 
 interface AppDownloadCTAProps {
-	/**
-	 * "pill"   — branded pill button (footer hero use).
-	 * "compact"— small inline button (navbar utility area).
-	 * "icon"   — circular footer action with a screen-reader label.
-	 */
 	variant?: "pill" | "compact" | "icon";
 	className?: string;
-	/** Override the default "下載 App" label. */
+
 	children?: React.ReactNode;
 }
 

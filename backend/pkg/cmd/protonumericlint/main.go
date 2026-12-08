@@ -1,27 +1,3 @@
-// Command protonumericlint enforces Proto 管理規範 §6: client-exposed (response-side)
-// proto message fields must not use int64/int32/double (they lose precision as JSON
-// numbers in JS and break the contract — see [[project_hawkr_notification_id_tsid_string]]).
-//
-// It reads a buf image (FileDescriptorSet) from stdin, walks every message
-// transitively reachable from an RPC method's OUTPUT type ("response-exposed"),
-// and flags banned numeric scalar fields.
-//
-// Request-only messages are never reached, so §6.2 exception 1 (Gateway-injected
-// identity fields, which live in Requests) does hold for free.
-//
-// 🔴 Exception 3 does NOT. "Pure service-internal" describes the RPC, not the
-// message: a service-internal RPC's *response* type is an OUTPUT type, so the walk
-// reaches it like any other. Declaring `int64` there trips this gate even though no
-// front end can ever see the value. (2026-08-30: this comment previously claimed the
-// opposite and misled an implementer into writing int64 in a new internal RPC.)
-// A genuine exception-3 field must go in the allowlist with a reason — and that file
-// only shrinks, so in practice: use string on the response side, always.
-// §6.2 exception 2 (Response `int32 code`) is honoured by name. Remaining existing
-// violations are grandfathered in an allowlist that shrinks as Track 1 fixes land.
-//
-//	buf build -o - | go run ./cmd/protonumericlint -allowlist scripts/proto/numeric-allowlist.txt
-//
-// ponytail: map-key types are not checked (no exposed numeric map keys today); add if that changes.
 package main
 
 import (

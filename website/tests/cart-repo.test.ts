@@ -1,9 +1,3 @@
-/**
- * lib/cart/repo.ts — request shapes, response normalization and error paths
- * for the `/public/carts/*` HTTP repository. Mirrors the fetch-mock pattern
- * used by tests/checkout-repo.test.ts.
- */
-
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { __setEnvForTest, getEnv } from "../lib/config/env";

@@ -15,15 +15,10 @@ import (
 
 const correctionHoldLease = 60 * time.Second
 
-// OrderSnapshotReviser 是本 usecase 需要的 ORD 出向面。
-//
-// 刻意只要一支：介面越窄，「這個 usecase 會打哪些跨服務呼叫」在型別上就越說得清楚
-// （同 HealthProbe 的理由）。
 type OrderSnapshotReviser interface {
 	ReviseOrderInvoiceSnapshot(ctx context.Context, in domain.ReviseSnapshotInput) (int64, error)
 }
 
-// Correction 是 B06 更正請求的執行 usecase。
 type Correction struct {
 	tx          database.TxManager
 	corrections domain.CorrectionRequestRepository
@@ -38,7 +33,6 @@ type Correction struct {
 	maxAttempts int32
 }
 
-// NewCorrection 建 B06 執行 usecase。
 func NewCorrection(
 	tx database.TxManager,
 	corrections domain.CorrectionRequestRepository,
@@ -57,94 +51,47 @@ func NewCorrection(
 		log: orNop(log), now: now, newID: newID, maxAttempts: maxAttempts}
 }
 
-// ExecuteCorrectionInput 是執行一筆已建立的更正請求所需的全部輸入。
-//
-// facts 由呼叫端查齊再傳（同 decideCorrectionRoute 的理由：查齊再判，測得完）。
-// Revised 的密文與雜湊也由呼叫端算好——本層不碰明文（§5.1.1 的 PII 邊界）。
 type ExecuteCorrectionInput struct {
 	CorrectionID int64
 	DocumentID   int64
-	// DocumentVersion 是 document 的樂觀鎖基準（讀出當下取）。
+
 	DocumentVersion int64
-	// OperationID 是這張憑證上待送出的那一筆。Facts.OperationOpen 為 false 時可為 0。
+
 	OperationID int64
 
 	OrderNo string
-	// ExpectedSnapshotVersion 送給 order-service 做樂觀鎖。
+
 	ExpectedSnapshotVersion int64
 
-	// IssueAttemptSeq 是 document 目前的實體軸值。R04 建的 REISSUE 會用 seq+1
-	// （需求書稱 correction_version，設計書 §1808 對映到 invoice_documents.issue_attempt_seq）。
 	IssueAttemptSeq int32
-	// VoidReasonCode 是 R04 建 VOID adjustment 時要記的理由（可空）。
+
 	VoidReasonCode *string
 
 	Facts CorrectionFacts
 
-	// Revised 是更正後要寫回 document 的收件人資料（已加密）。
 	Revised domain.ReviseDocumentSnapshot
-	// RevisedLines 是重建後的明細行。
+
 	RevisedLines []domain.NewDocumentLine
-	// OrderRevision 是要送給 order-service 的內容軸欄位（不含 notify_email，§6.2.5 定版 7）。
+
 	OrderRevision domain.ReviseSnapshotInput
 }
 
-// ExecuteCorrectionResult 回報實際走了哪條邊。
 type ExecuteCorrectionResult struct {
-	// CorrectionID 是 R01 建出的那一筆。
-	//
-	// 🔴 **不可省**：買家要拿它去打端點 12 查進度。回空字串不會報錯、HTTP 也是 200
-	// ——2026-08-31 dev 實打時就是這樣：路由與狀態全對，只有 correctionId 是空的。
-	// 那條路徑上沒有任何斷言看著它（單元測試只斷言 Route／HandlingMode／Status）。
 	CorrectionID int64
 
 	Route CorrectionRoute
-	// RejectReason 只在 Route == RouteReject 時非空。
+
 	RejectReason string
-	// NewSnapshotVersion 只在 R03 成功時非零。
+
 	NewSnapshotVersion int64
 }
 
-// ErrCorrectionSendInFlight ＝ R03 的 HELD 搶不到，而 R04 又還不適用。
-//
-// 🔴 **這是一個真的競態窗口，不是遺漏**：
-//   - Hold 搶不到 ⇒ 那筆 operation 已經是 SENDING（正在打 AMEGO），改快照已來不及
-//   - 但 document 此刻**還不是 ISSUED** ⇒ R04（作廢重開）的守衛不成立，
-//     沒有東西可以作廢
-//
-// §7.3.5 只寫「搶不到 HELD ⇒ 改走 R04」，沒有處理「送出中但尚未落地」這一格。
-// 正解需要等那次送出有結果（成功 ⇒ ISSUED ⇒ R04 可行；失敗 ⇒ 回 READY ⇒ R03 可行），
-// 而本 usecase 是同步的、等不了。
-//
-// 刻意不靜默成功（買家看到已受理而什麼都沒發生）、也不當成婉拒
-// （會用假理由污染 reject_reason_code，那個碼買家直接讀得到）。
-// 呼叫端應回一個「請稍後再試」類的業務碼，讓買家自己重送——REJECTED 是終態且不佔
-// uq_invcorr_open_per_document 的名額，所以重送這條路是通的。
-// ErrCorrectionDocumentInProgress ＝ 這張憑證正在被處理（ISSUING／VOIDING）。
-//
-// 與 ErrCorrectionSendInFlight 的差別：那一個是「R03 的 HELD 搶不到」（operation 層），
-// 這一個是「document 已進入 ISSUING／VOIDING」（憑證層）——後者在買家於作廢重開的
-// 窗口內再按一次時就會發生（#3020，dev 實測 15 秒內）。
-//
-// 🔴 呼叫端回 9351「請稍後再試」，**不得**折成 REJECTED：REJECTED 的每個理由碼都在說
-// 「這件事做不成了」，而這裡的正確下一步是等幾秒再送一次。
 var ErrCorrectionDocumentInProgress = errors.New(
 	"invoice: correction cannot proceed: document has an operation in flight (ISSUING/VOIDING)")
 
 var ErrCorrectionSendInFlight = errors.New(
 	"invoice: correction cannot proceed: issuance in flight (R03 hold lost, document not yet ISSUED)")
 
-// Execute 對一筆已在 REQUESTED 的更正請求執行分流後的那條邊。
-//
-// **交易邊界刻意分成三段，不是一個大交易**：
-//
-//	① Hold（自己的短交易）—— CAS 搶下 operation
-//	② ReviseOrderInvoiceSnapshot（跨服務 gRPC，**交易外**）
-//	③ 落地（一個交易：重建 lines → 改 document → 放掉 HELD → 標終態）
-//
-// 🔴 ② 不得包在交易裡：交易期間持有連線與鎖去等一次網路往返，是把 DB 連線池的壽命
-// 綁在對方的 deadline 上。這正是 ① 要用**租約**而不是 SELECT FOR UPDATE 的理由——
-// 租約在交易之外仍然有效，而行鎖不行。
 func (u *Correction) Execute(ctx context.Context, in ExecuteCorrectionInput) (ExecuteCorrectionResult, error) {
 	decision := decideCorrectionRoute(in.Facts)
 
@@ -386,23 +333,15 @@ func (u *Correction) startVoidReissue(ctx context.Context, in ExecuteCorrectionI
 	return result, nil
 }
 
-// SubmitCorrectionInput 是 R01（買家於 B06 送出）的輸入。
-//
-// Facts 與 Revised／RevisedLines／OrderRevision 由呼叫端查齊再傳——同
-// decideCorrectionRoute 的理由：查齊再判，測得完；而且 R01 與後續分支必須看到
-// **同一份**事實，分兩次查會讓兩者對不上。
 type SubmitCorrectionInput struct {
 	DocumentID int64
 	BuyerID    int64
-	// ExpectedSnapshotVersion 是買家送出當下看到的內容版本。
+
 	ExpectedSnapshotVersion int32
 
-	// BeforePayload／AfterPayload **必須已遮罩**（密文欄位存 hash 與遮罩值）。
-	// 這兩欄會被 ADM 讀到，而 invoice_correction_requests 沒有加密欄。
 	BeforePayload []byte
 	AfterPayload  []byte
 
-	// 以下與 ExecuteCorrectionInput 同名欄位一一對應，R01 成功後原樣轉交。
 	OperationID     int64
 	IssueAttemptSeq int32
 	VoidReasonCode  *string
@@ -413,28 +352,10 @@ type SubmitCorrectionInput struct {
 	OrderRevision   domain.ReviseSnapshotInput
 }
 
-// ErrCorrectionAlreadyInProgress ＝ 序列閘門（I5）擋下。
-//
-// 呼叫端回 9351 INVOICE_OPERATION_IN_PROGRESS 並改讀 GetOpenByDocument——
-// **不是重試**：那張發票上已經有一筆進行中的修改請求，重試只會再撞一次同一個索引。
 var ErrCorrectionAlreadyInProgress = errors.New("invoice: correction already in progress for this document")
 
-// ErrCorrectionSnapshotStale ＝ 買家送出當下看到的版本已經不是最新。
-//
-// 呼叫端應要求前端重新載入——買家正在改的是一份過期的資料，直接受理會讓他以為
-// 改到了別的東西。
 var ErrCorrectionSnapshotStale = errors.New("invoice: correction expected snapshot version is stale")
 
-// Submit 是 §7.3.5 **R01**：建立更正請求，並在同一次呼叫內執行分流後的那條邊。
-//
-// 🔴 **R01 與分支必須是同一次呼叫**，不是兩個入口。R01 建出的 REQUESTED 若沒有立刻
-// 被推走，它會佔住 uq_invcorr_open_per_document 的名額，而**沒有任何排程會來撿它**
-// ⇒ 那份 document 從此再也提不出任何修改請求，且不報錯（#2909 的原始症狀）。
-//
-// 交易邊界：**只有「鎖 → 判定 → 建立」在交易內**。分支的執行（Execute）在交易外，
-// 因為 R03 中間有一次跨服務 gRPC——把它包進來等於讓 DB 連線等網路往返。
-// 代價是「已建立 REQUESTED 但分支執行失敗」這個窗口，而那正是 correction 有
-// REQUESTED 這個狀態的理由：買家看得到、ADM 查得到、重送會被閘門擋住並讀回原件。
 func (u *Correction) Submit(ctx context.Context, in SubmitCorrectionInput) (ExecuteCorrectionResult, error) {
 	at := u.now()
 	correctionID := u.newID()

@@ -61,22 +61,6 @@ export function discoverPermanentRedirects(): PermanentRedirect[] {
 	}));
 }
 
-/**
- * 只做重導、不渲染任何東西的 `page.tsx`。
- *
- * ⚠️ 這些路由在 App Router 的檔案掃描裡與一般頁面**長得一模一樣**，但它們永遠不會
- * 回 200 —— `redirect()` 在 server component 裡丟出的是 307。把它們留在
- * 「canonical public static page serves 200」的受測集合裡，那支測試就必然紅，
- * 而紅的原因與它要守的東西（頁面壞掉）無關。
- *
- * 為什麼不改成 `next.config.ts` 的 `permanent: true` redirect：那會把語意從
- * **暫時**改成**永久**（308），瀏覽器與搜尋引擎會快取它。對一個暫時的
- * 入口而言那是更強的承諾，不該為了讓測試變綠而做出去。
- *
- * 判準刻意保守：整支檔案除了 import 與 `export default function Page()` 之外
- * 只有一個 `redirect(...)` 呼叫。有任何其他渲染邏輯的頁面**不算**，因為那種頁面
- * 真的可能回 200。
- */
 export function isRedirectOnlyPageSource(src: string): boolean {
 	if (!/\bredirect\s*\(/.test(src)) return false;
 	const body = src.match(

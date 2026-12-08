@@ -7,20 +7,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext/icu"
 )
 
-// ModuleModel 是一個模組 text/ 目錄的句子（§2.6）。
 type ModuleModel struct {
 	Dir  string
 	Keys []*ModuleKey
-	// Files 是正規化後的來源檔（語系 → 檔），給 -write 用。
+
 	Files map[string]*File
 }
 
-// ModuleKey 是模組的一句：key 是 lower_snake 的點分路徑。
 type ModuleKey struct {
 	Key    string
 	Params []Param
 	Msgs   map[string]*Msg
-	// Staff 表示這句的受眾是後台員工：宣告在來源語系檔的 staff 段，只有 zh-TW（ADR D1）。
+
 	Staff bool
 }
 

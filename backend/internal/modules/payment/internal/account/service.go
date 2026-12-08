@@ -30,15 +30,13 @@ const (
 	sweepBatch             = 100
 	eventGrace             = time.Minute
 	createIdle             = 10 * time.Minute
-	// IdempotencyRetention 是金流商保證同一把冪等鍵回同一個結果的時間（Stripe 保存 30 天）；超過之後重送同一把鍵可能建出新的帳戶，所以從不對超過它的鍵重送。
+
 	IdempotencyRetention = 30 * 24 * time.Hour
-	// UnresolvedDeadline 是「呼叫過、沒有外部 ID」的列從 create_called_at 起最久等多久（D63）：期限內週期掃描以同一把鍵重送取回 ID；到了仍了結不了就進終局
-	// （清理的列進 purge_blocked，其餘進建立失敗），不再重送、不換新鍵、不列出。必須小於 IdempotencyRetention，所以任何重送都在保存期內。
+
 	UnresolvedDeadline = 7 * 24 * time.Hour
-	// PurgeDeadline 是列被標成等待清理之後，仍然關不掉或問不到 provider 的最長時間，超過進終局（D60：既有重試是單一 job 8 次約 80 分鐘、掃描每 15 分鐘，
-	// 7 天涵蓋金流商故障與金鑰設定修正）。
+
 	PurgeDeadline = 7 * 24 * time.Hour
-	// EventRetention 是收款事件原始 payload 在 inbox 的保存期（D29）：涵蓋 Stripe 重送事件的 3 天與事後查核的時間。
+
 	EventRetention = 30 * 24 * time.Hour
 	syncProcessor  = "payment.account_sync"
 	eventProcessor = "payment.account_event"
@@ -47,23 +45,18 @@ const (
 
 const _ = uint64(IdempotencyRetention - UnresolvedDeadline - 1)
 
-// Owners 是擁有者（店家）的查詢，由組裝點以 seller 與 identity 的公開 API 實作（payment 是葉節點，不讀上層）。建立 job 與補排建立只為營運中的擁有者
-// 建立外部帳戶；聯絡信箱在建立外部帳戶的當下讀（D50），payment 不保存它的副本。
 type Owners interface {
 	OwnerActive(ctx context.Context, storeID int64) (bool, error)
-	// OwnerContactEmail 回傳擁有者目前的聯絡信箱（已正規化）；沒有可用的信箱時 ok 是 false。
+
 	OwnerContactEmail(ctx context.Context, storeID int64) (email string, ok bool, err error)
 }
 
-// Deps 外部依賴；clock 由組裝點注入。Provider 為 nil 表示沒有設定收款開通：RequestAccount 什麼都不做，開通相關的呼叫回 FailedPrecondition，
-// 這時不需要 Inbox 與 Owners；設定了 Provider 時兩者必填。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Jobs   jobs.Enqueuer
 	Inbox  *inbox.Inbox
-	// Audit 是 platform 的後台動作紀錄（D62）：管理員的寫入（重試建立、重試關閉、刪除對應）在領域變更的同一個 transaction 內寫一筆。
-	// 必填：沒有紀錄的後台寫入不成立，缺了在建構時 panic，不等到第一次後台寫入才發現。
+
 	Audit    *adminaudit.Log
 	Provider Provider
 	Owners   Owners
@@ -71,10 +64,8 @@ type Deps struct {
 	Logger   *slog.Logger
 }
 
-// Service 是收款帳戶的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務；設定了 provider 時把它的事件處理登記到 inbox。
 func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Audit == nil || d.Now == nil || d.Logger == nil {
 		panic("payment/account: missing dependency")
@@ -89,14 +80,8 @@ func New(d Deps) *Service {
 	return s
 }
 
-// Configured 回傳是否設定了 provider。
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
-// RequestAccount 在擁有者核准的 transaction 內（呼叫方的 ctx）寫「建立中」的帳戶列並排入以 store_id 為唯一鍵的建立 job（D16、D19）；列寫入時由
-// 資料庫產生建立用的冪等鍵 UUID。已有列時不改它（INSERT ON CONFLICT DO NOTHING：呼叫方已鎖住上層的列，不再等下層 payment 的既有列，
-// platform/lockorder），關店再開沿用同一個外部帳戶；既有列還沒完成建立、也沒有進入建立失敗時重新排入建立 job（唯一鍵合併）。
-// 聯絡信箱不在這裡讀也不存：建立 job 在呼叫 provider 的當下才向擁有者讀（D50）。這裡不呼叫 provider（規則 5）。
-// 既有列已標記等待清理（purge_pending_at）時回 FailedPrecondition，呼叫方的核准隨之失敗。沒有設定 provider 時什麼都不做。
 func (s *Service) RequestAccount(ctx context.Context, storeID int64, now time.Time) error {
 	if s.d.Provider == nil {
 		return nil
@@ -129,7 +114,6 @@ func requestOutcome(row store.PaymentAccount) (enqueue bool, err error) {
 	return createWanted(row), nil
 }
 
-// ToModel 轉成對外的型別。
 func ToModel(r store.PaymentAccount, now time.Time) model.PaymentAccount {
 	return model.PaymentAccount{
 		PurgePendingAt: r.PurgePendingAt, CreateUnresolved: createUnresolved(r, now), PurgeReplayPending: r.PurgeReplayRequestedAt != nil,
@@ -155,7 +139,6 @@ func blockedAsUnresolved(r store.PaymentAccount) bool {
 	return r.PurgeBlockedReason != nil && strings.HasPrefix(*r.PurgeBlockedReason, blockUnresolvedCreation)
 }
 
-// Account 讀擁有者的收款帳戶；還沒有（沒有核准過）回 NotFound。
 func (s *Service) Account(ctx context.Context, storeID int64) (model.PaymentAccount, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.PaymentAccount{}, err
@@ -170,15 +153,6 @@ func (s *Service) Account(ctx context.Context, storeID int64) (model.PaymentAcco
 	return ToModel(row, s.d.Now().UTC()), nil
 }
 
-// Ensure 是建立 job 的內容：先讀本地列，確認擁有者營運中（Owners），在 transaction 外讀擁有者目前的聯絡信箱（D50），分兩步建立外部帳戶（D55、D59）：
-//  0. 呼叫 provider 之前先在 transaction 內記「已呼叫」的時刻（create_called_at；之後列上分得出「從沒呼叫」與「結果不明」）；
-//  1. 取得外部 ID（同一把冪等鍵重送得到同一個帳戶；結果不明超過 UnresolvedDeadline 的列不重送，進建立失敗，D63），
-//     拿到 ID 立刻在 transaction 內寫進列（不等第二步）；
-//  2. 完成設定（寫入信箱與收款設定），成功才在 transaction 內記 create_completed_at 並排入同步 job：從這一刻起帳戶才算已建立，可以開通、輪詢、同步。
-//
-// 已完成建立、已進入失敗、等待清理、擁有者已關閉時什麼都不做。擁有者沒有聯絡信箱時不呼叫 provider，視為永久失敗（重試不會憑空生出信箱；擁有者補填之後由管理員重試建立）。
-// 暫時性的失敗回傳錯誤由 River 退避重試；final 為 true（最後一次嘗試）或失敗是永久的時，記下建立失敗的時刻（進後台待辦 PAYMENT_ACCOUNT_CREATE_FAILED）並結束；
-// 第一步已寫進列的外部 ID 不會因此丟掉，管理員重試建立從第二步接續。
 func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 	p := s.d.Provider
 	if p == nil {
@@ -362,9 +336,6 @@ func (s *Service) createFailed(ctx context.Context, storeID int64, callErr error
 	})
 }
 
-// Resolve 是「呼叫過、沒有外部 ID」的非清理列的了結（D63）：期限內以列的同一把冪等鍵重送 AcquireAccount 取回 ID 寫進列（不論擁有者是否營運中、是否已記建立失敗；
-// 取回之後列是半建立：擁有者營運中時由建立的保底補排接續第二步，建立失敗的列等管理員重試）；超過 UnresolvedDeadline 仍沒有 ID 就進建立失敗（後台待辦），不重送、不換新鍵。
-// 等待清理的列不在這裡：清理 job 對它做同樣的重送與終局（purgeReplay、purgeUnresolved）。暫時性失敗回傳錯誤由 River 重試，最後一次嘗試仍失敗就留著給下一次掃描。
 func (s *Service) Resolve(ctx context.Context, storeID int64, final bool) error {
 	p := s.d.Provider
 	if p == nil {
@@ -420,10 +391,6 @@ func (s *Service) storeResolved(ctx context.Context, storeID int64, id string) e
 	return nil
 }
 
-// Replay 是管理員在冪等鍵保存期內重試「結果不明、已超過 UnresolvedDeadline」的列（D63）：建立失敗的列，或清理終局（unresolved_creation）的列（RetryPurge）；
-// 清理終局的列取回 ID 之後走 replayIntoPurge（清除終局、重設等待清理的時刻、重新排入清理，由清理關閉帳戶，D52）。以下說的是建立失敗的列：列保持建立失敗（週期掃描因此不會再把它標成終局），
-// 以列上同一把鍵重送 AcquireAccount；取回 ID 就在同一個 transaction 寫進列、清空建立失敗並排入建立 job 接續第二步。已呼叫的時刻與鍵都不變。
-// 超過 IdempotencyRetention、列已不是這個狀態時什麼都不做。永久失敗或最後一次嘗試仍失敗只記警示 log，列留在建立失敗，管理員可再重試。
 func (s *Service) Replay(ctx context.Context, storeID int64, final bool) error {
 	err := s.replay(ctx, storeID, final)
 	if err != nil && !final {
@@ -545,8 +512,6 @@ func (s *Service) replayIntoPurge(ctx context.Context, q *store.Queries, locked 
 	return enqueuePurge(ctx, s.d.Jobs, locked.StoreID)
 }
 
-// ForgetOwners 在呼叫方（擁有者個資清理）的 transaction 內，為每個擁有者排入「關閉外部帳戶後刪除帳戶列」的 job（唯一鍵 store_id）：呼叫方已鎖住上層的列，
-// 不在同一個 transaction 等下層 payment 的列（platform/lockorder），關閉與刪除由本模組的 job 做。沒有 ID 時什麼都不做。
 func (s *Service) ForgetOwners(ctx context.Context, storeIDs []int64) error {
 	if len(storeIDs) == 0 {
 		return nil
@@ -594,16 +559,6 @@ const (
 	blockUnresolvedCreation  = "unresolved_creation"
 )
 
-// Purge 是「關閉後刪除」job 的內容（D52、D59）：第一步，每一列先在自己的 transaction 標成等待清理（purge_pending_at，之後任何錯誤、逾時或程序被殺都有週期掃描接手），
-// 標好之後重讀列，依 planPurge 處理：
-//   - 從沒呼叫過 provider 的列直接刪，不需要 provider；
-//   - 有外部 ID 而 provider 可用：在 transaction 外先讀帳戶、照它實際的設定關閉（冪等：已關閉視為成功），成功才刪列並把它外部帳戶在 inbox 的未處理事件標為已處理；
-//   - 呼叫過、沒有外部 ID、provider 可用：UnresolvedDeadline（7 天）內以同一把鍵取得 ID 寫回再關閉；超過進終局（unresolved_creation），不重送、不列出（D63）；
-//   - 呼叫過、問不到 provider（沒有設定或不同）：列留著。
-//
-// 終局：provider 明確拒絕（永久失敗），或標成等待清理已超過 purgeDeadline（7 天，D60）而仍然關不掉或問不到 provider，列標成 purge_blocked_at（原因 purge_blocked_reason），
-// 進後台待辦 PAYMENT_ACCOUNT_PURGE_STUCK，週期掃描與這個 job 都不再處理它，直到管理員「重試關閉」或「刪除對應」。暫時性的失敗回傳錯誤由 River 退避重試；
-// 最後一次嘗試仍失敗而還沒逾期時列留著（已標記），週期掃描重排。
 func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.PaymentAccountByStore(ctx, storeID)
@@ -722,11 +677,6 @@ func (s *Service) blockPurge(ctx context.Context, storeID int64, reason string) 
 	return err
 }
 
-// RetryPurge 是管理員的「重試關閉」：只有終局的列可以重試。一般的終局清除終局、等待清理的時刻重設成現在，並在同一個 transaction 重新排入清理 job、寫一筆後台紀錄，
-// 紀錄說的是「已要求重試」：關閉本身由之後的清理 job 呼叫 provider。原因是 unresolved_creation（建立結果不明、沒有外部 ID）的終局看冪等鍵保存期（與 RetryCreate 一致，D63）：
-// 還在保存期內，同一把鍵重送一定回同一個帳戶，列保持終局（掃描不會再把它標成終局），同一個 transaction 排入 Replay job，取回 ID 才清除終局並由清理關閉（見 Replay）；
-// 超過 IdempotencyRetention 同一把鍵不再保證回同一個帳戶，不重送，只能刪除對應。
-// 重送排隊中或進行中（purge_replay_requested_at）時再次重試回 FailedPrecondition（K1）。
 func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeID int64) (model.PaymentAccount, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.PaymentAccount{}, err
@@ -778,8 +728,6 @@ func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeI
 	return ToModel(out, s.d.Now().UTC()), nil
 }
 
-// DeleteMapping 是管理員的「已在金流商處理，刪除對應」：只有終局的列可以做；同一個 transaction 寫一筆後台紀錄（platform adminaudit：誰、何時、哪家店，detail 帶 provider 與
-// 外部 ID 與終局原因代碼，D62）並刪列（外部帳戶在 inbox 的未處理事件標為已處理）。不呼叫 provider。重送（RetryPurge 的 Replay）排隊中或進行中時回 FailedPrecondition：重送取回的帳戶 ID 在列被刪之後無人關閉（K1）。紀錄比列活得久，由 internal/app 的營運子命令讀回。
 func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err

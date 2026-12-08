@@ -14,9 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// MaxSubscriptions 是每個程序同時訂閱的上限（A9-D20 R5）。所有訂閱共用一條專用 LISTEN 連線，連線數與訂閱數無關，
-// 上限擋的是記憶體與每次通知的扇出成本：每條訂閱是一個 goroutine、一個容量 1 的 channel 與一次事件查詢。
-// 推論值，不是量測：一個 buyer 同時開幾條 watch 的上限遠小於 500，500 條在單程序的 goroutine 與查詢量上沒有壓力。
 const MaxSubscriptions = 500
 
 const (
@@ -24,7 +21,6 @@ const (
 	reconnectMax = 30 * time.Second
 )
 
-// Hub 用一條專用連線 LISTEN，把通知扇出給程序內的訂閱者。通知只是「這個 run 可能有新事件」的提示，事件的內容與順序以資料庫為準。
 type Hub struct {
 	db     *db.DB
 	max    int
@@ -38,7 +34,6 @@ type Hub struct {
 	count int
 }
 
-// NewHub 建立 Hub；max 是訂閱數上限。
 func NewHub(d *db.DB, max int, logger *slog.Logger) *Hub {
 	h := &Hub{db: d, max: max, logger: logger, sleep: sleepCtx, subs: map[uuid.UUID]map[*Subscription]struct{}{}}
 	h.listenFn = h.listen
@@ -56,14 +51,12 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Subscription 是一個 run 的喚醒訂閱；C 的容量是 1，多次通知合併成一次。
 type Subscription struct {
 	C     chan struct{}
 	runID uuid.UUID
 	hub   *Hub
 }
 
-// Subscribe 訂閱 run 的喚醒；超過上限回 RESOURCE_EXHAUSTED。呼叫端要在讀取事件之前訂閱，之後才不會漏掉中間的通知。
 func (h *Hub) Subscribe(runID uuid.UUID) (*Subscription, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -79,7 +72,6 @@ func (h *Hub) Subscribe(runID uuid.UUID) (*Subscription, error) {
 	return s, nil
 }
 
-// Close 取消訂閱；可以重複呼叫。
 func (s *Subscription) Close() {
 	h := s.hub
 	h.mu.Lock()
@@ -95,7 +87,6 @@ func (s *Subscription) Close() {
 	h.count--
 }
 
-// Count 是目前的訂閱數。
 func (h *Hub) Count() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -127,7 +118,6 @@ func (h *Hub) notifyAll() {
 	}
 }
 
-// Run 維持 LISTEN 連線直到 ctx 結束（回傳 ctx.Err()）；連線中斷時退避重連，重連後喚醒全部訂閱者重新查詢（斷線期間的通知不會補送）。
 func (h *Hub) Run(ctx context.Context) error {
 	backoff := reconnectMin
 	for {

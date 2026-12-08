@@ -11,23 +11,6 @@ import {
 } from "./governance";
 import { isSafeOpaqueId } from "./policy";
 
-/**
- * 代行**授權列**的 DTO、parser 與能力連動規則（backend#2444，七支
- * `/admin/delegated-operations/…` 治理端點）。
- *
- * 與 `governance.ts` 分開的理由：那一份描述「某一次代行做過什麼」，這一份描述
- * 「這家店可不可以被代行、範圍多大」——授權的開通與撤回發生在任何工作階段之前。
- * 解析原語共用 `governance.ts`，不另抄一份（兩套「什麼叫合法時間」必然漂移）。
- *
- * ⚠️ **本檔不得引入任何本地的能力依賴表。** 依賴閉包在 DB 沒有落點，唯一權威是
- * gateway `internal/authz` 經 `GET …/capabilities` 下發的 `dependsOn`。
- * `policy.ts` 的 `CAPABILITY_DEPENDENCIES` 是 preflight 那條路徑的私有副本
- * （它解析的是**已核發**的工作階段範圍，允許比預期窄的組合），本檔一律不引用它：
- * 引用等於讓「授權設定畫面允許送出什麼」由一份沒有人在維護的鏡像決定，而漂移的
- * 症狀是畫面擋掉合法組合、或放行後被後端以 9287 拒絕——兩者都不會有東西轉紅。
- */
-
-/** `chk_sda_source` 的三值（gateway `delegationAuthorizationSources`）。 */
 export const DELEGATION_AUTHORIZATION_SOURCES = [
 	"contract",
 	"ticket",
@@ -36,7 +19,6 @@ export const DELEGATION_AUTHORIZATION_SOURCES = [
 export type DelegationAuthorizationSource =
 	(typeof DELEGATION_AUTHORIZATION_SOURCES)[number];
 
-/** `GrantDelegationAuthorization` 實際走到的 CAS 分支，由伺服端回報。 */
 export const DELEGATION_AUTHORIZATION_OUTCOMES = [
 	"created",
 	"reinstated",
@@ -44,19 +26,17 @@ export const DELEGATION_AUTHORIZATION_OUTCOMES = [
 export type DelegationAuthorizationOutcome =
 	(typeof DELEGATION_AUTHORIZATION_OUTCOMES)[number];
 
-/** gateway `delegatedPaging` 的上界（越界回 9260，不靜默夾值）。 */
 export const DELEGATION_AUTHORIZATION_MAX_PAGE_SIZE = 50;
 
-/** `chk_sda_source_reference`：4–200 字且至少含一個數字。 */
 export const DELEGATION_SOURCE_REFERENCE_MIN_LENGTH = 4;
 export const DELEGATION_SOURCE_REFERENCE_MAX_LENGTH = 200;
-/** `operationReason` / `revokeReason` 同為 1–200 字。 */
+
 export const DELEGATION_REASON_MAX_LENGTH = 200;
 
 export interface DelegationCapabilityDescriptor {
 	value: string;
 	risk: DelegatedAuditRiskLevel;
-	/** **直接**依賴。遞移閉包由本檔的純函式現算，不由後端展開。 */
+
 	dependsOn: string[];
 }
 
@@ -71,7 +51,7 @@ export interface DelegationAuthorization {
 	sourceReference: string;
 	grantedCapabilities: string[];
 	effectiveFrom: string;
-	/** null ＝ 無期限。 */
+
 	effectiveUntil: string | null;
 	approvedByAdminId: string;
 	approvedByAdminName: string;
@@ -80,24 +60,17 @@ export interface DelegationAuthorization {
 	revokedByAdminId: string | null;
 	revokedByAdminName: string | null;
 	revokeReason: string | null;
-	/**
-	 * 伺服端以 now() 逐列評估的結果。**前端不得從三個時間欄自行推導**——客戶端重算
-	 * 一次就會有兩套答案，而其中一套會在邊界時刻說謊。
-	 */
+
 	effective: boolean;
 	createdAt: string;
 	updatedAt: string;
 }
 
-/**
- * 「授權變成什麼」——開通與調整範圍送出的同一組欄位（gateway 也以一支
- * `validateDelegationAuthorizationScope` 共用）。全量語意：未送的欄位不沿用舊值。
- */
 export interface DelegationAuthorizationScope {
 	source: DelegationAuthorizationSource;
 	sourceReference: string;
 	grantedCapabilities: string[];
-	/** null ＝ 無期限。復權時舊列的期限一律被本欄取代（含取代成無期限）。 */
+
 	effectiveUntil: string | null;
 	operationReason: string;
 }
@@ -105,10 +78,7 @@ export interface DelegationAuthorizationScope {
 export interface DelegationAuthorizationLookup {
 	exists: boolean;
 	authorization: DelegationAuthorization | null;
-	/**
-	 * 該店此刻進行中的代行工作階段數。撤回二次確認的**唯一**資料來源：另打工作階段
-	 * 列表去數，看到的不會是撤回所看到的那個瞬間。與 `exists` 正交。
-	 */
+
 	activeSessionCount: number;
 }
 
@@ -123,9 +93,9 @@ export interface DelegationAuthorizationUpdate {
 
 export interface DelegationAuthorizationRevocation {
 	authorization: DelegationAuthorization;
-	/** true ＝ 抵達時已是撤回狀態：沒有欄位被改、沒有稽核列、沒有工作階段被中止。 */
+
 	alreadyRevoked: boolean;
-	/** 恆為陣列。以本欄回報「已同時中止 N 個」，不是撤回前查到的 activeSessionCount。 */
+
 	revokedSessionIds: string[];
 }
 
@@ -134,10 +104,10 @@ export interface DelegationAuthorizationHistoryEntry {
 	authorizationId: string;
 	storeId: string;
 	action: string;
-	/** 後端逐列下發。前端不建 action → 中文對照表（那會是 CodeMeta 的第二份副本）。 */
+
 	actionLabel: string;
 	actorAdminId: string;
-	/** 寫入當下的快照，不是現況 join。 */
+
 	actorDisplayName: string;
 	operationReason: string;
 	source: string | null;
@@ -156,11 +126,6 @@ export interface DelegationAuthorizationHistoryPage {
 	pageSize: number;
 }
 
-/**
- * 能力機器名。**刻意不比對 `policy.ts` 的封閉九值**：那份清單是為 preflight 寫的，
- * 拿它當授權面的白名單，等於後端新增一個能力時 ADM 這一側直接把整份目錄判成契約錯，
- * 而目錄正是要用來告訴前端有哪些能力的東西。
- */
 function parseCapabilityValue(value: unknown): string | null {
 	const parsed = parseText(value, 64);
 	return parsed === null || parsed.length === 0 ? null : parsed;
@@ -403,11 +368,6 @@ export function parseDelegationAuthorizationHistoryEntry(
 	};
 }
 
-/**
- * ⚠️ 單列不合契約時整頁失敗，不是跳過那一列（同 `parseDelegatedAuditLogPage`）：
- * 授權變更歷程是「這家店曾經被撤回過」的唯一痕跡（每店終生一列，復權會就地覆寫），
- * 靜默丟掉一列之後剩下的每一列看起來都正常。
- */
 export function parseDelegationAuthorizationHistoryPage(
 	value: unknown,
 ): DelegationAuthorizationHistoryPage | null {
@@ -445,7 +405,6 @@ function directDependencies(
 	);
 }
 
-/** 目錄順序是唯一的排序依據：任何一組能力在畫面上與送出時都以同一順序出現。 */
 function orderByCatalog(
 	catalog: DelegationCapabilityCatalog,
 	values: Iterable<string>,
@@ -458,10 +417,6 @@ function orderByCatalog(
 	return [...ordered, ...extras];
 }
 
-/**
- * `value` 的**遞移**依賴（不含自己）。目錄若含環，`visited` 讓它停在有限步，
- * 而不是在勾選的當下把分頁凍住。
- */
 export function delegationCapabilityDependencyClosure(
 	catalog: DelegationCapabilityCatalog,
 	value: string,
@@ -478,7 +433,6 @@ export function delegationCapabilityDependencyClosure(
 	return orderByCatalog(catalog, visited);
 }
 
-/** 勾選一項 ⇒ 它的遞移依賴一併勾上。 */
 export function selectDelegationCapability(
 	catalog: DelegationCapabilityCatalog,
 	selected: readonly string[],
@@ -491,11 +445,6 @@ export function selectDelegationCapability(
 	]);
 }
 
-/**
- * 取消一項 ⇒ 所有（遞移）依賴它的項一併取消。
- *
- * 只移除自己會留下一組閉包不完整的選擇，而它要到送出被 9287 拒絕才第一次現形。
- */
 export function deselectDelegationCapability(
 	catalog: DelegationCapabilityCatalog,
 	selected: readonly string[],
@@ -513,13 +462,6 @@ export function deselectDelegationCapability(
 	return orderByCatalog(catalog, remaining);
 }
 
-/**
- * 每個已勾選的項是被哪些**其他已勾選的項**連帶要求的。
- *
- * 非空 ⇒ 該項是連帶勾選，勾選框停用並說明「要取消它，請先取消『X』」。直接讓人
- * 取消它，畫面會在下一刻自己把它勾回來（`selectDelegationCapability` 的閉包），
- * 看起來像壞掉。
- */
 export function delegationCapabilityRequiredBy(
 	catalog: DelegationCapabilityCatalog,
 	selected: readonly string[],
@@ -539,10 +481,6 @@ export function delegationCapabilityRequiredBy(
 	return required;
 }
 
-/**
- * 閉包缺口。送出前的本地校驗：不齊就擋下，不要換一次 9287 往返。
- * 後端仍是權威（同一份規則的最後一道），這裡擋的是可預見的失敗。
- */
 export function missingDelegationCapabilityDependencies(
 	catalog: DelegationCapabilityCatalog,
 	selected: readonly string[],
@@ -560,12 +498,6 @@ export function missingDelegationCapabilityDependencies(
 	return orderByCatalog(catalog, missing);
 }
 
-/**
- * 已選項裡目錄認不得的值。來源是版本落差（既有授權列帶著本版目錄沒有的能力）。
- *
- * 不靜默丟掉：丟掉會讓「調整授權範圍」在送出時把那些能力一併撤掉，而畫面從未
- * 顯示過它們，操作者不會知道自己縮小了範圍。改為擋下並明說。
- */
 export function unknownDelegationCapabilities(
 	catalog: DelegationCapabilityCatalog,
 	selected: readonly string[],
@@ -574,11 +506,6 @@ export function unknownDelegationCapabilities(
 	return [...new Set(selected)].filter((value) => !known.has(value)).sort();
 }
 
-/**
- * `<input type="datetime-local">` 給的是本地時間、無時區；gateway 只收
- * `YYYY-MM-DDTHH:mm:ssZ`（秒精度，帶毫秒會被 `delegationEffectiveUntilRE` 擋掉）。
- * 空字串 ＝ 無期限 ⇒ `null`（送 null 而不是省略欄位：復權時舊值一律被本欄取代）。
- */
 export function toDelegationEffectiveUntil(local: string): string | null {
 	if (!local.trim()) return null;
 	const parsed = new Date(local);
@@ -586,7 +513,6 @@ export function toDelegationEffectiveUntil(local: string): string | null {
 	return parsed.toISOString().replace(/\.\d{3}Z$/u, "Z");
 }
 
-/** 反向：把授權列的 UTC 值填回 `datetime-local`（本地時區，分鐘精度）。 */
 export function toDelegationLocalDateTime(iso: string | null): string {
 	if (!iso) return "";
 	const parsed = new Date(iso);
@@ -595,7 +521,6 @@ export function toDelegationLocalDateTime(iso: string | null): string {
 	return new Date(offset).toISOString().slice(0, 16);
 }
 
-/** `chk_sda_source_reference`：4–200 字且至少含一個數字。 */
 export function isDelegationSourceReference(value: string): boolean {
 	const trimmed = value.trim();
 	const length = [...trimmed].length;
@@ -611,14 +536,6 @@ export function isDelegationOperationReason(value: string): boolean {
 	return length >= 1 && length <= DELEGATION_REASON_MAX_LENGTH;
 }
 
-/**
- * 業務碼 → 下一步。**一律以碼分派，不看 HTTP status**：9286（找不到授權設定）就是
- * 404，而 404 同時也是「這個環境沒有這支端點」的形狀——拿 status 分派會把「這家店
- * 還沒開通」講成「代行營運未啟用」，而後者的下一步是找維運，前者是按下開通。
- *
- * BFF 的 `safeUpstreamError` 不透傳上游訊息（可能夾帶憑證或內部拓撲），所以文案在
- * 這裡。碼本身仍一併顯示，客服／工單據它追。
- */
 export const DELEGATION_AUTHORIZATION_ERROR_MESSAGES: Record<number, string> = {
 	401: "管理員登入已失效，請重新登入後再試。",
 	9260: "送出的內容不符合授權設定的格式要求，請檢查後重試。",

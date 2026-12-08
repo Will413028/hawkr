@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 import { access, readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
-/**
- * 商家通報（/admin/violation-reports）頁面的接線（讀原始碼的結構性不變式；行為由 report-*、case-detail-page 等測試覆蓋）：
- * 路由、側欄、舊頁與舊測試已刪、對話框都登記在 a11y 清單、三個建立措施的入口都帶來源案件、頁面不走舊的 REST。
- */
-
 const ROOT = "src/app/admin/violation-reports";
 const exists = (path: string) =>
 	access(path).then(

@@ -7,32 +7,12 @@ import {
 } from "@/lib/codemeta/enums";
 import { foldInvoiceDocumentStatus } from "@/lib/invoices/documentStatus";
 
-/**
- * B09｜買家發票中心的狀態 pill 契約：**pill 上寫的標籤，必須等於它按下去真的篩得
- * 出來的那一組文件**。
- *
- * 為什麼需要這一支：`STATUS_FILTERS` 的每顆 pill 把自己的 `value` 原封不動當成
- * `status=` 送給端點 68 ⇒ 後端用**原值**過濾；而列表列上的狀態 Chip 走
- * `foldInvoiceDocumentStatus` 的**買家投影**。兩張表只要有一顆對不上，pill 就會說謊：
- * 點「已作廢」只回 `VOIDED` 那一半，另一半 `SUPERSEDED` 在畫面上同樣寫著「已作廢」
- * 卻憑空消失，全程 HTTP 200、零錯誤、四道 gate 全綠（實測：把 `NOT_APPLICABLE`
- * 換成 `VOIDED`，lint / tsc / test:unit / architecture:check 逐項與變異前相同）。
- *
- * 🔴 **1:1 集合一律「推導」不得「寫死」**：底下不出現任何一個狀態碼字面值。合法的
- * pill 集合＝對 CodeMeta 的**全值域**各跑一次 fold、依折疊後的 label 分桶、取桶大小
- * 為 1 者。寫死那四個碼等於把 `documentStatus.ts` 抄第二遍——後端把第 12 個狀態折進
- * 「處理中」時，抄本不會跟著重算，而這支測試存在的理由正是那一刻。
- */
-
-/** CodeMeta 的完整值域（不是手打清單——新增狀態時這裡要自動看得到）。 */
 const ALL_STATUSES: readonly string[] = Object.values(InvoiceDocumentStatus);
 
-/** 非「全部」的 pill。空字串是 sentinel（不送 `status=`），不受本契約拘束。 */
 const PILL_VALUES: readonly string[] = STATUS_FILTERS.map(
 	(item) => item.value as string,
 ).filter((value) => value !== "");
 
-/** 依「折疊後的 label」把全值域分桶：label → 折到該 label 的所有原值。 */
 function bucketsByFoldedLabel(): Map<string, string[]> {
 	const buckets = new Map<string, string[]>();
 	for (const status of ALL_STATUSES) {
@@ -44,7 +24,6 @@ function bucketsByFoldedLabel(): Map<string, string[]> {
 	return buckets;
 }
 
-/** 桶大小 == 1 ⇒ 該 label 只由這一個原值產生 ⇒ 它是買家投影 1:1 的狀態。 */
 function oneToOneStatuses(): Set<string> {
 	const out = new Set<string>();
 	for (const members of bucketsByFoldedLabel().values()) {

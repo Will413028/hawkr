@@ -13,23 +13,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/client/amego"
 )
 
-// TestFailDocumentPersistsReasonForSeller 守「賣家看得到為什麼卡住」。
-//
-// 賣家收到 `invoice.issue_failed.seller`，文案逐字寫著「請至賣家中心的『發票異常作業』
-// **查看原因**並處理」。他到那裡看到的唯一「為什麼」是
-// `InvoiceJobInfo.manual_reason_code`，而它讀的是 `invoice_documents.manual_reason_code`。
-//
-// 🔴 2026-09-05 實查：三個 settle* 都算好了 CodeMeta 理由碼傳進 failDocument，
-// 而它只落 `invoice_status_history.reason_code`——那張表**不在任何賣家可見的 DTO 裡**
-// ⇒ document 那一欄恆為 NULL、P2 事件的 FailureReasonCode 也恆為空
-// （後者讀的是載入時的 doc 快照，那時還沒寫）。畫面上只剩一個狀態 badge。
-//
-// 最嚴重的是 SELLER_TRACK_INSUFFICIENT（AMEGO 3040111）：它的處置與其他失敗**相反**
-// ——重試多久都不會好，賣家必須去財政部配字軌。看不到原因的賣家只會反覆按重試，
-// 而每按一次只是燒掉一次 attempt。
-//
-// ⚠️ 本測試守後端這一半；前端有沒有把它渲染出來由 website 的
-// `manualReasonNotice.unit.test.ts` 守。**兩者缺一，賣家都看不到原因。**
 func TestFailDocumentPersistsReasonForSeller(t *testing.T) {
 	cases := []struct {
 		name string
@@ -75,17 +58,6 @@ func TestFailDocumentPersistsReasonForSeller(t *testing.T) {
 	}
 }
 
-// TestMarkIssuedClearsStaleFailureReason 是上一支的**必要配對**。
-//
-// 🔴 在 ISSUE_FAILED 開始寫 manual_reason_code 之前，本欄只有 AWAITING_MANUAL 會設，
-// 而離開它的唯一路徑（ResumeInvoiceDocumentFromManual）已經清了 ⇒ 到得了 ISSUED 時
-// 它必然是 NULL。**加了新的寫入者就必須回頭看清除者**：J18／J19（ADM 重試）與
-// J33（字軌恢復自動回 READY）都不經過那三個清除者 ⇒ 不在 ISSUED 清掉的話，
-// 一張重試後成功的發票會永遠掛著上一次的失敗理由，而賣家中心與 ADM 都會在一個
-// SUCCEEDED 的作業旁邊顯示「原因：賣家字軌不足」。
-//
-// 判準錨在 SQL 本文而不是跑一次 UPDATE：清除與否是那一句的性質，
-// 而這一層的 fake 不會重現 SQL 的 SET 子句。
 func TestMarkIssuedClearsStaleFailureReason(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "db", "queries", "invoice_documents.sql"))
 	if err != nil {

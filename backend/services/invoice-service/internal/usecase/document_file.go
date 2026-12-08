@@ -15,34 +15,26 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// FileActorKind 是三個合法讀者面。值域刻意封閉：新增第四個讀者要回來改這裡，
-// 而不是在某個 handler 裡多寫一個 if。
 type FileActorKind int
 
 const (
-	// FileActorBuyer：述詞 ＝ 這份文件的 recipient_ref_id 是這位買家。
 	FileActorBuyer FileActorKind = iota
-	// FileActorSeller：述詞 ＝ 這份文件的 issuer 解析出來的 store_id 是這位賣家。
+
 	FileActorSeller
-	// FileActorAdmin：ADM 沒有 ownership 概念（§6.1.4 的路由表逐字），
-	// 授權在 gateway 的 admin group ⇒ 這裡只驗文件存在。
+
 	FileActorAdmin
 )
 
-// FileRequest 是一次取檔請求。
 type FileRequest struct {
 	Actor      FileActorKind
 	DocumentID int64
-	// BuyerID／StoreID 依 Actor 二選一。**缺值即 fail-closed**：
-	// 反代路徑上這兩個值來自 gateway 注入的 header，注入失敗時 header 會是空的，
-	// 而空值配上「沒有述詞就不篩」的實作等於全部放行（§6.1.4 逐字要求 fail-closed）。
+
 	BuyerID int64
 	StoreID int64
-	// Style 是 PDF 版面。空字串 ＝ 用文件自己算出來的預設。
+
 	Style string
 }
 
-// FileResult 是取檔結果的中介資料（端點 10／70 回這個，不回 bytes）。
 type FileResult struct {
 	DocumentID int64
 	ObjectKey  string
@@ -50,18 +42,10 @@ type FileResult struct {
 	Style      string
 }
 
-// SecureAssetReader 是把機敏檔讀回位元組的出向面（實作在 client/media）。
-//
-// 介面宣告在消費端：本層只需要「給我 key 與 refID，還我 bytes」，
-// 不需要知道 media 的 ref_type 值域，也不該知道它是 gRPC 還是 HTTP。
 type SecureAssetReader interface {
 	ReadSecure(ctx context.Context, objectKey, refID string) (data []byte, contentType, filename string, err error)
 }
 
-// DocumentFile 是 PDF 授權下載 usecase。
-//
-// 它刻意**沒有** TxManager 與 ProviderClient：下載不寫資料、也不打 AMEGO
-// （AMEGO 的 file_url 只在 INV.pdf 抓檔那條路徑上出現，且絕不外流——§6.1.4 鐵則 1）。
 type DocumentFile struct {
 	documents domain.DocumentRepository
 	media     SecureAssetReader
@@ -69,7 +53,6 @@ type DocumentFile struct {
 	log       *zap.Logger
 }
 
-// NewDocumentFile 組出 PDF 授權下載 usecase。
 func NewDocumentFile(
 	documents domain.DocumentRepository,
 	media SecureAssetReader,
@@ -82,11 +65,6 @@ var allowedStyles = map[string]struct{}{
 	"0": {}, "1": {}, "2": {}, "3": {}, "5": {},
 }
 
-// Resolve 做完整條授權判定並回中介資料。**不讀 bytes。**
-//
-// 端點 10／70（JSON）與三條 /file/content（bytes）共用它，理由是那兩條路徑對
-// 「誰能拿」的答案必須逐字相同：分兩份實作時，其中一份長胖就會出現
-// 「列表說可以下載、下載說沒有這份」或者更糟的反向。
 func (u *DocumentFile) Resolve(ctx context.Context, req FileRequest) (FileResult, error) {
 	doc, err := u.authorize(ctx, req)
 	if err != nil {
@@ -113,7 +91,6 @@ func (u *DocumentFile) Resolve(ctx context.Context, req FileRequest) (FileResult
 	}, nil
 }
 
-// Read 做完 Resolve 之後把 bytes 取回來。三條 /file/content 用它。
 func (u *DocumentFile) Read(ctx context.Context, req FileRequest) (FileResult, []byte, string, error) {
 	res, err := u.Resolve(ctx, req)
 	if err != nil {
@@ -205,10 +182,6 @@ func errDocumentNotFound() error {
 	return pkgerrors.NewBusiness(bizcode.InvoiceDocumentNotFound, "文件不存在")
 }
 
-// ErrInvalidFileStyle ＝ style 不在 §6.1.4 鐵則 3 的白名單內。
-//
-// 做成 sentinel 而不是業務碼：它是**參數格式**錯誤（400），而業務碼的出口是
-// 200 ＋ envelope。兩個邊界（gRPC 與 /file/content）各自把它折成自己的 400。
 var ErrInvalidFileStyle = errors.New("invoice: download style is outside the whitelist {0,1,2,3,5}")
 
 func mapToNotFound(err error) error {

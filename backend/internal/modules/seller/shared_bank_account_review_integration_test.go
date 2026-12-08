@@ -45,10 +45,6 @@ func (f *fixture) sanctionedThenShared(t *testing.T) (m Measure, accountO int64,
 	return m, accountO, sO
 }
 
-// 處分建立之後才同步的同一個 fingerprint 產生一筆：種類、對象的鍵、店家、開始（那筆 fingerprint 的寫入時間）與期限（168 小時）。
-// 重複同步不增加；金鑰環兩把金鑰（每個 fingerprint 兩列）仍是一筆；不同的 fingerprint 不產生；列的 item_id 同種類內唯一。
-// mutation：拿掉 hash 比對（view 的 f.hash = mi.hash）→ 不同 fingerprint 的帳號 N 也出現，筆數不符；
-// 把 GROUP BY 的 account_id 拿掉或不分組 → 兩把金鑰出現兩列；開始時間改 max → 開始時間斷言失敗。
 func TestSharedBankAccountIsQueuedForAFingerprintSyncedAfterTheSanction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -76,8 +72,6 @@ func TestSharedBankAccountIsQueuedForAFingerprintSyncedAfterTheSanction(t *testi
 	}
 }
 
-// 處分建立之前就有的 fingerprint 不進待辦（處分頁的關聯帳號已看得到），但關聯帳號仍列出它，而且不在待辦。
-// mutation：拿掉 h.created_at > m.created_at → 這裡出現一筆。
 func TestSharedBankAccountExistingBeforeTheSanctionIsNotQueued(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -96,10 +90,6 @@ func TestSharedBankAccountExistingBeforeTheSanctionIsNotQueued(t *testing.T) {
 	}
 }
 
-// 處分頁的關聯帳號列帶「在待辦」；標為已檢視之後離開待辦、帶已檢視時間；重複標記成功、不改原來的時間與管理員。
-// 不是命中的帳號與不存在的措施回 NotFound（不寫入）；處分撤銷之後待辦消失。
-// mutation：拿掉 NOT EXISTS measure_linked_reviews → 標記後仍在待辦；標記改成 ON CONFLICT DO UPDATE → 時間被改；
-// 拿掉 BankFingerprintHitExists → 對沒命中的帳號也寫入而不是 NotFound。
 func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -144,8 +134,6 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 	}
 }
 
-// 處分撤銷之後待辦消失（處分不在 effective_measures）；命中的帳號自己被處分時不列（它已在處分之下）。
-// mutation：拿掉 effective_measures(at) 的 join → 撤銷後仍在；拿掉 NOT EXISTS (… x.account_id = h.account_id) → O 被停權後仍在。
 func TestSharedBankAccountDisappearsWhenTheSanctionIsRevokedOrTheHitAccountIsSanctioned(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -167,8 +155,6 @@ func TestSharedBankAccountDisappearsWhenTheSanctionIsRevokedOrTheHitAccountIsSan
 	}
 }
 
-// 命中的店家取帳號最近的 stint（store_id 最大的，含已關閉）：與處分頁關聯帳號的店家（CurrentStore，沒有時 LatestStoreOfAccount）是同一家。
-// mutation：SQL 取最早的 stint（ORDER BY s.store_id）或用 fingerprint 的來源 stint → 兩邊不同家，斷言失敗。
 func TestSharedBankAccountStoreIsTheSameAsTheLinkedAccountRow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -194,10 +180,6 @@ func TestSharedBankAccountStoreIsTheSameAsTheLinkedAccountRow(t *testing.T) {
 	}
 }
 
-// 處分建立之前這一對就已命中的帳號，之後同一個 fingerprint 再多出較晚的列（金鑰輪替之後補上新金鑰的列）也不進待辦：
-// 時間條件看這一對全部命中列的最早寫入時間，不逐列過濾。命中要求 (hash, key_id) 與處分的快照相等，所以被處分的帳號 S 要在處分前
-// 就用兩把金鑰的金鑰環同步（快照含兩把金鑰的 hash）；O 處分前只用舊金鑰同步一列，處分後用金鑰環再同步，多出的新金鑰列晚於處分、也命中快照。
-// mutation：WHERE 加 h.created_at > m.created_at 並把 HAVING min(h.created_at) > m.created_at 改成 HAVING true → 較晚的新金鑰列單獨通過，這裡出現一筆。
 func TestSharedBankAccountHitBeforeTheSanctionStaysOutWhenLaterRowsAppear(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

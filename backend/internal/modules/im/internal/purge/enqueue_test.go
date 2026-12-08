@@ -7,7 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 )
 
-// 排入前的驗證（原本由已刪除的表的 CHECK 守）：身分種類要合法、id 要為正；不合法的不碰 Jobs。
 func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 	t.Parallel()
 	s := New(Deps{})

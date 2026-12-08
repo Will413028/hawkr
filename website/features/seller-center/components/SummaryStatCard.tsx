@@ -2,7 +2,6 @@ import type * as React from "react";
 
 export type SummaryStatTint = "primary" | "accent" | "info" | "secondary";
 
-/** Return the next index for a single-row tablist, including edge wrapping. */
 export function nextSummaryTabIndex(
 	key: string,
 	currentIndex: number,
@@ -25,16 +24,6 @@ export function nextSummaryTabIndex(
 	}
 }
 
-/**
- * One stat tile in the workspace summary row (orders / inventory / etc).
- *
- * Static usage: pass `value`, renders as a plain `<div>`.
- *
- * Clickable usage (e.g. SellerOrdersPage tab-as-card pattern): pass
- * `onClick` to turn the tile into a `<button role="tab">`, and use
- * `active` to highlight the current selection. Values stay mounted for every
- * tile so count refetches and tab changes do not resize the summary row.
- */
 export function SummaryStatCard({
 	label,
 	value,

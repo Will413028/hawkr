@@ -122,10 +122,6 @@ func TestOperationFSMMatchesSQL(t *testing.T) {
 	}
 }
 
-// TestOperationTerminalStatesHaveNoOutgoingEdge 守「終態真的是終態」。
-//
-// 終態列表若與轉移表分家，就會出現「宣告是終態、卻有一條邊從它出去」——
-// 那條邊會被當成不可能發生而沒有人測它。
 func TestOperationTerminalStatesHaveNoOutgoingEdge(t *testing.T) {
 	terminal := map[string]bool{}
 	for _, s := range OperationTerminalStates {
@@ -155,23 +151,6 @@ func sortedKeys(m map[string]bool) []string {
 
 var sqlDocEdgesNotInFSM = map[string]string{}
 
-// TestDocumentFSMMatchesSQL 是 M1 側的對帳，與 TestOperationFSMMatchesSQL 同一把尺。
-//
-// 🔴 為什麼補這一支：M2 有對帳而 M1 沒有，於是
-// `fsm.DocumentTransitions`／`CheckDocument` 在非測試碼**零 import** ——
-// 它就是本檔檔頭批評的那個「沒有人讀的 SSOT」，只是換一張表。
-// 今天（2026-09-05）實測零漂移 ⇒ 這是**gate 缺口**不是資料缺口；補上它是為了讓
-// 下一次「SQL 放寬了而 fsm 沒跟上」有人出聲。
-//
-// 觀測窗與 M2 那一支完全相同（見檔頭）：看得到「SQL 放寬而 fsm 沒跟上」，
-// 看不到「fsm 有而 SQL 沒有」與跨表守衛。
-//
-// ⚠️ **刻意沒有配對的 TestDocumentTerminalStatesHaveNoOutgoingEdge**：
-// M1 的終態一致性已經由 `document_test.go:TestDocumentTerminalStates` 的內層迴圈守著，
-// 而且它帶了一個**有明文理由的例外**（VOIDED —— §7.3.1 的終態清單列了它，
-// 同一節的轉換表卻有 `VOIDED → SUPERSEDED`，mermaid 也畫了；dev 實測該邊發生過 12 次）。
-// 在這裡再寫一份不帶例外的同名檢查，只會得到一個與既有測試互相矛盾的第二份判準
-// ——那比沒有更糟（`.claude/rules/06-no-small-tails.md` §3.10）。
 func TestDocumentFSMMatchesSQL(t *testing.T) {
 	edges := parseStatusEdges(t, "invoice_documents.sql", "invoice_documents")
 	if len(edges) < 10 {

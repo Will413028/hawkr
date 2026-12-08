@@ -167,7 +167,6 @@ func (f *catalogBuyerFixture) subscriptions(ctx context.Context, sku uuid.UUID) 
 	return n
 }
 
-// 收藏數與收藏列在同一個 transaction 內進退（D3）：收藏 +1、取消 -1；重複收藏不重複計數；收藏之後的訂閱者失敗讓整個收藏回滾，收藏數不變。
 func TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction(t *testing.T) {
 	ctx := context.Background()
 	f := newCatalogBuyerFixture(t)
@@ -206,7 +205,6 @@ func TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction(t *testing.T) {
 	}
 }
 
-// 收藏不存在的商品被拒絕（catalog 回找不到），收藏列沒有留下。
 func TestFavoritingAnUnknownProductIsRejected(t *testing.T) {
 	ctx := context.Background()
 	f := newCatalogBuyerFixture(t)
@@ -220,7 +218,6 @@ func TestFavoritingAnUnknownProductIsRejected(t *testing.T) {
 	}
 }
 
-// NotifyRestocked 只通知並刪除這個 SKU 的訂閱：同商品其他 SKU 的訂閱不被通知也不被刪；PurgeSKUSubscriptions 刪對應 SKU 的訂閱。
 func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 	ctx := context.Background()
 	f := newCatalogBuyerFixture(t)
@@ -263,7 +260,6 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 	}
 }
 
-// buyerSkus 以 catalog 的快照回報規格現況：有貨（庫存大於零且上架）、缺貨、已刪除（視為不存在）與不存在。
 func TestBuyerSkusReportsStockFromTheCatalogSnapshot(t *testing.T) {
 	ctx := context.Background()
 	f := newCatalogBuyerFixture(t)

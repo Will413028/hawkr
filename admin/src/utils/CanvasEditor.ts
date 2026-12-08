@@ -33,7 +33,6 @@ export interface TextStyle {
 	linethrough?: boolean;
 }
 
-/** Fabric 物件上掛載的自訂中繼資料(id / name 非 fabric 內建型別) */
 type FabricObjectWithMeta = FabricObject & { id?: string; name?: string };
 
 export class CanvasEditor {

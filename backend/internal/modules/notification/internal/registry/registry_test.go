@@ -56,7 +56,6 @@ func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
 	}
 }
 
-// 註冊表自檢：每個型別有冪等鍵來源、分類在 D4 清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別。
 func TestEveryRegisteredTypePassesTheSelfCheck(t *testing.T) {
 	for label, entries := range wholeRegistries() {
 		seen := map[string]bool{}
@@ -85,7 +84,6 @@ func TestEveryRegisteredTypePassesTheSelfCheck(t *testing.T) {
 	}
 }
 
-// 自檢本身要抓得到違規：每種違規各造一個壞的型別定義。
 func TestSelfCheckRejectsBrokenDefinitions(t *testing.T) {
 	type params struct{ ID int64 }
 	textIn := func(l uitext.Locale, _ params) (Content, error) {
@@ -304,7 +302,6 @@ func TestThirdPartyFieldGuard(t *testing.T) {
 	}
 }
 
-// 冪等鍵與聚合鍵不得超過 db/schema.sql 的 CHECK（200）：太長的來源身分改存「型別名稱:sha256」，決定性且不失敗。
 func TestLongKeysAreHashedToFit(t *testing.T) {
 	type params struct{ K string }
 	e := Define(Definition[params]{
@@ -344,7 +341,6 @@ func TestLongKeysAreHashedToFit(t *testing.T) {
 	}
 }
 
-// 聚合鍵加型別名稱前綴：兩個型別的同名鍵存成不同的值，不會合併成同一列（Resolve 與 Render 一致）。
 func TestAggregationKeysAreNamespacedByType(t *testing.T) {
 	type params struct{ K string }
 	def := func(name string) Entry {
@@ -374,7 +370,6 @@ func TestAggregationKeysAreNamespacedByType(t *testing.T) {
 	}
 }
 
-// 冪等鍵是型別名稱加事件來源身分；同一個事件來源身分在不同型別下不撞。
 func TestIdempotencyKeysAreNamespacedByType(t *testing.T) {
 	for label, entries := range wholeRegistries() {
 		keys := map[string]string{}
@@ -408,7 +403,6 @@ func TestBadSnapshotIsAnError(t *testing.T) {
 	}
 }
 
-// 組好的文字各部分語系不一致時，Render 回錯誤，不挑一個語系矇混。
 func TestRenderRejectsMixedLocales(t *testing.T) {
 	type params struct{ ID int64 }
 	e := Define(Definition[params]{

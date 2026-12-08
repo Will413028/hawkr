@@ -27,35 +27,24 @@ import {
 } from "./measure";
 
 interface CreateTerminationDialogProps {
-	/** 被終止的店家（CreateMeasureRequest.store_id）；關聯帳號的終止是那個帳號的店家，不是目前頁面的店家。 */
 	storeId: string;
-	/** 被終止的帳號：重大違約從這個帳號的認定中選依據。 */
+
 	accountId: string;
-	/**
-	 * 關聯帳號的終止（W9）：帶來源措施 id 時事由固定為「關聯帳號」、來源措施不可改；沒帶是一般的終止合作。
-	 */
+
 	sourceMeasureId?: string;
-	/** 從案件建立時的案件 id（CreateMeasureRequest.source_case_id）：措施記為這個案件導出的措施，頂端說明。 */
+
 	sourceCaseId?: string;
-	/** 從主管機關來函建立時的來函（CreateMeasureRequest.source_authority_order_id）：措施記為這份來函導出的措施，頂端說明（M2）。 */
+
 	sourceAuthorityOrder?: { id: string; documentNo: string };
-	/**
-	 * 伺服器此刻允許建立的終止合作（GetStoreResponse.available_terminations 經 terminationAvailability；關聯帳號的終止是
-	 * [LinkedAccount.termination_option]）：下拉只列這些，每筆帶生效時機與條件的說明句（直接顯示）以及依據的需求（決定「依據的認定」欄位）。
-	 */
+
 	options?: readonly TerminationOption[];
 	onClose: () => void;
-	/** 送出建立；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 終止合作確認框（條款第 21.2、21.3 條）。骨架沿用 CreateRiskMeasureDialog：request_id 在對話框開啟時才產生，
- * 同一份內容重送沿用同一個（網路失敗後再按一次不會建立第二個措施），內容改過換新的，關閉再開啟是新的對話框。
- * 終止沒有結束時間與複審期限；說明文字依事由（T7）。
- */
 export default function CreateTerminationDialog({
 	storeId,
 	accountId,

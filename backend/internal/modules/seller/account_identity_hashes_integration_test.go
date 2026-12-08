@@ -14,10 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 )
 
-// 防詐保存（收款開通 ADR D3、D42）：統編的 hash 寫進 account_identity_hashes，不隨 184 天的個資清理刪除；
-// 之後才建立的處分，快照取得到已清理的舊 stint 的統編，同一個統編仍然不能在別的帳號通過認證。
-// mutation：SnapshotMeasureIdentities 改成從申請的明文統編取 → 清理後快照列數是 0、新帳號通過認證；writeHashes 不寫保存表 → 清理前就沒有列；
-// 清理連保存表一起刪 → 清理後沒有列。
 func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -87,8 +83,6 @@ func TestIdentityHashesExpireFiveYearsAfterTheStintCloses(t *testing.T) {
 	}
 }
 
-// 編輯草稿時同步修剪：改掉統編之後舊值的防詐列消失、新值的列齊全；清空之後沒有列。
-// mutation：syncHashes 不呼叫 PruneAccountIdentityHashes → 舊值的列還在；Prune 的 keep 條件拿掉 → 同 stint 其他申請持有的值也被刪。
 func TestAccountIdentityHashesFollowDraftEdits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -115,8 +109,6 @@ func TestAccountIdentityHashesFollowDraftEdits(t *testing.T) {
 	}
 }
 
-// 啟動檢查涵蓋防詐保存的金鑰：個資清理之後申請、快照都不參照金鑰，只剩 account_identity_hashes 參照 HASH:test1；金鑰被拿掉時要失敗。
-// mutation：ReferencedKeyIDs 拿掉 account_identity_hashes 那一行 → 金鑰被拿掉也通過。
 func TestStartupKeyCheckCoversTheAccountIdentityHashes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

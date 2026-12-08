@@ -18,8 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// GrantRole 授予已存在的管理員一個角色，角色列與事件在同一個 transaction 內寫入。管理員不存在、角色不是目錄裡的
-// 角色、沒有理由回 InvalidInput 或 NotFound；已經有這個角色回 AlreadyExists，不寫事件。
 func (m *Service) GrantRole(ctx context.Context, in model.AdminRoleChangeInput) (model.AdminRoleChange, error) {
 	reason, err := m.validate(in)
 	if err != nil {
@@ -50,9 +48,6 @@ func (m *Service) GrantRole(ctx context.Context, in model.AdminRoleChangeInput) 
 	return out, err
 }
 
-// RevokeRole 撤銷管理員的一個角色：刪除角色列、寫事件並發出 AdminRoleRevoked，全在同一個 transaction 內，訂閱者
-// （delegation 撤銷進行中的代行）失敗時整個撤銷回滾。管理員沒有這個角色回 FailedPrecondition，不寫事件。撤掉之後
-// 沒有任何管理員持有該角色是允許的（CLI 本身就是 break-glass），結果的 HolderRemains 讓 CLI 警告。
 func (m *Service) RevokeRole(ctx context.Context, in model.AdminRoleChangeInput) (model.AdminRoleChange, error) {
 	reason, err := m.validate(in)
 	if err != nil {
@@ -90,9 +85,6 @@ func (m *Service) RevokeRole(ctx context.Context, in model.AdminRoleChangeInput)
 	return out, err
 }
 
-// AdminAllows 在呼叫方的 transaction 內讀管理員的角色（FOR SHARE）並回答角色是否允許權限 perm。鎖住的角色列讓撤銷
-// 與這次讀取互相等待：讀到允許的人，撤銷要等呼叫方的 transaction 結束才會生效，而撤銷已經先進行時這裡讀不到該角色。
-// 不在 transaction 內呼叫回錯誤（鎖在 transaction 之外沒有意義）。
 func (m *Service) AdminAllows(ctx context.Context, adminID int64, perm adminperm.Permission) (bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return false, errors.New("identity：AdminAllows 必須在呼叫方的 transaction 內呼叫")
@@ -108,8 +100,6 @@ func (m *Service) AdminAllows(ctx context.Context, adminID int64, perm adminperm
 	return adminperm.Allows(roles, perm), nil
 }
 
-// AdminAllowsNow 不鎖地讀管理員此刻的角色並回答是否允許權限 perm，可在任何 transaction 內或之外呼叫。它不擋住撤銷：只給已經持有更上層
-// 鎖、不能再鎖 identity 角色列的呼叫方（排程發布到點的重驗）；要「通過後撤銷等我」的檢查用 AdminAllows。
 func (m *Service) AdminAllowsNow(ctx context.Context, adminID int64, perm adminperm.Permission) (bool, error) {
 	rows, err := m.q(ctx).ListAdminRoles(ctx, adminID)
 	if err != nil {

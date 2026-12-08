@@ -7,14 +7,6 @@ import {
 	foldInvoiceComplaintStatus,
 } from "./complaintStatus";
 
-/**
- * 這張折疊表守三件事，每一件失敗都**不會讓任何東西轉紅**：
- *
- *   1. 後端先上線一個前端還不知道的狀態 → 白畫面（§0.6 C11）
- *   2. `OVERDUE` 與 `OPEN` 被合併 → 買家最需要知道的那句（賣家逾期了、平台會
- *      接手）消失，而畫面看起來正常
- *   3. 買家面出現「違規」二字 → 向買家揭露一家店的治理結論
- */
 describe("申訴案件狀態的折疊表", () => {
 	it("七個定版值都有自己的分支（不落 default）", () => {
 		for (const status of Object.values(InvoiceComplaintStatus)) {
@@ -64,11 +56,6 @@ describe("申訴案件狀態的折疊表", () => {
 	});
 });
 
-/**
- * 三顆動作鍵的可見與可按**一律由 DTO 欄位決定，不由錯誤碼決定**（§B07 第 4 條）。
- * 特別是重開：後端不下發 `canReopen` 布林，前端要自己讀 `reopenCount` ＋
- * `reopenAllowedAfter` 兩欄——判錯的症狀是按鈕看起來可以按，按下去拿 9336。
- */
 describe("申訴的三顆動作鍵", () => {
 	const past = "2026-08-01T00:00:00Z";
 	const future = "2099-01-01T00:00:00Z";
@@ -128,15 +115,6 @@ describe("申訴的三顆動作鍵", () => {
 		expect(a.canReopen).toBe(true);
 	});
 
-	/**
-	 * 🔴 #2911：後端把 `VIOLATION_CONFIRMED`（終態）在**買家視角**投影成
-	 * `RESOLVED`，好讓狀態 Chip 不印出「判定賣家違規」。投影之後前端唯一能分辨
-	 * 「這個案子還能不能重開」的依據就是 `reopenAllowedAfter` ——
-	 * invoice-service K13 的述詞含 `reopen_allowed_after IS NOT NULL`，
-	 * K06／K08／K12 一律寫 `now + 24h`，K09（判定違規）寫 NULL。
-	 *
-	 * 少了這一條，終態案件會渲染出一顆永遠按不下去、而且沒有任何說明句的重開鍵。
-	 */
 	it("沒有重開邊（reopenAllowedAfter 空）時整顆重開鍵不渲染，不是渲染成 disabled", () => {
 		const terminal = complaintActions(
 			InvoiceComplaintStatus.RESOLVED,
@@ -160,11 +138,6 @@ describe("申訴的三顆動作鍵", () => {
 	});
 });
 
-/**
- * 這一條守的是 §B-1.0.9 B18t：**建案的說明是選填、63 的理由是必填**，兩者相反。
- * 照抄既有售後的 `AppealDialog`（必填）到建案上，症狀是買家送不出最常見的那個
- * 情況而按鈕只是灰的、沒有任何錯誤訊息——沒有東西會轉紅。
- */
 describe("三支動作端點的輸入欄規則", () => {
 	it("63 必填、65 選填、64 根本沒有輸入欄", () => {
 		expect(complaintActionFieldRule("reject")).toEqual({
@@ -189,11 +162,6 @@ describe("三支動作端點的輸入欄規則", () => {
 	});
 });
 
-/**
- * 🔴 這一條守的是本波最容易做錯、而且**沒有任何東西會轉紅**的一件事：
- * 9322 與 9336 都是 HTTP 409，處置卻相反。9322 借的是稅務側的碼與 message
- * （「稅務資格資料已被更新」），照著印出來，買家會讀到一句與申訴完全無關的話。
- */
 describe("三支動作端點的錯誤分流", () => {
 	it("9322 用申訴語境的自有文案，9336 才直接用後端 message", () => {
 		expect(complaintActionErrorKind(9322)).toBe("versionConflict");

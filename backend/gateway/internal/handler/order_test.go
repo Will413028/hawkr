@@ -272,8 +272,6 @@ func TestGetOrder_NotFound(t *testing.T) {
 	assertCode(t, resp, 404)
 }
 
-// TestGetOrderDetail_SellerLogoURLField proves order detail exposes
-// canonical camelCase logoKey/logoUrl (49 §6.1 / issue #1782).
 func TestGetOrderDetail_SellerLogoURLField(t *testing.T) {
 	mock := &mockOrderServiceClient{
 		GetOrderFn: func(ctx context.Context, in *orderpb.GetOrderRequest, opts ...grpc.CallOption) (*orderpb.GetOrderResponse, error) {
@@ -412,7 +410,6 @@ func TestGetMyOrders_SellerView_UsesResolvedSurrogate(t *testing.T) {
 	}
 }
 
-// 賣家視角的 buyer_id 是 CRM 的買家代理鍵：原樣傳給 order-service，不當成帳號代碼解析（解析會把 8001 這個代理鍵換成別人的買家）。
 func TestGetMyOrders_SellerView_BuyerIDIsTheCRMSurrogateNotAnAccountID(t *testing.T) {
 	var captured *orderpb.GetSellerOrdersRequest
 	orderMock := &mockOrderServiceClient{
@@ -630,7 +627,6 @@ func TestGetOrder_UsesResolvedBuyerID(t *testing.T) {
 	}
 }
 
-// ② IDOR-critical: same as GetOrder.
 func TestCancelOrder_UsesResolvedBuyerID(t *testing.T) {
 	var captured *orderpb.CancelOrderRequest
 	orderMock := &mockOrderServiceClient{
@@ -653,7 +649,6 @@ func TestCancelOrder_UsesResolvedBuyerID(t *testing.T) {
 	}
 }
 
-// ② IDOR-critical: same as GetOrder.
 func TestConfirmReceipt_UsesResolvedBuyerID(t *testing.T) {
 	var captured *orderpb.ConfirmReceiptRequest
 	orderMock := &mockOrderServiceClient{
@@ -718,8 +713,6 @@ func TestSearchOrders_NoBuyerFilter_PassesThroughEmpty(t *testing.T) {
 	}
 }
 
-// 49 §5.3 #3：訂單詳情出貨/收貨照片、評論附圖，proto 值為 objectKey，
-// Gateway 回 {語意}Keys（裸 key）+ {語意}Urls（BuildURL 組），值形正確且對存量完整 URL passthrough。
 func TestConvertOrderDetail_PhotoAndReviewDualField(t *testing.T) {
 	const base = "https://test-media.example.com"
 	d := &orderpb.OrderDetailView{
@@ -746,14 +739,6 @@ func TestConvertOrderDetail_PhotoAndReviewDualField(t *testing.T) {
 	}
 }
 
-// TestGetMyOrders_PageParamParsing_Unaffected is a characterization test, not a
-// bug-reproduction test: pagination.NormalizePage (called right after the parse,
-// order.go:647) already clamps page<=0 to 1 and pageSize<=0 to defaultLimit, so
-// a non-numeric/negative page/page_size here already resolves to the correct
-// default today — strconv.Atoi's discarded-error zero value lands inside
-// NormalizePage's <=0 branch by coincidence. This test proves the
-// ParsePageParam conversion in this task doesn't change that outcome; it is
-// expected to PASS both before and after the refactor.
 func TestGetMyOrders_PageParamParsing_Unaffected(t *testing.T) {
 	tests := []struct {
 		name     string

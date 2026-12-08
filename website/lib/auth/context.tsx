@@ -62,24 +62,13 @@ type AuthIdentityState =
 	| { status: "signedIn"; identity: Identity }
 	| { status: Exclude<AuthStatus, "signedIn">; identity: null };
 
-/**
- * `status` 是 `unknown`（伺服器的答案還沒到：靜態外殼與第一次 client render 都是它）、
- * `guest | signedIn | unavailable`。`unavailable` 是單體暫時答不出來（B-199）：不是登出，
- * `identity` 為 null 但不能當成訪客。沒有「是否登入」的布林：`unknown` 與 `guest` 都會讓它是 false，
- * 把還沒回答當成訪客；要分支就明寫 `status`。
- */
 type AuthContextValue = AuthIdentityState & {
-	/** 帳號有 ROLE_SELLER。每個登入的帳號都是買家，所以沒有 hasBuyer：看 `status === "signedIn"`。 */
 	hasSeller: boolean;
 	activeRole: RoleSlot | null;
-	/** `confirmed`：剛由伺服器確認的身分（開店完成後的 GetSession），用它判斷能不能切，不看載入頁面時的身分。 */
+
 	switchRole: (next: RoleSlot, confirmed?: Identity) => boolean;
 	startSellerOnboarding: (redirect?: string) => void;
-	/**
-	 * 撤銷 session、清本機私有資料，再整頁導向 `to`（預設首頁；`replace` 不留歷史）。身分改變的事件都以
-	 * 換文件收尾，所以進行中的舊答案不會讓舊身分回來。同時的呼叫合併成一次；撤銷失敗時 reject（已跳 toast），
-	 * 什麼都不改，可以再呼叫。
-	 */
+
 	signOut: (to?: string, replace?: boolean) => Promise<void>;
 };
 
@@ -96,16 +85,6 @@ function resolveActiveRole(identity: Identity | null): RoleSlot | null {
 	return active;
 }
 
-/**
- * 登入狀態的唯一來源是伺服器：根 layout 不 await `verifySession()`，把 promise 交給這裡。
- * Provider 不 suspend：promise 在 effect 內接收，結果出來前 `status` 是 `unknown`，所以 `{children}`
- * 留在靜態外殼內，server HTML 與第一次 client render 一致（都是 `unknown`）。
- * 憑證是 HttpOnly cookie，JS 讀不到，所以 client 不再自己問單體；顯示用的暱稱與頭像也在同一個答案裡。
- * client 不持有自己的身分：改變身分的事件（登出、401、結束 session、完成開店）都整頁導向新文件，
- * 新文件的一次 server render 讀事件之後的 cookie；舊文件卸載會中止進行中的請求。
- * 其餘 `router.refresh()` 的答案由最新的 promise 取代舊答案（同帳號或訪客變登入）。
- * 暫時不可用的答案不取代已有的答案。
- */
 export function AuthProvider({
 	session,
 	children,

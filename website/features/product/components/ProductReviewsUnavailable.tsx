@@ -5,10 +5,6 @@ import Button from "@/components/ui/Button";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { PRODUCT_REVIEW_TITLE_CLASS } from "./productReviewsLayout";
 
-/**
- * PDP 評價讀取失敗時的區塊：失敗不能顯示成「還沒有評價」，也不能整段消失。
- * 重試重新跑伺服器端的評價讀取（`router.refresh()`）。
- */
 export default function ProductReviewsUnavailable() {
 	const t = useTranslations("product.reviewsUnavailable");
 	const router = useObservedRouter("product_reviews_unavailable");

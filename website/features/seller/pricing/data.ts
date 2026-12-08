@@ -6,19 +6,19 @@ export type CollaborationMode = "guided" | "self_serve" | "project";
 
 export interface SellerPlan {
 	id: SellerPlanId;
-	/** 對應計費系統的 PlanDefinition.planCode。 */
+
 	code: "STARTER" | "GROWTH" | "PRO";
 	name: string;
 	subtitle: string;
-	/** 方案月費（含稅，新臺幣元）。 */
+
 	monthlyFee: number;
-	/** 成交服務費率，0.06 / 0.03 / 0。 */
+
 	transactionFeeRate: number;
-	/** 適合的經營階段。 */
+
 	stage: string;
-	/** 當月沒有有效交易時的收費結果。 */
+
 	zeroSalesNote: string;
-	/** 方案月費與成交服務費以外，一律另計的費用。 */
+
 	excluded: string;
 	cta: string;
 	icon: AppIconName;
@@ -26,7 +26,7 @@ export interface SellerPlan {
 		mode: CollaborationMode;
 		label: string;
 	};
-	/** 依成交規模給的中性提示，不使用沒有數據支持的「最多人選」。 */
+
 	badge?: string;
 }
 
@@ -118,10 +118,8 @@ export const SELLER_PLANS: SellerPlan[] = [
 export const TAX_NOTE =
 	"上列方案月費與百分比均為含 5% 營業稅的價格，結帳後不再另加。";
 
-/** Starter 與 Growth 的費用交叉點：990 ÷（6% － 3%）。 */
 export const CROSSOVER_STARTER_GROWTH = 33_000;
 
-/** Growth 與 Pro 的費用交叉點：（2,990 － 990）÷ 3%。 */
 export const CROSSOVER_GROWTH_PRO = 66_667;
 
 export const CALCULATOR_MAX_AMOUNT = 200_000;
@@ -141,20 +139,14 @@ export const CALCULATOR_CROSSOVER_NOTE =
 
 export interface PlanFeeBreakdown {
 	plan: SellerPlan;
-	/** 該期方案月費（含稅）。 */
+
 	monthlyFee: number;
-	/** 依整月估計金額一次算出並四捨五入的成交服務費（試算用）。 */
+
 	transactionFee: number;
-	/** 方案月費＋成交服務費；不含金流、物流、廣告與人工服務。 */
+
 	total: number;
 }
 
-/**
- * 以「預估的整月商品實際成交金額」算出三方案的平台費用，只涵蓋方案月費與成交服務費。
- *
- * 實際帳單依契約附件一是逐筆訂單四捨五入後加總，這裡拿不到逐筆資料，因此以整月金額
- * 一次四捨五入；兩者在交叉點附近可能有數元差異，公開頁以 CALCULATOR_ROUNDING_NOTE 揭露。
- */
 export function calculatePlanFees(amount: number): PlanFeeBreakdown[] {
 	const basis = Number.isFinite(amount) ? Math.max(0, amount) : 0;
 	return SELLER_PLANS.map((plan) => {
@@ -168,7 +160,6 @@ export function calculatePlanFees(amount: number): PlanFeeBreakdown[] {
 	});
 }
 
-/** 回傳當期費用最低的方案；同價時一併回傳。 */
 export function lowestCostPlans(
 	breakdowns: PlanFeeBreakdown[],
 ): PlanFeeBreakdown[] {
@@ -245,20 +236,20 @@ export type ServiceBundleId = "launch" | "content" | "full";
 export interface ServiceBundle {
 	id: ServiceBundleId;
 	name: string;
-	/** 含稅單次售價（新臺幣元）。 */
+
 	price: number;
 	icon: AppIconName;
-	/** 公開頁一行說明。 */
+
 	tagline: string;
-	/** 適合情況。 */
+
 	situation: string;
-	/** 賣家要提供什麼。 */
+
 	sellerProvides: string;
-	/** 標準包含的工作。 */
+
 	includes: string[];
-	/** 標準不包含的項目。 */
+
 	excluded: string;
-	/** 只有部分 Bundle 需要的額外前提，例如寄樣與拍攝範圍。 */
+
 	notes?: string[];
 	cta: string;
 }
@@ -343,7 +334,6 @@ export const SERVICE_BUNDLES: ServiceBundle[] = [
 export const SERVICE_BUNDLE_INTRO =
 	"你提供真實的品牌與商品資料，我們協助完成後台、頁面與行銷內容。人工服務採單次專案計價，與方案月費及市集成交服務費分開計算。";
 
-/** §13.6 三題選擇器：依賣家已經準備到哪一步，指向對應的 Bundle。 */
 export const BUNDLE_CHOOSER: Array<{
 	situation: string;
 	bundleId: ServiceBundleId;

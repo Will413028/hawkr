@@ -34,20 +34,14 @@ function isAbortError(error: unknown) {
 }
 
 interface MainTabActivationRefreshOptions {
-	/** Canonical, non-private scope. Payload data stays in TanStack Query. */
 	scope: string;
-	/** Timestamp owned by the active query/snapshot. */
+
 	freshAt: number;
 	staleMs: number;
 	enabled?: boolean;
 	refresh: (signal: AbortSignal) => Promise<void>;
 }
 
-/**
- * Runs a non-blocking freshness check on mount/React Activity re-activation,
- * reconnect and visible-window focus. It never clears display data and
- * single-flights the same canonical tab across hidden/restored route copies.
- */
 export function useMainTabActivationRefresh({
 	scope,
 	freshAt,

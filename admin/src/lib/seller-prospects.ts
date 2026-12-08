@@ -1,7 +1,3 @@
-/**
- * 站外業者名單的畫面邏輯：enum 的顯示文字、清單篩選與網址的對應、聯絡方式的主要規則、表單與 update mask、合併的預設勝方。
- */
-
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
 	ContactKind,
@@ -98,20 +94,17 @@ export const matchTierText = (value: ProspectMatchTier) =>
 export const matchReasonText = (value: ProspectMatchReason) =>
 	textOf(MATCH_REASON_TEXT, value);
 
-/** 命中原因（可能多個）以「、」連接。 */
 export function matchReasonsText(
 	reasons: readonly ProspectMatchReason[],
 ): string {
 	return reasons.map(matchReasonText).join("、");
 }
 
-/** 可以建立的型態（下拉的選項）。 */
 export const VENDOR_TYPE_OPTIONS: readonly VendorType[] = [
 	VendorType.INDIVIDUAL,
 	VendorType.BUSINESS,
 ];
 
-/** 管理員可以設定的招商進度：不含 CONVERTED（它只由轉成店家寫入，契約不允許手動設定）。 */
 export const EDITABLE_OUTREACH_STATUSES: readonly OutreachStatus[] = [
 	OutreachStatus.NOT_CONTACTED,
 	OutreachStatus.INVITED,
@@ -120,7 +113,6 @@ export const EDITABLE_OUTREACH_STATUSES: readonly OutreachStatus[] = [
 	OutreachStatus.DO_NOT_CONTACT,
 ];
 
-/** 聯絡方式的類型選項（編輯器的下拉）。 */
 export const CONTACT_KIND_OPTIONS: readonly ContactKind[] = [
 	ContactKind.EMAIL,
 	ContactKind.PHONE,
@@ -128,7 +120,6 @@ export const CONTACT_KIND_OPTIONS: readonly ContactKind[] = [
 	ContactKind.SOCIAL,
 ];
 
-/** 清單的狀態篩選：沒有「全部」，預設進行中。 */
 export const STATUS_FILTER_OPTIONS: readonly ProspectStatus[] = [
 	ProspectStatus.ACTIVE,
 	ProspectStatus.ARCHIVED,
@@ -136,7 +127,6 @@ export const STATUS_FILTER_OPTIONS: readonly ProspectStatus[] = [
 ];
 export const DEFAULT_STATUS_FILTER = ProspectStatus.ACTIVE;
 
-/** enum 值在網址的寫法：enum 名稱的小寫（`active`、`not_contacted`）。 */
 export function filterParam(
 	enumObject: Record<number, string>,
 	value: number,
@@ -153,7 +143,6 @@ function parseFilter<E extends number>(
 	return allowed.find((value) => filterParam(enumObject, value) === raw);
 }
 
-/** 清單的篩選條件；狀態一定有值（預設進行中），其他沒選時是 undefined（不送）。 */
 export interface ProspectFilters {
 	status: ProspectStatus;
 	outreachStatus?: EditableOutreachStatus;
@@ -165,12 +154,10 @@ export interface ProspectFilters {
 
 type EditableOutreachStatus = (typeof EDITABLE_OUTREACH_STATUSES)[number];
 
-/** `useSearchParams()` 的回傳值只用得到 `.get`。 */
 interface SearchParamsLike {
 	get(name: string): string | null;
 }
 
-/** 從網址還原篩選：enum 以白名單轉換，不認得的值回預設（狀態）或不篩選。 */
 export function readProspectFilters(
 	searchParams: SearchParamsLike,
 ): ProspectFilters {
@@ -210,7 +197,6 @@ export function hasActiveFilter(filters: ProspectFilters): boolean {
 
 type ListProspectsInit = MessageInitShape<typeof ListProspectsRequestSchema>;
 
-/** 篩選對應的請求欄位：沒選的不送；狀態送明確的值，不靠 UNSPECIFIED 的預設。 */
 export function listProspectsFields(
 	filters: ProspectFilters,
 ): Pick<
@@ -240,7 +226,6 @@ const CONTACT_VALUE_MAX: Record<
 	[ContactKind.SOCIAL]: 500,
 };
 
-/** 編輯器的一列。`key` 只給畫面辨識這一列（不送出）。 */
 export interface ContactRow {
 	key: string;
 	kind: ContactKind;
@@ -254,7 +239,6 @@ export function newContactKey(): string {
 	return `contact-${contactKeySeq}`;
 }
 
-/** 每個有列的類型恰好一個主要：沒有時第一列遞補，多個時留第一個。 */
 export function normalizePrimaries(rows: readonly ContactRow[]): ContactRow[] {
 	const chosen = new Map<ContactKind, string>();
 	for (const row of rows) {
@@ -269,7 +253,6 @@ export function normalizePrimaries(rows: readonly ContactRow[]): ContactRow[] {
 	}));
 }
 
-/** 新增的列預設是電子郵件；同類型沒有其他列時它就是主要。 */
 export function addContact(
 	rows: readonly ContactRow[],
 	key: string,
@@ -280,7 +263,6 @@ export function addContact(
 	]);
 }
 
-/** 刪掉主要的那一列時，同類型的第一列遞補。 */
 export function removeContact(
 	rows: readonly ContactRow[],
 	key: string,
@@ -288,7 +270,6 @@ export function removeContact(
 	return normalizePrimaries(rows.filter((row) => row.key !== key));
 }
 
-/** 改類型：原類型沒有主要時第一列遞補；新類型沒有其他列時它成為主要，否則不是主要。 */
 export function changeContactKind(
 	rows: readonly ContactRow[],
 	key: string,
@@ -301,7 +282,6 @@ export function changeContactKind(
 	);
 }
 
-/** 設成這個類型的主要，同類型其他列取消。 */
 export function setPrimaryContact(
 	rows: readonly ContactRow[],
 	key: string,
@@ -337,10 +317,6 @@ export type ContactsResult =
 	  }
 	| { ok: false; error: string };
 
-/**
- * 送出的聯絡方式：去前後空白（同伺服器的 Go TrimSpace）、依類型檢查長度、最多 50 筆。錯誤句與伺服器的句子相同
- * （`NormalizeContacts`）。
- */
 export function buildContacts(rows: readonly ContactRow[]): ContactsResult {
 	if (rows.length > MAX_CONTACTS) {
 		return { ok: false, error: `聯絡方式最多 ${MAX_CONTACTS} 個` };
@@ -364,7 +340,6 @@ export function buildContacts(rows: readonly ContactRow[]): ContactsResult {
 	return { ok: true, contacts };
 }
 
-/** 某個類型的主要聯絡方式的值；沒有時是空字串。 */
 export function primaryContactValue(
 	contacts: readonly { kind: ContactKind; value: string; primary: boolean }[],
 	kind: ContactKind,
@@ -384,13 +359,12 @@ export interface ProspectForm {
 	positioning: string;
 	researchSummary: string;
 	priorityLetter: string;
-	/** 輸入框的文字；空字串是 0。 */
+
 	priorityStars: string;
-	/** 沒有編輯畫面：帶著它只為了判斷別人有沒有改過（E5）。 */
+
 	categoryIds: readonly string[];
 }
 
-/** 新增表單的初始值：型態預設個人（不用 UNSPECIFIED），招商進度不送（伺服器預設未聯絡）。 */
 export function emptyProspectForm(): ProspectForm {
 	return {
 		displayName: "",
@@ -427,7 +401,6 @@ export function prospectToForm(prospect: Prospect): ProspectForm {
 	};
 }
 
-/** 星等輸入框的值：空字串是 0；0 以上的整數；其他回 null（不是有效的星等）。 */
 export function parsePriorityStars(text: string): number | null {
 	const trimmed = trimGoSpace(text);
 	if (trimmed === "") return 0;
@@ -478,10 +451,6 @@ type WritableFieldPath =
 	| "priority_letter"
 	| "priority_stars";
 
-/**
- * update_mask 的路徑：只列和基準不同的欄位（文字比的是去空白後的值）；`contacts` 整批列；不送 `"*"`（它會要求兩張圖），
- * `category_ids` 沒有編輯畫面，永不列。沒有改動回空陣列，呼叫端不送出。
- */
 export function updateMaskPaths(
 	base: ProspectForm,
 	draft: ProspectForm,
@@ -508,10 +477,6 @@ export function updateMaskPaths(
 	return paths;
 }
 
-/**
- * 別人（或換圖）寫入之後，新版本的 etag 還能不能沿用：圖片以外全部可寫欄位（文字、vendor_type、outreach_status、
- * priority_stars、contacts、category_ids）都等於表單的基準才行；有任何一個不同，就是別人改過，要當成衝突。
- */
 export function canReuseEtag(
 	base: ProspectForm,
 	incoming: ProspectForm,
@@ -522,10 +487,6 @@ export function canReuseEtag(
 	);
 }
 
-/**
- * 衝突之後的草稿：管理員改過的欄位（和舊基準不同）保留；沒碰的欄位換成新版本的值，這樣之後送出的 mask 只含管理員
- * 自己改過的欄位，不會把別人的修改蓋回舊值。
- */
 export function mergeDraftOntoIncoming(
 	base: ProspectForm,
 	draft: ProspectForm,
@@ -553,14 +514,12 @@ export function mergeDraftOntoIncoming(
 	};
 }
 
-/** 只擋「非 8 碼數字」的明顯格式錯誤；統編的檢查碼由伺服器判斷。 */
 export function taxIdFormatError(taxId: string): string | null {
 	const trimmed = trimGoSpace(taxId);
 	if (trimmed === "" || /^\d{8}$/.test(trimmed)) return null;
 	return "統一編號須為 8 碼數字";
 }
 
-/** 送出前的檢查，回第一個要告訴管理員的錯誤；星等不是有效的整數由欄位自己標記（`parsePriorityStars`）。 */
 export function prospectFormError(form: ProspectForm): string | null {
 	if (trimGoSpace(form.displayName) === "") return "請填寫業者名稱。";
 	const taxError = taxIdFormatError(form.taxId);
@@ -569,10 +528,6 @@ export function prospectFormError(form: ProspectForm): string | null {
 	return contacts.ok ? null : contacts.error;
 }
 
-/**
- * 表單轉成 Prospect 的請求內容。呼叫前要先通過 `prospectFormError` 與 `parsePriorityStars`；新增時不帶招商進度
- * （伺服器預設未聯絡），修改帶表單的值（只有 mask 選到的才會被採用）。
- */
 export function prospectInit(
 	form: ProspectForm,
 	options: { includeOutreach: boolean },
@@ -597,9 +552,6 @@ export function prospectInit(
 	};
 }
 
-/**
- * 即時查重送的內容：名稱、格式正確的統編，與已填值的聯絡方式（空列與過長的值留到送出時檢查）。名稱沒填時回 null。
- */
 export function previewRequest(
 	form: ProspectForm,
 ): MessageInitShape<typeof PreviewProspectRequestSchema> | null {
@@ -614,22 +566,16 @@ export function previewRequest(
 	};
 }
 
-/** 十進位字串的 ID 以數值比較（字串比大小會讓 "9" 排在 "10" 後面）；回傳負數表示 a 較小。 */
 export function compareIds(a: string, b: string): number {
 	const x = BigInt(a);
 	const y = BigInt(b);
 	return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/** 兩個 ID 依數值由小到大排成 [較小, 較大]。 */
 export function sortIdsNumerically(a: string, b: string): [string, string] {
 	return compareIds(a, b) <= 0 ? [a, b] : [b, a];
 }
 
-/**
- * 業務欄位填了幾項：統編、各類型的聯絡方式（每種類型算一項）、分類、地區、三段文字、優先字母與星等。
- * 不看狀態與稽核欄位，那些不是「這筆資料填得多完整」的訊號。
- */
 export function profileCompleteness(prospect: Prospect): number {
 	const contactKinds = new Set(prospect.contacts.map((c) => c.kind));
 	const filled = [
@@ -645,10 +591,6 @@ export function profileCompleteness(prospect: Prospect): number {
 	return filled + contactKinds.size;
 }
 
-/**
- * 合併的預設勝方：`preferredId` 是兩邊之一時用它（統編出口以統編持有者為準）；否則完整度高的一邊，
- * 平手取 ID 數值小的。
- */
 export function defaultWinnerId(
 	left: Prospect,
 	right: Prospect,

@@ -10,8 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// create_unresolved：結果不明而且冪等鍵已過保存期，列停在等管理員處理的終局（建立失敗，或清理的 unresolved_creation 終局）才為真；其他情況為假。
-// mutation：createUnresolved 不含清理終局 → 第二列為假，失敗；不看 blockedAsUnresolved → 其他原因的終局為真，失敗；不看 keyExpired → 保存期內為真，失敗。
 func TestCreateUnresolvedCoversTheCreateFailedAndThePurgeTerminalStatesPastTheRetention(t *testing.T) {
 	now := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
 	old := now.Add(-IdempotencyRetention - time.Hour)
@@ -35,8 +33,6 @@ func TestCreateUnresolvedCoversTheCreateFailedAndThePurgeTerminalStatesPastTheRe
 	}
 }
 
-// 後台寫入沒有紀錄就不成立：缺 Audit 在建構時 panic，不等到第一次後台寫入。
-// mutation：New 不檢查 Audit → 沒有 panic，失敗。
 func TestNewRequiresTheAuditLog(t *testing.T) {
 	defer func() {
 		if recover() == nil {

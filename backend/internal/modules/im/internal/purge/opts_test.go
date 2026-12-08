@@ -20,7 +20,6 @@ func hasState(by []rivertype.JobState, want rivertype.JobState) bool {
 	return false
 }
 
-// River 要求 ByState 含 available、pending、running、scheduled；少了任何一個排入就失敗，連同排入的 transaction 一起回滾。
 func TestEraseUniquenessHasRiverRequiredStates(t *testing.T) {
 	t.Parallel()
 	by := (ErasePartyArgs{}).InsertOpts().UniqueOpts.ByState
@@ -33,7 +32,6 @@ func TestEraseUniquenessHasRiverRequiredStates(t *testing.T) {
 	}
 }
 
-// 用真的 River client 排入：選項驗證在碰資料庫之前，連不上資料庫的錯誤代表驗證已通過。
 func TestRiverAcceptsInsertOpts(t *testing.T) {
 	t.Parallel()
 	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/none?connect_timeout=1")
@@ -56,7 +54,6 @@ func TestRiverAcceptsInsertOpts(t *testing.T) {
 	}
 }
 
-// 保底掃描的唯一性以週期為時間窗，不看已完成的 job，否則完成後約一天內掃描排不進去。
 func TestSweepUniquenessIsPeriodWindow(t *testing.T) {
 	t.Parallel()
 	u := (SweepArgs{}).InsertOpts().UniqueOpts
@@ -68,7 +65,6 @@ func TestSweepUniquenessIsPeriodWindow(t *testing.T) {
 	}
 }
 
-// 買家與店家的 job 以 (PartyKind, PartyID) 為唯一鍵：同一個數字是 buyer_id 也是 store_id 時是兩個不同的 job。
 func TestEraseUniquenessKeysIncludeTheKind(t *testing.T) {
 	t.Parallel()
 	opts := (ErasePartyArgs{}).InsertOpts()

@@ -72,7 +72,6 @@ const Dashboard: React.FC = () => {
 		}
 	}, []);
 
-	// 切換環境須重載;在 body 引用 environment 使其成為 biome 可見的真實依賴。
 	useEffect(() => {
 		refreshDashboard();
 		void environment;

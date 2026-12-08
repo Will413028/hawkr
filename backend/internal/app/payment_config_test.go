@@ -24,7 +24,6 @@ func TestPaymentProviderConfig(t *testing.T) {
 	}
 }
 
-// fake provider 只能在 dev 環境（requireDevEnvironment 成立）選到：沒有 dev 金鑰、或 dev 金鑰與 Cloudflare Access 設定並存都讓啟動失敗。
 func TestFakePaymentProviderOnlyInDevEnvironment(t *testing.T) {
 	keyFile := writeDevKey(t)
 	access := map[string]string{"CF_ACCESS_TEAM_DOMAIN": "https://team.cloudflareaccess.com", "CF_ACCESS_ADMIN_AUD": "aud"}
@@ -117,7 +116,6 @@ func readChargeWith(env map[string]string) (payment.ChargeProvider, error) {
 	return p, e.Err()
 }
 
-// 付款事件是另一個 event destination，簽章密鑰獨立設定：沒有它、或與收款帳戶的相同都讓啟動失敗；沒有設定付款時行為與收款開通一致（nil、不算錯誤）。
 func TestChargeProviderConfigHasItsOwnWebhookSecret(t *testing.T) {
 	if p, err := readChargeWith(nil); p != nil || err != nil {
 		t.Errorf("沒有設定：%v %v", p, err)

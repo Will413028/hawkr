@@ -30,7 +30,6 @@ func withdrawnInquiry(at time.Time, cause InquiryWithdrawCause) CaseInquiry {
 	return i
 }
 
-// 詢問的狀態只由事實推導：沒有回覆也沒有撤回是等賣家回覆（Open）。
 func TestInquiryStateIsDerivedFromTheFacts(t *testing.T) {
 	for name, tt := range map[string]struct {
 		inquiry CaseInquiry
@@ -53,7 +52,6 @@ func TestInquiryStateIsDerivedFromTheFacts(t *testing.T) {
 	}
 }
 
-// 進行中的案件，「等賣家」與「待決定」（進行中而且沒有詢問，SQL 的 seller.review_case_decision）剛好一個成立；已結案兩者都不成立。
 func TestAwaitingSellerAndAwaitingDecisionAreExclusive(t *testing.T) {
 	id := uuid.NewV7()
 	open := openCase(policy.FoodSafety)
@@ -74,7 +72,6 @@ func TestAwaitingSellerAndAwaitingDecisionAreExclusive(t *testing.T) {
 	}
 }
 
-// 案件發詢問的原因依序是：已結案、店家個資已清除、已有還沒結束的詢問；只是關店（個資還在）不擋。
 func TestCaseCreateInquiryAvailability(t *testing.T) {
 	id := uuid.NewV7()
 	waiting := openCase(policy.FoodSafety)
@@ -99,7 +96,6 @@ func TestCaseCreateInquiryAvailability(t *testing.T) {
 	}
 }
 
-// 詢問的可用性：已回覆的不能再記回覆也不能撤回；已撤回的不能記回覆也不能再撤回；原因就是現在的狀態。案件是否進行中不看（結案時詢問已被撤回）。
 func TestInquiryAvailability(t *testing.T) {
 	for name, tt := range map[string]struct {
 		inquiry               CaseInquiry
@@ -116,7 +112,6 @@ func TestInquiryAvailability(t *testing.T) {
 	}
 }
 
-// 詢問的每個原因都有 zh-TW 的句子，而且彼此不同；不認得的原因沒有句子。
 func TestEveryInquiryBlockHasADistinctSentence(t *testing.T) {
 	seen := map[string]InquiryBlock{}
 	for _, b := range InquiryBlockValues() {

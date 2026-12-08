@@ -19,48 +19,21 @@ import { updateUrlParams } from "@/lib/navigation/url-params";
 
 interface MarketClientShellProps {
 	stories: StoryItem[];
-	/**
-	 * Server-rendered sidebar passed through as a React node. It carries
-	 * server data (categories, hashtag chips) and stays
-	 * SSR; this shell just lays it out alongside the product grid.
-	 */
+
 	sidebar: React.ReactNode;
-	/**
-	 * Streamed product grid passed as a node slot (an async server section
-	 * wrapped in `<Suspense>`). Rendering it as a slot lets the sidebar paint
-	 * immediately while the product fetch resolves behind a skeleton.
-	 */
+
 	productGrid: React.ReactNode;
-	/** Tab the SSR rendered for. Source of truth lives in URL (`?tab=...`)
-	 * so deep links + refresh stay in the same tab; the follow tab in
-	 * particular needs SSR to know up-front whether to skip the
-	 * unauthenticated public-products fetch. */
+
 	currentTab: StoryTabKey;
-	/** Current filter snapshot used to warm the viewer-aware follow tab before
-	 * committing the URL change. Omitted by the seller import preview. */
+
 	fetchParams?: MarketFetchParams;
 	pageSize?: number;
-	/**
-	 * Preview mode for the seller-side import preview shell. Tabs render
-	 * but tap-through is suppressed so clicks don't navigate away from
-	 * the preview tab.
-	 */
+
 	previewMode?: boolean;
 	sortLinks: Array<{ value: string; label: string; href: string }>;
 	currentSort: string;
 }
 
-/**
- * Glue layer between the (top) story rail + tabs and the (bottom) market
- * product grid, mirroring `features/feed/components/FeedClientShell.tsx`.
- *
- * Tab → product behaviour:
- *   - 推薦 / 附近商家  → unfiltered grid (rail re-sorts itself for 附近).
- *   - 追蹤中            → grid scoped to `followed_seller_only=true` via the
- *                         BFF proxy (B-183). SSR skips the products fetch
- *                         when this tab is active because the public-products
- *                         endpoint needs the buyer JWT.
- */
 export default function MarketClientShell({
 	stories,
 	sidebar,

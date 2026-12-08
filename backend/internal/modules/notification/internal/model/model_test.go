@@ -63,7 +63,6 @@ func TestCategoriesAreScopedPerAudience(t *testing.T) {
 	}
 }
 
-// 每個分類都有大類，大類只有 D4 的三種；預設全開。
 func TestEveryCategoryHasAClassAndDefaultsOn(t *testing.T) {
 	seen := map[PrefCategory]bool{}
 	for _, c := range Categories() {
@@ -86,7 +85,6 @@ func TestEveryCategoryHasAClassAndDefaultsOn(t *testing.T) {
 	}
 }
 
-// D18：公告兩個受眾都有；收件匣與 email 不可關，推播可關。
 func TestAnnouncementCategoryFollowsD18(t *testing.T) {
 	for _, a := range Audiences() {
 		if !ValidCategoryFor(a, CategoryAnnouncement) {
@@ -110,9 +108,6 @@ func TestPresentationsAreTheTenOfD6(t *testing.T) {
 	}
 }
 
-// 註冊表的分類釘成 golden：模組不能 import httpapi/gen，所以 internal/httpapi 的 TestNotificationCategoryGoldenMatchesProto
-// 讀這個檔案與 proto 的 NotificationCategory 雙向比對。這裡守住「註冊表 = golden」，那邊守住「golden = proto」，兩邊合起來擋分類漂移。
-// 刻意增減分類時以 UPDATE_GOLDEN=1 重寫。
 func TestCategoryGoldenMatchesRegistry(t *testing.T) {
 	var names []string
 	for _, c := range Categories() {

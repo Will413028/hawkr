@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { correctionResultNotice } from "./correctionRejectNotice";
 
-/**
- * B06 婉拒時「請見下方原因」而下方沒有原因（R5 lane A5 dev 實測，訂單 O153756363）。
- *
- * 期望值一律硬寫字面值——不從 INVOICE_CORRECTION_REJECT_REASON_LABEL 取，
- * 否則生成物一改斷言跟著變，這支就驗不到任何東西。
- */
 describe("correctionResultNotice", () => {
 	const REJECT_NOTICE = "這次修改無法進行，請見下方原因";
 

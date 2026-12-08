@@ -24,12 +24,6 @@ type PublicationPreview = (
 	command: RfqPublicationPreviewCommand,
 ) => Promise<RfqCommandResult<RfqPublicationApproval>>;
 
-/**
- * 台北 2026-09-14 00:30，UTC 還停在 2026-09-13 16:30。
- *
- * 刻意選在跨日窗口裡：下限若是拿 UTC 曆日算的，這裡會變成 `2026-09-13`，
- * 於是台北的買家在午夜過後可以選一個「昨天」當回覆期限而畫面不吭聲。
- */
 const NOW_MS = Date.parse("2026-09-13T16:30:00Z");
 const TODAY_TAIPEI = "2026-09-14";
 const YESTERDAY_TAIPEI = "2026-09-13";
@@ -74,11 +68,6 @@ function approval(): RfqPublicationApproval {
 	};
 }
 
-/**
- * 收集實際送出的 preview command。用自建陣列而不是讀 `mock.calls`：後者在
- * 無參數的 `vi.fn(async () => …)` 上被推成長度 0 的 tuple，取 `[0][0]` 只能靠
- * 斷言硬轉，等於把「真的收到一個 command」這件事讓掉。
- */
 function publicationSpy() {
 	const commands: RfqPublicationPreviewCommand[] = [];
 	const fn = vi.fn(async (command: RfqPublicationPreviewCommand) => {

@@ -1,14 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { canonicalFromHtml } from "./_helpers";
 
-/**
- * Private / thin / transactional routes. Each must (1) render a noindex robots
- * meta and (2) carry NO canonical (a canonical on a noindex page is a mixed
- * signal). A synthetic session cookie lets middleware serve the actual private
- * document. Reading raw HTML (without following redirects) prevents this test
- * from accidentally validating `/login` metadata instead of the requested
- * route's metadata.
- */
 const PRIVATE_ROUTES = [
 	"/search?q=test",
 	"/login",

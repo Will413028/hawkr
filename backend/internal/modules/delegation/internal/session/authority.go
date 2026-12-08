@@ -111,9 +111,6 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	return s, nil
 }
 
-// SessionAuthority 回答排程發布到點時，代行 session 發起的排程還有沒有權限發布：session 沒有被治理撤銷（已結束或到期不擋）、session 的店家就是排程的店家，而且述詞
-// （資格、角色權限、店家可代行、授權有效且含 posts.publish）此刻成立。全部是不鎖的讀取：呼叫者（social 的排程 job）已經鎖了貼文列，
-// 再鎖 identity 或 delegation 的列會倒退鎖順序（單體規則 4）。拒絕回 ok 為 false 與原因；session 不存在也是拒絕，只有讀取失敗回錯誤。
 func (m *Module) SessionAuthority(ctx context.Context, sessionID, storeID int64) (ok bool, reason string, err error) {
 	q := m.q(ctx)
 	row, err := q.GetDelegationSession(ctx, sessionID)

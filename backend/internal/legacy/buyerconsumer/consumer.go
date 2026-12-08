@@ -1,4 +1,3 @@
-// Package buyerconsumer bridges order events to the buyer module.
 package buyerconsumer
 
 import (
@@ -18,21 +17,18 @@ type Profiles interface {
 	AccountIDByBuyerID(context.Context, int64) (int64, error)
 }
 
-// CompletePending 隔離 accountdeletion 的結果型別。
 type CompletePending func(context.Context, int64) error
 
-// StoreAccount 由 store_id 解析店家所屬的帳號；不在單體的店家（還在舊 seller-service）回 NotFound。
 type StoreAccount func(context.Context, int64) (int64, error)
 
-// AdvanceStore 加速店家所屬帳號生效中的終止合作關店（店家的訂單結案了，終止生效後等著未結訂單完成的店家可以關了）。
 type AdvanceStore func(ctx context.Context, storeID int64) error
 
 type Consumer struct {
 	Buyer    Profiles
 	Complete CompletePending
-	// StoreAccount 讓店家那一側的訂單結案也能加速完成等待中的刪帳（店家是商家的訂單，與買家的訂單一樣阻擋刪帳）。
+
 	StoreAccount StoreAccount
-	// AdvanceStore 讓店家那一側的訂單結案也能加速終止合作的關店；沒有設定時不加速（每小時的對帳保底）。
+
 	AdvanceStore AdvanceStore
 	Jobs         jobs.Enqueuer
 }
@@ -52,7 +48,7 @@ func invalidEvent(format string, args ...any) error {
 type OrderCompletedArgs struct {
 	EventID string `json:"event_id" river:"unique"`
 	BuyerID int64  `json:"buyer_id"`
-	// StoreID 是訂單的店家（store_id，不是帳號）；事件沒有帶時是 0，只加速買家那一側。
+
 	StoreID int64 `json:"store_id,omitempty"`
 }
 
@@ -61,7 +57,6 @@ func (OrderCompletedArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}}
 }
 
-// OrderCompleted 先把事件持久排入 River，RabbitMQ ack 後由 worker 加速完成刪帳。
 func (c Consumer) OrderCompleted(ctx context.Context, body []byte) error {
 	var event orderCompleted
 	if err := json.Unmarshal(body, &event); err != nil {
@@ -90,8 +85,6 @@ type orderCompletedWorker struct {
 	advanceStore AdvanceStore
 }
 
-// Work 完成買家與店家兩側的等待中刪帳：訂單結案時，買家的帳號與店家的帳號都可能正在等這筆訂單。兩側各自重新查
-// 未結訂單（CompletePending 本身會查），一側失敗不擋另一側，錯誤合併後回傳讓 River 重試。
 func (w *orderCompletedWorker) Work(ctx context.Context, job *river.Job[OrderCompletedArgs]) error {
 	err := w.completeAccountOf(ctx, func(ctx context.Context) (int64, error) { return w.buyer.AccountIDByBuyerID(ctx, job.Args.BuyerID) })
 	if job.Args.StoreID > 0 {

@@ -10,7 +10,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// GetSellerReceiptAuthorization 是端點 28。
 func (s *InvoiceServer) GetSellerReceiptAuthorization(
 	ctx context.Context, req *pb.GetSellerReceiptAuthorizationRequest,
 ) (*pb.SellerReceiptAuthorizationResponse, error) {
@@ -30,10 +29,6 @@ func (s *InvoiceServer) GetSellerReceiptAuthorization(
 	}, nil
 }
 
-// ConfirmSellerReceiptAuthorization 是端點 29。
-//
-// authorized=false 是**取消授權**，是正常的業務結果（code 0）不是錯誤：
-// 回 4xx 會讓賣家把「我剛剛取消了」看成「取消失敗」。
 func (s *InvoiceServer) ConfirmSellerReceiptAuthorization(
 	ctx context.Context, req *pb.ConfirmSellerReceiptAuthorizationRequest,
 ) (*pb.SellerReceiptAuthorizationResponse, error) {

@@ -1,4 +1,3 @@
-// Package write 是 im 的寫入路徑：送出、已讀、隱藏與還原。
 package write
 
 import (
@@ -27,27 +26,24 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Buyers 是送出用到的 buyer 公開 API；正式組裝傳 *buyer.Module。
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 	ProfileByBuyerID(ctx context.Context, buyerID int64) (buyer.Profile, error)
 	IsBlockingStore(ctx context.Context, buyerID, storeID int64) (bool, error)
-	// LockNotClosed 在 transaction 內以 FOR KEY SHARE 確認買家尚未關閉（刪除中放行）；已關閉與不存在回 NotFound。
+
 	LockNotClosed(ctx context.Context, buyerID int64) error
 }
 
-// Stores 是送出用到的 seller 公開 API；正式組裝傳 *seller.Module。
 type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 	StoreBlocksBuyer(ctx context.Context, storeID, buyerID int64) (bool, error)
-	// StoresBlockingBuyer 與 BuyersBlockedByStore 是 Presence 的批次查詢（回傳的 map 只含封鎖的一方）。
+
 	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
 	BuyersBlockedByStore(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error)
-	// LockNotRetired 在 transaction 內以 FOR KEY SHARE 確認店家尚未退場；已退場與不存在回 NotFound。
+
 	LockNotRetired(ctx context.Context, storeID int64) error
 }
 
-// Deps 是寫入路徑的依賴。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -60,13 +56,11 @@ type Deps struct {
 	Logger *slog.Logger
 }
 
-// Service 是寫入路徑的 use case。
 type Service struct {
 	d        Deps
 	inactive func(ctx context.Context, kind model.PartyKind, id int64) (bool, error)
 }
 
-// New 建立寫入路徑。
 func New(d Deps) *Service {
 	s := &Service{d: d}
 	s.inactive = func(ctx context.Context, kind model.PartyKind, id int64) (bool, error) {
@@ -91,8 +85,6 @@ func (s *Service) inTx(ctx context.Context, fn func(ctx context.Context) error) 
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// MarkRead 把呼叫者這一方在對話的已讀游標推到 uptoSeq：只前進不後退，也不超過 last_seq。對話不屬於呼叫者回 NotFound。
-// 游標真的前進時在同一個 transaction 發 NOTIFY（r）；冪等重送不發。
 func (s *Service) MarkRead(ctx context.Context, conversationID uuid.UUID, p model.Party, uptoSeq int64) error {
 	l := uitext.LocaleFrom(ctx)
 	if err := p.Authorize(); err != nil {
@@ -126,7 +118,6 @@ func (s *Service) MarkRead(ctx context.Context, conversationID uuid.UUID, p mode
 	})
 }
 
-// MarkAllRead 把呼叫者這一方的全部對話標成已讀。有對話被改動時只發一個 NOTIFY（u，只帶這一方），不逐對話發，也不通知對方。
 func (s *Service) MarkAllRead(ctx context.Context, p model.Party) error {
 	if err := p.Authorize(); err != nil {
 		return err
@@ -149,8 +140,6 @@ func (s *Service) MarkAllRead(ctx context.Context, p model.Party) error {
 	})
 }
 
-// Hide 隱藏一則訊息（moderation 的 transaction 內呼叫）；已有未還原的隱藏時回既有的那一筆（Created 為假，冪等）。
-// 預覽在讀取時推導，所以隱藏不必更新對話列。
 func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
 	in.Text, in.SourceRef = trimtext.Trim(in.Text), trimtext.Trim(in.SourceRef)
 	if err := checkReason(in); err != nil {
@@ -191,7 +180,6 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 	return out, err
 }
 
-// Restore 是管理員更正：還原目前未還原的隱藏（留列不刪，之後可以再隱藏）。沒有未還原的隱藏回 FailedPrecondition。
 func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
 	in.Reason = trimtext.Trim(in.Reason)
 	if in.AdminID <= 0 {

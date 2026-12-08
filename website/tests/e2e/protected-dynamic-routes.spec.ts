@@ -76,12 +76,11 @@ interface DynamicRouteCase {
 	pathname: string;
 	mocks: readonly ApiMock[];
 	requiredRequests: readonly RequiredRequest[];
-	/** Connect 的 mock（`/api/connect/*`）；REST 的 `mocks` 打 `/api/v1`。 */
+
 	setup?(page: Page): Promise<void>;
 	assertVisible(page: Page): Promise<void>;
 }
 
-/** CrmAppService 的 Connect 方法（`/api/connect/hawkr.crm.v1alpha1.CrmAppService/{Method}`）。 */
 function crmMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
@@ -150,10 +149,6 @@ const AFTER_SALE_FIXTURE = {
 	resolutions: [],
 };
 
-/**
- * 端點 69 `GET /app/invoices/documents/{document_id}`（B05 唯一資料源）。
- * 形狀照 `lib/invoices/buyer-repo.ts` 的 `fetchInvoiceDocument` 逐欄推導。
- */
 const INVOICE_DOCUMENT_FIXTURE = {
 	summary: {
 		documentId: INVOICE_DOCUMENT_ID,
@@ -188,13 +183,6 @@ const INVOICE_DOCUMENT_FIXTURE = {
 	timeline: [{ occurredAt: "2026-01-02T03:04:05Z", event: "ISSUED", note: "" }],
 };
 
-/**
- * 端點 31 `GET /app/seller/invoices/documents/{document_id}`（S11 唯一資料源）。
- *
- * ⚠️ 賣家側的 wire 把明細包在 `detail` 之下、賣家專屬欄位平放在外層
- * （`fetchSellerInvoiceDocument` 才攤平成一層）⇒ 這裡必須照 wire 的兩層形狀給，
- * 直接照買家那份平放會讓整個 `summary` 讀成空字串而畫面停在「找不到這份發票文件」。
- */
 const SELLER_INVOICE_DOCUMENT_FIXTURE = {
 	detail: {
 		summary: {
@@ -244,12 +232,6 @@ const SELLER_INVOICE_DOCUMENT_FIXTURE = {
 	latestJobId: "",
 };
 
-/**
- * 端點 35 `GET /app/seller/invoices/complaints/{complaint_id}`（S10 唯一資料源）。
- *
- * `remainingBusinessDays` 是**後端給的數字字串**（前端零計算）⇒ 給 `"3"` 時倒數
- * 恆為「剩餘 3 個工作天」，斷言不會隨測試執行當下的時間漂移。
- */
 const SELLER_INVOICE_COMPLAINT_FIXTURE = {
 	complaintId: INVOICE_COMPLAINT_ID,
 	caseNo: "",
@@ -278,12 +260,6 @@ const SELLER_INVOICE_COMPLAINT_FIXTURE = {
 	reopenAllowedAfter: "",
 };
 
-/**
- * 端點 33 `GET /app/seller/invoices/jobs/{job_id}`（S08 唯一資料源）。
- *
- * `nextRetryAt` 刻意留空：`DeadlineCountdown` 讀不出期限時整個不渲染，避免這一頁
- * 出現一個隨執行日期改變的「剩餘 N 天」而讓斷言變成時間相依。
- */
 const SELLER_INVOICE_JOB_FIXTURE = {
 	jobId: INVOICE_JOB_ID,
 	orderNo: ORDER_NO,
@@ -316,7 +292,6 @@ const EMPTY_BUYER_AFTER_SALES: ApiMock = {
 	data: { records: [], total: 0 },
 };
 
-/** 聊天室頁的 Connect 對話列表（其餘 chat 方法用 `setupGatewayMocks` 的預設回應）。 */
 function chatSetup(
 	side: "buyer" | "store",
 	targetId: string,

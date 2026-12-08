@@ -55,7 +55,6 @@ func permutations(in []uuid.UUID) [][]uuid.UUID {
 	return out
 }
 
-// 來源通報是集合：同一組通報不論順序，request hash 都相同；不同的組合（少一筆、換一筆、多一筆）不同。
 func TestRequestHashIgnoresTheOrderOfSourceReports(t *testing.T) {
 	r := ids(4)
 	want := requestHash(violationInput(newFinding(r[0], r[1], r[2])))
@@ -80,7 +79,6 @@ func TestRequestHashIgnoresTheOrderOfSourceReports(t *testing.T) {
 	}
 }
 
-// 引用的既有認定是集合：有新的認定時，順序不同的同一組 hash 相同，不同的組合不同。
 func TestRequestHashIgnoresTheOrderOfCitedFindingsWithANewFinding(t *testing.T) {
 	f := ids(4)
 	source := ids(1)
@@ -104,8 +102,6 @@ func TestRequestHashIgnoresTheOrderOfCitedFindingsWithANewFinding(t *testing.T) 
 	}
 }
 
-// 沒有新的認定（只引用既有的：重大違約的終止合作，或只引用既有認定的警告）時也一樣，沒有「第一筆」的例外：主要依據由規則決定
-// （最嚴重、同嚴重度取最新建立的，見 findings 與 model.LeadFindingOf），不編碼在位置裡，所以任何排列都是同一個請求。
 func TestRequestHashIgnoresTheOrderOfCitedFindingsWithoutANewFinding(t *testing.T) {
 	f := ids(4)
 	inputs := map[string]func(cited ...uuid.UUID) model.CreateMeasureInput{
@@ -134,7 +130,6 @@ func TestRequestHashIgnoresTheOrderOfCitedFindingsWithoutANewFinding(t *testing.
 	}
 }
 
-// 排序不改動呼叫端的輸入：欄位錯誤要指到輸入的原始位置（SourceReportIDs[i]、CitedFindingIDs[i]）。
 func TestRequestHashDoesNotReorderTheCallersLists(t *testing.T) {
 	r := ids(3)
 	reversed := []uuid.UUID{r[2], r[1], r[0]}
@@ -147,7 +142,6 @@ func TestRequestHashDoesNotReorderTheCallersLists(t *testing.T) {
 	}
 }
 
-// 集合以外的欄位仍然各自區分請求（排序只影響 id 清單）。
 func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
 	r := ids(2)
 	base := violationInput(newFinding(r[0]))

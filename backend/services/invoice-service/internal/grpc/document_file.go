@@ -11,21 +11,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/usecase"
 )
 
-// GetInvoiceDocumentFile 是 §6.1.4 端點 10／70 的中介資料面。
-//
-// 🔴 **這支在 2026-09-02 之前完全不存在**：proto 有宣告、gateway 兩支 handler 都會
-// 呼叫它（invoice_buyer.go 的 GetOrderInvoiceDocumentFile 與買家發票中心那支），
-// 而 internal/grpc 零實作 ⇒ 由 pb.UnimplementedInvoiceServiceServer 承接 ⇒
-// codes.Unimplemented ⇒ gateway 映射成 503「invoice service unavailable」。
-// 那正是 #3008 實測到的第二條失敗路徑（第一條是 10042 一律 501）。
-//
-// 🔴 **它不回 bytes，也不回任何可直接取檔的 URL**（§6.1.4 逐字）：
-// 回的是 invoiceFileKey（我方 media objectKey）＋ fileName ＋ style。
-// AMEGO 的 file_url 絕不外流——那個 token 不需認證即可下載且可重複使用，
-// 本身就是一張 bearer 憑證。
-//
-// 授權述詞（recipient_ref_id 必須是這位買家）寫在 repository 的 SQL 裡，
-// 越權與查無列走同一個出口（9301）——見 usecase/document_file.go 檔頭。
 func (s *InvoiceServer) GetInvoiceDocumentFile(
 	ctx context.Context, req *pb.GetInvoiceDocumentFileRequest,
 ) (*pb.GetInvoiceDocumentFileResponse, error) {

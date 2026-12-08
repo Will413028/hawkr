@@ -11,11 +11,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestModule_GraphResolves 驗 Layer 3.5 的 fx 圖解得開。
-//
-// fx 的接線錯誤只有**開機時**才會發現，而那時已經在叢集裡了。編譯期的
-// `var _ IssuancePreparer = (*usecase.Issuance)(nil)` 擋得住「沒實作介面」，
-// 擋不住「圖裡少一個型別」。
 func TestModule_GraphResolves(t *testing.T) {
 	cfg := &config.Config{}
 	if err := fx.ValidateApp(
@@ -38,30 +33,6 @@ func TestModule_GraphResolves(t *testing.T) {
 	}
 }
 
-// TestAdjustmentApplierIsWired 是前一版 TestAdjustmentApplierIsStillUnimplemented 的
-// 繼任者（#3073）。前一版釘的是「§7.2.2 還沒落地」這個**前提**，並在前提改變的當下
-// 轉紅、把「落地時要順帶做的四件事」印出來。那四件事本波已全部完成：
-//
-//	① INV.dl 的 FetchPendingDue 現在同時掃 ORDER_REFUND_FINALIZED
-//	   —— 走 FetchDueActionableByType（**排除 DEFERRED**），見下面 ③
-//	② TestDeadlineWorker_OnlyScansOrderPaid 已改成 TestDeadlineWorker_ScansBothInboxTypes
-//	③ 「先補租約／CAS 再打開掃描」這個前置條件的處置與原本設想的不同，寫在下面
-//	④ refund_finalized_consumer.go 與 deadline_worker.go 的紅字註解已一起更新
-//
-// 🔴 ③ 的實際處置：**沒有補租約，因為唯一鍵比租約更強**。
-// 原本的擔心是「反向認領 ＋ 兜底掃描同時動同一列 DEFERRED ⇒ 第二張折讓單」。
-// 本波用兩道機制取代租約：
-//
-//	(a) 兜底掃描根本不碰 DEFERRED（FetchDueActionableInboxEventsByType 的述詞是
-//	    `status IN ('RECEIVED','FAILED')`）⇒ 兩條路徑的候選集合不相交
-//	(b) 就算相交，`uq_invadj_allowance_refund`／`uq_invadj_void_once` 這兩個
-//	    partial unique 會讓第二次 Insert 走 ON CONFLICT DO NOTHING ⇒ rows=0 ⇒
-//	    RefundAdjustment.Apply 讀到 inserted=false 就 return nil
-//
-// (b) 比租約強在哪：租約會過期（持有者崩潰、時鐘漂移、GC 停頓），唯一鍵不會。
-// 折讓單是法定憑證、開錯不可回收，所以這裡要的是**不可能**而不是**很少發生**。
-//
-// 本測試現在守的是「applier 真的接上了」——退化回 Unimplemented 就當場轉紅。
 func TestAdjustmentApplierIsWired(t *testing.T) {
 	got := newAdjustmentApplier(&usecase.RefundAdjustment{})
 	if _, unwired := got.(UnimplementedAdjustmentApplier); unwired {

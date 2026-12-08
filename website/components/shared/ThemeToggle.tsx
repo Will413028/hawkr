@@ -9,16 +9,6 @@ interface ThemeToggleProps {
 	verbose?: boolean;
 }
 
-/**
- * The pill chrome shared by every personalisation toggle in the navbar / footer
- * rail (主題切換 and 字體大小). It lived inline here until `TextScaleToggle`
- * needed to sit next to this button and look like the same control; exporting
- * it is what stops the two drifting apart on the next tweak.
- *
- * Behaviour-neutral: it is only geometry, surface, motion and focus. Each
- * toggle still owns its own semantics (`aria-pressed` here, a live region on
- * the 3-state cycler).
- */
 export const THEME_TOGGLE_CHROME_CLASS = cn(
 	"size-11 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer",
 	"bg-[var(--page-theme-toggle-bg)] border border-[var(--page-theme-toggle-border)]",

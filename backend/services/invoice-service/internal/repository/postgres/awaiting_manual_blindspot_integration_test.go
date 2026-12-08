@@ -1,15 +1,5 @@
 //go:build integration
 
-// 第四個靜默終點：invoice_documents.status = 'AWAITING_MANUAL'。
-//
-// 本檔跑真 SQL ＋ **monitoring/sql-exporter/sql_exporter.yml 的查詢原文**，證明一件事：
-// 一份進了 AWAITING_MANUAL 的文件，法定上傳期限照樣在倒數，而**六支 invoice 指標一支都
-// 數不到它**——包含唯一與罰款直接相關的那兩條告警。
-//
-// 與甲（outbox status='failed'）是同一個 class 的第四個實例，但更嚴重：
-//
-//	甲：InvoiceOutboxLag 先 firing、再於卡死那一刻 resolved（有過訊號）
-//	本：**從頭到尾沒有任何告警亮過**，而後果是賣家被罰 2%／2.5%／3%
 package postgres
 
 import (
@@ -95,11 +85,6 @@ func seedProcessedOrderPaid(ctx context.Context, t *testing.T, pool *pgxpool.Poo
 		fmt.Sprintf("evt-%d-%s", time.Now().UnixNano(), orderNo), orderNo, orderNo)
 }
 
-// TestIntegration_AwaitingManualIsInvisibleToEveryInvoiceMetric 是第四個靜默終點的證據。
-//
-// 🔴 鑑別力來自「同一列、只改 status」的前後對照：ISSUE_FAILED 時 M7 的 overdue 桶數得到它，
-// 翻成 AWAITING_MANUAL 之後掉回 0 ——**這正是告警方向相反的定義**，而且與甲不同的是
-// 之後沒有任何一支指標接手。
 func TestIntegration_AwaitingManualIsInvisibleToEveryInvoiceMetric(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

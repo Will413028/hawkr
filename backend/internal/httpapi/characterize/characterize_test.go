@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 )
 
-// Probe 要記下 Errorf，也要在 Fatalf 時停下情境：突變測試靠它判斷情境抓到了錯的資料。
 func TestProbeRecordsFailuresAndStopsAtFatal(t *testing.T) {
 	reached := false
 	s := Scenario[int]{Name: "x", Run: func(_ context.Context, t T, _ int) {

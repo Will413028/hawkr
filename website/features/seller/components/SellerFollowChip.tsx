@@ -11,17 +11,6 @@ import {
 } from "@/lib/hooks/useFollowedSellers";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
-/**
- * Compact follow CTA for seller cards (home 推薦商家 rail, market seller
- * grid). Same backend follow as the storefront's SellerSubscribeButton —
- * this replaced a localStorage-only ToggleActionButton that never actually
- * followed anyone (audit 2026-06, High A1).
- *
- * State comes from the per-seller follow query; the cards mounted in one
- * render are checked together by one batch request, not a per-card fan-out.
- */
-
-/** Mirrors SellerSubscribeButton: absorbs the human double-tap window. */
 const CLICK_THROTTLE_MS = 350;
 
 interface SellerFollowChipProps {

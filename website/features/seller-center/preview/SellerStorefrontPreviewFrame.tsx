@@ -54,10 +54,6 @@ function PreviewStatus({
 	);
 }
 
-/**
- * 賣家的店面預覽外框：頂部資料與統計讀 `GetMyStore`（登入的店主本人，不經公開讀取與共用快取），
- * 各分頁從 context 取店家。
- */
 export default function SellerStorefrontPreviewFrame({
 	children,
 }: {

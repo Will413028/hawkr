@@ -135,16 +135,6 @@ func TestPlanRefundAdjustment(t *testing.T) {
 	}
 }
 
-// TestPlanRefundAdjustment_VoidLockIsShadowedByReportedStatus 記錄一個**真實發現**：
-// 在現行 ReportedStatus 算式下，D 節點嚴格強於 E 節點 ⇒ E 今天走不到 false。
-//
-// 推導：NOT_REPORTED 的條件是 `now < 期末`（PeriodEndTaipei），而關帳鎖定
-// （ProviderCloseDeadlineTaipei）在**次期**首月 5 日 23:59:59
-// ⇒ `now < 期末 < 關帳日`，E 的述詞恆真。
-//
-// 為什麼要寫這一支而不是刪掉 E：一支「用某個日期驗 E 擋下來」的測試在今天是**假的**
-// ——擋下它的其實是 D，而測試會綠。與其留一支驗錯節點的測試，不如把「它今天走不到」
-// 這件事本身釘住：ReportedStatus 的邊界日後若調整，本測試會轉紅，那時再回去看 E。
 func TestPlanRefundAdjustment_VoidLockIsShadowedByReportedStatus(t *testing.T) {
 	const period = "11504"
 	end, err := domain.PeriodEndTaipei(period)
@@ -168,11 +158,6 @@ func TestPlanRefundAdjustment_VoidLockIsShadowedByReportedStatus(t *testing.T) {
 	}
 }
 
-// TestPlanRefundAdjustment_CumulativeTakesMax 守「左手邊取 max」。
-//
-// 上游的 cumulative_refund_amount 可能落後於我方帳上的事實（aftersales 每開一張新售後單
-// 都拿 orders.total_actual_amount 當可退上限、不扣既退）。取小的那個會讓「其實已經退光」
-// 被判成部分退款 ⇒ 永遠走不到 VOID 分支。
 func TestPlanRefundAdjustment_CumulativeTakesMax(t *testing.T) {
 	f := voidableFacts()
 	f.Doc.AllowanceTotalAmount = 0
@@ -329,10 +314,6 @@ func refundInput(amount int64) RefundAdjustmentInput {
 	}
 }
 
-// TestApply_PartialRefundCreatesAllowanceWithLinesAndOperation 是折讓軸的**入口**測試。
-//
-// 它一次驗四件事，因為少任何一件這條軸都不會動：adjustment 建了、明細建了、
-// operation 建了、而且 operation_key 的前綴是 allowance:。
 func TestApply_PartialRefundCreatesAllowanceWithLinesAndOperation(t *testing.T) {
 	h := newRefundHarness(t)
 	if _, err := h.uc.Apply(context.Background(), refundInput(300), issuedDoc()); err != nil {
@@ -412,9 +393,6 @@ func TestApply_PartialRefundCreatesAllowanceWithLinesAndOperation(t *testing.T) 
 	}
 }
 
-// TestApply_FullRefundCreatesVoidWithoutLines 驗 VOID 分支的形狀。
-//
-// chk_invadj_allowance_shape 是**雙向**的：VOID 帶了任何一個折讓欄就是 23514。
 func TestApply_FullRefundCreatesVoidWithoutLines(t *testing.T) {
 	h := newRefundHarness(t)
 	if _, err := h.uc.Apply(context.Background(), refundInput(1000), issuedDoc()); err != nil {
@@ -444,10 +422,6 @@ func TestApply_FullRefundCreatesVoidWithoutLines(t *testing.T) {
 	}
 }
 
-// TestApply_IsIdempotentByRefundRef 守冪等。
-//
-// 🔴 這是本 usecase 最重要的一條不變式：aftersales 的 RefundSyncWorker 每小時重發同一筆
-// 退款、每次換新 event_id。冪等沒接好 ⇒ **每小時一張新折讓單**，而折讓是法定憑證。
 func TestApply_IsIdempotentByRefundRef(t *testing.T) {
 	h := newRefundHarness(t)
 	h.adjs.byRefund["RF-0001"] = domain.Adjustment{ID: 4242, Status: "COMPLETED"}
@@ -463,11 +437,6 @@ func TestApply_IsIdempotentByRefundRef(t *testing.T) {
 	}
 }
 
-// TestApply_InsertConflictDoesNotCreateOperation 守第二道冪等：唯一鍵。
-//
-// GetByRefund 沒攔到（兩個副本同時進來）時，Insert 走 ON CONFLICT DO NOTHING ⇒
-// inserted=false。此時**不得**建 operation：那會讓同一筆 adjustment 有兩個執行者，
-// 而它們會各打一次 AMEGO g0401。
 func TestApply_InsertConflictDoesNotCreateOperation(t *testing.T) {
 	h := newRefundHarness(t)
 	h.adjs.notInsert = true
@@ -481,16 +450,6 @@ func TestApply_InsertConflictDoesNotCreateOperation(t *testing.T) {
 	}
 }
 
-// TestApply_NotAdjustableYetReturnsErrorNotSkip 守「現在做不了」與「刻意不做」的分野。
-//
-// 🔴 三種落點各有各的意思，混掉任一組都會讓事後查帳看到錯的東西：
-//
-//	error       現在還做不了 ⇒ inbox FAILED ＋ 退避重試（INV.dl 會再來）
-//	RefundSkip  刻意不做     ⇒ inbox SKIPPED ＋ disposition（不會再有人碰它）
-//	nil         做完了       ⇒ inbox PROCESSED
-//
-// 回 nil 的後果最嚴重：那筆退款會被標成「處理完成」，而折讓根本沒建，
-// 也不會有任何東西再回頭看它。
 func TestApply_NotAdjustableYetReturnsErrorNotSkip(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -535,10 +494,6 @@ func TestApply_NotAdjustableYetReturnsErrorNotSkip(t *testing.T) {
 	}
 }
 
-// TestApply_EmptyRefundRefIsRejected 守第二道 fail-loud。
-//
-// 空字串當 refund_no 會讓 uq_invadj_allowance_refund 的 partial 述詞
-// （`refund_no IS NOT NULL`）不成立 ⇒ 冪等保護整個失效。
 func TestApply_EmptyRefundRefIsRejected(t *testing.T) {
 	h := newRefundHarness(t)
 	in := refundInput(300)
@@ -564,15 +519,6 @@ func isNilPtr(v any) bool {
 	}
 }
 
-// TestApply_SourceLineIDMapsBySeqNotByIndex 是 adjustmentLinesOf 那條紅字註解的靶心。
-//
-// BuildAllowanceDraft 會**跳過** a_i == 0 的行（`if a == 0 { continue }`），所以草稿的
-// 切片索引與原明細的索引從第一個被跳過的行開始就錯開。用位置對的話，折讓額會累加到
-// **別的品項**上 ⇒ 下一次折讓的剩餘基數算錯 ⇒ 累計超過發票金額，而 AMEGO 4040173
-// 要到很後面才發現。
-//
-// 🔴 造這個情境需要「某一行已經折讓完」：第一行 allowanced_amount == allowanceable_base
-// ⇒ 剩餘為 0 ⇒ 分攤到它的金額是 0 ⇒ 被跳過。這正是多次部分退款的真實形狀。
 func TestApply_SourceLineIDMapsBySeqNotByIndex(t *testing.T) {
 	h := newRefundHarness(t)
 	h.docs.lines[0].AllowancedAmount = h.docs.lines[0].AllowanceableBase
@@ -601,11 +547,6 @@ func TestApply_SourceLineIDMapsBySeqNotByIndex(t *testing.T) {
 	}
 }
 
-// TestApply_SkipReturnsDispositionNotNil 守「不需要調整 ≠ 處理完成」。
-//
-// 🔴 回 `(nil, nil)` 會讓呼叫端標 PROCESSED，而那個狀態說「業務動作做完了」——
-// 這裡什麼都沒做。兩者合併之後，事後查「為什麼這筆退款沒有折讓單」只能靠猜，
-// 而 invoice_inbox_events 存在的理由正是回答這個問題。
 func TestApply_SkipReturnsDispositionNotNil(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -649,11 +590,6 @@ func TestApply_SkipReturnsDispositionNotNil(t *testing.T) {
 	}
 }
 
-// TestApply_SuccessReturnsNilSkip 是上一支的反面。
-//
-// 兩支合起來才是完整的保證：「該 SKIP 的有 SKIP」＋「不該 SKIP 的沒有 SKIP」。
-// 少了這一支，一個「一律回 RefundSkip」的實作會讓上一支全綠——而那會讓每一筆
-// 真的建了折讓的退款都被標成 SKIPPED。
 func TestApply_SuccessReturnsNilSkip(t *testing.T) {
 	h := newRefundHarness(t)
 	skip, err := h.uc.Apply(context.Background(), refundInput(300), issuedDoc())

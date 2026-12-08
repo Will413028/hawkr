@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * B06｜買家申請修改發票資料（端點 11）。
- *
- * 🔴 **`handlingMode` 由後端決定**（開票前直接改／開票後作廢重開），前端不得依
- * 「有沒有發票號碼」自己推導——判準在 §7.3.6 的狀態機裡，複製一份必然漂移。
- * 送出後把後端回的 `statusNotice` 原樣顯示，不重寫。
- *
- * 🔴 **`expectedSnapshotVersion` 取內容軸的 `snapshotVersion`**，不是實體軸的
- * `issue_attempt_seq`：作廢重開會讓後者 +1 而前者不變，拿錯會把正常情況誤判成衝突。
- *
- * ⚠️ 三種新資料互斥（統編／捐贈／常用資料），與結帳時的 `chk_ois_*` 同一組約束。
- * 這裡只提供「改成公司用發票」與「改用既有的常用發票資料」兩條——**捐贈碼不提供**：
- * 開立後改捐贈等於把一張已經給了買受人的發票轉給機關，那是作廢重開的另一種情境，
- * 而端點 11 的 `newInvoice` 沒有 donationCode 欄位。
- */
-
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -39,7 +23,7 @@ export function InvoiceCorrectionDialog({
 	onSubmit: (input: InvoiceCorrectionInput, reason: string) => void;
 	submitting: boolean;
 	errorMessage: string;
-	/** 後端回的 `statusNotice`；有值就切成結果態，**原樣顯示不重寫**。 */
+
 	resultNotice: string;
 }) {
 	const { profiles } = useInvoiceProfiles();

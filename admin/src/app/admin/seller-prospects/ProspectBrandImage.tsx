@@ -4,10 +4,6 @@ import type { Image } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { useState } from "react";
 import { type ImagePreset, imageUri } from "@/utils/image";
 
-/**
- * 業者的 logo 或封面。顯示的圖是 API 回的 `Image`（只把樣板換成 preset，不做網域檢查）；選了檔案但還沒儲存時
- * 用 `preview`（本機檔案的 data URL）。
- */
 export default function ProspectBrandImage({
 	image,
 	preset,

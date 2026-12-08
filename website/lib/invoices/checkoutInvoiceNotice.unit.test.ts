@@ -5,12 +5,6 @@ import {
 } from "./checkoutInvoiceNotice";
 import type { InvoiceDocumentSummary } from "./types";
 
-/**
- * 這張 display map 守兩件事：**後端加了前端還不知道的 `invoiceMode` 時這一格不能
- * 空白**（58A §0.6 C11），以及**付款完成當下絕不得宣稱發票已開立**（§B03 兩條硬
- * 禁止之一）。後者不是措辭問題：買家看到「已開立」就不會再回訂單頁看，而那一刻
- * 發票必然還在處理中。
- */
 describe("付款完成頁的 invoiceMode 狀態句", () => {
 	const KNOWN_MODES = [
 		"AMEGO_AUTO",

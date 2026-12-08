@@ -131,7 +131,6 @@ type runProbe struct{ river.WorkerDefaults[RunArgs] }
 
 func (runProbe) Work(context.Context, *river.Job[RunArgs]) error { return nil }
 
-// 以「再登記同一個 kind 會失敗」探測 worker 是否已登記：沒登記 reconciler，job 死了的 run 就永遠停在 QUEUED／RUNNING／CANCEL_REQUESTED（AD2）。
 func TestAddWorkersRegistersTheReconcilerAndThePurger(t *testing.T) {
 	workers := river.NewWorkers()
 	AddWorkers(workers, Reconciler{}, Purger{})

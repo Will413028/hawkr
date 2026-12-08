@@ -1,0 +1,38 @@
+name: no comments
+
+on:
+  pull_request:
+    paths: &no_comments_paths
+      - '**/*.ts'
+      - '**/*.tsx'
+      - '**/*.js'
+      - '**/*.jsx'
+      - '**/*.mjs'
+      - '**/*.cjs'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/actions/pnpm-install/**'
+      - '.github/workflows/no-comments.yml'
+  push:
+    branches: [main, dev]
+    paths: *no_comments_paths
+  workflow_dispatch:
+
+concurrency:
+  group: no-comments-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ts:
+    name: TS／JS 不寫註解
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm-install
+      - run: pnpm run check:comments

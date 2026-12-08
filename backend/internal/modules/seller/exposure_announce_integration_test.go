@@ -45,8 +45,6 @@ func (f *fixture) wantAnnouncements(t *testing.T, got *recorded[StoreExposureCha
 	}
 }
 
-// 可曝光翻轉的寫入在它自己的 transaction 內公告，版本每次加一（ADR 2026-10-05-store-exposure-to-legacy 決策 1）。四類寫入路徑：
-// profile（logo、鄉鎮）、停權、KYC 與收款帳戶的結果、狀態（等待刪除）。
 func TestExposureFlipsAreAnnouncedByEveryKindOfWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -138,8 +136,6 @@ func TestMeasureAnnouncesWhenItStartsAndWhenItIsRevoked(t *testing.T) {
 	f.wantAnnouncements(t, announcements, n, s.StoreID, true)
 }
 
-// 沒有翻轉的寫入不公告（版本不動，也不發事件）：不影響六個條件的 profile 修改、完成新手引導、KYC 的送出與取消，以及
-// 不可曝光的店家上的任何寫入。
 func TestWritesThatDoNotFlipExposureAnnounceNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -175,7 +171,6 @@ func TestWritesThatDoNotFlipExposureAnnounceNothing(t *testing.T) {
 	}
 }
 
-// 公告的事件在寫入的 transaction 內發出：訂閱者失敗時整筆寫入回滾，最後公告的值也不動。
 func TestAnExposureEventFailureRollsBackTheWriteAndTheAnnouncement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -200,7 +195,6 @@ func TestAnExposureEventFailureRollsBackTheWriteAndTheAnnouncement(t *testing.T)
 	}
 }
 
-// 處分到期不經任何寫入（沒有跑 measure_expiry、也沒有跑 reconcile_suspensions）：只有對帳補發 true；再跑一次不重發。
 func TestReconcileAnnouncesAnExpiryThatNoWriteObserved(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -229,7 +223,6 @@ func TestReconcileAnnouncesAnExpiryThatNoWriteObserved(t *testing.T) {
 	}
 }
 
-// 對帳的候選：所有未關閉的店，加上最後公告為可曝光的店（關店之後要補發 false）。漏接的寫入由對帳補上，兩個方向都一樣。
 func TestReconcileCoversStoresWhoseAnnouncementDisagreesWithTheRule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -271,7 +264,6 @@ func TestReconcileCoversStoresWhoseAnnouncementDisagreesWithTheRule(t *testing.T
 	}
 }
 
-// 縣市篩選讀公告表，不是現算的規則：公告的值改了，結果就跟著改（Java 的過濾依同一份公告）。
 func TestExposableStoreIDsByCountyReadsTheAnnouncedValue(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -298,9 +290,6 @@ func TestExposableStoreIDsByCountyReadsTheAnnouncedValue(t *testing.T) {
 	}
 }
 
-// 先鎖再算：對帳（只讀、不寫店家列）與另一個寫入同時進行時，對帳卡在公告列的鎖上；拿到鎖之後算的是寫入 commit 之後的
-// 結果。先算再鎖的話，對帳會以寫入 commit 之前的輸入（還有 logo）覆蓋寫入剛公告的 false。
-// 靠 pg_stat_activity 確認對帳真的等在鎖上才放開寫入，不依賴時間。
 func TestAnnouncementLocksBeforeItComputes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -347,8 +336,6 @@ func TestAnnouncementLocksBeforeItComputes(t *testing.T) {
 	}
 }
 
-// 到期 job 以 max(現在, ends_at) 重算停權期間（worker 的時鐘落後時也能結束剛到期的處分）：同一個 transaction 的公告用同一個
-// 時間點判斷停權，所以 StoreUnsuspended 與 StoreExposureChanged(true) 一起發出，不必等對帳。
 func TestExpiryJobAnnouncesWithTheInstantItRecomputedAt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -367,7 +354,6 @@ func TestExpiryJobAnnouncesWithTheInstantItRecomputedAt(t *testing.T) {
 	f.wantAnnouncements(t, announcements, n, s.StoreID, true)
 }
 
-// 開店時公告列與店家列同一個 transaction 建立（version 0：還沒公告過），第一次公告的版本是 1。
 func TestANewStoreHasItsExposureRowAndTheFirstAnnouncementIsVersionOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -42,10 +42,6 @@ export const TARGET_CASE_CONFLICT_TEXT = "要移入的案件剛被更新，請�
 export const CATEGORY_CASE_OPENED_TEXT =
 	"這個類別剛有進行中的案件，請重新選擇。";
 
-/**
- * 通報的操作遇到版本衝突時的說明：伺服器在 ErrorInfo.metadata 的 `conflictTarget` 說是通報（`report`）、分案或移動要加入的案件不成立（`target_case`：
- * 案件版本前進或已關閉），還是要開新案件的類別剛有了進行中的案件（`category_case_opened`）。沒有（不認得）時說通報：通報的 etag 是這些操作一定帶的那一個。
- */
 export function reportConflictText(
 	metadata: Readonly<Record<string, string>>,
 ): string {
@@ -70,14 +66,13 @@ export const DECIDE_FAILED_TEXT =
 export const SEVERITY_FAILED_TEXT =
 	"改嚴重度失敗，案件沒有變動；請確認網路狀態後再試一次。";
 
-/** 移動讓原案件因為通報都移走而關閉時，頁面顯示的橫幅。 */
 export const SOURCE_CASE_CLOSED_TEXT =
 	"原案件的通報都已移走，原案件已自動關閉。";
-/** 案件裡有成員通報的補充還沒被看過（頁首與結案對話框共用）；筆數取自伺服器的 `unseen_supplement_report_count`。 */
+
 export function unseenSupplementsText(count: number): string {
 	return `有 ${count} 筆通報有還沒看過的補充。`;
 }
-/** 案件裡的通報列：這筆通報有還沒看過的補充（伺服器的 `has_unseen_supplements`）；打開通報頁看過之後消失。 */
+
 export const NEW_SUPPLEMENTS_BADGE = "新的補充";
 
 function tooLong(value: string, max: number): boolean {
@@ -94,10 +89,8 @@ export const EMPTY_ASSESS_FORM: AssessForm = {
 	severity: ViolationSeverity.UNSPECIFIED,
 };
 
-/** 嚴重度的選項（低到嚴重）。 */
 export const SEVERITY_OPTIONS = VIOLATION_SEVERITY_OPTIONS;
 
-/** 這個類別的去處；不在伺服器給的去處裡（選了不能選的類別）回 undefined。 */
 export function targetOf(
 	targets: readonly TriageTarget[],
 	category: PolicyCategory,
@@ -105,7 +98,6 @@ export function targetOf(
 	return targets.find((target) => target.category === category);
 }
 
-/** 選了類別之後的提示：加入進行中的案件，或開一個新案件（要選嚴重度）。還沒選類別沒有提示。 */
 export function assessNotice(
 	category: PolicyCategory,
 	targets: readonly TriageTarget[],
@@ -125,10 +117,6 @@ export function assessNotice(
 	};
 }
 
-/**
- * 分案與移動共用的檢查：類別必須是伺服器給的去處之一；去處是開新案件時要選嚴重度
- * （加入進行中的案件，嚴重度以案件為準，不送）。回傳第一個錯誤，沒有錯誤回 undefined。
- */
 export function validateAssess(
 	form: AssessForm,
 	targets: readonly TriageTarget[],
@@ -141,10 +129,6 @@ export function validateAssess(
 	return undefined;
 }
 
-/**
- * 請求的去處：原樣放回伺服器給的意圖，加入帶案件 id 與 etag，開新案件帶嚴重度。呼叫前須先通過 validateAssess。
- * 意圖在送出時由伺服器驗證仍然成立（讀取之後別人開了、關了或改了案件），不成立回版本衝突。
- */
 export function buildTarget(
 	form: AssessForm,
 	targets: readonly TriageTarget[],
@@ -189,7 +173,7 @@ export function buildMove(
 
 export interface ResolveForm {
 	outcome: ReportOutcome;
-	/** 給檢舉人的結果說明（選填）。 */
+
 	note: string;
 }
 
@@ -198,7 +182,6 @@ export const EMPTY_RESOLVE_FORM: ResolveForm = {
 	note: "",
 };
 
-/** 設定這個結果會否定這筆通報（不能再當認定的來源）：伺服器隨每個可設定的結果給（OutcomeOption.negates_source），這裡只查表。 */
 export function negatesAsSource(
 	options: readonly Pick<OutcomeOption, "outcome" | "negatesSource">[],
 	outcome: ReportOutcome,
@@ -211,7 +194,6 @@ export function negatesAsSource(
 export const NEGATING_OUTCOME_TEXT =
 	"結果是未違規、內容不足或濫報的通報，不能當新認定的來源。";
 
-/** 依據這筆通報的措施（含引用的認定）裡，狀態不是已撤銷的。 */
 export function livingSourceMeasures(
 	measures: readonly Pick<Measure, "id" | "state">[],
 ): string[] {
@@ -220,7 +202,6 @@ export function livingSourceMeasures(
 		.map((measure) => measure.id);
 }
 
-/** 通報已是措施的依據來源，而且選了會讓它不能再當來源的結果時的提示。 */
 export function sourceMeasureNoticeText(
 	measureId: string,
 	outcome: ReportOutcome,
@@ -228,7 +209,6 @@ export function sourceMeasureNoticeText(
 	return `這筆通報已是措施 ${measureId} 的依據來源。設為${reportOutcomeText(outcome)}不會撤銷那個措施；如果它只依據這筆通報，請到措施詳情撤銷認定。`;
 }
 
-/** 結果必須是伺服器說此刻可以設定的（available_outcomes）；結果說明選填，最多 2000 字。 */
 export function validateResolve(
 	form: ResolveForm,
 	availableOutcomes: readonly Pick<OutcomeOption, "outcome">[],
@@ -256,7 +236,7 @@ export function buildResolve(
 
 export interface DecideForm {
 	decision: CaseDecision;
-	/** 給檢舉人的結果說明（選填），會帶入還沒有結果的通報。 */
+
 	note: string;
 }
 
@@ -265,7 +245,6 @@ export const EMPTY_DECIDE_FORM: DecideForm = {
 	note: "",
 };
 
-/** 結案的決定必須是伺服器說此刻可以選的（decision_options）；結果說明選填，最多 2000 字。 */
 export function validateDecide(
 	form: DecideForm,
 	options: readonly Pick<DecisionOption, "decision">[],
@@ -291,10 +270,6 @@ export function buildDecide(
 	};
 }
 
-/**
- * 結案後還沒有結果的通報會帶入的結果：伺服器隨每個選項給（default_outcome），這裡只組句子。
- * 沒有這樣的通報時只說結案後不能重開。
- */
 export function bringInText(
 	unresolvedReportCount: number,
 	defaultOutcome: ReportOutcome | undefined,
@@ -312,7 +287,7 @@ export function bringInText(
 
 export interface SeverityForm {
 	severity: ViolationSeverity;
-	/** 原因，寫成案件的一則內部註記。 */
+
 	note: string;
 }
 
@@ -321,7 +296,6 @@ export const EMPTY_SEVERITY_FORM: SeverityForm = {
 	note: "",
 };
 
-/** 嚴重度必須是有效的值而且和目前不同；原因必填，去掉前後空白後 1 到 2000 字。 */
 export function validateSeverity(
 	form: SeverityForm,
 	current: ViolationSeverity,
@@ -354,5 +328,4 @@ export function buildCreateCaseNote(
 	return { caseId, note: { body: trimGoSpace(body) } };
 }
 
-/** 預先勾選的來源通報超過一次能選的上限時，建立措施對話框的說明。 */
 export const SOURCE_OVERFLOW_TEXT = `這個案件超過 ${SOURCE_REPORTS_MAX} 筆可以當來源的通報，已預先勾選最早的 ${SOURCE_REPORTS_MAX} 筆。`;

@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// internal/domain 是純函式層：零 I/O、零框架相依。這條靠靜態掃描守——
-// 一旦有人在這一層 import pgx／fx／grpc／net/http，金額算式就不再能被單元測試逐條釘死。
 func TestDomainHasNoIOOrFrameworkImports(t *testing.T) {
 	banned := []string{
 		"net/http", "database/sql", "os/exec",
@@ -50,7 +48,6 @@ func TestDomainHasNoIOOrFrameworkImports(t *testing.T) {
 	}
 }
 
-// 鑑別力：上面的掃描必須真的看得到檔案（目錄打錯時它會靜默全綠）。
 func TestDomainPurityScanSeesFiles(t *testing.T) {
 	count := 0
 	for _, dir := range []string{".", "fsm"} {

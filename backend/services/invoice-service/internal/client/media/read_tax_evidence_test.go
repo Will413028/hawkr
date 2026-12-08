@@ -23,8 +23,6 @@ func (s *captureReadStub) ServerReadSecureAsset(_ context.Context, in *pb.Server
 	return &pb.ServerReadSecureAssetResponse{FileData: []byte("x"), ContentType: "image/png", Filename: "a.png"}, nil
 }
 
-// 稅籍佐證的引用是 FinalizeEvidence 建的 (CERTIFICATION, profile id)；
-// PDF 與解鎖證據則是 (InvoiceDocumentRefType, 自己的 id)。兩條不得互相借用。
 func TestReadTaxEvidenceUsesCertificationRefType(t *testing.T) {
 	stub := &captureReadStub{}
 	c := &Client{stub: stub, deadline: DefaultDeadline}
@@ -56,8 +54,6 @@ func TestReadSecureAndUnlockEvidenceKeepInvoiceDocumentRefType(t *testing.T) {
 	}
 }
 
-// Java 的 MediaGrpcService 把 MediaServiceException 轉成 gRPC OK ＋ body code，
-// 所以「資產不存在」只會以 code=404（查無與三元組不符同碼，另有 403）出現在回應裡。
 func TestReadSecureMapsBodyCodes(t *testing.T) {
 	for _, tc := range []struct {
 		code int32

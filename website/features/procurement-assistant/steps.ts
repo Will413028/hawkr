@@ -1,16 +1,7 @@
 import type { AppIconName } from "@/components/shared/AppIcon";
 
-/** 後端 B-244 Ask 2 的白名單步驟碼。前端再次以固定 code／label 表驗證；
- * 未知 code 或 wire label 一律不進 Activity Rail。公開進度的 privacy boundary
- * 不能用 forward-compat fail-open，否則 private tool code／label 會直接進 DOM。 */
-/**
- * 值域 SSOT 是 backend CodeMeta 的 ProcurementStepStatus（issue #2446 契約凍結）。
- * 這個 union 是手寫的：proto 的 `StepStatus` 另有 PENDING／WAITING_FOR_INPUT／CANCELLED，
- * `proto-map.ts` 的 `stepFromProto` 把 WAITING_FOR_INPUT 當 RUNNING，其餘沒有對應的值不顯示。
- */
 export type AgentStepStatus = "RUNNING" | "SUCCEEDED" | "SKIPPED" | "FAILED";
 
-/** step 已完成。Rail 的收尾判斷一律走這裡，不要散寫 `=== `。 */
 export function isStepSucceeded(status: AgentStepStatus): boolean {
 	return status === "SUCCEEDED";
 }
@@ -18,28 +9,15 @@ export function isStepSucceeded(status: AgentStepStatus): boolean {
 export interface AgentStep {
 	code: string;
 	status: AgentStepStatus;
-	/** Wire label 永不採用；固定短句一律由前端 allowlist 決定（見
-	 * STEP_FALLBACK_LABELS）。這條沒有改變——改變的是下面的 `text`。 */
+
 	label?: string;
-	/** 後端 StepNarrator（LLM）就這一步的結構化結果產生的一句話，例如
-	 * 「甘藍條件有效，無拒絕欄位。」。有值時只在 pending 的 Live Activity Rail
-	 * 顯示，取代前端固定短句；不投影進終態 turn 或歷史紀錄。空字串／缺席代表
-	 * narrator 逾時或被 guard 擋下，此時退回既有固定短句。 */
+
 	text?: string;
 	durationMs?: number;
-	/** 少數 code 的動態文案模板要用的一小撮 slots 值，來源見後端
-	 * domain.Step.SafeArgs——鍵值皆為結構化資料，不是自由文字。 */
+
 	safeArgs?: Record<string, string>;
 }
 
-/**
- * `CAPTURE_*` 是抽取階段的逐欄位子步驟。命名是封閉約定：一個 slot key
- * 一碼，所以 mergeLiveStep 按 code 收斂時每個欄位都會是自己一行。
- * `CAPTURE_SPEC` 已隨 current origin/dev 的 spec slot 移除，不再接受。
- */
-
-/** 步驟碼 → AppIcon 名稱。標了「暫代」的項目等 B-244 icon 採購清單
- * 到貨後替換（比對天平／靜態地球／排序圖示目前不存在於 registry）。 */
 export const STEP_ICON: Record<string, AppIconName> = {
 	UNDERSTAND_INPUT: "message",
 	EXTRACT_SLOTS: "document",
@@ -67,17 +45,6 @@ export const STEP_ICON: Record<string, AppIconName> = {
 	DEGRADED_FALLBACK: "info",
 };
 
-/** Public Activity Rail 的**退路**文案。後端 `label` 仍然一律丟棄。
- *
- * `FAILED` 已隨 T23 移除：失敗住 status 軸，`domain.StepCode` 不得再出現這個碼
- * （T23 ADR D3 的 Invariant）。留著會讓同一件事橫跨兩個 enum 各自演化。
- *
- * 但「使用者看見的文字只能由這張表決定」已經不成立——2026-09-03 起
- * AgentStep.text（後端 StepNarrator 產的自由文字）優先於這張表，見 stepLabel。
- * 這張表現在的角色是 narrator 缺席時的退路，不是唯一來源。
- *
- * 文案守 brand voice 三條規則：動詞開頭（不是「正在X」的狀態描述）、
- * 具體勝過漂亮（講抓什麼欄位，不講「整理條件」）、第二人稱。 */
 export const STEP_FALLBACK_LABELS: Record<string, string> = {
 	UNDERSTAND_INPUT: "讀你寫的需求",
 	EXTRACT_SLOTS: "抓出品項、數量和交期",
@@ -109,9 +76,6 @@ export function stepIcon(code: string): AppIconName {
 	return STEP_ICON[code] ?? "clock";
 }
 
-/** 只有這三個 code 有具體 slots 欄位可講：EXTRACT_SLOTS／PICK_NEXT_QUESTION
- * 剛抓到什麼，REQUIREMENT_READY 收斂成最終確認句。缺 item（每個模板的必要
- * 欄位）時回傳 undefined，讓呼叫端退回既有固定文案，不拼半殘句。 */
 const DYNAMIC_LABEL_TEMPLATES: Record<
 	string,
 	(args: Record<string, string>) => string | undefined
@@ -141,12 +105,6 @@ export function isPublicAgentStepCode(code: string): boolean {
 	return Object.hasOwn(STEP_FALLBACK_LABELS, code);
 }
 
-/**
- * 把一個 step 事件併進目前的步驟串。
- *
- * 同一個 code 的 RUNNING → SUCCEEDED 都指向同一步，所以以 code 為 key 覆寫既有步驟，而不是 append。
- * SUCCEEDED 帶著耗時與 narrator 文字，覆寫時要保留；已完成後遲到的 RUNNING 不得把它打回進行中。
- */
 export function mergeLiveStep(
 	steps: AgentStep[],
 	next: AgentStep,

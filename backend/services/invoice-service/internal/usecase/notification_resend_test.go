@@ -85,7 +85,6 @@ func TestResend_SellerSuccess(t *testing.T) {
 	}
 }
 
-// 🔴 三個入口共用同一個計數器（key ＝ document_id，不是 document_id × actor）。
 func TestResend_WindowIsSharedAcrossEntrances(t *testing.T) {
 	fx := newResendFixture(t, codemeta.InvoiceDocumentStatusIssued.Value)
 
@@ -122,7 +121,6 @@ func TestResend_WindowReopensAfterTenMinutes(t *testing.T) {
 	}
 }
 
-// Tier A：不是自己的文件 ⇒ 9301（與查無同碼、不可區分）。
 func TestResend_OwnershipGuards(t *testing.T) {
 	t.Run("別的賣家", func(t *testing.T) {
 		fx := newResendFixture(t, codemeta.InvoiceDocumentStatusIssued.Value)
@@ -145,8 +143,6 @@ func TestResend_OwnershipGuards(t *testing.T) {
 	})
 }
 
-// 🔴 沒有東西可寄的文件**先擋再 claim**：否則按一次就把十分鐘的額度用掉了，
-// 而什麼都沒發生。
 func TestResend_RejectsDocumentsWithNothingToSend(t *testing.T) {
 	for _, status := range []string{
 		codemeta.InvoiceDocumentStatusPending.Value,
@@ -168,10 +164,6 @@ func TestResend_RejectsDocumentsWithNothingToSend(t *testing.T) {
 	}
 }
 
-// 賣家自行開立的文件重寄時，號碼必須取 external_invoice_no。
-//
-// 🔴 取錯的後果不是欄位錯，是**平台冒充開立人**：下游只要照 P1 的習慣讀 invoice_no，
-// 就會把賣家自行開立的號碼當成平台開的（§6.1.14 對 P12 的同一條紅字）。
 func TestResend_ExternalIssuanceUsesExternalNumber(t *testing.T) {
 	fx := newResendFixture(t, codemeta.InvoiceDocumentStatusResolvedExternally.Value)
 	ext := "AB12345678"

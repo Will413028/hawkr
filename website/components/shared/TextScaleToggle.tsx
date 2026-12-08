@@ -13,14 +13,6 @@ interface TextScaleToggleProps {
 	variant?: "default" | "footer";
 }
 
-/**
- * 字體大小 cycler for the navbar rail and the footer — the sibling of
- * `ThemeToggle`, sharing its chrome in the navbar and using the shared dark
- * action chrome in the footer.
- *
- * Three states cycle 中 → 大 → 小 → 中. The full 小 / 中 / 大 picker lives in
- * 設定 (`TextScaleControl`); this is the one-tap version.
- */
 export default function TextScaleToggle({
 	className = "",
 	verbose = false,

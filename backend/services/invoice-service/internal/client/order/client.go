@@ -1,13 +1,3 @@
-// Package order 是 invoice-service 對 order-service 的出站 peer client（58 §6.2）。
-//
-// 只暴露一支 RPC：`order_no → 訂單發票快照`（§7.1.2 步驟 5 ①）。它回答的是
-// 「這張發票要開哪些品項、哪些金額、開給誰」——品項與買家發票偏好刻意不上 MQ
-// （§6.3.2.6）：前者必須是「開票當下」的不可變快照，而 MQ 的 at-least-once 重送會讓
-// 「當前的 X」在重試時漂掉。
-//
-// 🔴 本 package 另外承擔一件 proto 給不了的事：**載具解析**（carrier.go）。
-// `order_invoice_snapshots` 零 PII ⇒ 載具值不在 proto 裡，必須在填 OrderFacts 之前
-// 由本層自己解析並驗歸屬（I-47）。
 package order
 
 import (
@@ -29,26 +19,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ErrOrderSnapshotNotFound 表示 order-service 查無此訂單、或該訂單沒有發票快照列。
-//
-// 處置與「order-service 掛了」相同：往上拋、讓 order.paid 重試三次後進 DLQ。
-// proto 註解逐字寫明「不得回 code=0 ＋ 空 data」，理由是空 data 會被當成「這張訂單
-// 沒有品項」而開出一張金額為 0 的發票，而發票不可回收。
 var ErrOrderSnapshotNotFound = stderrors.New("invoice: order invoice snapshot not found")
 
-// ErrOrderSnapshotVersionConflict ＝ order-service 回 9308（§6.2.5 的樂觀鎖，或並行撞
-// uk_order_invoice_snapshots）。呼叫端**必須重讀再重試**，不得把它當成一般失敗吞掉：
-// 吞掉之後 R03 會以為快照已更新，而 order-service 那邊什麼都沒寫。
 var ErrOrderSnapshotVersionConflict = stderrors.New("invoice: order invoice snapshot version conflict")
 
-// DefaultDeadline 是本 client 每一次呼叫的 per-call deadline（§6.2.0「一般讀寫」3 s）。
-//
-// 🔴 不得改成 0 或拿掉：`grpc.NewClient` 對沒有 deadline 的呼叫不會自己補一個。
-// 本 client 的呼叫點是 MQ consumer 的 handler，而 pkg/mq 是逐則序列處理 ⇒ 一次無限
-// 掛住等於整條 order.paid 訂閱停擺，且沒有任何錯誤訊號。
 const DefaultDeadline = 3 * time.Second
 
-// Client 包住 OrderService stub ＋ 載具解析所需的 buyer preference reader。
 type Client struct {
 	stub     pb.OrderServiceClient
 	prefs    BuyerPreferenceReader
@@ -57,7 +33,6 @@ type Client struct {
 
 var _ invoicemq.OrderFactsClient = (*Client)(nil)
 
-// NewClient 撥號 order-service。interceptor 與 lifecycle 的理由見 payment client 同名函式。
 func NewClient(lc fx.Lifecycle, addr string, prefs BuyerPreferenceReader) (*Client, error) {
 	if addr == "" {
 		return nil, fmt.Errorf("invoice: order peer addr is empty (ORDER_SERVICE_ADDR)")
@@ -76,7 +51,6 @@ func NewClient(lc fx.Lifecycle, addr string, prefs BuyerPreferenceReader) (*Clie
 	return NewClientWithStub(pb.NewOrderServiceClient(conn), prefs, DefaultDeadline), nil
 }
 
-// NewClientWithStub 讓測試注入 stub（bufconn）與較短的 deadline。
 func NewClientWithStub(stub pb.OrderServiceClient, prefs BuyerPreferenceReader, deadline time.Duration) *Client {
 	if deadline <= 0 {
 		deadline = DefaultDeadline
@@ -84,14 +58,6 @@ func NewClientWithStub(stub pb.OrderServiceClient, prefs BuyerPreferenceReader, 
 	return &Client{stub: stub, prefs: prefs, deadline: deadline}
 }
 
-// GetOrderInvoiceSnapshot 取訂單發票快照並解析載具。
-//
-// buyerID **只能取自訂單**（order.paid payload 的 `buyer_id`，其值由 order-service
-// 自 `orders.buyer_id` 寫出）——它是 I-47 歸屬驗證的述詞之一，不得取自任何請求欄位。
-//
-// 🔴 三條 fail-loud（同 payment client 的理由）：下游 error 往上拋、envelope code != 0
-// 視為 not found、data == nil 視為 not found。任何一條退化成回零值都會開出一張
-// 沒有品項、金額為 0 的發票。
 func (c *Client) GetOrderInvoiceSnapshot(ctx context.Context, orderNo string, buyerID int64) (invoicemq.OrderFacts, error) {
 	if orderNo == "" {
 		return invoicemq.OrderFacts{}, fmt.Errorf("invoice: get order invoice snapshot: empty order_no")
@@ -145,21 +111,6 @@ func (c *Client) GetOrderInvoiceSnapshot(ctx context.Context, orderNo string, bu
 	return facts, nil
 }
 
-// ReviseOrderInvoiceSnapshot 是 R03（開立前直接改）的跨服務那一步：請 order-service
-// 寫入一份新的買家發票選擇，回傳新的 snapshot_version。
-//
-// 🔴 **本服務沒有、也不得有任何遞增 snapshot_version 的路徑**（58 號 I-50）：
-// 這個值只能從本函式的回傳複製。自己 +1 等於憑空造出第二個寫入者，而兩個寫入者對同一個
-// 序號各自遞增的結果是「兩份都以為自己是最新版」。
-//
-// 🔴 **不傳 notify_email**（§6.2.5 定版 7）：snapshot_version 是內容軸，只承載發票上會
-// 印出來的東西。通知信箱的變更由本服務就地改 invoice_documents.recipient_email，
-// 不經過這裡——讓它遞增內容軸會使「同內容重開一張票」與「內容真的變了」在冪等鍵上
-// 無法區分，而那正是 issue_attempt_seq 實體軸存在的理由。
-//
-// 三條 fail-loud 與 GetOrderInvoiceSnapshot 同構：下游 error 往上拋、9308 轉成可辨識的
-// 版本衝突、其餘非 0 code 一律是錯。**成功卻回空版本號也視為錯**——那代表對方回了
-// code=0 但沒寫東西，而呼叫端會拿空字串去更新 document。
 func (c *Client) ReviseOrderInvoiceSnapshot(ctx context.Context, in domain.ReviseSnapshotInput) (int64, error) {
 	if in.OrderNo == "" {
 		return 0, fmt.Errorf("invoice: revise order invoice snapshot: empty order_no")

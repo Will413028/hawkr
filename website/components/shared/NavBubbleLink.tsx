@@ -8,48 +8,23 @@ import {
 } from "@/components/shared/notifBell";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Shared base for the three navbar count bubbles (NotificationBell,
- * CartBubble, ChatBubble). They had three copies of the same six-line
- * hostClassName builder, three different event-prop shapes, no intrinsic size
- * (both hosts sized them at 40px) and no announcement when the count changed
- * while the page sat idle.
- *
- * Owned here:
- *  · `notif-bell` host classes + `notif-bell--has-unread` state hook
- *  · a 44×44 floor (`min-h-11 min-w-11`) that a host className can still
- *    override with its own explicit sizing
- *  · one event surface — onClick / onFocus / onMouseEnter / onPointerDown all
- *    pass through, and each also arms the intent-based route prefetch
- *  · a visually-hidden `aria-live="polite"` region that speaks only when the
- *    count CHANGES (the label already carries the count on first read)
- */
-
 export interface NavBubbleLinkProps {
 	href: string;
 	className?: string;
-	/** Base name; the count is appended to the sr-only name text when non-zero. */
+
 	label: string;
 	count: number;
-	/** Renders the "N 則未讀"/"N 件商品" suffix and the live message. */
+
 	countLabel: (display: string) => string;
 	children?: React.ReactNode;
 	onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 	onFocus?: React.FocusEventHandler<HTMLAnchorElement>;
 	onMouseEnter?: React.MouseEventHandler<HTMLAnchorElement>;
 	onPointerDown?: React.PointerEventHandler<HTMLAnchorElement>;
-	/**
-	 * Extra `data-*` attributes for the inner icon box / badge (the
-	 * fly-to-cart landing pad and badge markers). Typed as a plain attribute
-	 * bag: the keys come from runtime constants in lib/cart/flyToCart.ts, so a
-	 * `data-${string}` template type would not match them.
-	 */
+
 	innerProps?: Record<string, string>;
 	badgeProps?: Record<string, string>;
-	/**
-	 * Defer route prefetch until the user shows intent. Off by default: only
-	 * the messages route is expensive enough to warrant the gate.
-	 */
+
 	prefetchOnIntent?: boolean;
 }
 

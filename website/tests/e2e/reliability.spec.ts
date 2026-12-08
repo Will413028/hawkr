@@ -6,24 +6,6 @@ import { gotoStreamed } from "./helpers/streamed-navigation";
 
 const LOCAL_ORIGIN = `http://localhost:${process.env.PLAYWRIGHT_PORT || "3000"}`;
 
-/**
- * Reliability smoke suite — "the page must not break".
- *
- * Every route in the matrix is loaded with health monitors attached and must
- * finish with ZERO collected issues:
- *   - uncaught exceptions (pageerror) — always fatal
- *   - console.error output — fatal unless allowlisted as known environment noise
- *   - unexpected same-origin or Hawkr-media HTTP 4xx/5xx responses — fatal
- *   - a blank document (no rendered text) — fatal
- *
- * On top of the route matrix, the core buyer interactions that orchestrate the
- * most client-side state (zoom transitions, feed viewer, theme toggle, search
- * popover, infinite scroll) are exercised end-to-end under the same monitors.
- *
- * The suite runs against the dev server locally (reuseExistingServer) and the
- * production build in CI, on both the chromium and mobile projects.
- */
-
 interface HealthIssue {
 	kind: "pageerror" | "console" | "http4xx" | "http5xx" | "requestfailed";
 	detail: string;
@@ -105,7 +87,6 @@ function attachHealthMonitors(page: Page): HealthIssue[] {
 	return issues;
 }
 
-/** Navigate, give hydration a beat to surface errors, then assert health. */
 async function expectHealthyPage(
 	page: Page,
 	issues: HealthIssue[],

@@ -1,12 +1,3 @@
-/**
- * Public API of the seller-center feature module.
- *
- * Route layouts in `app/seller-center/**` should import from this barrel
- * (or one of the per-page sub-barrels) rather than reaching into
- * `features/seller-center/<page>/<File>.tsx` directly, so the internal
- * layout can move without breaking consumers.
- */
-
 export { EmptyState } from "./components/EmptyState";
 export { default as SellerCenterShell } from "./components/SellerCenterShell";
 export { SellerCertGate } from "./components/SellerCertGate";

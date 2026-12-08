@@ -207,8 +207,6 @@ func driveSellerProducts(t *testing.T) assembly {
 	return assembly{endpoint: "GET /public/sellers/:id/products", seller: matrixSellerOf(t, rec), flat: matrixFlatOf(rec), hasFlat: true}
 }
 
-// TestSellerInfoMatrix_NestedSellerIdenticalAcrossEndpoints 是本組的主斷言：
-// 同一份上游 SellerInfo 餵進五個端點，吐出的 seller 物件必須逐鍵逐值相同。
 func TestSellerInfoMatrix_NestedSellerIdenticalAcrossEndpoints(t *testing.T) {
 	want := matrixWantSeller()
 	for _, a := range matrixAssemblies(t) {
@@ -220,8 +218,6 @@ func TestSellerInfoMatrix_NestedSellerIdenticalAcrossEndpoints(t *testing.T) {
 	}
 }
 
-// TestSellerInfoMatrix_FlatColumnsMirrorNested 斷言攤平便利欄恆等於 nested 值，
-// 且商品詳情的「沒有攤平欄」是**預期**而非漏抄。
 func TestSellerInfoMatrix_FlatColumnsMirrorNested(t *testing.T) {
 	wantFlat := matrixWantFlat()
 	for _, a := range matrixAssemblies(t) {
@@ -236,9 +232,6 @@ func TestSellerInfoMatrix_FlatColumnsMirrorNested(t *testing.T) {
 	}
 }
 
-// TestSellerInfoMatrix_DetailHasNoFlatColumns 把「詳情端點沒有攤平欄」這條預期
-// 例外釘死。若哪天 PublicProductDetailItem 真的補上攤平欄，這裡會紅，提醒把它
-// 一併納入 matrixWantFlat 的覆蓋，而不是讓例外清單默默失準。
 func TestSellerInfoMatrix_DetailHasNoFlatColumns(t *testing.T) {
 	h := &Holder{Product: grpcclient.NewProductClientForTest(matrixProductMock()), MediaBaseURL: matrixMediaBase}
 	data := matrixDoGET(t, setupProductRouter(h), "/api/v1/public/products/4004")
@@ -250,9 +243,6 @@ func TestSellerInfoMatrix_DetailHasNoFlatColumns(t *testing.T) {
 	}
 }
 
-// TestBuildSellerInfoItem_EmptyProtoFieldsCollapseToOmitted 釘住 builder 的空值
-// 語意：proto 空字串收斂成 nil 指標，讓 omitempty 真的把欄位拿掉，而不是吐
-// `"city": ""` 之類需要前端再判一次的雜訊。StoreID 是非指標欄位，恆存在。
 func TestBuildSellerInfoItem_EmptyProtoFieldsCollapseToOmitted(t *testing.T) {
 	si := buildSellerInfoItem(matrixMediaBase, &productpb.SellerInfo{StoreId: matrixStoreID})
 	if si == nil {
@@ -272,8 +262,6 @@ func TestBuildSellerInfoItem_EmptyProtoFieldsCollapseToOmitted(t *testing.T) {
 	}
 }
 
-// TestBuildSellerInfoItem_NilProtoYieldsNil 釘住 nil 傳遞語意：上游沒有 seller
-// meta 時回 nil，呼叫端直接指派即可讓 `seller` 欄位整個省略。
 func TestBuildSellerInfoItem_NilProtoYieldsNil(t *testing.T) {
 	if si := buildSellerInfoItem(matrixMediaBase, nil); si != nil {
 		t.Errorf("buildSellerInfoItem(nil) = %#v, want nil", si)

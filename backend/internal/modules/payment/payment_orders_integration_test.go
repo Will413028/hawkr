@@ -33,8 +33,6 @@ func (f *chargeFixture) orderID(t *testing.T, orderNo string) uuid.UUID {
 	return uuid.MustParse(f.text(t, "SELECT id::text FROM payment.payment_orders WHERE order_no = $1", orderNo))
 }
 
-// 一筆付款對 N 張訂單應收：一個 PaymentIntent、金額是各訂單應收的總額、每張訂單一列 payment_orders；入帳事件帶全部訂單應收。
-// mutation：付款金額只算第一張訂單 → Amount 與 provider 的金額不是 350，失敗；只寫第一張訂單應收 → payment_orders 只有一列，失敗。
 func TestAPaymentOfTwoOrdersChargesTheTotalOnceAndKeepsOneReceivablePerOrder(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -55,8 +53,6 @@ func TestAPaymentOfTwoOrdersChargesTheTotalOnceAndKeepsOneReceivablePerOrder(t *
 	f.noViolations(t)
 }
 
-// 同一批訂單再建立回同一筆付款；訂單集合不同（少一張、或混進已屬別筆付款的訂單）回 FailedPrecondition，不寫第二個 PaymentIntent。
-// mutation：existingGroup 不檢查訂單集合 → 少一張訂單的呼叫也成功，失敗。
 func TestTheSameOrdersReuseThePaymentAndADifferentSetIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -81,8 +77,6 @@ func TestTheSameOrdersReuseThePaymentAndADifferentSetIsRefused(t *testing.T) {
 	}
 }
 
-// 同一筆付款底下的兩張訂單應收各有自己的退款上限：A 退滿 100 不影響 B 的 250，A 再退 1 元被擋；B 也一樣。
-// mutation：退款上限改用付款總額（pay.Amount）而不是訂單應收（order.Amount）→ A 的第二筆 1 元退款通過，失敗。
 func TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -98,8 +92,6 @@ func TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps(t *testing.T
 	}
 }
 
-// 兩張訂單應收各自有一筆有效轉帳：同一筆付款底下可以有兩筆（金額各是自己的應收，同一個 transfer_group）；同一張訂單重複請求回同一筆、不寫第二筆。
-// mutation：轉帳唯一索引改回依付款（payment_id）→ 第二張訂單的轉帳被擋（或沒寫），失敗。
 func TestTwoOrderReceivablesUnderOnePaymentGetIndependentTransfers(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -127,8 +119,6 @@ func TestTwoOrderReceivablesUnderOnePaymentGetIndependentTransfers(t *testing.T)
 	f.noViolations(t)
 }
 
-// 向賣家收回只落在退款所屬訂單應收的轉帳上：A 的退款撤回 A 的轉帳，B 的轉帳與撤回列都不動。
-// mutation：撤回目標改成「付款底下任一筆成功轉帳」→ 可能撤到 B 的轉帳，failed；撤回列不記 payment_order_id → 對 B 的計數不為 0，失敗。
 func TestARefundOnOrderANeverReversesOrderBsTransfer(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -158,8 +148,6 @@ func TestARefundOnOrderANeverReversesOrderBsTransfer(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 轉帳金額的承諾（D11）以訂單應收為準：A 已有進行中的退款時 A 的轉帳金額扣掉它，B 的轉帳不受影響。
-// mutation：claimTransfer 的金額改用付款總額減付款底下全部退款 → A 的轉帳金額不是 70、B 的不是 250，失敗。
 func TestTheTransferAmountClaimDeductsOnlyThatOrdersRefunds(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -176,8 +164,6 @@ func TestTheTransferAmountClaimDeductsOnlyThatOrdersRefunds(t *testing.T) {
 	}
 }
 
-// N=1 的舊路徑不變：以訂單編號讀付款、轉帳、退款上限都對得到唯一的訂單應收，transfer_group 是付款 ID。
-// mutation：PaymentByOrderNo 不填 Order → Order.OrderNo 為空，失敗。
 func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -199,8 +185,6 @@ func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 	wantKind(t, err, apperr.KindFailedPrecondition, "N=1 的退款上限是訂單金額")
 }
 
-// GrantPayment（RequestPaymentTransfer）重複呼叫回成功、同一筆轉帳：已有有效轉帳時不再檢查付款狀態與賣家帳戶，帳戶事後停用也一樣（D-G）。
-// mutation：RequestTransfer 先算 transferTerms 再看既有轉帳 → 帳戶停用後的重複呼叫回 FailedPrecondition，失敗。
 func TestAGrantRequestRepeatedAfterTheTransferExistsSucceedsIdempotently(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -218,10 +202,6 @@ func TestAGrantRequestRepeatedAfterTheTransferExistsSucceedsIdempotently(t *test
 	}
 }
 
-// D-E：結果不明的建立過了 24 小時（ResendWindow）之後，舊鍵與新鍵都不再送出建立呼叫；查回帶 created 下限（第一次呼叫的記錄時刻減時鐘誤差）；
-// 查回失敗不算證明不存在；查無但還沒滿 NotFoundAfter 繼續等；證明不存在（滿 NotFoundAfter 而且查回成功）才進 CREATE_FAILED；連續查回失敗進 ANOMALY。
-// mutation：過了視窗仍重送 CreatePayment → 呼叫次數增加，失敗；查回不帶下限（createdLowerBound 回零值）→ 下限斷言失敗；
-// 查回失敗當成查無 → 提早進 CREATE_FAILED，失敗。
 func TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -267,8 +247,6 @@ func TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence(
 	unchanged("證明不存在")
 }
 
-// 連續查回失敗到上限進 ANOMALY（佔住訂單、補掃不再重試），期間沒有任何建立呼叫。
-// mutation：查回失敗不累計次數 → 永遠不進 ANOMALY，失敗。
 func TestRepeatedLookupFailuresPastTheResendWindowParkTheCreateInAnomalyWithoutReplaying(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -290,8 +268,6 @@ func TestRepeatedLookupFailuresPastTheResendWindowParkTheCreateInAnomalyWithoutR
 	}
 }
 
-// 人工結案的原因與備註寫進同一個 transaction 的後台紀錄；原因缺漏、與結果不相容、備註空白或過長都回 InvalidInput，列不動、沒有紀錄。
-// mutation：Record 的 detail 不帶 resolution_reason 或 note → 對應斷言失敗；validateResolution 不檢查相容性／長度 → 對應案例失敗。
 func TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

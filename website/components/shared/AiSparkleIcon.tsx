@@ -5,11 +5,6 @@ export interface AiSparkleIconProps
 	size?: number;
 }
 
-/**
- * Two-tone "AI 美化" magic-wand mark. The wand strokes paint with
- * `--icon-accent` (primary) and the sparkle accents with `--icon-accent-secondary`
- * (gold). Decorative by default; pass `aria-label` to expose it.
- */
 export default function AiSparkleIcon({
 	size = 20,
 	"aria-label": ariaLabel,

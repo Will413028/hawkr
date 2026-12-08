@@ -24,8 +24,6 @@ func TestUntaxAndTaxOf(t *testing.T) {
 	}
 }
 
-// Untax 等價於 Round(gross/1.05)，且 20·G/21 的小數部分恆不為 0.5
-// ⇒ HALF_UP 與 HALF_EVEN 在這條式子上沒有鑑別力。全量列舉覆核。
 func TestUntax_NoHalfwayCase(t *testing.T) {
 	for g := int64(0); g <= 2_000_000; g++ {
 		num := g * 20

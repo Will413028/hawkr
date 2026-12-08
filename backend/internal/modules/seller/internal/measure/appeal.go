@@ -27,12 +27,6 @@ func errAppealUnavailable(l uitext.Locale, m model.Measure) error {
 	return apperr.FailedPrecondition("%s", us[0].Message)
 }
 
-// SubmitAppeal 賣家對自己帳號的措施提出申覆（每個措施一次，只對未撤銷的措施，已結束的措施也可以）。資格是「帳號擁有這筆措施」
-// （措施所在的店家屬於這個帳號，任何一個 stint 都算），不看帳號現在有沒有店家、店家有沒有能力：措施以帳號為單位、關店不解除，
-// 所有 stint 都關閉的帳號照樣受處分，必須還能申覆；措施不屬於這個帳號時回 NotFound。版本（賣家看得到的版本）要與讀到的相符
-// （不符回 VersionConflict，先於狀態檢查）。佐證依 media 的順序在 transaction 外先轉正（不建立引用），寫入的 transaction 內
-// 排入以請求 ID 為 ref 的引用同步。後台的版本加一、賣家的版本不變。措施已結束而仍有待處理的解除請求時，解除請求在同一個 transaction
-// 先以 CLOSED（ENDED，結案時間是措施的結束時間）結案再寫申覆。發出 MeasureRequestSubmitted。
 func (s *Service) SubmitAppeal(ctx context.Context, in model.SubmitAppealInput) (model.Measure, error) {
 	return s.submitRequest(ctx, requestSpec{
 		kind:              model.RequestKindAppeal,
@@ -203,11 +197,6 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	return locked, row, nil
 }
 
-// DecideAppeal admin 裁定待處理的申覆；版本要與讀到的相符（不符回 VersionConflict，先於狀態檢查，不推斷重送：裁定已經生效後
-// 帶舊版本再裁定一樣回 VersionConflict，不寫入、不重發事件）。接受與駁回都必須附理由（條款第 18.4 條）。接受時措施以
-// APPEAL_ACCEPTED 撤銷，同一個 transaction 解除效果、重算停權狀態（發 MeasureRevoked），RevokeFindings 為 true 時一併撤銷
-// 這個措施自己建立的認定並連帶撤銷引用它們的其他措施（只限依據認定的措施）；駁回時措施不變（RevokeFindings 不可以設）。發出
-// MeasureRequestDecided。
 func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) (model.Measure, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.Measure{}, err

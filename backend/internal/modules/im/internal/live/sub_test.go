@@ -14,7 +14,6 @@ import (
 
 func msgPayload(c uuid.UUID, b, s, q int64) string { return Message(c, b, s, q).Encode() }
 
-// 沒有游標的對話，在第一次 Next 之前連來兩則：合併成一格之後仍依序各交一次。
 func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -46,7 +45,6 @@ func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	}
 }
 
-// 一輪裡多則別人寄的訊息只算一次總未讀。
 func TestUnreadIsComputedOncePerRound(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -75,7 +73,6 @@ func TestUnreadIsComputedOncePerRound(t *testing.T) {
 	}
 }
 
-// 自己寄的訊息（其他裝置）不改變自己的未讀，不觸發 Unread。
 func TestOwnMessagesDoNotTriggerUnread(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -92,7 +89,6 @@ func TestOwnMessagesDoNotTriggerUnread(t *testing.T) {
 	}
 }
 
-// 同一個數字的買家與店家是不同的 Party。
 func TestPartyKeyIncludesKind(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -117,7 +113,6 @@ func TestPartyKeyIncludesKind(t *testing.T) {
 	}
 }
 
-// 待處理超過上限：清空並交 Resync{all}，記憶體有界。
 func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -145,7 +140,6 @@ func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 	}
 }
 
-// mark 不阻塞：消費者完全不 Next，監聽端呼叫仍然立刻返回。
 func TestMarkNeverBlocksOnAStalledConsumer(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{MaxPending: 50})
@@ -162,7 +156,6 @@ func TestMarkNeverBlocksOnAStalledConsumer(t *testing.T) {
 	<-done
 }
 
-// 連上後的 epoch：已交出游標的對話從游標補讀並各交 Resync{conversation}；不在游標裡的對話只對有新訊息的交 Resync{conversation}，沒有 Resync{all}。
 func TestEpochReadsFromCursorsAndResyncsDeliveredAndActiveUnknownConversations(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -196,7 +189,6 @@ func TestEpochReadsFromCursorsAndResyncsDeliveredAndActiveUnknownConversations(t
 	}
 }
 
-// 不屬於這個 Party 的游標：靜默忽略，與沒有新訊息不可區分。
 func TestForeignCursorsAreSilentlyIgnored(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
@@ -272,7 +264,6 @@ func TestRevalidateRejectsAnotherParty(t *testing.T) {
 	}
 }
 
-// Revalidate 以新的 Party 取代舊快照；失去資格（關店）時以 LostEligibility 結束。
 func TestRevalidateReplacesThePartySnapshotAndEndsOnLostEligibility(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{})
@@ -308,7 +299,6 @@ func TestRevalidateReplacesThePartySnapshotAndEndsOnLostEligibility(t *testing.T
 	}
 }
 
-// 延長批次帶每條串流的身分（kind 與 party），讓資料庫端能把已被清掉的列補回。
 func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -352,7 +342,6 @@ func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 	}
 }
 
-// ctx 在 Subscribe 的同時被取消：停止函式的指派與 Close 的讀取不能互相競爭（go test -race 才會抓到）。
 func TestSubscribeWithConcurrentlyCancelledContextHasNoRace(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{})

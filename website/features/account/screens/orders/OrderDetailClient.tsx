@@ -38,11 +38,6 @@ import {
 } from "@/lib/orders/types";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
-/**
- * 賣家列：訂單為單一賣家模型，顯示在商品清單上方。
- * 店家卡片（BatchGetStores）顯示營業中時整列可點進賣家店面 /sellers/{store_code}；
- * 暫停營業、已關閉或沒有卡片時只留文字（B11），暫停與已關閉另標標籤。
- */
 function OrderSellerRow({ order }: { order: Order }) {
 	const { views } = useStoreCardViews([order.storeId]);
 	const view = views.get(order.storeId);
@@ -646,14 +641,6 @@ interface PendingPaymentBannerProps {
 	onCancel: () => void;
 }
 
-/**
- * Buyer-facing "your order is created but payment hasn't completed"
- * surface. Mirrors the APP's 待付款 card actions:
- *   - 尚未付款 red badge
- *   - 再次付款 (primary CTA — goes to the payment step, which creates or
- *     resumes the payment for this order)
- *   - 取消訂單 (gated by `canBuyerCancelOrder`)
- */
 function PendingPaymentBanner({
 	order,
 	busy,
@@ -735,7 +722,6 @@ function PendingPaymentBanner({
 	);
 }
 
-/** 我的評價：訂單已評論時顯示買家對此訂單的評分與評論（後端 orders.review 快照，取最近一筆商品評論）。 */
 function OrderReviewCard({ review }: { review: OrderReview }) {
 	const rating = Math.max(0, Math.min(5, Math.round(review.rating)));
 	return (

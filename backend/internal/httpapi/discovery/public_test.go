@@ -109,7 +109,6 @@ func suggest(h *Public, max int32) (*pb.SuggestRecommendedSellersResponse, error
 	return resp.Msg, nil
 }
 
-// 契約的預設是 10：沒帶 max_results 時問排行 10 家，帶了就照帶的，超過上限以上限計（同 page_size）；負數不送到排行。
 func TestMaxResultsDefaultsToTenAndIsBounded(t *testing.T) {
 	ranking, cards := rankedFixture()
 	h := newHandler(t, ranking, cards, fakeFollowers{counts: map[int64]int64{}})
@@ -132,8 +131,6 @@ func TestMaxResultsDefaultsToTenAndIsBounded(t *testing.T) {
 	}
 }
 
-// 卡片帶所在地與評分（評價數與平均在 store 上，不在 RecommendedSeller）：店家資料與評價各一次批次讀取；評價來源沒回的店是確實
-// 沒有評價（評價數 0、平均不設）。
 func TestCardsCarryTownAndRatingsFromOneBatchRead(t *testing.T) {
 	ranking, cards := rankedFixture()
 	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{5: {Count: 12, Average: 4.5}}}
@@ -165,7 +162,6 @@ func TestCardsCarryTownAndRatingsFromOneBatchRead(t *testing.T) {
 	}
 }
 
-// 粉絲數讀不到不是 0：欄位不設，排行本身照樣回傳。
 func TestAFailedFollowerReadIsNotZero(t *testing.T) {
 	ranking, cards := rankedFixture()
 	h := newHandler(t, ranking, cards, fakeFollowers{err: errors.New("buyer unavailable")})
@@ -180,7 +176,6 @@ func TestAFailedFollowerReadIsNotZero(t *testing.T) {
 	}
 }
 
-// 排行上的店沒有卡片、或卡片不是營業中，就略過（記 warn），不是整個請求失敗：清單上的每家店都有 OPEN 的卡片。
 func TestSellersWithoutAnOpenCardAreSkipped(t *testing.T) {
 	for name, mutate := range map[string]func(c *fakeCards){
 		"missing card": func(c *fakeCards) { c.cards = c.cards[:1] },
@@ -204,7 +199,6 @@ func TestSellersWithoutAnOpenCardAreSkipped(t *testing.T) {
 	}
 }
 
-// 評價來源失敗時，卡片照常回、評分兩欄都不設、RPC 成功；仍然只讀一次。
 func TestAFailedRatingReadLeavesTheCardsWithoutRatings(t *testing.T) {
 	ranking, cards := rankedFixture()
 	ratings := &fakeRatings{err: errors.New("review unavailable")}
@@ -223,7 +217,6 @@ func TestAFailedRatingReadLeavesTheCardsWithoutRatings(t *testing.T) {
 	}
 }
 
-// 評價數放不進 int32 時不設，與店面頁同一個政策。
 func TestAnOverflowingReviewCountIsUnset(t *testing.T) {
 	ranking, cards := rankedFixture()
 	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{5: {Count: 1 << 40, Average: 4.5}}}

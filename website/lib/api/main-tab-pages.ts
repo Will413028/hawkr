@@ -36,7 +36,6 @@ async function requestMainTabPage<T>(
 	return payload.data;
 }
 
-/** 匿名的 canonical 動態牆：第一頁 pageToken 是空字串，之後用上一頁回的 `nextPageToken`。 */
 export function fetchCanonicalFeedPage(
 	pageToken: string,
 	signal?: AbortSignal,

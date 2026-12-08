@@ -3,13 +3,6 @@ import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { mockGuestSession } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
 
-/**
- * 語系路由（ADR 2026-10-17 D1）：zh-TW 在 `/…`、en 在 `/en/…`，URL 是唯一的語系來源。
- *
- * 這份 spec 跑在 dev flavor 的建置上（本機與 CI 的 E2E 都是），dev flavor 路由全部支援的語系，
- * 所以 `/en` 在這裡存在；prod flavor 只路由已發佈的語系（`/en` 回 404），那一半由 `lib/intl` 的單元測試
- * 鎖住。這份 spec 不登入（不設 session cookie），所以受保護頁只測「被導到哪裡」。
- */
 test.describe("locale routing", { tag: ["@ui"] }, () => {
 	test.beforeEach(async ({ page }) => {
 		await installProviderMocks(page);

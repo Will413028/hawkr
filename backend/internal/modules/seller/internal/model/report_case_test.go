@@ -28,7 +28,6 @@ func closedCase(category policy.Category, reason CaseCloseReason) Case {
 	return c
 }
 
-// 通報的處理狀態只由事實推導：有結果就是已有結果（不論有沒有案件）；沒有結果而有案件是在案件中；兩者都沒有是待分案。
 func TestReportStateIsDerivedFromTheFacts(t *testing.T) {
 	caseID := uuid.NewV7()
 	for name, tt := range map[string]struct {
@@ -52,7 +51,6 @@ func TestReportStateIsDerivedFromTheFacts(t *testing.T) {
 	}
 }
 
-// 結果是否否定通報：未違規、內容不足、濫報否定；沒有結果、已採取措施、重複不否定（rb R2 的 3b 規則）。
 func TestSupportingFollowsTheOutcome(t *testing.T) {
 	if !(Report{}).Supporting() {
 		t.Error("沒有結果的通報可以當來源")
@@ -73,7 +71,6 @@ func TestSupportingFollowsTheOutcome(t *testing.T) {
 	}
 }
 
-// 結案帶入的結果：採取措施是已採取措施，不採取措施是未違規。
 func TestDecisionDefaultOutcome(t *testing.T) {
 	if got := DecisionActionTaken.DefaultOutcome(); got != OutcomeActionTaken {
 		t.Errorf("採取措施：%s", got)
@@ -86,8 +83,6 @@ func TestDecisionDefaultOutcome(t *testing.T) {
 	}
 }
 
-// 「待分案」是沒有案件也沒有結果，與通報建立時選的類別無關。分案的開始時間與期限在 SQL（seller.review_report_triage），
-// 資料集測試拿它的成員比對 State()。
 func TestAwaitingTriageStateIsNoCaseAndNoOutcomeRegardlessOfCategory(t *testing.T) {
 	created := time.Date(2026, 10, 18, 3, 4, 5, 123456000, time.UTC)
 	caseID := uuid.NewV7()
@@ -112,9 +107,6 @@ func TestAwaitingTriageStateIsNoCaseAndNoOutcomeRegardlessOfCategory(t *testing.
 	}
 }
 
-// 通報「有新的補充」是存在編號大於已看過編號（SupplementsSeenSeq）的補充：最新一則的編號等於已看過的編號就不算，更大就算；沒有補充永遠不算；有了結果不再提醒。
-// 比的是最新一則的編號，不是則數：編號不連號時（則數 2、最新編號 5、看過 3）兩者答案不同，以編號為準（與 SQL 的 EXISTS seq > supplements_seen_seq 一致）。
-// 它不看案件的 UpdatedAt，也不看任何時間：對別的成員做處理不會把這筆的補充標成看過。
 func TestReportHasUnseenSupplementsComparesWithTheSeenMarker(t *testing.T) {
 	done := OutcomeNoViolation
 	for name, tt := range map[string]struct {
@@ -138,7 +130,6 @@ func TestReportHasUnseenSupplementsComparesWithTheSeenMarker(t *testing.T) {
 	}
 }
 
-// 生效的類別：在案件裡是平台判定類別，其他是檢舉人選的類別。
 func TestReportEffectiveCategory(t *testing.T) {
 	assessed := policy.Fraud
 	if got := (Report{Category: policy.FoodSafety}).EffectiveCategory(); got != policy.FoodSafety {
@@ -157,7 +148,6 @@ func TestCaseStateAndDecisionClock(t *testing.T) {
 
 func blocksOf(bs ...CaseBlock) []CaseBlock { return bs }
 
-// 案件每個動作不能做的原因，逐格斷言內容與順序（API 的 can_*／decision_options 與指令的前置檢查都只看這個函式）。
 func TestCaseAvailabilityListsEveryReasonInOrder(t *testing.T) {
 	type want struct {
 		takeAction, noAction   []CaseBlock
@@ -240,8 +230,6 @@ func TestCaseAvailabilityListsEveryReasonInOrder(t *testing.T) {
 	}
 }
 
-// I5：每個進行中的案件至少有一個可以選的決定。事實來自同一個導出集合（未撤銷的措施是導出措施的子集），所以窮舉所有一致的組合都成立；
-// 沒有任何作為時只有「不採取措施」，有作為（措施做過、或有成員已採取措施）時「採取措施」一定可選。
 func TestEveryOpenCaseHasADecisionOptionForAllConsistentFacts(t *testing.T) {
 	for resulting := range 4 {
 		for unrevoked := 0; unrevoked <= resulting; unrevoked++ {
@@ -274,7 +262,6 @@ func TestEveryOpenCaseHasADecisionOptionForAllConsistentFacts(t *testing.T) {
 
 func reportBlocksOf(bs ...ReportBlock) []ReportBlock { return bs }
 
-// 通報每個動作不能做的原因，逐格斷言內容與順序。
 func TestReportAvailabilityListsEveryReasonInOrder(t *testing.T) {
 	type want struct {
 		triage, move, cite []ReportBlock
@@ -387,7 +374,6 @@ func TestReportAvailabilityListsEveryReasonInOrder(t *testing.T) {
 	}
 }
 
-// 重複與已採取措施的通報可以當認定的來源，未違規、內容不足、濫報不行（和 Supporting 一致）。
 func TestCiteAsSourceFollowsSupporting(t *testing.T) {
 	for _, outcome := range OutcomeValues() {
 		a := ReportFacts{Report: Report{Outcome: outcomePtr(outcome)}}.Availability()
@@ -400,7 +386,6 @@ func TestCiteAsSourceFollowsSupporting(t *testing.T) {
 	}
 }
 
-// 每個原因都有 zh-TW 的句子；不同原因是不同的句子（錯誤取第一個原因的句子，不能讓兩個原因說同一句）；不認得的原因沒有句子。
 func TestEveryBlockHasADistinctSentence(t *testing.T) {
 	seen := map[string]string{}
 	for _, b := range ReportBlockValues() {

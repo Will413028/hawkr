@@ -1,9 +1,3 @@
-/**
- * 賣家的平台詢問（`SellerAppService.ListMyInquiries`、`GetMyInquiry`、`ReplyToInquiry`）。賣家路徑直接使用生成的
- * `Inquiry`：能不能回覆讀 `canReply`、附件上限讀 `replyAttachmentMax`、逾期只是顯示標記（逾期後仍可回覆），client 不推導
- * 能不能回覆。附件是機敏檔，賣家只看得到數量。名稱與句子在呈現層（`features/seller/inquiries/inquiryDisplay.ts`）。
- */
-
 import { Code, ConnectError } from "@connectrpc/connect";
 import { type DefaultErrorText, errorText } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
@@ -18,19 +12,16 @@ export type SellerInquiry = Inquiry;
 
 type SellerClient = ReturnType<typeof sellerAppClient>;
 
-/** 一頁最多 100 筆（契約上限）。 */
 const INQUIRIES_PAGE_SIZE = 100;
 
-/** 回覆內文的字數上限（契約 `ReplyToInquiryRequest.body`），以 rune 計。 */
 export const INQUIRY_REPLY_MAX_LENGTH = 4000;
 
 export interface SellerInquiryList {
 	inquiries: SellerInquiry[];
-	/** 帳號全部開放中的詢問數，不隨 `state` 篩選變動。 */
+
 	pendingReplyCount: number;
 }
 
-/** 讀完詢問的全部分頁；`state` 是 `UNSPECIFIED`（預設）時不篩。 */
 export async function fetchMyInquiries(
 	state: InquiryState = InquiryState.UNSPECIFIED,
 	client: () => SellerClient = sellerAppClient,
@@ -54,7 +45,6 @@ export async function fetchMyInquiries(
 	return { inquiries, pendingReplyCount };
 }
 
-/** 導覽徽章只要待回覆數：一筆就夠。 */
 export async function fetchPendingInquiryCount(
 	client: () => SellerClient = sellerAppClient,
 ): Promise<number> {
@@ -76,7 +66,7 @@ export async function fetchMyInquiry(
 
 export interface ReplyInput {
 	body: string;
-	/** 機敏上傳（`uploadSecureDocument`）回的 staged token。 */
+
 	evidenceStagedTokens: string[];
 }
 
@@ -96,17 +86,16 @@ export async function submitInquiryReply(
 
 export interface ReplyFieldErrors {
 	body?: string;
-	/** 整個附件欄位的錯誤（`evidence_staged_tokens`，沒有索引）。 */
+
 	evidence?: string;
-	/** 以送出的 token 清單位置（`evidence_staged_tokens[i]`）指出的單張錯誤。 */
+
 	evidenceByIndex: Record<number, string>;
-	/** 不屬於以上欄位的伺服器說明，沒有可標的欄位時顯示。 */
+
 	other?: string;
 }
 
 const EVIDENCE_ITEM_FIELD = /^evidence_staged_tokens\[(\d+)\]/;
 
-/** 把伺服器的欄位錯誤（proto 路徑）對到畫面欄位，以精確的 key 判斷。 */
 export function replyFieldErrors(
 	fields: Record<string, string>,
 	message?: string,
@@ -135,11 +124,6 @@ export type ReplyFailureOutcome =
 	| { kind: "fields"; fields: ReplyFieldErrors }
 	| { kind: "message"; text: string };
 
-/**
- * 回覆失敗的處理：failed_precondition（已回覆、已撤回，或另一個分頁剛回覆過）重讀這一筆，由伺服器的 `canReply`
- * 決定：不能回覆就關閉表單改顯示最新狀態，仍可回覆就當一般訊息。重讀失敗時只顯示原本的伺服器文字。
- * 欄位錯誤與其餘失敗顯示伺服器的文字。
- */
 export async function settleReplyFailure(
 	e: unknown,
 	defaults: DefaultErrorText,

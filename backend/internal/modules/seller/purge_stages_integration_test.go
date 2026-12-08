@@ -80,7 +80,6 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 	}
 }
 
-// 資料庫的保底：退場與個資清理的欄位約束、第二段一定在第一段之後、已退場的店家沒有圖片。
 func TestRetirementAndPurgeSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -157,11 +156,6 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	}
 }
 
-// 保存條件擋兩段清理（StoreHolds 是唯一定義）：
-//   - 主管機關來函的保存：擋第一段（指名的店家關店 31 天仍不退場）與第二段（已退場的店家到 184 天仍不清個資）；保存期限一過、或來函撤銷登記，下一輪照常清。
-//   - 申覆的 legal hold：擋第二段（已退場的店家，帳號上之後建立的終止合作有待處理的申覆）；裁定之後下一輪照常清。
-//
-// mutation：retireBatch 或 purgeBatch 拿掉 StoreHolds → 對應的斷言失敗；StoreHolds 的保存條件不看 revoked_at → 撤銷登記之後仍不清，斷言失敗。
 func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -197,9 +191,6 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	}
 }
 
-// 已退場的店家不能恢復營業（下游已刪除）：因終止合作而關閉的店，退場（申覆期限之後）之前撤銷終止會恢復；退場之後撤銷只撤銷紀錄。
-// 恢復與否看的是 retired_at（退場有沒有跑），不是時鐘。
-// mutation：closing.ReopenPlan 不看 RetiredAt（或 ReopenStore 不帶 retired_at IS NULL）→ 已退場的店被恢復，斷言失敗。
 func TestARetiredStoreIsNeverReopened(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

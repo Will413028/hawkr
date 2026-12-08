@@ -7,17 +7,6 @@ import {
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 import { formatRemainingDuration } from "../state/session";
 
-/**
- * 金色情境列（mockup §3.2、L1031）。
- *
- * 由左而右的定版順序：綠點 ＋ `ADM 代行中` → 店名 → `管理員：{name}` →
- * `Session {displayCode}` → `剩餘 mm:ss` → capability chips → 右端 `結束代行`。
- *
- * ⚠️ 倒數是**本地推算**；真正的終態偵測靠每 30 秒一次的 `GET current`，`status`
- * 變 expired／revoked 時整個工作區切阻擋畫面，**最壞 30 秒延遲是預期行為**。
- * ⚠️ 那支輪詢 `counts_as_activity=false`（輪詢不算活動）—— 前端不得為了「保持
- * 連線」另外打任何端點，否則閒置逾時永遠不會發生。
- */
 export default function OperationContextBar({
 	onRequestEnd,
 }: {

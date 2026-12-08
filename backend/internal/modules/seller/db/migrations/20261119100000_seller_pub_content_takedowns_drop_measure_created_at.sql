@@ -1,5 +1,3 @@
--- pub_content_takedown 去掉 measure_created_at：一則內容至多一個生效措施，social 的複本不再讀它。
--- 複合型別與函式 Atlas 社群版不處理，這支 migration 是手寫的（單體規則 6）；定義與 objects.sql 相同。
 DROP FUNCTION seller.pub_content_takedowns();
 DROP TYPE seller.pub_content_takedown;
 

@@ -8,16 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AdminProductCertificationSummary 是同類型現行有效那筆的精簡投影（currentApproved）。
-//
-// 首次申請時整個物件是 null（proto3 message 未設）——ADM 據此知道「核准這一筆不會換掉
-// 任何既有標章」。它不是裝飾：核准會讓 currentApproved 那筆被 SUPERSEDE，審核者必須先
-// 看得到哪一張標章會被換掉（19 §9.2）。
 type AdminProductCertificationSummary struct {
 	ID                string  `json:"id" example:"843856384063471760"`
 	CertificationType string  `json:"certificationType" example:"3701"`
 	CertificateNo     string  `json:"certificateNo" example:"1-009-300022"`
-	Status            string  `json:"status" example:"APPROVED"` // 恆為 APPROVED
+	Status            string  `json:"status" example:"APPROVED"`
 	GovVerifyState    string  `json:"govVerifyState" example:"VERIFIED"`
 	ReviewedAt        *string `json:"reviewedAt" example:"2026-08-26T04:12:07Z"`
 }
@@ -36,26 +31,20 @@ func toAdminProductCertificationSummary(s *pb.ProductCertificationSummary) *Admi
 	}
 }
 
-// AdminProductGovVerifyResult 是政府查驗結果的結構化投影（Admin-only，19 §9.2）。
-//
-// matchedCount 對外是字串：數字一律 string 是全專案契約（proto 那欄本身就宣告成 string），
-// 前端照數字接會在 TSID 等級的值上踩到精度問題，也讓型別在三端不一致。
 type AdminProductGovVerifyResult struct {
 	CertType       string  `json:"certType" example:"3703"`
 	CertNo         string  `json:"certNo" example:"010105"`
 	QueriedAt      *string `json:"queriedAt" example:"2026-08-26T04:12:09Z"`
 	Found          bool    `json:"found" example:"true"`
-	Validity       string  `json:"validity" example:"VALID"` // VALID / EXPIRED / TERMINATED / SUSPENDED / NOT_FOUND / UNKNOWN
-	StatusRaw      *string `json:"statusRaw"`                // 只有 3701 有
-	ExpiresOn      *string `json:"expiresOn"`                // 3703 沒有
+	Validity       string  `json:"validity" example:"VALID"`
+	StatusRaw      *string `json:"statusRaw"`
+	ExpiresOn      *string `json:"expiresOn"`
 	HolderName     *string `json:"holderName"`
 	HolderAddress  *string `json:"holderAddress"`
 	IssuerName     *string `json:"issuerName"`
 	ProductSummary *string `json:"productSummary"`
-	MatchedCount   string  `json:"matchedCount" example:"173"` // 數字字串
-	// rawExcerpt 是已修剪的政府原始回應（19 §8.4 防線 3 截斷後的殘餘）。
-	// proto 載體是 JSON 字串，這裡還原成物件——讓 ADM 直接展開看，而不是逼前端再 parse
-	// 一次字串。無法解析或未提供時是 null。
+	MatchedCount   string  `json:"matchedCount" example:"173"`
+
 	RawExcerpt json.RawMessage `json:"rawExcerpt"`
 }
 
@@ -83,18 +72,12 @@ func toAdminProductGovVerifyResult(r *pb.GovVerifyResult) *AdminProductGovVerify
 	return out
 }
 
-// AdminProductCertificationApplicationItem 是 ADM 看到的一筆認證申請（列表與詳情共用）。
-//
-// 比賣家版多三塊：govVerifyPayload（政府原始資料）、internalNote（內部註記）、
-// currentApproved（同類型現行有效那筆）。
 type AdminProductCertificationApplicationItem struct {
 	ID          string `json:"id" example:"843856384063471761"`
 	ProductID   string `json:"productId" example:"843856384063471755"`
 	ProductName string `json:"productName" example:"有機小松菜"`
 	StoreID     string `json:"storeId" example:"2685914682"`
-	// submittedByAccountId 是送件者的登入 principal（accounts PK），不是營運鍵。
-	// 賣家換手（store-stint）後 storeId 不變而這個值會變，稽核要靠它才查得回
-	// 「當時是誰送的」。已登記於 scripts/gateway-json-contract-baseline.json。
+
 	SubmittedByAccountID *string `json:"submittedByAccountId" example:"2685914682"`
 	CertificationType    string  `json:"certificationType" example:"3703"`
 	CertificateNo        string  `json:"certificateNo" example:"010105"`
@@ -105,8 +88,7 @@ type AdminProductCertificationApplicationItem struct {
 	GovVerifiedAt        *string `json:"govVerifiedAt" example:"2026-08-26T04:12:09Z"`
 	SubmittedAt          *string `json:"submittedAt" example:"2026-08-26T04:12:05Z"`
 	ReviewedAt           *string `json:"reviewedAt"`
-	// reviewedByAccountId 同上，是裁決者的登入 principal；自動核准時為 null
-	// （actor 由審核事件的 SYSTEM 標示）。
+
 	ReviewedByAccountID *string                           `json:"reviewedByAccountId"`
 	ReasonCode          *string                           `json:"reasonCode"`
 	PublicReason        *string                           `json:"publicReason"`
@@ -114,14 +96,7 @@ type AdminProductCertificationApplicationItem struct {
 	CurrentApproved     *AdminProductCertificationSummary `json:"currentApproved"`
 	InternalNote        *string                           `json:"internalNote"`
 	Version             string                            `json:"version" example:"2"`
-	// productPublicationState 是商品的公開生命週期（ProductPublicationState value）。
-	//
-	// 🔴 它不是裝飾：認證申請**結構上會指向已軟刪的商品**（V18 legacy migration 的 INSERT
-	// 不濾 deleted_at、賣家送件後可以刪掉自己的商品），而 ADM 佇列列得出這些申請。只把
-	// productName 補回來會讓審核者看到一個「看起來還在」的商品並可能核准它——#2818 之前
-	// 那個空白商品名其實是唯一線索，補回名字之後必須有東西接手把「已移除」講明白。
-	//
-	// 商品列被實體刪除時為空字串（查不到 ⇒ 上游不設），ADM 至少還有 productId。
+
 	ProductPublicationState string `json:"productPublicationState" example:"4014"`
 }
 
@@ -165,22 +140,20 @@ func toAdminCertificationApplications(apps []*pb.ProductCertificationApplication
 	return out
 }
 
-// AdminProductCertificationAuditLogItem 是一筆審核事件（append-only 流水，19 §4.2）。
 type AdminProductCertificationAuditLogItem struct {
 	ID            string `json:"id"`
 	ApplicationID string `json:"applicationId"`
-	Action        string `json:"action"`     // ProductCertificationReviewAction
-	FromStatus    string `json:"fromStatus"` // 建立事件為空字串
+	Action        string `json:"action"`
+	FromStatus    string `json:"fromStatus"`
 	ToStatus      string `json:"toStatus"`
-	ActorRole     string `json:"actorRole"` // SYSTEM / SELLER / ADMIN
-	// actorAccountId 是動作發起者的登入 principal；SYSTEM 動作為 null。
-	// 已登記於 scripts/gateway-json-contract-baseline.json（理由同 submittedByAccountId）。
+	ActorRole     string `json:"actorRole"`
+
 	ActorAccountID     *string `json:"actorAccountId"`
-	CertificationType  string  `json:"certificationType"` // 事件當下的快照
-	CertificateNo      string  `json:"certificateNo"`     // 同上
+	CertificationType  string  `json:"certificationType"`
+	CertificateNo      string  `json:"certificateNo"`
 	ReasonCode         *string `json:"reasonCode"`
 	PublicReason       *string `json:"publicReason"`
-	InternalNote       *string `json:"internalNote"` // Admin-only
+	InternalNote       *string `json:"internalNote"`
 	ApplicationVersion string  `json:"applicationVersion"`
 	TraceID            *string `json:"traceId"`
 	CreatedAt          *string `json:"createdAt"`
@@ -213,23 +186,14 @@ func toAdminCertificationAuditLogs(events []*pb.ProductCertificationReviewEvent)
 	return out
 }
 
-// ReviewProductCertificationRequest 是 approve / reject / revoke 共用的請求體。
-//
-// 動作由**路由**區分，不由 body 的 flag 分流（角色與動作分離，10 檔 §5.1）。
-// reasonCode 對 reject / revoke 是必填，但**不在這裡用 binding 擋**：那是業務規則，
-// 由 product-service 的收斂點以 3028 回答，Gateway 自己判會變成第二份規則。
 type ReviewProductCertificationRequest struct {
 	IdempotencyKey  string `json:"idempotencyKey" binding:"required" example:"cert-approve-2f0c1f2e"`
-	ExpectedVersion string `json:"expectedVersion" binding:"required" example:"2"` // 樂觀鎖，數字字串
-	ReasonCode      string `json:"reasonCode" example:"CERT_NOT_FOUND"`            // reject / revoke 必填
+	ExpectedVersion string `json:"expectedVersion" binding:"required" example:"2"`
+	ReasonCode      string `json:"reasonCode" example:"CERT_NOT_FOUND"`
 	PublicReason    string `json:"publicReason" example:"政府資料庫查無此編號，請確認後重新提交"`
-	InternalNote    string `json:"internalNote" example:"已致電賣家確認"` // Admin-only，不會出現在賣家 DTO
+	InternalNote    string `json:"internalNote" example:"已致電賣家確認"`
 }
 
-// ReverifyProductCertificationRequest 是重新查驗的請求體。
-//
-// 沒有 expectedVersion：這一支不改 status，只覆寫 gov_verify_*（19 §9.3）。
-// idempotencyKey 仍必填——它擋的是「連點兩次打兩次政府 API」，那是有配額的外部資源。
 type ReverifyProductCertificationRequest struct {
 	IdempotencyKey string `json:"idempotencyKey" binding:"required" example:"cert-reverify-2f0c1f2e"`
 }
@@ -287,7 +251,6 @@ func (h *Holder) reviewAdminCertification(
 	respondAdminCertificationApplication(c, resp, err)
 }
 
-// ListAdminProductCertificationApplications 認證審核佇列
 // @Summary      認證申請審核佇列
 // @Description  ADM 依狀態／類型／店家／關鍵字／送件時間區間查詢商品認證申請。keyword 比對商品名或證號；submitted_from / submitted_to 為 ISO 8601 UTC。分頁三欄 total/page/pageSize 皆為字串。
 // @Tags         商品認證審核 (Product Certification)
@@ -338,7 +301,6 @@ func (h *Holder) ListAdminProductCertificationApplications(c *gin.Context) {
 		resp.GetTotal(), resp.GetPage(), resp.GetPageSize())
 }
 
-// GetAdminProductCertificationApplication 認證申請詳情
 // @Summary      認證申請詳情
 // @Description  ADM 查單筆認證申請的完整內容，比賣家版多 govVerifyPayload（政府原始查驗結果）、internalNote（內部註記）與 currentApproved（同類型現行有效那筆；首次申請為 null）。
 // @Tags         商品認證審核 (Product Certification)
@@ -369,7 +331,6 @@ func (h *Holder) GetAdminProductCertificationApplication(c *gin.Context) {
 	respondAdminCertificationApplication(c, resp, err)
 }
 
-// ListAdminProductCertificationAuditLogs 認證審核事件流水
 // @Summary      認證審核事件流水
 // @Description  ADM 查一筆認證申請的 append-only 審核事件（送出／自動核准／人工核准／駁回／撤銷／撤回／被取代），含 actor 與當下版本。分頁三欄皆為字串。
 // @Tags         商品認證審核 (Product Certification)
@@ -415,7 +376,6 @@ func (h *Holder) ListAdminProductCertificationAuditLogs(c *gin.Context) {
 		resp.GetTotal(), resp.GetPage(), resp.GetPageSize())
 }
 
-// ApproveAdminProductCertification 核准認證申請
 // @Summary      核准認證申請
 // @Description  ADM 人工核准一筆認證申請。核准會讓同類型現行有效那筆（回應的 currentApproved）被標記為 SUPERSEDED 並重建商品的認證投影。reasonCode / publicReason 可省略。
 // @Tags         商品認證審核 (Product Certification)
@@ -437,7 +397,6 @@ func (h *Holder) ApproveAdminProductCertification(c *gin.Context) {
 	})
 }
 
-// RejectAdminProductCertification 駁回認證申請
 // @Summary      駁回認證申請
 // @Description  ADM 駁回一筆認證申請。reasonCode 必填（缺少回業務碼 3028）；publicReason 會展示給賣家，internalNote 不會。
 // @Tags         商品認證審核 (Product Certification)
@@ -459,7 +418,6 @@ func (h *Holder) RejectAdminProductCertification(c *gin.Context) {
 	})
 }
 
-// RevokeAdminProductCertification 撤銷已核准的認證
 // @Summary      撤銷已核准的認證
 // @Description  ADM 撤銷一筆已核准的認證（例如事後發現證書失效）。reasonCode 必填（缺少回業務碼 3028）。撤銷會重建商品的認證投影，該標章立即從商品頁消失。
 // @Tags         商品認證審核 (Product Certification)
@@ -481,7 +439,6 @@ func (h *Holder) RevokeAdminProductCertification(c *gin.Context) {
 	})
 }
 
-// ReverifyAdminProductCertification 重新查驗認證編號
 // @Summary      重新查驗認證編號
 // @Description  ADM 對一筆申請重新打政府開放資料平台查驗，寫回 govVerifyState / govVerifyPayload / govVerifiedAt 後回傳最新詳情。**只重新查驗、不改 status**——即使結果轉為 VERIFIED 也不自動核准，要核准仍走 approve。必須是 POST：它有副作用（消耗政府 API 配額並寫 DB），GET 會被瀏覽器與代理重放。
 // @Tags         商品認證審核 (Product Certification)

@@ -37,17 +37,11 @@ import { queryKeys } from "@/lib/query/keys";
 import { useSubmittedItems } from "@/lib/query/submissions";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/** Options for posting a top-level comment. The server decides the author
- *  identity (the shop on its own post, the member everywhere else). The
- *  seller-center surface overrides the optimistic author with the store
- *  name/avatar so the row doesn't flash the member's name first; other
- *  surfaces omit it (author from `identity`). */
 export interface PostCommentOptions {
 	authorName?: string;
 	authorAvatar?: string;
 }
 
-/** 自己剛送出、伺服器那份還不在已載入頁的項目；`key` 從送出中到成功都不變。 */
 export interface SubmittedComment {
 	key: string;
 	comment: Comment;
@@ -61,18 +55,17 @@ interface UsePostCommentsResult {
 	hasMore: boolean;
 	error: unknown;
 	loadMoreError: unknown;
-	/** 重新讀已載入的頁：開啟時與下拉更新時呼叫（沒有即時推送）。 */
+
 	refresh: () => Promise<void>;
 	loadMore: () => Promise<void>;
 	post: (content: string, opts?: PostCommentOptions) => Promise<void>;
 	remove: (id: string) => Promise<void>;
-	/** 單則留言修改成功後，把新內文與新 etag 寫回快取。 */
+
 	edited: (updated: Pick<Comment, "id" | "content" | "etag">) => void;
 	like: (id: string) => Promise<void>;
 }
 
 interface UsePostCommentsOptions {
-	/** 是否載入這則貼文的留言。PostDetailViewer 把每一頁都掛進 snap pager，這個旗標讓只有目前那一頁讀。 */
 	active?: boolean;
 }
 
@@ -85,7 +78,7 @@ const EMPTY_COMMENTS: Comment[] = [];
 
 interface Submission {
 	content: string;
-	/** UUIDv4：同一次送出沿用同一個，伺服器回同一則留言而不重複建立。 */
+
 	requestId: string;
 	authorName: string;
 	authorAvatar?: string;
@@ -273,7 +266,6 @@ export function usePostComments(
 		[comments, deleteAsync],
 	);
 
-	/** 修改成功後伺服器換了新版本：快取裡的 etag 與內文同步，之後的刪除才帶得對。 */
 	const edited = React.useCallback(
 		(updated: Pick<Comment, "id" | "content" | "etag">) =>
 			setCommentData((current) =>
@@ -325,10 +317,6 @@ export function usePostComments(
 	};
 }
 
-/**
- * 觀看者在這則貼文的留言權限與身分，由伺服器依觀看者算。貼文已經帶著（依觀看者讀的）答案時呼叫端傳
- * `enabled: false`，不重讀。
- */
 export function usePostViewerState(
 	postId: string | undefined,
 	enabled: boolean,
@@ -653,7 +641,6 @@ export function useCommentReplies(
 		[submittedItems],
 	);
 
-	/** 刪除一則回覆成功後：從快取移除並減少所屬留言的回覆數。 */
 	const removed = React.useCallback(
 		(replyId: string) => {
 			setReplyData((current) => removeItem(current, replyId));

@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// MediaAssetNotFound 是模組句子 media.asset_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaAssetNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -18,7 +17,6 @@ func MediaAssetNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這個資產", Locale: uitext.ZhTW}
 }
 
-// MediaAssetUnavailable 是模組句子 media.asset_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaAssetUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -27,7 +25,6 @@ func MediaAssetUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳的資產已不可用", Locale: uitext.ZhTW}
 }
 
-// MediaConfirmSomeUnusable 是模組句子 media.confirm_some_unusable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaConfirmSomeUnusable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -36,7 +33,6 @@ func MediaConfirmSomeUnusable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有圖片無法使用，請重新上傳", Locale: uitext.ZhTW}
 }
 
-// MediaImageRequired 是模組句子 media.image_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaImageRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -45,7 +41,6 @@ func MediaImageRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "請上傳圖片", Locale: uitext.ZhTW}
 }
 
-// MediaImageUnusable 是模組句子 media.image_unusable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaImageUnusable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -54,7 +49,6 @@ func MediaImageUnusable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "圖片無法使用，請重新上傳", Locale: uitext.ZhTW}
 }
 
-// MediaPublicContentEmpty 是模組句子 media.public_content_empty；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaPublicContentEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -63,7 +57,6 @@ func MediaPublicContentEmpty(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上傳的內容是空的", Locale: uitext.ZhTW}
 }
 
-// MediaPublicContentUnsupported 是模組句子 media.public_content_unsupported；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaPublicContentUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -72,12 +65,10 @@ func MediaPublicContentUnsupported(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "公開上傳只接受 JPEG、PNG、WebP、GIF 圖片", Locale: uitext.ZhTW}
 }
 
-// MediaPublicUploadTooLargeArgs 是 MediaPublicUploadTooLarge 的參數。
 type MediaPublicUploadTooLargeArgs struct {
 	Max int
 }
 
-// MediaPublicUploadTooLarge 是模組句子 media.public_upload_too_large；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaPublicUploadTooLarge(l uitext.Locale, a MediaPublicUploadTooLargeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -86,7 +77,6 @@ func MediaPublicUploadTooLarge(l uitext.Locale, a MediaPublicUploadTooLargeArgs)
 	return uitext.Message{Text: "上傳的大小超過上限 " + strconv.Itoa(a.Max) + " 位元組", Locale: uitext.ZhTW}
 }
 
-// MediaSecureBusy 是模組句子 media.secure_busy；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureBusy(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -95,12 +85,10 @@ func MediaSecureBusy(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "同時處理的機敏上傳太多，請稍後再試", Locale: uitext.ZhTW}
 }
 
-// MediaSecureChunkIndexMismatchArgs 是 MediaSecureChunkIndexMismatch 的參數。
 type MediaSecureChunkIndexMismatchArgs struct {
 	Next int
 }
 
-// MediaSecureChunkIndexMismatch 是模組句子 media.secure_chunk_index_mismatch；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureChunkIndexMismatch(l uitext.Locale, a MediaSecureChunkIndexMismatchArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -109,12 +97,10 @@ func MediaSecureChunkIndexMismatch(l uitext.Locale, a MediaSecureChunkIndexMisma
 	return uitext.Message{Text: "段序號不符，下一段是 " + strconv.Itoa(a.Next), Locale: uitext.ZhTW}
 }
 
-// MediaSecureChunkLengthMismatchArgs 是 MediaSecureChunkLengthMismatch 的參數。
 type MediaSecureChunkLengthMismatchArgs struct {
 	Expected int
 }
 
-// MediaSecureChunkLengthMismatch 是模組句子 media.secure_chunk_length_mismatch；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureChunkLengthMismatch(l uitext.Locale, a MediaSecureChunkLengthMismatchArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -123,7 +109,6 @@ func MediaSecureChunkLengthMismatch(l uitext.Locale, a MediaSecureChunkLengthMis
 	return uitext.Message{Text: "這一段必須剛好 " + strconv.Itoa(a.Expected) + " 位元組", Locale: uitext.ZhTW}
 }
 
-// MediaSecureContentEmpty 是模組句子 media.secure_content_empty；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureContentEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -132,7 +117,6 @@ func MediaSecureContentEmpty(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上傳的內容是空的", Locale: uitext.ZhTW}
 }
 
-// MediaSecureContentUnsupported 是模組句子 media.secure_content_unsupported；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureContentUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -141,7 +125,6 @@ func MediaSecureContentUnsupported(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "機敏上傳只接受 PDF 與 JPEG、PNG、WebP、GIF 圖片", Locale: uitext.ZhTW}
 }
 
-// MediaSecurePreviewUnavailable 是模組句子 media.secure_preview_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecurePreviewUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -150,12 +133,10 @@ func MediaSecurePreviewUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳現在不能預覽", Locale: uitext.ZhTW}
 }
 
-// MediaSecureSizeMismatchArgs 是 MediaSecureSizeMismatch 的參數。
 type MediaSecureSizeMismatchArgs struct {
 	Size int
 }
 
-// MediaSecureSizeMismatch 是模組句子 media.secure_size_mismatch；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureSizeMismatch(l uitext.Locale, a MediaSecureSizeMismatchArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -164,12 +145,10 @@ func MediaSecureSizeMismatch(l uitext.Locale, a MediaSecureSizeMismatchArgs) uit
 	return uitext.Message{Text: "上傳的位元組數與宣告的 " + strconv.Itoa(a.Size) + " 位元組不符", Locale: uitext.ZhTW}
 }
 
-// MediaSecureSizeOutOfRangeArgs 是 MediaSecureSizeOutOfRange 的參數。
 type MediaSecureSizeOutOfRangeArgs struct {
 	Max int
 }
 
-// MediaSecureSizeOutOfRange 是模組句子 media.secure_size_out_of_range；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaSecureSizeOutOfRange(l uitext.Locale, a MediaSecureSizeOutOfRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -178,7 +157,6 @@ func MediaSecureSizeOutOfRange(l uitext.Locale, a MediaSecureSizeOutOfRangeArgs)
 	return uitext.Message{Text: "機敏上傳的大小必須在 1 到 " + strconv.Itoa(a.Max) + " 位元組之間", Locale: uitext.ZhTW}
 }
 
-// MediaUploadAlreadyUsed 是模組句子 media.upload_already_used；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadAlreadyUsed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -187,7 +165,6 @@ func MediaUploadAlreadyUsed(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳已經被使用過，請重新上傳", Locale: uitext.ZhTW}
 }
 
-// MediaUploadContentTypeUnsupported 是模組句子 media.upload_content_type_unsupported；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadContentTypeUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -196,7 +173,6 @@ func MediaUploadContentTypeUnsupported(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "不支援的圖片型別，只接受 JPEG、PNG、WebP、GIF", Locale: uitext.ZhTW}
 }
 
-// MediaUploadExpired 是模組句子 media.upload_expired；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadExpired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -205,7 +181,6 @@ func MediaUploadExpired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳已過期", Locale: uitext.ZhTW}
 }
 
-// MediaUploadMd5Invalid 是模組句子 media.upload_md5_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadMd5Invalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -214,7 +189,6 @@ func MediaUploadMd5Invalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上傳的 MD5 必須是 16 位元組的 base64", Locale: uitext.ZhTW}
 }
 
-// MediaUploadNotFound 是模組句子 media.upload_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -223,7 +197,6 @@ func MediaUploadNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這筆上傳", Locale: uitext.ZhTW}
 }
 
-// MediaUploadNotReady 是模組句子 media.upload_not_ready；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadNotReady(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -232,7 +205,6 @@ func MediaUploadNotReady(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳還沒處理完成", Locale: uitext.ZhTW}
 }
 
-// MediaUploadProcessing 是模組句子 media.upload_processing；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadProcessing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -241,7 +213,6 @@ func MediaUploadProcessing(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳正在被處理", Locale: uitext.ZhTW}
 }
 
-// MediaUploadRejected 是模組句子 media.upload_rejected；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadRejected(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -250,12 +221,10 @@ func MediaUploadRejected(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆上傳被拒絕，不能確認", Locale: uitext.ZhTW}
 }
 
-// MediaUploadSizeTooLargeArgs 是 MediaUploadSizeTooLarge 的參數。
 type MediaUploadSizeTooLargeArgs struct {
 	Max int
 }
 
-// MediaUploadSizeTooLarge 是模組句子 media.upload_size_too_large；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadSizeTooLarge(l uitext.Locale, a MediaUploadSizeTooLargeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -264,7 +233,6 @@ func MediaUploadSizeTooLarge(l uitext.Locale, a MediaUploadSizeTooLargeArgs) uit
 	return uitext.Message{Text: "上傳的大小超過上限 " + strconv.Itoa(a.Max) + " 位元組", Locale: uitext.ZhTW}
 }
 
-// MediaUploadSizeZero 是模組句子 media.upload_size_zero；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploadSizeZero(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -273,7 +241,6 @@ func MediaUploadSizeZero(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上傳的大小必須大於零", Locale: uitext.ZhTW}
 }
 
-// MediaUploaderInvalid 是模組句子 media.uploader_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaUploaderInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -282,7 +249,6 @@ func MediaUploaderInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上傳者不合法", Locale: uitext.ZhTW}
 }
 
-// MediaVisibilityPublicRequired 是模組句子 media.visibility_public_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaVisibilityPublicRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -291,7 +257,6 @@ func MediaVisibilityPublicRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這張圖片必須是公開圖片", Locale: uitext.ZhTW}
 }
 
-// MediaVisibilitySecureRequired 是模組句子 media.visibility_secure_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func MediaVisibilitySecureRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

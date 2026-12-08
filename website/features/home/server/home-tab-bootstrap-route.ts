@@ -40,25 +40,13 @@ type HomeDiscoveryBootstrap = Pick<
 	"recommendedSellers" | "posts" | "categoryGroups"
 >;
 
-/** The live wave carries the commerce surface: an empty one reads to a visitor
- *  as "this shop has no products", so it is never fabricated (see GET). */
 type LiveDomain = "hotProducts" | "products";
-/**
- * Community posts sit here, not in the live wave, and that is a deliberate
- * product call: an empty story rail reads as "nothing posted lately" — a state
- * the home page renders every day — whereas an empty catalogue misrepresents the
- * business. Treating posts as an outage domain traded a truthful-but-quiet rail
- * for a 503 that also stops the price/stock refresh the visitor came for, so a
- * sick social service would take down commerce freshness with it. Absence is
- * still never silent: it is labelled `degraded` and the client keeps the rail it
- * already has (lib/api/tab-bootstrap.ts) rather than painting over it.
- */
+
 type DiscoveryDomain = "recommendedSellers" | "posts" | "categoryGroups";
 type BootstrapDomain = LiveDomain | DiscoveryDomain;
 
 const LIVE_DOMAINS: readonly BootstrapDomain[] = ["hotProducts", "products"];
 
-/** A wave plus the domains inside it that no source could supply. */
 interface Degradable<T> {
 	value: T;
 	degraded: BootstrapDomain[];
@@ -71,14 +59,6 @@ class BootstrapBudgetExceededError extends Error {
 	}
 }
 
-/**
- * Bound one read by wall clock.
- *
- * The reads below own no request-level signal (the cache wrappers take none), so
- * the deadline lives here: whatever has not resolved in `budgetMs` stops being
- * waited on. The loser of the race already has a rejection handler attached, so
- * a late failure cannot surface as an unhandled rejection.
- */
 function withDeadline<T>(
 	work: Promise<T>,
 	budgetMs: number,
@@ -96,11 +76,6 @@ function withDeadline<T>(
 	});
 }
 
-/**
- * What is left of the request budget, floored so a cache-hit fallback still gets
- * a chance after the primary burnt everything. The floor — not another full
- * budget — is what keeps the worst case at `totalMs + fallbackFloorMs`.
- */
 function remainingBudgetMs(deadlineAt: number, floorMs: number): number {
 	return Math.max(deadlineAt - Date.now(), floorMs);
 }
@@ -174,15 +149,6 @@ async function getCachedHomeDiscoveryBootstrap(): Promise<HomeDiscoveryBootstrap
 	return settled(await readHomeDiscoveryBootstrap());
 }
 
-/**
- * Second source for the live wave: the per-domain cache entries.
- *
- * `budgetMs` is what remains of the request, not a fresh allowance — the primary
- * has just demonstrated that the upstream is unreachable right now, so paying a
- * second full upstream wait would only extend the visitor's stall. A cache hit
- * answers inside the floor; anything slower is reported as unsupplied rather
- * than waited out.
- */
 async function fallbackLiveBootstrap(
 	budgetMs: number,
 ): Promise<Degradable<HomeLiveBootstrap>> {
@@ -240,15 +206,6 @@ async function fallbackDiscoveryBootstrap(
 	};
 }
 
-/**
- * Anonymous, same-origin bootstrap for the canonical home tab.
- *
- * The response itself remains browser no-store. Each public domain read is
- * split into one live and one discovery aggregate cached through
- * `'use cache'` (shared across sessions, tag-invalidated). The split
- * preserves commerce freshness while reducing the hot path from five R2 reads
- * to two.
- */
 export async function GET() {
 	await connection();
 	const budget = homeBootstrapBudget();

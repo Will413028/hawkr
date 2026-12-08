@@ -8,32 +8,29 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// KeyKind 是 key 的種類（§1.2）。
 type KeyKind int
 
 const (
-	// KeyNoun 是 enum 值的名詞：<pkg>.<型別路徑>.<VALUE>。
 	KeyNoun KeyKind = iota + 1
-	// KeyVariant 是依值的句子：<pkg>.<Enum 型別路徑>.<variant>.<VALUE>。
+
 	KeyVariant
-	// KeySentence 是訊息句：<pkg>.<Message 型別路徑>.<name>。
+
 	KeySentence
-	// KeyUnknown 是 common.unknown。
+
 	KeyUnknown
-	// KeyError 是 common.error.<CODE>。
+
 	KeyError
 )
 
-// Key 是解析後的 key。
 type Key struct {
 	Raw     string
 	Kind    KeyKind
 	Enum    *EnumInfo
-	Value   string // enum 值名（Noun、Variant）或 Connect code 名（Error）
-	Variant string // lower_snake（Variant）
-	Message string // Sentence 所屬 message 的型別路徑
-	Name    string // Sentence 的名稱
-	// FuncID 是同一個 API 函式的識別：Noun 是型別路徑，Variant 是 型別路徑.variant，Sentence 是 型別路徑.name。
+	Value   string
+	Variant string
+	Message string
+	Name    string
+
 	FuncID string
 }
 
@@ -54,7 +51,6 @@ func isConnectCode(s string) bool {
 	return false
 }
 
-// ParseKey 依 §1.2 解析 key。失敗訊息不含 key 本身，由呼叫端點名。
 func (s *Schema) ParseKey(raw string) (*Key, error) {
 	if raw == "common.unknown" {
 		return &Key{Raw: raw, Kind: KeyUnknown, FuncID: raw}, nil

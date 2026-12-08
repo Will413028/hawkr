@@ -45,11 +45,6 @@ var (
 	ErrComplaintAdminReasonRequired = errors.New("invoice: reason is required")
 )
 
-// AdminComplaint 是 A08 的寫入 usecase。
-//
-// 與 Complaint（買家面）分開的理由不是分層潔癖：兩者的授權形狀相反。買家面每一支 SQL
-// 都帶 complainant_buyer_id（Tier A），ADM 面沒有那段述詞——放在同一個型別裡，很容易
-// 有人「順手」把 ADM 的方法接到買家路由上，而那個錯誤在測試上完全看不出來。
 type AdminComplaint struct {
 	tx          database.TxManager
 	complaints  domain.ComplaintRepository
@@ -61,7 +56,6 @@ type AdminComplaint struct {
 	log *zap.Logger
 }
 
-// NewAdminComplaint 組出 A08 的寫入 usecase。
 func NewAdminComplaint(
 	tx database.TxManager,
 	complaints domain.ComplaintRepository,
@@ -77,7 +71,6 @@ func NewAdminComplaint(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (u *AdminComplaint) WithClock(now func() time.Time) *AdminComplaint {
 	if now != nil {
 		u.now = now
@@ -85,7 +78,6 @@ func (u *AdminComplaint) WithClock(now func() time.Time) *AdminComplaint {
 	return u
 }
 
-// ComplaintActionInputAdmin 是端點 60 的輸入。
 type ComplaintActionInputAdmin struct {
 	ActorAccountID  int64
 	ComplaintID     int64
@@ -96,10 +88,6 @@ type ComplaintActionInputAdmin struct {
 	IdempotencyKey  string
 }
 
-// SuspensionRecommendation 是回應裡的建議物件（proto SuspensionRecommendation）。
-//
-// 它只是建議：發票模組不寫停權狀態。管理員在 A08 的「依建議建立措施」開啟建立措施對話框，
-// 措施由賣家治理模組的 CreateMeasure 建立，所以這裡不帶任何治理端點。
 type SuspensionRecommendation struct {
 	ShouldSuspend          bool
 	StoreID                int64
@@ -109,7 +97,6 @@ type SuspensionRecommendation struct {
 	SuggestedReason        string
 }
 
-// ComplaintActionResult 是端點 60 的輸出（proto ActOnInvoiceComplaintForAdminData）。
 type ComplaintActionResult struct {
 	ComplaintID    int64
 	Status         string
@@ -118,17 +105,6 @@ type ComplaintActionResult struct {
 	Recommendation *SuspensionRecommendation
 }
 
-// Act 執行 ADM 的申訴處理動作（端點 60）。
-//
-// 五個 action 的落點（§6.1.16 對照表）：
-//
-//	REMIND_SELLER        不改狀態、不改 SLA；只寫時間軸（action=REMINDED）＋ 稽核
-//	REQUEST_REWORK       K10 ESCALATED_TO_ADM → OPEN，**重置 sla_due_at ＋ 清 overdue_at**
-//	DECIDE_RESOLVED      K08 → RESOLVED，reopen_allowed_after = now + 24h
-//	DECIDE_VIOLATION     K09 → VIOLATION_CONFIRMED，**只有這個計入 90 天違規計數**
-//	RECOMMEND_SUSPENSION 不改狀態；只寫建議與稽核
-//
-// **暫停接單／提前恢復／14 天自動恢復都不在本端點，也不在發票模組。**
 func (u *AdminComplaint) Act(ctx context.Context, in ComplaintActionInputAdmin) (ComplaintActionResult, error) {
 	if !isKnownComplaintAction(in.Action) {
 		return ComplaintActionResult{}, ErrComplaintActionUnknown

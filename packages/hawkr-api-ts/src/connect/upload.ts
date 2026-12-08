@@ -57,25 +57,23 @@ export interface PutResponse {
 	headers: { get(name: string): string | null };
 }
 
-/** 傳送一個 PUT；預設用 fetch（沒有進度），呼叫端要上傳進度時以 XHR 實作取代。 */
 export type PutTransport = (req: PutRequest) => Promise<PutResponse>;
 
 export interface UploadOptions {
 	signal?: AbortSignal;
-	/** 已送出的位元組比例，0 到 1。 */
+
 	onProgress?: (ratio: number) => void;
 	put?: PutTransport;
 	sleep?: (ms: number) => Promise<void>;
-	/** 預設逐片計算檔案內容 MD5 的 base64（BeginUploadRequest.md5，16 位元組）；測試或原生實作可取代。 */
+
 	md5Base64?: (file: Blob) => Promise<string>;
 	pollIntervalMs?: number;
 	pollTimeoutMs?: number;
 }
 
 export interface SecureUploadOptions extends UploadOptions {
-	/** 段端點的路徑前綴（含代行時的 /api/files/delegated/secure_uploads）；預設是顧客端點。 */
 	chunkPath?: string;
-	/** 每個段請求都帶的標頭，例如代行的 X-HK-Operation-Session。 */
+
 	headers?: Record<string, string>;
 }
 
@@ -116,10 +114,8 @@ interface PublicUploadOps {
 const defaultSleep = (ms: number) =>
 	new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** 預簽 PUT 的預設逾時：超過就中止，不讓上傳永遠卡住。 */
 export const DEFAULT_PUT_TIMEOUT_MS = 120_000;
 
-/** 預簽網址是跨來源的物件儲存：不帶 cookie、不送 referrer，預設有逾時。 */
 export const fetchPut: PutTransport = async (req) => {
 	const timeout = AbortSignal.timeout(DEFAULT_PUT_TIMEOUT_MS);
 	const res = await fetch(req.url, {
@@ -137,11 +133,6 @@ function throwIfAborted(signal?: AbortSignal) {
 	if (signal?.aborted) throw new UploadError("aborted", "上傳已取消");
 }
 
-/**
- * 公開圖片上傳：BeginUpload、把檔案 PUT 到預簽網址（帶回應指定的標頭）、CompleteUpload，再輪詢 GetUpload 到 READY 或
- * REJECTED。被拒絕不是例外，回 `state: "rejected"` 與依 proto enum 的原因；檔案格式（HEIC 轉 JPEG）由呼叫端先處理。
- * 預簽網址是跨來源的物件儲存，不帶 cookie。
- */
 export function uploadPublicFile(
 	client: PublicUploadClient,
 	file: Blob,
@@ -160,10 +151,6 @@ export function uploadPublicFile(
 	);
 }
 
-/**
- * 公開圖片上傳（代行營運）：流程同 `uploadPublicFile`，三個呼叫走 MediaDelegatedService；
- * 憑證只有呼叫端注入的 client 帶的代行 session 標頭（X-HK-Operation-Session），上傳者是被代行的店。
- */
 export function uploadDelegatedPublicFile(
 	client: DelegatedPublicUploadClient,
 	file: Blob,
@@ -251,7 +238,6 @@ async function runPublicUpload(
 	}
 }
 
-/** 機敏檔分段上傳（顧客）：BeginSecureUpload 後依段大小依序 PUT 到單體的段端點。 */
 export function uploadSecureFile(
 	client: SecureUploadClient,
 	file: Blob,
@@ -264,10 +250,6 @@ export function uploadSecureFile(
 	);
 }
 
-/**
- * 機敏檔分段上傳（代行營運）：開會話走 MediaDelegatedService，段走 /api/files/delegated/secure_uploads，
- * 憑證只有呼叫端放進 `headers` 的代行 session 標頭。
- */
 export function uploadDelegatedSecureFile(
 	client: DelegatedSecureUploadClient,
 	file: Blob,
@@ -381,10 +363,8 @@ function errorText(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
-/** 算 MD5 時一次讀進記憶體的切片大小。 */
 const MD5_SLICE_BYTES = 4 * 1024 * 1024;
 
-/** 檔案內容 MD5 的標準 base64：逐片讀入 hash-wasm 的 MD5，不把整個檔案載入記憶體；WebCrypto 沒有 MD5，BeginUpload 要的是內容的 MD5。 */
 export async function md5Base64(
 	file: Blob,
 	signal?: AbortSignal,

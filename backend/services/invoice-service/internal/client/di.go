@@ -1,7 +1,3 @@
-// Package client 是 Layer 3：AMEGO provider client ＋ peer gRPC client。
-//
-// internal/client/amego 是唯一會打 AMEGO 的 package（§4.2.2 的跨模組硬規則）：
-// 其他任何檔案都不得 import net/http 去打 invoice-api.amego.tw。
 package client
 
 import (
@@ -23,26 +19,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Module 提供 amego.Client ＋ 三支 peer client（SEL／ORD／PAY）。
-//
-// 🔴 **ORD 與 PAY 的 provider 住在本檔而不是 `internal/mq/di.go`**：兩支 client 回傳
-// `internal/mq` 定義的 port 型別（`mq.OrderFacts`／`mq.PaymentFacts`），所以
-// `internal/client/*` → `internal/mq` 這個方向必須是單向的。把 provider 放回 mq 那側
-// 會讓 `internal/mq` 反向 import `internal/client` ⇒ import cycle（編譯期就紅，
-// 不是靜默失效，但方向錯了改起來要動兩層）。
-//
-// ⚠️ ORD／PAY 的 fail-loud 佔位（`mq.Unavailable*Client`）已不再被註冊，但**型別留著**：
-// 它們是 `internal/mq` 自己的測試用得到的替身，也是「這條路徑必須 fail-loud」這條規則
-// 的可執行說明。
-//
-// `newSellerClient` 的消費點是 `internal/worker/di.go` 的 `newSellerAccountResolver`
-// （2026-08-30 接上；`*seller.Client` 逐字滿足 `worker.SellerAccountResolver`，
-// `internal/client/seller/client_test.go` 有編譯期斷言守住）。
-//
-// ⚠️ 「fx.Provide 是惰性的」這件事本身要有機制守：一個沒有 consumer 的 Provide 在圖上
-// 等同不存在，壞了也沒人知道。守它的是 `internal/app/app_test.go` 的整圖 ValidateApp
-// ——各層自己的 di_test.go 都用 `func() X { return nil }` 供跨層依賴，**驗不到這件事**
-// （2026-08-30 實際踩到：worker 那層的圖測試綠，而真正缺的 client.Module 只有開機才會發現）。
 var Module = fx.Module("client",
 	fx.Provide(newAmegoClient),
 	fx.Provide(newSellerClient),

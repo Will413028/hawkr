@@ -1,16 +1,11 @@
 import { stripLocale } from "@/lib/intl/paths";
 import type { RoleSlot } from "./storage";
 
-/**
- * Who may open a path: a buyer-workspace account, a seller-workspace account,
- * or any signed-in account regardless of workspace (`account`).
- */
 export type RequiredAccess = RoleSlot | "account";
 
 interface AccessClass {
-	/** The workspace the class belongs to; `null` means any workspace. */
 	workspace: RoleSlot | null;
-	/** Whether the signed-in account may open pages of this class. */
+
 	owns: (account: { signedIn: boolean; hasSeller: boolean }) => boolean;
 }
 
@@ -47,17 +42,12 @@ export function safeRedirectPath(value: string | null | undefined) {
 	return value;
 }
 
-/**
- * Builds a `/login` URL, dropping empty params. Single formatter so every
- * entry point (navbar, provider return, re-login) round-trips `role` /
- * `redirect` / `error` exactly the way middleware.ts and LoginPage read them.
- */
 export function loginPath(
 	params: {
 		role?: RoleSlot;
 		error?: string;
 		redirect?: string;
-		/** 剛用哪一家登入完成回到這頁（單體 302 回來的網址帶著它，登入頁據此記 `login` 事件）。 */
+
 		provider?: string;
 	} = {},
 ) {
@@ -84,7 +74,6 @@ export function requiredAccessForPath(pathname: string): RequiredAccess | null {
 	return null;
 }
 
-/** The workspace a path belongs to; public and `account` paths belong to none. */
 export function workspaceOfPath(pathname: string): RoleSlot | null {
 	const access = requiredAccessForPath(pathname);
 	return access ? ACCESS_CLASSES[access].workspace : null;

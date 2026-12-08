@@ -153,8 +153,6 @@ func uuidPtr(ids map[string]uuid.UUID, name string) *uuid.UUID {
 	return &id
 }
 
-// 在已經有申請的資料庫上套用 KYC 登記資料查詢的 migration：它先加 submission_seq、把已送件的申請（送出、核准、退回）回填成 1，
-// 才加「送件過的申請 ≥ 1」的 CHECK，所以套用成功；草稿與已取消的維持 0，之後重新查詢插入的查詢列（submission_seq 取申請的值）合法。
 func TestRegistrationChecksMigrationBackfillsSubmissionSeqOfExistingApplications(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -212,8 +210,6 @@ func TestRegistrationChecksMigrationBackfillsSubmissionSeqOfExistingApplications
 	}
 }
 
-// 在已有 company_type 與含它的比對、退回紀錄的資料庫上套用刪除 company_type 的 migration：先把紀錄裡的欄位名清掉，
-// 才收緊 CHECK，所以套用成功；其他欄位名與其餘資料保留，欄位本身不存在了。
 func TestKYCCompanyTypeDropMigrationCleansExistingRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -280,8 +276,6 @@ func TestKYCCompanyTypeDropMigrationCleansExistingRows(t *testing.T) {
 	}
 }
 
-// 在已有 KYC 申請與 PayUni 註冊副本的資料庫上套用「聯絡資料併進店家」的 migration：舊的聯絡欄位刪除（系統還沒上線，資料不搬到店家，
-// 本機資料由 dev seed 提供），店家的新欄位是 NULL，退回紀錄裡舊的欄位名被清掉，新的 CHECK 生效（信箱至多 50 字，PayUni 的上限）。
 func TestContactToStoreMigrationDropsTheOldCopiesAndTightensTheChecks(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -347,8 +341,6 @@ func TestContactToStoreMigrationDropsTheOldCopiesAndTightensTheChecks(t *testing
 	exec("UPDATE seller.stores SET support_email = repeat('a', 38) || '@example.com' WHERE store_code = 2600000301")
 }
 
-// 逐項問題的 migration 套用在已有退回紀錄的資料庫上：審核紀錄保留（理由、動作都在），舊的 required_fields 欄位刪除（系統還沒上線，
-// 舊的欄位名不轉成問題），新的內部備註是 NULL、問題表是空的，之後的 CHECK 生效。
 func TestKYCReviewIssuesMigrationKeepsReviewsAndDropsRequiredFields(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -396,8 +388,6 @@ func TestKYCReviewIssuesMigrationKeepsReviewsAndDropsRequiredFields(t *testing.T
 		VALUES (uuidv7(), '0199cccc-0000-7000-8000-000000000002', 0, 'bank_book', 'MISSING', '請補存摺')`)
 }
 
-// 在已有登記資料查詢（含還在 PENDING 的舊列）的資料庫上套用加 deadline_at 的 migration：既有的列回填 requested_at 加 15 分鐘，
-// 才設 NOT NULL 與 CHECK，所以套用成功；之後不帶期限的插入被擋下，掃描用的部分索引存在。
 func TestRegistryDeadlineMigrationBackfillsExistingChecks(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -454,9 +444,6 @@ func TestRegistryDeadlineMigrationBackfillsExistingChecks(t *testing.T) {
 	}
 }
 
-// 在已有違規、修改紀錄與申覆的資料庫上套用註記與版本表的 migration：回填不比對時鐘，由 violation_changes 的版本序列重建。
-// 七種資料形狀：沒改過的；申覆之前改過（含只改內部說明的修改，它不產生版本）；申覆之後又改過；只改過內部說明的；駁回申覆之後又被撤銷的；接受申覆（撤銷包在裁定裡）；沒申覆就被直接撤銷的。
-// 每個違規斷言回填的版本（賣家可見的完整內容與作者、時間）、註記（內部說明的歷史）與申覆的版本。
 func TestViolationNotesRevisionsMigrationBackfillsFromTheChangeRecords(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -612,9 +599,6 @@ func TestViolationNotesRevisionsMigrationBackfillsFromTheChangeRecords(t *testin
 	}
 }
 
-// 回填的前提是 version 的每一次加一都有 violation_changes 解釋：version 從 20261002120004 起就有，violation_changes 要到
-// 20261004021301 才出現，兩者之間的修改沒有紀錄，會被當成申覆而回填出錯誤的歷史。遇到對不上的違規，migration 整個失敗並列出
-// 違規的 ID，什麼都不寫（同一個 transaction）；解釋得了的違規不受影響。
 func TestViolationNotesRevisionsMigrationRefusesVersionsItCannotExplain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -777,9 +761,6 @@ func insertLegacyViolation(t *testing.T, d *db.DB, id uuid.UUID, c legacyViolati
 	must(t, tx.Commit(ctx))
 }
 
-// 在已有違規、處分、申覆與佐證的資料庫上套用措施的 migration：違規 1:1 回填成措施（id、版本、時間、撤銷紀錄照搬，認定留在
-// violations），申覆搬成請求（id 沿用違規 ID；接受時沒附理由的補上照實描述的佔位文字），版本、註記、佐證與身分快照改掛措施，
-// 讀取紀錄改指請求，舊的處分表刪除。
 func TestMeasuresMigrationBackfillsViolationsOneToOneWithTheirIDs(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -919,8 +900,6 @@ func countOf(t *testing.T, d *db.DB, sql string, args ...any) int64 {
 	return n
 }
 
-// 既有的管理員停權列（含已解除的）沒有誠實可用的風險類型（W2）：migration 整個失敗並列出每一個 ID，什麼都不改；清掉這些列
-// 之後可以重跑。
 func TestMeasuresMigrationRefusesAdminSuspensionRowsAndListsTheirIDs(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -961,8 +940,6 @@ func TestMeasuresMigrationRefusesAdminSuspensionRowsAndListsTheirIDs(t *testing.
 	}
 }
 
-// 違規與它的處分列對不上就整個失敗並列出違規 ID，不寫出錯誤的歷史：結束時間與目前版本不一致、解除與否與違規是否撤銷不一致、
-// 停權的違規沒有處分、警告卻有處分、停權沒有結束時間（依據認定的停權一定有結束時間）。
 func TestMeasuresMigrationRefusesViolationsWhoseSanctionDoesNotMatch(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -1011,7 +988,6 @@ func TestMeasuresMigrationRefusesViolationsWhoseSanctionDoesNotMatch(t *testing.
 	}
 }
 
-// 警告的目前版本不該有結束時間（警告沒有期間）：只有這一個條件不成立時（沒有處分列），migration 也要失敗並列出違規 ID。
 func TestMeasuresMigrationRefusesWarningWhoseCurrentRevisionHasAnEndTime(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -1040,8 +1016,6 @@ func TestMeasuresMigrationRefusesWarningWhoseCurrentRevisionHasAnEndTime(t *test
 	}
 }
 
-// 解除請求的 migration 套用在已有請求的資料庫上：basis 由措施回填（複合外鍵之後要求兩者一致）、既有的 CLOSED 回填成 REVOKED（它們都是措施
-// 撤銷時結案的，都有 admin），待處理與其他狀態的 close_cause 維持空；之後解除請求才能寫入（只限 RISK）。
 func TestRemediationMigrationBackfillsBasisAndCloseCause(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1127,8 +1101,6 @@ func TestRemediationMigrationBackfillsBasisAndCloseCause(t *testing.T) {
 		VALUES (uuidv7(), '00000000-0000-7000-8000-000000000001', 'REMEDIATION', 'PENDING', 'r', 1, now(), 'RISK')`)
 }
 
-// 終止合作的 migration：既有的管理員關店列（closed_by = 'ADMIN'）沒有對應的終止措施，整個 migration 失敗並列出 store_id（先例：suspensions.source = 'ADMIN'）；
-// 處理掉之後套用成功：既有措施的 starts_at 回填成 created_at，其他關店不動、管理員與理由欄位消失。
 func TestTerminationMigrationRefusesAdminClosedStoresAndBackfillsStartsAt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1203,8 +1175,6 @@ func TestTerminationMigrationRefusesAdminClosedStoresAndBackfillsStartsAt(t *tes
 	}
 }
 
-// 關店紀錄併入 store_closures 的 migration：既有已關閉的 stint 回填一列目前的紀錄（closed_at 是原本的 deleted_at、原因與措施照搬），
-// 已恢復的歷史列照舊，營業中的 stint 沒有目前的列；stores 的三個關店欄位消失、一個 stint 只能有一列目前的紀錄。
 func TestStoreClosuresMigrationBackfillsTheCurrentClosure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1270,8 +1240,6 @@ func TestStoreClosuresMigrationBackfillsTheCurrentClosure(t *testing.T) {
 	}
 }
 
-// 身分比對索引的 migration：既有申請已存的 hash 與金鑰 ID 回填成一列（欄位對應：身分證號、負責人身分證號、統編、銀行帳號），沒有值的欄位沒有列；
-// 之後換鑰新增的金鑰由 RehashKYCIdentities 補。
 func TestKYCIdentityHashesMigrationBackfillsTheStoredHashes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1317,10 +1285,6 @@ func TestKYCIdentityHashesMigrationBackfillsTheStoredHashes(t *testing.T) {
 	}
 }
 
-// 壓平後的 Stripe 收款開通 migration（drop_objects 到 objects 三支）套用在 dev 的 schema 上、已有任何 dev 合法的資料：退役的列先刪、
-// CHECK 才縮窄、主鍵才改、NOT NULL 欄位才加，所以套用成功；公司文件、統編與銀行 fingerprint 的保存列、仍有效的退回問題、其餘審核紀錄與同意留下；
-// 證件位置的列刪掉、公司文件的主鍵改成 (申請, 位置)；讀取紀錄清空並改成帶管理員；授權表與申請的 hash 表刪除。
-// mutation：拿掉任一個 DELETE → migration 在後面的約束、主鍵或欄位失敗；DELETE 寫成清掉整張表 → 留下的列斷言失敗。
 func TestPaymentOnboardingSquashedMigrationDeletesRetiredRowsAndKeepsTheRest(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1456,8 +1420,6 @@ func TestPaymentOnboardingSquashedMigrationDeletesRetiredRowsAndKeepsTheRest(t *
 	}
 }
 
-// 政策分類的 migration（platform/policy）：UNAUTHORIZED_SALE 在通報與認定都改名 UNLICENSED_SALE，其他值不動；通報的 CHECK 不再接受
-// PLATFORM_ABUSE、認定的 CHECK 不再接受 OTHER。認定的類別是 OTHER 的列沒有誠實的對應，整個 migration 失敗並列出認定的 ID，什麼都不改。
 func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1655,9 +1617,6 @@ func (b *beforeReportCasesDB) insert(r legacyReport) {
 		hour(r.FDAHour), channel, reference, num(r.FDABy), reportCasesTime(1), reportCasesTime(updated)))
 }
 
-// 每種舊狀態逐欄斷言設計 §2.3 的表：同店同類別的進行中通報合併成一個案件（嚴重度取最嚴重的、開案取最早的確認收件並在同時間取 id 小的、
-// updated_at 取成員最晚的）、OTHER 類別的確認收件與調查中退回待分案、查證屬實每筆一個已結案的案件、不成立只留結果、FDA 轉報搬到案件；
-// 既有措施的 source_case_id 是 NULL，配合要求與佐證不動，舊欄位消失，所有通報 version = 1、discarded_submissions = 0。
 func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1900,8 +1859,6 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 	}
 }
 
-// 沒有誠實的轉換就不寫（W2 先例）：R-a 到 R-d 各一個反例，migration 整個失敗並列出每一個該處理的通報 ID（不列沒問題的），什麼都不改；
-// 人工處理掉那些列之後可以重跑。
 func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 	t.Parallel()
 	const A, B = reportCasesStoreA, reportCasesStoreB
@@ -2013,9 +1970,6 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 	}
 }
 
-// 佐證改以「第幾次送出」編號的 migration（設計審查 #7）：舊的佐證位置在整筆通報內連號（補充的接在原通報後面，每次送出的張數不一定是 5 的倍數），
-// 新的鍵是 (通報, 第幾次送出, 次內位置)。補充依建立時間編號 1..n；佐證在各自那次送出內從 0 重新編號；讀取紀錄跟著換成新的鍵，仍指向同一張佐證；
-// 請求（申覆）的佐證讀取紀錄不動。
 func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2113,8 +2067,6 @@ func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.
 	}
 }
 
-// 「已看過的補充」標記從時間改成編號的 migration：舊標記之前（含同一時間）建立的補充中最大的編號就是新標記；從沒記過的是 0；
-// 舊標記晚於全部補充的是最後一則的編號；沒有補充的是 0。舊欄位移除，新欄位的範圍由 CHECK 擋住（0..10）。
 func TestSupplementsSeenSeqMigrationConvertsTheTimeMarkerToTheLatestSeenSupplement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2172,8 +2124,6 @@ func TestSupplementsSeenSeqMigrationConvertsTheTimeMarkerToTheLatestSeenSuppleme
 	}
 }
 
-// 配合要求（report_cooperation_requests）的退場（3c-b，B22）：舊的配合要求沒有給賣家的說明與期限，不能誠實地轉成詢問，所以有列時 migration 失敗並列出通報 ID
-// （表與列都不動），沒有列才刪表。
 func TestCooperationRequestsMigrationRefusesExistingRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2219,8 +2169,6 @@ func TestCooperationRequestsMigrationRefusesExistingRows(t *testing.T) {
 	}
 }
 
-// 轉報 v2（3c-b-2）：既有的轉報列一律成為已轉報（REFERRED），追蹤日期是 NULL，欄名改成 recorded_at、recorded_by_admin_id，
-// 之後可以記回覆；不轉報的列要有原因、沒有管道。
 func TestCaseReferralV2KeepsExistingReferralsAsReferred(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

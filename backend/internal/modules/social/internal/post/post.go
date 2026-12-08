@@ -1,6 +1,3 @@
-// Package post 是貼文的生命週期（DRAFT → PUBLISHED → UNPUBLISHED → PUBLISHED，刪除是軟刪）、hashtag 與公開讀取。店家身分的寫入都收
-// 已經解析好的 seller.Store，在這裡以 seller.Authorize 檢查能力（帳號路徑與代行路徑走同一個入口）：建立、編輯、發布要 CapMarketing，
-// 下架與刪除要 CapContentContract。
 package post
 
 import (
@@ -34,21 +31,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// ProductVerifier 檢查貼文帶的商品：存在、上架中而且屬於這家店。由 internal/app 以 catalog 實作，在 transaction 之前呼叫。
-//
-// 回傳 nil（合格）、ErrProductNotAvailable、ErrProductNotOwned，或其他錯誤（查詢失敗；不能當成商品不存在）。使用者面的句子由 social 的目錄給，
-// port 的實作不產生句子。
 type ProductVerifier interface {
 	VerifyProduct(ctx context.Context, productID uuid.UUID, storeID int64) error
 }
 
-// 商品驗證的結果（port 回傳，verifyProduct 轉成使用者面的錯誤）。
 var (
 	ErrProductNotAvailable = errors.New("social：商品不存在或沒有上架")
 	ErrProductNotOwned     = errors.New("social：商品不屬於這家店")
 )
 
-// Deps 是貼文服務的依賴。
 type Deps struct {
 	DB       *db.DB
 	Media    model.Media
@@ -56,9 +47,9 @@ type Deps struct {
 	Events   *events.Bus
 	Products ProductVerifier
 	Cache    readcache.Cache
-	// Cancel 取消貼文的待發布排程（發布、刪除時；同一個 transaction，貼文列已鎖）。
+
 	Cancel schedule.Canceler
-	// Authorizers 是排程到點時依發起者種類重驗授權的實作；每一種都要有（social.New 檢查）。
+
 	Authorizers   map[model.ScheduleKind]model.ScheduleAuthorizer
 	HasOpenReview func(context.Context, uuid.UUID) (bool, error)
 	Screen        func(context.Context, uuid.UUID) error
@@ -67,10 +58,8 @@ type Deps struct {
 	Logger        *slog.Logger
 }
 
-// Service 是貼文的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -198,10 +187,6 @@ func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) err
 	return nil
 }
 
-// Create 新增貼文。Publish 為真時同一個動作發布（公開要件在這裡驗證），草稿不發 PostPublished（SD8）。
-//
-// 代行者建立的貼文一律是草稿：代行的 CreateStorePost 沒有 publish 欄位，要公開走 PublishStorePost（posts.publish 與 POST_PUBLISH 稽核）。
-// 建立時順便發布的 PostPublished 不帶代行者、也沒有稽核，所以代行者加 Publish 在這裡拒絕，不讓它產生一個沒稽核的發布。
 func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
 	if actor != nil && in.Publish {
 		return model.Post{}, errors.New("social：代行建立貼文不可同時發布（沒有 posts.publish 的稽核），請另呼叫發布")
@@ -372,7 +357,6 @@ func (s *Service) foreignWriteError(ctx context.Context, id uuid.UUID) error {
 	return notFound(ctx)
 }
 
-// Update 修改貼文：Version 與目前的不符回 VersionConflict、不寫入。已發布的貼文被編輯後仍要滿足公開要件。
 func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
@@ -487,10 +471,6 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 	return out, nil
 }
 
-// Publish 發布貼文（草稿或下架的貼文轉為 PUBLISHED）。published_at 固定在第一次發布（動態牆的順序不能靠下架再發布來洗：
-// 下架後再發布沿用原值）；被內容下架的貼文一律拒絕（FailedPrecondition），已經是 PUBLISHED 也一樣，檢查在授權、etag 必填與貼文歸屬（lockOwned）之後、重複發布的冪等與 etag 比對之前；
-// 沒被下架而已經是 PUBLISHED 時是冪等的 no-op：不寫入、不發 PostPublished、不遞增 version、不清快取
-// （與 Unpublish 對已下架的冪等一致，所以也不檢查 version）。
 func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
@@ -531,7 +511,6 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 	return s.Own(ctx, st.StoreID, postID)
 }
 
-// Unpublish 下架貼文（PUBLISHED 轉為 UNPUBLISHED；已經下架的冪等）。草稿沒有發布過，不能下架。
 func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
 		return model.Post{}, err
@@ -574,8 +553,6 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 	return s.Own(ctx, st.StoreID, postID)
 }
 
-// DeleteOwn 軟刪貼文。不存在、已刪除與別家未公開的貼文回 NotFound（AIP-135），別家已公開的貼文回 PermissionDenied（lockOwned 的規則）；
-// 沒刪到不做副作用。version 為 0 表示不檢查版本。軟刪保留內容與圖片（資產不標記刪除；保留期還沒訂，見 CARRYOVER）。
 func (s *Service) DeleteOwn(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) error {
 	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
 		return err

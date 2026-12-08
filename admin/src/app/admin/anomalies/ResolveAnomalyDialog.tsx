@@ -20,10 +20,10 @@ import {
 
 interface ResolveAnomalyDialogProps {
 	target: ResolveTarget;
-	/** 物件在列上的顯示編號（付款、轉帳、退款的 ID）。 */
+
 	displayId: string;
 	onClose: () => void;
-	/** 送出結案；失敗時回傳錯誤文字，對話框留在原地顯示並保留輸入。 */
+
 	onConfirm: (draft: ResolveDraft) => Promise<ActionResult>;
 }
 
@@ -44,10 +44,6 @@ const OUTCOMES = [
 	note: string;
 }[];
 
-/**
- * 人工結案（ResolvePaymentAnomaly）：管理員先到金流商核對，再選結果；成功結案要填核對到的金流商物件 ID。
- * 還要選結案原因（選項依結果過濾，與伺服器的相容規則一致）並填說明；操作者與時間由伺服器與領域變更一起記下。
- */
 export default function ResolveAnomalyDialog({
 	target,
 	displayId,

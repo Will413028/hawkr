@@ -71,16 +71,7 @@ export default function SellerProfileClient() {
 	const invalidateSelf = useInvalidateSellerSelf();
 	const scope = useSellerDataScope();
 	const delegated = scope.mode === "delegated";
-	/**
-	 * 這個工作階段能不能寫店面（§5.3：有 read、沒有 write ⇒ 頁面呈唯讀，不出現
-	 * write CTA 或 handler）。
-	 *
-	 * 賣家路徑看 `GetMyStore.capabilities` 的 STOREFRONT_WRITE（停權時沒有；`scope.hasCapability`
-	 * 在賣家路徑恆回 true，不能用）。缺 `storefront.write` 時整份表單
-	 * 只能看：欄位 `readOnly`、兩顆換圖入口與儲存鍵**不渲染**（不是 disabled ——
-	 * disabled 的儲存鍵與「尚未修改」在畫面上完全一樣，操作者分不出是沒權限還是
-	 * 還沒改東西）。
-	 */
+
 	const canWrite = delegated
 		? scope.hasCapability("storefront.write")
 		: hasCapability(serverSelf, SellerCapability.STOREFRONT_WRITE);

@@ -9,13 +9,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AccountSuspendedBodyArgs 是 AccountSuspendedBody 的參數。
 type AccountSuspendedBodyArgs struct {
 	Reason string
 	Time   string
 }
 
-// AccountSuspendedBody 是模組句子 account_suspended.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AccountSuspendedBody(l uitext.Locale, a AccountSuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -24,7 +22,6 @@ func AccountSuspendedBody(l uitext.Locale, a AccountSuspendedBodyArgs) uitext.Me
 	return uitext.Message{Text: "你的帳號已於 " + a.Time + " 因「" + a.Reason + "」被停權，部分功能受到限制。", Locale: uitext.ZhTW}
 }
 
-// AccountSuspendedTitle 是模組句子 account_suspended.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AccountSuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -33,12 +30,10 @@ func AccountSuspendedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "帳號已被停權", Locale: uitext.ZhTW}
 }
 
-// AccountUnsuspendedBodyArgs 是 AccountUnsuspendedBody 的參數。
 type AccountUnsuspendedBodyArgs struct {
 	Time string
 }
 
-// AccountUnsuspendedBody 是模組句子 account_unsuspended.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AccountUnsuspendedBody(l uitext.Locale, a AccountUnsuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -47,7 +42,6 @@ func AccountUnsuspendedBody(l uitext.Locale, a AccountUnsuspendedBodyArgs) uitex
 	return uitext.Message{Text: "你的帳號已於 " + a.Time + " 解除停權，可以正常使用。", Locale: uitext.ZhTW}
 }
 
-// AccountUnsuspendedTitle 是模組句子 account_unsuspended.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AccountUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -56,7 +50,6 @@ func AccountUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "帳號已解除停權", Locale: uitext.ZhTW}
 }
 
-// AudienceInvalid 是模組句子 audience.invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AudienceInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -65,13 +58,11 @@ func AudienceInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "通知的受眾不正確。", Locale: uitext.ZhTW}
 }
 
-// AuthorWarnedBodyArgs 是 AuthorWarnedBody 的參數。
 type AuthorWarnedBodyArgs struct {
 	Reason string
 	Time   string
 }
 
-// AuthorWarnedBody 是模組句子 author_warned.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AuthorWarnedBody(l uitext.Locale, a AuthorWarnedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -80,7 +71,6 @@ func AuthorWarnedBody(l uitext.Locale, a AuthorWarnedBodyArgs) uitext.Message {
 	return uitext.Message{Text: "你於 " + a.Time + " 因「" + a.Reason + "」收到平台的警告。請留意社群規範。", Locale: uitext.ZhTW}
 }
 
-// AuthorWarnedTitle 是模組句子 author_warned.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AuthorWarnedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -89,12 +79,10 @@ func AuthorWarnedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你收到一則警告", Locale: uitext.ZhTW}
 }
 
-// BuyerDeletionRequestedBodyArgs 是 BuyerDeletionRequestedBody 的參數。
 type BuyerDeletionRequestedBodyArgs struct {
 	Time string
 }
 
-// BuyerDeletionRequestedBody 是模組句子 buyer_deletion_requested.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func BuyerDeletionRequestedBody(l uitext.Locale, a BuyerDeletionRequestedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -103,7 +91,6 @@ func BuyerDeletionRequestedBody(l uitext.Locale, a BuyerDeletionRequestedBodyArg
 	return uitext.Message{Text: "我們於 " + a.Time + " 收到你的帳號刪除申請，待未完成的訂單處理完畢後會刪除帳號，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。", Locale: uitext.ZhTW}
 }
 
-// BuyerDeletionRequestedTitle 是模組句子 buyer_deletion_requested.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func BuyerDeletionRequestedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -112,7 +99,6 @@ func BuyerDeletionRequestedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已收到帳號刪除申請", Locale: uitext.ZhTW}
 }
 
-// ChatMessageBuyerBody 是模組句子 chat_message_buyer.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ChatMessageBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -121,7 +107,6 @@ func ChatMessageBuyerBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家傳了一則訊息給你。", Locale: uitext.ZhTW}
 }
 
-// ChatMessageBuyerTitle 是模組句子 chat_message_buyer.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ChatMessageBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -130,7 +115,6 @@ func ChatMessageBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "新訊息", Locale: uitext.ZhTW}
 }
 
-// ChatMessageStoreBody 是模組句子 chat_message_store.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ChatMessageStoreBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -139,7 +123,6 @@ func ChatMessageStoreBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "買家傳了一則訊息給你。", Locale: uitext.ZhTW}
 }
 
-// ChatMessageStoreTitle 是模組句子 chat_message_store.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ChatMessageStoreTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -148,7 +131,6 @@ func ChatMessageStoreTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "新訊息", Locale: uitext.ZhTW}
 }
 
-// CommentCreatedBody 是模組句子 comment_created.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentCreatedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -157,7 +139,6 @@ func CommentCreatedBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有人在你的貼文下留言。", Locale: uitext.ZhTW}
 }
 
-// CommentCreatedTitle 是模組句子 comment_created.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentCreatedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -166,7 +147,6 @@ func CommentCreatedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收到新留言", Locale: uitext.ZhTW}
 }
 
-// CommentLikedBuyerBody 是模組句子 comment_liked_buyer.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentLikedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -175,7 +155,6 @@ func CommentLikedBuyerBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有人對你的留言按讚。", Locale: uitext.ZhTW}
 }
 
-// CommentLikedBuyerTitle 是模組句子 comment_liked_buyer.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentLikedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -184,7 +163,6 @@ func CommentLikedBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言收到讚", Locale: uitext.ZhTW}
 }
 
-// CommentLikedStoreBody 是模組句子 comment_liked_store.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentLikedStoreBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -193,7 +171,6 @@ func CommentLikedStoreBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有人對貴店的留言按讚。", Locale: uitext.ZhTW}
 }
 
-// CommentLikedStoreTitle 是模組句子 comment_liked_store.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentLikedStoreTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -202,7 +179,6 @@ func CommentLikedStoreTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言收到讚", Locale: uitext.ZhTW}
 }
 
-// CommentRepliedBuyerBody 是模組句子 comment_replied_buyer.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentRepliedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -211,7 +187,6 @@ func CommentRepliedBuyerBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有人回覆了你的留言。", Locale: uitext.ZhTW}
 }
 
-// CommentRepliedBuyerTitle 是模組句子 comment_replied_buyer.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentRepliedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -220,7 +195,6 @@ func CommentRepliedBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收到新回覆", Locale: uitext.ZhTW}
 }
 
-// CommentRepliedStoreBody 是模組句子 comment_replied_store.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentRepliedStoreBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -229,7 +203,6 @@ func CommentRepliedStoreBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有人回覆了貴店的留言。", Locale: uitext.ZhTW}
 }
 
-// CommentRepliedStoreTitle 是模組句子 comment_replied_store.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func CommentRepliedStoreTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -238,14 +211,12 @@ func CommentRepliedStoreTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收到新回覆", Locale: uitext.ZhTW}
 }
 
-// ContentHiddenBodyArgs 是 ContentHiddenBody 的參數。
 type ContentHiddenBodyArgs struct {
 	Reason string
 	Source string
 	Time   string
 }
 
-// ContentHiddenBody 是模組句子 content_hidden.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentHiddenBody(l uitext.Locale, a ContentHiddenBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -254,7 +225,6 @@ func ContentHiddenBody(l uitext.Locale, a ContentHiddenBodyArgs) uitext.Message 
 	return uitext.Message{Text: "你的" + a.Source + "於 " + a.Time + " 因「" + a.Reason + "」被隱藏。", Locale: uitext.ZhTW}
 }
 
-// ContentHiddenTitle 是模組句子 content_hidden.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentHiddenTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -263,13 +233,11 @@ func ContentHiddenTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你的內容已被隱藏", Locale: uitext.ZhTW}
 }
 
-// ContentRestoredBodyArgs 是 ContentRestoredBody 的參數。
 type ContentRestoredBodyArgs struct {
 	Source string
 	Time   string
 }
 
-// ContentRestoredBody 是模組句子 content_restored.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentRestoredBody(l uitext.Locale, a ContentRestoredBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -278,7 +246,6 @@ func ContentRestoredBody(l uitext.Locale, a ContentRestoredBodyArgs) uitext.Mess
 	return uitext.Message{Text: "你的" + a.Source + "已於 " + a.Time + " 恢復顯示。", Locale: uitext.ZhTW}
 }
 
-// ContentRestoredTitle 是模組句子 content_restored.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentRestoredTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -287,7 +254,6 @@ func ContentRestoredTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你的內容已恢復顯示", Locale: uitext.ZhTW}
 }
 
-// ContentSourceMessage 是模組句子 content_source.message；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentSourceMessage(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -296,7 +262,6 @@ func ContentSourceMessage(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "聊天訊息", Locale: uitext.ZhTW}
 }
 
-// ContentSourceReview 是模組句子 content_source.review；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentSourceReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -305,7 +270,6 @@ func ContentSourceReview(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "評價", Locale: uitext.ZhTW}
 }
 
-// ContentSourceSocial 是模組句子 content_source.social；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ContentSourceSocial(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -314,7 +278,6 @@ func ContentSourceSocial(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言", Locale: uitext.ZhTW}
 }
 
-// DelegationActionAuditCorrection 是模組句子 delegation_action.audit_correction；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionAuditCorrection(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -323,7 +286,6 @@ func DelegationActionAuditCorrection(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "更正代行紀錄", Locale: uitext.ZhTW}
 }
 
-// DelegationActionMediaUpload 是模組句子 delegation_action.media_upload；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionMediaUpload(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -332,7 +294,6 @@ func DelegationActionMediaUpload(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上傳媒體檔案", Locale: uitext.ZhTW}
 }
 
-// DelegationActionOrderPiiReveal 是模組句子 delegation_action.order_pii_reveal；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionOrderPiiReveal(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -341,7 +302,6 @@ func DelegationActionOrderPiiReveal(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "查看訂單的個人資料", Locale: uitext.ZhTW}
 }
 
-// DelegationActionOrderRead 是模組句子 delegation_action.order_read；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionOrderRead(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -350,7 +310,6 @@ func DelegationActionOrderRead(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "查看訂單", Locale: uitext.ZhTW}
 }
 
-// DelegationActionPostCreate 是模組句子 delegation_action.post_create；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionPostCreate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -359,7 +318,6 @@ func DelegationActionPostCreate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "建立貼文", Locale: uitext.ZhTW}
 }
 
-// DelegationActionPostPublish 是模組句子 delegation_action.post_publish；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionPostPublish(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -368,7 +326,6 @@ func DelegationActionPostPublish(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "發布貼文", Locale: uitext.ZhTW}
 }
 
-// DelegationActionPostRead 是模組句子 delegation_action.post_read；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionPostRead(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -377,7 +334,6 @@ func DelegationActionPostRead(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "查看貼文", Locale: uitext.ZhTW}
 }
 
-// DelegationActionPostSchedule 是模組句子 delegation_action.post_schedule；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionPostSchedule(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -386,7 +342,6 @@ func DelegationActionPostSchedule(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "排程貼文", Locale: uitext.ZhTW}
 }
 
-// DelegationActionPostUnpublish 是模組句子 delegation_action.post_unpublish；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionPostUnpublish(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -395,7 +350,6 @@ func DelegationActionPostUnpublish(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "取消發布貼文", Locale: uitext.ZhTW}
 }
 
-// DelegationActionPostUpdate 是模組句子 delegation_action.post_update；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionPostUpdate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -404,7 +358,6 @@ func DelegationActionPostUpdate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "更新貼文", Locale: uitext.ZhTW}
 }
 
-// DelegationActionProductBatchUnpublish 是模組句子 delegation_action.product_batch_unpublish；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionProductBatchUnpublish(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -413,7 +366,6 @@ func DelegationActionProductBatchUnpublish(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "批次下架商品", Locale: uitext.ZhTW}
 }
 
-// DelegationActionProductCreate 是模組句子 delegation_action.product_create；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionProductCreate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -422,7 +374,6 @@ func DelegationActionProductCreate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "建立商品", Locale: uitext.ZhTW}
 }
 
-// DelegationActionProductPublish 是模組句子 delegation_action.product_publish；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionProductPublish(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -431,7 +382,6 @@ func DelegationActionProductPublish(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "上架商品", Locale: uitext.ZhTW}
 }
 
-// DelegationActionProductRead 是模組句子 delegation_action.product_read；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionProductRead(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -440,7 +390,6 @@ func DelegationActionProductRead(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "查看商品", Locale: uitext.ZhTW}
 }
 
-// DelegationActionProductUnpublish 是模組句子 delegation_action.product_unpublish；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionProductUnpublish(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -449,7 +398,6 @@ func DelegationActionProductUnpublish(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "下架商品", Locale: uitext.ZhTW}
 }
 
-// DelegationActionProductUpdate 是模組句子 delegation_action.product_update；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionProductUpdate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -458,7 +406,6 @@ func DelegationActionProductUpdate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "更新商品", Locale: uitext.ZhTW}
 }
 
-// DelegationActionStorefrontCoverUpdate 是模組句子 delegation_action.storefront_cover_update；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionStorefrontCoverUpdate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -467,7 +414,6 @@ func DelegationActionStorefrontCoverUpdate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "更新店面封面", Locale: uitext.ZhTW}
 }
 
-// DelegationActionStorefrontLogoUpdate 是模組句子 delegation_action.storefront_logo_update；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionStorefrontLogoUpdate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -476,7 +422,6 @@ func DelegationActionStorefrontLogoUpdate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "更新店面標誌", Locale: uitext.ZhTW}
 }
 
-// DelegationActionStorefrontRead 是模組句子 delegation_action.storefront_read；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionStorefrontRead(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -485,7 +430,6 @@ func DelegationActionStorefrontRead(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "查看店面資料", Locale: uitext.ZhTW}
 }
 
-// DelegationActionStorefrontUpdate 是模組句子 delegation_action.storefront_update；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationActionStorefrontUpdate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -494,13 +438,11 @@ func DelegationActionStorefrontUpdate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "更新店面資料", Locale: uitext.ZhTW}
 }
 
-// DelegationOperationCompletedBodyArgs 是 DelegationOperationCompletedBody 的參數。
 type DelegationOperationCompletedBodyArgs struct {
 	Action string
 	Time   string
 }
 
-// DelegationOperationCompletedBody 是模組句子 delegation_operation_completed.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationOperationCompletedBody(l uitext.Locale, a DelegationOperationCompletedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -509,7 +451,6 @@ func DelegationOperationCompletedBody(l uitext.Locale, a DelegationOperationComp
 	return uitext.Message{Text: "平台人員於 " + a.Time + " 代行你的店家，" + a.Action + "。", Locale: uitext.ZhTW}
 }
 
-// DelegationOperationCompletedTitle 是模組句子 delegation_operation_completed.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DelegationOperationCompletedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -518,7 +459,6 @@ func DelegationOperationCompletedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台人員已代行操作你的店家", Locale: uitext.ZhTW}
 }
 
-// DeviceAppInvalid 是模組句子 device_app.invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DeviceAppInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -527,7 +467,6 @@ func DeviceAppInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "推播 token 所屬的 App 必須是買家 App 或賣家 App。", Locale: uitext.ZhTW}
 }
 
-// DeviceTokenInvalid 是模組句子 device_token.invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func DeviceTokenInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -536,7 +475,6 @@ func DeviceTokenInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "推播 token 必須是 1 到 4096 個字元。", Locale: uitext.ZhTW}
 }
 
-// InboxItemBatchInvalid 是模組句子 inbox_item.batch_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InboxItemBatchInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -545,7 +483,6 @@ func InboxItemBatchInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "一次要刪除 1 到 100 則不重複的通知。", Locale: uitext.ZhTW}
 }
 
-// InboxItemNotFound 是模組句子 inbox_item.not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InboxItemNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -554,12 +491,10 @@ func InboxItemNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這則通知。", Locale: uitext.ZhTW}
 }
 
-// KycApprovedBodyArgs 是 KycApprovedBody 的參數。
 type KycApprovedBodyArgs struct {
 	Time string
 }
 
-// KycApprovedBody 是模組句子 kyc_approved.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func KycApprovedBody(l uitext.Locale, a KycApprovedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -568,7 +503,6 @@ func KycApprovedBody(l uitext.Locale, a KycApprovedBodyArgs) uitext.Message {
 	return uitext.Message{Text: "你的店家審核已於 " + a.Time + " 通過。請到賣家中心繼續設定。", Locale: uitext.ZhTW}
 }
 
-// KycApprovedTitle 是模組句子 kyc_approved.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func KycApprovedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -577,12 +511,10 @@ func KycApprovedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家審核已通過", Locale: uitext.ZhTW}
 }
 
-// KycRejectedBodyArgs 是 KycRejectedBody 的參數。
 type KycRejectedBodyArgs struct {
 	Time string
 }
 
-// KycRejectedBody 是模組句子 kyc_rejected.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func KycRejectedBody(l uitext.Locale, a KycRejectedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -591,7 +523,6 @@ func KycRejectedBody(l uitext.Locale, a KycRejectedBodyArgs) uitext.Message {
 	return uitext.Message{Text: "你的店家審核已於 " + a.Time + " 被退回。請到賣家中心查看退回原因並重新送出。", Locale: uitext.ZhTW}
 }
 
-// KycRejectedTitle 是模組句子 kyc_rejected.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func KycRejectedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -600,12 +531,10 @@ func KycRejectedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家審核被退回", Locale: uitext.ZhTW}
 }
 
-// PayoutAccountActivatedBodyArgs 是 PayoutAccountActivatedBody 的參數。
 type PayoutAccountActivatedBodyArgs struct {
 	Time string
 }
 
-// PayoutAccountActivatedBody 是模組句子 payout_account_activated.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PayoutAccountActivatedBody(l uitext.Locale, a PayoutAccountActivatedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -614,7 +543,6 @@ func PayoutAccountActivatedBody(l uitext.Locale, a PayoutAccountActivatedBodyArg
 	return uitext.Message{Text: "你的收款帳戶已於 " + a.Time + " 啟用，之後的訂單款項可以撥入。", Locale: uitext.ZhTW}
 }
 
-// PayoutAccountActivatedTitle 是模組句子 payout_account_activated.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PayoutAccountActivatedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -623,12 +551,10 @@ func PayoutAccountActivatedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收款帳戶已啟用", Locale: uitext.ZhTW}
 }
 
-// PayoutAccountDeadlineOneDayBodyArgs 是 PayoutAccountDeadlineOneDayBody 的參數。
 type PayoutAccountDeadlineOneDayBodyArgs struct {
 	Deadline string
 }
 
-// PayoutAccountDeadlineOneDayBody 是模組句子 payout_account_deadline.one_day.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PayoutAccountDeadlineOneDayBody(l uitext.Locale, a PayoutAccountDeadlineOneDayBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -637,7 +563,6 @@ func PayoutAccountDeadlineOneDayBody(l uitext.Locale, a PayoutAccountDeadlineOne
 	return uitext.Message{Text: "你的收款帳戶資料請在 " + a.Deadline + " 前補齊，逾期收款功能可能受到限制。", Locale: uitext.ZhTW}
 }
 
-// PayoutAccountDeadlineOneDayTitle 是模組句子 payout_account_deadline.one_day.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PayoutAccountDeadlineOneDayTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -646,12 +571,10 @@ func PayoutAccountDeadlineOneDayTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收款帳戶補件期限剩不到一天", Locale: uitext.ZhTW}
 }
 
-// PayoutAccountDeadlineSevenDaysBodyArgs 是 PayoutAccountDeadlineSevenDaysBody 的參數。
 type PayoutAccountDeadlineSevenDaysBodyArgs struct {
 	Deadline string
 }
 
-// PayoutAccountDeadlineSevenDaysBody 是模組句子 payout_account_deadline.seven_days.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PayoutAccountDeadlineSevenDaysBody(l uitext.Locale, a PayoutAccountDeadlineSevenDaysBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -660,7 +583,6 @@ func PayoutAccountDeadlineSevenDaysBody(l uitext.Locale, a PayoutAccountDeadline
 	return uitext.Message{Text: "你的收款帳戶還有資料待補，請在 " + a.Deadline + " 前補齊，逾期收款功能可能受到限制。", Locale: uitext.ZhTW}
 }
 
-// PayoutAccountDeadlineSevenDaysTitle 是模組句子 payout_account_deadline.seven_days.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PayoutAccountDeadlineSevenDaysTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -669,7 +591,6 @@ func PayoutAccountDeadlineSevenDaysTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收款帳戶補件期限將至", Locale: uitext.ZhTW}
 }
 
-// PostLikedBody 是模組句子 post_liked.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PostLikedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -678,7 +599,6 @@ func PostLikedBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有人對你的貼文按讚。", Locale: uitext.ZhTW}
 }
 
-// PostLikedTitle 是模組句子 post_liked.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PostLikedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -687,7 +607,6 @@ func PostLikedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "貼文收到讚", Locale: uitext.ZhTW}
 }
 
-// PostPublishedItemBody 是模組句子 post_published_item.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PostPublishedItemBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -696,7 +615,6 @@ func PostPublishedItemBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你追蹤的店家剛發佈了一則貼文。", Locale: uitext.ZhTW}
 }
 
-// PostPublishedItemTitle 是模組句子 post_published_item.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PostPublishedItemTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -705,7 +623,6 @@ func PostPublishedItemTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "追蹤的店家發佈了新貼文", Locale: uitext.ZhTW}
 }
 
-// PreferenceCannotDisable 是模組句子 preference.cannot_disable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PreferenceCannotDisable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -714,7 +631,6 @@ func PreferenceCannotDisable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個通知無法關閉。", Locale: uitext.ZhTW}
 }
 
-// PreferenceNotAvailable 是模組句子 preference.not_available；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PreferenceNotAvailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -723,12 +639,10 @@ func PreferenceNotAvailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "沒有這個通知設定。", Locale: uitext.ZhTW}
 }
 
-// ProductRestockedBodyArgs 是 ProductRestockedBody 的參數。
 type ProductRestockedBodyArgs struct {
 	Product string
 }
 
-// ProductRestockedBody 是模組句子 product_restocked.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ProductRestockedBody(l uitext.Locale, a ProductRestockedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -737,7 +651,6 @@ func ProductRestockedBody(l uitext.Locale, a ProductRestockedBodyArgs) uitext.Me
 	return uitext.Message{Text: "你關注的「" + a.Product + "」已補貨。", Locale: uitext.ZhTW}
 }
 
-// ProductRestockedTitle 是模組句子 product_restocked.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ProductRestockedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -746,7 +659,6 @@ func ProductRestockedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "商品補貨通知", Locale: uitext.ZhTW}
 }
 
-// ReportOutcomeAbusive 是模組句子 report_outcome.abusive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportOutcomeAbusive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -755,7 +667,6 @@ func ReportOutcomeAbusive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這項檢舉不符合受理規定。", Locale: uitext.ZhTW}
 }
 
-// ReportOutcomeActionTaken 是模組句子 report_outcome.action_taken；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportOutcomeActionTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -764,7 +675,6 @@ func ReportOutcomeActionTaken(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台已依規定處理。", Locale: uitext.ZhTW}
 }
 
-// ReportOutcomeDuplicate 是模組句子 report_outcome.duplicate；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportOutcomeDuplicate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -773,7 +683,6 @@ func ReportOutcomeDuplicate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這項檢舉與先前的檢舉重複，已併入處理。", Locale: uitext.ZhTW}
 }
 
-// ReportOutcomeInsufficient 是模組句子 report_outcome.insufficient；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportOutcomeInsufficient(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -782,7 +691,6 @@ func ReportOutcomeInsufficient(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "資料不足，無法成立。", Locale: uitext.ZhTW}
 }
 
-// ReportOutcomeNoViolation 是模組句子 report_outcome.no_violation；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportOutcomeNoViolation(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -791,7 +699,6 @@ func ReportOutcomeNoViolation(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "經審查，未發現違規。", Locale: uitext.ZhTW}
 }
 
-// ReportReceivedBody 是模組句子 report_received.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportReceivedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -800,7 +707,6 @@ func ReportReceivedBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "我們已收到你提交的檢舉資料，會依規定處理，處理結果會再通知你。", Locale: uitext.ZhTW}
 }
 
-// ReportReceivedTitle 是模組句子 report_received.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportReceivedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -809,12 +715,10 @@ func ReportReceivedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已收到你的檢舉", Locale: uitext.ZhTW}
 }
 
-// ReportResolvedBodyArgs 是 ReportResolvedBody 的參數。
 type ReportResolvedBodyArgs struct {
 	Outcome string
 }
 
-// ReportResolvedBody 是模組句子 report_resolved.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportResolvedBody(l uitext.Locale, a ReportResolvedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -823,7 +727,6 @@ func ReportResolvedBody(l uitext.Locale, a ReportResolvedBodyArgs) uitext.Messag
 	return uitext.Message{Text: "你的檢舉已處理完畢：" + a.Outcome, Locale: uitext.ZhTW}
 }
 
-// ReportResolvedTitle 是模組句子 report_resolved.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportResolvedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -832,7 +735,6 @@ func ReportResolvedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你的檢舉有結果了", Locale: uitext.ZhTW}
 }
 
-// ReviewCreatedBody 是模組句子 review_created.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewCreatedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -841,7 +743,6 @@ func ReviewCreatedBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有買家評價了你的商品。", Locale: uitext.ZhTW}
 }
 
-// ReviewCreatedTitle 是模組句子 review_created.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewCreatedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -850,7 +751,6 @@ func ReviewCreatedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收到新評價", Locale: uitext.ZhTW}
 }
 
-// RfqInvitedBody 是模組句子 rfq_invited.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RfqInvitedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -859,7 +759,6 @@ func RfqInvitedBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有買家發出新的詢價並邀請你的店家回覆。", Locale: uitext.ZhTW}
 }
 
-// RfqInvitedTitle 是模組句子 rfq_invited.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RfqInvitedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -868,12 +767,10 @@ func RfqInvitedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有買家邀請你的店家報價", Locale: uitext.ZhTW}
 }
 
-// StoreCaseInquiryExplanationBodyArgs 是 StoreCaseInquiryExplanationBody 的參數。
 type StoreCaseInquiryExplanationBodyArgs struct {
 	Due string
 }
 
-// StoreCaseInquiryExplanationBody 是模組句子 store_case_inquiry.explanation.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreCaseInquiryExplanationBody(l uitext.Locale, a StoreCaseInquiryExplanationBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -882,12 +779,10 @@ func StoreCaseInquiryExplanationBody(l uitext.Locale, a StoreCaseInquiryExplanat
 	return uitext.Message{Text: "平台請你的店家說明相關情形，請於 " + a.Due + " 前回覆。詳情請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreCaseInquiryRecordsBodyArgs 是 StoreCaseInquiryRecordsBody 的參數。
 type StoreCaseInquiryRecordsBodyArgs struct {
 	Due string
 }
 
-// StoreCaseInquiryRecordsBody 是模組句子 store_case_inquiry.records.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreCaseInquiryRecordsBody(l uitext.Locale, a StoreCaseInquiryRecordsBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -896,7 +791,6 @@ func StoreCaseInquiryRecordsBody(l uitext.Locale, a StoreCaseInquiryRecordsBodyA
 	return uitext.Message{Text: "平台請你的店家提供相關紀錄，請於 " + a.Due + " 前回覆。詳情請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreCaseInquiryTitle 是模組句子 store_case_inquiry.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreCaseInquiryTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -905,13 +799,11 @@ func StoreCaseInquiryTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台對你的店家發出詢問", Locale: uitext.ZhTW}
 }
 
-// StoreContentTakenDownBodyArgs 是 StoreContentTakenDownBody 的參數。
 type StoreContentTakenDownBodyArgs struct {
 	Count int
 	Time  string
 }
 
-// StoreContentTakenDownBody 是模組句子 store_content_taken_down.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreContentTakenDownBody(l uitext.Locale, a StoreContentTakenDownBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -920,7 +812,6 @@ func StoreContentTakenDownBody(l uitext.Locale, a StoreContentTakenDownBodyArgs)
 	return uitext.Message{Text: "平台已於 " + a.Time + " 下架你店家的 " + strconv.Itoa(a.Count) + " 項內容。請到賣家中心查看措施詳情與申覆方式。", Locale: uitext.ZhTW}
 }
 
-// StoreContentTakenDownTitle 是模組句子 store_content_taken_down.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreContentTakenDownTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -929,7 +820,6 @@ func StoreContentTakenDownTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家內容已被下架", Locale: uitext.ZhTW}
 }
 
-// StoreFollowedBody 是模組句子 store_followed.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreFollowedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -938,7 +828,6 @@ func StoreFollowedBody(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "有買家開始追蹤你的店家。", Locale: uitext.ZhTW}
 }
 
-// StoreFollowedTitle 是模組句子 store_followed.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreFollowedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -947,12 +836,10 @@ func StoreFollowedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "新的追蹤者", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureEndedBodyArgs 是 StoreMeasureEndedBody 的參數。
 type StoreMeasureEndedBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureEndedBody 是模組句子 store_measure_ended.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureEndedBody(l uitext.Locale, a StoreMeasureEndedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -961,7 +848,6 @@ func StoreMeasureEndedBody(l uitext.Locale, a StoreMeasureEndedBodyArgs) uitext.
 	return uitext.Message{Text: "對你的店家的一項措施已於 " + a.Time + " 結束。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureEndedTitle 是模組句子 store_measure_ended.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureEndedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -970,12 +856,10 @@ func StoreMeasureEndedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家措施已結束", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureIssuedTerminationBodyArgs 是 StoreMeasureIssuedTerminationBody 的參數。
 type StoreMeasureIssuedTerminationBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureIssuedTerminationBody 是模組句子 store_measure_issued.termination.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureIssuedTerminationBody(l uitext.Locale, a StoreMeasureIssuedTerminationBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -984,7 +868,6 @@ func StoreMeasureIssuedTerminationBody(l uitext.Locale, a StoreMeasureIssuedTerm
 	return uitext.Message{Text: "平台已於 " + a.Time + " 對你的店家發出終止合作的措施。請到賣家中心查看事由與申覆方式。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureIssuedTerminationTitle 是模組句子 store_measure_issued.termination.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureIssuedTerminationTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -993,12 +876,10 @@ func StoreMeasureIssuedTerminationTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台通知終止合作", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureIssuedWarningBodyArgs 是 StoreMeasureIssuedWarningBody 的參數。
 type StoreMeasureIssuedWarningBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureIssuedWarningBody 是模組句子 store_measure_issued.warning.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureIssuedWarningBody(l uitext.Locale, a StoreMeasureIssuedWarningBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1007,7 +888,6 @@ func StoreMeasureIssuedWarningBody(l uitext.Locale, a StoreMeasureIssuedWarningB
 	return uitext.Message{Text: "平台已於 " + a.Time + " 對你的店家發出警告。請到賣家中心查看事由與後續處理。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureIssuedWarningTitle 是模組句子 store_measure_issued.warning.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureIssuedWarningTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1016,12 +896,10 @@ func StoreMeasureIssuedWarningTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家收到警告", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedAppealAcceptedBodyArgs 是 StoreMeasureRequestDecidedAppealAcceptedBody 的參數。
 type StoreMeasureRequestDecidedAppealAcceptedBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureRequestDecidedAppealAcceptedBody 是模組句子 store_measure_request_decided.appeal_accepted.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedAppealAcceptedBody(l uitext.Locale, a StoreMeasureRequestDecidedAppealAcceptedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1030,7 +908,6 @@ func StoreMeasureRequestDecidedAppealAcceptedBody(l uitext.Locale, a StoreMeasur
 	return uitext.Message{Text: "你對店家措施提出的申覆已於 " + a.Time + " 審理完畢，獲得通過，措施已撤銷。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedAppealAcceptedTitle 是模組句子 store_measure_request_decided.appeal_accepted.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedAppealAcceptedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1039,12 +916,10 @@ func StoreMeasureRequestDecidedAppealAcceptedTitle(l uitext.Locale) uitext.Messa
 	return uitext.Message{Text: "申覆已獲通過", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedAppealRejectedBodyArgs 是 StoreMeasureRequestDecidedAppealRejectedBody 的參數。
 type StoreMeasureRequestDecidedAppealRejectedBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureRequestDecidedAppealRejectedBody 是模組句子 store_measure_request_decided.appeal_rejected.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedAppealRejectedBody(l uitext.Locale, a StoreMeasureRequestDecidedAppealRejectedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1053,7 +928,6 @@ func StoreMeasureRequestDecidedAppealRejectedBody(l uitext.Locale, a StoreMeasur
 	return uitext.Message{Text: "你對店家措施提出的申覆已於 " + a.Time + " 審理完畢，未獲通過。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedAppealRejectedTitle 是模組句子 store_measure_request_decided.appeal_rejected.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedAppealRejectedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1062,12 +936,10 @@ func StoreMeasureRequestDecidedAppealRejectedTitle(l uitext.Locale) uitext.Messa
 	return uitext.Message{Text: "申覆未獲通過", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedRemediationAcceptedBodyArgs 是 StoreMeasureRequestDecidedRemediationAcceptedBody 的參數。
 type StoreMeasureRequestDecidedRemediationAcceptedBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureRequestDecidedRemediationAcceptedBody 是模組句子 store_measure_request_decided.remediation_accepted.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedRemediationAcceptedBody(l uitext.Locale, a StoreMeasureRequestDecidedRemediationAcceptedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1076,7 +948,6 @@ func StoreMeasureRequestDecidedRemediationAcceptedBody(l uitext.Locale, a StoreM
 	return uitext.Message{Text: "你提出的措施解除請求已於 " + a.Time + " 審理完畢，獲得通過，措施已結束。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedRemediationAcceptedTitle 是模組句子 store_measure_request_decided.remediation_accepted.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedRemediationAcceptedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1085,12 +956,10 @@ func StoreMeasureRequestDecidedRemediationAcceptedTitle(l uitext.Locale) uitext.
 	return uitext.Message{Text: "解除請求已獲通過", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedRemediationRejectedBodyArgs 是 StoreMeasureRequestDecidedRemediationRejectedBody 的參數。
 type StoreMeasureRequestDecidedRemediationRejectedBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureRequestDecidedRemediationRejectedBody 是模組句子 store_measure_request_decided.remediation_rejected.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedRemediationRejectedBody(l uitext.Locale, a StoreMeasureRequestDecidedRemediationRejectedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1099,7 +968,6 @@ func StoreMeasureRequestDecidedRemediationRejectedBody(l uitext.Locale, a StoreM
 	return uitext.Message{Text: "你提出的措施解除請求已於 " + a.Time + " 審理完畢，未獲通過。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRequestDecidedRemediationRejectedTitle 是模組句子 store_measure_request_decided.remediation_rejected.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRequestDecidedRemediationRejectedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1108,13 +976,11 @@ func StoreMeasureRequestDecidedRemediationRejectedTitle(l uitext.Locale) uitext.
 	return uitext.Message{Text: "解除請求未獲通過", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRevisedBodyArgs 是 StoreMeasureRevisedBody 的參數。
 type StoreMeasureRevisedBodyArgs struct {
 	Revision int
 	Time     string
 }
 
-// StoreMeasureRevisedBody 是模組句子 store_measure_revised.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRevisedBody(l uitext.Locale, a StoreMeasureRevisedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1123,7 +989,6 @@ func StoreMeasureRevisedBody(l uitext.Locale, a StoreMeasureRevisedBodyArgs) uit
 	return uitext.Message{Text: "平台已於 " + a.Time + " 更新對你的店家的措施內容（第 " + strconv.Itoa(a.Revision) + " 版）。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRevisedTitle 是模組句子 store_measure_revised.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRevisedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1132,12 +997,10 @@ func StoreMeasureRevisedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家措施內容已更新", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRevokedBodyArgs 是 StoreMeasureRevokedBody 的參數。
 type StoreMeasureRevokedBodyArgs struct {
 	Time string
 }
 
-// StoreMeasureRevokedBody 是模組句子 store_measure_revoked.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRevokedBody(l uitext.Locale, a StoreMeasureRevokedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1146,7 +1009,6 @@ func StoreMeasureRevokedBody(l uitext.Locale, a StoreMeasureRevokedBodyArgs) uit
 	return uitext.Message{Text: "對你的店家的一項措施已於 " + a.Time + " 撤銷。請到賣家中心查看。", Locale: uitext.ZhTW}
 }
 
-// StoreMeasureRevokedTitle 是模組句子 store_measure_revoked.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreMeasureRevokedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1155,12 +1017,10 @@ func StoreMeasureRevokedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家措施已撤銷", Locale: uitext.ZhTW}
 }
 
-// StorePendingDeletionBodyArgs 是 StorePendingDeletionBody 的參數。
 type StorePendingDeletionBodyArgs struct {
 	Time string
 }
 
-// StorePendingDeletionBody 是模組句子 store_pending_deletion.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StorePendingDeletionBody(l uitext.Locale, a StorePendingDeletionBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1169,7 +1029,6 @@ func StorePendingDeletionBody(l uitext.Locale, a StorePendingDeletionBodyArgs) u
 	return uitext.Message{Text: "我們於 " + a.Time + " 收到你的帳號刪除申請，你的店家已停止經營並進入等待刪除，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。", Locale: uitext.ZhTW}
 }
 
-// StorePendingDeletionTitle 是模組句子 store_pending_deletion.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StorePendingDeletionTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1178,12 +1037,10 @@ func StorePendingDeletionTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已收到帳號刪除申請，店家等待刪除", Locale: uitext.ZhTW}
 }
 
-// StoreSuspendedBodyArgs 是 StoreSuspendedBody 的參數。
 type StoreSuspendedBodyArgs struct {
 	Time string
 }
 
-// StoreSuspendedBody 是模組句子 store_suspended.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreSuspendedBody(l uitext.Locale, a StoreSuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1192,7 +1049,6 @@ func StoreSuspendedBody(l uitext.Locale, a StoreSuspendedBodyArgs) uitext.Messag
 	return uitext.Message{Text: "你的店家已於 " + a.Time + " 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。", Locale: uitext.ZhTW}
 }
 
-// StoreSuspendedTitle 是模組句子 store_suspended.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreSuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1201,12 +1057,10 @@ func StoreSuspendedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家已被停權", Locale: uitext.ZhTW}
 }
 
-// StoreUnsuspendedBodyArgs 是 StoreUnsuspendedBody 的參數。
 type StoreUnsuspendedBodyArgs struct {
 	Time string
 }
 
-// StoreUnsuspendedBody 是模組句子 store_unsuspended.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreUnsuspendedBody(l uitext.Locale, a StoreUnsuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1215,7 +1069,6 @@ func StoreUnsuspendedBody(l uitext.Locale, a StoreUnsuspendedBodyArgs) uitext.Me
 	return uitext.Message{Text: "你的店家已於 " + a.Time + " 解除停權，可以恢復經營。", Locale: uitext.ZhTW}
 }
 
-// StoreUnsuspendedTitle 是模組句子 store_unsuspended.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StoreUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1224,12 +1077,10 @@ func StoreUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家已解除停權", Locale: uitext.ZhTW}
 }
 
-// VoucherExpiringBodyArgs 是 VoucherExpiringBody 的參數。
 type VoucherExpiringBodyArgs struct {
 	Time string
 }
 
-// VoucherExpiringBody 是模組句子 voucher_expiring.body；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func VoucherExpiringBody(l uitext.Locale, a VoucherExpiringBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1238,7 +1089,6 @@ func VoucherExpiringBody(l uitext.Locale, a VoucherExpiringBodyArgs) uitext.Mess
 	return uitext.Message{Text: "你有一張優惠券將於 " + a.Time + " 到期，把握時間使用。", Locale: uitext.ZhTW}
 }
 
-// VoucherExpiringTitle 是模組句子 voucher_expiring.title；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func VoucherExpiringTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

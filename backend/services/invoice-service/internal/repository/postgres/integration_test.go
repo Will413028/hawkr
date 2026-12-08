@@ -1,16 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL。它存在的理由是：本 package 幾乎每一條規則的失效形狀都**不是編譯錯**
-// ——ON CONFLICT DO NOTHING 的 rows=0、CAS 的 rows=0、partial unique 的述詞邊界、
-// 「claim 不得動事實時間戳」、「交易感知」，靜態測試一條都驗不到。
-//
-// 跑法：`make test-integration`（需要本機 Docker daemon）。容器由
-// pkg/testutil/dbtest 起一顆 postgres:16-alpine、重放 db/migrations，每支測試拿到
-// 一個自己的 database。機制與 im-service / notification-service 的
-// dbtest_test.go 相同。
-//
-// 🔴 刻意不用「環境變數沒設就 t.Skip」：那會讓 CI 的 job 永久綠而測試從未執行過
-// （2026-08-30 實測 12 PASS / 6 SKIP，skip 掉的正是只有真 DB 驗得到的那些）。
 package postgres
 
 import (

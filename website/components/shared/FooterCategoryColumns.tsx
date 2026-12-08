@@ -14,40 +14,6 @@ import {
 	getCachedTrendingPostTags,
 } from "@/lib/api/cached";
 
-/**
- * The two data-driven footer columns (商品分類 / 熱門話題).
- *
- * Both lists arrive with the server render. They are identical for every
- * visitor and change rarely, so they are read through the shared
- * `use cache` layer: one tagged entry serves every page and every user,
- * and the browser makes no request at all.
- *
- * This used to be a client island that waited for an IntersectionObserver, so
- * the two public reads fired only once someone scrolled near the bottom. That
- * broke the site-stability contract ("started a content request only because
- * the user scrolled") on every long public route. Fetching on mount instead
- * would have satisfied the contract while paying two browser requests on every
- * page view; the cached server read pays none.
- *
- * RoleAwareFooter is a client component, so these columns are rendered in the
- * root layout and passed down as an element. That also means the markup is not
- * in the initial HTML — the footer itself is still client-gated, which is a
- * separate concern from where the data is read.
- *
- * Sources: top-level nodes of the anonymous category tree (the footer renders
- * on logged-out pages too, where `/app/categories/tree` would 401) and
- * `/public/tags/trending`.
- *
- * The hrefs are copied from `MegaMenuPanel`, not re-derived:
- *   category → `/market/products?category=<name>`
- *   hashtag  → `/feed?hashtag=<tag>`
- *
- * Failure shape: a failed or empty source never blanks a column — it falls back
- * to the one link that always works (全部商品 / 看動態), so the footer keeps a
- * stable set of landmarks and a gateway blip never fails a public page render.
- */
-
-/** Max links per column; the tail of a long category tree is noise in a footer. */
 export const FOOTER_COLUMN_ITEM_CAP = 8;
 
 interface FooterColumnLink {

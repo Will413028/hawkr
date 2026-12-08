@@ -10,13 +10,6 @@ import {
 	RequirementCollection,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 
-/**
- * 商家詳情的收款帳戶卡（PaymentAccountCard）實際渲染出來的 HTML。
- *
- * 守的是：「重試建立」只在有 create_failed_time 時出現；not_found 是「尚未建立」而不是讀取失敗；
- * 徽章與收件方式的文字來自共用文案目錄；待補條件原文放在折疊的 <pre>。寫法同 merchant-active-measures-card.test.ts。
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 

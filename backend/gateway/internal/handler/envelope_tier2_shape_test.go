@@ -38,9 +38,6 @@ func doGetOn(t *testing.T, r *gin.Engine, path string) (*httptest.ResponseRecord
 	return w, parseJSON(t, w.Body)
 }
 
-// TestEnvelopeTier2_HealthIsTheOnlyException 釘住 10 檔 §2 例外清單：
-// /health 刻意不是 envelope（k8s probe 形狀）。這支若哪天被「順手收斂」成 envelope，
-// 探針的判讀就變了——所以反向斷言它維持 probe 形狀。
 func TestEnvelopeTier2_HealthIsTheOnlyException(t *testing.T) {
 	h := &Holder{}
 	r := gin.New()

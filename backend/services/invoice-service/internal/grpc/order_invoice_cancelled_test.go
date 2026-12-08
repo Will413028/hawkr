@@ -52,7 +52,6 @@ func ocGet(t *testing.T, s *InvoiceServer, buyerID int64) *pb.OrderInvoiceData {
 	return resp.GetData()
 }
 
-// TestGetOrderInvoice_CancelledOrderDoesNotPromiseAnInvoice 是 #2904 的迴歸測試。
 func TestGetOrderInvoice_CancelledOrderDoesNotPromiseAnInvoice(t *testing.T) {
 	s := ocServer(t, qCancelled{rows: map[qCancelledKey]bool{
 		{orderNo: ocOrderNo, buyerID: ocBuyerID}: true,
@@ -73,10 +72,6 @@ func TestGetOrderInvoice_CancelledOrderDoesNotPromiseAnInvoice(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoice_UncancelledOrderStillAwaitsPayment 是控制組。
-//
-// 少了它，「把 len(docs)==0 一律改成 ORDER_CANCELLED」也會讓上面那支變綠——
-// 而那會讓每一張還沒付款的訂單都被告知不會開發票。
 func TestGetOrderInvoice_UncancelledOrderStillAwaitsPayment(t *testing.T) {
 	s := ocServer(t, qCancelled{})
 	data := ocGet(t, s, ocBuyerID)
@@ -89,14 +84,6 @@ func TestGetOrderInvoice_UncancelledOrderStillAwaitsPayment(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoice_CancellationIsNotAnExistenceOracle 是 Tier A 的陰性斷言（§8.1.4／E21）。
-//
-// 🔴 新增的查詢若只用 order_no 當鍵，任何登入買家拿別人的 order_no 來問都會得到
-// 「這張訂單存在且已取消」。訂單號是可枚舉的（O ＋ 9 位數字）⇒ 憑空多出一個訂單
-// 存在性 oracle，而畫面上完全正常、log 乾淨、沒有任何錯誤。
-//
-// 同一支端點的另一半（ListOrderDocumentsForBuyer）本來就雙欄過濾；這一半不跟上
-// 就是把它繞開。
 func TestGetOrderInvoice_CancellationIsNotAnExistenceOracle(t *testing.T) {
 	s := ocServer(t, qCancelled{rows: map[qCancelledKey]bool{
 		{orderNo: ocOrderNo, buyerID: ocBuyerID}: true,

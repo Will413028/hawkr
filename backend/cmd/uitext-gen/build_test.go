@@ -27,7 +27,6 @@ func TestBuildValid(t *testing.T) {
 	}
 }
 
-// §2.2 第 1 條：key 文法與解析。
 func TestKeyErrors(t *testing.T) {
 	add := func(key string, e Entry) func(*Inputs) {
 		return func(in *Inputs) { in.Catalog["zh-TW"].Default[key] = e }
@@ -40,7 +39,6 @@ func TestKeyErrors(t *testing.T) {
 	wantError(t, add("nope.Color.COLOR_RED", Entry{Message: "x"}), "開頭不是任何 package")
 }
 
-// §2.2 第 2 條：伺服器擁有的 enum 不能進目錄。
 func TestServerOwnedEnumsAreRejected(t *testing.T) {
 	wantError(t, func(in *Inputs) {
 		in.Catalog["zh-TW"].Default["common.ErrorReason.BOOM"] = Entry{Message: "爆炸"}
@@ -53,7 +51,6 @@ func TestServerOwnedEnumsAreRejected(t *testing.T) {
 	}, "variants common.ErrorReason.x", "由伺服器擁有")
 }
 
-// §2.2 第 3 條：完整性。
 func TestCompleteness(t *testing.T) {
 	wantError(t, func(in *Inputs) { delete(in.Catalog["zh-TW"].Default, "fx.Color.COLOR_BLUE") },
 		"fx.Color.COLOR_BLUE", "缺 [default zh-TW]")
@@ -70,7 +67,6 @@ func TestCompleteness(t *testing.T) {
 		"common.error.NOT_FOUND", "缺 zh-TW")
 }
 
-// §2.2 第 4 條：沒有多餘的 key。
 func TestExtraKeys(t *testing.T) {
 	wantError(t, func(in *Inputs) {
 		in.Catalog["en"].Default["fx.Color.COLOR_BLUE"] = Entry{Message: "Blue"}
@@ -109,7 +105,6 @@ func TestExtraKeys(t *testing.T) {
 		"fx.Color.COLOR_RED", "非來源語系只放 message")
 }
 
-// §2.2 第 5 條：ICU。
 func TestICURules(t *testing.T) {
 	set := func(key, msg string, params map[string]ParamSpec) func(*Inputs) {
 		return func(in *Inputs) {
@@ -146,7 +141,6 @@ func TestICURules(t *testing.T) {
 	wantError(t, set("fx.Box.title", "盒子：{x}", map[string]ParamSpec{"x": {Type: "float"}}), "只能是 string 或 integer")
 }
 
-// §2.2 第 6 條：說明。
 func TestDescriptions(t *testing.T) {
 	wantError(t, func(in *Inputs) {
 		e := in.Catalog["zh-TW"].Default["fx.Box.title"]
@@ -196,7 +190,6 @@ func TestDescriptionSync(t *testing.T) {
 	}
 }
 
-// §2.2 第 7 條：common。
 func TestCommonKeys(t *testing.T) {
 	wantError(t, func(in *Inputs) {
 		in.Config.Required = []string{"zh-TW", "en"}
@@ -213,7 +206,6 @@ func TestCommonKeys(t *testing.T) {
 	}
 }
 
-// §2.2 第 8 條：D-L2 形狀守門（L′-2 起開啟）。
 func TestUnavailableShapeGuard(t *testing.T) {
 	bad := func(fds *descriptorSet) {
 		fds.File[0].MessageType = append(fds.File[0].MessageType, &messageProto{
@@ -256,7 +248,6 @@ func TestConfigValidation(t *testing.T) {
 	}
 }
 
-// 來源檔正規化：key 排序、description 同步，寫出再讀入再 Build，結果不變。
 func TestCanonicalFormIsStable(t *testing.T) {
 	m := mustBuild(t, nil)
 	first, err := m.SourceFiles()

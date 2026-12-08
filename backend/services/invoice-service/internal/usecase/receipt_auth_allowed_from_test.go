@@ -76,8 +76,6 @@ func TestReceiptAuthEligibleStatusesMatchSQL(t *testing.T) {
 	}
 }
 
-// receiptEligibility 的逐狀態表。**不是**把上面那份 map 抄過來 —— 這裡要驗的是
-// 「三個 ineligible 值互斥且窮舉」這句宣稱本身，所以十個狀態一個不漏。
 func TestReceiptEligibility_AllTenStatuses(t *testing.T) {
 	valid := tNow.Add(300 * 24 * time.Hour)
 	cases := map[string]struct {
@@ -125,8 +123,6 @@ func TestReceiptEligibility_AllTenStatuses(t *testing.T) {
 	})
 }
 
-// T08 守衛的陰陽兩面。陰性是本節的主體：approved-only 的保證，實質內容是
-// 「沒授權就不會核定」，那一面沒有獨立證據的話，陽性通過完全不代表守衛存在。
 func TestTaxProfile_Decide_ApproveExemptRequiresReceiptAuthorization(t *testing.T) {
 	newExemptDecision := func() TaxDecisionInput {
 		return TaxDecisionInput{

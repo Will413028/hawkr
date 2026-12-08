@@ -14,21 +14,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Executor 執行一個已被領走（RUNNING）的 run：LLM 與 provider 呼叫在這裡，不在 transaction 內。
-//
-// 契約：回傳 nil 之前 run 必須已到終態（經 Ledger.Transition）或 WAITING_FOR_INPUT（經 Ledger.Interrupt），否則 reconciler 把它標失敗；
-// 回傳錯誤表示 run 失敗，Dispatcher 負責轉 FAILED 並退額度（ctx 被關機或逾時取消的是 WORKER_LOST）；ctx 被取消（取消、關機或逾時）時盡快返回。
-// run 的事件與產出經 Ledger 寫入；寫入收到 ErrRunTerminal 代表 run 已被別處收斂，executor 應停止並回傳它（Dispatcher 視為正常結束）。
 type Executor interface {
 	Execute(ctx context.Context, run store.ProcurementAgentRun) error
 }
 
-// RunTimeoutLimit 是一次 run 的執行上限（River job 的 Timeout，A9-D22）；超過的由 ctx 取消。
 const RunTimeoutLimit = 2 * time.Minute
 
-// Dispatcher 是 RunArgs 的 worker：領走 QUEUED 的 run、執行，失敗時標 FAILED 並退回額度，取消時收斂到 CANCELLED。
-//
-// Executors 依 run 類型登記執行者；沒有登記執行者的類型當成該類型的 pipeline 失敗收斂（記 log），不會留在 RUNNING 等 reconciler。
 type Dispatcher struct {
 	DB        *db.DB
 	Ledger    Ledger
@@ -47,10 +38,8 @@ func (w *runWorker) Work(ctx context.Context, job *river.Job[RunArgs]) error {
 
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return RunTimeoutLimit }
 
-// AddWorker 登記執行 run 的 River worker。
 func (d Dispatcher) AddWorker(workers *river.Workers) { river.AddWorker(workers, &runWorker{d: d}) }
 
-// Run 領走並執行一個 run。run 已被領走、已取消、已終結或已被刪除時什麼都不做（不重驅）。
 func (d Dispatcher) Run(ctx context.Context, args RunArgs) error {
 	run, err := d.Ledger.Transition(ctx, args.RunID, StatusRunning, "")
 	if claimed, err := claimResult(err); err != nil || !claimed {
@@ -91,8 +80,6 @@ func settleOutcome(status, runType string, jobCtxErr, execErr error) outcome {
 	}
 }
 
-// FailureError 是 executor 回傳的可分類失敗：Reason 是 run 的失敗原因（Failure* 常數），Dispatcher 依它收斂。
-// 沒有包成它的錯誤是該 run 類型的 pipeline 失敗。
 type FailureError struct {
 	Reason string
 	Err    error

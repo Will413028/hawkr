@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// 彙總每 5 分鐘、清理每小時，都啟動即執行；同一個間隔內的排程與重啟合併。
 func TestPeriodicConfiguration(t *testing.T) {
 	periodicJobs := New(Deps{}).PeriodicJobs()
 	if len(periodicJobs) != 2 {

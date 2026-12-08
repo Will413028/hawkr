@@ -18,7 +18,6 @@ func getWebsiteBaseURL() string {
 	return "http://localhost:3000"
 }
 
-// ShareURLData 分享連結回應
 type ShareURLData struct {
 	URL         string `json:"url"`
 	Title       string `json:"title"`
@@ -26,7 +25,6 @@ type ShareURLData struct {
 	ImageURL    string `json:"imageUrl"`
 }
 
-// GetShareURL 取得分享連結
 // @Summary      取得分享連結
 // @Description  根據類型與 ID 產生分享用網頁 URL 及 Open Graph 預覽資訊
 // @Tags         分享 (Share)

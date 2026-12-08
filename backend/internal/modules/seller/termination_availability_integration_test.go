@@ -16,10 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 終止合作的可用性由伺服器推導（StoreWithActiveMeasures.TerminationGrounds），與 CreateMeasure 的前置條件是同一份規則：每個帳號狀態、每個事由，
-// 「可用清單含該事由」⇔「CreateMeasure 成功」，而且清單等於手算的期望值（測試不依賴被測的函式）。MATERIAL_BREACH 另帶一筆已存在 7 日以上的認定。
-// 關聯帳號不在清單內（要來源措施，見 TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure）。
-// mutation：BlockFor 不擋已關閉店家的預告終止 → 「已關閉」各列失敗；BlockFor 不看 LatestOfAccount → 舊 stint 那列失敗；StoreWithActive 把 Closed 固定為 false → 已關閉各列失敗。
 func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -117,11 +113,6 @@ func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 	}
 }
 
-// 關聯終止的可用性與 CreateMeasure 的前置條件同一份規則：來源是仍生效的 21.3 事由終止、帳號還沒有以它為來源的生效中關聯終止、目標店家允許。
-// 每一列 can_create_linked_termination ⇔ CreateMeasure 成功；停權當來源、關聯終止當來源的列都是 false；已建立的列是 false，撤銷之後回到 true；
-// 目標店家已關閉時（關聯帳號是 21.3 事由）仍可建立。
-// mutation：LinkedSource.BlockFor 拿掉 NotEligible → 停權來源與關聯來源那兩段失敗；CanCreateLinkedTermination 拿掉 alreadyLinked → 已建立那段失敗；
-// linkedAccounts 把 CanCreateLinkedTermination 固定為 true → 上述各段失敗。
 func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -192,10 +183,6 @@ func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T)
 	parity("目標店家已關閉", source, map[int64]bool{accountB: true})
 }
 
-// ApplyStore 被擋的原因可分辨（ADR 2026-09-25-api-error-model D2：client 要在同一個 failed_precondition 底下分支）：停權中是 STORE_OPENING_SUSPENDED，
-// 有生效中的終止合作是 STORE_OPENING_TERMINATED（兩者都有時是後者：解除停權也開不了），人類可讀的訊息各自正確；終止撤銷之後可以再開。
-// 換身分認證被別的帳號的終止擋下（SubmitKYC）維持通用錯誤：不透露命中的帳號或欄位，沒有 reason。
-// mutation：OpeningBlock 兩種都回 SUSPENDED → 終止那段失敗；OpeningBlock 先判斷停權 → 同時有停權與終止那段失敗；訊息互換 → 訊息斷言失敗。
 func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -246,10 +233,6 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	}
 }
 
-// 恢復營業由帳號上全部的終止合作推導（不看是哪一筆關的店）：帳號有兩筆生效中的終止，撤銷其中一筆店家仍關閉、不發 StoreReopened；撤銷最後一筆才恢復，
-// 關店歷史記著當初關店的那一筆（closed_by_measure_id 是稽核事實，不因別筆撤銷而變）。兩個撤銷順序都驗：先撤銷關店的那一筆、先撤銷後來建立的那一筆。
-// mutation：ReopenPlan 改回只看 closed_by_measure_id 是被撤銷的那一筆 → 「先撤銷關店那筆」（店重開又被對帳關掉）與「最後撤銷後建立的那筆」（不重開）兩段失敗；
-// ReopenPlan 不排除 revoking → 最後一筆撤銷時不恢復。
 func TestTwoTerminationsKeepTheStoreClosedUntilTheLastOneIsRevoked(t *testing.T) {
 	t.Parallel()
 	for _, order := range []string{"closing-first", "later-first"} {
@@ -288,9 +271,6 @@ func TestTwoTerminationsKeepTheStoreClosedUntilTheLastOneIsRevoked(t *testing.T)
 	}
 }
 
-// 來源撤銷連帶撤銷關聯終止時，同一個 transaction 內「撤銷之後」才算還剩幾筆生效中的終止：關聯帳號自己另有一筆獨立的終止時，店家仍關閉；來源帳號的店家恢復。
-// mutation：ReopenPlan 的 revoking 只放被直接撤銷的那一筆（不含關聯終止）→ 關聯帳號仍有「別筆」之外的自己這筆被當成生效而不恢復的判斷反向：
-// 把 plan.linked 排除出 revokingIDs → 沒有獨立終止的關聯帳號那段（TestSourceRevocationCascades…）與本測試的第二段失敗。
 func TestCascadeRevocationReopensOnlyAccountsWithNoOtherEffectiveTermination(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -331,10 +311,6 @@ func TestCascadeRevocationReopensOnlyAccountsWithNoOtherEffectiveTermination(t *
 	}
 }
 
-// 保留期（RetireDue）看帳號上全部未撤銷的終止中最晚的申覆期限：關店之後才發現的第二筆 21.3 事由，申覆期限比較晚，清理等到它之後；
-// 第二筆上有待處理的申覆時，更晚的清理也要暫停（legal hold 看帳號），裁定之後下一輪清理。已撤銷的終止不延長保留（只剩關店那筆時回到它的期限）。
-// mutation：RetireDueStores 的 retire_after 拿掉帳號上最晚終止的那一項（只看關店那筆）→ 第一段（關店那筆期限之後仍保留）失敗；
-// 最晚終止的子查詢拿掉 status='ENFORCED' → 最後一段（撤銷第二筆後回到第一筆期限）失敗。
 func TestRetentionFollowsTheLatestAppealDeadlineAmongAllTerminations(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -390,10 +366,6 @@ func TestRetentionFollowsTheLatestAppealDeadlineAmongAllTerminations(t *testing.
 	}
 }
 
-// 預定生效的預告終止不算「仍生效中的終止」：帳號的店因另一筆終止合作關店時，排著的預告隨關店結束（ENDED，不再是預定生效），
-// 所以撤銷關店那一筆之後店家恢復，預告不會讓店家維持關閉。預定生效而且帳號的店已被終止關閉的組合，狀態機本身到不了（關店即結束預告）；
-// 「預定生效不算生效中」另由 EffectiveMeasures 的 starts_at <= now 條件與 TestEffectiveMeasuresAndStateAgreeAtTheBoundaries 鎖住。
-// mutation：endNotices 不結束預告 → 預告狀態斷言失敗；ReopenPlan 把任何未撤銷的終止（不分是否已開始）都算進去 → 預告若仍未結束時店家不恢復而失敗。
 func TestScheduledNoticeDoesNotKeepTheStoreClosedAfterTheOtherTerminationIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -417,10 +389,6 @@ func TestScheduledNoticeDoesNotKeepTheStoreClosedAfterTheOtherTerminationIsRevok
 	}
 }
 
-// 恢復營業的條件之一是「造成關店的那一筆已撤銷」（closed_by_measure_id 是關店當時的事實）：預告終止先關店，之後在同一個已關閉的店建立 21.3 事由，
-// 撤銷後建立的那一筆，店家仍因預告終止而關閉（條款第 21.4 條）；撤銷預告（期限內）而 21.3 還在時也不恢復，兩筆都撤銷才恢復，不論撤銷順序。
-// mutation：ReopenPlan 拿掉「造成關店的那一筆已撤銷」的判斷 → later-first 的第一次撤銷後店家被恢復而失敗；
-// 把判斷改成只看 revoking（不看之前已撤銷）→ closing-first 的最後一次撤銷不恢復而失敗。
 func TestRevokingATerminationThatDidNotCloseTheStoreNeverReopensIt(t *testing.T) {
 	t.Parallel()
 	for _, order := range []string{"later-first", "closing-first"} {
@@ -457,10 +425,6 @@ func TestRevokingATerminationThatDidNotCloseTheStoreNeverReopensIt(t *testing.T)
 	}
 }
 
-// 保留期只看帳號上未撤銷的終止：關店之後才生效的另一筆終止把保留期延到它自己的申覆期限；它撤銷之後不再延長，回到關店後的保留期
-// （造成關店的終止在關店時生效，它的申覆期限與關店後的保留期同一刻到期，所以延長只可能來自關店之後才生效的終止）。
-// 對照：撤銷前同一時間點不清（另一筆未撤銷，取最晚的）。
-// mutation：RetireDueStores 的申覆期限不篩 status = 'ENFORCED'（已撤銷的也算）→ 撤銷後的清理斷言失敗；拿掉申覆期限那一項 → 撤銷前的斷言失敗。
 func TestARevokedLaterTerminationDoesNotExtendTheRetention(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -496,8 +460,6 @@ func TestARevokedLaterTerminationDoesNotExtendTheRetention(t *testing.T) {
 	}
 }
 
-// 帳號等待刪除時，終止生效的 job 什麼都不做：不重算停權（不發 StoreSuspended、不開停權期間），店家維持等待刪除，由刪帳以 ACCOUNT_DELETION 關店。
-// mutation：effect 把 Recompute 放回判斷等待刪除之前 → 預告生效時發出 StoreSuspended，斷言失敗。
 func TestTerminationEffectDoesNothingWhileTheAccountIsBeingDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -517,10 +479,6 @@ func TestTerminationEffectDoesNothingWhileTheAccountIsBeingDeleted(t *testing.T)
 	}
 }
 
-// 開店入口的可用性（StoreOpening）與 ApplyStore 的前置條件是同一份規則：每個帳號狀態，「can_apply 為真」⇔「Apply 成功」，原因清單等於手算的期望值
-// （終止合作、停權、帳號正在刪除、已有店家，依優先序；測試不依賴被測的函式），Apply 被擋下時的錯誤對應清單的第一個原因；停權到期後兩邊同時放行。
-// mutation：OpeningBlockers 少列一種原因（例如不看終止）→ 該列的清單與 Apply 一致性斷言失敗；StoreOpening 自己另算（例如只看停權）→ 終止那列失敗；
-// OpeningBlock 不用清單的第一個而另寫判斷 → 錯誤對應斷言失敗。
 func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

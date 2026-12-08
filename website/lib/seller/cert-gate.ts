@@ -17,19 +17,19 @@ import { isStoreCertified, type MyStore } from "./store";
 
 export interface CertGate {
 	loading: boolean;
-	/** 商家認證已核准：公開曝光的 KYC 條件已滿足。 */
+
 	approved: boolean;
-	/** 平台審核已完成（開通摘要 PLATFORM_REVIEW 是 COMPLETED）；沒讀到摘要時是 false。 */
+
 	platformReviewCompleted: boolean;
-	/** 收款帳戶任務已完成（開通摘要 PAYMENT_ACCOUNT 是 COMPLETED）；沒讀到摘要時是 false。 */
+
 	paymentAccountCompleted: boolean;
-	/** 開通摘要（GetMyOnboarding）；沒讀到時是 null。 */
+
 	onboarding: GetMyOnboardingResponse | null;
-	/** 申請（GetMyKYC）；沒有申請或沒讀到時是 null。 */
+
 	application: KYCApplication | null;
-	/** 收款帳戶（GetMyPaymentAccount，平台審核核准後才讀）；還沒有或沒讀到時是 null。 */
+
 	paymentAccount: PaymentAccount | null;
-	/** 店家（GetMyStore 的回應），沒讀到時是 null。 */
+
 	seller: MyStore | null;
 	error: string | null;
 	refresh: () => void;

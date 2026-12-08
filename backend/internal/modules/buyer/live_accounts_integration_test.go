@@ -11,8 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ListLiveAccounts 依 buyer_id 由小到大做 keyset 分頁，收營運中與刪除中的買家、排除已關閉的，每筆帶所屬帳號；分頁參數不合法回 InvalidInput。
-// mutation：查詢的 status <> 'CLOSED' 改成 true → 已關閉的買家也被列出，失敗。
 func TestListLiveAccountsPagesByBuyerIDAndExcludesClosed(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -58,7 +56,6 @@ func TestListLiveAccountsPagesByBuyerIDAndExcludesClosed(t *testing.T) {
 	}
 }
 
-// ListLiveFollowerAccounts 只列追蹤指定店家且尚未關閉的買家（營運中與刪除中），依 buyer_id keyset 分頁；分頁參數不合法回 InvalidInput。
 func TestListLiveFollowerAccountsPagesByBuyerIDForOneStore(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -107,8 +104,6 @@ func TestListLiveFollowerAccountsPagesByBuyerIDForOneStore(t *testing.T) {
 	}
 }
 
-// 追蹤時間晚於事件時間的買家不在名單裡（事件發生時他還沒追蹤）；追蹤時間剛好等於事件時間的在；followedBy 是零值回 InvalidInput。
-// mutation：查詢的 s.created_at <= followed_by 條件拿掉 → 事件之後才追蹤的買家也被列出，失敗。
 func TestListLiveFollowerAccountsExcludesFollowersAfterTheEvent(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)

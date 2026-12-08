@@ -20,24 +20,16 @@ import {
 } from "@/lib/restock-subscriptions/repo";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
-/**
- * Real-SKU shape consumed by the purchase box. Built by
- * `features/product/ProductDetailPage.tsx` from the backend's
- * `product.skus[]` array. Every field except optional `listPrice`,
- * `unit`, and `stock` is required so the headline price and cart
- * payload always have authoritative numeric data — no synthesised
- * fallbacks inside this component.
- */
 export interface PurchaseBoxSku {
 	id: string;
 	name: string;
-	/** Effective unit price (sale-applied). */
+
 	price: number;
-	/** Original unit price for strikethrough rendering. Omit when not on sale. */
+
 	listPrice?: number;
-	/** Per-SKU unit label override. Falls back to component's `unit` prop. */
+
 	unit?: string;
-	/** Inventory count. Disables the "+" button at the cap. */
+
 	stock?: number;
 }
 
@@ -52,33 +44,21 @@ function buyNowErrorMessage(err: unknown): string {
 }
 
 interface ProductPurchaseBoxProps {
-	/**
-	 * Product-level cart metadata (id, name, image, sellerName, href).
-	 * Price / unit / quantity are computed inside this component from the
-	 * selected SKU, so they're omitted from the shared item record.
-	 */
 	item: Omit<CartInput, "quantity" | "price" | "unit">;
-	/** SKU options from the product API. Component renders null when empty. */
+
 	skus: PurchaseBoxSku[];
-	/** Default unit label used when the selected SKU has no explicit unit. */
+
 	unit?: string;
-	/** Optional promo banner under the price card. */
+
 	promoText?: string;
-	/** Optional free-shipping note next to the promo. */
+
 	freeShippingNote?: string;
-	/**
-	 * Initial value of `isRestockSubscribed` from the PDP detail response
-	 * (backend issue #942 / 02 §5.13b). Drives the out-of-stock "補貨通知"
-	 * button state. Anonymous viewers always see `false`.
-	 */
+
 	initialRestockSubscribed?: boolean;
-	/** Backend publication policy; false disables purchasing regardless of stock. */
+
 	purchasable?: boolean;
 	publicationState?: string;
-	/**
-	 * 預覽模式：layout 與真實 PDP 完全一致，
-	 * 但 AddToCart / 立即購買 / 補貨通知按鈕全部 disabled，no-op。
-	 */
+
 	previewMode?: boolean;
 }
 

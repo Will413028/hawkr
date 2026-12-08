@@ -17,11 +17,6 @@ const PRODUCT_DETAIL_PAGE = join(
 	"src/app/admin/products/[id]/page.tsx",
 );
 
-/**
- * 對齊 gateway ProductDetailItem 的真實 JSON 欄位
- * （backend-payuni/gateway/internal/handler/product.go:436-475、
- * seller_product.go:18-24），GET /api/v1/admin/products/:id 的回應即此形狀。
- */
 const PRODUCT_DETAIL_FIXTURE: ProductDetail = {
 	id: "7123456789012345678",
 	name: "有機牛番茄",

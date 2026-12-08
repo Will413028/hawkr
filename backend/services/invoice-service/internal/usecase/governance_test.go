@@ -11,14 +11,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestCrossPeriodWindow 釘住 §8.2.3 M20 的窗口判定。
-//
-// 規格逐字：「條件是**台北時間的日**（單月 3–5 日 ⇒ closing、6 日起至下一期開始
-// ⇒ closed、1–2 日 ⇒ open）」。
-//
-// 🔴 為什麼判定不能放進 PromQL（規格自己寫的理由）：PromQL 沒有時區安全的日曆
-// 函式，寫成 hour／day_of_month 會用 UTC 算，**每兩個月的邊界日剛好錯 8 小時**
-// ——而那正是本指標唯一有意義的那幾天。下面兩格 UTC 月底的 case 就是在守這件事。
 func TestCrossPeriodWindow(t *testing.T) {
 	utc := func(s string) time.Time {
 		ts, err := time.Parse("2006-01-02T15:04:05Z", s)
@@ -94,10 +86,6 @@ func (f *govRetentionFixture) DeleteDoneBefore(_ context.Context, cutoff time.Ti
 	return f.deleteN, f.deleteErr
 }
 
-// #3261 ①②③：INV.gov 每日 tick 要帶跑保留期清理與屆期待複審計數。
-//
-// 🔴 三者在 2026-09-08 之前都零呼叫端：inbox 的 payload 永久保留（含 buyer_id／
-// store_id／金額）、outbox 的 done 列永不刪除、而「屆期待複審」連 metric 都不存在。
 func TestGovernanceRunOnce_RunsRetentionAndRecheckCount(t *testing.T) {
 	now := govNow(t)
 	ret := &govRetentionFixture{purgeN: 3, deleteN: 7}
@@ -124,8 +112,6 @@ func TestGovernanceRunOnce_RunsRetentionAndRecheckCount(t *testing.T) {
 	}
 }
 
-// 清理失敗不得讓 RunOnce 回錯誤 —— 它們是盡力而為的維護工作，而同一個 tick 還帶著
-// 行事曆同步與跨期計數。失敗記 log、下一輪再試。
 func TestGovernanceRunOnce_RetentionFailureDoesNotFailTheTick(t *testing.T) {
 	now := govNow(t)
 	ret := &govRetentionFixture{purgeErr: errors.New("boom"), deleteErr: errors.New("boom")}
@@ -142,7 +128,6 @@ func TestGovernanceRunOnce_RetentionFailureDoesNotFailTheTick(t *testing.T) {
 	}
 }
 
-// 沒 wire 清理時安靜跳過（本地 wiring 缺件），不得 panic。
 func TestGovernanceRunOnce_NilRetentionIsSkipped(t *testing.T) {
 	now := govNow(t)
 	uc := NewGovernance(noopGovStore{}, noopCrossPeriodCounter{}, &recordingGovObserver{},

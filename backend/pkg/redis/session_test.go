@@ -61,10 +61,6 @@ func TestGetSession_Missing_ReturnsNilNil(t *testing.T) {
 	}
 }
 
-// The read half must report the remaining TTL without touching it: the caller
-// needs to run its own gates (account blocked? session still in the source of
-// truth?) before deciding to extend anything, so a request that ends in a 401
-// cannot have already renewed the session it is refused on (#2014 follow-up).
 func TestGetSessionWithTTL_ReportsRemainingWithoutSliding(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -91,8 +87,6 @@ func TestGetSessionWithTTL_ReportsRemainingWithoutSliding(t *testing.T) {
 	}
 }
 
-// A key with no expiry at all (TTL -1) must read as "a slide is overdue", not as
-// "plenty of time left" — otherwise a stray persistent session key never heals.
 func TestGetSessionWithTTL_NoExpiryReportsNegative(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -126,8 +120,6 @@ func TestGetSessionWithTTL_Absent_ReturnsNilNil(t *testing.T) {
 	}
 }
 
-// The slide extends the live key with EXPIRE (never DEL+SET), so no reader ever
-// sees a transient absence.
 func TestRefreshSessionTTL_ExtendsLiveKey(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -149,8 +141,6 @@ func TestRefreshSessionTTL_ExtendsLiveKey(t *testing.T) {
 	}
 }
 
-// A slide racing a logout must not bring the session back: EXPIRE on a deleted
-// key is a no-op, so the key stays gone.
 func TestRefreshSessionTTL_AbsentKeyIsNotResurrected(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -162,9 +152,6 @@ func TestRefreshSessionTTL_AbsentKeyIsNotResurrected(t *testing.T) {
 	}
 }
 
-// #2049, half one: the keyspace must stop being a credential store. Anyone who
-// can read the keys of a Redis that shares a VM with other workloads used to be
-// able to lift a usable bearer token straight out of `KEYS session:*`.
 func TestSessionKey_DoesNotExposeTheRawToken(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -190,11 +177,6 @@ func TestSessionKey_DoesNotExposeTheRawToken(t *testing.T) {
 	}
 }
 
-// #2049, half two — and the reason the ticket exists. The identity module holds
-// web_sessions.token_hash and deliberately never the token (#1592), so the key
-// has to be COMPUTABLE from the hash alone. Without this equality, account-level
-// revocation cannot name the cache entries it needs to evict and is back to
-// SCAN session:* or waiting out the blacklist.
 func TestSessionKeyForHash_MatchesTheKeyWrittenByPutSession(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -216,9 +198,6 @@ func TestSessionKeyForHash_MatchesTheKeyWrittenByPutSession(t *testing.T) {
 	}
 }
 
-// The revocation act itself, in the form the identity module performs it: it has a
-// set of token hashes (the rows it just deleted) and nothing else. Exactly those
-// sessions must go, and no other account's may be touched.
 func TestDeleteSessionsByTokenHash_EvictsExactlyTheNamedSessions(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -250,9 +229,6 @@ func TestDeleteSessionsByTokenHash_EvictsExactlyTheNamedSessions(t *testing.T) {
 	}
 }
 
-// Callers pass whatever the DELETE returned, so the empty and nil-client cases
-// are ordinary, not exceptional: an account with no live session must not turn
-// into a DEL with zero keys (a Redis error) or a nil-pointer panic.
 func TestDeleteSessionsByTokenHash_EmptyAndNilAreNoOps(t *testing.T) {
 	rdb := sessionTestRedis(t)
 	ctx := context.Background()
@@ -270,9 +246,6 @@ func TestDeleteSessionsByTokenHash_EmptyAndNilAreNoOps(t *testing.T) {
 	}
 }
 
-// HashToken is the one derivation the Redis key, the gateway's L1 key and
-// web_sessions.token_hash all share. Pin the value, not just the shape: a change
-// here silently orphans every live session AND every stored token_hash at once.
 func TestHashToken_IsStableSHA256Hex(t *testing.T) {
 	const want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 	if got := pkgredis.HashToken("abc"); got != want {

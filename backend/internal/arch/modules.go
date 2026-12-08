@@ -1,16 +1,7 @@
-// Package arch 以測試守住單體的依賴方向。
-//
-// 規則的來源是 docs/adr/2026-09-24-go-modular-monolith.md D2；這裡是它的機械版本。
-// 改 Dependencies 等於改架構：先補 ADR 或計畫說明理由，再改這張表。
 package arch
 
-// ModulePath 是單體的 Go module path。
 const ModulePath = "github.com/Will413028/hawkr/backend"
 
-// Dependencies 列出每個模組可以依賴的其他模組。
-//
-// 「依賴」只能是 import 對方的根套件（internal/modules/<名稱>），也就是它的公開 API；
-// 對方的子套件一律不得 import。notification 依賴的是它訂閱事件的發布方。
 var Dependencies = map[string][]string{
 	"preservation":      {},
 	"contentmatch":      {},
@@ -45,12 +36,10 @@ var Dependencies = map[string][]string{
 	},
 }
 
-// InternalGraph 列出模組內每個 package 可直接 import 的 package。
 type InternalGraph struct {
 	Packages map[string][]string
 }
 
-// InternalDependencies 是已建立模組的內部 package 依賴圖。
 var InternalDependencies = map[string]InternalGraph{
 	"catalog": {Packages: map[string][]string{"counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store"}, "restock": {"model", "store"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
 	"coupon": {Packages: map[string][]string{

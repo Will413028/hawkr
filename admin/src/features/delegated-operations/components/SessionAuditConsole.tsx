@@ -39,22 +39,8 @@ import AuditDetailDialog from "./AuditDetailDialog";
 import CopyIconButton from "./CopyIconButton";
 import SessionRevokeDialog from "./SessionRevokeDialog";
 
-/**
- * ADM 側的代行紀錄治理台（mockup image11 的主區＋右面板，治理視角）。
- *
- * 兩支查詢都掛 `requireAdmin()`：它們可以看**任一**工作階段，與工作區那條
- * credential 路徑是兩種身分。因此本頁不需要、也拿不到 operation credential。
- */
-
 const PAGE_SIZE = 20;
 
-/** 操作類型下拉按資源前綴分組。分組是結構推導（前綴）。
- *
- *  下拉的中文出自兩層，順序不可顛倒：**已載入資料裡的 `actionLabel` 優先**（那是
- *  後端逐列下發的權威值），只有「這個工作階段沒發生過的動作」才退回
- *  `DELEGATION_AUDIT_ACTION_LABEL` 鏡像 —— 篩選器必須在資料到達之前就列滿 20 個選項，
- *  而權威值那時還不存在（原本因此直接印 `PRODUCT_BATCH_UNPUBLISH` 這種機器名，
- *  與同頁另外兩個中文下拉自相矛盾）。稽核**列**永遠只讀 `actionLabel`。 */
 const ACTION_GROUPS: {
 	key: DelegatedAuditResourceType | "other";
 	label: string;
@@ -68,14 +54,6 @@ const ACTION_GROUPS: {
 	{ key: "other", label: "其他", prefix: "" },
 ];
 
-/**
- * 變更摘要欄一律渲染後端下發的 label／before／after。
- *
- * 沒有 `changedFields` 時三種結果各說各的話，不能共用一句：`FAILED` 的那一列是
- * **領域寫入根本沒有發生**（稽核列是寫入前落的 intent），說「無欄位差異」會被讀成
- * 「執行了但沒改到東西」——對正在判斷代行者做過什麼的人，這兩件事的差別就是全部。
- * 只有 `SUCCEEDED` 才真的是「寫入成功但沒有欄位改變」（如 PII 揭露這種讀取類紀錄）。
- */
 function changeSummaryOf(entry: DelegatedAuditLogEntry): string {
 	if (entry.changedFields.length > 0) {
 		return entry.changedFields
@@ -95,14 +73,6 @@ function changeSummaryOf(entry: DelegatedAuditLogEntry): string {
 	}
 }
 
-/**
- * 一律以業務碼分派，`error.message` 只當 fallback —— 與授權面板同一張表、同一個理由。
- *
- * BFF 的 `safeUpstreamError` 刻意不透傳上游訊息（自由文字可能夾帶憑證或內部拓撲），
- * 它對**每一個**上游錯誤都送同一句「代行營運服務暫時無法使用」。所以只讀 message 的話，
- * 「這個工作階段不存在」（9277）與「上游真的掛了」（9280）在畫面上一字不差，而兩者的
- * 下一步相反：前者要回列表重挑，後者要等或找維運。
- */
 function errorMessageOf(error: unknown, fallback: string): string {
 	if (error instanceof DelegatedOperationClientError) {
 		const byCode =

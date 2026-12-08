@@ -23,21 +23,9 @@ import Link from "@/components/shared/Link";
 import SiteBackgroundToggle from "@/components/shared/SiteBackgroundToggle";
 import TextScaleToggle from "@/components/shared/TextScaleToggle";
 
-/**
- * Buyer footer. Server Component: only the toggles, the login link and the two
- * data-driven columns (`FooterCategoryColumns`) are client islands.
- *
- * Column order — 探索 · 商品分類 · 熱門話題 · 關於與服務 · 聯絡 — puts the two
- * shopping entry points next to the navigation column they extend. Each column
- * is a native `<details open>`; ≤560px it collapses into an accordion (five
- * columns do not fit a phone side by side), above that the disclosure is inert
- * and the column renders as a plain block. Brand actions share one compact
- * row of circular controls.
- */
 export default function Footer({
 	categoryColumns,
 }: {
-	/** Server-rendered 商品分類 / 熱門話題 columns (see RoleAwareFooter). */
 	categoryColumns: React.ReactNode;
 }) {
 	return (

@@ -53,7 +53,6 @@ func (f *fakeSellers) ExposableStores(_ context.Context, ids []int64) ([]seller.
 	return out, nil
 }
 
-// 超過 seller.MaxBatchSize 的店要分批問，每批不超過上限，結果合併。
 func TestOpenStoresBatchesBySellerLimit(t *testing.T) {
 	fake := &fakeSellers{exposable: map[int64]bool{1: true, int64(seller.MaxBatchSize) + 1: true}}
 	ids := make([]int64, 0, seller.MaxBatchSize+2)
@@ -77,7 +76,6 @@ func TestOpenStoresBatchesBySellerLimit(t *testing.T) {
 	}
 }
 
-// 封鎖查詢同樣依 seller 的批次上限分批，結果合併；任一批失敗整個失敗（fail-closed）。
 func TestBlockedStoresBatchesBySellerLimitAndFailsClosed(t *testing.T) {
 	last := int64(seller.MaxBatchSize) + 1
 	fake := &fakeSellers{blocking: map[int64]bool{2: true, last: true}}
@@ -140,7 +138,6 @@ func TestNewWiresTheSearchExecutorWithoutAnLLMAndRejectsEachMissingSearchDepende
 	}
 }
 
-// CANDIDATE_SEARCH 的 executor 由 New 在給了搜尋、seller 與分類樹時登記；給了搜尋卻缺其他依賴是組裝錯誤。
 func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
@@ -197,7 +194,6 @@ func registered[T river.JobArgs](w *river.Workers) bool {
 	return river.AddWorkerSafely(w, river.WorkFunc(func(context.Context, *river.Job[T]) error { return nil })) != nil
 }
 
-// 漏登記執行 run 的 worker，送出的 run 永遠停在 QUEUED；漏了 reconciler 或清除，死掉的 run 與過期事件沒有人收。
 func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
 	m := procurement.New(procurement.Deps{DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus()})
 	w := river.NewWorkers()
@@ -224,7 +220,6 @@ func newDeps(extra func(*procurement.Deps)) procurement.Deps {
 	return d
 }
 
-// TURN 的 executor 由 New 在給了 LLM 與分類樹時登記；少了它，worker 領到 TURN 會把 run 標失敗。
 func TestNewRegistersTheTurnExecutorOnlyWithLLMAndTaxonomy(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
@@ -245,7 +240,6 @@ func TestNewRegistersTheTurnExecutorOnlyWithLLMAndTaxonomy(t *testing.T) {
 	}
 }
 
-// 回答中斷不呼叫模型：只給分類樹就登記 CLARIFICATION_RESUME 的 executor，呼叫端給的項目保留；少了它，worker 領到回答 run 會把它標失敗。
 func TestNewRegistersTheResumeExecutorWithTaxonomyAlone(t *testing.T) {
 	only := procurement.New(newDeps(func(d *procurement.Deps) { d.Taxonomy = noTaxonomy{} }))
 	if got := only.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume}) {
@@ -276,7 +270,6 @@ func TestNewPanicsWhenLLMIsGivenWithoutTaxonomy(t *testing.T) {
 	}
 }
 
-// 裝著 nil 指標的 Sellers 不等於 nil 介面：要當成沒給（發布回組裝錯誤），不能接上後在第一次呼叫時 nil dereference。
 func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 	var typedNil *fakeSellers
 	if procurement.New(newDeps(func(d *procurement.Deps) { d.Sellers = typedNil })).RfqStorePortsWired() {

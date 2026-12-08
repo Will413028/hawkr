@@ -7,7 +7,6 @@ import type { SellerInquiry } from "@/lib/seller/inquiries";
 import { InquiryChips, InquiryMeta } from "./InquiryContents";
 import { inquiryHref } from "./inquiryDisplay";
 
-/** 列表上的一張詢問卡：訊息摘要、種類與期限，整張連到詳情頁。 */
 export default function InquiryCard({ inquiry }: { inquiry: SellerInquiry }) {
 	const t = useTranslations("seller.inquiries");
 	return (

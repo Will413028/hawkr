@@ -1,29 +1,5 @@
 "use client";
 
-/**
- * S09｜買家發票申訴列表（58A §S09）。端點 34 是本頁唯一的資料源，**本頁沒有任何
- * mutation**——回覆一律在 S10。
- *
- * 權限：`CapOrderFulfill`，**必須在 `SUSPENSION_WHITELIST_PREFIXES` 內**。
- * 不放行會製造死結：申訴有 3 工作天 SLA、逾期即計違規、90 天內 3 次即停權 ⇒
- * 鎖住等於「因為停權所以無法回覆，因為無法回覆所以繼續累積違規」（58 §7.3.5）。
- * 對應的 hook 因此在 `useSellerInvoiceRemedy.ts`（**不含 `!isSuspended`**），
- * 不在 `useSellerInvoices.ts`。兩類分檔就是為了讓這個差別在檔案層級看得見。
- *
- * 🔴 `?tab=` 的值是**視圖名不是 DB 狀態值**（`AWAITING_SELLER` 等三個），
- * 兩套字串不可互相代入——送 DB 值給端點 34 會拿到 400。轉換與窮盡性都在
- * `../invoiceComplaintDisplay.ts`，並有 unit test 守著。
- *
- * 🔴 `sort` 固定 `due_at_asc`，**不提供排序 UI、不做任何 client-side sort**：
- * 這一頁的唯一目的就是「先處理快逾期的」，給一個能把它關掉的開關等於讓賣家自己
- * 製造違規。
- *
- * 🔴 工作天倒數**前端零計算**（§0.6 C10）：值全取後端的 `remainingBusinessDays`／
- * `overdueBusinessDays`，空字串顯示「處理期限計算中」而不是退化成日曆天。
- * 元件沿用買家批已建好的 `features/invoices/components/SlaCountdown.tsx`——同一個
- * repo 內再寫第二份就是製造兩套分級規則。
- */
-
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import Link from "@/components/shared/Link";
@@ -219,16 +195,6 @@ function ComplaintListSkeleton() {
 	);
 }
 
-/**
- * 一件申訴。
- *
- * **不做整卡可點**：卡內有其他互動（訂單連結、CTA），整卡可點會吃掉它們的點擊。
- *
- * ⚠️ 「買家」與「買家要的是」兩列**整列不渲染**：`buyerMaskedName` 與
- * `expectedDocKind` 後端目前恆為空字串（見 `lib/invoices/seller-types.ts` 的
- * `SellerInvoiceComplaint` 檔頭）。渲染空字串或頂替值，都會讓賣家依一個假的對象
- * 去回覆買家（§B-2.0 T21 的同一條規則）。
- */
 function ComplaintCard({ complaint }: { complaint: SellerInvoiceComplaint }) {
 	const display = invoiceComplaintDisplay(complaint.status);
 	const reopened =

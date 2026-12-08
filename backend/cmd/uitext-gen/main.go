@@ -1,11 +1,3 @@
-// Command uitext-gen 由 buf image 與共用文案目錄的來源檔生成 Go、TS 的執行期程式碼、next-intl 的 messages、
-// 共用 golden 與守門用的 manifest；驗證不過就不輸出（設計 step10e-Lprime-design.md §2）。
-//
-// 用法（在 backend 目錄）：
-//
-//	buf build ../api -o -#format=binpb | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write
-//
-// -write 同時把來源檔寫成正規形式（key 排序、description 由 proto 註解同步）。這是開發工具，不部署。
 package main
 
 import (

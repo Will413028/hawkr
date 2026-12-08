@@ -58,7 +58,6 @@ export const DEFAULT_TRANSFER_FILTERS: TransferFilters = {
 	orderNo: "",
 };
 
-/** UNSPECIFIED 是「全部」：請求不帶 status（optional 欄位不設）。 */
 function statusOf<E extends number>(status: E): E | undefined {
 	return status === 0 ? undefined : status;
 }
@@ -100,7 +99,6 @@ export function listPaymentTransfersRequest(
 	};
 }
 
-/** 付款狀態下拉的選項順序：ANOMALY、CREATE_FAILED 在最前面，其餘依 enum 順序，不含 UNSPECIFIED。 */
 export const PAYMENT_STATUS_OPTIONS: readonly PaymentStatus[] = [
 	PaymentStatus.ANOMALY,
 	PaymentStatus.CREATE_FAILED,
@@ -178,7 +176,6 @@ export function transferStatusVariant(
 	}
 }
 
-/** 金額是 int64（bigint），顯示千分位。 */
 export function amountText(amount: bigint): string {
 	return formatAmount(amount.toString());
 }
@@ -198,9 +195,9 @@ export interface PaymentOrderRow {
 
 export interface PaymentRow {
 	id: string;
-	/** 可人工結案的異常物件；沒有異常時是空陣列。 */
+
 	resolveTargets: ResolveTarget[];
-	/** 付款底下的訂單，依建立順序。 */
+
 	orders: PaymentOrderRow[];
 	externalPaymentId: string;
 	buyerId: string;
@@ -208,7 +205,7 @@ export interface PaymentRow {
 	provider: string;
 	status: string;
 	statusVariant: BadgeVariant;
-	/** last_error 與 failure_reason，有才顯示。 */
+
 	lastError: string;
 	failureReason: string;
 	createTime: string;
@@ -236,7 +233,7 @@ export function paymentRow(p: Payment): PaymentRow {
 
 export interface RefundRow {
 	id: string;
-	/** 可人工結案的異常物件；沒有異常時是空陣列。 */
+
 	resolveTargets: ResolveTarget[];
 	orderNo: string;
 	amount: string;
@@ -271,7 +268,7 @@ export function refundRow(r: PaymentRefund): RefundRow {
 
 export interface TransferRow {
 	id: string;
-	/** 可人工結案的異常物件；沒有異常時是空陣列。 */
+
 	resolveTargets: ResolveTarget[];
 	orderNo: string;
 	storeId: string;

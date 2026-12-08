@@ -18,29 +18,6 @@ import { api } from "@/services/api";
 import { auditChangeSummary } from "../audit-logs";
 import InvoiceAuditDetailDialog from "./InvoiceAuditDetailDialog";
 
-/**
- * A10｜發票稽核紀錄的本體（58A §A10，端點 61
- * `GET /api/v1/admin/invoices/audit_logs`）。
- *
- * ## 為什麼放 `features/` 而不是直接寫在 `page.tsx`
- *
- * ADM 的主流慣例是「一頁一個 `page.tsx`」，發票另外 12 個畫面都照做。這一頁是例外：
- * 篩選（7 軸）＋ 六欄表 ＋ 明細 dialog ＋ 分頁的體量與唯一的 feature 模組先例
- * （`features/delegated-operations`）同級。
- *
- * ## 唯讀，而且是「刻意不畫」而不是「畫成 disabled」
- *
- *   - **不畫下載／匯出鍵**：端點 61 沒有 exports 端點。ADM 既有的
- *     `merchants/page.tsx` 就是一顆 `alert("匯出功能開發中...")` 的假按鈕——它存在很久、
- *     每個看到的人都會按一次，而它從來沒做過任何事。不要再造第二顆。
- *   - **不畫保留天數那一列**：端點 61 的回應**沒有任何 retention 欄位**。寫死「5 年」
- *     等於把法遵文字繞過版本控管（日後改期限時畫面不會跟著改，也不會有東西轉紅）；
- *     退而寫「長期保存」更糟——沒有來源的形容詞比不寫還不如。整列不畫。
- *   - **不做表頭排序**：端點 61 沒有 `sort` query。排序固定 `occurredAt` 遞減，
- *     這件事寫在副標上。
- *   - **不做自動輪詢**：發票端點走 `tierDefault` 限流桶，與該管理員的其他請求共用額度。
- */
-
 const AUDIT_LOGS_ENDPOINT = "/api/v1/admin/invoices/audit_logs";
 const PAGE_SIZE = 20;
 
@@ -72,7 +49,6 @@ const isBlank = (f: FilterDraft): boolean =>
 export default function InvoiceAuditConsole({
 	initialJobId = "",
 }: {
-	/** A06 的「查看完整稽核紀錄」帶 `?job_id=` 進來。 */
 	initialJobId?: string;
 }) {
 	const seeded: FilterDraft = { ...EMPTY_FILTERS, jobId: initialJobId };

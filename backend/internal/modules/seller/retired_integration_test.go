@@ -14,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// pub_retired_stores 只含已退場的店：營運中、關店未退場、等待刪除、不存在都不在其中。LockNotRetired 在沒有 transaction 時拒絕，
-// 營運中、關店與等待刪除放行，已退場與不存在回 NotFound。
 func TestRetiredStoresAndLockNotRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -111,7 +109,6 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 	}
 }
 
-// 守門持有期間，退場的 RetireDueStores（FOR UPDATE SKIP LOCKED）跳過那家店：不選它、也不等它；提交之後下一輪才退場並發 StoreRetired。
 func TestLockNotRetiredSkipsTheStoreInRetireBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -153,7 +150,6 @@ func TestLockNotRetiredSkipsTheStoreInRetireBatch(t *testing.T) {
 	}
 }
 
-// 消費端的 EXISTS 要能把 pub_retired_stores() 內聯（單一 SELECT，計畫測試鎖住）：計畫裡沒有 Function Scan。
 func TestPubRetiredStoresIsInlined(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -176,8 +172,6 @@ func TestPubRetiredStoresIsInlined(t *testing.T) {
 	}
 }
 
-// 守門（LockNotRetired，FOR KEY SHARE）與同一家店的業務寫入（stint.Lock，FOR NO KEY UPDATE）不互相等待：守門的 transaction 還沒結束，
-// 業務寫入就能完成。業務寫入若改成 FOR UPDATE，會等到 context 的期限而失敗。
 func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -195,8 +189,6 @@ func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameStore(t *testing.T) {
 	must(t, err)
 }
 
-// 對已退場與不存在的店，守門不取任何鎖：同一個 transaction 內另一條連線對該列 FOR UPDATE NOWAIT 立刻成功，
-// 所以打到已退場店家的流量不會讓 RetireDueStores 與個資清理（SKIP LOCKED）跳過它。
 func TestLockNotRetiredOnRetiredStoreHoldsNoLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

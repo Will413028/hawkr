@@ -47,7 +47,6 @@ import type {
 	RejectedField,
 } from "./types";
 
-/** 需求欄位在畫面層的代碼（沿用既有的 snake_case 字串）。 */
 const SLOT_KEY_CODE: Partial<Record<SlotKey, string>> = {
 	[SlotKey.ITEM]: "item",
 	[SlotKey.ITEM_RESOLUTION]: "item_resolution",
@@ -72,7 +71,6 @@ export function slotKeyCode(key: SlotKey): string {
 	return SLOT_KEY_CODE[key] ?? "";
 }
 
-/** 畫面層的欄位代碼轉回契約的 SlotKey；不認得的代碼回 UNSPECIFIED（由伺服器拒絕，不在這裡猜）。 */
 export function slotKeyFromCode(code: string): SlotKey {
 	return SLOT_KEY_BY_CODE.get(code) ?? SlotKey.UNSPECIFIED;
 }
@@ -336,7 +334,6 @@ const STEP_STATUS_CODE: Partial<Record<StepStatus, AgentStepStatus>> = {
 	[StepStatus.SKIPPED]: "SKIPPED",
 };
 
-/** 未知的步驟代碼與沒有對應畫面狀態的 status 回 null（不顯示）；伺服器的 label 不採用，固定短句由 `stepLabel` 決定。 */
 export function stepFromProto(step: Step): AgentStep | null {
 	if (!isPublicAgentStepCode(step.code)) return null;
 	const status = STEP_STATUS_CODE[step.status];
@@ -353,7 +350,6 @@ export function stepFromProto(step: Step): AgentStep | null {
 	};
 }
 
-/** 沒有 row_id 或 code 的事件回 null；status 缺值時當作 PENDING。 */
 export function activityFromProto(
 	activity: Activity,
 ): AgentActivityEvent | null {

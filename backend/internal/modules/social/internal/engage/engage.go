@@ -1,5 +1,3 @@
-// Package engage 是讚、瀏覽與分享。計數由資料庫的 trigger 依實際新增或刪除的列加減（db/objects.sql），這裡只寫集合的列：
-// 並發雙擊只有一列（INSERT ... ON CONFLICT DO NOTHING）、只加一（SD17）；瀏覽與分享先寫去重列、真的新增才計（SD18）。
 package engage
 
 import (
@@ -29,7 +27,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Deps 是互動服務的依賴。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -37,15 +34,12 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是讚、瀏覽與分享的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// LikePost 對公開可讀的貼文按讚（只有買家）；已經按過回 false、不發事件。PostLiked 只在真的新增一列時發。
 func (s *Service) LikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	now := s.d.Now().UTC()
 	var added bool
@@ -75,7 +69,6 @@ func (s *Service) LikePost(ctx context.Context, buyerID int64, postID uuid.UUID)
 	return added, err
 }
 
-// UnlikePost 取消讚；沒有按過回 false。不要求貼文仍然公開可讀（內容被隱藏之後仍然可以收回自己的讚）。
 func (s *Service) UnlikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	if buyerID <= 0 {
 		return false, apperr.PermissionDenied("%s", text.CallerBuyerRequired(uitext.LocaleFrom(ctx)))
@@ -87,7 +80,6 @@ func (s *Service) UnlikePost(ctx context.Context, buyerID int64, postID uuid.UUI
 	return n == 1, nil
 }
 
-// PostsLikedBy 回傳 buyerID 按過讚的貼文（批次，給列表的個人化）。
 func (s *Service) PostsLikedBy(ctx context.Context, buyerID int64, postIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	out := map[uuid.UUID]bool{}
 	if buyerID <= 0 || len(postIDs) == 0 {
@@ -103,7 +95,6 @@ func (s *Service) PostsLikedBy(ctx context.Context, buyerID int64, postIDs []uui
 	return out, nil
 }
 
-// LikeComment 對公開可讀的留言按讚。互動者依貼文歸屬推導：呼叫者此刻的店擁有貼文時是店家（要有 CapMarketing），否則是買家。
 func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uuid.UUID) (bool, error) {
 	now := s.d.Now().UTC()
 	var added bool
@@ -143,7 +134,6 @@ func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uui
 	return added, err
 }
 
-// UnlikeComment 取消留言的讚；沒有按過回 false。
 func (s *Service) UnlikeComment(ctx context.Context, c model.Caller, commentID uuid.UUID) (bool, error) {
 	q := s.q(ctx)
 	row, err := q.GetComment(ctx, commentID)
@@ -164,7 +154,6 @@ func (s *Service) UnlikeComment(ctx context.Context, c model.Caller, commentID u
 	return n == 1, nil
 }
 
-// CommentsLikedBy 回傳互動者按過讚的留言（批次）。
 func (s *Service) CommentsLikedBy(ctx context.Context, a model.Actor, commentIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	out := map[uuid.UUID]bool{}
 	if a.ID <= 0 || len(commentIDs) == 0 {
@@ -180,7 +169,6 @@ func (s *Service) CommentsLikedBy(ctx context.Context, a model.Actor, commentIDs
 	return out, nil
 }
 
-// RecordShare 記一次分享（只有買家；同一位買家同一篇只算一次）。貼文要公開可讀；已經分享過回 false。
 func (s *Service) RecordShare(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	now := s.d.Now().UTC()
 	var added bool
@@ -206,17 +194,12 @@ func (s *Service) RecordShare(ctx context.Context, buyerID int64, postID uuid.UU
 	return added, err
 }
 
-// Viewer 是瀏覽貼文的人：已登入的帳號（AccountID > 0），或匿名的 IP 與 User-Agent。
 type Viewer struct {
 	AccountID int64
 	IP        string
 	UserAgent string
 }
 
-// RecordView 記一次瀏覽：只計公開可讀的貼文；(貼文, 台北日, 觀看者鍵) 插入成功才算（trigger 把瀏覽數加一）。觀看者鍵是以當日 salt
-// 做的 HMAC-SHA256（登入者是帳號，匿名是貼文 + IP + User-Agent），表裡沒有可回推的帳號或 IP；匿名沒有 IP 時不計數。貼文所屬店家的店主
-// （c.Store）看自己的貼文不計；代行讀取由呼叫方不呼叫。回傳這次有沒有計入。c.BuyerID 套個人封鎖：觀看者封鎖了這家店時，貼文對他不公開可讀，
-// 不計入；已計入的瀏覽數不因封鎖回頭改變。
 func (s *Service) RecordView(ctx context.Context, c model.Caller, postID uuid.UUID, v Viewer) (bool, error) {
 	if v.AccountID <= 0 && v.IP == "" {
 		return false, nil

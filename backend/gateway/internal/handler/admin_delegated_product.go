@@ -17,11 +17,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// DelegatedProductListItem is one row of GET .../products.
-//
-// 不含 rating／reviewCount／favoriteCount（買家側社群數據，不是賣家自主維護欄位）、
-// 不含 imageUrl／imageUrls（媒體欄位只回 objectKey）、不含 publicationState／
-// purchasable（列表不畫買家視角預覽；詳情 DTO 帶這兩欄，理由見 DelegatedProductDetail）。
 type DelegatedProductListItem struct {
 	ProductID    string `json:"productId"`
 	Version      string `json:"version"`
@@ -36,19 +31,11 @@ type DelegatedProductListItem struct {
 	CategoryName string `json:"categoryName"`
 }
 
-// DelegatedProductImage is one element of the detail DTO's images[].
-//
-// assetId 必須有：PATCH 的 images 是整份替換，要保留既有圖只能以
-// {"assetId":"…"} 回送；沒有它，每一次「只改價格」都會把賣家的商品圖片清空，
-// 而請求完全合法、expectedVersion 相符、回 code: 0。
 type DelegatedProductImage struct {
 	AssetID  string `json:"assetId"`
 	ImageKey string `json:"imageKey"`
 }
 
-// DelegatedProductSku mirrors the PATCH body's sku element field-for-field, so the
-// GET → edit → PATCH round trip lines up. Note spec ↔ 下游 ProductSku.sku_name：
-// 欄名不同，這是最容易接錯的一欄。
 type DelegatedProductSku struct {
 	SkuID           string                   `json:"skuId"`
 	Spec            string                   `json:"spec"`
@@ -63,27 +50,16 @@ type DelegatedProductSku struct {
 	ShippingMethods []ShippingMethodResponse `json:"shippingMethods"`
 }
 
-// DelegatedProductCertification is {name, certNo}.
 type DelegatedProductCertification struct {
 	Name   string `json:"name"`
 	CertNo string `json:"certNo"`
 }
 
-// DelegatedProductDescription is the delegated view of the block document.
-//
-// 與賣家自助端的 ProductDescriptionResponse 分開一個型別，理由與 §8.1.5 原則 5 同一
-// 條：媒體欄位只回 objectKey。既有 DTO 的 block 帶了 imageUrl 孿生欄，沿用它等於在
-// 代行回應裡塞一個由 Gateway 組好的完整網址，而域名的唯一來源是 MEDIA_BASE_URL、
-// URL 組裝的唯一入口在前端 buildImageUrl(key, preset)。
-//
-// 型別分離而不是執行期清空：清空會讓宣告出一個實際不出現的欄位，前端照著接必拿
-// undefined。
 type DelegatedProductDescription struct {
 	Version string                      `json:"version"`
 	Blocks  []DelegatedDescriptionBlock `json:"blocks"`
 }
 
-// DelegatedDescriptionBlock 帶 assetId（賣家編輯 round-trip 需要）但不帶 imageUrl。
 type DelegatedDescriptionBlock struct {
 	Type      string                 `json:"type"`
 	ID        string                 `json:"id,omitempty"`
@@ -99,17 +75,6 @@ type DelegatedDescriptionBlock struct {
 	Alt       string                 `json:"alt,omitempty"`
 }
 
-// DelegatedProductDetail is GET .../products/{productId}.
-//
-// publicationState／purchasable 曾以「公開端的衍生旗標」為由排除在代行投影外，那個判斷
-// 現在不成立了：56 號 §2.2 out-of-scope 第 13 列定版，代行工作區的買家視角預覽必須以本
-// 端點回傳的 DTO **自繪** —— 不新增預覽端點、也不得改打 /api/v1/public/*（草稿在公開路徑
-// 會被 publish_status 過濾掉，預覽會靜默空白而不是報錯）。而這兩欄正是「買家看不看得到、
-// 買不買得到」的判定依據，少了它們自繪就無從判起。
-//
-// ⚠️ purchasable 是 bool 且**不得**加 omitempty：前端的判定寫成 `purchasable !== false`
-// （hawkr-website features/product/deriveDetailLayoutProps.ts:391），欄位一旦消失就
-// 恆為 true —— 草稿商品的預覽會顯示成「可以購買」，而且不報錯、不轉紅。
 type DelegatedProductDetail struct {
 	ProductID        string                          `json:"productId"`
 	Version          string                          `json:"version"`
@@ -134,20 +99,17 @@ type DelegatedProductDetail struct {
 	UpdatedAt        string                          `json:"updatedAt"`
 }
 
-// DelegatedProductImageInput is stagedToken XOR assetId.
 type DelegatedProductImageInput struct {
 	StagedToken string `json:"stagedToken"`
 	AssetID     string `json:"assetId"`
 }
 
-// DelegatedShippingMethodInput 沒有溫層：閘道一律補常溫。
 type DelegatedShippingMethodInput struct {
 	Type          string `json:"type"`
 	FreeThreshold string `json:"freeThreshold"`
 	FeePayer      string `json:"feePayer"`
 }
 
-// DelegatedProductSkuInput is one element of skus[].
 type DelegatedProductSkuInput struct {
 	SkuID           string                         `json:"skuId"`
 	Spec            *string                        `json:"spec"`
@@ -162,11 +124,6 @@ type DelegatedProductSkuInput struct {
 	ShippingMethods []DelegatedShippingMethodInput `json:"shippingMethods"`
 }
 
-// DelegatedProductCreateRequest is POST .../products.
-//
-// 沒有 status 欄位：建立一律落 4003（未上架），上架只能走 /publish 明確命令。
-// DisallowUnknownFields 讓一個帶了 status 的 body 直接 9260，而不是靜默忽略——後者會
-// 讓前端以為自己送出的上架指令生效了。
 type DelegatedProductCreateRequest struct {
 	OperationReason string                          `json:"operationReason"`
 	NotifySeller    *bool                           `json:"notifySeller"`
@@ -180,7 +137,6 @@ type DelegatedProductCreateRequest struct {
 	Hashtags        []string                        `json:"hashtags"`
 }
 
-// DelegatedProductUpdateRequest is PATCH .../products/{productId}.
 type DelegatedProductUpdateRequest struct {
 	ExpectedVersion string                          `json:"expectedVersion"`
 	OperationReason string                          `json:"operationReason"`
@@ -193,36 +149,27 @@ type DelegatedProductUpdateRequest struct {
 	Origin          *string                         `json:"origin"`
 	Certifications  []DelegatedProductCertification `json:"certifications"`
 	Hashtags        []string                        `json:"hashtags"`
-	// RemovedSkuIDs 是刪除規格的**唯一**表達方式。「沒出現在 skus 裡」不是刪除：
-	// 那會讓「只改一個 SKU 的庫存」變成「刪掉其他所有規格」，而請求完全合法、
-	// expectedVersion 相符、回 code: 0。
+
 	RemovedSkuIDs []string `json:"removedSkuIds"`
 }
 
-// DelegatedProductStatusRequest is the /publish and /unpublish body.
 type DelegatedProductStatusRequest struct {
 	ExpectedVersion string `json:"expectedVersion"`
 	OperationReason string `json:"operationReason"`
 	NotifySeller    *bool  `json:"notifySeller"`
 }
 
-// DelegatedBatchUnpublishItem is one element of the batch request.
 type DelegatedBatchUnpublishItem struct {
 	ProductID       string `json:"productId"`
 	ExpectedVersion string `json:"expectedVersion"`
 }
 
-// DelegatedBatchUnpublishRequest is POST .../products/batch-unpublish.
-//
-// notifySeller 是整批一個旗標（與 operationReason 同形），但會被逐項寫進全部 N 個
-// intent item —— notify_seller 掛在每一項上，而 proto3 分不出「未設定」與 false。
 type DelegatedBatchUnpublishRequest struct {
 	OperationReason string                        `json:"operationReason"`
 	NotifySeller    *bool                         `json:"notifySeller"`
 	Items           []DelegatedBatchUnpublishItem `json:"items"`
 }
 
-// DelegatedBatchResultItem is one element of the batch response.
 type DelegatedBatchResultItem struct {
 	ProductID  string `json:"productId"`
 	OK         bool   `json:"ok"`
@@ -231,9 +178,6 @@ type DelegatedBatchResultItem struct {
 	AuditLogID string `json:"auditLogId"`
 }
 
-// DelegatedBatchUnpublishData is the batch response payload. The top-level envelope
-// code stays 0 even when some elements failed: the front end discards data on any
-// non-zero code, which would take every auditLogId with it.
 type DelegatedBatchUnpublishData struct {
 	Requested string                     `json:"requested"`
 	Succeeded string                     `json:"succeeded"`
@@ -241,7 +185,6 @@ type DelegatedBatchUnpublishData struct {
 	Results   []DelegatedBatchResultItem `json:"results"`
 }
 
-// ListDelegatedProducts handles GET .../products.
 func (h *Holder) ListDelegatedProducts(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, false)
 	if !ok {
@@ -298,7 +241,6 @@ func (h *Holder) ListDelegatedProducts(c *gin.Context) {
 	response.Page(c, records, resp.GetTotal(), resp.GetPage(), resp.GetPageSize())
 }
 
-// GetDelegatedProduct handles GET .../products/{productId}.
 func (h *Holder) GetDelegatedProduct(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, false)
 	if !ok {
@@ -316,7 +258,6 @@ func (h *Holder) GetDelegatedProduct(c *gin.Context) {
 	response.OK(c, res.Payload)
 }
 
-// CreateDelegatedProduct handles POST .../products.
 func (h *Holder) CreateDelegatedProduct(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, true)
 	if !ok {
@@ -405,7 +346,6 @@ func (h *Holder) CreateDelegatedProduct(c *gin.Context) {
 	respondDelegatedProductMutation(c, result, mergeCertificationWarnings(localCertWarnings, upstreamCertWarnings))
 }
 
-// UpdateDelegatedProduct handles PATCH .../products/{productId}.
 func (h *Holder) UpdateDelegatedProduct(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, true)
 	if !ok {
@@ -549,12 +489,10 @@ func (h *Holder) UpdateDelegatedProduct(c *gin.Context) {
 	respondDelegatedProductMutation(c, result, mergeCertificationWarnings(localCertWarnings, upstreamCertWarnings))
 }
 
-// PublishDelegatedProduct handles POST .../products/{productId}/publish.
 func (h *Holder) PublishDelegatedProduct(c *gin.Context) {
 	h.changeDelegatedProductStatus(c, "PRODUCT_PUBLISH", strconv.Itoa(codemeta.ProductStatusActive))
 }
 
-// UnpublishDelegatedProduct handles POST .../products/{productId}/unpublish.
 func (h *Holder) UnpublishDelegatedProduct(c *gin.Context) {
 	h.changeDelegatedProductStatus(c, "PRODUCT_UNPUBLISH", strconv.Itoa(codemeta.ProductStatusInactive))
 }
@@ -622,7 +560,6 @@ func (h *Holder) changeDelegatedProductStatus(c *gin.Context, action, targetStat
 	respondDelegatedMutation(c, result)
 }
 
-// BatchUnpublishDelegatedProducts handles POST .../products/batch-unpublish.
 func (h *Holder) BatchUnpublishDelegatedProducts(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, true)
 	if !ok {

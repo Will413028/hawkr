@@ -25,11 +25,6 @@ import {
 } from "./fixtures/dom-harness";
 import { kase, report, ts } from "./fixtures/report-fixtures";
 
-/**
- * 商家通報清單頁（/admin/violation-reports）實際掛進 DOM 後的行為：三個分頁各自送給伺服器的請求、欄位與空狀態、
- * 讀取中與失敗（可重試）、分頁與篩選（換分頁或篩選回到第一頁）、案件列的標記。
- */
-
 const Page = requireFromTest("../src/app/admin/violation-reports/page")
 	.default as unknown;
 const h = React.createElement;

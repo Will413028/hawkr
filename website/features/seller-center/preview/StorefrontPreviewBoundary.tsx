@@ -21,14 +21,6 @@ function isReadonlyPostPreviewInteraction(target: Element): boolean {
 	);
 }
 
-/**
- * Defense in depth around the preview tabs: the tabs already omit their write
- * controls, and this boundary additionally cancels any link, button or form
- * activation before child handlers run. Product cards open the read-only
- * product drawer; post cards and the viewer's reading controls stay live.
- * Storefront tabs sit outside this boundary so sellers can still inspect every
- * buyer-facing tab.
- */
 export default function StorefrontPreviewBoundary({
 	children,
 }: {

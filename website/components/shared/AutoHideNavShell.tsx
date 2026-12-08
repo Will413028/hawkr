@@ -3,30 +3,12 @@
 import * as React from "react";
 import { useAutoHideNav } from "@/lib/hooks/useAutoHideNav";
 
-/**
- * Shell that wraps the site navbar in an auto-hide container + a top
- * reveal zone, and exposes a `pin()` API to children via context so the
- * MegaMenu can keep the bar shown while its panel is open.
- *
- * Markup:
- *   <div class="auto-nav …" data-hidden=…>
- *     <slot/>                        ← actual <nav>
- *   </div>
- *   <div aria-hidden … />            ← inert fixed reveal strip at top of viewport
- *
- * The reveal strip is rendered separately so it stays in place even when the
- * wrapper is translated off-screen. It is `pointer-events-none`: the reveal is
- * decided by useAutoHideNav's document-level pointer listener, so the strip
- * never has to receive an event — and must not intercept one.
- */
-
 interface NavPinContextValue {
 	pin: () => () => void;
 }
 
 const NavPinContext = React.createContext<NavPinContextValue | null>(null);
 
-/** Children that need to keep the nav visible (e.g. mega menu) call this. */
 export function useNavPin(): NavPinContextValue["pin"] | null {
 	const ctx = React.useContext(NavPinContext);
 	return ctx?.pin ?? null;

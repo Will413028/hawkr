@@ -27,9 +27,9 @@ export interface SupplementDialogProps {
 	open: boolean;
 	onClose: () => void;
 	reportId: string;
-	/** 補充成功：用回應的完整詳情取代畫面資料。 */
+
 	onAdded: (latest: StoreReportDetail) => void;
-	/** 伺服器以前置條件拒絕（已有結果、已滿 10 則）：呼叫端重讀詳情並顯示伺服器訊息，對話框隨即關閉。 */
+
 	onStale: (message: string) => void;
 }
 

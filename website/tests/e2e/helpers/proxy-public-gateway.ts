@@ -4,14 +4,6 @@ const TEST_GATEWAY_ORIGIN = new URL(
 	process.env.API_BASE_URL ?? "http://127.0.0.1:9/api/v1",
 ).origin;
 
-/**
- * CI bakes a same-origin localhost API base into the production-mode E2E build
- * so cookie-session tests can intercept gateway traffic deterministically.
- * The real local proxy intentionally returns 404 under `next start`, though,
- * because deployed builds must call the gateway directly. Tests that exercise
- * live public homepage content therefore need to forward those anonymous GETs
- * to the test gateway explicitly.
- */
 export async function proxyPublicGatewayReads(
 	page: Page,
 ): Promise<() => Promise<void>> {

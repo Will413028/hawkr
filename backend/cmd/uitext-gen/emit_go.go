@@ -12,18 +12,17 @@ import (
 
 const generatedHeader = "由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。"
 
-// goParams 描述一則訊息在 Go 裡怎麼取參數。
 type goParams struct {
 	byName map[string]Param
-	// access 回參數在函式裡的運算式（字串、整數的變數名稱）。
+
 	access func(name string) string
-	// nounVar 回名詞參數解出文字後放的區域變數名稱。
+
 	nounVar func(name string) string
 }
 
 type goGen struct {
 	needStrconv bool
-	// qual 是引用 uitext 套件符號的前綴：目錄本身是空字串，模組句子是 "uitext."。
+
 	qual string
 }
 
@@ -88,7 +87,6 @@ func (g *goGen) compile(nodes []icu.Node, loc string, ps goParams) string {
 	return strings.Join(parts, " + ")
 }
 
-// goSignature 回函式的參數列（不含接收者）。
 func goParamList(f *Func) string {
 	var parts []string
 	if f.Kind == FuncNoun || f.Kind == FuncVariant {
@@ -116,7 +114,6 @@ func goHasNounParams(f *Func) bool {
 	return false
 }
 
-// goReturnsOK 是函式是否回 (string, bool)：有值要查（可能沒有文字）或有名詞參數。
 func goReturnsOK(f *Func) bool {
 	switch f.Kind { //nolint:exhaustive // 其餘種類走預設分支
 	case FuncUnknown:
@@ -127,15 +124,14 @@ func goReturnsOK(f *Func) bool {
 	return true
 }
 
-// blocks 把 f 的有效訊息依（受眾、語系）分組，給 Go 的 emitter 用。
 type block struct {
-	cond  string // Go 條件；空字串是最後的預設區塊
+	cond  string
 	cases []blockCase
 }
 
 type blockCase struct {
 	c    *Case
-	msg  *Msg // nil 表示明確的「沒有文字」
+	msg  *Msg
 	loc  string
 	aud  Audience
 	omit bool
@@ -186,7 +182,6 @@ func (m *Model) goBlocks(f *Func) []block {
 	return out
 }
 
-// EmitGo 生成 catalog_gen.go。
 func (m *Model) EmitGo() ([]byte, error) {
 	g := &goGen{}
 	var body strings.Builder
@@ -210,12 +205,6 @@ func (m *Model) goFunc(g *goGen, b *strings.Builder, f *Func) {
 	}
 	if f.Kind == FuncError {
 		ret = "(Message, bool)"
-	}
-	fmt.Fprintf(b, "// %s 是 %s 的文案。\n", name, f.ID)
-	if f.Kind == FuncError {
-		b.WriteString("// 回傳的 Message.Locale 是實際使用的語系（缺字時是來源語系）；不認得的 code 回 (Message{}, false)，伺服器不顯示「未知」。\n")
-	} else if goReturnsOK(f) {
-		b.WriteString("// 不認得的值、UNSPECIFIED、沒有文字的值回 (\"\", false)；伺服器不顯示「未知」。\n")
 	}
 	fmt.Fprintf(b, "func (t Text) %s(%s) %s {\n", name, goParamList(f), ret)
 	ps := goParams{
@@ -272,7 +261,7 @@ func (m *Model) goFunc(g *goGen, b *strings.Builder, f *Func) {
 			b.WriteString("}\n")
 		}
 		if blk.cond == "t.staff" {
-			// staff 受眾每個值都有（或明確沒有文字），不退回預設受眾。
+
 			if !single {
 				b.WriteString(fail + "\n")
 			}
@@ -294,7 +283,6 @@ func switchSubject(f *Func) string {
 	return "v"
 }
 
-// goValue 是 Go 的 API 看到的值：enum 值名去掉型別前綴；Connect code 維持 proto 名。
 func goValue(f *Func, value string) string {
 	if f.Enum != nil {
 		return strings.TrimPrefix(value, f.Enum.Prefix)
@@ -302,7 +290,6 @@ func goValue(f *Func, value string) string {
 	return value
 }
 
-// gofmtCheck 供測試確認輸出是合法且已格式化的 Go。
 func gofmtCheck(src []byte) error {
 	out, err := format.Source(src)
 	if err != nil {
@@ -314,7 +301,6 @@ func gofmtCheck(src []byte) error {
 	return nil
 }
 
-// EmitModule 生成模組 text/ 目錄的 text_gen.go（package text）。
 func (m *Model) EmitModule(mm *ModuleModel) ([]byte, error) {
 	g := &goGen{qual: "uitext."}
 	var body strings.Builder
@@ -337,7 +323,7 @@ func (m *Model) EmitModule(mm *ModuleModel) ([]byte, error) {
 				sig += ", "
 			}
 			sig += "a " + name + "Args"
-			fmt.Fprintf(&body, "// %sArgs 是 %s 的參數。\ntype %sArgs struct {\n", name, name, name)
+			fmt.Fprintf(&body, "type %sArgs struct {\n", name)
 			for _, p := range k.Params {
 				t := "string"
 				if p.Kind == ParamInteger {
@@ -351,10 +337,10 @@ func (m *Model) EmitModule(mm *ModuleModel) ([]byte, error) {
 			return "uitext.Message{Text: " + g.compile(k.Msgs[loc].AST.Nodes, loc, ps) + ", Locale: uitext." + localeConst(loc) + "}"
 		}
 		if k.Staff {
-			fmt.Fprintf(&body, "// %s 是後台員工受眾的模組句子 %s（只有 %s）。\nfunc %s(%s) uitext.Message {\nreturn %s\n}\n\n", name, k.Key, staffLocale, name, sig, msg(m.Config.SourceLocale))
+			fmt.Fprintf(&body, "func %s(%s) uitext.Message {\nreturn %s\n}\n\n", name, sig, msg(m.Config.SourceLocale))
 			continue
 		}
-		fmt.Fprintf(&body, "// %s 是模組句子 %s；Message.Locale 是實際使用的語系（該語系缺字時是 %s）。\nfunc %s(%s) uitext.Message {\n", name, k.Key, m.Config.SourceLocale, name, sig)
+		fmt.Fprintf(&body, "func %s(%s) uitext.Message {\n", name, sig)
 		var locs []string
 		for _, loc := range m.Config.Locales {
 			if loc != m.Config.SourceLocale && k.Msgs[loc] != nil {

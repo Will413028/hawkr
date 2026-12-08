@@ -25,20 +25,15 @@ var delegationAuthorizationStatuses = map[string]struct{}{
 
 var delegationEffectiveUntilRE = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
 
-// DelegationAuthorizationData 是授權列對外的唯一投影。
-//
-// 可空欄位一律 *string 且**不加 omitempty**：欄位消失（undefined）與「值為 null」在
-// 前端 parser 上是兩件事，前者被判契約錯誤（502）而整個面板打不開。
 type DelegationAuthorizationData struct {
 	ID              string `json:"id"`
 	StoreID         string `json:"storeId"`
 	Source          string `json:"source"`
 	SourceReference string `json:"sourceReference"`
-	// GrantedCapabilities 恆為陣列，空集合輸出 []（授權列的 cardinality 下界是 1，
-	// 所以實務上不會空；但 null 會讓前端在 .map 之前就炸）。
+
 	GrantedCapabilities []string `json:"grantedCapabilities"`
 	EffectiveFrom       string   `json:"effectiveFrom"`
-	// EffectiveUntil 為 null ＝ 無期限。
+
 	EffectiveUntil      *string `json:"effectiveUntil"`
 	ApprovedByAdminID   string  `json:"approvedByAdminId"`
 	ApprovedByAdminName string  `json:"approvedByAdminName"`
@@ -47,85 +42,58 @@ type DelegationAuthorizationData struct {
 	RevokedByAdminID    *string `json:"revokedByAdminId"`
 	RevokedByAdminName  *string `json:"revokedByAdminName"`
 	RevokeReason        *string `json:"revokeReason"`
-	// Effective 是伺服端以 now() 逐列評估的結果。前端不得自行從三個時間欄推導——
-	// 客戶端重算一次就會出現兩套答案，而其中一套會在邊界時刻說謊。
+
 	Effective bool   `json:"effective"`
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
 }
 
-// DelegationAuthorizationLookupData 是單店查詢的回應。
-//
-// exists=false 是正常狀態不是錯誤：用 9286 表示「尚未開通」會讓「這家店還沒開通」與
-// 「上游掛了」在前端長得一模一樣。
 type DelegationAuthorizationLookupData struct {
 	Exists        bool                         `json:"exists"`
 	Authorization *DelegationAuthorizationData `json:"authorization"`
-	// ActiveSessionCount 是該店此刻進行中的代行工作階段數。撤回對話框的二次確認靠它
-	// 講出「此操作將同時中止 N 個進行中的代行工作階段」；前端不得另打工作階段列表去數，
-	// 那會與撤回看到的不是同一個瞬間。與 exists 正交：已撤回的店仍可能有殘留工作階段。
+
 	ActiveSessionCount string `json:"activeSessionCount"`
 }
 
-// DelegationAuthorizationGrantData 是開通／復權的回應。
 type DelegationAuthorizationGrantData struct {
 	Authorization DelegationAuthorizationData `json:"authorization"`
-	// Outcome 恰兩值：created（此前沒有任何授權列）／reinstated（覆寫了一列已撤回的）。
-	// 由伺服端依實際走到的 CAS 分支填入，成功訊息據此分流。
+
 	Outcome string `json:"outcome"`
 }
 
-// DelegationAuthorizationUpdateData 是調整授權範圍的回應。
-//
-// 只有一欄仍包成 struct 而不是直接回投影：Grant 與 Revoke 都在 authorization 之外多帶
-// 一欄，三支的 data 形狀一致，前端才只需要一個 unwrap。
 type DelegationAuthorizationUpdateData struct {
 	Authorization DelegationAuthorizationData `json:"authorization"`
 }
 
-// DelegationAuthorizationRevokeData 是撤回的回應。
 type DelegationAuthorizationRevokeData struct {
 	Authorization DelegationAuthorizationData `json:"authorization"`
-	// AlreadyRevoked=true ＝ 抵達時該列已是撤回狀態：沒有欄位被改、沒有稽核列、
-	// 也沒有工作階段被中止（revokedSessionIds 必為空陣列）。
+
 	AlreadyRevoked bool `json:"alreadyRevoked"`
-	// RevokedSessionIDs 恆為陣列。UI 拿它回報「已同時中止 N 個工作階段」，筆數可能與
-	// 撤回前查到的 activeSessionCount 不同（中間有人自行結束），以本欄為準。
+
 	RevokedSessionIDs []string `json:"revokedSessionIds"`
 }
 
-// DelegationCapabilityDescriptor 是勾選介面需要知道的一個能力的全部事實。
 type DelegationCapabilityDescriptor struct {
 	Value string `json:"value"`
-	// Risk 恰三值：low／medium／high。orders.read 是九值中唯一「唯讀卻是 high」的一項
-	// ——它每次揭露都落一列 PII 稽核。
+
 	Risk string `json:"risk"`
-	// DependsOn 是**直接**依賴，恆為陣列。前端據此做連動勾選（勾 X 自動補上依賴、
-	// 取消依賴時反向取消依賴它的項）。
+
 	DependsOn []string `json:"dependsOn"`
 }
 
-// DelegationCapabilityCatalogData 是能力目錄，由 Gateway 直接下發、不打 gRPC。
-//
-// 它存在的唯一理由是消滅前端的第二份依賴表：依賴閉包在 DB 沒有落點，後端的唯一副本
-// 在 gateway/internal/authz。前端若自己維護一份，兩份漂移時的症狀是「畫面允許送出的
-// 組合被後端擋掉」或更糟的「畫面擋掉了合法組合」，兩者都沒有任何東西會轉紅。
 type DelegationCapabilityCatalogData struct {
 	Capabilities []DelegationCapabilityDescriptor `json:"capabilities"`
 }
 
-// DelegationAuthorizationHistoryEntry 是授權變更歷程的一列（append-only 稽核）。
 type DelegationAuthorizationHistoryEntry struct {
 	ID              string `json:"id"`
 	AuthorizationID string `json:"authorizationId"`
 	StoreID         string `json:"storeId"`
 	Action          string `json:"action"`
-	// ActionLabel 由後端下發。前端不得自建 action → 標籤對照表：那會是 CodeMeta 的
-	// 第二份副本，且改碼時不會有任何東西轉紅。
+
 	ActionLabel  string `json:"actionLabel"`
 	ActorAdminID string `json:"actorAdminId"`
-	// ActorDisplayName 是寫入當下的快照，不是現況 join。稽核是歷史事實，管理員日後
-	// 改了 email 不該回溯修改「當時是誰做的」。
+
 	ActorDisplayName     string   `json:"actorDisplayName"`
 	OperationReason      string   `json:"operationReason"`
 	Source               *string  `json:"source"`
@@ -137,20 +105,16 @@ type DelegationAuthorizationHistoryEntry struct {
 	CreatedAt            string   `json:"createdAt"`
 }
 
-// GrantDelegationAuthorizationRequest 是開通／復權的 body。
 type GrantDelegationAuthorizationRequest struct {
 	StoreID             string   `json:"storeId"`
 	Source              string   `json:"source"`
 	SourceReference     string   `json:"sourceReference"`
 	GrantedCapabilities []string `json:"grantedCapabilities"`
-	// EffectiveUntil 未送或 null ＝ 無期限。復權時**不沿用舊值**：本 RPC 是一次全新
-	// 授權，舊列的期限一律被本欄取代（含取代成無期限）。
+
 	EffectiveUntil  *string `json:"effectiveUntil"`
 	OperationReason string  `json:"operationReason"`
 }
 
-// UpdateDelegationAuthorizationRequest 是調整授權範圍的 body（全量取代，非 partial）。
-// storeId 走 path 不進 body：同一個值出現在兩處，遲早會有一次不一致。
 type UpdateDelegationAuthorizationRequest struct {
 	Source              string   `json:"source"`
 	SourceReference     string   `json:"sourceReference"`
@@ -159,7 +123,6 @@ type UpdateDelegationAuthorizationRequest struct {
 	OperationReason     string   `json:"operationReason"`
 }
 
-// RevokeDelegationAuthorizationRequest 是撤回的 body。
 type RevokeDelegationAuthorizationRequest struct {
 	RevokeReason string `json:"revokeReason"`
 }
@@ -309,8 +272,6 @@ func delegationAuthorizationUpstream(h *Holder, c *gin.Context, event string) bo
 	return true
 }
 
-// ListDelegationCapabilities 下發代行能力目錄（值／風險／依賴）
-// GET /api/v1/admin/delegated-operations/capabilities
 // @Summary      代行能力目錄
 // @Description  下發九個代行能力的機器名、風險等級與**直接依賴**，供授權設定介面渲染勾選清單與連動規則。唯讀、無參數、不打領域服務——依賴閉包在 DB 沒有任何落點，Gateway 的 authz package 是它唯一的權威來源，前端不得自行維護第二份對照表。取不到本端點的回應時必須不開啟授權對話框（fail-closed），不得退回本地表。
 // @Tags         代行營運 (Delegated Operations)
@@ -341,8 +302,6 @@ func (h *Holder) ListDelegationCapabilities(c *gin.Context) {
 	response.OK(c, DelegationCapabilityCatalogData{Capabilities: caps})
 }
 
-// ListDelegationAuthorizations 列出代行授權（治理總覽）
-// GET /api/v1/admin/delegated-operations/authorizations
 // @Summary      代行授權列表
 // @Description  治理總覽，唯讀。status 只有兩值：effective（此刻有效）與 ineffective（此刻無效，含已撤回、已到期、尚未生效三種成因）。刻意不做 active/revoked/expired 三分——effective_from 落在未來的列不屬於任何一類，篩選時會靜默消失。要說明「為什麼無效」請讀該列的 revokedAt／effectiveUntil。
 // @Tags         代行營運 (Delegated Operations)
@@ -409,8 +368,6 @@ func (h *Holder) ListDelegationAuthorizations(c *gin.Context) {
 	response.Page(c, records, resp.GetTotal(), resp.GetPage(), resp.GetPageSize())
 }
 
-// GetDelegationAuthorization 查詢單店的代行授權設定
-// GET /api/v1/admin/delegated-operations/authorizations/{store_id}
 // @Summary      單店代行授權
 // @Description  商家詳情頁「代行授權」面板的資料來源，唯讀。查無授權列**不是錯誤**：回 200 ＋ exists=false ＋ authorization=null，用 404 表示「尚未開通」會讓它與「上游掛了」在前端長得一模一樣。只查該店那一列，不回落全域列——全域列若存在會遮蔽所有店，把它當成「這家店的設定」顯示，管理員會對著一列不屬於該店的授權按下撤回。activeSessionCount 是撤回二次確認的唯一資料來源。
 // @Tags         代行營運 (Delegated Operations)
@@ -475,8 +432,6 @@ func (h *Holder) GetDelegationAuthorization(c *gin.Context) {
 	response.OK(c, out)
 }
 
-// GrantDelegationAuthorization 開通或重新開通一家店的代行授權
-// POST /api/v1/admin/delegated-operations/authorizations
 // @Summary      開通代行授權
 // @Description  首建與復權共用同一支：uq_sda_store 的述詞不含 revoked_at ⇒ 每店終生一列，復權只能覆寫同一列。實際走了哪一條由回應的 outcome 回報（created／reinstated），不由呼叫方指定。**同一把 Idempotency-Key 重放回傳與首次完全相同的 authorization 與 outcome**，且不補寫第二列稽核；同一把鍵改送不同內容回 9267／409（請換一把新的鍵，否則你的新內容會被當成重放而永遠不生效）。**另一把**鍵撞上已有的**有效**授權才是 9285／409（請改用調整範圍）。grantedCapabilities 必須是依賴閉包完整的組合，不齊回 9287／400。effectiveUntil 送 null ＝ 無期限；復權時舊列的期限一律被本欄取代。
 // @Tags         代行營運 (Delegated Operations)
@@ -554,8 +509,6 @@ func (h *Holder) GrantDelegationAuthorization(c *gin.Context) {
 	})
 }
 
-// UpdateDelegationAuthorization 調整既有有效授權的範圍／依據／期限
-// PUT /api/v1/admin/delegated-operations/authorizations/{store_id}
 // @Summary      調整代行授權範圍
 // @Description  **全量取代，不是 partial update**：grantedCapabilities 送什麼就是什麼，未送的欄位不會沿用舊值。只對**未撤回**的列成立——這支與開通刻意分開，合成一支 upsert 會讓管理員對著一張過時分頁按下「調整範圍」時，把一個因故撤回的店靜默復權且沒有任何錯誤訊號。該列不存在回 9286／404（請改用開通），已撤回回 9264／403（請改用開通以復權）。**同一把 Idempotency-Key 重放不重跑調整**，回傳與首次相同的 authorization 且不補寫第二列稽核；同一把鍵改送不同內容回 9267／409（請換一把新的鍵）。
 // @Tags         代行營運 (Delegated Operations)
@@ -634,8 +587,6 @@ func (h *Holder) UpdateDelegationAuthorization(c *gin.Context) {
 	})
 }
 
-// RevokeDelegationAuthorization 撤回一家店的代行授權
-// POST /api/v1/admin/delegated-operations/authorizations/{store_id}/revoke
 // @Summary      撤回代行授權
 // @Description  撤回三欄（revokedAt／revokedByAdminId／revokeReason）同生同滅，理由必填——少一個就是一筆解釋不了的撤回。**同一個交易內連帶中止該店所有進行中的代行工作階段**，被中止的 id 回在 revokedSessionIds；把中止留成人工第二步等於交付一個半殘的治理動作。已撤回為冪等成功（alreadyRevoked=true，回第一次撤回的值，不補寫第二列稽核、不中止任何工作階段）；該店從未開通才是 9286／404。Idempotency-Key 不得沿用該店其他治理動作用過的鍵，沿用回 9267／409。
 // @Tags         代行營運 (Delegated Operations)
@@ -714,8 +665,6 @@ func (h *Holder) RevokeDelegationAuthorization(c *gin.Context) {
 	})
 }
 
-// ListDelegationAuthorizationHistory 列出單店的授權變更歷程
-// GET /api/v1/admin/delegated-operations/authorizations/{store_id}/history
 // @Summary      代行授權變更歷程
 // @Description  append-only 稽核，唯讀，依時間由新到舊。這張表存在的理由：每店終生一列 ⇒ 復權會就地覆寫前一次撤回的 revokedAt／revokedByAdminId／revokeReason，「這家店曾經被撤回過」在授權列上不留任何痕跡。從未開通過的店回 9286／404 而不是空清單——「查無此店的授權」與「有授權但沒改過」是兩件事，而後者不可能發生（開通本身就會留下第一列 GRANT）。
 // @Tags         代行營運 (Delegated Operations)

@@ -23,8 +23,6 @@ import {
 } from "../src/app/admin/violation-reports/report-view";
 import { report, T0, ts } from "./fixtures/report-fixtures";
 
-/** 通報與案件詳情頁的顯示邏輯（台北時間：2026-10-18T02:00Z 是 2026/10/18 10:00）。 */
-
 const evidence = (position: number, file = `f${position}`) =>
 	create(EvidenceSchema, {
 		position,

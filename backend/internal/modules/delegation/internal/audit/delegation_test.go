@@ -42,7 +42,6 @@ func TestResourceNamesAreTruncatedByRunes(t *testing.T) {
 	}
 }
 
-// 不合 CHECK 規則的 failure_reason 在到資料庫之前就被擋成 INVALID_COMMAND（驗證發生在任何查詢之前，所以 q 可以是 nil）。
 func TestConfirmRejectsAnIllegalFailureReasonBeforeTheDatabase(t *testing.T) {
 	for _, fr := range []string{"lower", "HAS SPACE", "UNSPECIFIED", "_X", "A__B", "9X"} {
 		_, err := (&Module{}).confirmAudit(context.Background(), nil, model.AuditConfirmInput{Result: model.AuditFailed, FailureReason: fr}, time.Time{})

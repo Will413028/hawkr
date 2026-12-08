@@ -5,55 +5,42 @@ import (
 	"sort"
 )
 
-// AllowanceLine 是一列折讓明細。
-//
-// AMEGO 折讓的 UnitPrice / Amount 固定是未稅，與開立端 DetailVat=1 的含稅語意相反
-// ⇒ 兩套 DTO 不可共用金額欄位。GrossAmount 是含稅折讓額，只在本層算式內流動、不送出。
 type AllowanceLine struct {
-	SourceLineSeq         int32 // 對應 invoice_document_lines.line_seq
+	SourceLineSeq         int32
 	OriginalDescription   string
 	OriginalInvoiceNumber string
-	OriginalInvoiceDate   string // Ymd，台灣曆日
+	OriginalInvoiceDate   string
 	TaxCategory           TaxCategory
 
-	Quantity  int32 // 恆 1
-	UnitPrice int64 // ＝ Amount
-	Amount    int64 // 未稅
+	Quantity  int32
+	UnitPrice int64
+	Amount    int64
 	Tax       int64
 
-	GrossAmount int64 // 含稅折讓額 a_i（內部）
+	GrossAmount int64
 }
 
-// AllowanceContext 是折讓需要的原發票資訊。
 type AllowanceContext struct {
-	DocumentTotalAmount    int64 // invoice_documents.total_amount
-	DocumentTaxAmount      int64 // invoice_documents.tax_amount（B2C 為 0）
-	ExistingAllowanceTotal int64 // Σ 已生效調整金額
+	DocumentTotalAmount    int64
+	DocumentTaxAmount      int64
+	ExistingAllowanceTotal int64
 	ProviderInvoiceNo      string
 	InvoiceDateTaipeiYmd   string
 
-	// B2CSplitTax 對應環境變數 INVOICE_ALLOWANCE_B2C_SPLIT_TAX（預設 true）。
-	// 未決 U5：B2C 原發票 TaxAmount=0 時折讓單是否仍逐行拆稅，官方範例與 f0401 的規則互相矛盾。
-	// 預設走 A 版（拆稅，依官方範例），B 版留成開關而不是寫死——這個答案只會是二選一。
 	B2CSplitTax bool
 }
 
-// AllowanceDraft 是「即將送給 AMEGO 折讓」的完整草稿。
 type AllowanceDraft struct {
 	Context      AllowanceContext
 	RefundAmount int64
 	Lines        []AllowanceLine
 
-	TaxAmount   int64 // Σ Tax_i
-	TotalAmount int64 // Σ Amount_i（未稅合計）
+	TaxAmount   int64
+	TotalAmount int64
 
 	IsFullAllowance bool
 }
 
-// AllowanceBaseOf 回傳逐行的剩餘可折讓基數（只取 PRODUCT / SHIPPING 行）。
-//
-// base 必須是剩餘額而不是原始額——這是多次部分退款會踩的坑：第二次仍用原始 allowanceable_base
-// 當權重時，一個已經折完的行會被再折一次，而 AMEGO 端的累計檢查 4040173 要到很後面才會發現。
 func AllowanceBaseOf(lines []Line) (idx []int, base []int64) {
 	for i, l := range lines {
 		if l.LineType == lineTypeDiscount {
@@ -65,10 +52,6 @@ func AllowanceBaseOf(lines []Line) (idx []int, base []int64) {
 	return idx, base
 }
 
-// BuildAllowanceDraft 依 §5A.9 從原發票明細與退款金額組出折讓草稿。
-//
-// 逐行 allocation 是我方為了填 AMEGO 必填欄位而做的分攤，不是「買家退了哪幾件」的事實——
-// 上游 aftersales 沒有部分品項退貨（建單時把訂單所有 items 原樣複製），折讓是金額折讓。
 func BuildAllowanceDraft(docLines []Line, refundAmount int64, ctx AllowanceContext) (*AllowanceDraft, error) {
 	if refundAmount <= 0 {
 		return nil, fmt.Errorf("invoice: allowance refund amount must be positive, got %d", refundAmount)
@@ -179,7 +162,6 @@ func (d *AllowanceDraft) recomputeHeader() {
 	}
 }
 
-// Validate 執行折讓側的 A16–A19，fail-closed。
 func (d *AllowanceDraft) Validate() error {
 	if got := d.TaxAmount + d.TotalAmount; got != d.RefundAmount {
 		return invariantErr(CodeAllowanceSplitMismatch,

@@ -17,12 +17,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// ReconcileInterval 是 reconciler 的週期。
 const ReconcileInterval = time.Minute
 
 const reconcileBatch = 200
 
-// JobStates 讀取 River job 的狀態；job 不存在時 found 為 false。
 type JobStates interface {
 	JobState(ctx context.Context, jobID int64) (state rivertype.JobState, found bool, err error)
 }
@@ -76,20 +74,16 @@ func (l Ledger) converge(ctx context.Context, id uuid.UUID, o outcome) error {
 	return err
 }
 
-// Reconciler 對帳 run 與它的 River job：job 已死而 run 還沒收斂的，轉到終態並寫串流的結尾事件。
-// 逐列一個 transaction，一列失敗只記錄、不影響其他列；WAITING_FOR_INPUT 沒有 job，不在對帳範圍。
 type Reconciler struct {
 	DB     *db.DB
 	Ledger Ledger
 	Logger *slog.Logger
 }
 
-// ReconcileResult 是一次對帳的結果。
 type ReconcileResult struct {
 	Failed, Cancelled, Errors int
 }
 
-// Reconcile 掃過所有 QUEUED、RUNNING、CANCEL_REQUESTED 的 run。
 func (r Reconciler) Reconcile(ctx context.Context, states JobStates) (ReconcileResult, error) {
 	var total ReconcileResult
 	var after uuid.UUID
@@ -181,7 +175,6 @@ func (r Reconciler) reconcileOne(ctx context.Context, states JobStates, id uuid.
 	return o.action, r.Ledger.converge(ctx, id, o)
 }
 
-// ClientJobStates 用 worker ctx 裡的 River client 在目前的 transaction 讀 job。
 type ClientJobStates struct{}
 
 func (ClientJobStates) JobState(ctx context.Context, jobID int64) (rivertype.JobState, bool, error) {
@@ -203,7 +196,6 @@ func (ClientJobStates) JobState(ctx context.Context, jobID int64) (rivertype.Job
 	return row.State, true, nil
 }
 
-// ReconcileArgs 是週期對帳的 job。
 type ReconcileArgs struct{}
 
 func (ReconcileArgs) Kind() string { return "procurement.run_reconcile" }
@@ -220,7 +212,6 @@ func (w *reconcileWorker) Work(ctx context.Context, _ *river.Job[ReconcileArgs])
 
 func (w *reconcileWorker) Timeout(*river.Job[ReconcileArgs]) time.Duration { return 5 * time.Minute }
 
-// AddWorkers 登記 reconciler 與事件清除的 River worker。
 func AddWorkers(workers *river.Workers, r Reconciler, p Purger) {
 	river.AddWorker(workers, &reconcileWorker{reconciler: r})
 	river.AddWorker(workers, &purgeWorker{purger: p})
@@ -237,7 +228,6 @@ var periodicSpecs = []periodicSpec{
 	{id: "procurement.run_event_purge", interval: PurgeInterval, args: PurgeArgs{}},
 }
 
-// PeriodicJobs 回傳 reconciler 與事件清除的排程（啟動即執行一次）。
 func PeriodicJobs() []*river.PeriodicJob {
 	jobs := make([]*river.PeriodicJob, 0, len(periodicSpecs))
 	for _, spec := range periodicSpecs {

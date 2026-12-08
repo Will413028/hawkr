@@ -49,8 +49,6 @@ func (noOrders) OrderDetail(context.Context, int64, string) (assistant.BuyerOrde
 	return assistant.BuyerOrderDetail{}, errors.New("no orders")
 }
 
-// 整條路徑：Connect 送出 → 真正的輪次執行器與 Postgres 的對話 → 串流到 finished → 歷史讀得到；
-// 同一個 client_request_id 重送回放同一輪、不重複寫對話；別的買家讀不到這一輪也讀不到這段歷史。
 func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
 	m := assistant.New(assistant.Deps{DB: newDB(t), LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })

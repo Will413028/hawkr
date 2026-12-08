@@ -11,8 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 自助關店遇到未結訂單（含未付款與售後處理中）回 FailedPrecondition（舊 9205 的語意），店家與 SELLER 都不動；沒有未結訂單
-// 時可以關。拿掉 CloseCurrent 的訂單檢查，第一段會直接關店。
 func TestSelfCloseIsRejectedWhileTheStoreHasOpenOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -39,7 +37,6 @@ func TestSelfCloseIsRejectedWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-// 查詢失敗時 fail-closed：回 Unavailable、不關店。
 func TestSelfCloseFailsClosedWhenOrdersCannotBeChecked(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -55,7 +52,6 @@ func TestSelfCloseFailsClosedWhenOrdersCannotBeChecked(t *testing.T) {
 	}
 }
 
-// 等待刪除的店家不能自己關，也不會去問訂單（錯誤先於遠端呼叫）。
 func TestSelfCloseOfAPendingStoreDoesNotAskOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -70,7 +66,6 @@ func TestSelfCloseOfAPendingStoreDoesNotAskOrders(t *testing.T) {
 	}
 }
 
-// 查完訂單之後、進交易之前店家關閉又重新入駐：查到的訂單不屬於現在的店家，不關新店、要求重試。
 func TestSelfCloseRechecksTheStintInsideTheTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

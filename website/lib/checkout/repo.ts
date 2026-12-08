@@ -1,17 +1,3 @@
-/**
- * Checkout HTTP repository.
- *
- *   POST /app/checkout/validate     — 結帳即時驗證
- *     Validates the buyer's current selection (skuId+productId+qty) and
- *     returns the cross-seller delivery-temp intersection.
- *
- *   POST /app/checkout/preview      — 結帳預覽，取得 checkoutId 與精算金額
- *   POST /app/checkout/confirm      — 以 checkoutId 確認下單
- *
- * The cart page calls `validateCheckoutItems()` so the delivery temperature it
- * hands to /checkout comes from the same validation the backend enforces.
- */
-
 import { authedFetch } from "../api/client";
 
 export interface CheckoutItemInput {
@@ -24,43 +10,27 @@ export interface CheckoutPreviewRequest {
 	items: CheckoutItemInput[];
 	deliveryTemp: string;
 	couponTemplateId?: string;
-	/**
-	 * 是否為和單（多賣家合併結帳）。default false=單賣家；
-	 * 多店結帳的設計在 B8 重做。目前單賣家 cart 一律 false。
-	 */
+
 	consolidated?: boolean;
 }
 
 export interface CheckoutPreviewResult {
 	checkoutId: string;
 	subtotal: number;
-	/**
-	 * Null when the backend preview response omits every shipping-fee field,
-	 * so a missing field stays distinguishable from a fee of 0.
-	 */
+
 	shippingFee: number | null;
 	discountAmount: number;
 	totalPayAmount: number;
-	/**
-	 * 結帳頁的發票區（58 §6.2.4 order ②、58A §B01）。
-	 *
-	 * 🔴 `null` 與「空物件」是兩件事：後端拿不到發票服務時**不回這個 key**，
-	 * 此時整個發票區不渲染。渲染一張空卡片會讓買家以為系統壞了。
-	 */
+
 	invoice: CheckoutInvoicePreview | null;
 	raw: Record<string, unknown>;
 }
 
-/** 結帳頁發票區的資料（58A §B01）。逐欄取自後端，前端不做任何推導。 */
 export interface CheckoutInvoicePreview {
-	/**
-	 * InvoiceFulfillmentMode 四值之一。
-	 * 🔴 四值都必須有分支——缺一即落 invalid 而擋付款（58A §B01）。
-	 */
 	invoiceMode: string;
-	/** 由 order-service 給（I-50：它是唯一寫入者）；confirm 時原樣回送 */
+
 	snapshotVersion: string;
-	/** ISO 8601 UTC；**前端不得自算 TTL** */
+
 	previewExpiresAt: string;
 	amount: CheckoutInvoiceAmount | null;
 	disclosure: CheckoutInvoiceDisclosure | null;
@@ -68,25 +38,15 @@ export interface CheckoutInvoicePreview {
 	intakeLimit: CheckoutInvoiceIntakeLimit | null;
 }
 
-/**
- * 發票金額拆解。
- * ⚠️ **不得**拿 `totalPayAmount` 充當 `invoiceAmount`——兩者在 Phase 1 相等是業務決策
- * 不是恆等式（58A §B01 逐字）。
- */
 export interface CheckoutInvoiceAmount {
 	productAmount: string;
 	shippingAmount: string;
-	/** 正數；畫面顯示為 −NT$ X */
+
 	discountAmount: string;
 	invoiceAmount: string;
 	taxCategory: string;
 }
 
-/**
- * 法定告知。
- * ⚠️ `required` 自 2026-08-31（DEC-20260831-210934）起**只決定要不要顯示**，
- * 不再是付款前置條件——沒有 checkbox、不擋付款。
- */
 export interface CheckoutInvoiceDisclosure {
 	required: boolean;
 	termsVersion: string;
@@ -94,7 +54,6 @@ export interface CheckoutInvoiceDisclosure {
 	body: string;
 }
 
-/** 買家的預設常用發票資料。`displayValue` 是**遮罩後**的字串，前端永遠拿不到明碼。 */
 export interface CheckoutInvoiceProfile {
 	profileId: string;
 	carrierType: string;
@@ -105,7 +64,6 @@ export interface CheckoutInvoiceProfile {
 	label?: string;
 }
 
-/** 賣家待審期間的接單額度；`blocked=true` ⇒ 顯示不可下單 banner（9326）。 */
 export interface CheckoutInvoiceIntakeLimit {
 	orderCountUsed: string;
 	orderCountLimit: string;
@@ -114,12 +72,6 @@ export interface CheckoutInvoiceIntakeLimit {
 	blocked: boolean;
 }
 
-/**
- * 從後端 data 解析 `invoice`。缺這個 key ⇒ 回 `null`（不渲染發票區）。
- *
- * 🔴 只認 camelCase：Gateway 的 JSON 契約規定 response 一律 camel（API 設計規範 §2），
- * 這裡再吃一次 snake 等於默許契約漂移，而漂移的那一天不會有任何訊號。
- */
 export function parseCheckoutInvoicePreview(
 	data: Record<string, unknown>,
 ): CheckoutInvoicePreview | null {
@@ -181,23 +133,10 @@ export interface CheckoutConfirmRequest extends CheckoutPreviewRequest {
 	shippingAddress?: string;
 	shippingNote?: string;
 	orderRemark?: string;
-	/**
-	 * 買家的發票選擇（58 §7.1.2 步驟 1，**選填**）。
-	 *
-	 * 🔴 **整包省略是合法且常見的**：已上架的買家 App 完全不知道這個欄位存在，
-	 * 後端未帶時走 `USE_BUYER_DEFAULT`（由 invoice-service 在開票時解析）。
-	 * 任何把它變成必填的改動都會立刻打爛線上結帳。
-	 */
+
 	invoice?: CheckoutConfirmInvoice;
 }
 
-/**
- * confirm 的發票區塊。四個欄位**各自只填自己的**——後端的 `chk_ois_*` 是靠
- * 「哪幾欄是空的」判形狀，多填一欄會落 9306（三者互斥）。
- *
- * ⚠️ 沒有 `carrierType`／`value`：手機條碼與自然人憑證走「先存成常用資料 →
- * 送 profileId」，理由見 58 §5821 第 4 項（order_invoice_snapshots 是零 PII 表）。
- */
 export interface CheckoutConfirmInvoice {
 	profileId?: string;
 	buyerTaxId?: string;
@@ -217,12 +156,6 @@ export interface CheckoutValidationError {
 	errorMessage: string;
 }
 
-/**
- * row 級不可購買明細（後端 issue #1127）。reason ∈
- * {DELISTED, OUT_OF_STOCK, INSUFFICIENT_STOCK, LOOKUP_FAILED}（CartItemUnavailableReason）。
- * Validate / Preview / Confirm 三 endpoint 共用。Validate 階段非空時 valid=false；
- * Preview / Confirm 階段非空時 envelope code=4001 + dialog 提示。
- */
 export interface UnavailableItem {
 	skuId: string;
 	skuName: string;
@@ -318,7 +251,6 @@ function normalizeItems(items: CheckoutItemInput[]) {
 		});
 }
 
-/** preview 與 confirm 共用的 body。 */
 function checkoutPayload(body: CheckoutPreviewRequest) {
 	return {
 		items: normalizeItems(body.items),

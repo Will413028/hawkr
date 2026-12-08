@@ -8,8 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 )
 
-// Blocked 回報收件人（self）與任何一位 actor 之間是否有封鎖，任一方向都算：買家與買家（IsBlockedBetween 本身雙向）、買家與店（買家封鎖店，或店封鎖買家）。
-// 店與店之間沒有封鎖。沒有 actor 或 self 是零值（參數裡已有帳號、沒有 actor 的型別）時不問任何人。呼叫端在已鎖定收件人的 transaction 內呼叫。
 func Blocked(ctx context.Context, r registry.Resolver, self registry.Principal, actors []registry.Actor) (bool, error) {
 	if self.ID <= 0 {
 		return false, nil

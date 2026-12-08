@@ -1,10 +1,3 @@
-/**
- * Seller certification select options copied from the Flutter seller app.
- *
- * Sources:
- * - hawkr_seller/lib/features/settings/presentation/shipping_settings/data/taiwan_cities_data.dart
- */
-
 export const TAIWAN_CITIES = {
 	台北市: [
 		"中正區",
@@ -403,10 +396,6 @@ export function getDistrictOptions(city: string | undefined): string[] {
 	return [...(TAIWAN_CITIES[city as TaiwanCity] ?? [])];
 }
 
-/**
- * 內政部與 TGOS 寫「臺」、物流名稱表寫「台」：縣市與區名稱轉成名稱表的寫法（整個字串，
- * 如台西鄉、霧台鄉、台東市）。物流功能的臺／台比對與轉換都經這一個函式。
- */
 export function toLogisticsName(name: string | undefined): string {
 	return (name ?? "").trim().replaceAll("臺", "台");
 }

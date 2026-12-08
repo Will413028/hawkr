@@ -6,8 +6,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 )
 
-// Recorded 是這一輪新記下的一個欄位。Value 是 Apply 後的正典值的顯示字串；ExactMatchRequired 是 "true" 或 "false"，
-// 由 reply 依語系轉成買家看的字。
 type Recorded struct {
 	Key   model.SlotKey
 	Value string
@@ -18,9 +16,6 @@ var order = []model.SlotKey{
 	BudgetPerUnit, DeliveryCity, DeliveryDate, ExactMatchRequired,
 }
 
-// RecordedThisTurn 算出這一輪要顯示的欄位：patch 有帶、而且 Apply 後真的跟 current 不同的欄位，值讀 next。
-// 用「前後是否不同」而不是看 rejected 清單：截斷但有採用的欄位也是這輪記下的，完全丟棄的不是。
-// ExactMatchRequired 只有買家明確設定的值才算記下；nil 是系統預設，不算。這輪只看 patch 是否帶它。
 func RecordedThisTurn(patch Patch, current, next Set) []Recorded {
 	out := []Recorded{}
 	for _, k := range order {

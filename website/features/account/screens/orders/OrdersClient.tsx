@@ -37,7 +37,7 @@ const PILL_ACTIVE =
 interface StatusTab {
 	value: string;
 	label: string;
-	/** Backend `/app/orders?status=` accepts codemeta CSV values. */
+
 	statusCsv?: string;
 }
 
@@ -91,8 +91,6 @@ function normalizeStatusTab(value: string | null | undefined) {
 	return tab?.value ?? "";
 }
 
-/** `?status=` 讀取走 nuqs：接受 tab value 或 legacy codemeta CSV（normalize
- * 成 tab value），未知值落回預設「全部」。寫入維持 `<Link>` 導覽。 */
 const statusTabParser = createParser({
 	parse: (value) => normalizeStatusTab(value),
 	serialize: (value: string) => value,

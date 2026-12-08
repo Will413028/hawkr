@@ -6,11 +6,6 @@ import type { Transport } from "@connectrpc/connect";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 
-/**
- * 元件實際掛進 DOM 的測試用具：JSDOM、React、connect-query 的 transport 與 QueryClient，以及 next/navigation 的替身
- * （頁面讀 useParams／useRouter）。必須在載入任何 React 元件之前 import 這個檔案（全域的 window 與 document 要先就位）。
- */
-
 export const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,
@@ -23,13 +18,11 @@ g.HTMLElement = dom.window.HTMLElement;
 g.Node = dom.window.Node;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
-/** 相對路徑從 tests/ 起算（跟其他測試檔一樣寫 "../src/..."）。 */
 export const requireFromTest = createRequire(
 	join(__dirname, "..", "anchor.js"),
 );
 requireFromTest.extensions[".css"] = () => {};
 
-/** 頁面讀到的路由參數、網址查詢字串，與 router.push／replace 的記錄。 */
 export const navigation: {
 	params: Record<string, string>;
 	search: string;
@@ -52,7 +45,7 @@ function currentSearchParams(): URLSearchParams {
 	}
 	return searchSnapshot.params;
 }
-/** 測試改網址查詢字串（等同瀏覽器網址列變了），讓正在掛載的頁面重新讀取。 */
+
 export function setSearch(search: string) {
 	navigation.search = search;
 	for (const listener of [...searchListeners]) listener();
@@ -174,7 +167,6 @@ export async function pressKey(key: string, shiftKey = false) {
 	});
 }
 
-/** 等所有查詢完成（停用的查詢不算）。 */
 export async function settle(queryClient: QueryClient) {
 	const done = () => {
 		const queries = queryClient.getQueryCache().getAll();
@@ -198,7 +190,6 @@ export async function settle(queryClient: QueryClient) {
 	});
 }
 
-/** 反覆讓 React 與查詢跑一輪，直到條件成立（最多 5 秒）。 */
 export async function until(done: () => boolean, what: string) {
 	const deadline = Date.now() + 5000;
 	while (!done()) {
@@ -219,7 +210,6 @@ afterEach(async () => {
 	navigation.replaced = [];
 });
 
-/** 掛載一個元件（包在 transport 與 QueryClient 裡）；測試結束時自動卸載。 */
 export function mount(element: unknown, transport: Transport) {
 	const host = dom.window.document.createElement("div");
 	dom.window.document.body.appendChild(host);

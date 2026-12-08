@@ -188,9 +188,6 @@ var wireContractByRoutingKey = map[string]string{
 	pkgmq.RoutingKeyOrderCancelled:       "services/java/order-service/src/main/java/io/github/will413028/hawkr/order/mq/dto/OrderCancelledPayload.java",
 }
 
-// TestEverySubscribedRoutingKeyHasAWireContract 對帳的是 Subscriptions() 的**本尊**，
-// 不是抄本：新增一條訂閱而沒有對應的 producer 對拍時，這裡會紅在「還沒有人驗過
-// producer 到底發什麼」，而不是等它上線後靜默吃掉訊息。
 func TestEverySubscribedRoutingKeyHasAWireContract(t *testing.T) {
 	subs := Subscriptions(nil, nil, nil)
 	if len(subs) == 0 {
@@ -222,7 +219,6 @@ func TestEverySubscribedRoutingKeyHasAWireContract(t *testing.T) {
 	}
 }
 
-// TestOrderRefundFinalizedPayloadMatchesJavaProducer 是本檔的主體。
 func TestOrderRefundFinalizedPayloadMatchesJavaProducer(t *testing.T) {
 	assertWireContract(t,
 		wireContractByRoutingKey[pkgmq.RoutingKeyOrderRefundFinalized],
@@ -230,10 +226,6 @@ func TestOrderRefundFinalizedPayloadMatchesJavaProducer(t *testing.T) {
 		map[string]string{})
 }
 
-// TestOrderPaidPayloadMatchesJavaProducer 對 C1 做同一件事。
-//
-// order.paid 的既有債是「金額與 TSID 用 Long」（設計書 §6.3.2.3 明列），所以這一支
-// 期待的是 int64 —— 兩條 queue 的答案不同，正是必須各自對拍而不能推論的理由。
 func TestOrderPaidPayloadMatchesJavaProducer(t *testing.T) {
 	assertWireContract(t,
 		wireContractByRoutingKey[pkgmq.RoutingKeyOrderPaid],
@@ -247,10 +239,6 @@ func TestOrderPaidPayloadMatchesJavaProducer(t *testing.T) {
 		})
 }
 
-// TestJavaRecordParserHasDiscriminatingPower 驗解析器本身**抓得到**錯誤。
-//
-// 🔴 沒有這一支的話，`parseJavaRecord` 只要解出空清單或解錯型別，上面兩支就會靜默轉綠
-// —— 那是把 gate 關掉，而它長得跟修好一模一樣。
 func TestJavaRecordParserHasDiscriminatingPower(t *testing.T) {
 	comps := parseJavaRecord(t,
 		"services/java/order-service/src/main/java/io/github/will413028/hawkr/order/mq/dto/OrderRefundFinalizedPayload.java")
@@ -281,7 +269,7 @@ func TestJavaRecordParserHasDiscriminatingPower(t *testing.T) {
 		RefundAmount int64  `json:"refund_amount"`
 	}
 	sub := &testing.T{}
-	assertWireContract(sub, // nolint:thelper
+	assertWireContract(sub,
 		"services/java/order-service/src/main/java/io/github/will413028/hawkr/order/mq/dto/OrderRefundFinalizedPayload.java",
 		looksRightButWrong{},
 		map[string]string{})
@@ -290,10 +278,6 @@ func TestJavaRecordParserHasDiscriminatingPower(t *testing.T) {
 	}
 }
 
-// TestRefundFixtureCoversEveryProducerField 守住**測試 fixture 自己**。
-//
-// 缺陷能活下來的原因是「自己跟自己對」。所以 fixture 的欄位集合也要對 Java 原始碼，
-// 不能只對 Go struct —— 兩者一起錯的時候，只驗其中一邊照樣全綠。
 func TestRefundFixtureCoversEveryProducerField(t *testing.T) {
 	comps := parseJavaRecord(t,
 		"services/java/order-service/src/main/java/io/github/will413028/hawkr/order/mq/dto/OrderRefundFinalizedPayload.java")
@@ -328,10 +312,6 @@ func TestRefundFixtureCoversEveryProducerField(t *testing.T) {
 	}
 }
 
-// TestNoIntegerWireFieldsOnRefundPayload 是上面的獨立第二道，用 AST 而不是 reflect。
-//
-// 兩道用不同材料（原始碼 vs 執行期型別）刻意重疊：reflect 那道若因為 struct 被改名而
-// 對到別的型別，這一道還在。
 func TestNoIntegerWireFieldsOnRefundPayload(t *testing.T) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "payload.go", nil, parser.ParseComments)
@@ -363,12 +343,6 @@ func TestNoIntegerWireFieldsOnRefundPayload(t *testing.T) {
 	}
 }
 
-// TestOrderCancelledPayloadMatchesJavaProducer 對 C3 做同一件事（#2904）。
-//
-// 🔴 這一支的存在理由比另外兩支更直接：`OrderCancelledPayload` 的 `buyerId` 是
-// **`Long`**（⇒ JSON 數字），而正上方 `OrderRefundFinalizedPayload` 的 `buyerId` 是
-// **`String`**（⇒ JSON 字串）。**同一個 producer 服務、同一個欄名、相反的答案。**
-// 照著隔壁那支抄，consumer 就對每一則訊息 unmarshal 失敗。
 func TestOrderCancelledPayloadMatchesJavaProducer(t *testing.T) {
 	assertWireContract(t,
 		wireContractByRoutingKey[pkgmq.RoutingKeyOrderCancelled],
@@ -384,12 +358,6 @@ func TestOrderCancelledPayloadMatchesJavaProducer(t *testing.T) {
 		})
 }
 
-// TestOrderCancelledParserAndCounterexample 驗解析器對**這一份** record 有鑑別力，
-// 並餵一個「長得像正例的反例」。
-//
-// 🔴 反例刻意選成「把 buyer_id 宣告成 string」——那正是「本 repo 的 payload 一律
-// string」這條錯誤推論會產出的東西，而它在 refund 那份 payload 上是**對的**。
-// 抓不到它，這組測試就只是在證明「我抄對了隔壁那支」。
 func TestOrderCancelledParserAndCounterexample(t *testing.T) {
 	path := wireContractByRoutingKey[pkgmq.RoutingKeyOrderCancelled]
 	comps := parseJavaRecord(t, path)

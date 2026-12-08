@@ -21,14 +21,6 @@ import {
 	unknownDelegationCapabilities,
 } from "../src/features/delegated-operations/authorization";
 
-/**
- * 代行授權列（backend#2444）的契約與連動規則。
- *
- * 目錄 fixture 逐欄對應 gateway `internal/authz/admin_capability.go` 的
- * `adminCapabilityDependencies` 與 `adminCapabilityRisks`——它是契約證據，不是開發用
- * 假資料，而且**測試裡的這一份不是 production 的依賴來源**：production 只吃
- * `GET /admin/delegated-operations/capabilities` 當下回來的那一份。
- */
 const catalogPayload = {
 	capabilities: [
 		{ value: "storefront.read", risk: "low", dependsOn: [] },
@@ -427,7 +419,6 @@ test("錯誤分派以業務碼為準，未知碼退回呼叫端給的說法", ()
 	);
 });
 
-/** 授權面的新檔案。加檔案就要加到這裡，否則保證只覆蓋一半。 */
 const AUTHORIZATION_FILES = [
 	"src/features/delegated-operations/authorization.ts",
 	"src/features/delegated-operations/server/authorization-route.ts",
@@ -441,11 +432,6 @@ const AUTHORIZATION_FILES = [
 	"src/app/api/admin/delegated-operations/authorizations/[storeId]/history/route.ts",
 ];
 
-/**
- * 註解不是程式碼。這些檔案的註解**刻意**寫著「不得引用 CAPABILITY_DEPENDENCIES」
- * 之類的句子，直接對原文 grep 會把那句警告本身判成違規——命中的是註解還是會被執行
- * 的東西，是這類 source-level gate 的第一個誤判來源。
- */
 function stripComments(source: string): string {
 	return source
 		.replace(/\/\*[\s\S]*?\*\//gu, "")

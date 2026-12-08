@@ -22,11 +22,6 @@ export default function PaymentReturnClient() {
 
 type Outcome = { kind: PaymentStatusKind; message?: string };
 
-/**
- * Stripe 在 3DS 或銀行導向之後帶買家回來的頁面。網址只用來知道是哪一張訂單（`order`）；
- * 網址上 Stripe 附的 `redirect_status` 等參數一律不看，結果以 GetPayment 輪詢為準：
- * 已入帳去成功頁，買家還要動作（驗證失敗、取消）回付款步驟，其餘留在這裡說明。
- */
 function Inner() {
 	const router = useObservedRouter("payment_return");
 	const params = useSearchParams();

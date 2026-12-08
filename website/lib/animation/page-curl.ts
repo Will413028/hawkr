@@ -15,11 +15,6 @@ export interface PageCurlPose {
 	shade: number;
 }
 
-/**
- * Describes one curved paper leaf. The root performs the page turn while the
- * nested strips counter-rotate into an arc. The bend is zero at rest and at
- * the destination, and strongest while the sheet is in the air.
- */
 export function pageCurlPose(
 	progress: number,
 	stripCount = PAGE_CURL_STRIP_COUNT,
@@ -64,7 +59,6 @@ export function pageCurlStripLighting(
 	};
 }
 
-/** The drag helper already returns full curl progress, including follow-through. */
 export function pagedDragProgressToCurlProgress(progress: number) {
 	return clamp(progress, 0, 1);
 }

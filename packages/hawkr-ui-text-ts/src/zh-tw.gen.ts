@@ -466,7 +466,6 @@ const SELLER_MEASURE_REQUEST_STATE_WITH_KIND_STAFF: Readonly<Partial<Record<numb
 	4: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED",
 };
 
-/** seller.MeasureRequestState.with_kind；staff 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerMeasureRequestStateWithKindStaff(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_STATE_WITH_KIND_STAFF[v];
 	if (key === undefined) return undefined;

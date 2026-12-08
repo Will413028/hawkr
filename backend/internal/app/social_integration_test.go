@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// social-recount 對全部可重算的計數覆寫並印出漂移；沒有漂移時印 0。
 func TestSocialRecountRewritesDriftedCounts(t *testing.T) {
 	url := migratedURL(t)
 	t.Setenv("DATABASE_URL", url)

@@ -1,8 +1,3 @@
-// Package notification 是 NotificationAppService 的 unary handler：登入的帳號讀寫自己的收件匣、未讀數、偏好與裝置 token。
-//
-// 收件身分是 (帳號, 受眾)：BUYER 是登入的帳號，STORE 要有現任店家（沒有回 not_found），賣家能力 CapNotification 在停權白名單內。
-// 管理員與代行的憑證不走這條（service 是 AppService，interceptor 只放行顧客帳號；代行憑證走各模組的 DelegatedService）。
-// 通知與裝置 token 的擁有者是帳號，已讀、刪除與 token 不帶受眾。
 package notification
 
 import (
@@ -25,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Notifications 是通知的來源（*notification.Module）。
 type Notifications interface {
 	ValidateAudience(ctx context.Context, a notification.Audience) error
 	ListInbox(ctx context.Context, r notification.Recipient, category *notification.Category, l uitext.Locale, after *notification.InboxCursor, size int32) (notification.InboxPage, error)
@@ -37,16 +31,14 @@ type Notifications interface {
 	UpdateNotificationPreference(ctx context.Context, r notification.Recipient, c notification.Category, ch notification.Channel, enabled bool) (notification.Preference, error)
 	RegisterDeviceToken(ctx context.Context, accountID int64, app notification.DeviceApp, token string) error
 	DeleteDeviceToken(ctx context.Context, accountID int64, token string) error
-	// Watch 訂閱 (帳號, 受眾) 的訊號串流；帳號同時開著的串流達上限回 resource_exhausted。
+
 	Watch(p notification.WatchParams) (notification.Watcher, error)
 }
 
-// Stores 是 STORE 受眾的店家來源（*seller.Module）：帳號此刻的店，只在有能力時成功。
 type Stores interface {
 	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
 }
 
-// App 實作 NotificationAppService。
 type App struct {
 	notifications Notifications
 	stores        Stores
@@ -57,7 +49,6 @@ type App struct {
 
 var _ notificationv1alpha1connect.NotificationAppServiceHandler = (*App)(nil)
 
-// NewApp 建立 handler。能力宣告表（declarations）與 NotificationAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(notifications Notifications, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case notifications == nil:

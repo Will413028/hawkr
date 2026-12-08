@@ -1,17 +1,5 @@
 //go:build integration
 
-// 本檔是本波交付的**端到端**測試：真的 PostgreSQL ＋ 真的 amego client（指向 httptest）
-// ＋ 真的 pkg/outbox.Worker，把三塊串起來跑一遍：
-//
-//	order.paid consumer → invoice_documents ＋ invoice_operations
-//	  → INV.op RunOnce  → AMEGO 一次請求、號碼回填、operation SUCCEEDED、outbox 一列
-//	  → INV.ob RunOnce  → 那一列被標記已派送
-//
-// 為什麼非要真 DB：這條路徑上幾乎每一條規則的失效形狀都不是編譯錯——ON CONFLICT
-// DO NOTHING 的 rows=0、CAS 的 rows=0、`AND status='SENDING'` 守衛、outbox 與業務寫入
-// 同一交易。靜態測試一條都驗不到。
-//
-// 跑法：`go test -tags=integration ./internal/worker/`（需要本機 Docker daemon）。
 package worker
 
 import (
@@ -364,8 +352,6 @@ func TestIntegration_EndToEnd_DuplicateOrderPaidIsIdempotent(t *testing.T) {
 	}
 }
 
-// TestIntegration_EndToEnd_OutOfOrderRefundIsDeferred 守 §7.2.5：退款先於付款抵達時
-// 不得丟棄，inbox 列落 DEFERRED 並 ACK。
 func TestIntegration_EndToEnd_OutOfOrderRefundIsDeferred(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -418,20 +404,6 @@ func (r *resolveOnlyStoreID) ResolveSellerAccountID(_ context.Context, storeID i
 	return r.accountID, nil
 }
 
-// TestIntegration_EndToEnd_SellerNotifyRoutingResolves 是 (B) 類模板的解除證據。
-//
-// 原缺陷：submit.go 的 P1／P2、complaint.go 的 P8 把 `store_id` 填成
-// `invoice_documents.issuer_id`（＝invoice_issuers 的 **PK**，TSID），而 outbox
-// dispatcher 的 withNotifyRouting 拿它去 ResolveSellerAccountID ⇒ 恆解不出賣家
-// ⇒ `notify_seller_account_id` 恆為 `"0"` ⇒ 三張賣家向模板靜默 0 投遞。
-// 契約 gate 抓不到（它只驗那個 key 在不在 emitted_keys 內），所以三列先以
-// enabled=false 進表，解除條件是「publisher 改填 issuer_ref_id 並實發一則確認非 0」。
-//
-// 🔴 本測試就是那個「實發一則」，而且它比一次性的 dev 觀察強：
-//   - 每次 CI 都跑，不是一次性的
-//   - env 的 issuer PK 與 issuer_ref_id 是**不同的兩個值**（setupE2E 以
-//     seq 與 seq%1e9+1 產生），所以「填錯哪一個」在這裡可觀測
-//   - resolver 只認 store_id，填 PK 會當場失敗而不是靜默回 0
 func TestIntegration_EndToEnd_SellerNotifyRoutingResolves(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)

@@ -24,7 +24,6 @@ func queryCode(t *testing.T, path string) string {
 	return b.String()
 }
 
-// 訊息「是否隱藏」（未還原的隱藏或生效中的下架）只有一種寫法：函式不能參照 seller 的表（單體規則 6），所以靠這個檢查讓每個輸出 hidden 的查詢都用同一個運算式。
 func TestEveryHiddenColumnUsesTheCanonicalExpression(t *testing.T) {
 	files, err := filepath.Glob("db/queries/*.sql")
 	if err != nil || len(files) == 0 {

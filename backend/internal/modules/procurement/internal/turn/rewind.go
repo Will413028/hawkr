@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// RewindInput 是 Rewind 的輸入（A9-D31、A9-D33(3)(4)）。UNIT 視同 QUANTITY（單位折進數量這一格）。
 type RewindInput struct {
 	BuyerID            int64
 	RequestID          uuid.UUID

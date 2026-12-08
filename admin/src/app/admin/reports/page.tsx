@@ -41,10 +41,6 @@ const COLUMNS = [
 	"停留時間",
 ] as const;
 
-/**
- * 社群檢舉案件：一個對象一列，點列進案件詳情處理。篩選是案件狀態（預設進行中）與對象種類，換篩選回第一頁；
- * 翻頁只有上一頁與下一頁（keyset），「上一頁」退回走過的前一個 page token。
- */
 export default function ReportsAdminPage() {
 	const [filters, setFilters] = useState<CaseFilters>(DEFAULT_CASE_FILTERS);
 	const [pageTokens, setPageTokens] = useState(firstPage);

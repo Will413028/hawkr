@@ -303,7 +303,6 @@ func TestEveryBlockEntryPointRequiresTheBuyerIdentity(t *testing.T) {
 	}
 }
 
-// 重複封鎖同一位作者（重試）第二次成功且 changed 為假：解析不因為自己的封鎖而失敗。
 func TestBlockAuthorTwiceSucceedsAndTheSecondCallChangesNothing(t *testing.T) {
 	e := newBlockEnv(t)
 	e.authors.author = social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: 6}, StoreID: 20}

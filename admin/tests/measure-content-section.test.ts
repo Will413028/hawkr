@@ -20,11 +20,6 @@ import {
 	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-/**
- * 措施詳情的「措施內容」：生效時間、結束時間、複審期限、申覆期限這四列各自依契約欄位有沒有值顯示，
- * 不依措施種類（終止合作才有申覆期限、停權才有結束時間是伺服器的資料，不是畫面的條件）。
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 const { createElement } = requireFromTest("react") as {

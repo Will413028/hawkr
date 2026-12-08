@@ -7,11 +7,6 @@ import { isDelegatedSessionId } from "@/features/delegated-operations/governance
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 代行紀錄（治理視角）。工作階段 ID 的取得管道有三條：入口頁的列表（56 §11.3 P1
- * 的 `GET /admin/delegated-operations`）、建立工作階段當下的回應，以及維運 SQL。
- * 列表是常態管道 —— 沒有它的時候，回看紀錄得先請後端工程師代查一個 ID。
- */
 export default function DelegatedOperationAuditPage({
 	params,
 }: {

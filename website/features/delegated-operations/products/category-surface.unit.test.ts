@@ -3,21 +3,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * 「分類與產地」在建立頁與編輯頁必須是**同一個面**。
- *
- * 這一組守三件在型別與純函式測試裡都看不到的事：
- * ① 兩頁不再各自為政 —— 編輯頁曾經是唯讀 `dl`、建立頁卻可選且必填，同一個欄位在兩個
- *    入口有兩套政策
- * ② **唯讀工作階段（缺 `products.write`／上架中 3019）不得拿到可操作的控制項**。
- *    這一頁的 capability 判斷收斂成 `editable`，任何新加的下拉／編輯器漏掛它，就是一顆
- *    按下去才被後端擋的鈕（`tests/delegated-readonly-surface.test.ts` 的同一條規則）
- * ③ 分類下拉的 items 走共用 mapper，不再各頁一份
- *
- * ⚠️ 以「整段 JSX 元素」為單位比對，不是全檔 `includes`：全檔搜尋在「三個下拉裡只有
- * 一個掛了 `!editable`」的情況下照樣是綠的。
- */
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const EDIT =
 	"features/delegated-operations/products/DelegatedProductEditPage.tsx";
@@ -28,12 +13,6 @@ function read(file: string): string {
 	return readFileSync(join(ROOT, file), "utf8");
 }
 
-/**
- * 逐個吐出某個自閉合 JSX 元素的完整原始碼。
- *
- * 以「自成一行的 `/>`」當結束記號：屬性裡的箭頭函式含 `>`，用第一個 `>` 當結束會把
- * 元素切一半，於是後半段的 `disabled` 永遠找不到、斷言恆綠。
- */
 function elements(source: string, name: string): string[] {
 	return [
 		...source.matchAll(new RegExp(`<${name}[\\s\\S]*?\\n\\s*/>`, "g")),

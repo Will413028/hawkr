@@ -1,6 +1,5 @@
 import type React from "react";
 
-/** 欄位下方的錯誤文字（伺服器的 BadRequest 或表單自己的檢查）。沒有文字時不佔位置。 */
 export function FieldErrorText({ message }: { message?: string }) {
 	if (!message) return null;
 	return (
@@ -13,10 +12,6 @@ export function FieldErrorText({ message }: { message?: string }) {
 	);
 }
 
-/**
- * 版本衝突：別人先改過這筆資料。保留使用者的輸入，列出最新版本讓使用者對照，再決定以自己的內容送出（帶最新的
- * etag）或改用最新版本。
- */
 export function VersionConflictNotice({
 	title,
 	children,
@@ -65,7 +60,6 @@ export function VersionConflictNotice({
 	);
 }
 
-/** 對照面板的一列。 */
 export function ConflictRow({
 	label,
 	value,

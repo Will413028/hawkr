@@ -29,10 +29,9 @@ import {
 } from "../merchants/[id]/measure";
 
 export interface ActionState {
-	/** 隱藏的動作（伺服器說不能做且不需要說明）不渲染。 */
 	visible: boolean;
 	enabled: boolean;
-	/** 停用時並排顯示的原因；可以做時是空陣列。 */
+
 	reasons: string[];
 }
 
@@ -62,10 +61,6 @@ export interface ActionBar {
 	decideRemediation: ActionState;
 }
 
-/**
- * 操作列：修改與撤銷在不能做時停用並列出伺服器的原因（不隱藏）；結束、延後複審與兩種裁定的入口本身由狀態決定，不能做時隱藏。
- * 修改只要改理由、延長、縮短其中一個能做就可以開啟。
- */
 export function actionBar(measure: Measure): ActionBar {
 	const canEdit =
 		measure.canUpdateStatement || measure.canExtend || measure.canShorten;
@@ -85,9 +80,8 @@ export function actionBar(measure: Measure): ActionBar {
 }
 
 export interface UpdateForm {
-	/** 給賣家的理由。 */
 	statement: string;
-	/** 結束時間，`datetime-local` 的值（台北時間）；空字串＝沒填。 */
+
 	endTime: string;
 }
 
@@ -102,17 +96,12 @@ export function initialUpdateForm(
 	};
 }
 
-/** 理由欄不能編輯時，旁邊顯示的原因；可以編輯時是空陣列。 */
 export function statementLockReasons(measure: Measure): string[] {
 	return measure.canUpdateStatement
 		? []
 		: unavailableLabels(measure.updateStatementUnavailabilities);
 }
 
-/**
- * 結束時間欄的限制與說明。延長與縮短都可以：不設上限，下限是現在；只能縮短：上限是目前的結束時間、下限是現在；
- * 只能延長：下限是目前的結束時間；都不行：停用。限制之外的方向，旁邊顯示伺服器給的原因。
- */
 export function endTimeField(
 	measure: Measure,
 	now: Date,
@@ -150,10 +139,6 @@ export function endTimeField(
 
 export type UpdatePath = "statement" | "end_time";
 
-/**
- * 管理員自己改過的欄位：表單的值與開啟（或上次重讀時尚未動過）的基準不同。版本衝突重讀之後，沒動過的欄位不算改，
- * 不會因為它們與新版本不同就進 update_mask 而蓋掉別人的修改。改回基準的值不算改。
- */
 export function editedFields(
 	baseline: UpdateForm,
 	form: UpdateForm,
@@ -166,11 +151,6 @@ export function editedFields(
 	return edited;
 }
 
-/**
- * 重讀措施（版本衝突）之後把基準與表單對到新的措施：沒動過的欄位換成新措施的值，動過的欄位保留管理員的輸入與原本的基準；
- * 但新措施已經不許改的欄位（理由：can_update_statement 為 false；結束時間：can_extend 與 can_shorten 都是 false），
- * 欄位會停用，管理員改過的輸入也還原成新措施的值，不留一個看得到、卻不會送出的修改。
- */
 export function rebaseForm(
 	measure: Pick<
 		Measure,
@@ -196,10 +176,6 @@ export function rebaseForm(
 	return next;
 }
 
-/**
- * 實際要改的欄位（update_mask 的路徑）：管理員自己改過（editedFields）、而且伺服器此刻允許改的欄位。不能編輯的欄位不算；
- * 結束時間清空不算改（不支援清除，伺服器的 VIOLATION 依據也不許）；與目前相同的值（到分鐘）不算改。
- */
 export function updatePaths(
 	measure: Measure,
 	form: UpdateForm,
@@ -226,7 +202,6 @@ export function updatePaths(
 	return paths;
 }
 
-/** 送出前的檢查，與伺服器的規則一致（UpdateMeasure）；只檢查管理員實際改過的欄位。回傳第一個錯誤，沒有錯誤回 undefined。 */
 export function validateUpdate(
 	measure: Measure,
 	form: UpdateForm,
@@ -259,7 +234,6 @@ export function validateUpdate(
 	return undefined;
 }
 
-/** UpdateMeasure 的請求：update_mask 只列改過的欄位，measure 只帶那些欄位加 id 與 etag。呼叫前須先通過 validateUpdate 且至少改了一個欄位。 */
 export function buildUpdateMeasure(
 	measure: Measure,
 	form: UpdateForm,
@@ -299,13 +273,11 @@ export const REMEDIATION_REJECT_HINT =
 	"駁回會計入冷卻，賣家可能要等一段時間才能再請求";
 
 export interface DecideForm {
-	/** true 接受、false 駁回、null 還沒選。 */
 	accept: boolean | null;
 	reason: string;
 	revokeFindings: boolean;
 }
 
-/** 裁定理由的檢查（接受與駁回都必填，賣家看得到，1–2000 字）。沒有錯誤回 undefined；還沒選結果由送出鍵停用處理。 */
 export function validateDecision(form: DecideForm): string | undefined {
 	const reason = trimGoSpace(form.reason);
 	if (reason.length === 0) return "請填寫裁定理由。";
@@ -326,7 +298,6 @@ function decisionOf(form: DecideForm): MeasureRequestState {
 		: MeasureRequestState.REJECTED;
 }
 
-/** 一併撤銷認定只在接受申覆、而且伺服器說可以（can_revoke_findings）時送；駁回時送 true 伺服器會拒絕。 */
 export function buildDecideAppeal(
 	measure: Measure,
 	form: DecideForm,
@@ -353,7 +324,6 @@ export function buildDecideRemediation(
 	};
 }
 
-/** 撤銷可以選的原因：契約的 AdminRevokeReason 本來就只有管理員能選的值（系統寫入的原因不在裡面），這裡只去掉 UNSPECIFIED。順序同 enum。 */
 export type AdminRevokeOption = Exclude<
 	AdminRevokeReason,
 	AdminRevokeReason.UNSPECIFIED
@@ -365,7 +335,6 @@ export const REVOKE_REASON_OPTIONS: readonly AdminRevokeOption[] =
 			typeof value === "number" && value !== AdminRevokeReason.UNSPECIFIED,
 	);
 
-/** 是不是可選的撤銷原因（UNSPECIFIED 與不認得的值都不是）。 */
 export function isRevokeOption(
 	reason: AdminRevokeReason,
 ): reason is AdminRevokeOption {
@@ -389,13 +358,11 @@ export function buildRevoke(
 }
 
 export interface ScheduleForm {
-	/** 新的複審期限，`datetime-local` 的值（台北時間）。 */
 	reviewBy: string;
-	/** 為什麼延後（內部註記）。 */
+
 	note: string;
 }
 
-/** 內部註記的檢查（延後複審、新增註記共用）：1–2000 字。沒有錯誤回 undefined。 */
 export function noteError(value: string): string | undefined {
 	const note = trimGoSpace(value);
 	if (note.length === 0) return "請填寫內部註記。";
@@ -433,7 +400,6 @@ export function buildCreateNote(
 	return { measureId, note: { body: trimGoSpace(body) } };
 }
 
-/** 「賣家提出時是第 {r} 版，目前是第 {c} 版」。 */
 export function submittedVersionText(
 	submittedRevision: number,
 	currentRevision: number,
@@ -441,10 +407,6 @@ export function submittedVersionText(
 	return `賣家提出時是第 ${submittedRevision} 版，目前是第 ${currentRevision} 版`;
 }
 
-/**
- * 提出時的版本與目前版本有差異時，並列兩版的理由與期間。版本相同、或找不到其中一版（不是有效資料）時回 undefined。
- * 期間是該版的結束時間（沒有固定期間時沒有）。
- */
 export function revisionComparison(
 	measure: Pick<Measure, "revisions" | "currentRevision">,
 	submittedRevision: number,
@@ -467,10 +429,6 @@ export function revisionComparison(
 	return { submitted: view(submitted), current: view(current) };
 }
 
-/**
- * 佐證的連結：只收伺服器給的相對路徑（`/api/files/admin/…`），經同源 `/api/bff` 讀取（沿用 KYC 的 documentSrc）；
- * 路徑不合規時沒有 href，畫面只顯示名稱、不連出去。
- */
 export function evidenceLinks(
 	evidence: readonly Pick<Evidence, "position" | "viewUri">[],
 ): { label: string; href?: string }[] {

@@ -9,46 +9,38 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Outcome 是一筆通報的結果；值與 DB 的 reports_outcome_check、契約的 ReportOutcome 一致。
 type Outcome string
 
 const (
-	// OutcomeActionTaken 平台採取了措施；只會是案件裡的通報（DB 的 reports_action_taken_check）。
 	OutcomeActionTaken Outcome = "ACTION_TAKEN"
-	// OutcomeNoViolation 查過之後沒有違規。
+
 	OutcomeNoViolation Outcome = "NO_VIOLATION"
-	// OutcomeInsufficient 內容不足，無法判斷。
+
 	OutcomeInsufficient Outcome = "INSUFFICIENT"
-	// OutcomeDuplicate 與另一筆通報重複。
+
 	OutcomeDuplicate Outcome = "DUPLICATE"
-	// OutcomeAbusive 濫報。
+
 	OutcomeAbusive Outcome = "ABUSIVE"
 )
 
-// OutcomeValues 回傳全部結果，順序固定（可以設定的結果、可以選的決定都照這個順序）：已採取措施、未違規、內容不足、重複、濫報。
 func OutcomeValues() []Outcome {
 	return []Outcome{OutcomeActionTaken, OutcomeNoViolation, OutcomeInsufficient, OutcomeDuplicate, OutcomeAbusive}
 }
 
-// Negates 回報這個結果是否否定了通報（未違規、內容不足或濫報）：被否定的通報不能當認定的來源。
 func (o Outcome) Negates() bool {
 	return o == OutcomeNoViolation || o == OutcomeInsufficient || o == OutcomeAbusive
 }
 
-// Decision 是案件的決定，決定即結案；值與 DB 的 cases_close_check、契約的 CaseDecision 一致。
 type Decision string
 
 const (
-	// DecisionActionTaken 採取措施：結案時沒有結果的通報帶入「已採取措施」。
 	DecisionActionTaken Decision = "ACTION_TAKEN"
-	// DecisionNoAction 不採取措施：結案時沒有結果的通報帶入「未違規」。
+
 	DecisionNoAction Decision = "NO_ACTION"
 )
 
-// DecisionValues 回傳全部決定，順序固定：採取措施、不採取措施。
 func DecisionValues() []Decision { return []Decision{DecisionActionTaken, DecisionNoAction} }
 
-// DefaultOutcome 是結案時帶入沒有結果的通報的結果（API 的 DecisionOption.default_outcome）：採取措施是已採取措施，不採取措施是未違規。
 func (d Decision) DefaultOutcome() Outcome {
 	if d == DecisionActionTaken {
 		return OutcomeActionTaken
@@ -56,63 +48,51 @@ func (d Decision) DefaultOutcome() Outcome {
 	return OutcomeNoViolation
 }
 
-// CaseCloseReason 是案件結案的原因；值與 DB 的 cases_close_check、契約的 CaseCloseReason 一致。
 type CaseCloseReason string
 
 const (
-	// CaseClosedDecided 管理員決定（DecideCase）。
 	CaseClosedDecided CaseCloseReason = "DECIDED"
-	// CaseClosedNoReports 通報都移到其他案件，系統關閉，不是一次決定。
+
 	CaseClosedNoReports CaseCloseReason = "NO_REPORTS"
 )
 
-// CaseCloseReasonValues 回傳全部結案原因。
 func CaseCloseReasonValues() []CaseCloseReason {
 	return []CaseCloseReason{CaseClosedDecided, CaseClosedNoReports}
 }
 
-// ReportState 是通報此刻的處理狀態（契約的 ReportState）：由事實推導，不存。
 type ReportState string
 
 const (
-	// ReportStateAwaitingTriage 待分案：沒有案件也沒有結果。
 	ReportStateAwaitingTriage ReportState = "AWAITING_TRIAGE"
-	// ReportStateInCase 在進行中的案件裡、還沒有結果。
+
 	ReportStateInCase ReportState = "IN_CASE"
-	// ReportStateResolved 已有結果。
+
 	ReportStateResolved ReportState = "RESOLVED"
 )
 
-// ReportStateValues 回傳全部通報狀態。
 func ReportStateValues() []ReportState {
 	return []ReportState{ReportStateAwaitingTriage, ReportStateInCase, ReportStateResolved}
 }
 
-// CaseState 是案件此刻的狀態（契約的 CaseState）：由 closed_at 推導，不存。
 type CaseState string
 
 const (
-	// CaseStateOpen 進行中。
 	CaseStateOpen CaseState = "OPEN"
-	// CaseStateClosed 已結案（終態）。
+
 	CaseStateClosed CaseState = "CLOSED"
 )
 
-// CaseStateValues 回傳全部案件狀態。
 func CaseStateValues() []CaseState { return []CaseState{CaseStateOpen, CaseStateClosed} }
 
 const (
-	// ReportDefaultPageSize 與 ReportMaxPageSize 是通報清單（檢舉人、後台）的每頁筆數。
 	ReportDefaultPageSize int32 = 20
 	ReportMaxPageSize     int32 = 100
-	// MaxSupplements 是一筆通報最多的補充則數（超過時回 failed_precondition）。
+
 	MaxSupplements = 10
-	// MaxReportEvidence 是一筆通報（原通報加全部補充）最多的佐證張數，位置的上界。
+
 	MaxReportEvidence = MaxEvidence * (1 + MaxSupplements)
 )
 
-// Supplement 是同一位檢舉人在去重期間內再次送出、併入原通報的內容；只新增。EvidencePositions 是這則補充帶來的佐證在
-// 通報的佐證裡的位置（單筆讀取時載入）。
 type Supplement struct {
 	ID                uuid.UUID
 	Description       string
@@ -120,8 +100,6 @@ type Supplement struct {
 	CreatedAt         time.Time
 }
 
-// Report 是一次通報。檢舉人一定是登入的買家（ReporterBuyerID）。Supplements、Evidence 只在
-// 讀取單筆時載入；SupplementCount、LatestSupplementSeq、LatestSupplementAt、SupplementsSeenSeq、StoreName 在清單與單筆都帶（StoreName 在個資清理之後是 nil）。
 type Report struct {
 	ID                 uuid.UUID
 	StoreID            int64
@@ -140,19 +118,18 @@ type Report struct {
 	ResolutionNote     *string
 	Version            int64
 	SupplementCount    int
-	// LatestSupplementSeq 是最新一則補充的編號（max(Supplement.Seq)；沒有補充時 0），與 SupplementsSeenSeq 比較就是「有新的補充」。
+
 	LatestSupplementSeq int
 	LatestSupplementAt  *time.Time
-	// SupplementsSeenSeq 是管理員看過的最新補充的編號（Supplement.Seq；0 = 還沒看過任何補充），不是時間。
+
 	SupplementsSeenSeq   int
 	Supplements          []Supplement
 	Evidence             []Evidence
 	CreatedAt, UpdatedAt time.Time
-	// TriageDeadline 是待分案的期限（seller.review_report_triage）；不是待分案時 nil。由讀取通報的路徑填入，不是建構時就有。
+
 	TriageDeadline *Deadline
 }
 
-// State 是通報此刻的處理狀態；ListReports 的 state 篩選與它由資料集測試鎖住一致。
 func (r Report) State() ReportState {
 	switch {
 	case r.Outcome != nil:
@@ -163,7 +140,6 @@ func (r Report) State() ReportState {
 	return ReportStateAwaitingTriage
 }
 
-// EffectiveCategory 是生效的類別：在案件裡的是平台判定類別，其他是檢舉人選的類別（ListReports 的 category 篩選用的鍵）。
 func (r Report) EffectiveCategory() policy.Category {
 	if r.AssessedCategory != nil {
 		return *r.AssessedCategory
@@ -171,33 +147,22 @@ func (r Report) EffectiveCategory() policy.Category {
 	return r.Category
 }
 
-// HasUnseenSupplements 回報有沒有管理員還沒看過的補充：還沒有結果，而且存在編號大於 SupplementsSeenSeq（分案、移動與明確已讀時記下）的補充。
-// 比的是最新一則的編號（LatestSupplementSeq，max(seq)）而不是則數：與 SQL（db/queries/cases.sql 的 EXISTS seq > supplements_seen_seq、
-// MarkReportSupplementsSeen 記下 max(seq)）同一個定義，不依賴編號連號（DB 只保證 1..10 與每筆通報內唯一）。比編號不比時間，不依賴任何時鐘。
-// 讀取、案件結案帶入的預設結果、改案件嚴重度都不記（它們不是帶著這筆通報的 etag 做的）。有了結果的通報不再提醒（補充只併入還沒有結果的通報；
-// 結果是管理員設的，或案件結案時由決定帶入），所以設定結果不需要記。
 func (r Report) HasUnseenSupplements() bool {
 	return r.Outcome == nil && r.LatestSupplementSeq > r.SupplementsSeenSeq
 }
 
-// Supporting 回報結果有沒有否定這筆通報（沒有結果、已採取措施或重複，不是未違規、內容不足或濫報）：可以當認定的來源、預填進建立措施
-// （rb R2 的 3b 規則）。
 func (r Report) Supporting() bool { return r.Outcome == nil || !r.Outcome.Negates() }
 
-// SupplementBlock 說明檢舉人為什麼不能再補充一筆通報；SupplementAllowed 是可以補充。
 type SupplementBlock int
 
 const (
-	// SupplementAllowed 通報還沒有結果，補充數也未達上限。
 	SupplementAllowed SupplementBlock = iota
-	// SupplementBlockedByOutcome 通報已經有結果。
+
 	SupplementBlockedByOutcome
-	// SupplementBlockedByLimit 補充數已達 MaxSupplements。
+
 	SupplementBlockedByLimit
 )
 
-// SupplementBlockOf 是補充可不可以做的唯一判斷：有結果就不能補充（先判），補充數達 MaxSupplements 也不能。
-// Report.CanSupplement、API 的 can_supplement 與 AddSupplement 的前置檢查（含去重併入的補充）都經由它。
 func SupplementBlockOf(hasOutcome bool, supplementCount int) SupplementBlock {
 	switch {
 	case hasOutcome:
@@ -208,25 +173,18 @@ func SupplementBlockOf(hasOutcome bool, supplementCount int) SupplementBlock {
 	return SupplementAllowed
 }
 
-// SupplementBlock 回這筆通報此刻的補充可用性；SupplementCount 必須已載入；檢舉人路徑回傳的 Report（BuyerReports、單筆讀取、Submit 併入與 AddSupplement）都已帶入，新建的通報是 0。
 func (r Report) SupplementBlock() SupplementBlock {
 	return SupplementBlockOf(r.Outcome != nil, r.SupplementCount)
 }
 
-// CanSupplement 說明檢舉人此刻能不能補充這筆通報。
 func (r Report) CanSupplement() bool { return r.SupplementBlock() == SupplementAllowed }
 
-// ReportMove 是一次把通報移到其他案件的紀錄（append-only）。
 type ReportMove struct {
 	ReportID, FromCaseID, ToCaseID uuid.UUID
 	AdminID                        int64
 	MovedAt                        time.Time
 }
 
-// Case 是案件：同一家店、同一個平台判定類別，同時最多一個進行中的案件。Category 是案件的類別（平台判定類別，Assessable 的子集）。Severity 在開案時決定，之後只經
-// ChangeCaseSeverity 修改。ReportCount、UnresolvedReportCount、UnseenSupplementReports 與 StoreName 在清單與單筆都帶；Moves 在單筆讀取時載入。
-// UpdatedAt 是上一次「處理」的時間：成員進出、成員有了結果、改嚴重度、結案；補充、註記與措施不改它。
-// UnseenSupplementReports 是有補充還沒被管理員看過的成員數（Report.HasUnseenSupplements 的計數），不看 UpdatedAt。
 type Case struct {
 	ID                      uuid.UUID
 	StoreID                 int64
@@ -246,17 +204,14 @@ type Case struct {
 	UnseenSupplementReports int
 	Moves                   []ReportMove
 	UpdatedAt               time.Time
-	// OpenInquiryID 是還沒結束的詢問（每個案件最多一筆）；沒有時 nil。在清單與單筆都帶（每頁一支固定查詢：OpenCaseInquiries）。
-	// 「待決定」的開始時間只在 DecideDeadline.Start（seller.review_case_decision）。
+
 	OpenInquiryID *uuid.UUID
-	// DecideDeadline 是待決定的期限（seller.review_case_decision）；義務不在時 nil。由 caseFacts 填入。
+
 	DecideDeadline *Deadline
 }
 
-// Open 回報案件是否進行中。
 func (c Case) Open() bool { return c.ClosedAt == nil }
 
-// State 是案件此刻的狀態。
 func (c Case) State() CaseState {
 	if c.Open() {
 		return CaseStateOpen
@@ -264,34 +219,30 @@ func (c Case) State() CaseState {
 	return CaseStateClosed
 }
 
-// AwaitingSeller 是「等賣家」：進行中而且有還沒結束的詢問（rb R3 的推導，不儲存）。
 func (c Case) AwaitingSeller() bool { return c.Open() && c.OpenInquiryID != nil }
 
-// ReportBlock 是通報此刻不能做某個動作的一個原因；原因的句子是 Text。
 type ReportBlock string
 
 const (
-	// ReportBlockResolved 已有結果。
 	ReportBlockResolved ReportBlock = "RESOLVED"
-	// ReportBlockAlreadyTriaged 已在案件裡。
+
 	ReportBlockAlreadyTriaged ReportBlock = "ALREADY_TRIAGED"
-	// ReportBlockNeedsCase 還沒分案（已採取措施只能設在案件裡的通報）。
+
 	ReportBlockNeedsCase ReportBlock = "NEEDS_CASE"
-	// ReportBlockNoActionBasis 案件還沒有可以說「已採取措施」的作為（沒有導出的措施，也沒有成員的結果是已採取措施）。
+
 	ReportBlockNoActionBasis ReportBlock = "NO_ACTION_BASIS"
-	// ReportBlockNotInOpenCase 不在進行中的案件裡。
+
 	ReportBlockNotInOpenCase ReportBlock = "NOT_IN_OPEN_CASE"
-	// ReportBlockFindingSource 是某個認定的來源。
+
 	ReportBlockFindingSource ReportBlock = "FINDING_SOURCE"
-	// ReportBlockLastReportWithMeasure 是案件唯一的成員，而案件有導出的措施（有導出措施的案件不會因移動而變空）。
+
 	ReportBlockLastReportWithMeasure ReportBlock = "LAST_REPORT_WITH_MEASURE"
-	// ReportBlockNegated 結果是未違規、內容不足或濫報。
+
 	ReportBlockNegated ReportBlock = "NEGATED"
-	// ReportBlockStoreClosed 店家已關閉。
+
 	ReportBlockStoreClosed ReportBlock = "STORE_CLOSED"
 )
 
-// ReportBlockValues 回傳全部通報不能做動作的原因。
 func ReportBlockValues() []ReportBlock {
 	return []ReportBlock{
 		ReportBlockResolved, ReportBlockAlreadyTriaged, ReportBlockNeedsCase, ReportBlockNoActionBasis, ReportBlockNotInOpenCase,
@@ -299,7 +250,6 @@ func ReportBlockValues() []ReportBlock {
 	}
 }
 
-// Text 是原因給後台看的一句話（只有 zh-TW）；指令被擋下時錯誤的訊息取第一個原因的句子。不認得的原因回零值（Text 是空字串）。
 func (b ReportBlock) Text() uitext.Message {
 	switch b {
 	case ReportBlockResolved:
@@ -324,27 +274,24 @@ func (b ReportBlock) Text() uitext.Message {
 	return uitext.Message{}
 }
 
-// CaseBlock 是案件此刻不能做某個動作的一個原因；原因的句子是 Text（部分原因的句子依動作而不同）。
 type CaseBlock string
 
 const (
-	// CaseBlockClosed 案件已結案。
 	CaseBlockClosed CaseBlock = "CLOSED"
-	// CaseBlockNoActionBasis 還沒有可以說「採取措施」的作為（沒有導出的措施，也沒有成員的結果是已採取措施）。
+
 	CaseBlockNoActionBasis CaseBlock = "NO_ACTION_BASIS"
-	// CaseBlockUnrevokedMeasureExists 有未撤銷的導出措施。
+
 	CaseBlockUnrevokedMeasureExists CaseBlock = "UNREVOKED_MEASURE_EXISTS"
-	// CaseBlockReportActionTaken 有成員的結果是已採取措施。
+
 	CaseBlockReportActionTaken CaseBlock = "REPORT_ACTION_TAKEN"
-	// CaseBlockStoreClosed 店家已關閉。
+
 	CaseBlockStoreClosed CaseBlock = "STORE_CLOSED"
-	// CaseBlockInquiryOpen 已經有一筆還沒結束的詢問。
+
 	CaseBlockInquiryOpen CaseBlock = "INQUIRY_OPEN"
-	// CaseBlockStorePurged 店家的個資已依保留期限清除，沒有聯絡資料可以詢問賣家（只是關店不擋）。
+
 	CaseBlockStorePurged CaseBlock = "STORE_PURGED"
 )
 
-// CaseBlockValues 回傳全部案件不能做動作的原因。
 func CaseBlockValues() []CaseBlock {
 	return []CaseBlock{
 		CaseBlockClosed, CaseBlockNoActionBasis, CaseBlockUnrevokedMeasureExists, CaseBlockReportActionTaken, CaseBlockStoreClosed,
@@ -352,23 +299,20 @@ func CaseBlockValues() []CaseBlock {
 	}
 }
 
-// CaseAction 是案件上有前置條件的動作；CaseBlock.Text 依它選句（已結案時，連結措施的句子說明是不能再從案件建立措施）。
 type CaseAction string
 
 const (
-	// CaseActionDecide 決定（結案）。
 	CaseActionDecide CaseAction = "DECIDE"
-	// CaseActionChangeSeverity 改嚴重度。
+
 	CaseActionChangeSeverity CaseAction = "CHANGE_SEVERITY"
-	// CaseActionLinkMeasure 把新的措施記為這個案件導出的措施。
+
 	CaseActionLinkMeasure CaseAction = "LINK_MEASURE"
-	// CaseActionCreateMeasure 從案件建立警告、停權或風險措施。
+
 	CaseActionCreateMeasure CaseAction = "CREATE_MEASURE"
-	// CaseActionCreateInquiry 對案件的賣家發詢問。
+
 	CaseActionCreateInquiry CaseAction = "CREATE_INQUIRY"
 )
 
-// Text 是原因給後台看的一句話（只有 zh-TW）；指令被擋下時錯誤的訊息取第一個原因的句子。不認得的原因回零值（Text 是空字串）。
 func (b CaseBlock) Text(action CaseAction) uitext.Message {
 	switch b {
 	case CaseBlockClosed:
@@ -392,32 +336,26 @@ func (b CaseBlock) Text(action CaseAction) uitext.Message {
 	return uitext.Message{}
 }
 
-// CaseFacts 是判斷案件能做什麼需要的事實：同一個讀取快照，或指令裡鎖住之後讀。
 type CaseFacts struct {
 	Case               Case
-	StoreClosed        bool // 案件的店家（stint）已關閉
-	StorePurged        bool // 案件的店家（stint）的個資已依保留期限清除（pii_purged_at）
-	ActionTakenReports int  // 結果是已採取措施的成員數
-	ResultingMeasures  int  // 導出的措施數，不論狀態（案件導出的措施的定義見 db/queries/cases.sql 的 CaseMeasureCounts）
-	UnrevokedMeasures  int  // 其中未撤銷的
+	StoreClosed        bool
+	StorePurged        bool
+	ActionTakenReports int
+	ResultingMeasures  int
+	UnrevokedMeasures  int
 }
 
-// ActionTakenSupported 回報已經有作為可以說「已採取措施」：有導出的措施（已撤銷的也算：措施做過就是採取過措施，撤銷是之後的更正，不改寫當時的決定），
-// 或已有成員的結果是已採取措施。案件的「採取措施」與成員個別的「已採取措施」共用它；它也保證每個進行中的案件至少有一個可以選的決定
-// （不成立時沒有任何導出措施，也沒有已採取措施的成員，「不採取措施」可選）。
 func (f CaseFacts) ActionTakenSupported() bool {
 	return f.ResultingMeasures > 0 || f.ActionTakenReports > 0
 }
 
-// CaseAvailability 是案件每個動作不能做的原因，空的就是可以做。
 type CaseAvailability struct {
 	Decide                                     map[Decision][]CaseBlock
 	ChangeSeverity, LinkMeasure, CreateMeasure []CaseBlock
-	// CreateInquiry 是對賣家發詢問：案件進行中、店家的個資還沒清除（只是關店不擋）、沒有還沒結束的詢問。
+
 	CreateInquiry []CaseBlock
 }
 
-// DecisionOptions 是此刻可以選的決定（固定順序）；進行中的案件至少有一個。
 func (a CaseAvailability) DecisionOptions() []Decision {
 	var out []Decision
 	for _, d := range DecisionValues() {
@@ -428,8 +366,6 @@ func (a CaseAvailability) DecisionOptions() []Decision {
 	return out
 }
 
-// Availability 是案件每個動作不能做的原因（依序列出，錯誤取第一個）。這是唯一的寫法：API 的 can_*、decision_options 與指令的前置檢查都只看它；
-// 新增或改動條件時改這個函式，不另寫布林判斷（同 Measure.*UnavailableReasons 的規則）。
 func (f CaseFacts) Availability() CaseAvailability {
 	c := f.Case
 	a := CaseAvailability{Decide: make(map[Decision][]CaseBlock, 2)}
@@ -470,21 +406,18 @@ func (f CaseFacts) Availability() CaseAvailability {
 	return a
 }
 
-// ReportFacts 是判斷通報能做什麼需要的事實；Case 是它所在的案件（沒有時 nil）：帶成員統計與導出的措施數，移動要看案件上有沒有措施。
 type ReportFacts struct {
 	Report        Report
 	StoreClosed   bool
 	Case          *CaseFacts
-	FindingSource bool // 是某個認定的來源（finding_reports）
+	FindingSource bool
 }
 
-// ReportAvailability 是通報每個動作不能做的原因，空的就是可以做。Resolve 是每個結果不能設的原因。
 type ReportAvailability struct {
 	Triage, Move, CiteAsSource []ReportBlock
 	Resolve                    map[Outcome][]ReportBlock
 }
 
-// AvailableOutcomes 是此刻可以設定的結果（固定順序）。
 func (a ReportAvailability) AvailableOutcomes() []Outcome {
 	var out []Outcome
 	for _, o := range OutcomeValues() {
@@ -495,7 +428,6 @@ func (a ReportAvailability) AvailableOutcomes() []Outcome {
 	return out
 }
 
-// Availability 是通報每個動作不能做的原因（依序列出，錯誤取第一個）；唯一的寫法，同 CaseFacts.Availability。
 func (f ReportFacts) Availability() ReportAvailability {
 	r := f.Report
 	resolved := r.Outcome != nil
@@ -544,28 +476,22 @@ func (f ReportFacts) Availability() ReportAvailability {
 	return a
 }
 
-// TriageTarget 是通報分案或移動到平台判定類別 Category 時，這家店此刻的去處：Case 是那個類別進行中的案件（加入它），nil 是沒有（開新案件）。
 type TriageTarget struct {
 	Category policy.Category
 	Case     *Case
 }
 
-// AdminReport 是後台看到的一筆通報：通報本身加上此刻可以做的動作（同一個讀取、同一個 Availability）。Targets 只在單筆讀取、而且此刻可以分案或移動時有值
-// （每個可判定的類別一筆；移動時不含目前的類別）。
 type AdminReport struct {
 	Report
 	Availability ReportAvailability
 	Targets      []TriageTarget
 }
 
-// AdminCase 是後台看到的一個案件：案件本身加上此刻可以做的動作。
 type AdminCase struct {
 	Case
 	Availability CaseAvailability
 }
 
-// SubmitReportInput 是提出通報（檢舉）的輸入；空字串表示沒有提供。ReporterBuyerID 必須大於零（呼叫方解析的業務鍵），佐證由 AccountID（同一個登入者的帳號）上傳；
-// AccountID 大於零而店家屬於那個帳號時不能檢舉自己的店。
 type SubmitReportInput struct {
 	StoreID            int64
 	ProductID, OrderNo string
@@ -576,7 +502,6 @@ type SubmitReportInput struct {
 	EvidenceTokens     []string
 }
 
-// AddSupplementInput 是檢舉人為自己的通報主動補充的輸入：BuyerID 是呼叫者的買家（通報必須是他的），佐證由 AccountID 上傳。
 type AddSupplementInput struct {
 	ReportID       uuid.UUID
 	BuyerID        int64
@@ -585,31 +510,24 @@ type AddSupplementInput struct {
 	EvidenceTokens []string
 }
 
-// SubmitReportResult 是提出通報的結果。ReportID 一定有值。Supplemented 表示去重期間內已有同一個檢舉人、還沒有結果的通報，這次的內容補充到它、沒有新增。
-// Report：新增時有值；補充時是原本那一筆（去重的鍵含買家，所以一定是呼叫者自己的）。
 type SubmitReportResult struct {
 	ReportID     uuid.UUID
 	Report       *Report
 	Supplemented bool
-	// Notice 是補充到原通報時給檢舉人看的那一句（請求語系的伺服器句子：它說的是伺服器的去重規則）；只有 Supplemented 時有值。
+
 	Notice uitext.Message
 }
 
-// CaseTarget 是分案或移動的明確意圖，剛好設一個：Join 是加入這家店這個類別進行中的案件（讀到的案件 ID 與版本），OpenNew 是開新案件（嚴重度）。
-// 意圖此刻不成立（案件已關閉或版本前進、或這個類別已經有了進行中的案件）時回案件版本衝突，讓使用者重新確認。
 type CaseTarget struct {
 	Join    *JoinCase
 	OpenNew *Severity
 }
 
-// JoinCase 是加入一個進行中的案件；ExpectedVersion 是讀到的案件的版本。
 type JoinCase struct {
 	CaseID          uuid.UUID
 	ExpectedVersion int64
 }
 
-// TriageReportInput 是分案的輸入：AssessedCategory 是平台判定類別（Assessable 的子集）；Target 是去處（加入進行中的案件，或開新案件並給嚴重度；嚴重度以案件為準）。
-// ExpectedVersion 是讀到的通報的版本。
 type TriageReportInput struct {
 	ReportID         uuid.UUID
 	AdminID          int64
@@ -618,7 +536,6 @@ type TriageReportInput struct {
 	ExpectedVersion  int64
 }
 
-// ResolveReportInput 是設定結果的輸入：Note 是給檢舉人的結果說明（最多 2000 字，選填）。
 type ResolveReportInput struct {
 	ReportID        uuid.UUID
 	AdminID         int64
@@ -627,13 +544,11 @@ type ResolveReportInput struct {
 	ExpectedVersion int64
 }
 
-// MarkSupplementsSeenInput 是記下管理員看過通報補充的輸入：ExpectedVersion 是讀到補充時的通報版本。
 type MarkSupplementsSeenInput struct {
 	ReportID        uuid.UUID
 	ExpectedVersion int64
 }
 
-// MoveReportInput 是移到其他案件（改平台判定類別）的輸入：AssessedCategory 必須和目前的不同；Target 的規則同 TriageReportInput。
 type MoveReportInput struct {
 	ReportID         uuid.UUID
 	AdminID          int64
@@ -642,13 +557,11 @@ type MoveReportInput struct {
 	ExpectedVersion  int64
 }
 
-// MoveReportResult 是移動的結果；SourceCaseClosed 表示原案件因為通報都移走而以 NO_REPORTS 關閉。
 type MoveReportResult struct {
 	Report           AdminReport
 	SourceCaseClosed bool
 }
 
-// DecideCaseInput 是決定（結案）的輸入：Note 是給檢舉人的結果說明（最多 2000 字，選填），帶入還沒有結果的通報。
 type DecideCaseInput struct {
 	CaseID          uuid.UUID
 	AdminID         int64
@@ -657,7 +570,6 @@ type DecideCaseInput struct {
 	ExpectedVersion int64
 }
 
-// ChangeCaseSeverityInput 是改嚴重度的輸入：Severity 必須和目前的不同；Note 是原因（1 到 2000 字），寫成案件的一則內部註記。
 type ChangeCaseSeverityInput struct {
 	CaseID          uuid.UUID
 	AdminID         int64
@@ -666,17 +578,13 @@ type ChangeCaseSeverityInput struct {
 	ExpectedVersion int64
 }
 
-// ReportCursor 是通報列表的 keyset 位置（依建立時間；方向由篩選決定：待分案與案件的成員舊到新，其他新到舊）。
 type ReportCursor struct {
 	CreatedAt time.Time
 	ID        uuid.UUID
 }
 
-// Valid 回報 page token 解出來的位置是否完整。
 func (c ReportCursor) Valid() bool { return c.ID != uuid.Nil() && !c.CreatedAt.IsZero() }
 
-// ReportListInput 是 admin 通報清單的輸入；State、Category 為 nil、StoreID 為 0、CaseID 為 nil、CitableAsSource 為 false 時不篩。Category 是生效的類別（案件裡的是平台判定類別，
-// 其他是檢舉人選的類別）。CitableAsSource 只列此刻可以當認定來源的通報（Availability 的 CiteAsSource 沒有原因：店家沒有關閉、結果沒有否定它）。
 type ReportListInput struct {
 	State           *ReportState
 	Category        *policy.Category
@@ -687,57 +595,48 @@ type ReportListInput struct {
 	After           *ReportCursor
 }
 
-// OldestFirst 回報這個清單是否依建立時間舊到新（待分案與案件成員的處理順序，等最久的在最前面）。
 func (in ReportListInput) OldestFirst() bool {
 	return in.CaseID != nil || (in.State != nil && *in.State == ReportStateAwaitingTriage)
 }
 
-// BuyerReportListInput 是登入的檢舉人自己的通報列表。
 type BuyerReportListInput struct {
 	BuyerID  int64
 	PageSize int32
 	After    *ReportCursor
 }
 
-// ReportPage 是一頁通報（檢舉人自己的）；Next 為 nil 表示沒有下一頁。
 type ReportPage struct {
 	Items []Report
 	Next  *ReportCursor
 }
 
-// AdminReportPage 是一頁後台的通報；Next 為 nil 表示沒有下一頁。
 type AdminReportPage struct {
 	Items []AdminReport
 	Next  *ReportCursor
 }
 
-// CaseCursor 是案件列表的 keyset 位置（開案時間新到舊）。
 type CaseCursor struct {
 	OpenedAt time.Time
 	ID       uuid.UUID
 }
 
-// Valid 回報 page token 解出來的位置是否完整。
 func (c CaseCursor) Valid() bool { return c.ID != uuid.Nil() && !c.OpenedAt.IsZero() }
 
-// CaseListInput 是 admin 案件清單的輸入；State、Category 為 nil、StoreID 為 0 時不篩。
 type CaseListInput struct {
 	State    *CaseState
 	Category *policy.Category
 	StoreID  int64
-	// AwaitingSeller 為 true 只列進行中而且有還沒結束的詢問的案件（Case.AwaitingSeller）；和 State = CLOSED 一起設回 invalid_argument。
+
 	AwaitingSeller bool
 	PageSize       int32
 	After          *CaseCursor
 }
 
-// AdminCasePage 是一頁案件；Next 為 nil 表示沒有下一頁。
 type AdminCasePage struct {
 	Items []AdminCase
 	Next  *CaseCursor
 }
 
-// ReportReceived 在每次送出的 transaction 內發出：新的檢舉或補充（SupplementID）。A8 用站內通知回覆檢舉人（ReporterBuyerID）。
 type ReportReceived struct {
 	OccurredAt      time.Time
 	EventID         uuid.UUID
@@ -748,7 +647,6 @@ type ReportReceived struct {
 	Category        policy.Category
 }
 
-// ReportResolved 在通報有了結果的 transaction 內發出，每筆通報一次：個別設定、直接結掉或案件結案帶入都算。CaseID 是通報所在的案件（沒有案件時 nil）。
 type ReportResolved struct {
 	OccurredAt      time.Time
 	EventID         uuid.UUID

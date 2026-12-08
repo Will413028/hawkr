@@ -23,29 +23,6 @@ import {
 } from "@/lib/notifications/watch";
 import type { SseConnectionStatus } from "@/lib/sse/client";
 
-/**
- * Single source of truth for the navbar bell's unread badge.
- *
- * Why a context (vs. a hook that owns its own state in every consumer):
- * the badge and the notifications list page need to agree instantly when
- * the user marks notifications read. With the count hoisted into a provider,
- * the list page's mutate path can adjust the shared count synchronously
- * (`setCount(0)` / `decrement(1)`) and the bell rerenders the same tick.
- *
- * The provider owns the tab's `WatchNotifications` stream for the active
- * workspace's audience (`lib/notifications/watch.ts`). The stream only says
- * "the inbox changed" and carries the absolute unread count:
- *
- *   - inbox signal → set the count, refetch the active notification lists and
- *     forward the signal on `NOTIFICATION_SIGNAL_EVENT` (toasts, invoice hooks).
- *   - reconnect after an abnormal end (signals may have been missed) → re-read
- *     the unread baseline and refetch the active lists once.
- *   - the stream giving up (`unavailable`) → one recovery read, not polling.
- *
- * Connection status is read with `useNotificationStreamStatus`. The seller
- * workspace signals are forwarded on `SELLER_WORKSPACE_SIGNAL_EVENT` (no second stream).
- */
-
 const ALL_STATE_REFRESH_HINTS: number[] = [
 	StateRefreshHint.ORDER,
 	StateRefreshHint.AFTER_SALE,
@@ -178,15 +155,10 @@ export function NotificationUnreadProvider({
 	);
 }
 
-/** Status of the tab's single realtime connection ("idle" outside the provider). */
 export function useNotificationStreamStatus(): SseConnectionStatus {
 	return React.useContext(NotificationStreamStatusContext);
 }
 
-/**
- * Read the shared unread count. Outside the provider returns a no-op
- * snapshot (count 0) so server-rendered fallback paths don't crash.
- */
 export function useNotificationUnread(): UnreadCountState {
 	const ctx = React.useContext(NotificationUnreadContext);
 	if (ctx) return ctx;

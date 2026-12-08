@@ -169,7 +169,6 @@ func (h *App) GetMyKYC(ctx context.Context, _ *connect.Request[pb.GetMyKYCReques
 	return connect.NewResponse(&pb.GetMyKYCResponse{Application: toKYC(ctx, app)}), nil
 }
 
-// SubmitKYC 的身分比對沒有通過時，模組回固定文字的 failed_precondition（不透露欄位或帳號）；這裡原樣交回，不加任何細節。
 func (h *App) SubmitKYC(ctx context.Context, req *connect.Request[pb.SubmitKYCRequest]) (*connect.Response[pb.SubmitKYCResponse], error) {
 	current, err := storeFrom(ctx)
 	if err != nil {

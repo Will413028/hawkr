@@ -9,11 +9,6 @@ export interface SellerCardProductState<T> {
 	status: SellerCardProductStatus;
 }
 
-/**
- * Prefer the richer market payload, but distinguish an authoritative empty
- * fallback from a failed fallback. Unknown product state must never be shown as
- * "沒有上架商品".
- */
 export function resolveSellerCardProductState<T>(
 	rich: ProductSource<T> | null,
 	lean: ProductSource<T> | null | undefined,

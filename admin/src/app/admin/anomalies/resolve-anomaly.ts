@@ -17,7 +17,6 @@ import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { paymentPaymentAnomalyResolutionReason } from "@hawkr/ui-text/keys";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 
-/** 列上可結案的位置；稱呼用 `TARGET_NOUN[slot]`，不從 enum 成員選文字（這個 enum 的文字不在共用目錄）。 */
 export type ResolveSlot =
 	| "payment"
 	| "transfer"
@@ -43,17 +42,16 @@ const KIND_OF_SLOT: Readonly<Record<ResolveSlot, PaymentAnomalyKind>> = {
 
 export interface ResolveTarget {
 	slot: ResolveSlot;
-	/** 物件 ID：付款、轉帳、退款的 ID；收回是撤回列 ID；補差額是退款 ID。 */
+
 	id: string;
 }
 
-/** 核對的結果；空字串是還沒選。 */
 export type ResolveOutcomeKey = "" | "succeeded" | "failed";
 
 export interface ResolveDraft {
 	outcome: ResolveOutcomeKey;
 	evidence: string;
-	/** UNSPECIFIED 是還沒選。 */
+
 	reason: PaymentAnomalyResolutionReason;
 	note: string;
 }
@@ -65,7 +63,6 @@ export const EMPTY_RESOLVE_DRAFT: ResolveDraft = {
 	note: "",
 };
 
-/** 契約的備註長度：去除首尾空白後 1 到 255 個字元（以 Unicode 字元計）。 */
 export const NOTE_MAX_RUNES = 255;
 
 export type ResolveInvalid =
@@ -75,10 +72,6 @@ export type ResolveInvalid =
 	| "note"
 	| "noteTooLong";
 
-/**
- * 契約的原因與結果相容規則：PROVIDER_EXECUTED_NOT_RECORDED 只搭配成功，PROVIDER_NOT_EXECUTED 只搭配失敗，
- * DUPLICATE 與 OTHER 搭配任一結果。還沒選結果時列出全部。
- */
 export function reasonOptions(
 	outcome: ResolveOutcomeKey,
 ): PaymentAnomalyResolutionReason[] {
@@ -91,7 +84,6 @@ export function reasonOptions(
 	];
 }
 
-/** 原因的顯示文字，取自共用文案目錄。 */
 export function reasonText(reason: PaymentAnomalyResolutionReason): string {
 	return staffTextOrUnknown(paymentPaymentAnomalyResolutionReason(reason));
 }
@@ -116,7 +108,6 @@ export function transferResolveTargets(t: PaymentTransfer): ResolveTarget[] {
 		: [];
 }
 
-/** 一筆退款可以同時有退款、收回（每個撤回列各一個）、補差額三種異常。 */
 export function refundResolveTargets(r: PaymentRefund): ResolveTarget[] {
 	const targets: ResolveTarget[] = [];
 	if (r.status === PaymentRefundStatus.ANOMALY) {
@@ -133,7 +124,6 @@ export function refundResolveTargets(r: PaymentRefund): ResolveTarget[] {
 	return targets;
 }
 
-/** 回傳第一個不合的欄位；合法回 null。證據只在成功結案時必填；原因必須與結果相容。 */
 export function validateResolveDraft(
 	draft: ResolveDraft,
 ): ResolveInvalid | null {
@@ -155,7 +145,6 @@ const OUTCOME_OF_KEY: Readonly<
 	failed: PaymentAnomalyOutcome.FAILED,
 };
 
-/** 失敗結案不帶證據：選過成功、填了 ID 又改選失敗時，輸入框的內容不能漏進請求。 */
 export function resolveAnomalyRequest(
 	target: ResolveTarget,
 	draft: ResolveDraft,

@@ -19,19 +19,13 @@ import {
 	toLocalInput,
 } from "./measure";
 
-/** 一個新認定最多的來源通報數（NewFinding.source_report_ids 的上限）。 */
 export const SOURCE_REPORTS_MAX = 20;
 
-/**
- * 種類下拉的選項順序：違規依據只有警告與停權（終止合作有自己的對話框）。選項的值是請求 oneof 的 case
- * （`CreateMeasureRequest.measure`），標籤用目錄的種類名詞（`kind`）；沒有選是 `case: undefined`。
- */
 export const VIOLATION_MEASURE_OPTIONS = [
 	{ case: "warning", kind: MeasureKind.WARNING },
 	{ case: "suspension", kind: MeasureKind.SUSPENSION },
 ] as const;
 
-/** 選到的種類，形狀同 `CreateMeasureRequest.measure` 的 oneof：結束時間只存在於停權（`datetime-local` 的字串，空字串＝沒填）。 */
 export type ViolationMeasureChoice =
 	| { case: undefined }
 	| { case: "warning" }
@@ -44,49 +38,37 @@ export const VIOLATION_SEVERITY_OPTIONS: readonly ViolationSeverity[] = [
 	ViolationSeverity.CRITICAL,
 ];
 
-/** 對話框的輸入。 */
 export interface ViolationMeasureForm {
 	measure: ViolationMeasureChoice;
 	category: PolicyCategory;
 	severity: ViolationSeverity;
-	/** 成立新認定的通報 id（同一家店、沒有判定不成立）；可以不選。集合：送出時排序（sortedIds）。 */
+
 	sourceReportIds: readonly string[];
-	/** 一併引用的既有認定 id；可以不選。集合：送出時排序（sortedIds）。 */
+
 	citedFindingIds: readonly string[];
-	/** 給賣家的理由。 */
+
 	statement: string;
-	/** 第一則內部註記（賣家看不到）。 */
+
 	note: string;
-	/** 從案件建立時的案件 id；沒有或空字串是不連案件。 */
+
 	sourceCaseId?: string;
-	/** 從主管機關來函建立時的來函 id；沒有或空字串是不連來函。 */
+
 	sourceAuthorityOrderId?: string;
-	/** 成立新認定的主管機關來函（集合，送出時排序，見 sortedIds）；從來函建立時是那一份來函。 */
+
 	sourceAuthorityOrderIds?: readonly string[];
 }
 
-/**
- * 對話框開啟時的初始值：只是 `useState` 的初始值，之後每一欄都可以改，必填的檢查照常；沒給的欄位維持空白。
- * 從發票申訴的停權建議開啟時帶種類、結束時間與理由（measureInitialFromSuggestion），類別不預填，由管理員選；
- * 從通報詳情開啟時帶預先勾選的來源通報。
- */
 export interface CreateMeasureInitial {
-	/** 預選的種類；停權的結束時間是 `datetime-local` 的字串（台北時間）。 */
 	measure?: { case: "warning" } | { case: "suspension"; endTime?: string };
-	/** 給賣家的理由。 */
+
 	statement?: string;
 	category?: PolicyCategory;
-	/** 預先勾選的來源通報（id 的集合）。 */
+
 	sourceReportIds?: readonly string[];
-	/** 成立新認定的來源來函（id 的集合）；從主管機關來函開啟時是那一份來函。 */
+
 	sourceAuthorityOrderIds?: readonly string[];
 }
 
-/**
- * 發票申訴的停權建議帶進建立措施對話框的初始值（3b 修訂 6-1）：種類是停權；結束時間是 now 加建議的天數，天數是空字串、0 或
- * 不是正整數時不預填，送出時由「請填寫結束時間。」擋下；理由是建議的原文，空字串時不預填；類別不預填，由管理員選。
- * 發票模組只提建議、沒有任何人因此被停權，所以這些值都只是起點，每一欄都可以改。時間一律由呼叫端傳入（now），這裡不讀時鐘。
- */
 export function measureInitialFromSuggestion(
 	suggestion: { suggestedSuspendDays: string; suggestedReason: string },
 	now: Date,
@@ -110,13 +92,6 @@ export function measureInitialFromSuggestion(
 	return initial;
 }
 
-/**
- * 送出前的檢查，與伺服器的規則一致（CreateMeasureRequest）：種類（oneof 的 case）是警告或停權；類別與嚴重度必須是選項裡的值；
- * 來源通報不超過上限、不重複；理由與註記去掉前後空白後 1–2000 字；停權的結束時間必填、晚於現在，警告不帶結束時間。
- * 回傳第一個錯誤，沒有錯誤回 undefined。
- * `resend` 是同一份內容的重送（沿用上一次的 request_id）：上一次可能已經建立成功，伺服器依 request_id 回傳原本的措施，
- * 與現在的時間無關，所以不再用現在的時間檢查結束時間；格式與必填照常檢查。
- */
 export function validateViolationMeasure(
 	form: ViolationMeasureForm,
 	now: Date,
@@ -153,11 +128,6 @@ export function validateViolationMeasure(
 	return undefined;
 }
 
-/**
- * CreateMeasure 的請求：違規依據的警告或停權。新認定一定有（類別、嚴重度、來源通報），既有認定選填；理由與註記送去掉前後空白的內容；
- * 來源通報與引用的認定是集合，排序後送出（同一組選擇不論勾選順序都是同一個請求）。
- * 呼叫前須先通過 validateViolationMeasure（種類、類別、嚴重度或結束時間不是有效值時丟例外，不送出缺值的請求）。
- */
 export function buildCreateViolationMeasure(
 	requestId: string,
 	storeId: string,
@@ -208,10 +178,6 @@ export function buildCreateViolationMeasure(
 	}
 }
 
-/**
- * 輸入內容的鍵：去掉前後空白後的內容，與送出的請求一一對應（警告沒有結束時間，不納入；來源通報與引用的認定用排序後的清單）。
- * 與 request_id 一起用（measure.ts 的 requestIdFor）。
- */
 export function violationMeasureRequestKey(
 	storeId: string,
 	form: ViolationMeasureForm,

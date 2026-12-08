@@ -26,10 +26,6 @@ func TestPrivateNoStore_SetsHeaderOnSuccess(t *testing.T) {
 	}
 }
 
-// TestPrivateNoStore_SetsHeaderOnAbortedRequest 釘住這支中介層存在的主要理由：
-// JWTAuth 這類 gate 以 AbortWithStatusJSON 早退，那條 401 一樣不能被任何快取留下。
-// 只有「header 在 c.Next() 之前寫」且「中介層排在 gate 之前」兩件事同時成立，
-// 這個測試才會綠。
 func TestPrivateNoStore_SetsHeaderOnAbortedRequest(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -58,9 +54,6 @@ func TestPrivateNoStore_SetsHeaderOnAbortedRequest(t *testing.T) {
 	}
 }
 
-// TestPrivateNoStore_HandlerCanOverride 記錄 gin c.Header 的 Set 語意：handler 內
-// 後寫的值會覆蓋中介層。兩處自己寫 SSE header 的地方因此必須引用同一個常數，
-// 否則掛了中介層也會被蓋回去——這個測試就是那條約束的可執行版本。
 func TestPrivateNoStore_HandlerCanOverride(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

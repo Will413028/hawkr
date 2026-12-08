@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * 自助開店精靈 — 新賣家建店或 buyer → seller 升級（/seller/onboarding）。
- *
- * 本頁只收店鋪資料。送出時 ApplyStore 建立店家並授予賣家角色（帳號已經有店家時改成更新它）。
- *
- * 送出後以 fetchSession() 重新讀角色：GetSession 每個請求都從資料庫讀角色，
- * ApplyStore 之後直接拿得到賣家角色並切進工作區。拿不到（後端暫時答不
- * 出來）時停在完成頁，由重新登入的 CTA 收尾。
- */
-
 import { Code, ConnectError } from "@connectrpc/connect";
 import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useSearchParams } from "next/navigation";
@@ -67,7 +57,6 @@ const SELLER_TERMS_KINDS = [AgreementKind.SELLER_TERMS] as const;
 const STORE_EXISTS_NOTICE =
 	"店家資料已在其他地方建立，已載入最新版本，你輸入的內容仍保留，請確認後再送出。";
 
-/** 開店精靈頂部的 Hawkr 標誌。 */
 function OnboardingMark() {
 	return (
 		<span

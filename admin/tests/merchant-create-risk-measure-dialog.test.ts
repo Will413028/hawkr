@@ -5,12 +5,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { RiskGround } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { JSDOM } from "jsdom";
 
-/**
- * 建立風險措施的對話框（CreateRiskMeasureDialog）實際掛進 DOM 後的行為：
- * 同一份內容失敗後重送，request_id 不變（伺服器才認得是同一個請求）；改過內容換新的；關閉再開啟是新的對話框、新的 request_id。
- * 以 jsdom 掛載真元件並操作輸入與按鈕，不是掃原始碼。
- */
-
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,
@@ -90,14 +84,12 @@ async function confirm() {
 	});
 }
 
-/** 還沒卸載的 root；斷言失敗時由 afterEach 卸載，失敗才會停在那一條斷言而不是整檔逾時。 */
 const openRoots = new Set<() => Promise<void>>();
 afterEach(async () => {
 	for (const unmount of [...openRoots]) await unmount();
 	openRoots.clear();
 });
 
-/** 開啟一個新的對話框（等於頁面把它掛載），回傳它收到的請求與卸載函式。 */
 function open(
 	outcomes: Array<"fail" | "ok">,
 	props: Record<string, unknown> = {},

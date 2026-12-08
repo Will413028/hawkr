@@ -45,7 +45,6 @@ function copyData(data: DescriptionImageData): DescriptionImageData {
 	return { ...data, ...(data.file ? { file: { ...data.file } } : {}) };
 }
 
-/** Captions are retained for legacy data/alt only; never inserted into live DOM. */
 function altText(caption: string | undefined): string {
 	if (!caption) return "商品圖片";
 	const template = document.createElement("template");
@@ -53,11 +52,6 @@ function altText(caption: string | undefined): string {
 	return template.content.textContent?.trim() || "商品圖片";
 }
 
-/**
- * Native Editor.js image block. Uploads are a draft until the owner commits a
- * same-id replacement; save() retains the original reference throughout a
- * pending/failed request. No private @editorjs/image APIs or caption editor.
- */
 export default class DescriptionImageTool implements BlockTool {
 	private data: DescriptionImageData;
 	private readonly config: DescriptionImageToolConfig;
@@ -304,7 +298,6 @@ export default class DescriptionImageTool implements BlockTool {
 		return copyData(this.data);
 	}
 
-	/** blocks.update replaces the holder without invoking the old destroy hook. */
 	rendered(): void {
 		this.removalObserver?.disconnect();
 		const parent = this.root?.closest(".ce-block")?.parentElement;
@@ -324,7 +317,6 @@ export default class DescriptionImageTool implements BlockTool {
 		this.acceptFiles([event.detail.file]);
 	}
 
-	/** Removal also invalidates in-flight uploads before Editor.js destroys us. */
 	removed(): void {
 		this.destroy();
 	}

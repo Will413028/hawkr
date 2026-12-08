@@ -229,8 +229,6 @@ func (f *chargeFixture) noViolations(t *testing.T) {
 	}
 }
 
-// 建立付款：transaction 只寫「建立中」的列與補做 job，提交之後在請求內、transaction 外帶列上的冪等鍵建立 PaymentIntent 並回 client_secret；provider 與訂單 port 的呼叫都不在 transaction 內。
-// mutation：把 provider 呼叫搬進寫列的 transaction → Violations 記錄 transaction 內的呼叫，失敗。
 func TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -260,8 +258,6 @@ func TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheSto
 	}
 }
 
-// provider 失敗或逾時：回狀態 CREATING 的 pending（不是錯誤、沒有 client_secret），補做 job 已排，以同一把冪等鍵補做，最後只有一個 PaymentIntent。
-// mutation：拿掉 ensureRow 排補做 job 的那行 → 沒有補做 job，失敗。
 func TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheSameKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -287,8 +283,6 @@ func TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheS
 	f.noViolations(t)
 }
 
-// 回應遺失（PaymentIntent 已建立、呼叫方沒拿到）：補做以同一把鍵取回同一個 PaymentIntent，不會有第二個。
-// mutation：補做時換新鍵 → 建出第二個 PaymentIntent，且送出的鍵不同，失敗。
 func TestAReplayAfterALostResponseRecoversTheSameIntent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -304,10 +298,6 @@ func TestAReplayAfterALostResponseRecoversTheSameIntent(t *testing.T) {
 	}
 }
 
-// 結果不明（呼叫過、沒有外部 ID）過了 ResendWindow：不再呼叫 provider（鍵不再重送），只查回；查無要滿 NotFoundAfter 才進 CREATE_FAILED，
-// 之前仍是 CREATING、同一把鍵；掃描不再排終局列的補做。買家再次建立時同一列換新鍵重設（仍是一張訂單一列）。
-// mutation：create() 在過了 ResendWindow 之後仍呼叫 CreatePayment（拿掉 inResendWindow 判斷）→ 下面的呼叫次數斷言失敗。
-// mutation：lookupCreate 拿掉 NotFoundAfter 的判斷（查無立刻 FAILED）→ 「滿等待之前仍是 CREATING」失敗。
 func TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotFoundWait(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -346,7 +336,6 @@ func TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotF
 	}
 }
 
-// provider 永久拒絕：列進 CREATE_FAILED，CreatePayment 回這個狀態（不是 pending），補做 job 之後什麼都不呼叫。
 func TestAPermanentRefusalPutsThePaymentInTheCreationTerminalState(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -363,8 +352,6 @@ func TestAPermanentRefusalPutsThePaymentInTheCreationTerminalState(t *testing.T)
 	}
 }
 
-// 一張訂單一個 PaymentIntent（D8）：同一張訂單再次建立（含並行）只有一列、一個 PaymentIntent、同一個外部 ID。
-// mutation：schema 的 payments_order 不唯一 → 第二次寫列失敗（ON CONFLICT 找不到唯一索引），失敗。
 func TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -395,7 +382,6 @@ func TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent(t *testing.T)
 	f.noViolations(t)
 }
 
-// 建立付款的前置條件：訂單不可付、零元、不屬於呼叫者、重新送出時內容已變，都不寫列、不呼叫 provider；不能在 transaction 內呼叫。
 func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -431,7 +417,6 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.noViolations(t)
 }
 
-// GetPayment：只回自己的付款；等待付款時向 provider 讀 client_secret；provider 那邊已往前時不回 secret 並排同步 job；讀取失敗回 Unavailable。
 func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -463,8 +448,6 @@ func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing
 	f.noViolations(t)
 }
 
-// 重複的付款事件只處理一次：同一個事件 ID 收兩次，inbox 只有一列、只排一個派送 job；處理後狀態只改一次、PaymentChanged 只發一次；之後重複同步不再發事件。
-// mutation：拿掉 inbox 的 ON CONFLICT 去重 → 第二次收到時寫入失敗，失敗；拿掉 applySnapshot 的「狀態改變才發布」→ 重複同步重發事件，失敗。
 func TestADuplicatePaymentEventIsRecordedOnceAndPublishesOnce(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -510,8 +493,6 @@ func (f *chargeFixture) processed(t *testing.T, eventID string) bool {
 	return f.count(t, "SELECT count(*) FROM inbox.events WHERE event_id = $1 AND processed_at IS NOT NULL", eventID) == 1
 }
 
-// handler 不信事件內容：事件宣稱已入帳、provider 實際還在等待付款時，狀態不變、不發事件；provider 真的入帳後才改。
-// mutation：handler 改成依事件宣稱的狀態直接寫入、不排同步重讀 → 狀態變成 SUCCEEDED，失敗。
 func TestTheEventHandlerNeverTrustsTheEventContent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -531,7 +512,6 @@ func TestTheEventHandlerNeverTrustsTheEventContent(t *testing.T) {
 	}
 }
 
-// 入帳是終局：之後讀到取消或等待的快照不覆蓋它（Java 的 FAILED 不覆蓋 PAID）；取消之後入帳的競態由 provider 的成功勝出。
 func TestSucceededIsNeverOverwrittenAndALateSuccessBeatsACancel(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -562,7 +542,6 @@ func TestSucceededIsNeverOverwrittenAndALateSuccessBeatsACancel(t *testing.T) {
 	}
 }
 
-// 付款嘗試失敗：PaymentIntent 回到等待付款並帶失敗原因碼，列記 last_error（同一個 PaymentIntent 上重試，D8）；之後成功清除。
 func TestAFailedAttemptKeepsTheSameIntentAndRecordsTheReason(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -583,7 +562,6 @@ func TestAFailedAttemptKeepsTheSameIntentAndRecordsTheReason(t *testing.T) {
 	}
 }
 
-// 快照與列對不起來（金額不符）：不寫入、不發事件、回 ErrChargePermanent（同步 job 取消）；不認得的狀態不寫入、當一般錯誤重試。
 func TestASnapshotThatDisagreesWithTheRowIsNeverWritten(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -608,7 +586,6 @@ func TestASnapshotThatDisagreesWithTheRowIsNeverWritten(t *testing.T) {
 	}
 }
 
-// 事件的其他情況：不處理的事件不寫 inbox；簽章或格式不合回 InvalidInput；對不到本地付款的事件只留紀錄並標記已處理、不排 job。
 func TestOtherPaymentEventsAreIgnoredRejectedOrRecordedWithoutAJob(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -629,7 +606,6 @@ func TestOtherPaymentEventsAreIgnoredRejectedOrRecordedWithoutAJob(t *testing.T)
 	}
 }
 
-// 補掃：閒置的建立中列補排補做 job；超過 readIdle 沒讀過的未結案付款補排同步；有舊的未處理事件的付款補排同步（任何狀態）。
 func TestSweepQueuesIdleCreatesStaleReadsAndOldUnprocessedEvents(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -675,7 +651,6 @@ func containsID(ids []uuid.UUID, id uuid.UUID) bool {
 	return false
 }
 
-// 付款事件與收款帳戶事件各自登記在 inbox：付款 provider 與收款帳戶同名時組裝就 panic，不是靜默蓋掉其中一個的處理者。
 func TestAChargeProviderNamedLikeTheAccountProviderPanicsAtAssembly(t *testing.T) {
 	t.Parallel()
 	defer func() {
@@ -690,7 +665,6 @@ type sameNameAsAccount struct{ *ChargeFake }
 
 func (sameNameAsAccount) Name() string { return FakeName }
 
-// 沒有設定付款 provider 時付款的呼叫回 FailedPrecondition，webhook 回 FailedPrecondition（入口回 503）。
 func TestPaymentCallsWithoutAChargeProviderAreFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -709,8 +683,6 @@ func TestPaymentCallsWithoutAChargeProviderAreFailedPrecondition(t *testing.T) {
 	}
 }
 
-// schema 守住的不變量（3b、3c 的 use case 靠它們）：一筆付款最多一筆有效轉帳（失敗的不佔）、撤回累計不超過轉帳金額、退款的呼叫端冪等鍵唯一、
-// 等待撤回與已呼叫退款之間的中間狀態要有撤回的外部 ID。
 func TestTheSchemaGuardsTheTransferAndRefundInvariants(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -810,9 +782,6 @@ VALUES ($1, $2, (SELECT id FROM payment.payment_orders WHERE payment_id = $3), $
 	}
 }
 
-// 外部 ID 在 provider 已回傳的每個狀態都存得下來：退款 REFUNDING（provider 回了 ID 但還在處理）與建立之後才失敗的 FAILED、轉帳建立之後才失敗的 FAILED；
-// 入帳（SUCCEEDED）一定要有 ID；還沒呼叫 provider 的狀態不能有 ID；有 ID 一定要有呼叫時刻。
-// mutation：把 refunds_succeeded_check 改回「(status = 'SUCCEEDED') = (external_refund_id IS NOT NULL)」→ REFUNDING 帶 ID 的列寫不進去，失敗。
 func TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -854,8 +823,6 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 7, 10
 	must(t, insertTransfer("SUCCEEDED", ptr("tr_s")))
 }
 
-// 已判斷過的快照一律標記事件已處理：入帳的列收到非入帳的快照（保留列、記警示）之後，涵蓋它的事件被標記，同步不再要求重跑一輪（job 不再每 2 秒 snooze）。
-// mutation：sync.go 的 `if res.judged` 改回 `if res.written` → 事件永遠未處理、again 為 true，失敗。
 func TestASnapshotThatKeepsTheSucceededRowStillMarksItsEventsProcessed(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -874,8 +841,6 @@ func TestASnapshotThatKeepsTheSucceededRowStillMarksItsEventsProcessed(t *testin
 	}
 }
 
-// 補做 job 排在請求內呼叫的上限之後：建立付款時排入的補做帶 ScheduledAt，晚於「現在加請求內的呼叫上限」；掃描排的（列已閒置）立刻執行。
-// mutation：ensureRow 的 enqueueCreateAt 改回 enqueueCreate → ScheduledAt 是零值，失敗。
 func TestTheCatchUpJobIsScheduledAfterTheInRequestCallTimeout(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -898,8 +863,6 @@ func TestTheCatchUpJobIsScheduledAfterTheInRequestCallTimeout(t *testing.T) {
 	}
 }
 
-// 補做 job 先於請求寫入：請求結束時列已是 AWAITING_PAYMENT、請求自己的快照被較新的讀取擋下，回應仍要帶 client_secret（改走讀取路徑向 provider 取）。
-// mutation：createInRequest 拿掉「列是 AWAITING_PAYMENT 卻沒有 secret 就 view」→ ClientSecret 是空的，失敗。
 func TestACatchUpJobThatWritesFirstStillLetsTheRequestReturnTheSecret(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -921,8 +884,6 @@ func TestACatchUpJobThatWritesFirstStillLetsTheRequestReturnTheSecret(t *testing
 	f.noViolations(t)
 }
 
-// 已取消的付款、訂單仍可付：同一列換新冪等鍵、清掉舊的外部 ID、建出新的 PaymentIntent（仍是一張訂單一列、一次只有一個有效的 PaymentIntent）。
-// mutation：ensureRow 的重設條件拿掉 `|| row.Status == string(model.PaymentCanceled)` → 取消的列沿用舊 PaymentIntent，失敗。
 func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -950,8 +911,6 @@ func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testi
 	}
 }
 
-// 判定 anomaly 之後標記事件已處理：已經告警、列不動；事件不再留在 inbox 讓掃描一直重排。
-// mutation：Sync 拿掉 ErrAnomaly 分支裡的 markEventsProcessed → 事件仍未處理，失敗。
 func TestAnAnomalyMarksItsEventsProcessedAndLeavesTheRowAlone(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -968,8 +927,6 @@ func TestAnAnomalyMarksItsEventsProcessedAndLeavesTheRowAlone(t *testing.T) {
 	}
 }
 
-// 付款說明存在列上、送 provider，冪等重送時不變：訂單改名之後補做仍送建立當時的說明；沒有商品名稱時用訂單編號；超過上限截斷。
-// mutation：create() 的 CreateInput.Description 改回 called.OrderNo → 送出的是訂單編號，失敗。
 func TestThePaymentDescriptionIsStoredAndSentUnchangedOnReplay(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

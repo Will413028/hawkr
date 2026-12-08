@@ -1,32 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Theme-token gate: hk-/hkui- Tailwind utilities must reference tokens that
- * actually exist in the styles/globals.css @theme blocks. Tailwind v4 emits
- * NO CSS for an unknown token utility — the class silently does nothing
- * (`bg-hk-brand` shipped a transparent reload button; `rounded-hkui-xl`
- * shipped square corners), and nothing at build or lint time says so.
- *
- * Companion rule enforced here: `text-[ var(--…) ]` without a type hint is
- * ambiguous — Tailwind resolves it as COLOR, so a font-size var written that
- * way emits `color: 0.9375rem` (invalid → the element's colour silently
- * falls back to inherited). Font-size vars must use
- * `text-[ length:var(--…) ]`.
- *
- * That companion rule is decided per-variable by RESOLVED CSS VALUE, not by
- * name: every custom property under styles/ is parsed (following `var()`
- * chains and fallbacks), and only the ones that resolve to a LENGTH are
- * rejected: `--hkui-foreground` is a colour and its bare form stays legal,
- * while `--hkui-text-small` is 0.875rem and its bare form is a silent bug.
- * Matching on a name prefix cannot do this — `--hkui-text-*` reads like the
- * colour family `--hk-text-*` but is the font-size scale, and that blind spot
- * is exactly how 46 dead font-size utilities shipped.
- *
- * (Variables are named bare above, never spelled as a full utility: Tailwind
- * scans scripts/ too, so a complete class written anywhere in this file mints
- * real CSS for a class no component uses.)
- */
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 

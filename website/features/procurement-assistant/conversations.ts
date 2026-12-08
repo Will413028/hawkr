@@ -12,21 +12,20 @@ import {
 import type { RunCancelDisposition } from "./runtime-snapshot-contract";
 import type { ProcurementRunStatus, RecordedField } from "./types";
 
-/** 列表那一列。 */
 export interface AgentConversationSummary {
 	conversationId: string;
 	title: string;
 	lastMessagePreview: string;
-	/** RFC3339。 */
+
 	updatedAt: string;
 }
 
 export interface AgentConversationPage {
 	records: AgentConversationSummary[];
 	hasMore: boolean;
-	/** 不透明的 next_page_token，原樣帶給下一次的 `pageToken`；client 不解讀內容。 */
+
 	nextCursorId: string | null;
-	/** false 只出現在還沒讀到列表的佔位頁。 */
+
 	available: boolean;
 }
 
@@ -34,7 +33,7 @@ export interface AgentTranscriptMessage {
 	id: string;
 	role: "buyer" | "assistant";
 	text: string;
-	/** assistant 訊息才有；後端 transcript 直接重播當輪已記下的欄位。 */
+
 	recordedThisTurn?: RecordedField[];
 	createdAt: string;
 }
@@ -47,7 +46,6 @@ export interface AgentTranscript {
 	records: AgentTranscriptMessage[];
 }
 
-/** 伺服器每頁上限；要更多靠 nextCursorId 續抓。 */
 const MAX_PAGE_SIZE = 50;
 
 export async function fetchAgentConversations(params?: {
@@ -71,7 +69,6 @@ export async function fetchAgentConversations(params?: {
 	};
 }
 
-/** 深連結續聊用的完整對話紀錄。這支方法不分頁，一次回整份對話。 */
 export async function fetchAgentTranscript(
 	conversationId: string,
 ): Promise<AgentTranscript> {
@@ -107,7 +104,6 @@ export async function renameAgentConversation(
 	});
 }
 
-/** 軟刪。 */
 export async function deleteAgentConversation(
 	conversationId: string,
 ): Promise<void> {
@@ -120,7 +116,7 @@ export async function deleteAgentConversation(
 export interface ProcurementRunCancelResult {
 	runId: string;
 	runStatus: ProcurementRunStatus;
-	/** null＝伺服器沒給可辨識的處置，畫面不挑一句最像的講。 */
+
 	disposition: RunCancelDisposition | null;
 }
 
@@ -133,12 +129,6 @@ const DISPOSITION_CODE: Partial<
 	[CancelDisposition.TOO_LATE]: "TOO_LATE",
 };
 
-/**
- * 對一個進行中的 run 下取消命令。
- *
- * 回 OK 不等於「已取消」：run 已不在進行中也回 OK，`disposition` 說明這次命令落在哪一種結果上，
- * 其中三個代表這一輪早就到終點了，所以處置原樣交出去，由狀態擁有者決定畫面要講哪一句。
- */
 export async function cancelProcurementRun(
 	runId: string,
 ): Promise<ProcurementRunCancelResult> {

@@ -228,7 +228,6 @@ func TestMarketingPushIsHeldDuringQuietHoursButTheInboxRowIsImmediate(t *testing
 	}
 }
 
-// 重試落在靜音時段：21:40 的第一次嘗試暫時性失敗，22:30 的重試被延到 09:00，不送、不佔重試次數（final 的那次也一樣延後而不是記永久失敗）。
 func TestARetryInsideQuietHoursIsDeferredNotSent(t *testing.T) {
 	e := setupVoucher(t)
 	account, buyerID := e.buyerWithToken(t, "tok-1")
@@ -253,7 +252,6 @@ func TestARetryInsideQuietHoursIsDeferredNotSent(t *testing.T) {
 	}
 }
 
-// 時效性例外：券在靜音結束前就到期時不延後，立即送出。
 func TestVoucherExpiringBeforeQuietHoursEndIsSentImmediately(t *testing.T) {
 	cases := []struct {
 		name    string

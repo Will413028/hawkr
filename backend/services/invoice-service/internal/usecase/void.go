@@ -19,7 +19,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Voiding 是作廢軸的 usecase。
 type Voiding struct {
 	tx          database.TxManager
 	docs        domain.DocumentRepository
@@ -37,8 +36,6 @@ type Voiding struct {
 	log *zap.Logger
 }
 
-// NewVoiding 組出作廢軸。cfg 與 Issuance 共用同一份——租約長度與退避必須一致，
-// 因為兩者搶的是**同一張表的同一組候選**。
 func NewVoiding(
 	tx database.TxManager,
 	docs domain.DocumentRepository,
@@ -63,7 +60,6 @@ func NewVoiding(
 	}
 }
 
-// WithClock 讓測試注入時鐘。
 func (u *Voiding) WithClock(now func() time.Time) *Voiding {
 	if now != nil {
 		u.now = now
@@ -78,20 +74,6 @@ func orNop(l *zap.Logger) *zap.Logger {
 	return l
 }
 
-// ClaimForVoidAt 在**單一事務**內做兩件必須同時成立的事：
-//
-//	① operation READY／RETRY_SCHEDULED／SENDING → SENDING（CAS，租約推到 now+120s）
-//	② document ISSUED → VOIDING（M1 的對應邊，觸發者逐字就是 ①）
-//
-// 與 ClaimForSubmitAt 是**鏡像**關係，差別只在 ② 的目標狀態。拆開之後只要 ② 失敗，
-// document 會停在 ISSUED 而 operation 已在 SENDING —— 買家看到「發票有效」而系統
-// 正在作廢它，兩邊都不報錯。
-//
-// 🔴 ② 回 false **不當失敗**：租約到期被重新 claim 時 document 已經在 VOIDING
-// （候選述詞含 SENDING，否則崩潰的租約永遠回不來）。真正的守衛是 ① 的 CAS。
-//
-// 🔴 leaseUntil 由 worker 逐筆現算後傳進來，不在這裡算——算一次會讓不變式從
-// 「單筆最壞耗時 < 租約」退化成「批次總耗時 < 租約」，隨 batch-size 一起破。
 func (u *Voiding) ClaimForVoidAt(ctx context.Context, operationID int64, now, leaseUntil time.Time) (bool, error) {
 	claimed := false
 	err := u.tx.WithTx(ctx, func(ctx context.Context) error {
@@ -119,16 +101,8 @@ func (u *Voiding) ClaimForVoidAt(ctx context.Context, operationID int64, now, le
 	return claimed, err
 }
 
-// ErrVoidMissingInvoiceNumber 是「要作廢的 document 沒有發票號碼」。
-//
-// 這在結構上不該發生（M1 只讓 ISSUED 進 VOIDING，而 ISSUED 必有號碼），所以它是
-// 我方資料錯 ⇒ 永久失敗進 ADM 工作台，不重試。
 var ErrVoidMissingInvoiceNumber = errors.New("invoice: document has no provider invoice number, cannot void")
 
-// SubmitVoid 送出一次 f0501。呼叫端（INV.op worker）必須已經 ClaimForVoidAt 成功。
-//
-// 回 error 只代表「這一輪連狀態都沒寫成」（DB 斷線之類）——所有業務落點都回 nil，
-// 狀態已經寫定。這與 Issuance.Submit 的契約逐字相同，因為兩者共用同一個 worker。
 func (u *Voiding) SubmitVoid(ctx context.Context, operationID int64) error {
 	op, err := u.ops.GetByID(ctx, operationID)
 	if err != nil {
@@ -240,13 +214,7 @@ func (u *Voiding) settleVoidRejected(
 ) error {
 	return u.tx.WithTx(ctx, func(ctx context.Context) error {
 		ok, err := u.ops.MarkFailedWithProviderResult(ctx, domain.MarkOperationProviderResult{
-			// 🔴 ProviderMessage 是**原文**（APIError.Msg），與 LastError 不是同一件事
-			// （#3082 收尾，2026-09-04 dev 實測發現）：LastError 是我方組的診斷字串
-			// （`amego: /json/f0401: code=… class=… kind=…`），provider_message 要的是
-			// 對方原樣回的那句話——§8.2.1 稱它「落庫供稅務舉證」。
-			//
-			// dev 實證：重試一筆 REISSUE 後 provider_code=3040122 有落庫、
-			// provider_message 仍是 NULL ⇒ 本票的宣稱只修好了一半。
+
 			ID:              op.ID,
 			ProviderCode:    providerCode,
 			ProviderMessage: providerMessage,
@@ -325,13 +293,7 @@ func (u *Voiding) settleVoidPermanent(
 ) error {
 	return u.tx.WithTx(ctx, func(ctx context.Context) error {
 		ok, err := u.ops.MarkFailedWithProviderResult(ctx, domain.MarkOperationProviderResult{
-			// 🔴 ProviderMessage 是**原文**（APIError.Msg），與 LastError 不是同一件事
-			// （#3082 收尾，2026-09-04 dev 實測發現）：LastError 是我方組的診斷字串
-			// （`amego: /json/f0401: code=… class=… kind=…`），provider_message 要的是
-			// 對方原樣回的那句話——§8.2.1 稱它「落庫供稅務舉證」。
-			//
-			// dev 實證：重試一筆 REISSUE 後 provider_code=3040122 有落庫、
-			// provider_message 仍是 NULL ⇒ 本票的宣稱只修好了一半。
+
 			ID:              op.ID,
 			ProviderCode:    providerCode,
 			ProviderMessage: providerMessage,
@@ -478,24 +440,6 @@ func (u *Voiding) cancelPendingReissue(
 	return nil
 }
 
-// ConfirmVoid 對一筆 WAITING_CONFIRMATION 的 VOID operation 打**一次** invoice_query，
-// 確認 invoice_type 是否已經變成 C0501。
-//
-// 🔴 為什麼作廢需要「第二段」：f0501 回 code:0 只代表 AMEGO **受理**了請求，
-// invoice_query 的 invoice_type 仍是 C0401，作廢只排進了 wait[] 陣列
-// （設計書 §5.1.5、光貿 API 參考 §2.3.4 實測）。「動作成功」與「憑證已變成作廢」
-// 之間必然有時間差，用同一個欄位表達那段時間只能靠猜。
-//
-// 🔴 為什麼它在 INV.rc 這條 lane 而不是另開一支 worker：WAITING_CONFIRMATION 已經在
-// FetchPendingInvoiceRechecks 的候選述詞裡，兩支掃描器掃同一個集合就是搶同一批列。
-//
-// 確認成功時同一事務內兩件事：
-//
-//	① document VOIDING → VOIDED
-//	② R04 建好的 REISSUE operation CREATED → READY（**推進它的唯一執行者就是這裡**）
-//
-// ② 少了就是本服務反覆出現的那個 class：建了一列而沒有東西會推它。症狀是原票已作廢、
-// 新票永遠不開、correction 永遠停在 VOID_REISSUE_IN_PROGRESS，而且完全不報錯。
 func (u *Voiding) ConfirmVoid(ctx context.Context, op domain.Operation) error {
 	doc, err := u.docs.GetByID(ctx, op.DocumentID)
 	if err != nil {

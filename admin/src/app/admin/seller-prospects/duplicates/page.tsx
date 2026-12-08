@@ -24,15 +24,6 @@ import MarkDistinctDialog from "./MarkDistinctDialog";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 站外業者「疑似重複」清單：進行中的業者之間名稱相同或聯絡方式相同、而且還沒標記為不是同一家的配對，keyset 分頁。
- * 清單不帶聯絡方式，每列只顯示名稱與統編；處理方式是「比對並合併」（開 `MergeDialog`，開啟時才讀兩邊的完整資料）
- * 或「不是同一家」。
- *
- * 空清單與載入失敗必須分辨得出來：空清單是「這批資料很乾淨」的好消息，不是出錯，`emptyText` 特別寫成
- * 「目前沒有疑似重複的業者」而不是「查無資料」。
- */
-
 const PAGE_SIZE = 50;
 
 function ProspectSummaryCell({

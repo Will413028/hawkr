@@ -154,7 +154,6 @@ func (s *stores) Store(ctx context.Context, id int64) (seller.Store, error) {
 	return s.owner.Store(ctx, id)
 }
 
-// LockNotRetired 委派給真正的 seller 模組（守門的查詢與鎖由它擁有），取到鎖之後呼叫 afterLock。
 func (s *stores) LockNotRetired(ctx context.Context, id int64) error {
 	err := s.owner.LockNotRetired(ctx, id)
 	if err == nil && s.afterLock != nil {

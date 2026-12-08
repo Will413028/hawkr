@@ -38,8 +38,6 @@ func serveOwnDocument(m *ownDocModule, log *slog.Logger, ctx context.Context, pa
 	return rec
 }
 
-// 賣家讀自己證件的端點：只給顧客帳號（沒登入 401、管理員 403），帳號 ID 來自 session、位置來自路徑；格式不對的位置不呼叫模組；
-// 回應不可快取、不讓瀏覽器猜型別，錯誤只有 HTTP 狀態。
 func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *testing.T) {
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	for name, c := range map[string]struct {
@@ -107,7 +105,6 @@ func (f *failingBody) Read(p []byte) (int, error) {
 
 func (f *failingBody) Close() error { return nil }
 
-// 第一段讀不出來（解密、儲存或完整性失敗）時還沒送 header：回 500 加 error log，不是先送 200 再中斷。
 func TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader(t *testing.T) {
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	var logs strings.Builder
@@ -121,7 +118,6 @@ func TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader(t *testing.T) {
 	}
 }
 
-// 送出中途讀取端失敗：狀態碼已是 200、改不了，中斷連線並記 error（不是 client 斷線的 warn）。
 func TestOwnDocumentMidStreamReadFailureAbortsAndLogsError(t *testing.T) {
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	var logs strings.Builder

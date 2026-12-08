@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// Restock 缺了，組裝時就 panic，不留到補貨或清訂閱的 worker 執行時才 nil 解參考。
 func TestNewRequiresRestock(t *testing.T) {
 	defer func() {
 		if recover() == nil {

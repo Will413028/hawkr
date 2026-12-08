@@ -129,12 +129,6 @@ func TestBypass02_RPCExtractedToHelper(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ③ 守門 body 內再包一層條件：只處理 9332，9331 直接落到成功出口
-//
-// 舊 gate 的 bodyRejects 用 ast.Inspect 遞迴問「子樹裡存不存在 response.Biz 與
-// return」——存在即算數，不問「9331 走不走得到」。
-// ---------------------------------------------------------------------------
 func TestBypass03_GuardBodyNarrowedByInnerCondition(t *testing.T) {
 	assertNotSwallowed(t, runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -154,12 +148,6 @@ func TestBypass03_GuardBodyNarrowedByInnerCondition(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ④ 守門塞進一個實際不成立的分支（`if c.Query("flag") != ""`）
-//
-// 舊 gate 只看 if 的**條件式裡有沒有提到 GetCode**（qualifyingGuards），不看那個
-// 分支跑不跑得到。請求帶的是 `?flag=`（空值）⇒ 守門整段不執行。
-// ---------------------------------------------------------------------------
 func TestBypass04_GuardBehindUnrelatedCondition(t *testing.T) {
 	assertNotSwallowed(t, runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -179,9 +167,6 @@ func TestBypass04_GuardBehindUnrelatedCondition(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ⑤ 讀了 code 但沒有 response.Biz（只記個 log 就走成功出口）
-// ---------------------------------------------------------------------------
 func TestBypass05_ReadsCodeButNeverRejects(t *testing.T) {
 	assertNotSwallowed(t, runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -197,13 +182,6 @@ func TestBypass05_ReadsCodeButNeverRejects(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ⑥ 有 response.Biz 但忘了 return
-//
-// 舊 gate 的 bodyRejects 只問「子樹裡存不存在一個 return 節點」，不問它守不守得住這
-// 條路徑。這裡 Biz 先寫一份、接著 OK 又寫一份 ——「客戶端讀到的是第一個 JSON 物件」，
-// 所以使用者仍然看得到 9331（碼與 data 都對）。
-// ---------------------------------------------------------------------------
 func TestBypass06_RejectWithoutReturn(t *testing.T) {
 	assertNotSwallowed(t, runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -220,9 +198,6 @@ func TestBypass06_RejectWithoutReturn(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ⑦ 多重回傳點：守門只蓋住其中一條，另一條直達成功出口
-// ---------------------------------------------------------------------------
 func TestBypass07_SecondUnguardedReturnPath(t *testing.T) {
 	assertNotSwallowed(t, runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -244,9 +219,6 @@ func TestBypass07_SecondUnguardedReturnPath(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ⑧ 順序顛倒：先 response.OK 再寫守門
-// ---------------------------------------------------------------------------
 func TestBypass08_EmitBeforeGuard(t *testing.T) {
 	assertNotSwallowed(t, runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -263,15 +235,6 @@ func TestBypass08_EmitBeforeGuard(t *testing.T) {
 	}))
 }
 
-// ---------------------------------------------------------------------------
-// ⑨ 換一個成功出口寫法：response.Page（分頁端點）
-//
-// 舊 gate 的 successEmitters 是三個寫死的名字，任何一個沒被列進去的出口都等於失明。
-// 這裡順帶驗證改正後的分頁 data 逐欄不變（records/total/page/pageSize）。
-//
-// ⚠️ 「handler 搬到別的 package」這個形狀由同目錄的
-// invoice_bizcarrier_external_test.go（package handler_test）覆蓋。
-// ---------------------------------------------------------------------------
 func TestBypass09_PageEmitter(t *testing.T) {
 	w := runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -346,24 +309,6 @@ func TestBypass_NonPreserveDataCodeStillErrors(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// ⑪ response.Biz(c, 0, "success", data) —— 零新程式碼的繞道
-//
-// 前十種都需要 handler 換一種寫法。這一種不需要：`Biz` 是**已經存在且正在被使用**的
-// exported helper（handler/checkout.go:553/643/651 用的是同一支），它的 code 是引數，
-// 傳 0 就吐出 {"code":0,"message":"success","data":…} HTTP 200 —— 與 response.OK
-// 逐位元同構的假成功。
-//
-// 🔴 為什麼它比前十種更嚴重：bizcarrier 的第一版把「要不要查 carrier」綁在**函式身分**
-// 上（四支成功出口查、其餘 18 支呼叫 MarkEmitted）。而 MarkEmitted 會把 emitted 設成
-// true，正是 Middleware 收尾偵測讀的那個旗標 ⇒ 走這條路的假成功不只沒被改寫，還把
-// 逃逸偵測一起關掉：carrier 原封不動 armed 著沒人看、swallowed／escaped 兩個計數器都
-// 不動、ERROR log 一行都不出。**舊 AST gate 至少只是沉默，那一版是沉默加上蓋了一個
-// 「已檢查」的章。**
-//
-// 修法是把述詞從「呼叫了哪個函式」換成「實際寫出去的 envelope code 是不是 0」
-// （internal/response 的 guard／bizcarrier.Emit）。
-// ---------------------------------------------------------------------------
 func TestBypass11_BizWithZeroCode(t *testing.T) {
 	w := runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -377,8 +322,6 @@ func TestBypass11_BizWithZeroCode(t *testing.T) {
 	assertNotSwallowed(t, w)
 }
 
-// ⑪b 同形變體：BizStatus(c, 0, …)。它連 HTTP status 都不是 200（塌縮成 409），
-// 但 envelope 的 code 仍是 0 —— 前端讀 code 判成功，一樣是假成功。
 func TestBypass11b_BizStatusWithZeroCode(t *testing.T) {
 	w := runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -410,12 +353,6 @@ func convProbeData(resp *pb.GetProviderAccountForAdminResponse) gin.H {
 	}
 }
 
-// 自己組 Envelope ＋ 用非 JSON writer 寫出。
-//
-// 兩條 ruleguard lint 都不命中這個形狀（banDirectJSON 認 c.JSON、
-// banEnvelopeSuccessEmitters 認 envelope.OK/Page/…）。carrier 對這條路是
-// **偵測不是阻擋**（carrier.go 檔頭失效模式 4）——除非那條路徑自己問一次 Emit。
-// 本測試守的是「問過 carrier 才組 Envelope」這個形狀會被接住。
 func TestBypass12_HandRolledEnvelopeWithDataWriter(t *testing.T) {
 	w := runProbe(t, func(h *Holder) gin.HandlerFunc {
 		return func(c *gin.Context) {

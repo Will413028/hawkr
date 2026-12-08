@@ -9,7 +9,6 @@ export interface PurchaseAvailability {
 	label: "已售完" | "暫不可購買";
 }
 
-/** Combines publication policy and physical inventory for buyer purchase UI. */
 export function derivePurchaseAvailability({
 	publicationState,
 	purchasable,

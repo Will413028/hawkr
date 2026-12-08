@@ -5,10 +5,6 @@ import * as React from "react";
 import type { ChatSide } from "./types";
 import { useChatStream } from "./useChatStream";
 
-/**
- * 事件驅動的聊天未讀數：基準由 `fetcher` 讀一次（掛載與身分改變時），之後以串流的 `Ready` 與 `UnreadChanged`
- * 的絕對值覆寫；沒有輪詢。
- */
 export interface UnreadPollingResult {
 	count: number;
 	loading: boolean;
@@ -22,7 +18,7 @@ interface Options {
 	fetcher: () => Promise<number>;
 	enabled: boolean;
 	resetSignal?: unknown;
-	/** 目前工作區對應的對話方；串流依它開買家版或店家版。 */
+
 	side: ChatSide;
 }
 

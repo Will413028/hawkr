@@ -16,8 +16,6 @@ import (
 
 var errRetryable429 = fmt.Errorf("%w：429", ErrChargeRetryableRefusal)
 
-// 轉帳的第一次呼叫結果不明（provider 那邊已建立），重送被可重試拒絕：這把鍵之前的呼叫可能已執行，不能換鍵；保持同一把鍵，過了視窗查回找到那一筆，provider 只有一筆。
-// mutation：transfer() 在 callRetryable 拿掉 firstCall 判斷（重送被拒絕也換鍵）→ 鍵變了，失敗。
 func TestARetryableRefusalOnAResendOfAnUnknownTransferKeepsTheKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -38,8 +36,6 @@ func TestARetryableRefusalOnAResendOfAnUnknownTransferKeepsTheKey(t *testing.T) 
 	}
 }
 
-// 撤回同理：第一次結果不明、重送被可重試拒絕，不換撤回鍵，查回找到原本那次撤回，provider 只有一筆撤回。
-// mutation：reverse() 在 callRetryable 拿掉 firstCall 判斷 → 撤回鍵變了，失敗。
 func TestARetryableRefusalOnAResendOfAnUnknownReversalKeepsTheKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -65,8 +61,6 @@ func TestARetryableRefusalOnAResendOfAnUnknownReversalKeepsTheKey(t *testing.T) 
 	}
 }
 
-// 建立付款同理：第一次結果不明（PaymentIntent 已建立），重送被可重試拒絕，不換鍵、不寫新嘗試，查回找到原本那個，provider 只有一個 PaymentIntent。
-// mutation：create() 在 callRetryable 拿掉 firstCall 判斷 → 鍵變了、多一列嘗試，失敗。
 func TestARetryableRefusalOnAResendOfAnUnknownCreateKeepsTheKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -100,8 +94,6 @@ func (a *afterTransfer) CreateTransfer(ctx context.Context, in ChargeTransferInp
 	return snap, err
 }
 
-// provider 已建立轉帳，轉帳列卻已不在 PENDING（寫結果之前被別的寫入改成 FAILED）：不靜默——記 error log（含轉帳與 provider 轉帳 ID）並發 MoneyAnomaly，列不被改寫。
-// mutation：acceptTransfer 在 SucceedTransfer 查無列時直接 return nil → 沒有事件也沒有 log，失敗。
 func TestATransferForARowThatIsNoLongerPendingIsReportedNotSilent(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture
@@ -147,8 +139,6 @@ func (f *chargeFixture) anomalousTransfer(t *testing.T, orderNo string, lost boo
 	return tr
 }
 
-// 人工結案成功之前先向 provider 核對證據（轉帳）：管理員貼的 ID 在 provider 查不到、金額不符、或核對本身失敗都被擋下，列與稽核不動；核對相符才結案。
-// mutation：ResolveAnomaly 拿掉 verifyEvidence 的呼叫 → 亂貼的 ID 被記成 SUCCEEDED，失敗。
 func TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidence(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -177,8 +167,6 @@ func TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvid
 	}
 }
 
-// 人工結案成功之前先向 provider 核對證據（付款）：證據是另一張訂單的 PaymentIntent、或金額不符都被擋下；核對相符才連上。
-// mutation：ResolveAnomaly 拿掉 verifyEvidence 的呼叫 → 別張訂單的 PaymentIntent 被連到這筆付款，失敗。
 func TestResolvingAPaymentAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidence(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -214,8 +202,6 @@ func TestResolvingAPaymentAnomalyAsSucceededRequiresTheProviderToConfirmTheEvide
 	}
 }
 
-// 人工結案成功之前先向 provider 核對證據（撤回的 ANOMALY）：撤回 ID 在 provider 查不到、金額不符被擋下，轉帳不累加；核對相符才結案。
-// mutation：ResolveAnomaly 拿掉 verifyEvidence 的呼叫 → 沒有對應撤回的 ID 被記成 REVERSED 並累加，失敗。
 func TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidence(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -241,8 +227,6 @@ func TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvid
 	}
 }
 
-// ANOMALY 的付款收到帶外部 ID 的快照：列維持 ANOMALY，但同 transaction 發 MoneyAnomaly（provider 那邊其實有東西，不能只記警示 log）。
-// mutation：writeRow 的 keep 分支拿掉 ANOMALY 的 publishAnomaly → 沒有第二個事件，失敗。
 func TestAnAnomalousPaymentThatReceivesASnapshotWithAnExternalIDPublishesMoneyAnomaly(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

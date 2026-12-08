@@ -116,13 +116,6 @@ var trimmedColumns = []trimmedColumn{
 	{table: "procurement.agent_run_inputs", column: "option_id", constraint: "agent_run_inputs_option_check"},
 }
 
-// 「頭尾沒有空白的文字」在整個單體只有 platform/trimtext 一個定義（DB 的 CHECK 與寫入端的 Trim 同一個集合）。對 migration 套用後
-// 的每個模組：
-//   - 每個 CHECK 寫到空白的地方只能是 trimtext.Check 的展開（internal/arch 的 CheckTrimmedText 對 pg_get_constraintdef 的寫法：
-//     不得用去空白的 trim 函式、比對樣式裡的空白、正則空白類別，不得另列空白碼位），用到它的欄位與 trimmedColumns 雙向相同；
-//     索引定義同樣檢查；
-//   - 每個登記的欄位，以 SQL 直接寫入只有空白、頭或尾有空白的值都被它的 CHECK 擋下，中間有空白的值通過。寫入的是
-//     `LIKE … INCLUDING CONSTRAINTS` 複製的暫時表（同名、同定義的 CHECK，沒有外鍵與 NOT NULL），只填這一欄，其他 CHECK 不受影響。
 func TestTrimmedTextChecksUseTheCanonicalPattern(t *testing.T) {
 	ctx := context.Background()
 	d := pg.NewDB(t)

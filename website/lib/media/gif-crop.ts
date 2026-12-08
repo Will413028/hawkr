@@ -38,7 +38,7 @@ export class GifCropError extends Error {
 export interface AnimatedGifCropOptions extends GifEditSettings {
 	containAspect: number;
 	maxOutput?: number;
-	/** Retry smaller output sizes to fit upload limits; crop, time and FPS stay fixed. */
+
 	autoFit?: boolean;
 	signal?: AbortSignal;
 	onProgress?: (progress: number) => void;
@@ -59,11 +59,6 @@ function assertCropArea(area: CropAreaPixels): void {
 	}
 }
 
-/**
- * Rebuild an animated GIF using the seller-authored crop and transparent 4:3
- * padding. The worker never uploads anything; its one returned File continues
- * through the existing Media Service staged-upload lifecycle.
- */
 export async function cropAnimatedGifFile(
 	file: File,
 	area: CropAreaPixels,

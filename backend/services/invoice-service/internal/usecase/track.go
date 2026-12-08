@@ -12,37 +12,23 @@ import (
 
 const numbersPerBooklet = 50
 
-// TrackScanner 是 INV.trk 需要的出站面。用窄介面讓測試不必架整個 amego client。
 type TrackScanner interface {
 	ListTracks(ctx context.Context, c amego.Credential, year, period int) ([]amego.Track, error)
 }
 
-// TrackAccountSource 是 INV.trk 需要的 repository 面。
 type TrackAccountSource interface {
 	ListActive(ctx context.Context) ([]domain.ProviderAccount, error)
 	WithDecryptedCredential(ctx context.Context, id int64, fn func(providerTaxID, appKey string) error) error
 }
 
-// TrackObserver 收下一輪掃描的結果。worker 那側把它接到 Prometheus gauge。
-//
-// 用介面而不是直接寫 gauge：usecase 不該 import promauto（那會讓每個 usecase 測試
-// 都在全域 registry 上註冊一次），而且這樣測試能斷言「算出來的四個數對不對」，
-// 不必去讀 /metrics。
 type TrackObserver interface {
 	ObserveTrackScan(remainingMin, lowSellers, exhaustedSellers, nextPeriodInsufficient int64)
 }
 
-// TrackOperationPromoter 是 J33 的出向面（SELLER_ACTION_REQUIRED → READY）。
-//
-// 🔴 窄介面而不是整個 domain.OperationRepository：INV.trk 只需要「這位 issuer 的
-// 字軌回來了，把他卡住的票放行」這一件事，收下整個 repository 會讓每個 Track 測試
-// 都得實作三十幾支方法（而那些替身多半會寫成無條件回 true ——
-// 「替身沒鏡射真實守衛」正是本輪要清的另一個缺陷類）。
 type TrackOperationPromoter interface {
 	PromoteSellerActionRequired(ctx context.Context, issuerID int64, now time.Time) (int64, error)
 }
 
-// Track 是 INV.trk 的 usecase。
 type Track struct {
 	accounts TrackAccountSource
 	amego    TrackScanner
@@ -55,7 +41,6 @@ type Track struct {
 	growthHeadroom float64
 }
 
-// NewTrack 建 INV.trk usecase。
 func NewTrack(
 	accounts TrackAccountSource,
 	scanner TrackScanner,
@@ -103,12 +88,6 @@ func exhausted(t amego.Track) bool {
 	return remainingNumbers(t) <= 0 || t.Status == 3 || t.Status == 9
 }
 
-// RunOnce 跑一輪字軌巡檢。
-//
-// 🔴 **單一賣家失敗不中斷整輪**：一家的憑證壞掉或 AMEGO 對該家回錯，不該讓其餘
-// 賣家的餘量變成「量不到」。失敗的那家不計入任何一個計數器 —— 這是刻意的：把它
-// 算成「餘量 0」會產生假的 InvoiceTrackExhausted，算成「餘量充足」會遮住真問題。
-// 失敗本身由 invoice_amego_response_code_total（M3）與該家的健康檢查負責。
 func (u *Track) RunOnce(ctx context.Context) error {
 	accounts, err := u.accounts.ListActive(ctx)
 	if err != nil {

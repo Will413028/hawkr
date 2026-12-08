@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// VoucherExpiringParams 是 voucher_expiring 的參數快照，欄位取自 coupon.VoucherExpiring；活動名稱是賣家或平台填的原文，不存。
 type VoucherExpiringParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`

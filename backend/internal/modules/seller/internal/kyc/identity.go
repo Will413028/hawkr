@@ -27,10 +27,6 @@ func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerK
 	return false, nil
 }
 
-// LinkedAccountHits 反查與一筆措施在 at 的身分（快照加上被處分帳號目前的 hash）相同的其他帳號（W9）：防詐保存的 account_identity_hashes（跨 stint，個資清理之後仍在）裡，統編對措施的
-// TAX_ID、provider 回報的銀行帳號 fingerprint 對措施的 BANK_ACCOUNT（銀行帳號的命中只列出，是否能當依據由 LinkedIdentity.CountsAsGround 決定）。快照與保存表都存
-// 金鑰環每一把金鑰算的 (key_id, hash)，一支以索引等值連接的查詢找出命中的帳號，不解密；輪替之後兩邊總有共同的金鑰（舊金鑰的 hash 留著、新金鑰由
-// RehashIdentities 補算）。accountID 不為 nil 時只看那個帳號。
 func (s *Service) LinkedAccountHits(ctx context.Context, q *store.Queries, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error) {
 	rows, err := q.LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: at, MeasureID: measureID, ExceptAccountID: exceptAccountID, AccountID: accountID})
 	if err != nil {

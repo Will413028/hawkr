@@ -23,13 +23,6 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 const PROVIDER_ACCOUNTS_ENDPOINT = "/api/v1/admin/invoices/provider_accounts";
 const PAGE_SIZE = 20;
 
-/**
- * 適用範圍逐字文案。
- *
- * 🔴 **是「付款時間」不是「下單時間」**：切點的判定基準是 `automation_cutover_at`
- * 與訂單**付款時點**的比較，寫成「下單」會讓 ADM 在爭議時算錯範圍——而這一頁的用途
- * 正是爭議時指給人看。
- */
 function scopeSentence(cutoverAt: string, deactivatedAt: string): string {
 	const from = formatDateTime(cutoverAt);
 	const to = deactivatedAt ? formatDateTime(deactivatedAt) : "現在";

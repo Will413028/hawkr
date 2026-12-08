@@ -15,11 +15,6 @@ interface UseCategoryTreeResult {
 	refresh: () => Promise<void>;
 }
 
-/**
- * GET /app/categories/tree 的共用 query。分類樹全站同一份、不分身分，
- * staleTime 1 小時讓建立/編輯/列表間往返共用同一份快取——取代原本
- * CategorySelector 的 module 快取與各頁 useEffect 手刻載入。
- */
 export function useCategoryTree(
 	options: { enabled?: boolean } = {},
 ): UseCategoryTreeResult {

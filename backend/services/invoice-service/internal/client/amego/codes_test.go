@@ -103,7 +103,6 @@ var classificationTable = []codeCase{
 	{code: "4050121", endpoint: EndpointVoidAllowance, bucket: bucketUnknown, class: ClassReconcile},
 }
 
-// TestClassificationTable 逐碼（不是抽樣）比對每一個登記碼的四分類與旗標。
 func TestClassificationTable(t *testing.T) {
 	t.Parallel()
 	for _, tc := range classificationTable {
@@ -139,10 +138,6 @@ func TestClassificationTable(t *testing.T) {
 	}
 }
 
-// TestSellerActionOnlyForTrackExhaustion 釘住 §7.5.1 與 §4.5 唯一有語意差的那一格。
-//
-// 落錯桶到 FAILED_PERMANENT 的票再也回不來：INV.trk 的 J33 promote 只掃
-// SELLER_ACTION_REQUIRED。
 func TestSellerActionOnlyForTrackExhaustion(t *testing.T) {
 	t.Parallel()
 	want := map[string]bool{"3040111": true, "3040191": true}
@@ -154,10 +149,6 @@ func TestSellerActionOnlyForTrackExhaustion(t *testing.T) {
 	}
 }
 
-// TestCode14IsRetryableAndCountsTowardBreaker 是 §4.5.6 與 §7.5.1 都特別立文的一條。
-//
-// 歸 PERMANENT 會把故障期間的每一筆 operation 都變成需人工逐筆重排的死件，
-// 而它是全平台一起壞、白名單登記完就全部會成功的故障。
 func TestCode14IsRetryableAndCountsTowardBreaker(t *testing.T) {
 	t.Parallel()
 	c := classify(EndpointIssue, "14", "IP 錯誤")
@@ -173,7 +164,6 @@ func TestCode14IsRetryableAndCountsTowardBreaker(t *testing.T) {
 	}
 }
 
-// TestReissuingMarkerBranches 是 3040171 一碼兩義的四支測試（§4.5.6a）。
 func TestReissuingMarkerBranches(t *testing.T) {
 	t.Parallel()
 	t.Run("永久衝突 → Reconcile", func(t *testing.T) {
@@ -208,10 +198,6 @@ func TestReissuingMarkerBranches(t *testing.T) {
 	})
 }
 
-// TestUnknownCodeFallsBackToReconcile 是 default 分支的鑑別力測試。
-//
-// default 選 Permanent ⇒ 丟掉一張本來開得出來的發票；選 Retryable ⇒ 白燒法定時限；
-// 這一支同時擋住「把 default 改成 panic 或 Permanent」與「把原始碼寫回 metric label」。
 func TestUnknownCodeFallsBackToReconcile(t *testing.T) {
 	t.Parallel()
 	for _, code := range []string{"3049999", "4049999", "8888888", "1234567", "not-a-number"} {
@@ -232,7 +218,6 @@ func TestUnknownCodeFallsBackToReconcile(t *testing.T) {
 	}
 }
 
-// TestKnownCodeKeepsItsOwnMetricLabel：已登記的碼有界，可以當 label。
 func TestKnownCodeKeepsItsOwnMetricLabel(t *testing.T) {
 	t.Parallel()
 	e := newProviderError(EndpointIssue, "3040111", "字軌不足", 200)
@@ -241,10 +226,6 @@ func TestKnownCodeKeepsItsOwnMetricLabel(t *testing.T) {
 	}
 }
 
-// TestBreakerExclusions 釘住「哪些失敗算 AMEGO 自己不健康」。
-//
-// 用排除而非「回報成功」：後者會把 ConsecutiveFailures 歸零，於是真實故障期間夾雜
-// 幾筆格式錯誤就能讓斷路器永遠跳不起來。
 func TestBreakerExclusions(t *testing.T) {
 	t.Parallel()
 	counted := map[string]bool{"10": true, "14": true, "18": true, "21": true}
@@ -272,7 +253,6 @@ func TestBreakerExclusions(t *testing.T) {
 	}
 }
 
-// TestOpenStateMapsToRetryable：開路時 operation 不得標成失敗（W-18）。
 func TestOpenStateMapsToRetryable(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{gobreaker.ErrOpenState, gobreaker.ErrTooManyRequests} {
@@ -289,8 +269,6 @@ func TestOpenStateMapsToRetryable(t *testing.T) {
 	}
 }
 
-// TestAPIErrorNeverCarriesAppKey：error message 是 AppKey 最容易外洩的地方之一
-// （%w 鏈會一路往上傳）。
 func TestAPIErrorNeverCarriesAppKey(t *testing.T) {
 	t.Parallel()
 	e := newProviderError(EndpointIssue, "16", "sign(簽名)驗證錯誤", 200)
@@ -303,8 +281,6 @@ func TestAPIErrorNeverCarriesAppKey(t *testing.T) {
 	}
 }
 
-// TestErrorClassIsExhaustive 擋住「悄悄多一個分類」——四分類是與 worker 的契約，
-// 多一個值會讓 worker 的 switch 落進 default 而靜默走錯路。
 func TestErrorClassIsExhaustive(t *testing.T) {
 	t.Parallel()
 	seen := map[ErrorClass]bool{}
@@ -327,7 +303,6 @@ func TestErrorClassIsExhaustive(t *testing.T) {
 	}
 }
 
-// TestEndpointsCoverInterface：介面涵蓋的端點集合 ＝ §4.5.9 的 nginx 白名單。
 func TestEndpointsCoverInterface(t *testing.T) {
 	t.Parallel()
 	eps := Endpoints()

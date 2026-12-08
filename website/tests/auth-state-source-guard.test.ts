@@ -39,10 +39,6 @@ const AUTH_IN_ENABLED_CONST = new RegExp(
 	"g",
 );
 
-/**
- * Not account queries: a live stream that must not open before sign-in. Anything else gates through
- * `accountQueryFn`.
- */
 const ENABLED_EXEMPT: Record<string, string> = {
 	"lib/chat/unread-context.tsx":
 		"unread-count stream (WebSocket), not a query; opens only when signedIn",

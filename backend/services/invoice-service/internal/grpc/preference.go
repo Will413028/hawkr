@@ -13,7 +13,6 @@ import (
 
 const clearDefaultSentinel = "0"
 
-// CreateBuyerInvoiceProfile 新增常用發票資料（端點 2）。
 func (s *InvoiceServer) CreateBuyerInvoiceProfile(
 	ctx context.Context, req *pb.CreateBuyerInvoiceProfileRequest,
 ) (*pb.BuyerInvoiceProfileResponse, error) {
@@ -47,7 +46,6 @@ func (s *InvoiceServer) CreateBuyerInvoiceProfile(
 	return &pb.BuyerInvoiceProfileResponse{Code: 0, Message: msgSuccess, Data: toProfileInfo(profile)}, nil
 }
 
-// UpdateBuyerInvoiceProfile 編輯常用發票資料（端點 3）。
 func (s *InvoiceServer) UpdateBuyerInvoiceProfile(
 	ctx context.Context, req *pb.UpdateBuyerInvoiceProfileRequest,
 ) (*pb.BuyerInvoiceProfileResponse, error) {
@@ -77,10 +75,6 @@ func (s *InvoiceServer) UpdateBuyerInvoiceProfile(
 	return &pb.BuyerInvoiceProfileResponse{Code: 0, Message: msgSuccess, Data: toProfileInfo(profile)}, nil
 }
 
-// DeleteBuyerInvoiceProfile 刪除常用發票資料（端點 4）。
-//
-// 失敗時 deleted 留 false：回 code≠0 ＋ deleted=true 會讓前端把列從畫面上拿掉，
-// 而資料還在。
 func (s *InvoiceServer) DeleteBuyerInvoiceProfile(
 	ctx context.Context, req *pb.DeleteBuyerInvoiceProfileRequest,
 ) (*pb.DeleteBuyerInvoiceProfileResponse, error) {
@@ -102,7 +96,6 @@ func (s *InvoiceServer) DeleteBuyerInvoiceProfile(
 	return &pb.DeleteBuyerInvoiceProfileResponse{Code: 0, Message: msgSuccess, Deleted: true}, nil
 }
 
-// SetDefaultBuyerInvoiceProfile 設為預設（端點 5），profile_id = "0" 為清除預設。
 func (s *InvoiceServer) SetDefaultBuyerInvoiceProfile(
 	ctx context.Context, req *pb.SetDefaultBuyerInvoiceProfileRequest,
 ) (*pb.BuyerInvoiceProfileResponse, error) {

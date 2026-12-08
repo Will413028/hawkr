@@ -1,8 +1,3 @@
-// Package buyerprocurement 實作買家採購 Connect API（BuyerProcurementAppService）的傳輸：請求驗證、錯誤與欄位路徑對應、
-// 事件與讀取模型轉成 proto。送出、取消、串流、搜尋、接續與快照的規則都在 modules/procurement，這裡不重做。
-//
-// 實作 23 支方法：run 的送出、取消、串流、接續與搜尋，快照讀取與對話管理，需求編輯（ToggleSelection、SubmitAnswer、Rewind），詢價發布鏈（PreviewRfqPrice、PreviewRfqPublication、ExecuteRfqPublication，rfq.go），
-// 以及賣家回價的比較與接受（ListSellerResponses、PutShortlistEntry、DeleteShortlistEntry、AcceptSellerQuote，quote.go）。沒有方法落回 Unimplemented：handler 沒有內嵌它，缺方法編不過。
 package buyerprocurement
 
 import (
@@ -24,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Module 是採購業務的介面（*procurement.Module）。
 type Module interface {
 	SubmitTurn(ctx context.Context, in procurement.SubmitTurnInput) (procurement.TurnSubmitted, error)
 	WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(procurement.RunEvent) error) error
@@ -50,12 +44,10 @@ type Module interface {
 	AcceptSellerQuote(ctx context.Context, in procurement.AcceptSellerQuoteInput) (procurement.QuoteAcceptance, error)
 }
 
-// StoreCards 讀候選賣家的店家卡片（*seller.Module 滿足它）：從沒公開過與不存在的店不在回傳裡；一次最多 seller.MaxBatchSize 個。
 type StoreCards interface {
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
-// App 是 BuyerProcurementAppService 的 handler。
 type App struct {
 	m      Module
 	buyers rpc.BuyerLookup
@@ -66,7 +58,6 @@ type App struct {
 
 var _ procurementv1alpha1connect.BuyerProcurementAppServiceHandler = (*App)(nil)
 
-// NewApp 建立 handler；buyers 把登入的帳號對到買家（*buyer.Module），cards 與 images 組候選賣家的店家卡片。
 func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -101,7 +92,6 @@ func clientRequestID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// SubmitTurn 受理一則訊息，立刻回 run ID。
 func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurnRequest]) (*connect.Response[pb.SubmitTurnResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -134,7 +124,6 @@ func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurn
 	}), nil
 }
 
-// WatchRun 訂閱一個 run 的事件；結尾事件 finished 之後、串流視窗到期或 client 離開時結束。
 func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequest], stream *connect.ServerStream[pb.WatchRunResponse]) error {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -168,7 +157,6 @@ func eventToProto(e procurement.RunEvent) (*pb.WatchRunResponse, error) {
 	return out, nil
 }
 
-// CancelRun 取消買家自己的 run（冪等）。
 func (h *App) CancelRun(ctx context.Context, req *connect.Request[pb.CancelRunRequest]) (*connect.Response[pb.CancelRunResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -193,7 +181,6 @@ func (h *App) CancelRun(ctx context.Context, req *connect.Request[pb.CancelRunRe
 	return connect.NewResponse(&pb.CancelRunResponse{RunId: runID.String(), RunStatus: status, CancelDisposition: disposition}), nil
 }
 
-// ResumeRun 回答一個中斷，立刻回回答 run 的 ID。
 func (h *App) ResumeRun(ctx context.Context, req *connect.Request[pb.ResumeRunRequest]) (*connect.Response[pb.ResumeRunResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -226,7 +213,6 @@ func (h *App) ResumeRun(ctx context.Context, req *connect.Request[pb.ResumeRunRe
 	return connect.NewResponse(&pb.ResumeRunResponse{RunId: out.RunID.String(), RunStatus: status}), nil
 }
 
-// StartCandidateSearch 開始為需求搜尋候選賣家。
 func (h *App) StartCandidateSearch(ctx context.Context, req *connect.Request[pb.StartCandidateSearchRequest]) (*connect.Response[pb.StartCandidateSearchResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -253,7 +239,6 @@ func (h *App) StartCandidateSearch(ctx context.Context, req *connect.Request[pb.
 	}), nil
 }
 
-// ToggleSelection 把一個候選設成指定的勾選狀態（目標狀態的方法，重送結果相同）。
 func (h *App) ToggleSelection(ctx context.Context, req *connect.Request[pb.ToggleSelectionRequest]) (*connect.Response[pb.ToggleSelectionResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -282,7 +267,6 @@ func (h *App) ToggleSelection(ctx context.Context, req *connect.Request[pb.Toggl
 	}), nil
 }
 
-// SubmitAnswer 回答一個釐清問題：同步回這一輪的結果（不建 run）。
 func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAnswerRequest]) (*connect.Response[pb.SubmitAnswerResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -319,7 +303,6 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 	return connect.NewResponse(&pb.SubmitAnswerResponse{Result: result}), nil
 }
 
-// Rewind 讓需求退回某個欄位重新回答：同步回這一輪的結果（不建 run）。
 func (h *App) Rewind(ctx context.Context, req *connect.Request[pb.RewindRequest]) (*connect.Response[pb.RewindResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -363,7 +346,6 @@ func turnResultToProto(raw []byte) (*pb.TurnResult, error) {
 	return out, nil
 }
 
-// GetRuntimeSnapshot 回重建一個對話畫面需要的全部事實。
 func (h *App) GetRuntimeSnapshot(ctx context.Context, req *connect.Request[pb.GetRuntimeSnapshotRequest]) (*connect.Response[pb.GetRuntimeSnapshotResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {

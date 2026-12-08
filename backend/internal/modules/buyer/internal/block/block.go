@@ -1,8 +1,3 @@
-// Package block 是買家的個人封鎖：買家封鎖買家（blocked_buyers，對象在本模組）與買家封鎖店（blocked_stores，店在 seller，不建外鍵）。
-//
-// 封鎖是發起者擁有的關聯，寫入只碰這兩張表。買家刪帳時由 deletion 刪掉他發起的兩種列，以及以他為對象的買家封鎖買家的列；以店為對象的列
-// 在店退場後保留。其他模組讀它經 buyer.pub_blocked_buyers()、buyer.pub_blocked_stores()（強一致、不建投影），in-process 的呼叫經根套件的
-// IsBlockingStore、IsBlockedBetween。
 package block
 
 import (
@@ -17,21 +12,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB  *db.DB
 	Now func() time.Time
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-// AddBuyer 買家封鎖買家；已經封鎖回 false。發起者必須是營運中，封鎖自己回 InvalidInput，對象不存在或已關閉回 NotFound。
 func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID int64) (bool, error) {
 	if err := model.Positive(buyerID, targetBuyerID); err != nil {
 		return false, err
@@ -83,7 +74,6 @@ func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID
 	return lockInitiator()
 }
 
-// RemoveBuyer 解除買家封鎖買家；沒有封鎖回 false。
 func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID int64) (bool, error) {
 	if err := model.Positive(buyerID, targetBuyerID); err != nil {
 		return false, err
@@ -101,7 +91,6 @@ func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID 
 	return changed && err == nil, err
 }
 
-// AddStore 買家封鎖店；已經封鎖回 false。發起者必須是營運中。店是否存在不在這裡檢查（buyer 不依賴 seller，由組裝點檢查）。
 func (service *Service) AddStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	if err := model.Positive(buyerID, storeID); err != nil {
 		return false, err
@@ -123,7 +112,6 @@ func (service *Service) AddStore(ctx context.Context, buyerID, storeID int64) (b
 	return changed && err == nil, err
 }
 
-// RemoveStore 解除買家封鎖店；沒有封鎖回 false。
 func (service *Service) RemoveStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	if err := model.Positive(buyerID, storeID); err != nil {
 		return false, err
@@ -141,7 +129,6 @@ func (service *Service) RemoveStore(ctx context.Context, buyerID, storeID int64)
 	return changed && err == nil, err
 }
 
-// ListBuyers 以建立時間與被封鎖的買家 ID 分頁列出買家封鎖的買家。
 func (service *Service) ListBuyers(ctx context.Context, input model.BlockedBuyerListInput) (model.BlockedBuyerPage, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.BlockedBuyerPage{}, err
@@ -180,7 +167,6 @@ func (service *Service) ListBuyers(ctx context.Context, input model.BlockedBuyer
 	return page, nil
 }
 
-// ListStores 以建立時間與店家 ID 分頁列出買家封鎖的店。
 func (service *Service) ListStores(ctx context.Context, input model.BlockedStoreListInput) (model.BlockedStorePage, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.BlockedStorePage{}, err
@@ -219,7 +205,6 @@ func (service *Service) ListStores(ctx context.Context, input model.BlockedStore
 	return page, nil
 }
 
-// IsBlockingStore 查詢買家是否封鎖了店。
 func (service *Service) IsBlockingStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	if err := model.Positive(buyerID, storeID); err != nil {
 		return false, err
@@ -227,7 +212,6 @@ func (service *Service) IsBlockingStore(ctx context.Context, buyerID, storeID in
 	return store.New(service.deps.DB.Conn(ctx)).IsBlockingStore(ctx, store.IsBlockingStoreParams{BlockerBuyerID: buyerID, StoreID: storeID})
 }
 
-// IsBlockedBetween 查詢兩位買家之間任一方向是否有封鎖。
 func (service *Service) IsBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error) {
 	if err := model.Positive(buyerA, buyerB); err != nil {
 		return false, err

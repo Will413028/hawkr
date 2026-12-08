@@ -28,20 +28,6 @@ function focusableElements(root: HTMLElement): HTMLElement[] {
 	);
 }
 
-/**
- * Quick-view shell for the intercepted product route. The list/page that opened
- * it stays mounted underneath (parallel `@modal` slot), so this is a pure
- * overlay: open = scale up out of the tapped card, close = scale back into it,
- * then `router.back()` reveals the page exactly where it was.
- *
- * Visibility is driven by the URL (`usePathname`), NOT just by being mounted:
- * Next doesn't reliably reset the `@modal` slot to `default` on back, so the
- * slot can keep this component mounted after the URL has returned to the list.
- * Gating on the pathname makes close 100% reliable — when the URL is no longer a
- * product the modal renders null and releases its scroll-lock. Closing is via
- * the product page's own 返回 (intercepted here so it plays the shrink), the
- * backdrop, or Escape.
- */
 export default function ProductModal({
 	children,
 }: {

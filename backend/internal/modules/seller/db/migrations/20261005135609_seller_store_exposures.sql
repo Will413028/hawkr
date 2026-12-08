@@ -1,4 +1,3 @@
--- Create "store_exposures" table
 CREATE TABLE "seller"."store_exposures" (
   "store_id" bigint NOT NULL,
   "exposable" boolean NOT NULL DEFAULT false,
@@ -10,7 +9,5 @@ CREATE TABLE "seller"."store_exposures" (
   CONSTRAINT "store_exposures_placeholder_check" CHECK ((version > 0) OR (NOT exposable)),
   CONSTRAINT "store_exposures_version_check" CHECK (version >= 0)
 );
--- Create index "store_exposures_exposable" to table: "store_exposures"
 CREATE INDEX "store_exposures_exposable" ON "seller"."store_exposures" ("store_id") WHERE exposable;
--- Backfill: every existing store gets its never-announced row (the first announcement creates version 1)
 INSERT INTO "seller"."store_exposures" ("store_id") SELECT "store_id" FROM "seller"."stores";

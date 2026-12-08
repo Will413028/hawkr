@@ -20,7 +20,7 @@
    "test": "internal/modules/imageai ^TestStoreRetiredDeletesThatStoresQuotaAndUsageOnly$",
    "why": "店家退場不清用量列"},
   {"id": "imageai-forbidden-gemini-endpoint-in-module", "stack": "go", "file": "backend/internal/modules/imageai/internal/limit/limit.go",
-   "old": "// Package limit 是", "new": "// generativelanguage.googleapis.com\n// Package limit 是",
+   "old": "import \"sync\"\n", "new": "import \"sync\"\n\nconst _ = \"generativelanguage.googleapis.com\"\n",
    "test": "internal/arch ^TestModulesDoNotHardcodeTheGeminiEndpoint$",
    "why": "模組內出現 Gemini 端點字串，守門測試要失敗"}
 ]}

@@ -1,17 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL ＋ 真的 amego.HTTPClient（指向 httptest.Server）。
-//
-// 它存在的理由與 repository 那支相同：開票主鏈幾乎每一條規則的失效形狀都**不是編譯錯**——
-// 雙向等式 CHECK、ON CONFLICT DO NOTHING 的 rows=0、CAS 的 rows=0、「outbox 與業務寫入
-// 同一交易」，靜態測試一條都驗不到。用真的 client 而不是 fakeProvider，是因為簽章、
-// 環境閘門與錯誤分類都在那一層，換成 fake 就等於沒測到「送出去的長什麼樣」。
-//
-// 跑法：`make test-integration`（需要本機 Docker daemon）。容器由 pkg/testutil/dbtest
-// 起一顆 postgres:16-alpine、重放 db/migrations，每支測試拿到一個自己的 database。
-//
-// 🔴 刻意不用「環境變數沒設就 t.Skip」：那會讓 CI 的 job 永久綠而測試從未執行過。
-// 這條與 internal/repository/postgres/integration_test.go 檔頭是同一條，兩處不得分歧。
 package usecase
 
 import (
@@ -312,11 +300,6 @@ func TestIntegration_Issuance_OutboxIsInsideTheBusinessTransaction(t *testing.T)
 	assertDocStatus(t, env, res.DocumentID, codemeta.InvoiceDocumentStatusIssuing.Value)
 }
 
-// 鑑別力更強的一支：讓交易在 outbox 寫入**之後**失敗。
-//
-// 手法是把 document 從 ISSUING 移走 ⇒ MarkIssued 的 allowed-from 不成立 ⇒ rows=0 ⇒ 回 error
-// ⇒ 整個交易回滾。事件寫入若沒有跟隨交易（用 pool 而不是 tx），這一列會留下來，
-// 而那正是「發票沒開成、買家卻收到已開立通知」的資料形狀。
 func TestIntegration_Issuance_OutboxRollsBackWhenDocumentTransitionFails(t *testing.T) {
 	ctx := context.Background()
 	env := setupEnv(t, codemeta.SellerTaxReviewStatusApprovedInvoiceRequired.Value, 1)

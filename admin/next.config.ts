@@ -9,12 +9,8 @@ function originOf(value: string | undefined): string {
 	}
 }
 
-/** image-gateway origin from the same env value the app reads; unset adds nothing. */
 const MEDIA_ORIGIN = originOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL);
 
-/**
- * Content-Security-Policy (production only).
- */
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
 	"script-src 'self' 'wasm-unsafe-eval'",
@@ -29,24 +25,6 @@ const CONTENT_SECURITY_POLICY = [
 	"report-uri /api/csp-report",
 ].join("; ");
 
-/**
- * Rollout switch — kept as a kill switch mirroring hawkr-website's
- * pattern (flip back to `true` for a fast rollback). `upgrade-insecure-
- * requests` is added only while enforcing; browsers ignore it (and log
- * console noise) under report-only.
- *
- * ROLLED BACK to report-only: enforcement blocked every image upload. The
- * three-step media flow (`src/services/media-upload.ts`, and the same flow
- * inlined in `src/app/admin/ai-styles/page.tsx`) PUTs the file straight from
- * the browser to the presigned URL the backend returns
- * (`https://<bucket>.<account>.r2.cloudflarestorage.com/…`),
- * and `connect-src` above only allows `'self'` — enough for the BFF proxy,
- * but not for that cross-origin PUT. hawkr-website hit the identical
- * gap. Flip back to `false` once `connect-src` allows the R2 endpoint (both
- * the virtual-hosted `*.<account>.r2.cloudflarestorage.com` and the
- * path-style `<account>.r2.cloudflarestorage.com` forms) — and revert the
- * paired expectation in `tests/csp-report.test.ts`.
- */
 const CSP_REPORT_ONLY = true;
 
 const nextConfig: NextConfig = {

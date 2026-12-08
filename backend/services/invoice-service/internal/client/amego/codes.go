@@ -8,28 +8,18 @@ import (
 	gobreaker "github.com/sony/gobreaker/v2"
 )
 
-// ErrorClass 是 §4.5.6 的四分類。它決定 worker 怎麼處置一次失敗，**不決定業務**。
 type ErrorClass string
 
 const (
-	// ClassRetryable：副作用必然未發生，或上游暫時性 ⇒ ProcessFunc 回 error，
-	// 由 pkg/outbox 指數退避。
 	ClassRetryable ErrorClass = "RETRYABLE"
-	// ClassPermanent：請求本身錯，重送必然同樣失敗 ⇒ ProcessFunc 回 nil、
-	// operation 落 FAILED_PERMANENT。
+
 	ClassPermanent ErrorClass = "PERMANENT"
-	// ClassReconcile：結果不明，必須先對帳（§4.5.7 決策樹）。
-	// 這是**未知碼的 default**：多打一次唯讀 invoice_query，代價最小且會自己收斂。
+
 	ClassReconcile ErrorClass = "RECONCILE"
-	// ClassManual：帳號／資源／法規層面，程式無法自行恢復 ⇒ 回 nil ＋ 告警。
-	// SellerActionRequired 為真時落 SELLER_ACTION_REQUIRED（賣家自己能解），
-	// 否則落 FAILED_PERMANENT（只有 ADM 能解）——§7.5.1 與 §4.5.6 唯一有語意差的一格。
+
 	ClassManual ErrorClass = "MANUAL"
 )
 
-// error_kind 的四個值（invoice_provider_audit_logs 的 CHECK，§4.5.12）。
-// DECODE 必須與其他三者分開：打錯路徑時 AMEGO 回 HTTP 200 ＋ text/html ＋ body 字串
-// `error`，吞成「未知錯誤」就再也查不出來。
 const (
 	ErrorKindTimeout  = "TIMEOUT"
 	ErrorKindConn     = "CONNECTION"
@@ -37,42 +27,30 @@ const (
 	ErrorKindDecode   = "DECODE"
 )
 
-// CodeEnvGuard 是我方的環境閘門碼（§4.5.8 第二層）。它不是 AMEGO 的碼，
-// 也永遠不會產生一次外呼 ⇒ 不落 provider audit（那張表記的是「與光貿的交互」）。
 const CodeEnvGuard = "ENV_GUARD"
 
-// CodeOther 是未知 provider code 的 metric label。
-//
-// 🔴 **不得把 AMEGO 原始碼當 label**：它是 7 位數且錯誤碼表已知不完整（3040113、
-// 4040145 都不在官方表內，另有 4 支 API 沒有錯誤碼分節，且 AMEGO 不發 changelog）
-// ⇒ 無界基數，違反 §8.2.3。已登記的碼用自己的字面值當 label，其餘一律 "other"。
 const CodeOther = "other"
 
 const amegoReissuingMarker = "註銷重開中"
 
-// APIError 是本 package 對外的唯一錯誤型別。
-//
-// 它承載分類與落庫所需的每一欄，但**不承載業務決定**：該作廢還是該折讓、該不該
-// 重排，由 usecase / worker 依 Class 自行決定。
 type APIError struct {
 	Endpoint string
-	// Code 是 AMEGO 回的碼，一律字串（折讓類回 String、查詢類回 Number）。
+
 	Code string
-	// Msg 是原文，落庫供稅務舉證。**永不用來做分支**（3040171 是唯一例外）。
+
 	Msg        string
 	Class      ErrorClass
 	Kind       string
 	HTTPStatus int
-	// SellerActionRequired：M 類中賣家自己解得掉的那一支（3040111／3040191 字軌不足）。
+
 	SellerActionRequired bool
-	// AccountLevel：要同時推進 invoice_provider_accounts.status 的帳號層碼。
+
 	AccountLevel bool
-	// SuccessEquivalent：這個「錯誤」其實代表目標已達成（3050122／4050132），
-	// 或已被開立過而可對帳取回（3040171 永久衝突、4040161 折讓單號重複）。
+
 	SuccessEquivalent bool
-	// NotFound：code 71，是正常業務結果不是錯誤（「180 天內確定沒有」）。
+
 	NotFound bool
-	// KnownCode：這個碼命中了 §4.5.6／§7.5.1 的登記表。false ⇒ metric label 走 "other"。
+
 	KnownCode bool
 
 	wrapped error
@@ -102,7 +80,6 @@ func (e *APIError) Error() string {
 
 func (e *APIError) Unwrap() error { return e.wrapped }
 
-// MetricCodeLabel 回這次回應在 metric 上的 code label（有界基數）。
 func (e *APIError) MetricCodeLabel() string {
 	if e.KnownCode {
 		return e.Code

@@ -96,24 +96,18 @@ export default function TaxReviewDetailPage() {
 	const params = useParams<{ storeId: string }>();
 	const storeId = String(params?.storeId ?? "");
 
-	/** 開著的對話框：`null` ＝ 沒開；決策走碼值、延長走兩個字面值。 */
 	const [openDecision, setOpenDecision] = useState<string | null>(null);
 	const [openExtension, setOpenExtension] = useState<string | null>(null);
 	const [banner, setBanner] = useState<InvoiceBanner | null>(null);
-	/** APPROVE_* 專屬：核定效期（選填，空 ＝ 後端預設 365 天）。 */
+
 	const [validUntil, setValidUntil] = useState("");
-	/** APPROVE_INVOICE_EXEMPT 專屬：核定依據文件（選填，值是 documentId）。 */
+
 	const [basisDocumentId, setBasisDocumentId] = useState("");
-	/** 延長天數（APPROVE 才送）。 */
+
 	const [extendDays, setExtendDays] = useState(
 		String(TAX_EXTENSION_DEFAULT_DAYS),
 	);
 
-	/**
-	 * 冪等鍵。**送出失敗不換**（操作可能已生效而回應沒送到，換鍵會被當成第二次操作）；
-	 * **收到回應之後要換**（`uq_invadmaudit_client_request` 走 `ON CONFLICT DO NOTHING`
-	 * ⇒ 沿用同一把鍵的第二次操作會靜靜地不寫稽核列）。
-	 */
 	const [idempotencyKey, setIdempotencyKey] = useState(
 		createInvoiceAdminIdempotencyKey,
 	);
@@ -151,29 +145,15 @@ export default function TaxReviewDetailPage() {
 		.join("");
 
 	const reviewStatus = profile?.reviewStatus ?? "";
-	/**
-	 * 樂觀鎖的值。**取自這一次載入讀到的那筆**——寫死或補 0 會讓兩位管理員同時開著
-	 * 這一頁時，後送出的那一位直接覆蓋前一位的決策，而畫面上兩邊都顯示成功。
-	 */
+
 	const expectedVersion = profile?.version ?? "";
 	const decisionPath = `${TAX_REVIEW_ENDPOINT}/${encodeURIComponent(storeId)}/decisions`;
 	const extensionPath = `${TAX_REVIEW_ENDPOINT}/${encodeURIComponent(storeId)}/extensions`;
 
-	/** 目前狀態下真的做得到的決策。條件不成立時**不渲染**（不是 disabled）。 */
 	const availableDecisions = TAX_DECISION_ORDER.filter((decision) =>
 		taxDecisionAvailable(decision, reviewStatus),
 	);
-	/**
-	 * 「核定應開統一發票」需要統編 ＋ 法定名稱齊備（backend#3049）。
-	 *
-	 * 🔴 這是**預防**不是授權：後端 `Decide` 有同一道守衛（9353），拿掉這裡只會讓 ADM
-	 * 按下去才知道。反過來也一樣——只做這裡而不做後端，任何直接打端點的人照樣撞
-	 * `chk_stp_required_needs_taxid` 的 500。
-	 *
-	 * 用 disabled 而不是不渲染（與 `availableDecisions` 的慣例刻意不同）：狀態機層
-	 * 不成立時那個決策**不存在**，而這裡它存在、只是現在按不得——藏起來會讓 ADM
-	 * 找不到自己要的那顆鍵，也看不到「為什麼」。
-	 */
+
 	const identityIncomplete =
 		!(profile?.taxIdentity.taxId ?? "").trim() ||
 		!(profile?.taxIdentity.legalName ?? "").trim();
@@ -182,10 +162,6 @@ export default function TaxReviewDetailPage() {
 		profile?.extensionCount ?? "",
 	);
 
-	/**
-	 * 業務碼分流。回 `true` ＝ 已經在頁面層處理掉（dialog 該關），
-	 * 回 `false` ＝ 交給呼叫端就地顯示（錯誤就地顯示、不關 dialog）。
-	 */
 	const routeBusinessError = (caught: unknown): boolean => {
 		if (!(caught instanceof ApiClientError)) return false;
 		setIdempotencyKey(createInvoiceAdminIdempotencyKey());
@@ -228,13 +204,6 @@ export default function TaxReviewDetailPage() {
 		return false;
 	};
 
-	/**
-	 * 送出包裝。
-	 *
-	 * 🔴 分流不能寫在 `useMutation` 的 `onError` 裡：那個回呼丟出去的例外**不會**傳到
-	 * `mutateAsync` 的呼叫端，dialog 會收到原始例外並把「狀態已變」也顯示成一則就地
-	 * 錯誤——而那一類正是要關掉 dialog、refetch、在頁面上說一句話的。
-	 */
 	const submitting = async (run: () => Promise<unknown>) => {
 		try {
 			await run();
@@ -244,17 +213,6 @@ export default function TaxReviewDetailPage() {
 		}
 	};
 
-	/**
-	 * 端點 40｜審核裁決。
-	 *
-	 * `confirmed` 只有 `APPROVE_INVOICE_EXEMPT` 與 `REVOKE` 需要，但**一律送 true**：
-	 * 那兩個的勾選框由 dialog 強制（`TAX_DECISION_NEEDS_CONFIRM`），走到這裡代表人已經
-	 * 勾過；其餘決策後端不看這一欄。分兩條路送反而會在新增「需要確認的決策」時漏掉。
-	 *
-	 * `approvalBasisKey` 與 `approvalBasisAssetId` **同進同出**（後端 `ErrTaxApprovalBasisIncomplete`），
-	 * 而且兩者都要來自這個賣家自己上傳的稅籍文件 ⇒ 值直接取自 `documents[]` 那一列，
-	 * 不讓人手打。
-	 */
 	const decide = useMutation({
 		mutationFn: async ({
 			decision,
@@ -306,13 +264,6 @@ export default function TaxReviewDetailPage() {
 		},
 	});
 
-	/**
-	 * 端點 41｜延長裁決。
-	 *
-	 * 🔴 `decision` 是 `APPROVE`／`REJECT`，**不是** `SellerTaxReviewDecision` 的值域
-	 * （送 `EXTEND` 過去會拿到 `decision is outside the defined value set`）。
-	 * `extendDays` 只有 APPROVE 會用到，且後端限 1–365。
-	 */
 	const decideExtension = useMutation({
 		mutationFn: async ({
 			decision,
@@ -665,20 +616,6 @@ export default function TaxReviewDetailPage() {
 									availableDecisions.includes(
 										SellerTaxReviewDecision.APPROVE_INVOICE_REQUIRED,
 									) ? (
-										/**
-										 * 🔴 指引要指到「這個狀態下真的按得到」的那顆鍵。
-										 *
-										 * 「要求補件」的 allowed-from 只有 `UNDER_REVIEW`
-										 * （backend `taxDecisionAllowedFrom`，另外三個決策都含
-										 * `SELF_ISSUE_PENDING`）⇒ 在 `SELF_ISSUE_PENDING` 下它
-										 * **不會被渲染**，而這段指引原本無條件叫 ADM 去按它。
-										 * dev 第 3 輪 E2E 實測到這個狀態：ADM 看著一句
-										 * 「請先按『要求補件』」，而畫面上沒有那顆按鈕。
-										 *
-										 * 不是死路——`REJECT` 仍可按，且
-										 * `ResetSellerTaxProfileToDraft` 的 allowed-from 含
-										 * `REJECTED` ⇒ 賣家可以重新填。指引要說的是那條路。
-										 */
 										availableDecisions.includes(
 											SellerTaxReviewDecision.REQUEST_SUPPLEMENT,
 										) ? (

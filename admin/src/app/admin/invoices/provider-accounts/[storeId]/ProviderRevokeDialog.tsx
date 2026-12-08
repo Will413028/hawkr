@@ -7,33 +7,12 @@ import {
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";
 
-/**
- * A04 ③｜撤銷 AMEGO 連線（58A §A04，端點 67 ＝ 58 §7.3.4 P16）。**不可逆。**
- *
- * ## `REVOKED` 是這個狀態機唯一的終態
- *
- * 撤銷之後這組憑證永久作廢，沒有任何一條路回得來（`RevokeProviderAccount` 的
- * allowed-from 只有 `ACTIVE`／`DEGRADED`／`SUSPENDED`，撤不了第二次也回不去）。
- * 所以這一支要的保護是三件：必填理由 ＋ 明文 checkbox ＋ `variant="danger"`，
- * 而且**送出中 Escape 失效**。
- *
- * ## 兩件「不會發生」的事要寫在畫面上
- *
- * ① 已經開立的發票不受影響 ② `automation_cutover_at` **保留不清空**（歷史訂單的
- * 開票方式判定要用它）——後端的破壞性防護⑦就是「在 SQL 裡不寫那一欄」。不講的話，
- * ADM 會以為撤銷等於把這個賣家的發票歷史一起抹掉，於是不敢按該按的鍵。
- *
- * ## UI 不得暗示雙人把關
- *
- * 58 §7.3.4 P16 逐字「**不是雙人確認**」——全案唯一的雙人機制是端點 54／55 的人工解鎖。
- * 這裡寫成「送出後由第二位管理員確認」會讓人以為還有一道關卡，然後放心地按下去。
- */
 export default function ProviderRevokeDialog({
 	onClose,
 	onSubmit,
 }: {
 	onClose: () => void;
-	/** 送出端點 67。reject 時對話框留在原地並就地顯示原因。 */
+
 	onSubmit: (reason: string) => Promise<void>;
 }) {
 	const [reason, setReason] = useState("");

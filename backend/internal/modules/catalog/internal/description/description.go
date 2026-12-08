@@ -1,5 +1,3 @@
-// Package description 驗證與編碼商品描述的結構化區塊：段落（純文字）、圖片（引用 product_images 的資產）、項目清單、表格。
-// 這裡是純函式：不碰資料庫與 media；圖片的 Confirm 與引用表在 product。
 package description
 
 import (
@@ -12,9 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// Normalize 驗證區塊並回傳整理過的副本（文字去頭尾空白）。欄位路徑以 field 為前綴（例如 "Description"）。
-// 圖片區塊必須剛好給 Token 或 AssetID 其中一個，alt 不超過上限；上限見 model 的常數。
-// 文字沒有單段上限，段落、清單項目與表格儲存格的文字合計不得超過 model.MaxProductInputDescriptionTotalRunes（不含 alt）；清單項目與儲存格另有各自的上限。
 func Normalize(field string, blocks []model.Block) ([]model.Block, error) {
 	if len(blocks) > model.MaxProductInputDescription {
 		return nil, model.Invalid(field, model.ReasonTooMany)
@@ -78,7 +73,6 @@ func Normalize(field string, blocks []model.Block) ([]model.Block, error) {
 	return out, nil
 }
 
-// NormalizeImage 驗證一張圖的引用：Token 與 AssetID 剛好一個有值，alt 不超過上限。
 func NormalizeImage(field string, img model.Image) (model.Image, error) {
 	hasToken, hasAsset := img.Token != "", img.AssetID != uuid.Nil()
 	if hasToken == hasAsset {
@@ -147,7 +141,6 @@ func checkText(field, s string, max int, allowEmpty bool) error {
 	return nil
 }
 
-// ImageRefs 依出現順序回傳區塊裡的圖片引用（指標指向 blocks 內的元素，供呼叫方把 Confirm 的結果寫回）。
 func ImageRefs(blocks []model.Block) []*model.Image {
 	var out []*model.Image
 	for i := range blocks {
@@ -158,7 +151,6 @@ func ImageRefs(blocks []model.Block) []*model.Image {
 	return out
 }
 
-// Text 回傳描述的純文字（段落、清單項目與表格儲存格，以空白相接），給 searchable_text。圖片不貢獻文字。
 func Text(blocks []model.Block) string {
 	var parts []string
 	for _, b := range blocks {
@@ -204,8 +196,6 @@ type stored struct {
 	Rows    [][]string `json:"rows,omitempty"`
 }
 
-// Encode 把整理過的區塊編成存進 products.description 的 JSON 陣列。圖片區塊的 Image.AssetID 必須已填（Confirm 之後）；
-// alt 與 object key 存在 product_images，JSON 只放 asset_id。
 func Encode(blocks []model.Block) ([]byte, error) {
 	out := make([]stored, 0, len(blocks))
 	for _, b := range blocks {
@@ -231,7 +221,6 @@ func Encode(blocks []model.Block) ([]byte, error) {
 	return json.Marshal(out)
 }
 
-// Decode 讀回 products.description；圖片區塊的 alt 與 object key 從 images（以 asset_id 查）補上。
 func Decode(raw []byte, images map[uuid.UUID]model.Image) ([]model.Block, error) {
 	var in []stored
 	if err := json.Unmarshal(raw, &in); err != nil {

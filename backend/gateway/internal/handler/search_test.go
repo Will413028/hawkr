@@ -23,12 +23,6 @@ func setupSearchRouter(h *Holder) *gin.Engine {
 	return r
 }
 
-// TestSearchProductsViaES_SellerLogoURLField proves the nested seller object
-// in /public/search/products responses exposes the seller logo as the canonical
-// camelCase pair logoKey/logoUrl (B-238 / issue #1782; 49 §6.1) — search
-// forwards to product-service.GetPublicProductList, the same shared
-// SellerInfoItem type populated by /public/products. snake_case
-// logo_key/logo_url is never emitted.
 func TestSearchProductsViaES_SellerLogoURLField(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetProductListFn: func(ctx context.Context, in *productpb.GetProductListRequest, opts ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -82,14 +76,6 @@ func TestSearchProductsViaES_SellerLogoURLField(t *testing.T) {
 	}
 }
 
-// TestSearchProductsViaES_CarriesStoreCode pins the seller display code onto
-// /public/search/products (web#365 storefront canonicalization). Search forwards
-// to the very same product-service GetProductList RPC that already feeds
-// /public/products' storeCode, so the field is enriched upstream and any absence
-// here is a silent drop inside buildSearchResult — the frontend link helper then
-// falls back to the numeric store id and every seller link from a search result
-// costs one 308 redirect. A shape-only assertion (seller object present) would
-// not catch it, hence the exact-value check.
 func TestSearchProductsViaES_CarriesStoreCode(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetProductListFn: func(ctx context.Context, in *productpb.GetProductListRequest, opts ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -144,16 +130,6 @@ func TestSearchProductsViaES_CarriesStoreCode(t *testing.T) {
 	}
 }
 
-// TestSearchProductsViaES_JSONKeysAreCamelCase pins §2 的 JSON body 命名（camelCase）
-// 在 /public/search/products 上。
-//
-// 這支端點是全站唯一長期吐 snake_case body key 的地方（category_id / price_min /
-// store_id / page_size …），而它的設計意圖明寫著「與 /public/products 相同的
-// deserialization」——同一張商品卡在兩支端點得用兩套 key 名讀。
-//
-// 斷言分兩面，缺一不可：正面確認 camelCase 有值（漏映射會被抓），反面掃描整個
-// data 物件確認舊 snake key 一個都不剩（只驗正面的話，同時吐新舊兩套 key 的
-// 相容層照樣通過，而本專案禁止相容層）。
 func TestSearchProductsViaES_JSONKeysAreCamelCase(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetProductListFn: func(ctx context.Context, in *productpb.GetProductListRequest, opts ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -253,12 +229,6 @@ func TestSearchProductsViaES_JSONKeysAreCamelCase(t *testing.T) {
 	}
 }
 
-// TestSearchProductsViaES_GalleryKeepsObjectKeyWithoutAssetID 釘住公開搜尋結果的 gallery 形狀
-// （02 §2.2.2）：只藏 assetId（媒體資產 TSID＝內部識別碼），objectKey 必須留下。
-//
-// 為什麼 objectKey 一定要留：同一筆結果的 imageKeys 本來就列出全部 objectKey，藏 gallery 那一份
-// 保護不到任何東西；但少了 key，前端就只能拿 imageUrl（/i/original/）渲染縮圖，
-// 搜尋結果一整頁都被迫載原圖。
 func TestSearchProductsViaES_GalleryKeepsObjectKeyWithoutAssetID(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetProductListFn: func(ctx context.Context, in *productpb.GetProductListRequest, opts ...grpc.CallOption) (*productpb.GetProductListResponse, error) {

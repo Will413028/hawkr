@@ -1,12 +1,3 @@
--- ============================================================================
--- V4: product 表新增 import_job_id / import_item_id（02 號設計書 §9.4）
---
--- 用途：審計「正式商品從哪個 CSV 匯入轉正而來」
---   - 一般 CreateProduct：兩欄寫 NULL
---   - CreateProductFromImportInternal：兩欄帶 Import Service 傳入的 ID
--- 詳見：docs/詳細設計書/02-產品微服務（Product Service）詳細設計書.md §9.4
--- ============================================================================
-
 ALTER TABLE product
     ADD COLUMN IF NOT EXISTS import_job_id  BIGINT,
     ADD COLUMN IF NOT EXISTS import_item_id BIGINT;

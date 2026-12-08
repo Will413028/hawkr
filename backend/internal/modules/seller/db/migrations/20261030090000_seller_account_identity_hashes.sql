@@ -1,6 +1,3 @@
--- 防詐用的身分比對索引：與 KYC 個資分開保存，不隨 184 天的個資清理刪除（收款開通 ADR D3，ADR 2026-10-19-seller-kyc-payuni-consolidated 的 2026-10-30 修訂）。
--- 系統未上線，不回填既有申請的 kyc_identity_hashes（開發資料以 dev-seed 重建）。
--- Create "account_identity_hashes" table
 CREATE TABLE "seller"."account_identity_hashes" (
   "source_store_id" bigint NOT NULL,
   "field" text NOT NULL,
@@ -14,5 +11,4 @@ CREATE TABLE "seller"."account_identity_hashes" (
   CONSTRAINT "account_identity_hashes_hash_check" CHECK (octet_length(hash) = 32),
   CONSTRAINT "account_identity_hashes_key_check" CHECK (key_id <> ''::text)
 );
--- Create index "account_identity_hashes_account" to table: "account_identity_hashes"
 CREATE INDEX "account_identity_hashes_account" ON "seller"."account_identity_hashes" ("account_id");

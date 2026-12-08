@@ -108,16 +108,6 @@ const SITE_NAV_LOGIN = cn(
 );
 const LOGIN_DEFAULT = "text-[var(--ink-body)]!";
 
-/*
- * Logged-in user-menu trigger + 賣家中心 CTA (步驟 6). The shared dropdown panel
- * classes live in navUserMenu.ts. The trigger is a <button> (no dark-link
- * repaint); only the name <span> needs `!` (house-dark `body span`). The trigger
- * collapses to icon-only at ≤1280 (name + chev hidden). The seller CTA is not
- * gate-able — SellerWorkspaceLock redirects a logged-in seller off buyer routes
- * so it only flashes pre-lock — so it is migrated CSS-faithfully (its dark colour
- * is the global `body a` repaint, matching the prior cascade) and verified by
- * inspection.
- */
 const SITE_NAV_USER = "site-nav-user relative";
 const SITE_NAV_USER_TRIGGER = cn(
 	"site-nav-user__trigger inline-flex items-center justify-center gap-x-2 h-11 min-w-11 pt-1 pr-3 pb-1 pl-1 rounded-[999px] border-0 cursor-pointer",
@@ -275,7 +265,6 @@ function BuyerMenu({ onSignOut }: { onSignOut: SignOutAction }) {
 }
 
 interface NavbarProps {
-	/** SSR-prefetched dynamic megamenu data (categories + hashtags). */
 	megaMenuDynamicLinks?: MegaMenuDynamicLinks;
 }
 

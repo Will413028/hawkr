@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// TestRateLimiterDegradeAndLinearRecovery：觸發 code 21 時砍半、5 分鐘後線性回升
-// （避免整批同時被擋、也避免一恢復就再次觸頂）。
 func TestRateLimiterDegradeAndLinearRecovery(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1787577174, 0).UTC()
@@ -35,11 +33,6 @@ func TestRateLimiterDegradeAndLinearRecovery(t *testing.T) {
 	}
 }
 
-// TestRateLimiterWaitHonoursCallerContext。
-//
-// 🔴 限速排隊必須吃**該次呼叫自己的 ctx**：傳 context.Background 會讓排隊時間跑到
-// 租約外面去偷租約 ⇒「單筆最壞耗時 < 租約」在高負載時無聲失效
-// （《多副本排程搶佔規範》C1 的形狀）。
 func TestRateLimiterWaitHonoursCallerContext(t *testing.T) {
 	t.Parallel()
 	r := newRateLimiter(1, time.Now)
@@ -58,8 +51,6 @@ func TestRateLimiterWaitHonoursCallerContext(t *testing.T) {
 	}
 }
 
-// TestRateLimiterLocalThrottleHookFires 對應
-// invoice_amego_rate_limited_total{source="local"}。
 func TestRateLimiterLocalThrottleHookFires(t *testing.T) {
 	t.Parallel()
 	r := newRateLimiter(1, time.Now)

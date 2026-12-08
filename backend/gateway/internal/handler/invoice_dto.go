@@ -19,10 +19,9 @@ type AdminInvoiceDocumentDetail struct {
 	ProviderExchanges []ProviderExchangeItem      `json:"providerExchanges"`
 	IdempotencyKey    string                      `json:"idempotencyKey"`
 	RelatedJobs       []InvoiceJobInfo            `json:"relatedJobs"`
-	// DocumentVersion 是 invoice_documents.version，端點 73 的 expectedVersion 取它。
+
 	DocumentVersion string `json:"documentVersion"`
-	// CanResumeFromManual ＝ 可以按「送回自動線」（端點 73）。判準由後端一支述詞決定，
-	// 前端**不得自行從 status 推導**——那會讓按鈕亮在一個 CAS 必定 rows=0 的狀態上。
+
 	CanResumeFromManual bool `json:"canResumeFromManual"`
 }
 
@@ -154,11 +153,7 @@ type InvoiceDocumentSummary struct {
 	IssuedAt       string `json:"issuedAt"`
 	TotalAmount    string `json:"totalAmount"`
 	CarrierSummary string `json:"carrierSummary"`
-	// CarrierType 是 CarrierSummary 的判別欄（#3084）：
-	// 非空（MOBILE_BARCODE／CITIZEN_CERT）⇒ summary 裝的是載具，標籤用「載具」；
-	// 空 ＋ summary 非空 ⇒ 裝的是買受人統編，標籤用「買受人統編」；
-	// 空 ＋ summary 為空 ⇒ 「無載具」。
-	// 🔴 不要用「summary 看起來像不像統編」去猜：8 碼數字兩者都可能。
+
 	CarrierType           string `json:"carrierType"`
 	RelatedDocumentId     string `json:"relatedDocumentId"`
 	FileAvailable         bool   `json:"fileAvailable"`
@@ -205,8 +200,7 @@ type InvoiceJobInfo struct {
 	ExternalInvoiceDate      string      `json:"externalInvoiceDate"`
 	ReportedAt               string      `json:"reportedAt"`
 	CanReportExternal        bool        `json:"canReportExternal"`
-	// DocumentKind 是 B2B／B2C／RECEIPT。賣家中心靠它分辨發票與收據兩個並列區塊
-	// （#3066 裁決 B）。⚠️ 前端不得從 operationType 推導——那個 enum 沒有 RECEIPT。
+
 	DocumentKind string `json:"documentKind"`
 }
 
@@ -286,8 +280,6 @@ type ManualUnlockInfo struct {
 	RequestedAt           string `json:"requestedAt"`
 	ExpiresAt             string `json:"expiresAt"`
 
-	// J28 的證據。**覆核者要看得到它**——沒有它，第二個人是在對一份看不見證據的
-	// 請求按同意，雙人確認就只剩儀式。空字串＝這一列走的是 CANCELLED_BY_ADMIN 那條路徑。
 	CancelEvidenceKind      string `json:"cancelEvidenceKind"`
 	CancelEvidenceObjectKey string `json:"cancelEvidenceObjectKey"`
 }
@@ -303,9 +295,6 @@ type OrderInvoiceData struct {
 	ComplaintOpensAt     string                   `json:"complaintOpensAt"`
 	ExistingComplaintId  string                   `json:"existingComplaintId"`
 
-	// LatestCorrectionId 是這張訂單**最近一次**修改申請的 id（端點 12 的入參）；
-	// 從未申請過時為空字串。它是買家端取得 correction_id 的唯一管道 ——
-	// 少了它，送出申請之後重新載入頁面就再也看不到進度與婉拒理由。
 	LatestCorrectionId  string `json:"latestCorrectionId"`
 	NotifiedEmailMasked string `json:"notifiedEmailMasked"`
 	ShippingFeeNotice   string `json:"shippingFeeNotice"`
@@ -366,15 +355,13 @@ type RevokeProviderAccountForAdminData struct {
 }
 
 type SelfIssueAttestationInfo struct {
-	// TermsVersion 是**這個賣家已簽**的版本；未簽為空字串。
 	TermsVersion string `json:"termsVersion"`
 	TermsKey     string `json:"termsKey"`
 	AcceptedAt   string `json:"acceptedAt"`
-	// AcceptedByAccountId 是 accountId 不是 storeId（接受條款是自然人的意思表示）。
+
 	AcceptedByAccountId string `json:"acceptedByAccountId"`
 	Effective           bool   `json:"effective"`
-	// CurrentTermsVersion 是**當期生效**的條款版本，恆非空。端點 22 要求原樣回送本欄
-	// （不符即 400）⇒ 未簽過的賣家沒有它就永遠簽不成功。
+
 	CurrentTermsVersion string `json:"currentTermsVersion"`
 }
 
@@ -483,35 +470,16 @@ type SellerTaxProfileData struct {
 	AdmNotes             []TaxReviewNote          `json:"admNotes"`
 	SelfIssueAttestation SelfIssueAttestationInfo `json:"selfIssueAttestation"`
 	IntakeLimit          SellerIntakeLimit        `json:"intakeLimit"`
-	// ReceiptAuthorized ＝ 賣家已完成收據代製授權（S05，端點 29）。
-	//
-	// 🔴 **它是 T08「核定免用統一發票」的前置條件**（未授權 ⇒ 9354）。裁決
-	// DEC-20260905-015836 之後端點 29 的 allowed-from 含四個「審核進行中」狀態
-	// ＋ APPROVED_INVOICE_EXEMPT ⇒ 賣家在核定**之前**就簽得了。
-	//
-	// ⚠️ 本段在 2026-09-05 之前寫的是相反的話（「要等核定之後才簽得了、核定當下
-	// 必然 false」）。那是裁決前的狀態，照它施工會做出一個不擋的核定按鈕。
-	// 同一段話在 api/proto/invoice/invoice.proto 上已同步更正。
+
 	ReceiptAuthorized   bool   `json:"receiptAuthorized"`
 	ReceiptAuthorizedAt string `json:"receiptAuthorizedAt"`
-	// PendingExtensionRequest ＝ 尚未被端點 41 裁決的展延申請；沒有時為 null。
-	//
-	// 🔴 端點 20 只寫一列 invoice_status_history、不碰 seller_tax_profiles 的任何一欄
-	// ⇒ 在本欄出現之前，「賣家申請了展延」沒有任何讀取面出口：A02 的
-	// filter=UNDER_REVIEW 把申請過與沒申請過的混在同一頁，A03 詳情只有
-	// extensionCount（准了幾次）與 canRequestExtension（賣家還能不能按）。
-	// ADM 因此不知道該按那顆「核准展延」，賣家按下去也看不出任何差別。
-	//
-	// pointer 而非值型別：本檔一律不帶 omitempty（key 必須存在），所以「沒有申請」
-	// 的表達是 null，不是一個每欄都空的物件——後者前端分不出「沒申請」與「申請了
-	// 但理由是空字串」。
+
 	PendingExtensionRequest *TaxExtensionRequestInfo `json:"pendingExtensionRequest"`
 }
 
-// TaxExtensionRequestInfo 是一筆尚未裁決的展延申請（端點 20 → 41）。
 type TaxExtensionRequestInfo struct {
 	RequestedAt string `json:"requestedAt"`
-	// 賣家送出時填的理由（端點 20 的 reason，必填）。ADM 決定准不准的唯一依據。
+
 	Reason string `json:"reason"`
 }
 
@@ -532,8 +500,7 @@ type TaxDocumentInfo struct {
 	FileKey     string `json:"fileKey"`
 	UploadedAt  string `json:"uploadedAt"`
 	FileAssetId string `json:"fileAssetId"`
-	// FileDownloadPath 只在 ADM 端點 39 的回應填：invoice 持有授權的稅籍佐證下載路徑，
-	// 由擁有者回傳、client 不組（API 設計規範 §十三）。賣家回應不填（omitempty，JSON 不變）。
+
 	FileDownloadPath string `json:"fileDownloadPath,omitempty"`
 }
 
@@ -550,9 +517,6 @@ type TaxReviewItem struct {
 	SelfIssueAccepted bool     `json:"selfIssueAccepted"`
 	RiskFlags         []string `json:"riskFlags"`
 
-	// ReceiptAuthorized ＝ 收據代製授權（S05，端點 29）已簽。
-	// 它是 T08「核定免用統一發票」的前置條件（未授權 ⇒ 9354），佇列上看得見
-	// ADM 才不必逐一點進 A03 才知道哪一列現在核定得了。
 	ReceiptAuthorized bool `json:"receiptAuthorized"`
 }
 
@@ -1095,11 +1059,6 @@ func convInvSellerInvoiceDocumentDetail(m *pb.SellerInvoiceDocumentDetail) Selle
 	return d
 }
 
-// InvoiceDocumentsPageData 是端點 30／47 的分頁 data，比標準分頁多一個布林。
-//
-// 🔴 **內嵌 response.PageData 而不是自己列四個欄位**（§16 禁止 handler 自組分頁 gin.H）：
-// records／total／page／pageSize 的 JSON key 全部沿用同一份 struct tag，
-// 不可能漂移出 `page_size` 這種 snake 變體。
 type InvoiceDocumentsPageData struct {
 	response.PageData
 }

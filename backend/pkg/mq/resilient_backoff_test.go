@@ -5,10 +5,6 @@ import (
 	"time"
 )
 
-// reconnectBackoff is defined in resilient.go and, as of this change, also
-// drives Publisher.watchReconnect's retry delay. It had no direct test
-// coverage before; this backfills it so both reconnect loops share a
-// verified backoff curve: 1s, 2s, 4s, 8s, 16s, capped at 30s.
 func TestReconnectBackoff(t *testing.T) {
 	cases := []struct {
 		attempt int

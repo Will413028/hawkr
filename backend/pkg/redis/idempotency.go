@@ -9,20 +9,16 @@ import (
 )
 
 const (
-	// DefaultIdempotencyTTL is the default TTL for idempotency keys (24 hours)
 	DefaultIdempotencyTTL = 24 * time.Hour
 
-	// IdempotencyKeyPrefix is the prefix for all idempotency keys
 	IdempotencyKeyPrefix = "idempotent:mq"
 )
 
-// IdempotencyService handles idempotency checks for MQ messages
 type IdempotencyService struct {
 	rdb *redis.Client
 	ttl time.Duration
 }
 
-// NewIdempotencyService creates a new idempotency service
 func NewIdempotencyService(rdb *redis.Client, ttl time.Duration) *IdempotencyService {
 	if ttl == 0 {
 		ttl = DefaultIdempotencyTTL
@@ -37,7 +33,6 @@ func (s *IdempotencyService) buildKey(eventType, eventId string) string {
 	return fmt.Sprintf("%s:%s:%s", IdempotencyKeyPrefix, eventType, eventId)
 }
 
-// IsProcessed checks if an event has already been processed
 func (s *IdempotencyService) IsProcessed(ctx context.Context, eventType, eventId string) (bool, error) {
 	key := s.buildKey(eventType, eventId)
 	exists, err := s.rdb.Exists(ctx, key).Result()
@@ -47,14 +42,11 @@ func (s *IdempotencyService) IsProcessed(ctx context.Context, eventType, eventId
 	return exists > 0, nil
 }
 
-// MarkProcessed marks an event as processed
 func (s *IdempotencyService) MarkProcessed(ctx context.Context, eventType, eventId string) error {
 	key := s.buildKey(eventType, eventId)
 	return s.rdb.Set(ctx, key, "1", s.ttl).Err()
 }
 
-// TryProcess attempts to process an event with idempotency protection
-// Returns true if the event should be processed, false if it was already processed
 func (s *IdempotencyService) TryProcess(ctx context.Context, eventType, eventId string) (bool, error) {
 	key := s.buildKey(eventType, eventId)
 
@@ -66,7 +58,6 @@ func (s *IdempotencyService) TryProcess(ctx context.Context, eventType, eventId 
 	return set, nil
 }
 
-// WithIdempotency wraps a handler function with idempotency protection
 func (s *IdempotencyService) WithIdempotency(ctx context.Context, eventType, eventId string, handler func() error) error {
 	shouldProcess, err := s.TryProcess(ctx, eventType, eventId)
 	if err != nil {
@@ -85,7 +76,6 @@ func (s *IdempotencyService) WithIdempotency(ctx context.Context, eventType, eve
 	return nil
 }
 
-// WithIdempotencyResult wraps a handler function with idempotency protection and returns result
 func WithIdempotencyResult[T any](s *IdempotencyService, ctx context.Context, eventType, eventId string, handler func() (T, error)) (T, bool, error) {
 	var zero T
 

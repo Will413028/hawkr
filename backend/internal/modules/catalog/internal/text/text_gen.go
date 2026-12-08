@@ -7,7 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// EvidenceImageUnavailable 是模組句子 evidence.image_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

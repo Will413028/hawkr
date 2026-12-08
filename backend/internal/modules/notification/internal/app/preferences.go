@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Preference 是收件人一個 (分類, 渠道) 的偏好：Enabled 是目前的開關（沒有覆寫列是預設），CanDisable 為 false 時 Enabled 一定是 true。
 type Preference struct {
 	Category   model.PrefCategory
 	Channel    model.Channel
@@ -20,7 +19,6 @@ type Preference struct {
 	CanDisable bool
 }
 
-// Preferences 列出收件人的偏好：只有註冊表實際會在該 (受眾, 分類, 渠道) 送達的組合（registry.Delivered），順序是分類再渠道。
 func (s *Service) Preferences(ctx context.Context, r Recipient) ([]Preference, error) {
 	if err := r.validate(); err != nil {
 		return nil, err
@@ -60,8 +58,6 @@ func effective(a model.Audience, c model.PrefCategory, ch model.Channel, overrid
 	return p
 }
 
-// UpdatePreference 設定一個 (分類, 渠道) 的開關並回傳更新後的那一項。分類不屬於受眾、(分類, 渠道) 不是註冊表實際送達的組合，
-// 或要關閉不可關閉的組合，回 invalid_argument；重複設定同一個值成功。設回預設值時不留覆寫列。
 func (s *Service) UpdatePreference(ctx context.Context, r Recipient, c model.PrefCategory, ch model.Channel, enabled bool) (Preference, error) {
 	if err := r.validate(); err != nil {
 		return Preference{}, err

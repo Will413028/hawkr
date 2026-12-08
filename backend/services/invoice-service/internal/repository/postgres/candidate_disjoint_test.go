@@ -1,5 +1,3 @@
-// 本檔沒有 build tag，所以在一般 `go test ./...` 就會跑：它守的兩條不變式一個 DB
-// 都不需要，掛在 integration tag 下等於只在有 Docker 的環境才存在。
 package postgres
 
 import (
@@ -46,14 +44,6 @@ func statusSetOf(t *testing.T, body, queryName string) map[string]struct{} {
 	return out
 }
 
-// TestOperationCandidateSetsAreDisjoint 是 I-55。
-//
-// 🔴 為什麼它是正確性條件而不是風格：兩組候選共用租約欄 next_attempt_at，
-// 但租約長度不同（INV.op 120s 打寫入類 API、INV.rc 60s 唯讀對帳）。交集非空
-// ⇒ 短租約那支會在長租約那支**還在打 f0401 的途中**合法搶走它 ⇒ 重複開票
-// （db/queries/invoice_operations.sql 的檔頭與 §4.6 W-03 逐字寫著同一句）。
-//
-// 症狀是重複的稅務憑證，不是任何錯誤訊息。
 func TestOperationCandidateSetsAreDisjoint(t *testing.T) {
 	body := queriesFile(t, "invoice_operations.sql")
 	op := statusSetOf(t, body, "FetchDueInvoiceOperations")
@@ -77,11 +67,6 @@ func TestOperationCandidateSetsAreDisjoint(t *testing.T) {
 	}
 }
 
-// TestEveryJsonbColumnHasSqlcOverride 是 I-44。
-//
-// 漏一條 override 的症狀**不是編譯錯也不是測試紅**：pgx v5 的
-// QueryExecModeExec 跳過 server-side Describe，裸 []byte 會被推成 bytea 而非 jsonb
-// ⇒ 寫入時 runtime 22P02（db/sqlc.yaml 的檔頭逐字寫著這一句）。
 func TestEveryJsonbColumnHasSqlcOverride(t *testing.T) {
 	schema := repoFile(t, "..", "..", "..", "db", "schema", "schema.sql")
 	cfg := repoFile(t, "..", "..", "..", "db", "sqlc.yaml")

@@ -7,10 +7,6 @@ interface AxeViolationLike {
 	}>;
 }
 
-/**
- * Reduces axe violations to rule id, impact and node targets; a colour
- * contrast failure also carries foreground, background and ratio.
- */
 export function formatAxeViolations(
 	violations: ReadonlyArray<AxeViolationLike>,
 ) {

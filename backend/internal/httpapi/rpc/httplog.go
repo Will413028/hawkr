@@ -15,9 +15,6 @@ func markLogged(ctx context.Context) {
 	}
 }
 
-// LogUnhandled 為 interceptor 沒有經手的錯誤回應補一筆 log（ADR 2026-09-25-api-error-model D5）：
-// connect-go 在呼叫 interceptor 之前就回的錯誤（請求無法解碼、超過大小上限、不支援的 Content-Type、
-// 不存在的方法）不會經過 interceptor。
 func LogUnhandled(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		done := new(atomic.Bool)

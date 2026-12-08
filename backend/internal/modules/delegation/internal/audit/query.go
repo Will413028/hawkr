@@ -8,8 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
 
-// DelegationAuditLogs 列出稽核：帶 SessionID 是單一 session 的時間線（session 不存在是 9277），不帶是跨 session 的清單
-// （以管理員、店家篩選）。篩選的值不合法是 9260，不靜默忽略（前端會以為篩選生效，實際拿到全集）。
 func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error) {
 	q := m.q(ctx)
 	if f.SessionID != nil {

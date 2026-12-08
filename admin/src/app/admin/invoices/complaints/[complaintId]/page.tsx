@@ -115,13 +115,7 @@ export default function InvoiceComplaintDetailPage() {
 		setBanner({ tone: "success", text: VIOLATION_MEASURE_CREATED_TEXT });
 	};
 	const [banner, setBanner] = useState<InvoiceBanner | null>(null);
-	/**
-	 * 上一次動作回來的停權建議。
-	 *
-	 * ⚠️ `recommendation` 在 proto 上是 message 不是 optional ⇒ JSON 上永遠是物件；
-	 * 「這次沒有建議」的判準是 `storeId` 為空字串（只有兩個 action 會真的算它），
-	 * 不是 `=== null`——判成 null 會讓建議卡在每一次動作之後都出現，而且全是 0。
-	 */
+
 	const [recommendation, setRecommendation] =
 		useState<SuspensionRecommendation | null>(null);
 
@@ -148,7 +142,7 @@ export default function InvoiceComplaintDetailPage() {
 
 	const complaint = data ?? null;
 	const status = complaint?.status ?? "";
-	/** 樂觀鎖：取自這一次載入讀到的那筆。 */
+
 	const expectedVersion = complaint?.version ?? "";
 	const availableActions = COMPLAINT_ACTION_ORDER.filter((action) =>
 		complaintActionAvailable(action, status),
@@ -186,13 +180,6 @@ export default function InvoiceComplaintDetailPage() {
 		}
 	};
 
-	/**
-	 * 端點 60｜申訴處理動作。
-	 *
-	 * `confirmed` 一律送 true：只有 `RECOMMEND_SUSPENSION` 需要它（後端的那一道守衛），
-	 * 而它的勾選框由 dialog 依 `COMPLAINT_ACTION_NEEDS_CONFIRM` 強制 ⇒ 走到這裡代表人
-	 * 已經勾過。分兩條路送反而會在新增「需要確認的動作」時漏掉。
-	 */
 	const act = useMutation({
 		mutationFn: async ({
 			action,

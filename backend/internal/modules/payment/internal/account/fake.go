@@ -13,22 +13,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// FakeName 是 Fake 的 provider 代碼。
 const FakeName = "fake"
 
-// FakeEventHeader 是 Fake 的事件載體：header 帶事件 ID，body 是外部帳戶 ID（沒有簽章）。
 const FakeEventHeader = "X-Fake-Event-Id"
 
-// FakeIgnoredEventHeader 讓 Fake 的 ParseEvent 把事件當成不處理的事件（回 ErrIgnoredEvent）。
 const FakeIgnoredEventHeader = "X-Fake-Event-Ignored"
 
-// Fake 是記憶體內的 provider：測試與本機用。每個呼叫都檢查不在 DB transaction 內、有 deadline（規則 5），違規記在 Violations。
-// AutoActive 為真時，每個外部帳戶（含不認得的 ID，例如種子資料的帳戶）都回轉帳能力已啟用的快照，本機不需要真的 provider 就能走完開通。
 type Fake struct {
 	AutoActive bool
-	// OnFetch 在 FetchAccount 進行中（讀取之前）執行一次，測試用來製造「讀取期間又收到事件」的交錯。
+
 	OnFetch func()
-	// OnAcquire 在 AcquireAccount 進行中（回應之前）執行一次，測試用來製造「呼叫期間列被標成等待清理」的交錯。
+
 	OnAcquire func()
 
 	mu           sync.Mutex
@@ -53,7 +48,6 @@ type Fake struct {
 	violations   []string
 }
 
-// NewFake 建立 Fake：預設是 provider 收件；只支援託管連結（不支援任何內嵌執行環境）。
 func NewFake() *Fake {
 	return &Fake{
 		caps:      Capabilities{RequirementCollection: model.CollectionProvider},
@@ -64,7 +58,6 @@ func NewFake() *Fake {
 	}
 }
 
-// WithCapabilities 換掉能力描述（測試新列寫入的收件方式）。
 func (f *Fake) WithCapabilities(c Capabilities) *Fake {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -72,84 +65,72 @@ func (f *Fake) WithCapabilities(c Capabilities) *Fake {
 	return f
 }
 
-// Set 設定外部帳戶的快照。
 func (f *Fake) Set(externalID string, s Snapshot) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.accounts[externalID] = s
 }
 
-// FailAcquire 讓接下來的「取得 ID」（建立的第一步）依序回這些錯誤（排完就成功）；FailFetch 同理。
 func (f *Fake) FailAcquire(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ensureErrs = append(f.ensureErrs, errs...)
 }
 
-// FailAcquireAfterCreate 讓接下來的「取得 ID」依序在帳戶已建立之後回這些錯誤（回應遺失，列上沒有拿到 ID；排完就成功）。
 func (f *Fake) FailAcquireAfterCreate(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lostErrs = append(f.lostErrs, errs...)
 }
 
-// FailConfigure 讓接下來的「完成設定」（建立的第二步）依序回這些錯誤（排完就成功）；此時帳戶與它的 ID 已經存在。
 func (f *Fake) FailConfigure(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.configErrs = append(f.configErrs, errs...)
 }
 
-// FailFetch 讓接下來的重讀依序回這些錯誤（排完就成功）。
 func (f *Fake) FailFetch(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fetchErrs = append(f.fetchErrs, errs...)
 }
 
-// FailClose 讓接下來的關閉依序回這些錯誤（排完就成功）。
 func (f *Fake) FailClose(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.closeErrs = append(f.closeErrs, errs...)
 }
 
-// Closes 回傳每次 CloseAccount 收到的外部帳戶 ID（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) Closes() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.closed...)
 }
 
-// Calls 回傳取得 ID（建立的第一步）、重讀、開通 session 的呼叫次數。
 func (f *Fake) Calls() (ensures, fetches, sessions int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.ensures, f.fetches, f.sessions
 }
 
-// ConfigureEmails 回傳每次 ConfigureAccount 收到的聯絡信箱（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) ConfigureEmails() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.ensureEmails...)
 }
 
-// AcquireKeys 回傳每次 AcquireAccount 收到的冪等鍵（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) AcquireKeys() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.ensureKeys...)
 }
 
-// Violations 回傳違反呼叫規則的紀錄（在 transaction 內、沒有 deadline）。
 func (f *Fake) Violations() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.violations...)
 }
 
-// Accounts 回傳目前建立過的外部帳戶數（含已關閉的）。
 func (f *Fake) Accounts() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -160,7 +141,6 @@ func (f *Fake) Accounts() int {
 	return n
 }
 
-// StoreAccounts 回傳 provider 那邊為這家店建立過的外部帳戶 ID（含已關閉的，依建立順序），測試用。
 func (f *Fake) StoreAccounts(storeID int64) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -185,10 +165,8 @@ func pop(errs *[]error) error {
 	return err
 }
 
-// Name 實作 Provider。
 func (f *Fake) Name() string { return FakeName }
 
-// Capabilities 實作 Provider。
 func (f *Fake) Capabilities() Capabilities {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -211,7 +189,6 @@ func (f *Fake) accountFor(key string, storeID int64) string {
 	return id
 }
 
-// AcquireAccount 實作 Provider：同一個冪等鍵回同一個帳戶；帳戶已關閉之後重放同一把鍵是永久失敗（measured：409 idempotency_error）。
 func (f *Fake) AcquireAccount(ctx context.Context, in AcquireInput) (string, error) {
 	f.mu.Lock()
 	hook := f.OnAcquire
@@ -238,7 +215,6 @@ func (f *Fake) AcquireAccount(ctx context.Context, in AcquireInput) (string, err
 	return id, nil
 }
 
-// ConfigureAccount 實作 Provider：可重複送出；帳戶不存在是永久失敗。
 func (f *Fake) ConfigureAccount(ctx context.Context, in ConfigureInput) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -254,7 +230,6 @@ func (f *Fake) ConfigureAccount(ctx context.Context, in ConfigureInput) error {
 	return nil
 }
 
-// CreateOnboardingSession 實作 Provider。
 func (f *Fake) CreateOnboardingSession(ctx context.Context, in SessionInput) (model.OnboardingSession, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -266,7 +241,6 @@ func (f *Fake) CreateOnboardingSession(ctx context.Context, in SessionInput) (mo
 	return model.HostedSession{URL: "https://onboarding.example.invalid/" + in.ExternalAccountID}, nil
 }
 
-// FetchAccount 實作 Provider；已關閉（CloseAccount）的帳戶回 Closed 的快照，與 Stripe 讀到已關閉帳戶一致。
 func (f *Fake) FetchAccount(ctx context.Context, externalID string) (Snapshot, error) {
 	f.mu.Lock()
 	hook := f.OnFetch
@@ -295,7 +269,6 @@ func (f *Fake) FetchAccount(ctx context.Context, externalID string) (Snapshot, e
 	return s, nil
 }
 
-// CloseAccount 實作 Provider：冪等，同一個帳戶關第二次也成功；不認得的帳戶是永久失敗。AutoActive 時不認得的 ID（例如種子資料的帳戶）也視為存在。
 func (f *Fake) CloseAccount(ctx context.Context, externalID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -311,7 +284,6 @@ func (f *Fake) CloseAccount(ctx context.Context, externalID string) error {
 	return nil
 }
 
-// ParseEvent 實作 Provider：沒有簽章，header 帶事件 ID，body 是外部帳戶 ID。
 func (f *Fake) ParseEvent(header http.Header, body []byte) (Event, error) {
 	if header.Get(FakeIgnoredEventHeader) != "" {
 		return Event{}, ErrIgnoredEvent

@@ -32,7 +32,6 @@ function timeText(value: Parameters<typeof timestampDate>[0] | undefined) {
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
 }
 
-/** 佐證：經同源 `/api/bff` 讀取的連結（機敏檔，每次讀取都記錄，所以在新分頁開啟、不預先載入）。 */
 function EvidenceList({
 	evidence,
 }: {
@@ -57,7 +56,6 @@ function EvidenceList({
 	);
 }
 
-/** 待處理的請求（沒有時不渲染）：種類、提出時間、理由、佐證，以及提出時的版本與目前版本（有差異時並列兩版的理由與期間）。 */
 export function PendingRequestSection({
 	measure,
 	now,
@@ -135,7 +133,6 @@ export function PendingRequestSection({
 	);
 }
 
-/** 措施內容：依據、狀態、理由、建立與期間；已處理過的請求（申覆、解除請求）與它們的裁定。 */
 export function MeasureContentSection({ measure }: { measure: Measure }) {
 	const state = measureStateBadge(measure.state, measure.kind);
 	const revoked = revokeDetailText(measure);
@@ -197,7 +194,6 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 	);
 }
 
-/** 依據的認定：每一筆的類別、嚴重度、建立時間與撤銷情形；不是這筆措施建立的認定連到建立它的措施（origin_measure_id）。 */
 export function CitedFindingsSection({ measure }: { measure: Measure }) {
 	if (measure.findings.length === 0) return null;
 	return (
@@ -249,7 +245,6 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 	);
 }
 
-/** 版本紀錄（舊到新）：每一版賣家看得到的理由與結束時間，以及誰、何時寫入（系統寫入的版本顯示原因）。 */
 export function RevisionsSection({ measure }: { measure: Measure }) {
 	if (measure.revisions.length === 0) return null;
 	return (

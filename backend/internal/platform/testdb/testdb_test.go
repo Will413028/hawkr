@@ -25,7 +25,6 @@ func templateName(t *testing.T, steps ...testdb.Step) string {
 	return name
 }
 
-// template 的名稱只由內容決定：內容一樣就共用，長度相同只差一個 byte、檔名、模組名、順序不同就是另一個 template。
 func TestTemplateNameFollowsTheContent(t *testing.T) {
 	base := map[string]string{"001_init.sql": "CREATE SCHEMA shop;", "atlas.sum": "h1:x"}
 	want := templateName(t, testdb.Migrations(module("shop", base)))

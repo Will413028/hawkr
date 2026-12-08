@@ -1,26 +1,5 @@
 "use client";
 
-/**
- * Seller certification (KYC) — single-page form, modelled after the App's
- * wallet-driven flow but compressed onto one Web surface.
- *
- *   1. 載入時讀 GetMyKYC：沒有申請（not_found）→ 「個人賣家 / 企業用戶」二選一卡片，
- *      按一下以 SaveKYCDraft（不帶 etag）建立申請
- *   2. 有申請且可編輯（草稿、被退回）→ 整頁長表單，分區塊：
- *        - 公司資訊（僅企業用戶）
- *        - 商家營運資訊（聯絡方式、店家地址）
- *        - 補充文件（僅企業用戶，選填）
- *        - 確認送出（個人資料告知）
- *      平台只收市集審核的資料；身分與銀行資料在審核通過後由金流商收集。
- *      Sticky 底部列：捨棄草稿 + 送出認證；Sticky 左側錨點導覽，跳到對應區塊。
- *      續填的位置由伺服器的 `missing_fields` 推導（第一個還有缺項的區塊）。
- *   3. 審核中 / 已通過 → 兩區狀態頁：「平台審核」讀 `KYCApplication.status`，「收款帳戶」讀 `GetMyPaymentAccount`，
- *      不再開放編輯
- *
- * 申請是店家的單例資源（沒有申請 ID）；每次寫入帶讀到的 etag，版本衝突時保留使用者的輸入並載入最新版本。
- * 文件上傳一律走 uploadSecureDocument()（私密上傳，bytes 不會落公開 OSS），存檔時以 staged token 寫入。
- */
-
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import {
@@ -143,7 +122,6 @@ import { storeAddressInputError } from "@/lib/seller/store-form";
 import { PaymentAccountSection } from "./PaymentAccountSection";
 import { PlatformReviewSection } from "./PlatformReviewSection";
 
-/** 店家地址（寫到店家，不是 KYC 申請的欄位）。 */
 interface StoreAddressState {
 	countyCode: string;
 	townCode: string;
@@ -176,7 +154,6 @@ function visibleSections(t: SellerType) {
 	}));
 }
 
-/** 從店家帶入的預設值：只在對應欄位還是空的時候補上。 */
 function storeDefaults(me: MyStore | null): {
 	form: Partial<KycForm>;
 	address: StoreAddressState;
@@ -193,7 +170,6 @@ function storeDefaults(me: MyStore | null): {
 	};
 }
 
-/** 新申請才套用店家的預設值；既有申請的欄位以申請為準，開頁不寫入。 */
 function withStoreDefaults(form: KycForm, defaults: Partial<KycForm>): KycForm {
 	return {
 		...form,
@@ -531,7 +507,6 @@ export default function CertificationsClient() {
 		notice: STORE_VERSION_CONFLICT_NOTICE,
 	});
 
-	/** 把店家資料寫進店家（排在前一個寫入之後）；成功後重讀申請，缺項以伺服器的清單為準。回傳是否已寫完。 */
 	const flushStore = React.useCallback(async (): Promise<boolean> => {
 		const draft = storeDraftRef.current;
 		if (hasStoreContactErrors(storeContactErrors(draft.contact))) return false;
@@ -622,7 +597,6 @@ export default function CertificationsClient() {
 		target?.scrollIntoView({ behavior: "smooth", block: "start" });
 	}, [hydrated]);
 
-	/** 建立時別處已經建立了申請：原樣採用，店家預設值不當成修改。 */
 	const adoptExisting = React.useCallback(async () => {
 		try {
 			const latest = await fetchMyKyc();
@@ -1469,7 +1443,6 @@ function SaveIndicator({
 	return <span className="seller-cert__save-state is-clean">{label}</span>;
 }
 
-/** 表單控制項的標籤：與缺項清單同一組共用文案目錄的欄位名詞。 */
 function useKycFieldLabel(): (field: KYCField) => string {
 	const ut = useUiText();
 	return (field) => kycFieldLabel(ut, field) ?? "";

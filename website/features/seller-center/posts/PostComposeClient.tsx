@@ -45,48 +45,17 @@ import {
 } from "./postImageRequirement";
 import { mapProductRecords } from "./productPickerAdapter";
 
-/**
- * Seller post compose / edit — mirrors the App's `PostComposeScreen` and
- * `PostEditScreen` (Flutter,
- * `hawkr_seller/lib/features/post/presentation/`).
- *
- * Layout (top → bottom):
- *   1. Page head with back link + 新增/編輯貼文 title + 儲存 button
- *   2. Image preview card (4:3) with gallery picker + trash icons
- *   3. 貼文內容 white card with multi-line textarea
- *   4. 目前上架商品 white card with radio-style single-select list
- *
- * Create — still images and GIF animations both enter the same 4:3 framing
- * editor, then `uploadImageFile` (presigned URL flow) →
- * `createSellerPost({ stagedToken: asset.stagedToken, productId })`.
- * 注意：送 stagedToken（短效 token），非 previewUrl —— 後端 finalize 後才存成貼文圖片。
- *
- * Edit (`edit` prop set) — mirrors the App's keep/replace image contract:
- *   - 圖片沒動           → keepAssetId: "keep"
- *   - 換了新圖           → newStagedToken: <stagedToken>
- *   - 賣家移除圖片       → 發布 guard 要求補圖，不送出清空圖片的公開更新
- *   - 非公開代行草稿清空 → 兩者皆 ""
- *
- * AI image editing mirrors the App's top-right ✨ icon via
- * AiImageEnhanceDialog (category="post") — web doesn't have a
- * dedicated /photo-editor route, but the same enhance-dialog flow
- * applies directly to the already-picked/cropped image.
- */
-
-/** 排程發布的值域（L3225／L3230-3239），與 Gateway 同一組邊界。 */
 const SCHEDULE_MIN_LEAD_MS = 5 * 60 * 1000;
 const SCHEDULE_MAX_LEAD_MS = 90 * 24 * 60 * 60 * 1000;
 
 export interface PostComposeEditTarget {
 	id: number | string;
 	content: string;
-	/** 既有貼文圖的 objectKey（`PostDetail.imageKeys[0]`），給預覽用。
-	 *  名字必須誠實：存 key 就叫 *Key（49 §6）。它以前叫 imageUrl，而貼文的
-	 *  單數 imageKey/imageUrl 正是 A0（編輯貼文清空 DB 圖片）的成因欄位。 */
+
 	imageKey?: string;
-	/** Currently linked product id (stringified) to pre-select. */
+
 	productId?: string;
-	/** 載入時的貼文版本（`MyPostDetail.etag`），儲存時帶回做樂觀鎖。 */
+
 	etag?: string;
 }
 
@@ -112,32 +81,17 @@ export default function PostComposeClient({
 	const [selectedProductId, setSelectedProductId] = React.useState<
 		string | null
 	>(edit?.productId ?? null);
-	/**
-	 * 送出中的是哪一條路徑。用意圖而不是布林：代行底部條有兩顆按鈕，布林會讓
-	 * 「儲存並發布」的等待轉圈畫在「暫不發布」那顆上，操作者會以為自己按錯了。
-	 */
+
 	const [submittingIntent, setSubmittingIntent] = React.useState<
 		null | "draft" | "publish"
 	>(null);
 	const submitting = submittingIntent !== null;
-	/**
-	 * 預計發布（mockup §4.9.3）。**只有代行有這一段**：賣家自助端的貼文沒有未發布／
-	 * 排程分權，`POST .../posts` 一律建為未發布，帶 `publishMode` 會 9260 —— 排程是
-	 * 接著那一支 `/publish` 的事（兩支端點、兩筆稽核列）。
-	 */
+
 	const [publishMode, setPublishMode] = React.useState<
 		"immediate" | "scheduled"
 	>("immediate");
 	const [scheduledAt, setScheduledAt] = React.useState("");
-	/**
-	 * 底部固定條的「代行原因」與「通知賣家」（mockup §4.9.5）。
-	 *
-	 * **只有代行有這一段**，而且它是「儲存，暫不發布」這條路徑的**唯一**輸入點：
-	 * 建立未發布的貼文沒有 `expectedVersion`（新資源）也不產生第二筆稽核列，三件
-	 * 必備只剩 ①③，兩者都畫在底部條上了，再開一次抽屜只是多一次點擊（定案 §12）。
-	 * 「儲存並發布」仍然開抽屜（兩支端點、兩筆稽核列要交代），並把這裡填的值帶進去
-	 * 當初值——同一次寫入不該要求操作者打兩次理由。
-	 */
+
 	const [barReason, setBarReason] = React.useState("");
 	const [barNotifySeller, setBarNotifySeller] = React.useState(true);
 	const [barReasonTouched, setBarReasonTouched] = React.useState(false);
@@ -443,14 +397,6 @@ export default function PostComposeClient({
 		}
 	};
 
-	/**
-	 * 顯示用的店名。
-	 *
-	 * 代行下 `useSellerSelf()` 可能整支沒有資料（`storefront.read` 可以不核發），此時
-	 * 退到工作階段 target 的 `storeName` —— 那是 `GET current` 一定會帶的欄位，且它
-	 * 正是這次代行綁定的那一家店。少了這一階，預覽卡的作者名會退到 `ownerStoreId`，
-	 * 畫面上就是一串 19 位數字：對讀的人來說那既不是店名、也看不出是不是對的店。
-	 */
 	const sellerName =
 		seller?.store?.storeName ||
 		delegatedSession?.summary?.target.storeName ||
@@ -467,10 +413,7 @@ export default function PostComposeClient({
 	const delegatedPublishImageRequired = delegated && !isEdit && !hasImage;
 	const selectedProduct =
 		products.find((product) => product.id === selectedProductId) ?? null;
-	/**
-	 * datepicker 的 min／max 直接對齊後端值域（L3239 明令不得退化成「只擋過去
-	 * 時間」）。`datetime-local` 吃的是本地時間字串，所以這裡不能用 toISOString。
-	 */
+
 	const scheduleBounds = React.useMemo(() => {
 		const local = (at: number) => {
 			const d = new Date(at - new Date(at).getTimezoneOffset() * 60_000);
@@ -482,13 +425,7 @@ export default function PostComposeClient({
 			max: local(now + SCHEDULE_MAX_LEAD_MS),
 		};
 	}, []);
-	/**
-	 * 標籤 chips（mockup §4.9.3）。
-	 *
-	 * ⚠️ chips **不是第二份資料**：貼文的 `tags` 一律由內文的 `#hashtag` 萃取
-	 * （`extractPostTags`，送出時也是它），所以加減 chip 就是加減內文裡的那個
-	 * token。另存一份陣列會讓「內文改了、chips 沒改」變成兩個都對不上的真相。
-	 */
+
 	const removeTag = (tag: string) => {
 		setContent((prev) =>
 			prev

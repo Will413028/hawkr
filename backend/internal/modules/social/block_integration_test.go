@@ -91,8 +91,6 @@ func (f *fixture) forumReplies(t *testing.T, c social.Caller, parent social.Foru
 	return mustV[social.ForumPage](t)(f.module.ListForumReplies(context.Background(), c, parent.StoreID, parent.ID, nil, 50))
 }
 
-// D2：買家↔買家雙向互不可見。留言：被封鎖者的頂層連同底下的回覆，對封鎖者整則不出現、不留佔位；被封鎖者看不到封鎖者的留言；
-// 第三人與匿名都看得到全部。
 func TestBlockedBuyersCommentsAreHiddenInBothDirections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -143,7 +141,6 @@ func TestBlockedBuyersCommentsAreHiddenInBothDirections(t *testing.T) {
 	}
 }
 
-// D2：討論區同樣雙向互不可見（含買家的回覆）。已刪除的頂層只剩被封鎖者的回覆時整則不出現；其他人仍看到佔位項目加回覆。
 func TestBlockedBuyersForumEntriesAreHiddenInBothDirections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -204,7 +201,6 @@ func TestBlockedBuyersForumEntriesAreHiddenInBothDirections(t *testing.T) {
 	}
 }
 
-// 已刪除的頂層留言只剩被封鎖者的回覆時，對封鎖者整則不出現（留言的回覆原本只限店家，這裡直接寫入一則買家的回覆來量判斷）。
 func TestDeletedTopLevelCommentWithOnlyBlockedRepliesDisappears(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -226,7 +222,6 @@ func TestDeletedTopLevelCommentWithOnlyBlockedRepliesDisappears(t *testing.T) {
 	}
 }
 
-// D2：買家封鎖店家，看不到該店的貼文、留言與討論區（單向：店家那邊不受影響）；也不能對它寫入。解除後恢復。
 func TestBuyerBlockingAStoreHidesItsContentAndStopsWrites(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -303,7 +298,6 @@ func TestBuyerBlockingAStoreHidesItsContentAndStopsWrites(t *testing.T) {
 	}
 }
 
-// D2：店家封鎖買家只擋寫入，被封鎖的買家仍看得到店家的公開內容（單向，不是雙向）。
 func TestStoreBlockingABuyerLeavesPublicContentReadable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -402,7 +396,6 @@ func TestStoreBlockingABuyerLeavesPublicContentReadable(t *testing.T) {
 	})
 }
 
-// 店主以店家身分讀自己的店，不套個人封鎖：店主（同時是買家）封鎖了一位買家，或被一位買家封鎖，他以店家身分仍看得到那位買家的留言與討論區留言。
 func TestStoreOwnerReadsOwnStoreIgnoringPersonalBlocks(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -440,7 +433,6 @@ func TestStoreOwnerReadsOwnStoreIgnoringPersonalBlocks(t *testing.T) {
 	}
 }
 
-// SD15：封鎖過濾在分頁之前。被排除的列不佔名額：每頁筆數是 size，keyset 跨頁不重不漏。
 func TestBlockFilterRunsBeforePagination(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -520,7 +512,6 @@ func TestBlockFilterRunsBeforePagination(t *testing.T) {
 	}
 }
 
-// A7-D11：封鎖不影響計數，所有人看到同一個數字。
 func TestBlocksDoNotChangeCounts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -558,7 +549,6 @@ func TestBlocksDoNotChangeCounts(t *testing.T) {
 	}
 }
 
-// 匿名讀取不受任何封鎖影響。
 func TestAnonymousReadsIgnoreEveryBlock(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -592,7 +582,6 @@ func TestAnonymousReadsIgnoreEveryBlock(t *testing.T) {
 	}
 }
 
-// 被排除的頂層底下的回覆：寫入與讚的前置檢查比照讀取要求頂層（父列）沒被觀看者的封鎖排除；即使 reply_to 或被按讚的那一列本身（店家的回覆）看得到。
 func TestRepliesUnderAnExcludedTopLevelCannotBeTargetedByWrites(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -642,7 +631,6 @@ func TestRepliesUnderAnExcludedTopLevelCannotBeTargetedByWrites(t *testing.T) {
 	})
 }
 
-// 買家封鎖店家後，直接呼叫的瀏覽不計入；匿名與沒封鎖的買家照計。
 func TestViewsFromABuyerBlockingTheStoreAreNotCounted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -667,7 +655,6 @@ func TestViewsFromABuyerBlockingTheStoreAreNotCounted(t *testing.T) {
 	}
 }
 
-// D2 效果表：買家封鎖店家後，店主以店家身分仍看得到這位買家在自己貼文下的既有留言與討論區留言。
 func TestStoreOwnerStillSeesCommentsOfABuyerWhoBlockedTheStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -691,7 +678,6 @@ func TestStoreOwnerStillSeesCommentsOfABuyerWhoBlockedTheStore(t *testing.T) {
 	}
 }
 
-// D2 效果表：店家封鎖買家後，店主可以刪除這位買家的既有留言與討論區留言。
 func TestStoreCanDeleteExistingContentOfABuyerItBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -714,7 +700,6 @@ func TestStoreCanDeleteExistingContentOfABuyerItBlocked(t *testing.T) {
 	}
 }
 
-// 回覆列表先驗證父項屬於指定的貼文或店：不存在、不是頂層或屬於別處都是 NotFound，即使那一頁本來就是空的。
 func TestReplyListsRejectAMissingOrForeignParent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

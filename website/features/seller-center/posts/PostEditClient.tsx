@@ -9,12 +9,6 @@ import type { MyPostDetail } from "@/lib/api/openapi-types";
 import { sellerPostRepo } from "@/lib/seller/repo";
 import PostComposeClient from "./PostComposeClient";
 
-/**
- * Edit-post route shell. Hydrates the editable fields from the owner's
- * single-post read (`/app/sellers/posts/{id}`, any publish state) and hands them
- * to `PostComposeClient` in edit mode. Refresh-safe: state comes from the URL
- * id, not from in-memory navigation state.
- */
 export default function PostEditClient({ id }: { id: string }) {
 	const [detail, setDetail] = React.useState<MyPostDetail | null>(null);
 	const [loading, setLoading] = React.useState(true);

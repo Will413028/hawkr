@@ -26,8 +26,6 @@ func defaultDelegation() DelegationConfig {
 	}
 }
 
-// 值域上界是逐項的，加總不保證成立：單筆組全部調到各自上界的加總是 27 秒，遠超過
-// 該路徑的 handler 預算。這兩條斷言就是為此存在，所以驗收必須含把加總推爆的反例。
 func TestConfig_ValidateDelegationBudgets(t *testing.T) {
 	base := func() *Config {
 		return &Config{

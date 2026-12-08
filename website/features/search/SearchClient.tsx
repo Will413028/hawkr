@@ -8,18 +8,6 @@ import SearchFreshnessBridge from "./components/SearchFreshnessBridge";
 import SearchHashtagNav from "./components/SearchHashtagNav";
 import SearchResultsClient from "./components/SearchResultsClient";
 
-/**
- * Search page client shell.
- *
- * `/search` is noindex and ISR: the server renders the query-less landing
- * (`landing`, passed as a server-rendered node so its editorial rails stay in
- * the static HTML) and this component reads `?q` / `?sort` from the URL —
- * without `useSearchParams` (which would bail the route out of static
- * rendering). With no query it shows the landing; with a query it fetches and
- * renders results client-side. Both the search box and the hashtag rail live
- * here so a submit/sort/tag click re-reads the URL and swaps the body in place,
- * with no per-request dynamic server render.
- */
 export default function SearchClient({
 	landing,
 }: {

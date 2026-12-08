@@ -6,10 +6,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/codemeta"
 )
 
-// §5.3.2：兩個正交的版本軸都必須在鍵裡。
-//
-// 少了實體軸（issue_attempt_seq），作廢重開時內容軸可能一個字都沒變 ⇒ 算出同一個
-// AMEGO OrderId ⇒ 回 3040171 而我方以為「已成功」⇒ 原票已作廢、新票沒開出來。
 func TestProviderRequestNoForOrder_BothVersionAxesAreInTheKey(t *testing.T) {
 	base := ProviderRequestNoForOrder("O000123456", 1, 1)
 	if base != "O000123456-1-1" {
@@ -26,8 +22,6 @@ func TestProviderRequestNoForOrder_BothVersionAxesAreInTheKey(t *testing.T) {
 	}
 }
 
-// 六種 operation_type 各有一條推導規則，一條都不能少：少一條的症狀不是編譯錯，
-// 是那一類 operation 沒有 operation_key 可寫（NOT NULL）⇒ 第一次建立就 500。
 func TestOperationKeyFor_EveryOperationTypeHasARule(t *testing.T) {
 	seen := map[string]string{}
 	for _, meta := range codemeta.AllInvoiceOperationTypes {

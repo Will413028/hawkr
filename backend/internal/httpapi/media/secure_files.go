@@ -22,31 +22,26 @@ import (
 )
 
 const (
-	// ChunkRoute 是段上傳端點的 ServeMux 樣式。
 	ChunkRoute = "PUT /api/files/secure_uploads/{token}/chunks/{index}"
-	// DelegatedChunkRoute 是代行營運的段上傳端點（B1-D16）：只以代行 session 憑證授權，不是後台路由（沒有管理員 Bearer 與權限）。
+
 	DelegatedChunkRoute = "PUT /api/files/delegated/secure_uploads/{token}/chunks/{index}"
-	// PreviewRoute 是確認前暫存預覽端點的 ServeMux 樣式。
+
 	PreviewRoute = "GET /api/files/secure_uploads/{token}"
-	// DelegatedPreviewRoute 是代行營運的暫存預覽端點（B1-D16）：只有開會話的那個代行 session 能看。
+
 	DelegatedPreviewRoute = "GET /api/files/delegated/secure_uploads/{token}"
 
-	// NextIndexHeader 是 index 不符（409）時帶回下一個要送的段序號的回應 header。
 	NextIndexHeader = "Hawkr-Next-Index"
 
-	// ChunkReadTimeout 是每個段請求讀 body 的時限：4 MiB 在 512 kbit/s 上行約 66 秒，低於 Vercel 外部 rewrite 的 120 秒。
 	ChunkReadTimeout = 90 * time.Second
 
 	metaNextIndex = "next_index"
 )
 
-// SecureFiles 是端點需要的模組方法（*media.Module）。
 type SecureFiles interface {
 	PutSecureChunk(ctx context.Context, uploader media.Uploader, token string, index int, body io.Reader, length int64) (media.SecureChunkResult, error)
 	ReadStagedSecure(ctx context.Context, uploader media.Uploader, token string) (io.ReadCloser, error)
 }
 
-// SecureUploads 是 PUT 段上傳與 GET 預覽的 handler。
 type SecureUploads struct {
 	m           SecureFiles
 	log         *slog.Logger
@@ -54,13 +49,11 @@ type SecureUploads struct {
 	sessions    DelegationAccess
 }
 
-// DelegationAccess 是代行路由需要的 delegation 公開 API（*delegation.Module）：憑證解析與授權（httpdelegation.Sessions），加上店家可代行的檢查（DelegatedRead）。
 type DelegationAccess interface {
 	httpdelegation.Sessions
 	DelegationReader
 }
 
-// NewSecureUploads 建立端點的 handler。
 func NewSecureUploads(m SecureFiles, log *slog.Logger) *SecureUploads {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -68,30 +61,23 @@ func NewSecureUploads(m SecureFiles, log *slog.Logger) *SecureUploads {
 	return &SecureUploads{m: m, log: log, readTimeout: ChunkReadTimeout}
 }
 
-// WithDelegation 接上代行路由驗代行 session 的來源。
 func (h *SecureUploads) WithDelegation(sessions DelegationAccess) *SecureUploads {
 	h.sessions = sessions
 	return h
 }
 
-// Chunk 回 PUT 的 handler。
 func (h *SecureUploads) Chunk() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.chunk(w, r, h.uploader) })
 }
 
-// DelegatedChunk 回代行營運 PUT 的 handler：段請求的語意與 Chunk 完全相同（時限、大小上限、409 與 Hawkr-Next-Index、錯誤分類），
-// 只有授權不同：憑證只有 X-HK-Operation-Session（website 代行工作區的 BFF 轉送，沒有管理員 Bearer 也沒有顧客登入），Uploader 是
-// {ID: session 的管理員, Admin: true, Store: session 的店家}，見 delegatedUploader。
 func (h *SecureUploads) DelegatedChunk() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.chunk(w, r, h.delegatedUploader) })
 }
 
-// Preview 回 GET 的 handler。
 func (h *SecureUploads) Preview() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.preview(w, r, h.uploader) })
 }
 
-// DelegatedPreview 回代行營運 GET 預覽的 handler：預覽語意與 Preview 相同，授權與 DelegatedChunk 相同。
 func (h *SecureUploads) DelegatedPreview() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.preview(w, r, h.delegatedUploader) })
 }

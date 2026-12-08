@@ -96,7 +96,6 @@ func TestEveryInvalidKeyHasTextInBothLocales(t *testing.T) {
 	}
 }
 
-// 模組的句子依 ctx 的請求語系產生，錯誤帶的語系是實際使用的語系（傳輸層的 LocalizedMessage.locale 取它，不寫死 zh-TW）。
 func TestErrorsCarryTheLocaleTheSentenceWasProducedIn(t *testing.T) {
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		ctx := uitext.WithLocale(context.Background(), l)

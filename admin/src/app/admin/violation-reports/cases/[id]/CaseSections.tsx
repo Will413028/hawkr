@@ -45,7 +45,6 @@ const NONE = "-";
 export const NO_REPORTS_TEXT =
 	"這個案件的通報都已移到其他案件，案件已自動關閉，不算一次決定。";
 
-/** 案件：店家、類別、嚴重度、狀態、開案與結案的人和時間、給檢舉人的結果說明。 */
 export function CaseSummarySection({ kase, now }: { kase: Case; now: Date }) {
 	const status = caseStatusBadge(kase);
 	const closed = kase.state === CaseState.CLOSED;
@@ -94,7 +93,7 @@ export interface CaseReportsView {
 	status: "loading" | "error" | "ready";
 	error: unknown;
 	rows: readonly Report[];
-	/** 目前是第幾頁（從 1 起）。 */
+
 	page: number;
 	hasNext: boolean;
 	onPrevious: () => void;
@@ -102,7 +101,6 @@ export interface CaseReportsView {
 	onRetry: () => void;
 }
 
-/** 案件裡的通報（舊到新）：每一筆有設定結果與移到其他案件的入口（伺服器說可以才顯示），以及到通報詳情的連結。 */
 export function CaseReportsSection({
 	kase,
 	view,
@@ -198,7 +196,6 @@ export function CaseReportsSection({
 	);
 }
 
-/** 移動紀錄：移入與移出這個案件的移動（舊到新）；沒有移動時不顯示。 */
 export function CaseMovesSection({ kase }: { kase: Case }) {
 	if (kase.moves.length === 0) return null;
 	return (
@@ -216,7 +213,6 @@ export function CaseMovesSection({ kase }: { kase: Case }) {
 	);
 }
 
-/** 導出的措施：從這個案件建立的措施，以及依據的認定引用了這個案件的通報的措施；各列連到措施詳情。 */
 export function DerivedMeasuresSection({ caseId }: { caseId: string }) {
 	const list = useAllMeasures({ sourceCaseId: caseId });
 	const measures = list.measures;
@@ -283,7 +279,6 @@ function useCreateCaseNote(caseId: string) {
 	};
 }
 
-/** 案件的內部註記；改嚴重度寫的註記在標頭列出改前與改後。 */
 export function CaseNotesSection({ caseId }: { caseId: string }) {
 	return (
 		<NotesSection

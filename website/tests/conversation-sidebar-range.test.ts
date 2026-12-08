@@ -4,13 +4,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * 側欄清單底部的計數（設計稿 01／03／04 都畫著「顯示 1 - 6 / 6」）。
- *
- * 數字本身的規則釘在 `lib/chat/__tests__/list-range.unit.test.ts`；這一支守的
- * 是接線：數字取自**當前分頁**、這一列不跟著清單捲走、收合成 icon rail 時要
- * 讓位。
- */
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function read(rel: string): string {

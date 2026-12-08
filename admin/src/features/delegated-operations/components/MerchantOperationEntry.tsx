@@ -11,11 +11,6 @@ import {
 } from "@/services/delegated-operations";
 import OperationPreflightDialog from "./OperationPreflightDialog";
 
-/**
- * 建立工作階段走頂層表單導覽（跨 host 的 303 只有瀏覽器跟得動），失敗因此
- * 是一次導回本頁的 303 而不是一個 fetch 的例外 —— 原因碼由 query 帶回，在這裡
- * 譯回人看得懂的句子。
- */
 const START_ERROR_MESSAGES: Record<string, string> = {
 	DELEGATED_OPERATION_UNAVAILABLE: "此環境尚未啟用代行營運服務。",
 	DELEGATED_OPERATION_DENIED: "此店家目前不可建立代行工作階段。",
@@ -49,30 +44,11 @@ function startErrorMessage(code: string): string {
 
 interface MerchantOperationEntryProps {
 	storeId: string;
-	/**
-	 * 操作者自己能不能建立代行工作階段。false ⇒ 整個入口不渲染 —— 設計書 6.1
-	 * 驗收明文：「沒有 session-create capability 時，代行入口不顯示；不能只用
-	 * disabled button 掩飾權限。」
-	 */
+
 	enabled: boolean;
-	/**
-	 * 目標店家不合格的原因。有值 ⇒ 按鈕照樣渲染，但停用並以原因當 label（設計書
-	 * 6.1 圖 3 的停權列）。與 `enabled` 是兩回事：那個講操作者的權限、這個講這一
-	 * 家店的狀態。混成同一個判斷，管理員看到的就是「有些列有按鈕、有些沒有」而
-	 * 無從得知為什麼。
-	 */
+
 	blockedReason?: string;
-	/**
-	 * 進場就向伺服器問一次資格，並讓按鈕的可用性反映答案（設計書 6.1 S-1：preflight
-	 * 就是「入口按鈕的可用性」，觸發點含詳情頁）。
-	 *
-	 * 只給單店畫面用。列表頁一頁十列，開了等於每次 render 批量核發十次 preflight，
-	 * 所以那一側維持 lazy，改用 `blockedReason` 的本地判準先擋。
-	 *
-	 * 與 `blockedReason` 的分工：那個是前端已知的店家狀態（列表頁手上就有
-	 * `lifecycleStatus`，零請求），這個是伺服器的權威判定 —— 詳情頁的 profile 根本
-	 * 沒有 `lifecycleStatus`，硬補一個本地判準就是造第二份判準。
-	 */
+
 	resolveEligibility?: boolean;
 	label?: string;
 	compact?: boolean;

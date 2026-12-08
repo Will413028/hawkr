@@ -16,11 +16,6 @@ import {
 } from "./helpers/mock-gateway";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
-/**
- * 店家貼文頁（`/sellers/<store_code>/posts`）的第一頁是伺服器端讀的匿名答案，由 e2e 的 upstream（`fake-social-fixtures.ts`）回，
- * 內含被封鎖店家的貼文；瀏覽器端的讀取由 `page.route` 回，帶 session cookie 才是「過濾後」的答案。
- */
-
 const LOADER_KEY = "hawkr:initial-loader-seen";
 
 interface ListCall {

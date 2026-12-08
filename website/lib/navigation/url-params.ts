@@ -1,18 +1,3 @@
-/**
- * Client helpers to update `?searchParams` on a statically-rendered (ISR) route
- * without `useSearchParams` / the Next router's server round trip.
- *
- * `history.pushState` is patched by `components/shared/PageTransition.tsx`, which
- * fires `LOCATION_CHANGE_EVENT` after committing the new URL — so a call here
- * both updates the address bar and wakes every `useUrlSearchParams` subscriber
- * to re-read and re-filter in place. This keeps the market filters reactive
- * while the route stays static (no SEO body loss, no per-request render).
- */
-
-/**
- * Merge `updates` into the current URL query (a `null` value removes the key),
- * preserving every other param, and push/replace it. `pathname` is kept as-is.
- */
 export function updateUrlParams(
 	updates: Record<string, string | null | undefined>,
 	options?: { replace?: boolean },

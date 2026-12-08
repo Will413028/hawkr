@@ -60,7 +60,6 @@ func TestPublicStoreByCodeReturnsAnExposableStore(t *testing.T) {
 	}
 }
 
-// 每一個不可曝光的條件都讓店面頁讀不到；不存在與不可曝光是同一個錯誤，不洩漏哪些店存在。
 func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -124,7 +123,6 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 	}
 }
 
-// store_id 是連號、可以逐號列舉，不是店面頁的鍵：拿一家公開店的 store_id 當 store_code 讀不到它。
 func TestPublicStoreByCodeDoesNotAcceptTheStoreID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -142,7 +140,6 @@ func TestPublicStoreByCodeDoesNotAcceptTheStoreID(t *testing.T) {
 	}
 }
 
-// 追蹤等需要完整店家資料的地方與探索共用曝光規則：PublicStores 與 ExposableStores 在每種情況下挑出同一批店家。
 func TestPublicStoresSelectTheSameStoresAsExposableStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -206,7 +203,6 @@ func TestStoreCardsReturnEveryEverExposedStoreWithItsStatus(t *testing.T) {
 	}
 }
 
-// 個資清除之後（店家關閉滿保留期）卡片仍然存在，但所在地與店名都是 nil（DB 是 NULL），不是殘留的舊值。
 func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -229,8 +225,6 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	}
 }
 
-// 空窗：對帳還沒追上時（時間造成的變化），此刻可曝光的店照樣有卡片（OPEN）；曾經公開但時間還沒被記下就被停權的店沒有。
-// 時間欄位有值的店，之後不可曝光也有卡片。寫入路徑一律當場記下時間，所以這裡直接清掉時間來模擬那個空窗。
 func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -272,7 +266,6 @@ func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	_ = exposable
 }
 
-// first_exposed_at 只在公告為可曝光時記下（當場，不等對帳），已有的時間不覆寫；不可曝光的店沒有時間。
 func TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -306,7 +299,6 @@ func TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten(
 	}
 }
 
-// store_id 連號可列舉：從沒公開過的店（還沒申請、審核中、被退回、管理員核准但收款帳戶還沒啟用）不回卡片；不存在的略過，重複的只回一次，依輸入順序。
 func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -329,7 +321,6 @@ func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	}
 }
 
-// 個資清除之後卡片沒有店名（不是空字串，也不是墓碑文字：「已關閉的店家」由 client 顯示），狀態仍是已關閉。
 func TestStoreCardHasNoNameAfterThePIIPurge(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -369,8 +360,6 @@ func TestStoreCardsValidateTheBatch(t *testing.T) {
 	}
 }
 
-// OPEN 就是此刻可以公開曝光（同一個規則）：曾經公開、之後收款帳戶被停用的店是 PAUSED，不是 OPEN；OPEN 的卡片一定讀得到店面、
-// 也可以被追蹤（PublicStores），PAUSED 的都不行。
 func TestAnOpenCardIsExactlyAnExposableStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -702,7 +691,6 @@ func TestPublicStoreCarriesTheLatestUpdateTime(t *testing.T) {
 	}
 }
 
-// StoreCards 與 StoresWithExposure（legacy 的 has_public_card）用同一條可見性規則：同一批店，有卡片就是 HasPublicCard，OPEN 就是 Exposable。
 func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -175,7 +175,6 @@ func equalJSON(a, b any) bool {
 	return string(x) == string(y)
 }
 
-// 評價已清除（作者刪帳後清除先於 relay job）：不送。
 func TestReviewCreatedSkipsAPurgedReview(t *testing.T) {
 	w, r := newFixture()
 	r.gone = true
@@ -184,7 +183,6 @@ func TestReviewCreatedSkipsAPurgedReview(t *testing.T) {
 	}
 }
 
-// 評價在 job 執行時已被隱藏或作者在刪帳中：不送 review.created（不外送內容、不通知賣家）。
 func TestReviewCreatedSkipsAReviewThatIsNoLongerPublic(t *testing.T) {
 	w, r := newFixture()
 	r.hidden = true
@@ -193,7 +191,6 @@ func TestReviewCreatedSkipsAReviewThatIsNoLongerPublic(t *testing.T) {
 	}
 }
 
-// 沒有任何可見評價時，聚合是 0 而且仍然是 JSON 數字（Java 的 ReviewStatsConsumer 缺欄位或非數字會進 DLQ，不能省略）。
 func TestZeroAggregatesAreStillNumbers(t *testing.T) {
 	w, r := newFixture()
 	r.product = map[uuid.UUID]review.ProductStats{}

@@ -29,10 +29,9 @@ import {
 import { ReportExternalIssuanceDialog } from "./ReportExternalIssuanceDialog";
 
 const DOCUMENTS_HREF = "/seller-center/invoices/documents";
-/** 後端未給 `supportContactUrl` 時的既有客服入口（賣家中心訊息）。 */
+
 const SUPPORT_FALLBACK_HREF = "/seller-center/messages";
 
-/** 空值一律 `—`，不猜。 */
 function dash(value: string): string {
 	return value || "—";
 }
@@ -232,29 +231,6 @@ function JobBody({ job }: { job: InvoiceJobInfo }) {
 	);
 }
 
-/**
- * ④ 重試進度。
- *
- * 🔴 `retryPolicy` 的四欄是特意寫進 DTO 的，**要真的顯示出來**、不要只放進
- * `<details>`：賣家看到「已嘗試 3／5 次」卻不知道下一次什麼時候、還會不會再試，
- * 就只能去按一顆本頁刻意沒有的重試鍵。
- *
- * ⚠️ 「已嘗試 N／M 次」的 M 取 `job.maxAttempts`（**那一列建立當下寫入的值**），
- * 政策說明句的「最多幾次」取 `retryPolicy.maxAttempts`（**現在的政策值**）。舊列可能
- * 是舊政策，混用會讓「還剩幾次」算錯。
- */
-/**
- * AUTO_RETRYING_STATUSES ＝ 這件作業**還在自動線上**（系統之後還會自己再送一次）。
- *
- * 🔴 正面列舉而不是「排除終態」（backend #3089 第 14 項）：`FAILED_PERMANENT`／
- * `FAILED_RETRY_EXHAUSTED`／`SELLER_ACTION_REQUIRED`／`CANCEL_BLOCKED_UNKNOWN`
- * 這幾個在 CodeMeta 上**不是終態**（ADM 或賣家介入後還會動），但系統**不會**
- * 自己再送 —— 對它們說「系統會自動重試」一樣是假的。
- *
- * 值域取自 backend 的 `db/queries/invoice_operations.sql`：
- * `FetchDueInvoiceOperations`（INV.op 的候選）＋ `FetchPendingInvoiceRechecks`
- * （INV.rc 的候選）兩組述詞的聯集 —— 那才是「還有排程器會撿它」的定義。
- */
 const AUTO_RETRYING_STATUSES: ReadonlySet<string> = new Set([
 	InvoiceOperationStatus.CREATED,
 	InvoiceOperationStatus.AWAITING_TRIGGER,
@@ -308,17 +284,6 @@ function RetryProgressCard({ job }: { job: InvoiceJobInfo }) {
 	);
 }
 
-/**
- * ⑤ 回報自行開立（端點 62）。
- *
- * 🔴 `expectedVersion` 取自**本頁剛讀到的那筆作業**（端點 33 的 `job.version`）。
- * 寫死或傳 0 都不是樂觀鎖；對不上時後端回 9343，而那正是「有人在你填表時動過
- * 這筆」的訊號。
- *
- * ⚠️ 成功之後不留 dialog、也不自己改畫面：mutation 會 invalidate 端點 33，
- * 重讀回來的 `status` 變成 `RESOLVED_EXTERNALLY`，⑤a 自然接手、⑤ 自然消失。
- * 自己維護一份「已送出」的本地狀態等於造出第二份真相。
- */
 function ReportExternalCard({ job }: { job: InvoiceJobInfo }) {
 	const [open, setOpen] = React.useState(false);
 	const { report, reporting, error, succeeded, inProgress, reset } =
@@ -364,7 +329,6 @@ function ReportExternalCard({ job }: { job: InvoiceJobInfo }) {
 	);
 }
 
-/** ⑤a 已回報唯讀卡。 */
 function ReportedCard({ job }: { job: InvoiceJobInfo }) {
 	return (
 		<section
@@ -393,7 +357,6 @@ function ReportedCard({ job }: { job: InvoiceJobInfo }) {
 	);
 }
 
-/** 追蹤編號 ＋ 複製鍵（形狀照 `orders/OrderDetailClient.tsx` 的訂單編號複製）。 */
 function CopyableTrace({ value }: { value: string }) {
 	const [copied, setCopied] = React.useState(false);
 

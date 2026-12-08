@@ -2,11 +2,6 @@ package fsm
 
 import "github.com/Will413028/hawkr/go-pkg/codemeta"
 
-// OperationTransition 是 M2（invoice_operations.status）的一列轉移。
-//
-// Code 是設計書 §7.3.2 的轉移代號（J01–J34），編號一經定版即凍結、不因日後增刪而重編。
-// (From, To) 在 M2 上不唯一（例：J33／J34 都是 SELLER_ACTION_REQUIRED → READY），
-// 所以識別一律用 Code。
 type OperationTransition struct {
 	Code    string
 	From    []string
@@ -37,7 +32,6 @@ var (
 	opCancelledBeforeIssue  = codemeta.InvoiceOperationStatusCancelledBeforeIssue.Value
 )
 
-// OperationTransitions 是 §7.3.2 的 J01–J34。
 var OperationTransitions = []OperationTransition{
 	{Code: "J01", From: nil, To: opCreated, Trigger: "建立 operation（operation_key 未存在）"},
 	{Code: "J02", From: []string{opCreated}, To: opReady, Trigger: "同一事務內判定 issue_not_before <= now"},
@@ -75,8 +69,6 @@ var OperationTransitions = []OperationTransition{
 	{Code: "J34", From: []string{opSellerActionRequired}, To: opReady, Trigger: "ADM 手動重試（不要求新的 snapshot_version）"},
 }
 
-// OperationTerminalStates 是 M2 的四個終態。
-// CANCEL_BLOCKED_UNKNOWN 與 MANUAL_PROCESS_ALLOWED 各有出邊（J27／J28、J30），不是終態。
 var OperationTerminalStates = []string{
 	opSucceeded,
 	opNotApplicable,
@@ -84,7 +76,6 @@ var OperationTerminalStates = []string{
 	opResolvedExternally,
 }
 
-// OperationTransitionByCode 依 J 碼取一條轉移。
 func OperationTransitionByCode(code string) (OperationTransition, bool) {
 	for _, t := range OperationTransitions {
 		if t.Code == code {
@@ -94,11 +85,6 @@ func OperationTransitionByCode(code string) (OperationTransition, bool) {
 	return OperationTransition{}, false
 }
 
-// OperationAllowedFrom 回傳「要轉進 to」時 CAS 述詞該正面列舉的來源狀態集合（跨所有 J 碼取聯集）。
-//
-// ⚠️ 針對單一條轉移做 CAS 時要用 OperationTransitionByCode(code).From，不是本函式：
-// 本函式是聯集，用它會讓一條轉移接受它本來不該接受的起點。本函式的用途是靜態對帳
-// （例：ClaimInvoiceRecheck 的 status IN (...) 必須逐字等於 OperationAllowedFrom(PROVIDER_STATUS_RECHECK)）。
 func OperationAllowedFrom(to string) ([]string, bool) {
 	seen := map[string]struct{}{}
 	out := []string{}
@@ -119,7 +105,6 @@ func OperationAllowedFrom(to string) ([]string, bool) {
 	return out, found
 }
 
-// CanTransitionOperation 回報 from → to 是不是 M2 上的一條合法邊。
 func CanTransitionOperation(from, to string) bool {
 	for _, t := range OperationTransitions {
 		if t.To != to {
@@ -134,7 +119,6 @@ func CanTransitionOperation(from, to string) bool {
 	return false
 }
 
-// IsOperationTerminal 回報該狀態是否為 M2 終態。
 func IsOperationTerminal(status string) bool {
 	for _, s := range OperationTerminalStates {
 		if s == status {

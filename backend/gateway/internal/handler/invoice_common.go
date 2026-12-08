@@ -9,10 +9,6 @@ import (
 
 const invoiceAdminPageSizeStr = "20"
 
-// DeleteBuyerInvoiceProfileData 是端點 4 的 data。
-//
-// proto 的 DeleteBuyerInvoiceProfileResponse 把 deleted 掛在 envelope 頂層（沒有
-// data 欄），而對外契約要求業務資料一律在 data 之下 ⇒ Gateway 在這裡重建形狀。
 type DeleteBuyerInvoiceProfileData struct {
 	Deleted bool `json:"deleted"`
 }

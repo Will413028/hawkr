@@ -6,23 +6,21 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AdminAbnormalOrderSummaryResp 異常訂單列表單筆
 type AdminAbnormalOrderSummaryResp struct {
 	OrderNo           string `json:"orderNo"`
 	BuyerId           string `json:"buyerId"`
 	StoreId           string `json:"storeId"`
-	Status            string `json:"status"` // OrderStatus value；預設列 35=SHIPPING_ABNORMAL；合法值另有 0=PENDING_PAYMENT / 10=PAID / 20=PENDING_SHIPMENT / 30=IN_TRANSIT / 32=WAITING_PICKUP / 35=SHIPPING_ABNORMAL / 40=DELIVERED / 50=COMPLETED / 60=PARTIALLY_REFUNDED / 70=FULLY_REFUNDED / 80=CANCELLED
+	Status            string `json:"status"`
 	TotalActualAmount string `json:"totalActualAmount"`
 	PaymentMethod     string `json:"paymentMethod"`
 	ShippingMethod    string `json:"shippingMethod"`
 	ProviderStatus    string `json:"providerStatus"`
 	ProviderMessage   string `json:"providerMessage"`
-	ProviderSource    string `json:"providerSource"` // CodeMeta ProviderSource：PAYMENT / PAYMENT_REFUND / SHIPPING；"" = 無第三方環節可對帳
+	ProviderSource    string `json:"providerSource"`
 	CreatedAt         string `json:"createdAt"`
 	UpdatedAt         string `json:"updatedAt"`
 }
 
-// AdminAbnormalOrderListResp 異常訂單列表分頁
 type AdminAbnormalOrderListResp struct {
 	Total    string                          `json:"total"`
 	Page     string                          `json:"page"`
@@ -30,8 +28,6 @@ type AdminAbnormalOrderListResp struct {
 	Records  []AdminAbnormalOrderSummaryResp `json:"records"`
 }
 
-// ListAbnormalOrdersForAdmin §29 O1 列異常訂單（跨服務聚合）
-//
 // @Summary      列異常訂單
 // @Description  Admin 查詢跨服務異常訂單（付款 / 物流 / 退款失敗）。預設 filter status=35 (SHIPPING_ABNORMAL)
 // @Tags         Admin 異常訂單 (Admin-Abnormal)
@@ -109,23 +105,16 @@ func (h *Holder) ListAbnormalOrdersForAdmin(c *gin.Context) {
 	})
 }
 
-// RetryGrantRequest Admin 重發撥款請求
 type RetryGrantRequest struct {
-	OperatorReason string `json:"operatorReason,omitempty"` // 重發原因（選填，稽核用）
+	OperatorReason string `json:"operatorReason,omitempty"`
 }
 
-// RetryGrantResponseData 重發撥款結果
 type RetryGrantResponseData struct {
 	OrderNo            string `json:"orderNo"`
-	TaskStatus         string `json:"taskStatus"`         // 重設後 task 狀態（= PENDING）
-	PreviousRetryCount string `json:"previousRetryCount"` // 重設前 retry_count 值
+	TaskStatus         string `json:"taskStatus"`
+	PreviousRetryCount string `json:"previousRetryCount"`
 }
 
-// RetryGrant Admin 重發撥款任務
-//
-// 撥款失敗後提供 Admin 手動重新觸發，Worker 下一輪掃描會重新執行。
-// 與其他 PayUni 呼叫不同，撥款為唯一允許的重試入口（收斂規範 §8.4 撥款例外）。
-//
 // @Summary      Admin 重發撥款
 // @Description  重新觸發既有 grant_payment_tasks 的執行；僅 Admin 可用。要求 task 目前為 FAILED 或 MANUAL_INTERVENTION 狀態，DONE 不可重發。
 // @Tags         Admin (Admin)

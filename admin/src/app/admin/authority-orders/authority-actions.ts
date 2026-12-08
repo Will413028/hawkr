@@ -15,42 +15,38 @@ import { parseDate } from "@hawkr/api/proto/date";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { fromLocalInput } from "@/app/admin/merchants/[id]/measure";
 
-/** 來函的版本衝突（L21）。 */
 export const AUTHORITY_CONFLICT_TEXT =
 	"這筆來函剛被更新，頁面已重新載入；請確認最新狀態後再操作。";
-/** 來函的寫入失敗（網路層）：沿用詢問那一句（J15），沒有寫入。 */
+
 export const AUTHORITY_FAILED_TEXT =
 	"記下失敗，沒有寫入；請確認網路狀態後再試一次。";
-/** 每個對象都要選告知方式（伺服器句子 authority_order.target_notice_required，已核准）。 */
+
 export const TARGET_NOTICE_REQUIRED_TEXT = "請為每個指名的對象選擇告知的方式。";
 
-/** 登記頁對象列的操作（已核准）。 */
 export const ADD_TARGET_TEXT = "新增對象";
 export const REMOVE_TARGET_TEXT = "移除";
 
 export interface TargetRowForm {
-	/** 列的穩定鍵（只給畫面用，不送出）。 */
 	key: string;
 	accountId: string;
-	/** 選填：只指名這個店家；空字串＝帳號全部的店家。 */
+
 	storeId: string;
-	/** 商品 ID，以逗號分隔（選填）。 */
+
 	productIds: string;
 }
 
 export interface AuthorityOrderForm {
 	agency: string;
 	documentNo: string;
-	/** 收文時間，`datetime-local`（台北）。 */
+
 	receiveTime: string;
 	kind: AuthorityOrderKind;
 	summary: string;
 	targets: readonly TargetRowForm[];
-	/** 期限，`datetime-local`（台北）；空字串＝不帶，由伺服器依種類取預設（L12）。 */
+
 	dueTime: string;
 }
 
-/** 商品 ID 欄的拆法：逗號（半形或全形）分隔，去掉前後空白與空項。 */
 export function parseProductIds(text: string): string[] {
 	return text
 		.split(/[,，]/u)
@@ -58,7 +54,6 @@ export function parseProductIds(text: string): string[] {
 		.filter((id) => id !== "");
 }
 
-/** 輸入內容的鍵：與送出的請求一一對應，request_id 依它換新（同 CreateMeasure）。 */
 export function authorityOrderRequestKey(form: AuthorityOrderForm): string {
 	return JSON.stringify([
 		trimGoSpace(form.agency),
@@ -75,10 +70,6 @@ export function authorityOrderRequestKey(form: AuthorityOrderForm): string {
 	]);
 }
 
-/**
- * 登記的請求。時間讀不出來（沒填）時不帶這個欄位，由伺服器回範圍句子；對象的 ID 去掉前後空白。
- * 期限沒填就不帶，預設由伺服器依種類決定（客戶端不複製這個常數）。
- */
 export function buildCreateAuthorityOrder(
 	requestId: string,
 	form: AuthorityOrderForm,
@@ -102,13 +93,12 @@ export function buildCreateAuthorityOrder(
 }
 
 export interface NoticeForm {
-	/** UNSPECIFIED＝還沒選。 */
 	kind: AuthorityTargetNoticeKind;
-	/** 已告知的時間，`datetime-local`（台北）。 */
+
 	notifyTime: string;
-	/** 告知的方式或說明。 */
+
 	note: string;
-	/** 向機關確認能否告知的日期，`YYYY-MM-DD`（台北）。 */
+
 	recheckDate: string;
 }
 
@@ -119,7 +109,6 @@ export const EMPTY_NOTICE_FORM: NoticeForm = {
 	recheckDate: "",
 };
 
-/** 一個告知的訊息：只送這個種類對應的欄位（已告知看時間與方式、暫不告知看確認日期與說明、由措施告知都不帶）。 */
 export function buildNotice(
 	form: NoticeForm,
 ): MessageInitShape<typeof TargetNoticeInputSchema>["notice"] {
@@ -147,9 +136,9 @@ export function buildNotice(
 
 export interface CompleteForm {
 	resolutionSummary: string;
-	/** 調取資料的來函：實際提供資料的時間，`datetime-local`；空字串＝現在（由伺服器補）。 */
+
 	provideTime: string;
-	/** 依對象的位置，一個對象一筆。 */
+
 	notices: readonly NoticeForm[];
 }
 
@@ -170,7 +159,6 @@ export function validateComplete(form: CompleteForm): string | undefined {
 	return undefined;
 }
 
-/** 完成的請求；`provideTime` 只在調取資料的來函帶（其他種類伺服器會拒絕）。 */
 export function buildComplete(
 	order: { id: string; etag: string; kind: AuthorityOrderKind },
 	form: CompleteForm,
@@ -192,7 +180,6 @@ export function buildComplete(
 }
 
 export interface ExtendForm {
-	/** 新的保存期限，`datetime-local`（台北）。 */
 	holdUntil: string;
 	reason: string;
 }
@@ -225,7 +212,6 @@ export function buildRecordNotice(
 	};
 }
 
-/** 撤銷登記的請求：原因去掉前後空白（長度由伺服器判斷並回已核准的句子 authority_order.revoke_reason_length）。 */
 export function buildRevoke(
 	order: { id: string; etag: string },
 	reason: string,

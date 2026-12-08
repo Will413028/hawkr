@@ -12,14 +12,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// ProductHitData represents a product in search results.
-// Mirrors product-service ProductListItem so frontend deserialization
-// of /public/search/products is identical to /public/products.
-//
-// JSON key 一律 camelCase（§2 API 設計規範：URL/Query 用 snake_case、JSON body 用
-// camelCase）。這裡曾是全站唯一一組 snake_case body key，使同一張商品卡在
-// /public/products 讀 categoryId、在 /public/search/products 得改讀 category_id ——
-// 「與 /public/products 相同」的設計意圖在 key 名這層從未兌現。
 type ProductHitData struct {
 	ID           string              `json:"id"`
 	Name         string              `json:"name"`
@@ -28,39 +20,32 @@ type ProductHitData struct {
 	CategoryID   string              `json:"categoryId,omitempty"`
 	CategoryName string              `json:"categoryName,omitempty"`
 	Origin       string              `json:"origin,omitempty"`
-	Gallery      []PublicGalleryItem `json:"gallery,omitempty"` // 公開端形狀（無 assetId；02 §2.2.2）
+	Gallery      []PublicGalleryItem `json:"gallery,omitempty"`
 	PriceMin     string              `json:"priceMin,omitempty"`
 	PriceMax     string              `json:"priceMax,omitempty"`
 	CreatedAt    string              `json:"createdAt,omitempty"`
 	ReviewCount  string              `json:"reviewCount,omitempty"`
 	StoreID      string              `json:"storeId,omitempty"`
-	ImageKey     string              `json:"imageKey,omitempty"`  // 主圖 objectKey（SSOT；49 §6.1）
-	ImageURL     string              `json:"imageUrl,omitempty"`  // 主圖顯示 URL（Gateway 組）
-	ImageKeys    []string            `json:"imageKeys,omitempty"` // 所有圖片 objectKey（SSOT）
-	ImageUrls    []string            `json:"imageUrls,omitempty"` // 所有圖片顯示 URL（Gateway 組）
+	ImageKey     string              `json:"imageKey,omitempty"`
+	ImageURL     string              `json:"imageUrl,omitempty"`
+	ImageKeys    []string            `json:"imageKeys,omitempty"`
+	ImageUrls    []string            `json:"imageUrls,omitempty"`
 
-	// 反正規化欄位（02 §3.2 / §5.14；本期新增，與 /public/products 對稱）
 	Stock           string                   `json:"stock"`
 	SalesCount      string                   `json:"salesCount,omitempty"`
 	FavoriteCount   string                   `json:"favoriteCount"`
 	DeliveryTemp    []string                 `json:"deliveryTemp,omitempty"`
 	ShippingMethods []ShippingMethodResponse `json:"shippingMethods,omitempty"`
 
-	// 商家資訊（與 /public/products 對稱：seller 物件 + flat sellerName/avatar）
 	Seller        *SellerInfoItem `json:"seller,omitempty"`
 	SellerName    string          `json:"sellerName,omitempty"`
-	SellerLogoKey string          `json:"sellerLogoKey,omitempty"` // 商家 logo objectKey（flat 便利欄；49 §6.1）
-	SellerLogoUrl string          `json:"sellerLogoUrl,omitempty"` // 商家 logo 顯示 URL（flat）
+	SellerLogoKey string          `json:"sellerLogoKey,omitempty"`
+	SellerLogoUrl string          `json:"sellerLogoUrl,omitempty"`
 
-	// 當前登入買家對此商品是否有 ACTIVE 補貨通知訂閱（issue #1005 / B-203，39 §5.5b）
-	// 匿名訪客或 RPC 失敗時為 false（fail-open）
 	IsRestockSubscribed bool `json:"isRestockSubscribed"`
 }
 
-// SearchResultData contains paginated search results.
 type SearchResultData struct {
-	// 分頁 key 用 records（§16），四個計數一律 string（§4）——product-service 那頭
-	// 本來就以 string 過線，是 Gateway 自己把它降級成 JSON number 的。
 	Products   []ProductHitData `json:"records"`
 	Total      string           `json:"total"`
 	Page       string           `json:"page"`
@@ -86,13 +71,6 @@ func mapSortToProduct(sortBy, sortOrder string) string {
 	}
 }
 
-// SearchProductsViaES forwards product search to product-service.
-//
-// Originally backed by a dedicated search-service (Elasticsearch-style gRPC).
-// Retired in favour of product-service.GetPublicProductList because no
-// frontend used brand_id, price_min/max, facets, highlights or score; only
-// keyword + category + sort were ever consumed.
-//
 // @Summary      商品搜尋
 // @Description  關鍵字 + 分類 + 排序商品搜尋（轉 product-service.GetPublicProductList）
 // @Tags         搜尋 (Search)
@@ -150,13 +128,6 @@ func (h *Holder) SearchProductsViaES(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// GetSearchSuggestions returns keyword auto-complete suggestions.
-//
-// Implementation: query product-service.GetPublicProductList with the prefix
-// as keyword and return distinct product names. Uses substring match
-// (`name ILIKE %prefix%`) — wider than prefix match, acceptable for
-// autocomplete UX.
-//
 // @Summary      搜尋建議
 // @Description  依輸入前綴回傳商品名稱建議
 // @Tags         搜尋 (Search)

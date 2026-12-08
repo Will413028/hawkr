@@ -5,7 +5,6 @@ import AppDownloadModal from "@/components/shared/AppDownloadModal";
 import { brandAssets } from "@/lib/media/public-assets";
 
 interface AppDownloadBannerV2Props {
-	/** Retained for call-site compatibility; the CTA now opens the download modal. */
 	deepLink?: string;
 	className?: string;
 }

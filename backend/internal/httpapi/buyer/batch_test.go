@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// handler 只解析 ID；上限只在模組檢查一次（buyer.MaxBatchSize），超過時的錯誤來自模組。
 func TestBatchIDsParsesAndModuleOwnsTheLimit(t *testing.T) {
 	ids := make([]string, buyer.MaxBatchSize+1)
 	for i := range ids {

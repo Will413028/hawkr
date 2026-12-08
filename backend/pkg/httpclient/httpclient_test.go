@@ -13,8 +13,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// 出站請求必須產生 client span。這是這個套件存在的唯一理由——裸 http.Client
-// 在 trace 上完全不存在，整條路徑最慢的那一跳看不到。
 func TestNewProducesClientSpan(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
@@ -43,8 +41,6 @@ func TestNewProducesClientSpan(t *testing.T) {
 	}
 }
 
-// CheckRedirect 選項必須真的生效——Gemini 那條路徑靠它避免把 X-Goog-Api-Key
-// 跟著跨網域 redirect 送出去（2026-08-22 憑證改走 header 時加的）。
 func TestWithCheckRedirectApplies(t *testing.T) {
 	sentinel := http.ErrUseLastResponse
 	c := httpclient.New(httpclient.WithCheckRedirect(func(*http.Request, []*http.Request) error {

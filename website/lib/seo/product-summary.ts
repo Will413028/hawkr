@@ -1,22 +1,3 @@
-/**
- * The one product summary every SEO surface quotes — <meta description>,
- * og:description and the Product JSON-LD `description` — so they can never
- * disagree with each other or with the page.
- *
- * Why this exists: prod served the product NAME as its description
- * (`description: product.name`), and the JSON-LD carried none, while the
- * seller's own 詳細說明 text sat unused on the same payload. A snippet that
- * repeats the title tells a searcher nothing the title did not.
- *
- * Source order, all of it from the product record itself:
- *   1. the seller's description text (text blocks / list items, in reading
- *      order) when it says enough to stand alone;
- *   2. otherwise the facts the record states — origin, category path, seller —
- *      joined behind the name.
- * Nothing is invented: no "有機", no "免運", no delivery promise, and the
- * seller's address is never presented as the product's origin.
- */
-
 import {
 	codePointLength,
 	MIN_STANDALONE_TEXT,
@@ -61,11 +42,6 @@ function listItemsText(listJson: unknown): string[] {
 		.filter((item) => item.length > 0);
 }
 
-/**
- * Plain text of the seller's description blocks, in reading order. Text
- * blocks contribute their runs (or the legacy `content` string), list blocks
- * their items; images and tables carry nothing a snippet can quote.
- */
 export function productDescriptionText(description: unknown): string {
 	const blocks = asRecord(description).blocks;
 	if (!Array.isArray(blocks)) return "";
@@ -90,7 +66,7 @@ export interface ProductSummarySource {
 	categoryLv1Name?: unknown;
 	categoryLv2Name?: unknown;
 	categoryLv3Name?: unknown;
-	/** The leaf's own name (`handler.PublicProductDetailItem.categoryName`). */
+
 	categoryName?: unknown;
 	seller?: { name?: unknown } | null;
 }

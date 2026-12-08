@@ -20,11 +20,6 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 
-/**
- * 收款帳戶區塊（PaymentAccountSection）掛進 DOM 後的行為：結果走頁面的 notice、重新整理與重試建立的回應直接寫進快取（不再讀一次）、
- * 成功後待辦列表與開通任務重讀、讀取失敗與 not_found 的畫面。
- */
-
 const h = React.createElement;
 const sectionModule = requireFromTest(
 	"../src/app/admin/merchants/[id]/PaymentAccountCard",

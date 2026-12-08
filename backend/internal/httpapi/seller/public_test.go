@@ -142,7 +142,6 @@ func TestGetStoreReadsByStoreCodeAndExposesOnlyThePublicFields(t *testing.T) {
 	}
 }
 
-// 店面本身讀得到時，粉絲與評價各自讀取失敗不是 0：欄位不設，client 才分得出「沒有」與「讀不到」；另一邊照樣給。
 func TestGetStoreStatsDistinguishAFailedReadFromZero(t *testing.T) {
 	unavailable := errors.New("upstream unavailable")
 	cases := map[string]struct {
@@ -263,7 +262,6 @@ func viewCtx(signedIn bool) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 }
 
-// 只計訪客：登入的呼叫者收到成功但不計數（買家的瀏覽由 buyer 的 ProductViewed 計入）。
 func TestRecordProductViewCountsOnlyGuests(t *testing.T) {
 	for name, c := range map[string]struct {
 		signedIn bool
@@ -325,7 +323,6 @@ func (f followersAfter) SubscriberCounts(ctx context.Context, _ []int64) (map[in
 	}
 }
 
-// 一項統計很慢時店面不被它拖住：每項統計有自己的 statsBudget（deadline），逾時只讓那一項不設，另一項照樣給；兩項同時讀。
 func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 	started := make(chan struct{})
 	ratings := ratingsThatHang{started: started, deadline: make(chan time.Duration, 1)}
@@ -346,7 +343,6 @@ func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 	}
 }
 
-// 兩份入駐文件都回傳，依契約的數字順序，版本就是模組常數表的現行值，網址一律是絕對網址（站內路徑接在網站網域後面，本來就是絕對的原樣）；不需要登入（ctx 沒有呼叫者），也不讀店家。
 func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) {
 	h, err := NewPublic(&fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, mustWebOrigin(t))
 	if err != nil {

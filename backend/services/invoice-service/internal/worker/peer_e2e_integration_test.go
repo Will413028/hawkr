@@ -1,15 +1,5 @@
 //go:build integration
 
-// 本檔是 ORD／PAY peer client 落地之後的端到端測試：真的 PostgreSQL ＋ 真的
-// `internal/client/order` / `internal/client/payment`（跑在 bufconn 上的真 gRPC server）
-// ＋ 真的 amego client（指向 httptest）＋ 真的 `pkg/outbox.Worker`。
-//
-// 與同 package 的 integration_test.go 的差別：那一支用 interface 假物件供應訂單與付款
-// 事實（peer client 當時還不存在），本支讓**真的 client** 走一趟 wire。差別不是形式：
-// 欄位對映（string → int64）、envelope code 檢查、載具解析與 I-47 的歸屬述詞
-// 全部只在真 client 這條路徑上，假物件一條都覆蓋不到。
-//
-// 跑法：`go test -tags=integration ./internal/worker/`（需要本機 Docker daemon）。
 package worker
 
 import (

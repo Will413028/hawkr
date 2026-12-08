@@ -5,24 +5,6 @@ import {
 	type SessionIdentity,
 } from "./fake-session-upstream";
 
-/**
- * Hermetic sign-in for the e2e (ADR 2026-10-30-identity-self-hosted-federated-login).
- *
- * The credential is the HttpOnly `__Host-hk_session` cookie, and the site reads it in exactly two
- * places: middleware.ts only checks that the cookie is PRESENT (an optimistic gate that never
- * calls the API), and the server asks GetSession for who the account is (lib/auth/dal.ts) — which the
- * e2e webServer answers from helpers/fake-session-upstream.ts, decoding the account out of this very
- * cookie. So signing in here is: set the cookie that carries the identity. Guest specs set no cookie, so
- * the server answers guest without asking anyone.
- */
-
-/**
- * Make `page` a signed-in browser. Call before the first navigation.
- *
- * The cookie is set by a Set-Cookie response header on a route-fulfilled same-origin page, not by
- * `addCookies`: Chromium's CDP `Storage.setCookies` rejects `__Host-` cookies whose origin is http
- * ("Invalid cookie fields"), while a response header from http://localhost is accepted.
- */
 export async function signInWithSessionCookie(
 	page: Page,
 	identity: SessionIdentity,

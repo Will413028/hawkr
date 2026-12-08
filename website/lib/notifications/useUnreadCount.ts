@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * 導覽列通知鈴的未讀數狀態。串流由 `NotificationUnreadProvider` 持有（一個分頁一條，這個 hook 不開連線）：
- *
- *   - 掛載與 resetSignal 改變 → 讀一次 `GetUnreadCount` 當基準。
- *   - provider 收到串流的收件匣訊號時呼叫 `setCount`：訊號帶的是伺服器的絕對未讀數。
- *   - 串流在可能漏訊號之後（異常斷線後重連、重試用盡）呼叫 `refresh`，補讀一次，不輪詢。
- */
-
 import type { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import * as React from "react";
 import { fetchUnreadCount } from "@/lib/notifications/inbox";
@@ -15,7 +7,7 @@ import { fetchUnreadCount } from "@/lib/notifications/inbox";
 export interface UnreadCountState {
 	count: number;
 	loading: boolean;
-	/** The count is the server's answer for the current account and workspace. Unlike a loading edge, it cannot be skipped by batched renders. */
+
 	baselineReady: boolean;
 	refresh: () => Promise<void>;
 	setCount: (next: number) => void;
@@ -25,9 +17,9 @@ export interface UnreadCountState {
 
 interface UseUnreadCountOptions {
 	enabled: boolean;
-	/** 目前工作區的收件匣受眾。 */
+
 	audience: NotificationAudience;
-	/** Restart the baseline read when this signal changes. */
+
 	resetSignal?: unknown;
 }
 

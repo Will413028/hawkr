@@ -83,8 +83,6 @@ func newAdmin(f *fakeLister) *Admin {
 	return NewAdmin(f, &fakeNames{}, func() time.Time { return now })
 }
 
-// payment 的待辦只有店家 ID（店名在模組的查詢是空字串）：handler 一頁批次讀一次店名補上；來源已經給店名的項目不查、不覆寫。
-// mutation：拿掉 fillStoreNames → 收款帳戶待辦的 store_name 是空的；補名字時不跳過已有店名的項目 → 呼叫的店家多了 2。
 func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
 	s1, s2 := int64(1), int64(2)
 	f := &fakeLister{items: []rq.Item{
@@ -147,7 +145,6 @@ func wantInvalid(t *testing.T, label string, err error) {
 	}
 }
 
-// 種類 → 權限的表、模組的種類與 proto 的 enum 一對一：漏一個要失敗。
 func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if got := rpc.EnumMismatches[adminpb.ReviewQueueItemKind](rq.Kinds()); len(got) != 0 {
 		t.Errorf("模組的種類與 ReviewQueueItemKind 對不上：%v", got)
@@ -202,7 +199,6 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	}
 }
 
-// 翻頁：取 N＋1 才知道有沒有下一頁。mutation：只取 N 筆（limit 不加一），第一頁剛好 N 筆時不會有 token，後面的頁讀不到。
 func TestPagesWalkAllItemsAndRequestOneExtraRow(t *testing.T) {
 	f := &fakeLister{}
 	for i := range 5 {
@@ -270,7 +266,6 @@ func TestPageSizeDefaultsCapsAndRejectsNegative(t *testing.T) {
 	}
 }
 
-// kinds：UNSPECIFIED 與不認得的數字是 INVALID_ARGUMENT（不論夾在有效的種類之間），BadRequest 指到出錯的元素 kinds[i]（AIP-193）。
 func TestKindsRejectUnspecifiedAndUnknown(t *testing.T) {
 	for name, tc := range map[string]struct {
 		kinds []adminpb.ReviewQueueItemKind
@@ -317,7 +312,6 @@ func badRequestFields(err error) []string {
 	return out
 }
 
-// token 綁請求的 kinds：不同的集合是 INVALID_ARGUMENT，順序不同但集合相同（含重複）通過，壞 token 是 INVALID_ARGUMENT。
 func TestPageTokenIsBoundToTheRequestedKinds(t *testing.T) {
 	f := &fakeLister{}
 	for i := range 4 {
@@ -358,8 +352,6 @@ func TestPageTokenIsBoundToTheRequestedKinds(t *testing.T) {
 	wantInvalid(t, "游標內容不合法", err)
 }
 
-// 權限：請求的 kinds（空的是全部）與呼叫者有權的種類取交集。
-// mutation：拿掉交集（直接把請求的 kinds 傳給模組），沒有權限的種類會出現，這裡失敗。
 func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 	allowed := map[adminperm.Permission]bool{adminperm.SellerMeasuresList: true, adminperm.SellerKYCApplicationsList: true}
 	f := &fakeLister{}
@@ -413,7 +405,6 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 	}
 }
 
-// 模組的錯誤：apperr 的分類原樣對應（INVALID_ARGUMENT），沒有分類的錯誤是 internal。
 func TestModuleErrorsAreMappedByTheirCategory(t *testing.T) {
 	_, err := list(t, newAdmin(&fakeLister{err: apperr.InvalidInput("x")}), asOwner, &adminpb.ListReviewQueueRequest{})
 	wantInvalid(t, "模組的 InvalidInput", err)
@@ -422,7 +413,6 @@ func TestModuleErrorsAreMappedByTheirCategory(t *testing.T) {
 	}
 }
 
-// subject 依種類組：每一種的 oneof 與值、店家、期限；種類需要的對象鍵缺了是內部錯誤。
 func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 	id := func() *uuid.UUID { u := uuid.NewV7(); return &u }
 	pos, acc, store := int16(2), int64(901), int64(42)
@@ -537,8 +527,6 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 	}
 }
 
-// token 綁的是請求的 kinds，不是與權限取交集之後的：翻頁途中呼叫者的權限改變，token 照常可用（後面的頁看得到的種類跟著權限變）。
-// mutation：把 scope 綁在交集之後的 kinds，權限一變 token 就失效，這裡失敗。
 func TestPageTokenSurvivesAPermissionChangeMidwayThroughThePages(t *testing.T) {
 	f := &fakeLister{}
 	for i := range 4 {
@@ -557,8 +545,6 @@ func TestPageTokenSurvivesAPermissionChangeMidwayThroughThePages(t *testing.T) {
 	}
 }
 
-// 社群檢舉案件的待辦只給有 moderation.cases.list 的管理員：沒有這個權限，空的 kinds 不展開到它，明確請求它也不傳給模組。
-// mutation：把 kindPermissions 的 rq.ModerationCase 改成別的權限，這裡失敗。
 func TestModerationCaseKindRequiresTheCasesListPermission(t *testing.T) {
 	enum := rpc.EnumToProto[adminpb.ReviewQueueItemKind](rq.ModerationCase)
 	for _, tt := range []struct {

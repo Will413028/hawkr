@@ -18,14 +18,6 @@ const fromWire = (code: string, extra: Record<string, unknown> = {}) =>
 		create(StepSchema, { code, status: StepStatus.SUCCEEDED, ...extra }),
 	);
 
-/**
- * 2026-09-03：後端 StepNarrator 的敘述（step.text）開始隨 steps[] 一起送來，
- * 並取代前端的固定短句。這推翻了 steps.ts 原本「後端文字一律丟棄、使用者看見
- * 的文字只能由前端 allowlist 決定」的規則——那段註解已在同一次改動更新。
- *
- * 退路必須留著：narrator 逾時或被 guard 擋下時 text 缺席，此時仍要顯示固定短句
- * 而不是空白。
- */
 describe("stepLabel：後端敘述優先，缺席時退回固定短句", () => {
 	it("有 text 時直接顯示它，不套前端模板", () => {
 		expect(
@@ -100,12 +92,6 @@ describe("stepIcon", () => {
 	});
 });
 
-/**
- * 2026-09-03：後端開始在 steps[] 送出 CROP_GATE（品項分類判定）。這一碼以前
- * 只走即時 Activity 事件、不進持久化的 steps[]，因此不在本檔的兩張表裡——而
- * stepFromProto 是 deny-by-default，漏列不會報錯、只會讓這一碼被整個丟掉。
- * 這組測試就是釘住「兩張表都補齊了」。
- */
 describe("CROP_GATE：新接進 steps[] 的品項分類判定", () => {
 	it("通過白名單，不被 stepFromProto 丟掉", () => {
 		const step = fromWire("CROP_GATE", {

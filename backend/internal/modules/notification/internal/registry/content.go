@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Party 是事件裡的一方：Side 是 BUYER 或 STORE，ID 是該身分面的號碼（buyer_id 或 store_id）。只存參照，名稱與頭像讀取時向擁有模組解析。
 type Party struct {
 	Side model.Audience `json:"side"`
 	ID   int64          `json:"id"`
@@ -20,7 +19,6 @@ type Party struct {
 
 func (p Party) principal() Principal { return Principal(p) }
 
-// CommentCreatedParams 是 comment_created 的參數快照，欄位取自 social.CommentCreated（Preview 是留言內文，不存）。
 type CommentCreatedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -30,8 +28,6 @@ type CommentCreatedParams struct {
 	Actor      Party     `json:"actor"`
 }
 
-// CommentRepliedParams 是 comment_replied_buyer 與 comment_replied_store 的參數快照，欄位取自 social.CommentReplied；
-// ReplyTo 是被回覆那則留言的作者，也就是收件人。
 type CommentRepliedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -42,7 +38,6 @@ type CommentRepliedParams struct {
 	Actor      Party     `json:"actor"`
 }
 
-// CommentLikedParams 是 comment_liked_buyer 與 comment_liked_store 的參數快照，欄位取自 social.CommentLiked；Author 是留言作者，也就是收件人。
 type CommentLikedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -53,7 +48,6 @@ type CommentLikedParams struct {
 	Actor      Party     `json:"actor"`
 }
 
-// PostLikedParams 是 post_liked 的參數快照，欄位取自 social.PostLiked。
 type PostLikedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -62,7 +56,6 @@ type PostLikedParams struct {
 	BuyerID    int64     `json:"buyer_id"`
 }
 
-// StoreFollowedParams 是 store_followed 的參數快照，欄位取自 buyer.SellerFollowed。
 type StoreFollowedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -70,7 +63,6 @@ type StoreFollowedParams struct {
 	BuyerID    int64     `json:"buyer_id"`
 }
 
-// ReviewCreatedParams 是 review_created 的參數快照，欄位取自 review.ReviewCreated。
 type ReviewCreatedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -80,7 +72,6 @@ type ReviewCreatedParams struct {
 	ProductID  uuid.UUID `json:"product_id"`
 }
 
-// PostPublishedParams 是 post_published 母意圖的參數快照，欄位取自 social.PostPublished。
 type PostPublishedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -88,14 +79,12 @@ type PostPublishedParams struct {
 	StoreID    int64     `json:"store_id"`
 }
 
-// PostPublishedItemParams 是 post_published_item 的參數快照：fan-out 為每位追蹤者建一個。
 type PostPublishedItemParams struct {
 	PostID  uuid.UUID `json:"post_id"`
 	StoreID int64     `json:"store_id"`
 	BuyerID int64     `json:"buyer_id"`
 }
 
-// ProductRestockedParams 是 product_restocked 的參數快照，欄位取自 buyer.RestockTargeted；ProductName 是事件當時的商品名稱快照（公開目錄資料，受保留期約束）。
 type ProductRestockedParams struct {
 	EventID     uuid.UUID `json:"event_id"`
 	OccurredAt  time.Time `json:"occurred_at"`
@@ -105,7 +94,6 @@ type ProductRestockedParams struct {
 	ImageKey    string    `json:"image_key"`
 }
 
-// ChatMessageParams 是 chat_message_buyer 與 chat_message_store 的參數快照，欄位取自 im.MessageSent（訊息內容不存）。
 type ChatMessageParams struct {
 	EventID        uuid.UUID `json:"event_id"`
 	OccurredAt     time.Time `json:"occurred_at"`

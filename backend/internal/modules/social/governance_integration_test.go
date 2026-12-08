@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
-// SD11（紀錄面）：警告寫成 social 的處分紀錄，作者讀得到型別與理由，別人讀不到。
 func TestSD11WarningIsARecordTheBuyerCanRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -43,7 +42,6 @@ func TestSD11WarningIsARecordTheBuyerCanRead(t *testing.T) {
 	}
 }
 
-// ContentOwner 給 moderation 驗證內容歸屬：存在、作者 (kind, id)、所屬店家、是否公開可讀。
 func TestContentOwnerReportsAuthorStoreAndReadability(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -80,7 +78,6 @@ func TestContentOwnerReportsAuthorStoreAndReadability(t *testing.T) {
 	}
 }
 
-// 快取失效：發布、隱藏、還原各排入一個 revalidate job（貼文 tag 加店家 tag）；重複隱藏與重複刪除不做副作用；編輯草稿不失效。
 func TestRevalidateIsEnqueuedInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -134,10 +131,6 @@ func TestRevalidateIsEnqueuedInTheSameTransaction(t *testing.T) {
 	}
 }
 
-// AvailableLinks 回報賣家此刻點得進去的連結目標：貼文沒有軟刪就算（被下架的貼文賣家中心仍讀得到，所以仍在）；討論串只在對外讀得到時才算（頂層可見，或頂層已刪而底下有可見回覆的佔位項目）；
-// 不存在的目標、別家店的討論串、頂層被刪又沒有可見回覆、頂層被隱藏又沒有可見回覆都是不在。
-// mutation：AvailableLinkPosts 拿掉 deleted_at IS NULL → 刪除後的貼文仍回在；AvailableLinkPosts 加上下架條件 → 被下架的貼文回不在；
-// ForumThreadsReadable 換成只看頂層是否存在 → 頂層已刪沒有回覆的討論串回在；店家條件拿掉 → 錯店的討論串回在。
 func TestAvailableLinksFollowDeletionAndReadabilityOfThreads(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

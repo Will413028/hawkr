@@ -133,8 +133,7 @@ func emitterCases() []emitterCase {
 			invoke:      func(c *gin.Context) { GrpcResult(c, 0, "success", payload) },
 			legacy:      func(c *gin.Context) { envelope.GrpcResult(c, 0, "success", payload) },
 			rewriteData: payload},
-		// 🔴 第十種繞道：已存在的 exported helper，零新程式碼。
-		// handler/checkout.go:553/643/651 用的是同一支，只是那三處今天送的是非零碼。
+
 		{fn: "Biz", name: "Biz(code=0) —— 第十種繞道", declared: 0,
 			invoke:      func(c *gin.Context) { Biz(c, 0, "success", payload) },
 			legacy:      func(c *gin.Context) { legacyBiz(c, 0, "success", payload) },
@@ -316,7 +315,6 @@ func TestEmitterMatrix_IdleShapesUnchanged(t *testing.T) {
 	}
 }
 
-// ③ 宣告的碼 == 真的寫出去的碼。矩陣其餘所有斷言都建立在這一條上。
 func TestEmitterMatrix_DeclaredCodeMatchesBody(t *testing.T) {
 	for _, cse := range emitterCases() {
 		cse := cse
@@ -364,10 +362,6 @@ func TestEmitterMatrix_ZeroCodeEmittersAreRewritten(t *testing.T) {
 	t.Logf("零碼出口 %d 支，全部驗過 armed 改寫", n)
 }
 
-// ⑤ armed：非零出口不得被改寫，**且不得被記成逃逸**。
-//
-// 後半是這一組的重點。忘了守衛的非零出口不會改變 body（測 body 抓不到），只會讓
-// Middleware 收尾把它記成「繞過 response 層」——不查那個計數器，漏守衛就是靜默的。
 func TestEmitterMatrix_NonZeroEmittersNeverGoUndetected(t *testing.T) {
 	label := func() float64 {
 		return testutil.ToFloat64(bizcarrier.EscapedCounterFor(armCode, "/e"))
@@ -389,9 +383,6 @@ func TestEmitterMatrix_NonZeroEmittersNeverGoUndetected(t *testing.T) {
 	}
 }
 
-// ⑥ 逃逸偵測本身要有鑑別力：真的繞過 response 層時計數器必須跳。
-//
-// 沒有這一支，⑤的「計數器沒動」可能只是因為那個計數器永遠不會動。
 func TestEscapeCounterActuallyFiresOnRealBypass(t *testing.T) {
 	before := testutil.ToFloat64(bizcarrier.EscapedCounterFor(armCode, "/e"))
 	runEmitArmed(t, armCode, armMsg, func(c *gin.Context) {

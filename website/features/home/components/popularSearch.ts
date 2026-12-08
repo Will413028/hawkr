@@ -12,13 +12,6 @@ function cleanName(value: string) {
 	return value.trim().replace(/^#+/, "");
 }
 
-/**
- * Converts the ranked product hashtags into homepage discovery links.
- * The endpoint ranks hashtags, not free-text queries, so live items must
- * enter the market's hashtag filter instead of pretending to be keyword
- * searches. An unavailable or empty endpoint stays empty rather than
- * presenting invented keywords as live popularity data.
- */
 export function buildPopularSearchItems(
 	popularHashtags?: PopularHashtagHit[] | null,
 ): PopularSearchItem[] {

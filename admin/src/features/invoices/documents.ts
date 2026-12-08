@@ -4,25 +4,6 @@ import {
 	INVOICE_DOCUMENT_TIMELINE_EVENT_LABEL,
 } from "@/lib/codemeta";
 
-/**
- * A12／A13 的顯示規則（顏色表在 `badge-variants.ts`，這裡放查表與判定）。
- */
-
-/**
- * 文件歷程一列的中文。
- *
- * 🔴 **這一支存在的唯一理由是契約與規格不一致**（詳見 `types.ts` 的
- * `InvoiceTimelineItem`）：58A 說 `timeline[].event` 走
- * `INVOICE_DOCUMENT_TIMELINE_EVENT_LABEL`，而 invoice-service 實際填進去的是
- * 狀態歷程的 `to_status`，值域是 11 個 `InvoiceDocumentStatus`。
- *
- * ⇒ 先查文件狀態表、再退回 timeline event 表、都查不到就**原樣顯示碼值**。
- * 兩張表都是 CodeMeta 生成物，這裡一個中文字都沒有手寫（§0.4 ⑤）。
- *
- * ⚠️ **default 分支不可省**（陷阱 C11）：後端哪天在 `invoice_status_history` 加一個
- * 新的 to_status，這裡回碼值、畫面照常；exhaustive switch 則是整頁白畫面，而測試
- * 用的是舊值域所以全綠。
- */
 export function documentTimelineLabel(event: string): string {
 	if (event === "") return "—";
 	return (
@@ -32,15 +13,6 @@ export function documentTimelineLabel(event: string): string {
 	);
 }
 
-/**
- * `fileAvailable === false` 時，列表要在 `.cell-sub` 說的那句話。
- *
- * ⚠️ **不寫中文對照表**：`fileUnavailableReason` 的值域
- * （`CARRIER_NOT_WON` / `EXPIRED` / `NOT_APPLICABLE`，見 `invoice.proto` 的
- * `file_unavailable_reason` 註解）**不是 CodeMeta enum**，沒有 SSOT。手寫一張三筆的
- * 對照表就是一份沒有來源的第二碼表（同 A03 對 `TaxDocumentInfo.kind` 的處置）。
- * ⇒ 前綴一句人看得懂的話 ＋ 原樣附上碼值，讓人在列表就知道點進去也載不到。
- */
 export function fileUnavailableText(reason: string): string {
 	return reason === "" ? "沒有可下載的檔案" : `沒有可下載的檔案（${reason}）`;
 }

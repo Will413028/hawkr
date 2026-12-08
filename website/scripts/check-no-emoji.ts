@@ -1,20 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * No-emoji gate: UI text must not contain emoji — icons go through
- * components/shared/AppIcon.tsx (icon registry). Emoji render per-OS (macOS / Windows / Android all differ) and
- * clash with the brand icon language; the 2026-06 sweep removed them all, and
- * this gate keeps the class from regrowing (a 2026-07 plan-doc verbatim
- * implementation reintroduced 📣/🌐 because the rule only lived in one
- * contributor's session memory).
- *
- * Matches: the colour-emoji planes (U+1F000–1FAFF), the U+FE0F emoji
- * variation selector, and the dingbat/symbol block (U+2600–27BF) MINUS the
- * specific monochrome characters the sweep deliberately kept (★ ✓ ✕ …) —
- * many dingbats (✅ ⭐ ⚡ ❗ ❌) have default EMOJI presentation, so the block
- * cannot be excluded wholesale.
- */
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -34,14 +19,6 @@ function findEmoji(text: string): string | null {
 	return null;
 }
 
-/**
- * Strip comment content before matching: block comments plus lines whose
- * trimmed text starts with `//`. Comments legitimately reference emoji when
- * documenting this very rule or describing stripped user input. Deliberately
- * narrow — no `*`-prefixed-line filter (that would silently skip template
- * literal / JSX lines that merely start with `*`; block-comment bodies are
- * already removed by the regex pass).
- */
 function stripComments(source: string): string {
 	return source
 		.replace(/\/\*[\s\S]*?\*\//g, "")

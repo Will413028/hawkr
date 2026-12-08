@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AnnouncementParams 是 announcement 的參數快照：只有公告 ID，標題與內文讀取時由 Sources 解析（公告在 announcements 表，英文單一份）。
 type AnnouncementParams struct {
 	AnnouncementID uuid.UUID `json:"announcement_id"`
 }

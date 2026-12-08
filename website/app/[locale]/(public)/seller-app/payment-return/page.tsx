@@ -5,11 +5,6 @@ import { ReturnHeading } from "./ReturnHeading";
 
 export const metadata: Metadata = noindexMetadata();
 
-/**
- * 賣家 App 開通收款帳戶後，金流商的託管頁面回跳的靜態頁（免登入）：App 在外部瀏覽器開連結，
- * 完成或連結過期都回到這裡，賣家看到提示後自己切回 App（App 回到前景時重讀狀態）。
- * 頁面本身是靜態的；標題讀 `?state=done|expired`（`ReturnHeading`）。
- */
 const COPY = {
 	"zh-TW": {
 		done: "收款帳戶設定完成",

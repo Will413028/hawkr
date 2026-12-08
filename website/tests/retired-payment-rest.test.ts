@@ -21,11 +21,6 @@ function sourceFiles(dir: string): string[] {
 const stripComments = (source: string) =>
 	source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(?<!:)\/\/[^\n]*/g, "");
 
-/**
- * The gateway no longer serves the PayUni payment and ATM refund routes, and the
- * order and after-sale responses no longer carry the ATM fields; payments go
- * through the Connect `PaymentService`. A reintroduced call would 404 silently.
- */
 const RETIRED = [
 	/\/refund_page\b/,
 	/\/atm-refund\b/,

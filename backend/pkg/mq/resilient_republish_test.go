@@ -53,9 +53,6 @@ func deliveryWith(ack *fakeAck, rk string, retryCount int32) amqp.Delivery {
 	}
 }
 
-// (a) handler 失敗且 attempt < MaxRetries → republish 到 {Queue}.retry、rk 維持原 rk、
-// x-mq-retry-count +1、原訊息被 Ack（不得 Nack）。這是放大修復的核心：retry 打回
-// per-queue fanout 而非共用 topic exchange，避免對同 (exchange, rk) 綁定的其他 queue fan-out。
 func TestHandleHandlerError_RepublishToPerQueueRetryExchange(t *testing.T) {
 	pub := &fakePublisher{}
 	ack := &fakeAck{}
@@ -89,8 +86,6 @@ func TestHandleHandlerError_RepublishToPerQueueRetryExchange(t *testing.T) {
 	}
 }
 
-// (b) attempt >= MaxRetries → 顯式 publish 到 default exchange ""、routing key = {Queue}.dlq
-// （直投自身 DLQ，不經共用 {Exchange}.dlx）、原 rk 存 header、原訊息被 Ack。
 func TestHandleHandlerError_DeadLetterDirectToOwnDLQ(t *testing.T) {
 	pub := &fakePublisher{}
 	ack := &fakeAck{}
@@ -124,8 +119,6 @@ func TestHandleHandlerError_DeadLetterDirectToOwnDLQ(t *testing.T) {
 	}
 }
 
-// (c) 死信直投失敗 → fallback 走 Nack(false, false)（交回 broker 共用 DLX），不得 Ack、
-// 不得 requeue（requeue=true 會讓 poison message 回主 queue 無限重投）。
 func TestHandleHandlerError_DeadLetterFallbackToBrokerDLXOnPublishFailure(t *testing.T) {
 	pub := &fakePublisher{err: errors.New("channel closed")}
 	ack := &fakeAck{}
@@ -149,7 +142,6 @@ func TestHandleHandlerError_DeadLetterFallbackToBrokerDLXOnPublishFailure(t *tes
 	}
 }
 
-// MaxRetries == 0 保護：維持 legacy 無限 requeue，不得 publish（不啟用 retry/DLX）。
 func TestHandleHandlerError_LegacyRequeueWhenNoMaxRetries(t *testing.T) {
 	pub := &fakePublisher{}
 	ack := &fakeAck{}
@@ -170,7 +162,6 @@ func TestHandleHandlerError_LegacyRequeueWhenNoMaxRetries(t *testing.T) {
 	}
 }
 
-// retry republish 失敗（未達上限）→ fallback Nack(false, true) requeue，保訊息不丟。
 func TestHandleHandlerError_RetryRepublishFailureFallsBackToRequeue(t *testing.T) {
 	pub := &fakePublisher{err: errors.New("channel closed")}
 	ack := &fakeAck{}

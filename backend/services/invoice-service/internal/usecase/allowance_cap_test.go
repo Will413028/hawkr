@@ -11,20 +11,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/client/amego"
 )
 
-// TestAllowance_CompleteRollsBackWhenAllowanceCapExceeded 守 I4 那一句 CAS 的
-// **rows=0 契約**：呼叫端必須整筆 rollback，不可當成功。
-//
-// 🔴 這條路徑在 2026-09-05 之前**沒有任何測試走得到**：呼叫端寫的是
-// `if _, err := u.docs.AddAllowanceTotal(...)`（丟掉 bool），而測試替身
-// `alwDocs.AddAllowanceTotal` 恆回 true。兩個「各自看起來沒問題」的決定加起來，
-// 等於那份逐字寫在三個檔案裡的契約完全沒有人守。
-//
-// 失效時的症狀（本測試要防的）：adjustment 落 COMPLETED、折讓事件照發，而
-// `allowance_total_amount` 停在舊值 ⇒ 下一筆退款的上限判斷用錯的基數，
-// 零錯誤、零告警。
-//
-// 變異驗證（2026-09-05 實跑）：把 `if !ok { return ... }` 拿掉 ⇒ 本測試轉紅；
-// 把 fake 改回 `return true, nil` ⇒ 本測試也轉紅（**兩個修法缺一都不成立**）。
 func TestAllowance_CompleteRollsBackWhenAllowanceCapExceeded(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()

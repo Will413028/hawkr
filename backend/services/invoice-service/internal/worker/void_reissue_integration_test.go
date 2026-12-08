@@ -174,9 +174,6 @@ func (e *voidEnv) mustClaimForRecheck(t *testing.T, op domain.Operation) domain.
 	return op
 }
 
-// TestIntegration_VoidReissue_HappyPath 走完 R04 → f0501 → 確認 → 重開 → R10。
-//
-// 每一步都對**真的** DB 斷言，因為本鏈路的失效幾乎全是 DB 層說不。
 func TestIntegration_VoidReissue_HappyPath(t *testing.T) {
 	e := setupVoidEnv(t)
 	ctx := context.Background()
@@ -280,10 +277,6 @@ func TestIntegration_VoidReissue_HappyPath(t *testing.T) {
 	}
 }
 
-// TestIntegration_VoidReissue_ProviderRejects 走 R05：作廢被拒。
-//
-// 三個斷言對應三個各自獨立的靜默失效：document 卡在 VOIDING、買家看不到理由、
-// 重開票變成沒人會撿的 PENDING。
 func TestIntegration_VoidReissue_ProviderRejects(t *testing.T) {
 	e := setupVoidEnv(t)
 	ctx := context.Background()
@@ -389,16 +382,6 @@ func (e *voidEnv) mustLoadReissue(t *testing.T, orig domain.Document) domain.Doc
 	return d
 }
 
-// 待審中的賣家接單時，pending_order_count／amount 必須在**建 document 的同交易內**累加。
-//
-// 🔴 在 2026-09-01 之前 BumpSellerTaxProfilePendingOrderCounters 的非生成呼叫端是 **0**
-// ——SQL、repo 方法與欄位註解都在，而沒有任何執行者。後果是待審接單雙上限
-// （§6.1.2 C5、業務碼 9326）**結構上永遠不會觸發**：計數器恆 0、Blocked 恆 false。
-// 那使得「把 ValidateOrderInvoiceInputInternal 接進結帳」（#2900）變成裝一個永遠
-// 不會拒絕的檢查。
-//
-// 用 integration test 而不是 unit test：要驗的是「同一交易內」與「恰好一次」，
-// 兩者都只有在真的 DB 上才有意義。
 func TestIntegration_PendingIntakeCountersBumpOnDocumentCreate(t *testing.T) {
 	e := setupVoidEnv(t)
 	ctx := context.Background()
@@ -448,11 +431,6 @@ func TestIntegration_PendingIntakeCountersBumpOnDocumentCreate(t *testing.T) {
 	}
 }
 
-// 非待審的賣家**不得**累加。
-//
-// 🔴 這兩個計數器沒有任何遞減或重置路徑（遞減需要有人在窗口滑出時掃描，那是
-// 《後端服務責任邊界規範》禁止的 reconciliation job）⇒ 無條件累加會讓一個歷史悠久的
-// 賣家哪天進入待審時被累積總數瞬間擋死，而症狀是結帳回 9326、查不出原因。
 func TestIntegration_ApprovedSellerDoesNotBumpIntakeCounters(t *testing.T) {
 	e := setupVoidEnv(t)
 	ctx := context.Background()

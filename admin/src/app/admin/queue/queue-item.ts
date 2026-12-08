@@ -3,10 +3,6 @@ import {
 	ReviewQueueItemKind,
 } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
 
-/**
- * 待辦種類的文字（設計 step10e-3d §5 #104a–k）。只有 admin 一端用的 enum，所以是單端文字表；
- * UNSPECIFIED 不是有效值，不在表裡，也不顯示。
- */
 export const QUEUE_KIND_TEXT: Record<
 	Exclude<ReviewQueueItemKind, ReviewQueueItemKind.UNSPECIFIED>,
 	string
@@ -27,17 +23,14 @@ export const QUEUE_KIND_TEXT: Record<
 	[ReviewQueueItemKind.CONTENT_MATCH]: "審核疑似重刊內容",
 };
 
-/** 篩選下拉的選項順序：enum 的順序，不含 UNSPECIFIED。 */
 export const QUEUE_KIND_OPTIONS: readonly ReviewQueueItemKind[] = (
 	Object.keys(QUEUE_KIND_TEXT) as unknown as string[]
 ).map((key) => Number(key) as ReviewQueueItemKind);
 
-/** 種類的文字；沒有有效種類（UNSPECIFIED 或不認得的值）是 undefined，畫面不顯示。 */
 export function queueKindText(kind: ReviewQueueItemKind): string | undefined {
 	return (QUEUE_KIND_TEXT as Record<number, string | undefined>)[kind];
 }
 
-/** 店家欄（#113）：店名；沒有店名是「店家 {id}」；沒有店家是「-」，但告知被指名者的對象有帳號時是「帳號 {id}」。 */
 export function queueStoreText(item: ReviewQueueItem): string {
 	if (item.storeName) return item.storeName;
 	if (item.storeId) return `店家 ${item.storeId}`;
@@ -48,7 +41,6 @@ export function queueStoreText(item: ReviewQueueItem): string {
 	return "-";
 }
 
-/** 列的連結（設計 §4.1）：進到處理這件待辦的詳情頁；需要時帶錨點到列上的那一項。沒有對象時是 undefined。 */
 export function itemHref(item: ReviewQueueItem): string | undefined {
 	const subject = item.subject;
 	switch (subject.case) {

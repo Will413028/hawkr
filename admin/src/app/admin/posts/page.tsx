@@ -56,10 +56,6 @@ type DialogState =
 	| { name: "restore"; measureId: string }
 	| null;
 
-/**
- * 貼文管理：keyset 的上一頁與下一頁，篩選是全部或只看被下架的。「下架」建立以這則貼文為對象的內容下架措施，
- * 「恢復」撤銷下架它的措施（社群模組沒有平台隱藏貼文，所以沒有第二個恢復入口）。
- */
 export default function PostManagementPage() {
 	const queryClient = useQueryClient();
 	const { showToast } = useToast();

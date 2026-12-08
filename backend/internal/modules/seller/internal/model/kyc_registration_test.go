@@ -136,7 +136,6 @@ func TestRegistrationFieldsAreKYCFields(t *testing.T) {
 	}
 }
 
-// 申請人不填組織型態：它不是申請的欄位，也不在比對欄位裡（審核員看登記資料快照的組織型態）。
 func TestOrganizationTypeIsNotAnApplicationOrComparedField(t *testing.T) {
 	want := []string{"business.company_name", "business.company_register_date", "business.company_address"}
 	if got := RegistrationComparedFields(); !slices.Equal(got, want) {
@@ -156,8 +155,6 @@ func TestNewRegistrationSplitsTheAddress(t *testing.T) {
 	}
 }
 
-// 現況只在這裡分類：公司的 13 種已知文字各落在對照的分類，其餘（含空字串與未來新增的）是 UNKNOWN 並保留原文；商業登記只有代碼
-// 01 是 ACTIVE。
 func TestNewRegistrationClassifiesTheStatus(t *testing.T) {
 	company := []struct {
 		text string
@@ -193,7 +190,6 @@ func TestNewRegistrationClassifiesTheStatus(t *testing.T) {
 	}
 }
 
-// 停業期間：迄日早於起日時兩個日期都不採用；同一天、只有一端、都沒有照樣保留。
 func TestNewRegistrationDropsAnInvertedSuspensionPeriod(t *testing.T) {
 	d := func(y int, m time.Month, day int) time.Time { return time.Date(y, m, day, 0, 0, 0, 0, time.UTC) }
 	for name, tt := range map[string]struct{ from, until, wantFrom, wantUntil time.Time }{
@@ -210,7 +206,6 @@ func TestNewRegistrationDropsAnInvertedSuspensionPeriod(t *testing.T) {
 	}
 }
 
-// 查詢當天（台北日期）是否在停業期間：由模型這一處算，後台顯示端只讀結果。
 func TestRegistrationSuspendedAt(t *testing.T) {
 	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 	taipei := func(m time.Month, d, h int) time.Time { return time.Date(2026, m, d, h, 0, 0, 0, twtime.Taipei) }

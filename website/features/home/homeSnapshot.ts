@@ -1,17 +1,3 @@
-/**
- * Home snapshot builder — the pure transform layer shared by the server page
- * render and the client-side background refresh.
- *
- * This module is deliberately NOT `"use client"`: it holds only pure functions
- * over already-fetched anonymous data, so both `app/[locale]/(public)/page.tsx` (server,
- * ISR) and `features/home/HomePage.tsx` (client refetch) can call
- * `buildHomeSnapshot`. Fetching lives elsewhere — the server assembles the raw
- * bootstrap through `lib/api/home-bootstrap.server.ts`, the browser through
- * `fetchHomeTabBootstrap`. Keeping the transforms here (not in the client
- * HomePage module) is what lets the homepage's product/seller/post content
- * reach the server HTML for SEO.
- */
-
 import type { HomeMerchantItem } from "@/features/home/components/HomeCompactMerchants";
 import type { MarketplaceProduct } from "@/lib/api";
 import type { PostListItem } from "@/lib/api/openapi-types";
@@ -33,18 +19,6 @@ import { parseRating, parseReviewCount } from "@/lib/products/rating";
 import { storeLocation } from "@/lib/seller/store-location";
 import { sellerPath } from "@/lib/seo/urls";
 
-/**
- * How a discovery shelf decides which products it may show.
- *
- *   category → the product's leaf `categoryId` rolls up to this lv1 name in
- *              the bootstrap's `categoryGroups` (the seller's own filing);
- *   hashtag  → the product carries exactly this hashtag.
- *
- * Membership used to be a substring scan over name + origin + seller + unit +
- * hashtags, which filed a 文旦禮盒 under 海鮮 (the seller's name contained "鮮",
- * which was a seafood keyword) and under 加工食品 ("禮盒"). A shelf whose
- * heading says 水產 must only ever hold what the catalogue itself calls 海鮮.
- */
 export type DiscoveryShelfMatch =
 	| { category: string; hashtag?: never }
 	| { hashtag: string; category?: never };
@@ -141,31 +115,21 @@ const discoveryShelfConfigs: readonly DiscoveryShelfConfig[] = [
 	},
 ];
 
-/** Backend objectKey, not a URL — every consumer runs it through
- *  `resolveCdnUrl`/`buildImageUrl`, which is the only sanctioned URL assembler
- *  (49 §6.5 / 10 檔 §25). Never hardcode a media host here: the domain is
- *  environment-specific and comes from NEXT_PUBLIC_MEDIA_BASE_URL alone. */
 const FALLBACK_SELLER_COVER = "public/defaults/seller_cover.png";
 
 export type ProductSource = MarketplaceProduct &
 	PriceFields & {
-		/** §231 flat-pair: `imageKey` (bare objectKey) is the SSOT. The paired
-		 *  `imageUrl`/`imageUrls` are `mediaurl.BuildURL(base, imageKey)` —
-		 *  derived from the very key we already read, so they can never carry an
-		 *  image the keys lack. Not declared, so nobody re-adds them as a
-		 *  fallback. Legacy `image`/`images` are not on the wire at all. */
 		imageKey?: string;
 		imageKeys?: string[];
 		origin?: string;
 		reviewCount?: string | number;
-		/** gateway `SellerInfoItem`（product.go:546 — 五個吐 seller 物件的端點共用
-		 *  的唯一映射點）。全欄 camelCase，沒有 snake 變體可退。 */
+
 		seller?: {
 			name?: string;
-			/** B-238 canonical seller-logo display URL. */
+
 			logoUrl?: string;
 			storeId?: string | number;
-			/** Canonical storefront path segment (#365). */
+
 			storeCode?: string | number;
 		};
 		storeId?: string | number;
@@ -210,8 +174,6 @@ function hasRealProductIdentity(product: ProductSource): boolean {
 	);
 }
 
-/** Same "0 ≠ no data" rule as `readStock` in lib/market/listFilters.ts — the
- *  card only shows 已售完 when the wire really said stock 0. */
 function productSourceStock(product: ProductSource): number | undefined {
 	const raw = product.stock;
 	if (raw === undefined || raw === null || raw === "") return undefined;
@@ -333,12 +295,6 @@ function cycleProducts(
 	return out;
 }
 
-/**
- * Products a shelf may show, by the catalogue's own filing (see
- * `DiscoveryShelfMatch`). An unknown group — the tree was unsupplied, or the
- * shelf names an lv1 the tree does not have — yields nothing, so the shelf
- * hides rather than guesses.
- */
 function pickShelfProducts(
 	products: MarketProductItem[],
 	match: DiscoveryShelfMatch,
@@ -368,12 +324,6 @@ export type HomeDiscoveryShelf = DiscoveryShelfConfig & {
 	products: MarketProductItem[];
 };
 
-/**
- * The complete, already-shaped home snapshot. Produced once on the server for
- * the initial (SEO) render and again in the browser for the background
- * price/stock reconcile — the identical shape lets react-query hand off from
- * one to the other with no structural change.
- */
 export interface HomeSnapshot {
 	editorRecommendedProducts: MarketProductItem[];
 	newArrivalProducts: MarketProductItem[];
@@ -384,12 +334,6 @@ export interface HomeSnapshot {
 	discoveryShelves: HomeDiscoveryShelf[];
 }
 
-/**
- * Pure transform: raw anonymous bootstrap → the fully-shaped home snapshot.
- *
- * No `window`/fetch: this is the exact body the browser `loadHomeSnapshot`
- * previously inlined after its fetch, lifted so the server page can call it too.
- */
 export function buildHomeSnapshot(bootstrap: HomeTabBootstrapV1): HomeSnapshot {
 	const {
 		hotProducts,
@@ -463,11 +407,6 @@ export function buildHomeSnapshot(bootstrap: HomeTabBootstrapV1): HomeSnapshot {
 	};
 }
 
-/**
- * De-duplicated product ids across every product-bearing home shelf, in visual
- * order. The server page maps these to canonical URLs for the ItemList
- * JSON-LD so crawlers see the same product set the HTML lists.
- */
 export function homeSnapshotProductIds(snapshot: HomeSnapshot): string[] {
 	const ids: string[] = [];
 	const seen = new Set<string>();

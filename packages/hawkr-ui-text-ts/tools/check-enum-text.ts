@@ -1,44 +1,3 @@
-/**
- * 守門：目錄 enum 的使用者面文字只有一個來源（設計 enum-text-guard-design.md §1；L′ §5.2）。
- *
- * 一條規則 E：使用者面文字出現在「由受管 enum 的某個成員確定成立」的區域裡，就是命中。
- * 受管 enum＝manifest 的 `inCatalog || serverOwned`（共用文案目錄的 enum 與伺服器擁有的 enum），
- * 受管 enum 的任何命中都失敗。其他 enum（單端）的條件形式不失敗、也不回報；對照表形式寫進 `--report`（見下）。
- * 沒有範圍參數、沒有例外清單。
- *
- * - 選擇子：`E.M`／`ns.E.M`，E 由 import 解析到 `@hawkr/api/gen/…`（同名的非 proto 類別不算）。
- *   值號 0 的成員（名稱以 UNSPECIFIED 結尾）不是選擇子：目錄不給值號 0 文字。
- * - 「選出」只算正向：進入區域的每一條路徑都已確定「x 等於成員 M」才算。補集（三元式的另一支、
- *   `if (x === M) return;` 之後、`default:`）不是任何成員的說法，不算。`x === M` 為真、`x !== M` 為假、
- *   `[E.A, …].includes(x)`／`new Set([…]).has(x)` 為真（接收者可以是字面值，或指到這種初始值的 `const`）、`a && b` 為真、
- *   `a || b` 為假才確定相等；`!` 反轉。成員檢查不用在 `guard`：`if (!OPTIONS.includes(x)) return "…"; …` 之後的敘述
- *   是集合裡任何一個值共用的（選項驗證），不是某個值的說法。
- * - 區域與 form：`if`／`else`、`ternary`、`and`／`or`、`guard`（沒有 else、then 一定離開時，同區塊之後的敘述）、
- *   `case`（switch 敘述與 `switch (true)`）、`key`（computed key 的值）、`pair`（同一個物件、陣列、引數列、
- *   JSX 屬性裡與 `E.M` 並列的其他成員；不進入巢狀函式或子元素）。條件裡的識別字若是用到之前宣告的
- *   `const`，初始值是比較或 `cond ? x : null`，就代入（別名，一層一層）。
- * - 產生文字：區域裡有含漢字的字串（字串、樣板字串、JSX 文字），或引用作用域可見的 `const`，其初始值是含漢字的字串：
- *   同檔的（頂層或函式內）或 import 自同一個 client 目錄樹內另一個檔、該檔 `export const`（含 `export { U }`）的；
- *   同檔物件常數的屬性（`TEXT.key`、`TEXT["key"]`）值含漢字也算。不分是 return、賦值、JSX 子節點還是 `throw`。
- *   參數（含解構）、catch 變數、`let`／`var`、解構宣告會遮住同名的常數。
- * - R3：`userMessage(…) ?? "…"`（或 `||`、`(x && userMessage(…)) ?? "…"`），以及 `….kind === "message" ? failure.message : "…"`：錯誤的後備句寫死在呼叫點。改用 `@hawkr/api/connect/errors` 的 `errorText`
- *   （伺服器文字，否則該 code 的目錄預設文字，取消當成 internal），不各自補一句。
- *
- * `--report <file>` 寫出此 client 有「對應表」（`case`、`key`、`pair`）的 enum 全名，給跨端檢查交集
- * （scripts/check-enum-text-cross.sh）；條件形式（if、三元式…）是行為上的分流，只用在失敗判斷，不進 report。
- *
- * 不涵蓋（只做語法分析、沒有型別與資料流的極限）：包在函式、getter 裡的條件；`let`／`var` 變數；先把 enum 對應成本地的值
- * 再以本地值選文字；以 enum 值當索引的陣列或物件；re-export（`export … from`）、namespace import、跨檔的物件常數與
- * class 靜態欄位的常數；第二個 client 對只有一個 client 用的 enum，以條件形式寫出值的說法（跨端檢查只比對對照表，
- * 看不到條件形式）。這些由 code review 把關；會發佈 en 的介面另有字面值 ratchet（I-CI），admin 不在 I-CI 內，
- * 所以 admin 的這些殘餘只靠 code review。
- * 產生文字也包含 next-intl 的查詢：`t(…)`、`t.rich|markup|raw(…)`，t 是從 `next-intl`／`next-intl/server` 匯入的
- * `useTranslations`／`getTranslations`／`createTranslator`（含 `as` 別名，可 await）初始化的 const；非 next-intl 來源的同名函式不算；
- * 參數或 hook 回傳的 t 不做型別推論（語法分析的極限，不涵蓋）（作用域規則同上，參數同名遮住）；直接呼叫 `useTranslations(…)(…)` 也算。
- * 觸發（計畫 I-app-0）：App 的 ARB 查詢要加進「產生文字」，與 I-app-0 同一刀。
- *
- * 用法：tsx tools/check-enum-text.ts [--report <file>] <dir>...
- */
 import {
 	existsSync,
 	readdirSync,
@@ -58,7 +17,6 @@ export interface ManifestEnum {
 	serverOwned: boolean;
 }
 
-/** 選擇構造的種類（設計 §1.2）。 */
 export type Form =
 	| "if"
 	| "else"
@@ -70,7 +28,6 @@ export type Form =
 	| "key"
 	| "pair";
 
-/** 進 `--report` 的形式：值到文字的對應表。其餘是行為上的分流，只用在失敗判斷。 */
 export const REPORT_FORMS: ReadonlySet<Form> = new Set<Form>([
 	"case",
 	"key",
@@ -79,19 +36,15 @@ export const REPORT_FORMS: ReadonlySet<Form> = new Set<Form>([
 
 export interface Hit {
 	file: string;
-	/** 選擇子（`E.M`）所在的行。 */
+
 	line: number;
 	rule: "E";
 	form: Form;
-	/** proto enum 的全名。 */
+
 	enumName: string;
 	member: string;
 }
 
-/**
- * 一個 import 說明符指到的檔裡，`export const` 且初始值是含漢字字串的名稱；解析不到（不在同一個 client 目錄樹內、
- * 不是相對路徑或別名）回 undefined。scanSource 不碰檔案系統，由呼叫端（scanDir）提供。
- */
 export type ConstResolver = (
 	spec: string,
 	fromFile: string,
@@ -157,7 +110,6 @@ function parse(fileName: string, text: string): ts.SourceFile {
 	);
 }
 
-/** 節點本身是含漢字的字串片段（字串、樣板字串的各段、JSX 文字）。 */
 function isHanLiteral(n: ts.Node): boolean {
 	return (
 		(ts.isStringLiteral(n) ||
@@ -184,7 +136,6 @@ function containsHanLiteral(node: ts.Node): boolean {
 	return found;
 }
 
-/** 初始值是含漢字的字串（字串、樣板字串，可包在括號、`as`、`satisfies` 裡）。 */
 function isHanStringInit(e: ts.Expression | undefined): boolean {
 	if (!e) return false;
 	const cur = stripWrappers(e);
@@ -208,7 +159,6 @@ function isFunctionLike(n: ts.Node): n is ts.FunctionLikeDeclaration {
 	);
 }
 
-/** 一個檔裡 `export const X = "含漢字的字串"` 的名稱（跨檔常數，K4）。 */
 export function exportedHanConsts(
 	fileName: string,
 	text: string,
@@ -249,7 +199,6 @@ export function exportedHanConsts(
 	return names;
 }
 
-/** 綁定名稱（含解構）是否宣告了 name。 */
 function bindsName(b: ts.BindingName, name: string): boolean {
 	if (ts.isIdentifier(b)) return b.text === name;
 	return b.elements.some(
@@ -257,13 +206,8 @@ function bindsName(b: ts.BindingName, name: string): boolean {
 	);
 }
 
-/** 變數宣告查到的結果：`shadow` 是名稱被別的東西遮住（參數、`let`／`var`），不是可代入的常數。 */
 type VarInfo = { init: ts.Expression | undefined } | "shadow";
 
-/**
- * 掃一個檔，回「由受管或單端 enum 成員確定成立的區域裡產生使用者面文字」的位置。
- * fileName 只決定副檔名（.tsx 用 JSX 解析）與回報的路徑；consts 解析 import 進來的常數（K4），沒給就只看同檔。
- */
 export function scanSource(
 	fileName: string,
 	text: string,
@@ -406,7 +350,6 @@ export function scanSource(
 		return undefined;
 	};
 
-	/** 識別字是「引用」，不是宣告、屬性名或 JSX 屬性名。 */
 	const isReference = (id: ts.Identifier): boolean => {
 		const p = id.parent;
 		if (ts.isPropertyAccessExpression(p) && p.name === id) return false;
@@ -433,7 +376,6 @@ export function scanSource(
 		return true;
 	};
 
-	/** 識別字是含漢字字串的 const：同檔（作用域可見）或 import 進來的（K4）。 */
 	const isHanConst = (id: ts.Identifier): boolean => {
 		const v = lookupVar(id);
 		if (v === "shadow") return false;
@@ -441,7 +383,6 @@ export function scanSource(
 		return importedConsts.has(id.text);
 	};
 
-	/** `TEXT.key`、`TEXT["key"]`：同檔的物件常數，該屬性的值含漢字字串（K4）。 */
 	const isObjectConstText = (n: ts.Node): boolean => {
 		let obj: ts.Expression;
 		let prop: string | undefined;
@@ -471,7 +412,6 @@ export function scanSource(
 		);
 	};
 
-	/** 初始值是從 next-intl 匯入的 `useTranslations`／`getTranslations`／`createTranslator`（含別名）的呼叫（可包 `await`、括號）。 */
 	const isTranslatorFactoryCall = (e: ts.Expression): boolean => {
 		let x = stripWrappers(e);
 		while (ts.isAwaitExpression(x)) x = stripWrappers(x.expression);
@@ -492,7 +432,6 @@ export function scanSource(
 		);
 	};
 
-	/** next-intl 的查詢：`t(…)`、`t.rich|markup|raw(…)`，t 是 translator 工廠初始化的 const；或直接呼叫工廠的回傳值。 */
 	const isTranslatorCall = (n: ts.Node): boolean => {
 		if (!ts.isCallExpression(n)) return false;
 		let callee = stripWrappers(n.expression);
@@ -511,7 +450,6 @@ export function scanSource(
 		return isTranslatorFactoryCall(callee);
 	};
 
-	/** 區域裡產生文字（K4）。shallow：不進入巢狀函式本體（pair 用）。 */
 	const hasText = (node: ts.Node | undefined, shallow = false): boolean => {
 		if (!node) return false;
 		let found = false;
@@ -548,7 +486,6 @@ export function scanSource(
 		k === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
 		k === ts.SyntaxKind.ExclamationEqualsToken;
 
-	/** 成員檢查的接收者：陣列字面值、`new Set([…])`，或指到這種初始值的 const（K5 的作用域查找）。 */
 	const collectionOf = (
 		e: ts.Expression,
 		depth = 0,
@@ -565,10 +502,6 @@ export function scanSource(
 		return undefined;
 	};
 
-	/**
-	 * expr 取 pol（真或假）時確定「相等」的成員（K3）。`&&` 為真、`||` 為假合併兩邊；`!` 反轉；
-	 * 其他回空（`&&` 為假、`||` 為真、`!==` 為真都不蘊含任何成員）。別名照 K5 代入。
-	 */
 	const implied = (
 		expr: ts.Expression,
 		pol: boolean,
@@ -655,7 +588,7 @@ export function scanSource(
 
 	const hits: Hit[] = [];
 	const seen = new Set<string>();
-	/** sels 在 regions 裡有文字就記一筆。 */
+
 	const emit = (
 		sels: readonly Sel[],
 		regions: readonly (ts.Node | undefined)[],
@@ -702,7 +635,6 @@ export function scanSource(
 			return s ? [s] : [];
 		});
 
-	/** 並列的成員（物件屬性、陣列元素、引數）：有選擇子時，其他成員有文字就命中。 */
 	const pair = (
 		items: readonly ts.Node[],
 		valueExpr: (n: ts.Node) => ts.Expression | undefined,
@@ -833,7 +765,6 @@ function stripWrappers(e: ts.Expression): ts.Expression {
 	return cur;
 }
 
-/** 右側是寫死的句子：字面值，或分支／運算元裡有字面值。呼叫（`t("x")`、`ut.…`）是目錄查詢，不算。 */
 function isLiteralText(e: ts.Expression): boolean {
 	const cur = stripWrappers(e);
 	if (
@@ -861,7 +792,6 @@ function isUserMessageCall(call: ts.CallExpression): boolean {
 	);
 }
 
-/** 運算式本身是 `userMessage(…)`，或 `&&`／`||`／`??` 串裡有一個（`(err && userMessage(err, d)) ?? "…"`）。 */
 function hasUserMessageOperand(e: ts.Expression): boolean {
 	const cur = stripWrappers(e);
 	if (ts.isCallExpression(cur)) return isUserMessageCall(cur);
@@ -876,7 +806,6 @@ function hasUserMessageOperand(e: ts.Expression): boolean {
 	return false;
 }
 
-/** 條件是 `x.kind === "message"`（或 `!==`、`==`、`?.`）。 */
 function messageKindTest(e: ts.Expression): { negated: boolean } | undefined {
 	const cur = stripWrappers(e);
 	if (!ts.isBinaryExpression(cur)) return undefined;
@@ -902,12 +831,6 @@ function messageKindTest(e: ts.Expression): { negated: boolean } | undefined {
 	return matched ? { negated: ne } : undefined;
 }
 
-/**
- * R3：錯誤文字的寫死後備句。
- * - `userMessage(…) ?? "…"`（`||`、括號、`(cond && userMessage(…)) ?? "…"` 都算）；
- * - `submitError(…).kind === "message" ? failure.message : "…"`（以及 `!==` 的反向）。
- * 右側是目錄查詢（呼叫、屬性）或參數時不擋。不需要 import 判斷，名稱就是這些 helper 的名稱。
- */
 export function scanFallbacks(fileName: string, text: string): FallbackHit[] {
 	if (!text.includes("userMessage") && !text.includes('"message"')) return [];
 	const sf = ts.createSourceFile(
@@ -943,7 +866,6 @@ export function scanFallbacks(fileName: string, text: string): FallbackHit[] {
 	return hits;
 }
 
-/** 掃目錄的 R3 命中。 */
 export function scanFallbackDir(dir: string): FallbackHit[] {
 	const hits: FallbackHit[] = [];
 	for (const file of listSources(dir)) {
@@ -954,7 +876,6 @@ export function scanFallbackDir(dir: string): FallbackHit[] {
 	return hits;
 }
 
-/** 這個 client 目錄的 tsconfig `paths`（`"@/*": ["./src/*"]` 這類），回 [前綴, 目錄]；沒有 tsconfig 就沒有別名。 */
 function pathAliases(root: string): [string, string][] {
 	const cfg = join(root, "tsconfig.json");
 	if (!existsSync(cfg)) return [];
@@ -974,10 +895,6 @@ function pathAliases(root: string): [string, string][] {
 	return out;
 }
 
-/**
- * 解析跨檔常數（K4）：相對路徑或 tsconfig 別名，而且落在掃描的目錄樹內；
- * 只追一層（被匯入檔自己的 import 不再展開）。
- */
 export function makeConstResolver(root: string): ConstResolver {
 	const base = resolvePath(root);
 	const aliases = pathAliases(base);
@@ -1008,7 +925,6 @@ export function makeConstResolver(root: string): ConstResolver {
 	};
 }
 
-/** 掃目錄，回所有命中。路徑相對於 baseDir。 */
 export function scanDir(dir: string, manifest: readonly ManifestEnum[]): Hit[] {
 	const hits: Hit[] = [];
 	const consts = makeConstResolver(dir);
@@ -1026,11 +942,9 @@ export function scanDir(dir: string, manifest: readonly ManifestEnum[]): Hit[] {
 }
 
 export interface Report {
-	/** proto enum 全名 → 對應表（case、key、pair）的位置。 */
 	enums: Record<string, string[]>;
 }
 
-/** 只放對應形式（REPORT_FORMS）的命中：跨端檢查問的是「值到文字的對照表」在兩個 client 各寫一份。 */
 export function buildReport(hits: readonly Hit[]): Report {
 	const enums: Record<string, string[]> = {};
 	for (const h of hits) {
@@ -1047,7 +961,6 @@ export function buildReport(hits: readonly Hit[]): Report {
 	};
 }
 
-/** 必須擋下的命中：目錄裡的 enum 與伺服器擁有的 enum，任何 form。 */
 export function forbidden(
 	hits: readonly Hit[],
 	manifest: readonly ManifestEnum[],

@@ -7,7 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// social 與 catalog 共用 platform/hashtag 的同一份規則：這裡鎖住 social 沒有自己的副本。
 func TestSocialUsesThePlatformRule(t *testing.T) {
 	for _, raw := range []string{"Fruit", "  ##Org ", "有機", "", "#"} {
 		n1, d1, ok1 := Normalize(raw)

@@ -8,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// 結案掃描啟動即執行、每 5 分鐘補跑，同一個週期的排程與重啟合併。
 func TestCloseEndedPeriodicConfiguration(t *testing.T) {
 	periodicJobs := New(Deps{DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
 	if len(periodicJobs) != 1 {

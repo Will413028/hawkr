@@ -19,23 +19,11 @@ import type { ClarifyQuestion, ProcurementChatTurn } from "./types";
 import type { RunCancelState } from "./useProcurementSession";
 
 const MAX_MESSAGE_LENGTH = 2000;
-/** 稿 01 的 composer 停用態逐字文案：只說「不能輸入」不夠，要說為什麼。 */
+
 const PENDING_PLACEHOLDER = "執行中，暫時無法輸入訊息...";
 
-/**
- * 停止鈕按不下去時的說明。
- *
- * 取消命令要帶這一輪 run 的 CAS token，而那個 token 只有伺服器的 runtime
- * snapshot 給得出來；讀不到（端點還沒上線、這一輪還沒寫進快照、或現在跑的是
- * 不可取消的候選搜尋）時按鈕就該按不下去。這句話講的是**現在停不了**，不是
- * 「功能沒做」——寫成後者會在功能已經上線時繼續誤導。
- */
 const STOP_UNAVAILABLE_HINT = "目前無法確認這一輪的執行狀態，暫時不能停止";
 
-/**
- * 「已記下」是不可互動的欄位摘要，不是下一步 action。圖示只幫助掃讀；
- * 文字仍保留完整 label/value，未知欄位也只落到中性的文件圖示。
- */
 const RECORDED_FIELD_ICON: Readonly<Record<string, AppIconName>> = {
 	item: "goods",
 	quantity: "cubes",
@@ -57,7 +45,6 @@ function recordedFieldIcon(key: string): AppIconName {
 	return RECORDED_FIELD_ICON[key] ?? "paper";
 }
 
-/** 保留後端／使用者文字中的換行，不靠 white-space CSS 才看得見。 */
 function TextWithLineBreaks({ text }: { text: string }) {
 	const children: React.ReactNode[] = [];
 	let cursor = 0;
@@ -75,53 +62,37 @@ interface ProcurementClarifyChatProps {
 	turns: ProcurementChatTurn[];
 	restoredSummary: string | null;
 	pending: boolean;
-	/** 當前處理列，固定在主對話區，與正式回覆分開。 */
+
 	processing?: React.ReactNode;
-	/** #2549 Phase 3：剛完成這一輪的 assistant turn id（見
-	 * useProcurementSession.ts 的同名欄位）；只有 id 對得上的那一輪 blocks
-	 * 套交錯淡入，歷史／重播的 turn 一律不套動畫。 */
+
 	justCompletedTurnId?: string | null;
-	/** 進行中那一輪「現在在做什麼」的那一行字，由 workspace 從 liveActivity／
-	 * liveSteps 算好傳進來。缺席＝還沒收到第一步（或這輪走的是拿不到串流的降級
-	 * 路徑），等待中就顯示中性的三點指示。
-	 *
-	 * 未提供 processing 插槽的獨立呼叫仍可使用單行等待。 */
+
 	latestActivityLabel?: string;
-	/** 最新一輪的問題卡（B-244 Ask 3）；null＝這輪沒有問題（或後端尚未上線）。 */
+
 	question?: ClarifyQuestion | null;
 	onPickOption?: (option: {
 		slotKey: string;
 		optionId: string;
 		optionLabel: string;
 	}) => void;
-	/** 跳過這題；未傳（必填題）＝不渲染跳過按鈕。 */
+
 	onSkipOption?: (payload: { slotKey: string; skip: true }) => void;
-	/** 問題卡內的自由文字答案；走 answers 端點而不是把答案誤送成新一輪 turns。 */
+
 	onSubmitFreeText?: (payload: { slotKey: string; freeText: string }) => void;
-	/** quantity 複合問題卡／單位追問卡點選單位。 */
+
 	onPickUnit?: (payload: {
 		slotKey: string;
 		unitOptionId: string;
 		unitLabel: string;
 		freeText?: string;
 	}) => void;
-	/** crop_disambiguation 問句選「D 其他」子表單提交（品項分類消歧
-	 * gate）；帶上 question.slotKey 走 answers 端點，同 onSubmitFreeText 的
-	 * 傳遞慣例。 */
+
 	onSubmitCropOther?: (payload: {
 		slotKey: string;
 		description: string;
 	}) => void;
 }
 
-/**
- * Transcript half of the clarify stage. Renders `<li>` rows only, so it
- * drops straight into the shared `.thread-page__list` inside the
- * scroller. The composer is a separate export because — exactly as in
- * the Messages thread — it belongs *outside* the scroller as a
- * `.thread-page__compose` sibling; nesting it in a bubble left it
- * outside the compose-bar CSS and scrolling away with the bubbles.
- */
 export default function ProcurementClarifyChat({
 	turns,
 	restoredSummary,
@@ -350,50 +321,26 @@ export default function ProcurementClarifyChat({
 
 interface ProcurementClarifyComposerProps {
 	pending: boolean;
-	/** 目前草稿。**由父層持有**——見下方元件註解的「單一 composer」規則。 */
+
 	value: string;
 	onValueChange: (next: string) => void;
 	onSubmit: (message: string) => void;
-	/** 有 active question 時走 /answers，單一 slot 與後端 domain.MaxTextLen
-	 * 同步限制 200 字；一般 /turns 維持 2000 字。 */
+
 	maxLength?: number;
 	placeholder?: string;
 	validate?: (message: string) => string | null;
-	/**
-	 * `entry`＝§V.11.0 的大型中央 composer（min-height 160–192px、桌機佔主內容
-	 * pane 的 70–82% 且不超過 960px）；`thread`＝首送後移到對話底部的一般尺寸。
-	 * 兩者是同一個元件的兩種尺寸，不是兩個 composer。
-	 */
+
 	variant?: "entry" | "thread";
-	/** 讓 entry 的 chips／起手卡點擊後把焦點移進輸入框（§V.11.0）。 */
+
 	inputRef?: React.RefObject<HTMLTextAreaElement | null>;
-	/**
-	 * 這一輪拿不拿得到取消命令要的 run 身分與 CAS token。
-	 *
-	 * false 時停止鈕**看得到但按不下去**：按鈕消失會讓人以為自己漏看了，
-	 * 按得下去則會送出一個必然被伺服器以 400 擋下的請求。
-	 */
+
 	canStop?: boolean;
-	/** 取消命令的結果；由 `useProcurementSession` 持有。 */
+
 	stopState?: RunCancelState;
-	/** 按下停止。未提供時按鈕一律不可用。 */
+
 	onStop?: () => void;
 }
 
-/**
- * Compose bar for the clarify stage — the same single-pill field as the
- * Messages thread, minus the attach / image buttons (Hawkr Agent takes
- * text only; there is no image upload or order attachment to send it).
- *
- * 草稿是**受控的**，狀態放在 `AssistantWorkspace`。這不是風格選擇，是設計書
- * §V.11.0 的兩條硬要求：
- *
- * 1.「同一 text-only composer 保留 prompt……並移到 thread 底部，不生成第二套
- *    composer」：entry 與 thread 是同一個元件的兩個位置，React 會在位置改變時
- *    重掛，內部 `useState` 的草稿就會蒸發。草稿放父層才真的是同一份。
- * 2.「首送失敗保留 prompt」：舊版在 `onSubmit` 之後立刻清空草稿，送出失敗時
- *    使用者要重打一次。現在由父層等真實 public step 或成功結果後才清。
- */
 export function ProcurementClarifyComposer({
 	pending,
 	value,

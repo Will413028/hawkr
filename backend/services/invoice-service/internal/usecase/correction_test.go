@@ -141,11 +141,6 @@ func (f *corrDocs) DeleteLines(context.Context, int64) (int64, error) {
 	return 0, nil
 }
 
-// InsertLines 同時服務 R03（改寫原票明細）與 R04 ③（寫重開票明細）。
-//
-// 兩者都叫 InsertLines，**靠 documentID 分辨**：R03 寫回原票、R04 寫進新票。
-// 不分辨的話「明細寫錯票」這個錯誤在測試裡完全看不出來，而它的後果是新票
-// 開出來的品項是空的（或原票的明細被重複寫一次）。
 func (f *corrDocs) InsertLines(_ context.Context, documentID int64, lines []domain.NewDocumentLine, _ time.Time) error {
 	f.insertCall++
 	f.gotLines = lines
@@ -154,17 +149,6 @@ func (f *corrDocs) InsertLines(_ context.Context, documentID int64, lines []doma
 	return nil
 }
 
-// ReviseSnapshot **鏡射 invoice_documents 上與買受人／金額有關的五條 CHECK**。
-//
-// 🔴 為什麼替身要做這件事（#3089 B 組 A-3）：R03 是就地 UPDATE，而
-// ReviseInvoiceDocumentSnapshot 在 2026-09-04 之前不 SET document_kind 也不 SET
-// 金額四欄 ⇒ 買家在 B2C 文件上補打統編（**端點 11 的主要使用情境**）會讓
-// recipient_tax_id 變成 '12345678' 而 document_kind 仍是 'B2C'
-// ⇒ chk_invdoc_b2c 當場 23514 ⇒ 買家看到 500。
-//
-// 替身不鏡射就是「餵什麼是什麼」，那個缺陷在單元測試裡完全看不見
-// ——而 R04 的同一個症狀當初是**integration test** 才抓到的（見 buildReissueDocument
-// 的註解）。把約束搬進替身，unit test 這一層就接得住。
 func (f *corrDocs) ReviseSnapshot(_ context.Context, in domain.ReviseDocumentSnapshot) (bool, error) {
 	f.reviseCall++
 	f.gotRevise = in
@@ -276,15 +260,6 @@ type corrOrders struct {
 	got     domain.ReviseSnapshotInput
 }
 
-// ReviseOrderInvoiceSnapshot **鏡射 order-service 的必填驗證**。
-//
-// 🔴 規則從對端原始碼讀出來，不是從錯誤訊息猜的：
-// OrderGrpcService.reviseOrderInvoiceSnapshotInternal 對 invoice_kind 與
-// carrier_selection_mode 各跑一次 CodeMetaValidator.requireValidValue
-// （必填 ＋ 值域）。少了任一個就是 gRPC 400，而 invoice-service 把它包成 500 給買家。
-//
-// 替身不鏡射它 ⇒ 驗的是替身不是對端，而 #3085 正是這樣活到 dev 的：
-// invoice_correction_requests 全表沒有任何一筆到過 UPDATED_BEFORE_ISSUE。
 func (f *corrOrders) ReviseOrderInvoiceSnapshot(_ context.Context, in domain.ReviseSnapshotInput) (int64, error) {
 	f.calls++
 	f.got = in
@@ -504,16 +479,6 @@ func TestCorrectionExecute_R04CreatesVoidAdjustmentThenOperation(t *testing.T) {
 	}
 }
 
-// TestCorrectionExecute_R04VoidSequenceGateHeldRollsBack 是 P0-1 在 correction 軸的
-// 同形實例（同 root cause，`.claude/rules/10-engineering-contracts.md` §17.7）。
-//
-// 🔴 這裡的 operation_key 是 `void:{adjustment_id}`，而 adj 剛剛才以新 ID 建出來
-// （`created == true` 才走到這一格）⇒ **operation_key 不可能撞**，rows=0 剩下的
-// 唯一可能就是 `uq_invop_open_adjustment_per_document`（I5 序列閘門）。
-//
-// 原本兩種都只記一行 log 就往下走，後果與折讓軸的孤兒折讓單同形：
-// VOID adjustment 建了、operation 一列都沒有、correction 進 VOID_REISSUE_IN_PROGRESS
-// ⇒ 買家看到「處理中」而永遠不會有事情發生，且完全不報錯。
 func TestCorrectionExecute_R04VoidSequenceGateHeldRollsBack(t *testing.T) {
 	h := newCorrHarness(t)
 	h.ops.voidGateHeld = true
@@ -531,8 +496,6 @@ func TestCorrectionExecute_R04VoidSequenceGateHeldRollsBack(t *testing.T) {
 	}
 }
 
-// 🔴 唯一鍵擋下既有的 VOID adjustment 時**絕不能再建 operation**：
-// 重複建會送出第二次作廢，而作廢不可逆。
 func TestCorrectionExecute_R04ExistingAdjustmentSkipsOperation(t *testing.T) {
 	h := newCorrHarness(t)
 	h.adjs.created = false
@@ -574,11 +537,6 @@ func submitInput(f CorrectionFacts) SubmitCorrectionInput {
 	}
 }
 
-// R01 與分支必須是**同一次呼叫**。
-//
-// 🔴 這是 #2909 的原始症狀：R01 建出的 REQUESTED 若沒有立刻被推走，它會佔住
-// uq_invcorr_open_per_document 的名額，而**沒有任何排程會來撿它**
-// ⇒ 那份 document 從此再也提不出任何修改請求，且不報錯。
 func TestCorrectionSubmit_R01ImmediatelyRunsBranch(t *testing.T) {
 	h := newCorrHarness(t)
 
@@ -643,10 +601,6 @@ func (f *corrAdjs) ListByDocument(context.Context, int64) ([]domain.Adjustment, 
 	return f.listed, nil
 }
 
-// 🔴 字軌探測失敗必須 fail-closed。
-//
-// 放行的後果是先作廢再發現開不出來，而作廢不可逆且明令不可用 DB restore 回復
-// ⇒ 買家手上一張都沒有。婉拒的後果只是他稍後再送一次。
 func TestGatherCorrectionFacts_TrackProbeFailsClosed(t *testing.T) {
 	h := newCorrHarness(t)
 	period := "11504"
@@ -666,8 +620,6 @@ func TestGatherCorrectionFacts_TrackProbeFailsClosed(t *testing.T) {
 	}
 }
 
-// 未開立不打 AMEGO：那條路徑不作廢也不重開，字軌與它無關。
-// 無條件打會讓每一筆「只是改個統編」都付一次外呼成本，且 AMEGO 掛掉時連 R03 都做不了。
 func TestGatherCorrectionFacts_PendingDocumentSkipsTrackProbe(t *testing.T) {
 	h := newCorrHarness(t)
 	period := "11504"
@@ -691,7 +643,6 @@ func TestGatherCorrectionFacts_PendingDocumentSkipsTrackProbe(t *testing.T) {
 	}
 }
 
-// tax_period_code 為 nil（未開立可能沒有期別）時兩個時間判定 fail-closed。
 func TestGatherCorrectionFacts_NilPeriodFailsClosed(t *testing.T) {
 	h := newCorrHarness(t)
 	doc := domain.Document{ID: 2002, Status: codemeta.InvoiceDocumentStatusIssued.Value}
@@ -708,7 +659,6 @@ func TestGatherCorrectionFacts_NilPeriodFailsClosed(t *testing.T) {
 	}
 }
 
-// 已存在折讓 ⇒ 作廢會使折讓失去依據。
 func TestGatherCorrectionFacts_ExistingAllowanceBlocksVoid(t *testing.T) {
 	h := newCorrHarness(t)
 	h.adjs.listed = []domain.Adjustment{
@@ -740,9 +690,6 @@ func (f *intakeDocs) GetForBuyer(context.Context, string, int64) (domain.Documen
 	return f.doc, nil
 }
 
-// ListOrderDocumentsForBuyer 重現真實排序「最新一次開立排最前」，並刻意**多回一列
-// 已被取代的原票**：intake 若取錯那一列，症狀就是買家再也無法更正重開後的發票
-// （2026-09-02 dev 實測到的那一格）。無條件只回一列的替身驗不到這件事。
 func (f *intakeDocs) ListOrderDocumentsForBuyer(context.Context, string, int64) ([]domain.Document, error) {
 	superseded := f.doc
 	superseded.ID = f.doc.ID - 1
@@ -779,10 +726,6 @@ func (f *intakeAccounts) WithDecryptedCredential(_ context.Context, _ int64, fn 
 	return fn("12345678", "test-app-key")
 }
 
-// 🔴 「非終態 operation」用**正面列舉**（READY／RETRY_SCHEDULED），不是排除法。
-//
-// 新增一個終態值時，排除法會靜默把它算成「還在進行中」⇒ R03 會對一張已送出的發票
-// 改快照；正面列舉則是漏掉它 ⇒ 走 R04（保守）。兩個方向的代價不對稱。
 func TestCorrectionIntake_OpenOperationUsesPositiveList(t *testing.T) {
 	h := newCorrHarness(t)
 	period := "11504"
@@ -833,7 +776,6 @@ func TestCorrectionIntake_OpenOperationUsesPositiveList(t *testing.T) {
 	}
 }
 
-// 明細**從既有列重建**，不是憑空造。少了它 DeleteLines 之後就沒有東西補回去。
 func TestCorrectionIntake_RebuildsLinesFromExisting(t *testing.T) {
 	h := newCorrHarness(t)
 	period := "11504"
@@ -871,13 +813,6 @@ func TestCorrectionIntake_RebuildsLinesFromExisting(t *testing.T) {
 	}
 }
 
-// 🔴 分支執行失敗必須釋放序列閘門，否則一次暫時性失敗永久鎖死那份 document。
-//
-// R01 的交易已 commit（分支在交易外，因為 R03 中間有跨服務 gRPC），失敗時會留下
-// 一筆 REQUESTED；而 uq_invcorr_open_per_document 的述詞含 REQUESTED ⇒ 買家重送
-// 被擋、**沒有任何排程會來推它**。那正是 #2909 的原始症狀，只是從另一條路徑到達。
-//
-// 2026-08-31 dev 首次實打就製造出一筆（VOID operation 漏填 MaxAttempts 觸發 23514）。
 func TestCorrectionSubmit_BranchFailureReleasesGate(t *testing.T) {
 	h := newCorrHarness(t)
 	h.orders.err = errors.New("order-service unavailable")
@@ -895,7 +830,6 @@ func TestCorrectionSubmit_BranchFailureReleasesGate(t *testing.T) {
 	}
 }
 
-// 婉拒路徑本身失敗時不得再婉拒一次（那是無窮遞迴的形狀），也不得蓋掉原始錯誤。
 func TestCorrectionSubmit_RejectPathDoesNotDoubleReject(t *testing.T) {
 	f := issuedFacts()
 	f.AlreadyReported = true
@@ -909,11 +843,6 @@ func TestCorrectionSubmit_RejectPathDoesNotDoubleReject(t *testing.T) {
 	}
 }
 
-// 🔴 每一條路徑都必須回傳 CorrectionID —— 買家要拿它去打端點 12 查進度。
-//
-// 回空字串**不會報錯、HTTP 也是 200**：2026-08-31 dev 實打時就是這樣，
-// 路由與狀態全對，只有 correctionId 是空的。先前的測試只斷言
-// Route／HandlingMode／Status，沒有任何東西看著這一欄。
 func TestCorrectionExecute_AllRoutesReturnCorrectionID(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -949,14 +878,6 @@ func TestCorrectionExecute_AllRoutesReturnCorrectionID(t *testing.T) {
 	}
 }
 
-// 🔴 R04 建的 operation 必須在**同一事務內**推到 READY。
-//
-// InsertInvoiceOperation 落的是 CREATED，而 **CREATED 不在任何一支 worker 的候選集合裡**
-// ⇒ 少了 Promote，那筆作廢永遠不會送出去：correction 停在 VOID_REISSUE_IN_PROGRESS、
-// document 停在 ISSUED、買家看到「處理中」而什麼都不會發生，**且完全不報錯**。
-//
-// 2026-08-31 dev 實測就是這樣（等 45 秒 operation 仍是 CREATED／attempt=0）。
-// 那是 #2909 原始症狀的第三次變形——三次的共同形狀都是「建了一列，而沒有任何東西會推它」。
 func TestCorrectionExecute_R04PromotesOperationToReady(t *testing.T) {
 	h := newCorrHarness(t)
 
@@ -975,7 +896,6 @@ func TestCorrectionExecute_R04PromotesOperationToReady(t *testing.T) {
 	}
 }
 
-// 已有 adjustment 時不建 operation，也就不該 promote。
 func TestCorrectionExecute_R04ExistingAdjustmentSkipsPromote(t *testing.T) {
 	h := newCorrHarness(t)
 	h.adjs.created = false
@@ -989,18 +909,12 @@ func TestCorrectionExecute_R04ExistingAdjustmentSkipsPromote(t *testing.T) {
 	}
 }
 
-// GetByID 回原票。R04 ③ 靠它複製發票人／稅務／金額那一組欄位。
 func (f *corrDocs) GetByID(_ context.Context, id int64) (domain.Document, error) {
 	d := f.orig
 	d.ID = id
 	return d, nil
 }
 
-// Create 是重開票的建列。
-//
-// 🔴 fake 在這裡**拒絕錯的實體軸與缺失的原票連結**：兩者任一寫錯，DB 都不會擋
-// （issue_attempt_seq 只有 >= 1 的 CHECK，original_document_id 可為 NULL），
-// 而後果分別是撞 uq_invdoc_order_identity 與 R10 永遠不觸發——後者是靜默的。
 func (f *corrDocs) Create(_ context.Context, in domain.NewDocument) (domain.Document, bool, error) {
 	f.createCalls++
 	f.createdDoc = in
@@ -1018,14 +932,6 @@ func (f *corrDocs) Create(_ context.Context, in domain.NewDocument) (domain.Docu
 	return domain.Document{ID: in.ID, ProviderRequestNo: &rn}, f.createInserted, nil
 }
 
-// R04 ③：重開票必須在同一交易內建好，且帶對兩個軸與原票連結。
-//
-// 這一支守的是「新票開得出來」的前提。三個斷言各自對應一個靜默失效：
-//
-//	・沒有重開票 ⇒ 作廢成功後沒有任何東西可開（§7.3.6 R08）
-//	・實體軸沒 +1 ⇒ 撞 uq_invdoc_order_identity，建列當下 23505
-//	・沒有 original_document_id ⇒ R10 永遠不觸發，correction 永遠停在
-//	  VOID_REISSUE_IN_PROGRESS 而原票永遠停在 VOIDED（兩個都是靜默終點）
 func TestCorrectionExecute_R04CreatesReissueDocumentInSameTx(t *testing.T) {
 	h := newCorrHarness(t)
 	h.docs.orig = domain.Document{
@@ -1064,10 +970,6 @@ func TestCorrectionExecute_R04CreatesReissueDocumentInSameTx(t *testing.T) {
 	}
 }
 
-// 買受人**沒有**統編時，重開票仍是 B2C 且 tax_amount 必須為 0。
-//
-// 與上一支互為對照：只驗 B2B 那一半會讓「一律標成 B2B」通過，而那在
-// chk_invdoc_b2c 上是另一個方向的 23514。
 func TestCorrectionExecute_R04ReissueKeepsB2CWhenNoTaxID(t *testing.T) {
 	h := newCorrHarness(t)
 	h.docs.orig = domain.Document{IssuerID: 700001, SourceType: "ORDER", DocumentKind: "B2C", SnapshotVersion: 1}
@@ -1086,11 +988,6 @@ func TestCorrectionExecute_R04ReissueKeepsB2CWhenNoTaxID(t *testing.T) {
 	}
 }
 
-// REISSUE operation 刻意落在 CREATED —— 與同一個交易裡的 VOID operation 相反。
-//
-// 🔴 這個「不推進」是設計不是漏洞：CREATED 不在任何 worker 的候選集合裡，正是
-// 「等作廢確認」要的語意。把它一起推到 READY 會讓新票在原票還沒作廢時就開出去，
-// 結果是同一筆交易兩張有效發票——稅務上的重複開立，且無法回收。
 func TestCorrectionExecute_R04LeavesReissueOperationUnpromoted(t *testing.T) {
 	h := newCorrHarness(t)
 	h.docs.orig = domain.Document{IssuerID: 700001, SourceType: "ORDER", DocumentKind: "B2C", SnapshotVersion: 1}
@@ -1107,15 +1004,6 @@ func TestCorrectionExecute_R04LeavesReissueOperationUnpromoted(t *testing.T) {
 	}
 }
 
-// #3010 的下游危害有第二個根因：intake 取到**已被取代的原票**。
-//
-// 🔴 dev 實測（2026-09-02）：#3010 的欄位修好之後，對重開後的新票送修改申請
-// **仍然**回 PAST_VOID_DEADLINE。原因不是欄位，是 `GetForBuyer` 這支 `:one`
-// 查詢在一張訂單有多份文件時「取任意一列而不報錯」（該 SQL 沒有 ORDER BY 也沒有
-// LIMIT，風險在 repository 介面的註解裡就寫著），而它取到的是 SUPERSEDED 的原票
-// ⇒ 那是真終態 ⇒ 婉拒。買家因此再也無法更正重開後的發票。
-//
-// 本測試釘住「取的是現行那一份」。替身刻意同時回兩列（見 ListOrderDocumentsForBuyer）。
 func TestCorrectionIntake_PicksCurrentDocumentNotSupersededOriginal(t *testing.T) {
 	current := domain.Document{
 		ID:              7500795387054129152,
@@ -1179,7 +1067,6 @@ func pendingB2CDoc() domain.Document {
 	}
 }
 
-// 第一層：四個必填欄位。
 func TestCorrectionIntake_FillsOrderRevisionRequiredFields(t *testing.T) {
 	h, intake := intakeFixtureFor(t, pendingB2CDoc(),
 		[]domain.DocumentLine{{LineSeq: 1, LineType: "PRODUCT", Quantity: 1, UnitPrice: 1050, NetAmount: 1050, TaxCategory: 1}})
@@ -1204,7 +1091,6 @@ func TestCorrectionIntake_FillsOrderRevisionRequiredFields(t *testing.T) {
 	}
 }
 
-// 第二層：就地 UPDATE 必須重算 kind 與金額（否則 chk_invdoc_b2c 的 23514）。
 func TestCorrectionIntake_RecomputesKindAndAmountsOnRevise(t *testing.T) {
 	h, intake := intakeFixtureFor(t, pendingB2CDoc(),
 		[]domain.DocumentLine{{LineSeq: 1, LineType: "PRODUCT", Quantity: 1, UnitPrice: 1050, NetAmount: 1050, TaxCategory: 1}})
@@ -1236,8 +1122,6 @@ func TestCorrectionIntake_RecomputesKindAndAmountsOnRevise(t *testing.T) {
 	}
 }
 
-// 🔴 反面：清掉統編（B2B → B2C）也要正確落地。
-// 只驗「補統編會變 B2B」分不清「重算了」與「一律寫死 B2B」。
 func TestCorrectionIntake_ClearingTaxIDFallsBackToB2C(t *testing.T) {
 	doc := pendingB2CDoc()
 	doc.DocumentKind = codemeta.InvoiceDocumentKindB2b.Value
@@ -1263,7 +1147,6 @@ func TestCorrectionIntake_ClearingTaxIDFallsBackToB2C(t *testing.T) {
 	}
 }
 
-// 形狀驗證：非法統編要回 9305，不是讓它落到 DB 變成 500。
 func TestCorrectionIntake_RejectsMalformedTaxID(t *testing.T) {
 	for _, bad := range []string{"1234567", "ABCDEFGH", "123456789"} {
 		t.Run(bad, func(t *testing.T) {
@@ -1284,10 +1167,6 @@ func TestCorrectionIntake_RejectsMalformedTaxID(t *testing.T) {
 	}
 }
 
-// #3089 稽核 A-5：抬頭長度要涵蓋所有分支。
-//
-// validateIdentityShape 只在 TAX_ID 那一格驗 BuyerName（1–60），而「無載具」
-// 那一格不驗——可是 recipient_name 是 varchar(60) NOT NULL ⇒ 22001 ⇒ 500。
 func TestCorrectionIntake_RejectsOverlongBuyerName(t *testing.T) {
 	_, intake := intakeFixtureFor(t, pendingB2CDoc(),
 		[]domain.DocumentLine{{LineSeq: 1, LineType: "PRODUCT", Quantity: 1, UnitPrice: 1050, NetAmount: 1050, TaxCategory: 1}})
@@ -1304,13 +1183,6 @@ func TestCorrectionIntake_RejectsOverlongBuyerName(t *testing.T) {
 	}
 }
 
-// #3087（P0）：作廢重開進行中時，序列閘門被繞過。
-//
-// R04 一旦啟動就**立刻**建出替代票（PENDING）。它的內容軸／實體軸都比原票新
-// ⇒ ListOrderDocumentsForBuyer 把它排到第一，而序列閘門要看的是**正在被作廢的原票**。
-//
-// dev 實測（VOI-04）：第二次更正回 HTTP 200 ＋ PAST_VOID_DEADLINE，
-// 而被判定的那張票的作廢期限在**一週後** —— 買家會以為是自己太晚提出。
 func TestCorrectionIntake_SequenceGateSeesTheOriginalNotTheReplacement(t *testing.T) {
 	const originalID = 2001
 	replacement := pendingB2CDoc()
@@ -1349,9 +1221,6 @@ func TestCorrectionIntake_SequenceGateSeesTheOriginalNotTheReplacement(t *testin
 	}
 }
 
-// 🔴 陽性對照：**已經收尾**的作廢重開不得被誤擋。
-// 只驗前一支的話，把守衛寫成「有 original_document_id 就擋」也會通過
-// ⇒ 買家將**再也無法更正重開後的發票**（那正是 #3010 的下游危害）。
 func TestCorrectionIntake_CompletedReissueStillAllowsNewCorrection(t *testing.T) {
 	const originalID = 2001
 	replacement := pendingB2CDoc()

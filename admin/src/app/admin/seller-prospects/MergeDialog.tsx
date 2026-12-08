@@ -25,17 +25,6 @@ import { useProspectCache } from "./prospect-queries";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 站外業者的合併確認框（疑似重複頁、修改時的合併出口共用）。
- *
- * 合併是全案不可逆性最高的操作：敗方會被封存並指向勝方，詢價連結、聯絡方式與統編依規則併入勝方，敗方的圖片刪除，
- * 全部沒有反向操作。所以並列全部關鍵欄位、逐條列出後果、要求明文勾選，且勝方與敗方的方向由管理員自己選。
- *
- * 開啟時兩邊各 `GetProspect`（疑似重複清單不帶聯絡方式，也要拿最新的 etag）；送出帶讀到的兩個 etag。
- * 預設勝方：`defaultWinnerId` 指定的優先（統編出口以統編持有者為準），否則完整度高的一邊；每張身分卡都有「設為勝方」鍵，
- * 切換方向時清掉勾選，舊的勾選是對著舊方向做的核對。
- */
-
 const TEXT = {
 	title: "確定要合併這兩筆站外業者嗎？",
 	loading: "正在讀取兩筆業者的完整資料…",
@@ -66,11 +55,11 @@ export default function MergeDialog({
 	leftId: string;
 	rightId: string;
 	matchedOn?: readonly ProspectMatchReason[];
-	/** 預設勝方（兩邊之一）；沒傳時依完整度。 */
+
 	defaultWinnerId?: string;
-	/** 從編輯頁開啟時，框內提醒目前這筆尚未儲存的修改不會保留。 */
+
 	draftWillBeLost?: boolean;
-	/** 合併成功後以回應的勝方呼叫。 */
+
 	onMerged: (winner: Prospect) => void;
 	onClose: () => void;
 }) {

@@ -129,8 +129,6 @@ func validGrantBody(extra string) string {
 		`"grantedCapabilities":["products.read","products.write"],"operationReason":"依合約開通商品代管"` + extra + `}`
 }
 
-// 欄位集合全等。多一欄：任何憑證／PII 被誰加進來時這裡轉紅。少一欄：ADM 的 parser
-// 在必填欄缺席時整份判 502，面板打不開。
 func TestDelegationAuthorizationData_KeySet(t *testing.T) {
 	b, _ := json.Marshal(toDelegationAuthorizationData(sampleAuthorization()))
 	got := delegationJSONKeys(t, b)
@@ -145,11 +143,6 @@ func TestDelegationAuthorizationData_KeySet(t *testing.T) {
 	}
 }
 
-// 五個可空欄位為 null 時必須真的出現在 JSON 裡。
-//
-// 鑑別力：對任一欄加上 `,omitempty`，本測試必須失敗。欄位消失（undefined）之後，
-// 「這列沒有被撤回」與「後端忘了回撤回資訊」在前端上完全一樣，而面板據此決定要不要
-// 顯示「撤回」按鈕。
 func TestDelegationAuthorizationData_NullableFieldsSurvive(t *testing.T) {
 	b, _ := json.Marshal(toDelegationAuthorizationData(sampleAuthorization()))
 	var m map[string]json.RawMessage
@@ -184,7 +177,6 @@ func TestDelegationAuthorizationData_NullableFieldsSurvive(t *testing.T) {
 	}
 }
 
-// 陣列欄位為空時輸出 []，不得是 null——前端在渲染之前對它做 .map／.length。
 func TestDelegationAuthorizationData_ArraysNeverNull(t *testing.T) {
 	a := sampleAuthorization()
 	a.GrantedCapabilities = nil
@@ -209,8 +201,6 @@ func TestDelegationAuthorizationData_ArraysNeverNull(t *testing.T) {
 	}
 }
 
-// 兩次投影必須位元等價：面板會在撤回前後各抓一次做比對，任一欄在兩次之間變動都會
-// 讓「這次操作改了什麼」算錯。
 func TestDelegationAuthorizationData_ProjectionIsStable(t *testing.T) {
 	a := sampleAuthorization()
 	first, _ := json.Marshal(toDelegationAuthorizationData(a))
@@ -233,9 +223,6 @@ func TestDelegationAuthorizationHistoryEntry_KeySet(t *testing.T) {
 	}
 }
 
-// 目錄必須涵蓋全部九值、依宣告順序、每一項都帶 risk 與 dependsOn（後者恆為陣列）。
-// 少任何一項，ADM 的勾選畫面就少一個能力而沒有任何錯誤；dependsOn 是 null 的話連動
-// 規則整段不執行，使用者送出的組合會被後端以 9287 擋下而畫面說不出為什麼。
 func TestListDelegationCapabilities_Catalog(t *testing.T) {
 	w, c := newDelegationTestContext(t, http.MethodGet, "/api/v1/admin/delegated-operations/capabilities", "")
 	c.Set("accountId", int64(2701338845))
@@ -274,7 +261,6 @@ func TestListDelegationCapabilities_Catalog(t *testing.T) {
 	}
 }
 
-// 七支全部掛在 ADM host 組：身分缺席一律 9261／401，絕不出現 www host 組的 9274。
 func TestDelegationAuthorizationEndpoints_RequireAdminIdentity(t *testing.T) {
 	h := &Holder{}
 	cases := []struct {
@@ -421,7 +407,6 @@ func TestGrantDelegationAuthorization_BodyValidation(t *testing.T) {
 	}
 }
 
-// 9287 的訊息必須指名缺了哪幾項——只說「組合不完整」的話，前端只能請人自己猜。
 func TestGrantDelegationAuthorization_DependencyMessageNamesMissing(t *testing.T) {
 	w, c := newDelegationTestContext(t, http.MethodPost,
 		"/api/v1/admin/delegated-operations/authorizations",
@@ -436,10 +421,6 @@ func TestGrantDelegationAuthorization_DependencyMessageNamesMissing(t *testing.T
 	}
 }
 
-// happy path：送出去的 gRPC request 逐欄正確，且回應形狀正確。
-//
-// 這一支測的是「Gateway 送了什麼」而不只是「回了什麼」：只斷言回應的測試在
-// operationReason 沒被傳下去時依然全綠，而那一欄是稽核列的 NOT NULL 欄位。
 func TestGrantDelegationAuthorization_ForwardsAndProjects(t *testing.T) {
 	stub := &authorizationStub{}
 	w, c := newDelegationTestContext(t, http.MethodPost,
@@ -476,8 +457,6 @@ func TestGrantDelegationAuthorization_ForwardsAndProjects(t *testing.T) {
 	}
 }
 
-// effectiveUntil 未送 ＝ 無期限：不得被填成空字串（空字串在 proto3 optional 上是
-// 「有設定且為空」，DB 會拿它去 parse 時間而炸）。
 func TestGrantDelegationAuthorization_AbsentEffectiveUntilStaysUnset(t *testing.T) {
 	stub := &authorizationStub{}
 	w, c := newDelegationTestContext(t, http.MethodPost,
@@ -513,8 +492,6 @@ func TestGetDelegationAuthorization_LookupShape(t *testing.T) {
 	}
 }
 
-// exists=false 是正常狀態：回 200、authorization 為 null（不得是欄位消失），
-// activeSessionCount 仍必須是可解析的數字字串。
 func TestGetDelegationAuthorization_NotGrantedIsNotAnError(t *testing.T) {
 	w, c := newDelegationTestContext(t, http.MethodGet,
 		"/api/v1/admin/delegated-operations/authorizations/2685914682", "")
@@ -579,8 +556,6 @@ func TestListDelegationAuthorizations_QueryValidation(t *testing.T) {
 	}
 }
 
-// 分頁一律走 response.Page：data 恰為 {records,total,page,pageSize}。handler 自組
-// gin.H 必然漂出 page_size 這種 snake 變體，前端讀通用 data.pageSize 就拿到 undefined。
 func TestListDelegationAuthorizations_PageEnvelope(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -607,8 +582,6 @@ func TestListDelegationAuthorizations_PageEnvelope(t *testing.T) {
 	}
 }
 
-// 列表篩選必須原樣送到領域服務。靜默丟掉篩選條件的症狀是「畫面說在看有效授權、
-// 實際列出全部」，而列表本身仍然是 200。
 func TestListDelegationAuthorizations_ForwardsFilters(t *testing.T) {
 	stub := &authorizationStub{}
 	_, c := newDelegationTestContext(t, http.MethodGet,
@@ -720,24 +693,6 @@ func TestUpdateAndRevokeDelegationAuthorization_Validation(t *testing.T) {
 	})
 }
 
-// TestDelegationCapabilityCatalogIsAdminOnlyByDesign 釘住「端點 1 不驗 allowlist」這個
-// **刻意的**設計，不是待補的漏洞。
-//
-// 2026-08-19 的 dev 實測：一個 delegation_enabled=false 的管理員打
-// GET /admin/delegated-operations/capabilities 會拿到 200 ＋ 完整能力目錄。
-// 那不是 bug，補上閘門才是錯的修法，三個理由缺一不可：
-//
-//  1. 這支端點**不打領域服務**（整個 handler 只讀 authz package 的常數），而 allowlist
-//     只存在於 delegation 模組的 DB ⇒ 要驗就得為一支回傳九個常數字串的端點多付一次
-//     gRPC 往返。
-//  2. 它回的內容**零租戶資料**，而且 ADM 前端 bundle 本來就把同一份能力名稱送到每個
-//     管理員的瀏覽器（hawkr-admin 的 labels.ts）⇒ 加閘門買不到任何機密性。
-//  3. **流程上游已經 fail-closed**：授權面板先打單店詳情（端點 3，有 allowlist 且回
-//     9288），能力目錄只在對話框開啟時才取 ⇒ 未 allowlist 的管理員在面板層就被擋下，
-//     對話框根本開不了。
-//
-// ⇒ 本測試斷言的是「它只要求身分、不要求 allowlist」。若日後真要改成 allowlist-gated，
-// 必須連同 §6.1.15 的共通掛載規約與 9288 的說明一起改，並想清楚第 1 點那次往返值不值得。
 func TestDelegationCapabilityCatalogIsAdminOnlyByDesign(t *testing.T) {
 	h := &Holder{}
 

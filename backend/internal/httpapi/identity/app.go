@@ -1,5 +1,3 @@
-// Package identity 是 identity 模組的 Connect handler：登入的帳號（IdentityAppService）與後台
-// （IdentityAdminService）。登入、登出由自建的聯合登入處理，認證在入口的中介層（ADR 2026-10-30-identity-self-hosted-federated-login）。
 package identity
 
 import (
@@ -40,7 +38,6 @@ type buyerProfiles interface {
 	Profile(ctx context.Context, accountID int64) (buyer.Profile, error)
 }
 
-// App 實作 IdentityAppService。授權（登入的帳號）由 rpc 的 interceptor 依 service 名稱檢查。
 type App struct {
 	m        appIdentity
 	deletion *accountdeletion.Module
@@ -51,13 +48,10 @@ type App struct {
 	log      *slog.Logger
 }
 
-// ErrProfilesRequired 是 NewApp 收到 nil 的買家資料來源時的錯誤。
 var ErrProfilesRequired = errors.New("httpapi/identity：GetSession 需要買家資料來源")
 
 var _ identityv1alpha1connect.IdentityAppServiceHandler = (*App)(nil)
 
-// NewApp 建立登入後的 handler。login 驗證 LinkIdentity 的 ID token；now 判斷 RevokeSession 的重新驗證期限；
-// profiles 與 images 組出 GetSession 的顯示資料（profiles 必填，nil 回錯誤）；log 記錄讀取買家資料的失敗（nil 時丟棄）。
 func NewApp(m appIdentity, deletion *accountdeletion.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, images rpc.Images, log *slog.Logger) (*App, error) {
 	if profiles == nil {
 		return nil, ErrProfilesRequired
@@ -73,7 +67,6 @@ const (
 	maxSessionPageSize     = 100
 )
 
-// DeleteAccount 刪除呼叫者的帳號，或回報仍有未完成訂單。
 func (h *App) DeleteAccount(ctx context.Context, _ *connect.Request[pb.DeleteAccountRequest]) (*connect.Response[pb.DeleteAccountResponse], error) {
 	p, ok := rpc.PrincipalFrom(ctx)
 	if !ok {
@@ -90,8 +83,6 @@ func (h *App) DeleteAccount(ctx context.Context, _ *connect.Request[pb.DeleteAcc
 	return connect.NewResponse(&pb.DeleteAccountResponse{State: result}), nil
 }
 
-// GetSession 回傳登入的帳號；買家身分在建帳交易內建立。帳號停權時另帶停權狀態（入口認證時讀的，A7-D17）。
-// 顯示名稱與頭像取自買家資料；讀取失敗只記 log、不設這兩個欄位，登入狀態不受影響。
 func (h *App) GetSession(ctx context.Context, _ *connect.Request[pb.GetSessionRequest]) (*connect.Response[pb.GetSessionResponse], error) {
 	p, ok := rpc.PrincipalFrom(ctx)
 	if !ok {
@@ -141,7 +132,6 @@ func caller(ctx context.Context) (identity.Principal, rpc.Session, error) {
 	return p, s, nil
 }
 
-// SignOut 撤銷目前的 session；web（cookie 認證）的回應另清掉 session cookie。session 已經不在時也成功。
 func (h *App) SignOut(ctx context.Context, _ *connect.Request[pb.SignOutRequest]) (*connect.Response[pb.SignOutResponse], error) {
 	p, s, err := caller(ctx)
 	if err != nil {
@@ -157,7 +147,6 @@ func (h *App) SignOut(ctx context.Context, _ *connect.Request[pb.SignOutRequest]
 	return resp, nil
 }
 
-// LinkIdentity 把 App 原生登入的身分連結到呼叫者的帳號；身分已屬於別的帳號回 already_exists 與 IDENTITY_ALREADY_LINKED。
 func (h *App) LinkIdentity(ctx context.Context, req *connect.Request[pb.LinkIdentityRequest]) (*connect.Response[pb.LinkIdentityResponse], error) {
 	p, _, err := caller(ctx)
 	if err != nil {
@@ -184,7 +173,6 @@ func (c sessionCursor) after(s identity.SessionInfo) bool {
 	return s.CreatedAt.Before(c.Time) || s.CreatedAt.Equal(c.Time) && s.ID.Compare(c.ID) < 0
 }
 
-// ListSessions 列出呼叫者的有效 session（新到舊）；已逾時但還沒被清掉的不列。
 func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSessionsRequest]) (*connect.Response[pb.ListSessionsResponse], error) {
 	p, cur, err := caller(ctx)
 	if err != nil {
@@ -223,7 +211,6 @@ func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSess
 	return connect.NewResponse(out), nil
 }
 
-// ListLinkedIdentities 列出呼叫者的帳號已連結的登入身分（連結時間舊到新）；只回 provider 與連結時間。
 func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.ListLinkedIdentitiesRequest]) (*connect.Response[pb.ListLinkedIdentitiesResponse], error) {
 	p, _, err := caller(ctx)
 	if err != nil {
@@ -244,7 +231,6 @@ func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.Li
 	return connect.NewResponse(out), nil
 }
 
-// RevokeSession 終止呼叫者自己的一個 session：目前的 session 必須在 ReauthWindow 內以 provider 驗證過。
 func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeSessionRequest]) (*connect.Response[pb.RevokeSessionResponse], error) {
 	p, cur, err := caller(ctx)
 	if err != nil {
@@ -271,7 +257,6 @@ func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeS
 	return connect.NewResponse(&pb.RevokeSessionResponse{}), nil
 }
 
-// GetContactEmail 回傳呼叫者的帳號聯絡信箱與來源；沒有任何信箱時不帶 contact_email。
 func (h *App) GetContactEmail(ctx context.Context, _ *connect.Request[pb.GetContactEmailRequest]) (*connect.Response[pb.GetContactEmailResponse], error) {
 	p, _, err := caller(ctx)
 	if err != nil {
@@ -292,7 +277,6 @@ func (h *App) GetContactEmail(ctx context.Context, _ *connect.Request[pb.GetCont
 
 var setContactEmailPaths = rpc.FieldPaths{"Email": "email"}
 
-// SetContactEmail 設定呼叫者自填的聯絡信箱；帳號已有 provider 驗證過的 email 時回 failed_precondition。
 func (h *App) SetContactEmail(ctx context.Context, req *connect.Request[pb.SetContactEmailRequest]) (*connect.Response[pb.SetContactEmailResponse], error) {
 	p, _, err := caller(ctx)
 	if err != nil {

@@ -36,11 +36,6 @@ const newRow = (): TargetRowForm => ({
 	productIds: "",
 });
 
-/**
- * 登記來函（表單頁：指名的對象有多列，對話框放不下）。收文時間預設現在；期限一開始是空的，填了才送，沒填由伺服器依種類取預設（L12），
- * 客戶端不複製這個常數。request_id 在送出時才產生，同一份內容重送沿用同一個，內容改了換新的。
- * 欄位的長度、範圍、對象的個數與組合由伺服器判斷並回已核准的句子；成功導向詳情頁。
- */
 export default function NewAuthorityOrderPage() {
 	const router = useRouter();
 	const requestIdRef = useRef<RequestIdSlot | null>(null);

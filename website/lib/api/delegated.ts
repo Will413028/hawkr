@@ -1,20 +1,3 @@
-/**
- * 代行工作區的傳輸層（56 號 §4.5 L1052）。
- *
- * 打的是 website 自己的 BFF（`/adm/api/*`，同源相對路徑），憑證是 `Path=/adm` 的
- * httpOnly cookie —— 瀏覽器自動附帶，這一層看不到也碰不到它。
- *
- * ⚠️ **不重用 `lib/api/client.ts` 的 `buildUrl`**：那一支對 `authed` 會自動補上
- * `/app` 前綴（`:295-307`），套到代行路徑會組出 `/adm/api/app/...` 這種上游不存在
- * 的 URL，而且 404 回來的是 Next 的 HTML 頁 ⇒ 前端看到的是 JSON parse 失敗，指不到
- * 真正的原因。
- *
- * 回應形狀由 BFF 決定（`app/(delegated)/adm/api/_upstream.ts`）：成功
- * `{code:0,data}`、失敗 `{code,traceId}` —— **沒有 message**。所以這裡丟出的錯誤
- * 訊息一律是前端自己的字串，`code` 才是可判讀的訊號（終態 9270／9271／9272 由
- * `features/delegated-operations/state/session.ts` 對照）。
- */
-
 import {
 	ApiClientError,
 	type ApiEnvelope,
@@ -22,37 +5,25 @@ import {
 } from "./client";
 import { parseJsonSafe } from "./json";
 
-/** BFF 根：`Path=/adm` 之下才吃得到 operation credential cookie。 */
 export const DELEGATED_BFF_PREFIX = "/adm/api";
 
-/** 瀏覽器側的逾時上界。BFF 自己另有三檔預算（§7.3.1），這一層只保證分頁不會
- *  永遠掛著等一個已經沒人回應的請求。 */
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export interface DelegatedFetchOptions extends AuthedFetchOptions {
-	/** 所有 mutation 必填（§6.1.0 共通四欄），轉成 `Idempotency-Key` header。 */
 	idempotencyKey?: string;
 }
 
-/**
- * 資料層工廠接受的傳輸函式。`authedFetch`（賣家）與 `delegatedFetch`（代行）都滿足
- * 它，這正是「同一份 repo 兩條路徑」的接縫。
- */
 export type RepoFetcher = <T = unknown>(
 	path: string,
 	opts?: DelegatedFetchOptions,
 ) => Promise<ApiEnvelope<T>>;
 
-/**
- * 代行寫入類 mutation 的共通三欄（§6.1.0）。賣家路徑一律不帶（傳 `undefined`），
- * 代行路徑必帶 `operationReason`，PATCH／publish／unpublish 另必帶 `expectedVersion`。
- */
 export interface DelegatedMutationMeta {
 	expectedVersion?: string;
 	operationReason: string;
-	/** 預設 `true`；BFF 與 Gateway 都不靠 DB DEFAULT 兜底，缺席時顯式填 true。 */
+
 	notifySeller?: boolean;
 }
 

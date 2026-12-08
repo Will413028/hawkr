@@ -11,10 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// API 的 TerminationOption.violation_requirement 與 CreateMeasure 的無狀態驗證是同一個規則（model.TerminationGround.ViolationRequirement）：
-// 每個事由 ×（沒有依據／依據只有新認定／依據引用既有認定），validateTermination 通過 ⇔ 需求允許這種輸入。
-// 另外釘住每個事由的需求（獨立於實作的預期表），不然「兩邊一起改錯」不會被等價比對發現。
-// mutation：ViolationRequirement 把某個 21.3 事由改成 REQUIRED → 預期表紅；validateTermination 改回自己的 switch 而規則不同 → 等價比對紅。
 func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.T) {
 	wantRequirement := map[model.TerminationGround]model.TerminationViolationRequirement{
 		model.GroundNotice:             model.ViolationForbidden,

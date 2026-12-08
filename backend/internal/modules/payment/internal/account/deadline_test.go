@@ -23,7 +23,6 @@ func TestTierForSplitsTheWindowAtTheLastDay(t *testing.T) {
 	}
 }
 
-// 掃描週期要讓每個期限在 ONE_DAY 檔位裡至少被掃到一次、且離期限至少 23 小時：每日掃描時，期限落在兩次掃描之間的帳戶會在期限前幾分鐘才收到、或整個跳過。
 func TestDeadlineScanReachesEveryDeadlineInTheLastDayTierEarly(t *testing.T) {
 	for offset := time.Duration(0); offset < 24*time.Hour; offset += 7 * time.Minute {
 		deadline := 8*24*time.Hour + offset

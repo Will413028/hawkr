@@ -78,7 +78,6 @@ func apperrOf(t *testing.T, err error) *apperr.Error {
 
 func equalText(got *string, want string) bool { return got != nil && *got == want }
 
-// 開店記下同意：哪家店、哪份文件的哪個版本、誰、何時（模組的時鐘）、來源 IP 與 User-Agent。
 func TestApplyRecordsTheAcceptanceWithItsSource(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -106,7 +105,6 @@ func CurrentAgreementsOrFail(t *testing.T, k AgreementKind) Agreement {
 	return a
 }
 
-// 取不到的來源是 NULL，不是空字串，也不是無法解析的文字。
 func TestApplyStoresMissingSourceAsNull(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -131,7 +129,6 @@ func TestApplyStoresMissingSourceAsNull(t *testing.T) {
 	}
 }
 
-// 版本落後：failed_precondition（AGREEMENT_OUTDATED），沒有建店、沒有 SELLER 角色、沒有同意紀錄。
 func TestApplyWithAnOutdatedVersionCreatesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -154,7 +151,6 @@ func TestApplyWithAnOutdatedVersionCreatesNothing(t *testing.T) {
 	}
 }
 
-// 種類錯誤：invalid_argument，欄位是 AcceptedAgreements，不建店。
 func TestApplyWithWrongAgreementKindsIsInvalidInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -180,7 +176,6 @@ func TestApplyWithWrongAgreementKindsIsInvalidInput(t *testing.T) {
 	}
 }
 
-// 同意紀錄與開店在同一個 transaction：開店在寫完紀錄之後失敗（帳號等待刪除時授予角色被拒），店與紀錄一起回滾。
 func TestApplyRollsTheAcceptanceBackWithTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -204,7 +199,6 @@ func (f *fixture) kycSubmit(accountID, version int64, agreements []AgreementAcce
 	})
 }
 
-// 送出 KYC 記下一份同意（KYC_PRIVACY_NOTICE），與送出同一個 transaction。
 func TestSubmitKYCRecordsTheAcceptance(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -240,7 +234,6 @@ func TestSubmitKYCRecordsTheAcceptance(t *testing.T) {
 	}
 }
 
-// 版本落後與種類錯誤都不送出：申請維持草稿、版本不變，沒有新的同意紀錄。
 func TestSubmitKYCWithBadAgreementsDoesNotSubmit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -273,7 +266,6 @@ func TestSubmitKYCWithBadAgreementsDoesNotSubmit(t *testing.T) {
 	}
 }
 
-// 被退回後重送：每次送出各寫一列新的紀錄，各自綁定那一次的送出（換了申請主體也留下新的同意）；第一次的紀錄不動。
 func TestResubmittingKYCAddsNewAcceptancesBoundToTheNewSubmission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -314,7 +306,6 @@ func TestResubmittingKYCAddsNewAcceptancesBoundToTheNewSubmission(t *testing.T) 
 	}
 }
 
-// 資料表自己把關：開店的同意每家店一列，KYC 的同意一定帶送出，開店的同意一定不帶，kind 與版本與 UA 的限制。
 func TestAgreementAcceptanceTableConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -345,7 +336,6 @@ func TestAgreementAcceptanceTableConstraints(t *testing.T) {
 	}
 }
 
-// 關店滿保留期清理：來源 IP 與 User-Agent 清成 NULL 並記下 pii_purged_at，種類、版本、時間、帳號與送出都還在。
 func TestPurgeClearsAgreementSourcesAndKeepsTheRest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -390,7 +380,6 @@ func TestPurgeClearsAgreementSourcesAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-// 同意紀錄與送出在同一個 transaction：紀錄寫完之後，同一個 tx 內發布 KYCSubmitted 的訂閱者失敗，紀錄與送出一起回滾。
 func TestSubmitKYCRollsTheAcceptanceBackWithTheSubmission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -413,7 +402,6 @@ func TestSubmitKYCRollsTheAcceptanceBackWithTheSubmission(t *testing.T) {
 	}
 }
 
-// User-Agent 含非 UTF-8 位元組時照樣開店，紀錄裡是清理後的值。
 func TestApplyWithInvalidUTF8UserAgentSucceeds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -424,7 +412,6 @@ func TestApplyWithInvalidUTF8UserAgentSucceeds(t *testing.T) {
 	}
 }
 
-// 版本是空字串：invalid_argument，不是版本過時。
 func TestApplyWithAnEmptyVersionIsInvalidInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -434,11 +421,6 @@ func TestApplyWithAnEmptyVersionIsInvalidInput(t *testing.T) {
 	}
 }
 
-// agreement_acceptances_source_check：每種 kind 只綁定剛好一種來源。開店的同意（SELLER_TERMS）不帶送出，KYC 的同意
-// （KYC_PRIVACY_NOTICE）一定帶送出。被拒的語句以 wantViolates 斷言是這一條擋下，而且拿掉它就成功（沒有被別的約束遮住）。
-// 開店時已寫下的那列 SELLER_TERMS 先刪掉，否則每店一列的唯一索引會遮住「開店的同意帶了送出」。
-// mutation：在測試資料庫 ALTER TABLE seller.agreement_acceptances DROP CONSTRAINT agreement_acceptances_source_check，
-// 兩個被拒的情況都改成寫入成功，本測試失敗。
 func TestAgreementAcceptancesBindExactlyOneSourceByKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

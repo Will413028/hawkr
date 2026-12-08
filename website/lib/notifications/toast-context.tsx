@@ -6,20 +6,6 @@ import {
 	type ToastView,
 } from "@/components/shared/NotificationToast";
 
-/**
- * Imperative in-app toast queue. `show()` pushes a drop-down notification
- * banner (see `NotificationToast`); the provider renders the viewport via a
- * portal so toasts float above the whole app. Triggers live in
- * `NotificationToastBridge`.
- *
- * Keeps at most `MAX_TOTAL` toasts; `dedupeKey` replaces the toast that is
- * still on screen with the same key (so a re-delivered socket message or an
- * aggregated notification update doesn't stack). Toasts sharing a `groupKey` (same
- * chat sender / same notification title) are collapsed into one expandable
- * stack by the viewport — `MAX_TOTAL` is raised accordingly so a burst from
- * one source stacks instead of evicting unrelated toasts.
- */
-
 export type ToastInput = Omit<ToastView, "id">;
 
 interface ToastApi {
@@ -80,10 +66,6 @@ export function NotificationToastProvider({
 	);
 }
 
-/**
- * Read the toast API. Outside the provider returns no-ops so SSR / fallback
- * paths never crash.
- */
 export function useNotificationToast(): ToastApi {
 	const ctx = React.useContext(ToastContext);
 	if (ctx) return ctx;

@@ -58,7 +58,6 @@ func TestCheckStoreGate_RPCCountAndMode(t *testing.T) {
 	}
 }
 
-// 已關閉的店：GetSeller 回 code != 0（或沒有 data），gateExists 與 gateCard 都必須擋下。
 func TestCheckStoreGate_ClosedStoreFromGetSeller_Denied(t *testing.T) {
 	for _, mode := range []storeGateMode{gateExists, gateCard} {
 		for name, resp := range map[string]*sellerpb.SellerResponse{

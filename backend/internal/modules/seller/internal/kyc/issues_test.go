@@ -7,8 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 文件類欄位依原因碼決定要不要帶 asset：UNREADABLE、EXPIRED、MISMATCH、INVALID 必須帶，MISSING 一律不能帶，OTHER 兩者皆可；
-// 非文件類的欄位永遠不能帶。違反回 invalid_argument 並指到 DocumentAssetID。
 func TestValidateIssuesDocumentAssetRulesByCode(t *testing.T) {
 	const doc, plain, a1 = "business.company_documents", "business.company_name", "0192a000-0000-7000-8000-0000000000a1"
 	cases := []struct {
@@ -44,7 +42,6 @@ func TestValidateIssuesDocumentAssetRulesByCode(t *testing.T) {
 	}
 }
 
-// 每個原因碼都有規則（必須帶、不可帶、兩者皆可三選一），新增原因碼時這裡會提醒補規則。
 func TestEveryIssueCodeHasAnAssetRule(t *testing.T) {
 	for _, code := range model.KYCIssueCodeValues() {
 		required, forbidden := model.IssueAssetRequired(code), model.IssueAssetForbidden(code)
@@ -57,7 +54,6 @@ func TestEveryIssueCodeHasAnAssetRule(t *testing.T) {
 	}
 }
 
-// 可指出問題的欄位只有一份規則：RejectKYC 的驗證與後台的 issuable_fields 都用 model.IssuableFields。
 func TestIssuableFieldsFollowTheSellerType(t *testing.T) {
 	contains := func(fields []string, f string) bool {
 		for _, x := range fields {

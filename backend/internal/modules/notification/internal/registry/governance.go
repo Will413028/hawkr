@@ -25,7 +25,6 @@ var governanceTypes = []Entry{
 	sellerReportResolved, moderationCaseClosedBuyers, moderationCaseClosedStores,
 }
 
-// 措施種類（seller.MeasureKind 的值；SUSPENSION 由 StoreSuspended 通知，CONTENT_TAKEDOWN 是 store_content_taken_down）。
 const (
 	MeasureKindWarning     = "WARNING"
 	MeasureKindTermination = "TERMINATION"
@@ -33,51 +32,44 @@ const (
 	MeasureKindTakedown    = "CONTENT_TAKEDOWN"
 )
 
-// 措施請求種類（seller.RequestKind 的值）。
 const (
 	RequestKindAppeal      = "APPEAL"
 	RequestKindRemediation = "REMEDIATION"
 )
 
-// 措施請求的裁定結果（seller.RequestState 的 ACCEPTED、REJECTED）。
 const (
 	RequestOutcomeAccepted = "ACCEPTED"
 	RequestOutcomeRejected = "REJECTED"
 )
 
-// 詢問種類（seller.InquiryKind 的值）。
 const (
 	InquiryKindRecords     = "RECORDS"
 	InquiryKindExplanation = "EXPLANATION"
 )
 
-// 補件期限的檔位（payment.DeadlineTier 的值）。
 const (
 	DeadlineTierSevenDays = "SEVEN_DAYS"
 	DeadlineTierOneDay    = "ONE_DAY"
 )
 
-// 被隱藏內容的來源：社群留言（含討論區留言）、評價、聊天訊息。
 const (
 	ContentSourceSocial  = "SOCIAL"
 	ContentSourceReview  = "REVIEW"
 	ContentSourceMessage = "MESSAGE"
 )
 
-// 檢舉的來源：moderation（社群留言、評價、聊天訊息）與 seller（店家）。
 const (
 	ReportSourceModeration = "MODERATION"
 	ReportSourceSeller     = "SELLER"
 )
 
-// 檢舉結果的類別（seller.Outcome 的值；moderation 的 VIOLATION 對到 ACTION_TAKEN，NO_VIOLATION 同名）。
 const (
 	ReportOutcomeActionTaken  = "ACTION_TAKEN"
 	ReportOutcomeNoViolation  = "NO_VIOLATION"
 	ReportOutcomeInsufficient = "INSUFFICIENT"
 	ReportOutcomeDuplicate    = "DUPLICATE"
 	ReportOutcomeAbusive      = "ABUSIVE"
-	// ModerationOutcomeViolation、ModerationOutcomeNoViolation 是 moderation.Outcome 的兩個值。
+
 	ModerationOutcomeViolation   = "VIOLATION"
 	ModerationOutcomeNoViolation = "NO_VIOLATION"
 )
@@ -132,14 +124,12 @@ func buyerExpand[P any](buyerID func(P) int64) func(ctx context.Context, r Resol
 	}
 }
 
-// StoreSuspendedParams 是 store_suspended 的參數，欄位取自 seller.StoreSuspended（PeriodID 是這段停權期間的身分，與結束時相同）。
 type StoreSuspendedParams struct {
 	StoreID    int64     `json:"store_id"`
 	PeriodID   int64     `json:"period_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-// StoreUnsuspendedParams 是 store_unsuspended 的參數，欄位取自 seller.StoreUnsuspended。
 type StoreUnsuspendedParams struct {
 	StoreID    int64     `json:"store_id"`
 	PeriodID   int64     `json:"period_id"`
@@ -177,7 +167,6 @@ var storeUnsuspended = Define(withStore(Definition[StoreUnsuspendedParams]{
 	Example: StoreUnsuspendedParams{StoreID: 11, PeriodID: 5, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// StoreContentTakenDownParams 是 store_content_taken_down 的參數，取自 seller.MeasureCreated（種類 CONTENT_TAKEDOWN）；ItemCount 是下架的內容數。
 type StoreContentTakenDownParams struct {
 	StoreID    int64     `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
@@ -202,7 +191,6 @@ var storeContentTakenDown = Define(withStore(Definition[StoreContentTakenDownPar
 	Example:  StoreContentTakenDownParams{StoreID: 11, MeasureID: exampleMeasureID, ItemCount: 2, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// StoreMeasureIssuedParams 是 store_measure_issued 的參數，取自 seller.MeasureCreated（種類 WARNING 或 TERMINATION）。
 type StoreMeasureIssuedParams struct {
 	StoreID    int64     `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
@@ -236,7 +224,6 @@ var storeMeasureIssued = Define(withStore(Definition[StoreMeasureIssuedParams]{
 	Example:  StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// StoreMeasureRevisedParams 是 store_measure_revised 的參數，取自 seller.MeasureRevised。
 type StoreMeasureRevisedParams struct {
 	StoreID    int64     `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
@@ -263,8 +250,6 @@ var storeMeasureRevised = Define(withStore(Definition[StoreMeasureRevisedParams]
 	Example:  StoreMeasureRevisedParams{StoreID: 11, MeasureID: exampleMeasureID, Revision: 2, OccurredAt: exampleAt},
 }, inboxPush))
 
-// StoreMeasureStateParams 是 store_measure_ended 與 store_measure_revoked 的參數：措施結束或撤銷。接受解除請求或申覆而結束、撤銷時，
-// 這次處置由 store_measure_request_decided 通知（D3），intake 不登記這兩個型別。
 type StoreMeasureStateParams struct {
 	StoreID    int64     `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
@@ -299,7 +284,6 @@ var storeMeasureRevoked = Define(withStore(Definition[StoreMeasureStateParams]{
 	Example:  StoreMeasureStateParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// StoreMeasureRequestDecidedParams 是 store_measure_request_decided 的參數：申覆或解除請求的裁定（接受或駁回，D3）；接受時接著的撤銷或結束不另通知。
 type StoreMeasureRequestDecidedParams struct {
 	StoreID     int64     `json:"store_id"`
 	MeasureID   uuid.UUID `json:"measure_id"`
@@ -356,7 +340,6 @@ var storeMeasureRequestDecided = Define(withStore(Definition[StoreMeasureRequest
 	Example:  StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: RequestKindAppeal, Outcome: RequestOutcomeRejected, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// KYCDecisionParams 是 kyc_approved 與 kyc_rejected 的參數，取自 seller.KYCApproved、KYCRejected（不帶退回理由）。
 type KYCDecisionParams struct {
 	StoreID       int64     `json:"store_id"`
 	ApplicationID uuid.UUID `json:"application_id"`
@@ -391,7 +374,6 @@ var kycRejected = Define(withStore(Definition[KYCDecisionParams]{
 	Example:  KYCDecisionParams{StoreID: 11, ApplicationID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// StoreCaseInquiryParams 是 store_case_inquiry 的參數，取自 seller.CaseInquiryCreated（不帶詢問內容）。
 type StoreCaseInquiryParams struct {
 	StoreID    int64     `json:"store_id"`
 	InquiryID  uuid.UUID `json:"inquiry_id"`
@@ -425,7 +407,6 @@ var storeCaseInquiry = Define(withStore(Definition[StoreCaseInquiryParams]{
 	Example:  StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: InquiryKindRecords, DueAt: exampleDueAt, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-// StorePendingDeletionParams 是 store_pending_deletion（確認信，只寄 email）的參數，取自 seller.StorePendingDeletion；信箱位址在寄送時才向 identity 讀，不在任何參數裡。
 type StorePendingDeletionParams struct {
 	StoreID    int64     `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
@@ -444,7 +425,6 @@ var storePendingDeletion = Define(withStore(Definition[StorePendingDeletionParam
 	Example: StorePendingDeletionParams{StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, emailOnly))
 
-// BuyerDeletionRequestedParams 是 buyer_deletion_requested（確認信，只寄 email）的參數，取自 buyer.BuyerDeletionRequested。
 type BuyerDeletionRequestedParams struct {
 	BuyerID    int64     `json:"buyer_id"`
 	EventID    uuid.UUID `json:"event_id"`
@@ -467,7 +447,6 @@ var buyerDeletionRequested = Define(Definition[BuyerDeletionRequestedParams]{
 	Example: BuyerDeletionRequestedParams{BuyerID: 42, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 })
 
-// PayoutAccountActivatedParams 是 payout_account_activated 的參數：收款帳戶第一次啟用（payment.PayoutAccountChanged 的 FirstActivation）。
 type PayoutAccountActivatedParams struct {
 	StoreID    int64     `json:"store_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -491,7 +470,6 @@ var payoutAccountActivated = Define(Definition[PayoutAccountActivatedParams]{
 	Example:  PayoutAccountActivatedParams{StoreID: 11, OccurredAt: exampleAt},
 })
 
-// PayoutAccountDeadlineParams 是 payout_account_deadline 的參數，取自 payment.PayoutDeadlineApproaching；OccurredAt 是掃描的時間。
 type PayoutAccountDeadlineParams struct {
 	StoreID    int64     `json:"store_id"`
 	Deadline   time.Time `json:"deadline"`
@@ -536,8 +514,6 @@ var payoutAccountDeadline = Define(Definition[PayoutAccountDeadlineParams]{
 	Example:  PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: DeadlineTierSevenDays, OccurredAt: exampleAt},
 })
 
-// DelegationOperationCompletedParams 是 delegation_operation_completed 的參數：只有稽核列 ID、目標店家與帳號、權限與動作（列舉）和時間；
-// 不帶代行者的名稱、動作標籤、資源名稱、事由與案件參照，文案由動作的列舉組成。
 type DelegationOperationCompletedParams struct {
 	AuditLogID            uuid.UUID `json:"audit_log_id"`
 	TargetStoreID         int64     `json:"target_store_id"`
@@ -602,8 +578,6 @@ var delegationOperationCompleted = Define(Definition[DelegationOperationComplete
 	},
 })
 
-// RfqInvitedParams 是 rfq_invited 的參數，取自 procurement.RfqPublished 的一筆邀請；不帶買家與詢價內容。邀請對象是店家，賣家端沒有可去的畫面。
-// 偏好分類是詢價邀請的 PROCUREMENT（D29：店家、預設開、可關）。
 type RfqInvitedParams struct {
 	StoreID       int64     `json:"store_id"`
 	PublicationID uuid.UUID `json:"publication_id"`
@@ -646,8 +620,6 @@ func checkAppealPath(p policy.AppealPath) error {
 	return nil
 }
 
-// ContentHiddenParams 是 content_hidden 的參數（作者通知，只給買家作者）：取自 social.ContentHidden、review.ReviewHidden、im.MessageHidden，
-// Source 是來源；不帶管理員說明。AppealPath 目前只有 NONE（買家沒有申訴流程，不放申訴說明）。
 type ContentHiddenParams struct {
 	SanctionID uuid.UUID         `json:"sanction_id"`
 	BuyerID    int64             `json:"buyer_id"`
@@ -657,7 +629,6 @@ type ContentHiddenParams struct {
 	OccurredAt time.Time         `json:"occurred_at"`
 }
 
-// ContentRestoredParams 是 content_restored 的參數：取自 social.ContentRestored、review.ReviewRestored、im.MessageRestored。
 type ContentRestoredParams struct {
 	SanctionID uuid.UUID `json:"sanction_id"`
 	BuyerID    int64     `json:"buyer_id"`
@@ -665,7 +636,6 @@ type ContentRestoredParams struct {
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-// AuthorWarnedParams 是 author_warned 的參數：取自 social.BuyerWarned。
 type AuthorWarnedParams struct {
 	SanctionID uuid.UUID         `json:"sanction_id"`
 	BuyerID    int64             `json:"buyer_id"`
@@ -762,8 +732,6 @@ func reporterSource(source string) error {
 	return nil
 }
 
-// ReportReceivedParams 是 report_received 與 store_report_received 的參數：檢舉人收到確認。ReportSource 是來源（MODERATION 或 SELLER），
-// BuyerID 與 StoreID 恰好一個為正（買家檢舉人走 report_received、店家檢舉人走 store_report_received）；SupplementID 只有賣家來源的補充才有。
 type ReportReceivedParams struct {
 	ReportSource string     `json:"report_source"`
 	ReportID     uuid.UUID  `json:"report_id"`
@@ -836,7 +804,6 @@ var storeReportReceived = Define(Definition[ReportReceivedParams]{
 	Example: ReportReceivedParams{ReportSource: ReportSourceModeration, ReportID: exampleReportID, StoreID: 11, OccurredAt: exampleAt},
 })
 
-// ReportResolvedParams 是 report_resolved 與 store_report_resolved 的參數（只由 fan-out 建立）：Outcome 只放結果的類別，不放處置種類與對象。
 type ReportResolvedParams struct {
 	ReportSource string    `json:"report_source"`
 	ReportID     uuid.UUID `json:"report_id"`
@@ -915,7 +882,6 @@ var storeReportResolved = Define(Definition[ReportResolvedParams]{
 	Example: ReportResolvedParams{ReportSource: ReportSourceModeration, ReportID: exampleReportID, StoreID: 11, Outcome: ReportOutcomeNoViolation, OccurredAt: exampleAt},
 })
 
-// SellerReportResolvedParams 是 fan-out 母意圖 seller_report_resolved 的參數，取自 seller.ReportResolved：一筆通報一位買家檢舉人，母意圖展開成一個 report_resolved 子意圖。
 type SellerReportResolvedParams struct {
 	ReportID   uuid.UUID `json:"report_id"`
 	BuyerID    int64     `json:"buyer_id"`
@@ -948,15 +914,12 @@ var sellerReportResolved = Define(Definition[SellerReportResolvedParams]{
 	Example: SellerReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, OccurredAt: exampleAt},
 })
 
-// ModerationCaseClosedParams 是 fan-out 母意圖 moderation_case_closed_buyers 與 moderation_case_closed_stores 的參數，取自 moderation.CaseClosedEvent：
-// 只有案件 ID 與結果（moderation 的 VIOLATION 或 NO_VIOLATION）；檢舉人由 worker 分頁讀。
 type ModerationCaseClosedParams struct {
 	CaseID     uuid.UUID `json:"case_id"`
 	Outcome    string    `json:"outcome"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-// ModerationCaseClosedParents 是 moderation.CaseClosedEvent 要登記的兩個母意圖：買家檢舉人與店家檢舉人各一個（子型別的受眾不同）。
 var ModerationCaseClosedParents = []string{"moderation_case_closed_buyers", "moderation_case_closed_stores"}
 
 func moderationOutcome(outcome string) (string, error) {

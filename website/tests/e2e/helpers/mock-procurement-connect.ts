@@ -7,16 +7,6 @@ import {
 	localizedMessageDetail,
 } from "./mock-gateway";
 
-/**
- * BuyerProcurementAppService 的 Connect mock（`/api/connect/hawkr.procurement.v1alpha1.BuyerProcurementAppService/{Method}`）。
- * 回應是 proto3 JSON：camelCase 欄位、enum 用 proto 的完整名稱（`RUN_STATUS_SUCCEEDED`）、int64 與 uint64 是字串、
- * 時間是 RFC3339。形狀以 `api/hawkr/procurement/v1alpha1/procurement.proto` 為準。
- *
- * server streaming（`WatchRun`）的回應是 Connect 的 streaming envelope：每個訊息一個 5 位元組標頭
- * （1 位元組旗標、4 位元組大端長度）加 JSON；最後一個旗標 0x02 的 end-stream 訊框。`route.fulfill` 一次送完整個
- * body，所以這裡的串流是「連線一開就整批收到、然後正常結束」；沒有 `finished` 就結束的串流，client 會依 cursor 重連。
- */
-
 const SERVICE = "hawkr.procurement.v1alpha1.BuyerProcurementAppService";
 
 function procurementMethod(method: string): RegExp {
@@ -32,10 +22,8 @@ function connectEnvelope(flags: number, json: unknown): Buffer {
 	return frame;
 }
 
-/** 一個事件的 proto3 JSON：`WatchRunResponse`。 */
 type WatchFrame = Record<string, unknown>;
 
-/** 把一串事件以 streaming envelope 回給 `WatchRun`，並以正常的 end-stream 結束。 */
 function fulfillWatchRun(
 	route: Route,
 	frames: readonly WatchFrame[],
@@ -50,7 +38,6 @@ function fulfillWatchRun(
 	});
 }
 
-/** `WatchRun` 請求（streaming envelope 的第一個訊息）。 */
 function watchRunRequest(route: Route): {
 	runId: string;
 	cursor?: string;
@@ -122,7 +109,6 @@ export const watchFrame = {
 	},
 };
 
-/** 對 Connect 一元方法的處理器：收到請求訊息，回應訊息（或丟 `ConnectFailure`）。 */
 export class ConnectFailure extends Error {
 	constructor(
 		readonly code: Parameters<typeof fulfillConnectError>[1],
@@ -163,7 +149,6 @@ export async function mockWatchRun(
 	});
 }
 
-/** 這個 spec 共用的 `TurnResult`（`requestId`、`revisionId` 等必填 ID 與預設的回覆文字）。 */
 export function turnResultJson(
 	ids: { requestId: string; conversationId: string; revisionId: string },
 	extra: Record<string, unknown> = {},
@@ -177,13 +162,8 @@ export function turnResultJson(
 	};
 }
 
-/** 一元方法的處理器回傳它，代表這個請求要在網路層中斷（沒有回應）。 */
 export const ABORT_REQUEST = Symbol("abort-request");
 
-/**
- * 同 `mockProcurementUnary`，另外允許處理器回傳 `ABORT_REQUEST` 讓請求在網路層失敗。
- * 後註冊的 route 優先，所以 spec 可以在 helper 的預設之後再覆寫某個方法。
- */
 export async function mockProcurementUnaryAbortable(
 	page: Page,
 	method: string,

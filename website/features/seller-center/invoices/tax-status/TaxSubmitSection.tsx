@@ -1,22 +1,5 @@
 "use client";
 
-/**
- * S02 送審區塊（58A §S02「送出審核」；裁決 C，2026-08-31）。
- *
- * 🔴 **條款就在送審表單裡，不是另一個頁面的前置。**
- *
- * 原設計是「先去 S04 同意條款（端點 22）→ 再回來送審（端點 19）」，但端點 22 的
- * 來源狀態是 `SUBMITTED`，而 `SUBMITTED` 只有送審產得出來 ⇒ 新賣家（`DRAFT`）
- * 永遠走不進那個環。裁決 C 把兩者併成一個動作：勾選 ＋ 送出一次完成，後端在
- * 同一句 UPDATE 裡寫下狀態、60 天時鐘與條款簽署記錄。
- *
- * ⚠️ 因此本區塊**不連到 S04 當前置**。S04 保留給補簽（已送審但當初沒簽的舊資料），
- * 這裡只放一個「閱讀完整條款」的旁連結。
- *
- * 🔴 送不出去時**說原因**，不是給一顆 disabled 的鍵：賣家看不到原因會反覆點，
- * 而每一種 blocker 的下一步完全不同（補欄位／傳檔案／等冷卻／先建草稿）。
- */
-
 import * as React from "react";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
@@ -25,29 +8,18 @@ import { invoiceErrorCopy } from "@/lib/invoices/errorCopy";
 import type { SellerTaxProfile } from "@/lib/invoices/seller-types";
 import type { TaxSubmitBlocker } from "../taxSubmitGate";
 
-/**
- * 條款全文的連結目標 —— S04 已於 2026-09-01 落地，依原註解的承諾改指它。
- *
- * S04 頁面列出五條要點（SSOT 是 `docs/legal/self-issue-attestation-terms.md`，
- * 由 `selfIssueTerms.unit.test.ts` 對拍），並提供「閱讀條款全文」連到服務條款
- * §二那份既有權威正文。
- *
- * ⚠️ 這裡不新開分頁：S04 是同一個賣家中心裡的頁面，開新分頁會讓賣家在兩個 tab
- * 之間對照送審狀態。
- */
 const TERMS_HREF = "/seller-center/invoices/self-issue-terms";
 
 interface Props {
 	blocker: TaxSubmitBlocker | null;
 	profile: SellerTaxProfile | null;
-	/** 送出中；期間鎖住勾選框與按鈕。 */
+
 	submitting: boolean;
-	/** 上一次送出的失敗（含 `9325`／`9324`／`9321`／400）。 */
+
 	error: unknown;
 	onSubmit: (acceptedTerms: boolean) => void;
 }
 
-/** blocker → 賣家看得懂的下一步。文案的主詞是**動作**不是狀態。 */
 function blockerCopy(
 	blocker: Exclude<TaxSubmitBlocker, "not-editable">,
 	cooldownUntilText: string,

@@ -11,8 +11,6 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// TestLimiter_FallbackEnforcesAndDegradesOpen covers the nil-Redis path (fallback
-// only): the quota is enforced per window, and a non-positive limit is unlimited.
 func TestLimiter_FallbackEnforcesAndDegradesOpen(t *testing.T) {
 	l := New(nil, 100, nil)
 	ctx := context.Background()
@@ -33,8 +31,6 @@ func TestLimiter_FallbackEnforcesAndDegradesOpen(t *testing.T) {
 	}
 }
 
-// TestBoundedWindows_EvictsLRU proves the fallback is memory-bounded: at capacity,
-// inserting a new key evicts the least-recently-used one.
 func TestBoundedWindows_EvictsLRU(t *testing.T) {
 	b := newBoundedWindows(2)
 	b.allow("a", 5, time.Minute)
@@ -56,7 +52,6 @@ func TestBoundedWindows_EvictsLRU(t *testing.T) {
 	}
 }
 
-// TestBoundedWindows_WindowReset resets the counter after the window elapses.
 func TestBoundedWindows_WindowReset(t *testing.T) {
 	b := newBoundedWindows(10)
 	w := 20 * time.Millisecond
@@ -72,9 +67,6 @@ func TestBoundedWindows_WindowReset(t *testing.T) {
 	}
 }
 
-// TestLimiter_CountDoesNotIncrement covers the nil-Redis path: Count must be a
-// pure read. If it incremented, a caller that gates on it (auth-failure
-// throttling) would trip its own threshold on ordinary traffic.
 func TestLimiter_CountDoesNotIncrement(t *testing.T) {
 	l := New(nil, 100, nil)
 	ctx := context.Background()
@@ -98,8 +90,6 @@ func TestLimiter_CountDoesNotIncrement(t *testing.T) {
 	}
 }
 
-// An elapsed window reads as 0, matching Allow's reset semantics — otherwise a
-// throttle keyed on Count would never release.
 func TestLimiter_CountResetsWithWindow(t *testing.T) {
 	l := New(nil, 100, nil)
 	ctx := context.Background()
@@ -114,8 +104,6 @@ func TestLimiter_CountResetsWithWindow(t *testing.T) {
 	}
 }
 
-// Reads must not keep an otherwise idle key alive in the bounded LRU, or a
-// polled key could pin memory indefinitely.
 func TestBoundedWindows_CountDoesNotRefreshLRU(t *testing.T) {
 	b := newBoundedWindows(2)
 	b.allow("a", 100, time.Minute)
@@ -142,10 +130,6 @@ func blockScripting(mr *miniredis.Miniredis) {
 	})
 }
 
-// TestLimiter_AllowStrict_MatchesAllowWhenRedisHealthy proves AllowStrict has
-// the same admit/deny semantics as Allow when Redis and its scripting path
-// both work: same count, same threshold comparison, same "count <= limit"
-// boundary.
 func TestLimiter_AllowStrict_MatchesAllowWhenRedisHealthy(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -174,11 +158,6 @@ func TestLimiter_AllowStrict_MatchesAllowWhenRedisHealthy(t *testing.T) {
 	}
 }
 
-// TestLimiter_AllowStrict_NilRedis_ReturnsErrNoRedis proves AllowStrict does
-// NOT use the bounded in-memory fallback when there is no Redis client at
-// all — unlike Allow, which would silently admit/deny via the fallback here.
-// A caller that needs the real distributed count must be told there isn't
-// one, not handed a fallback answer indistinguishable from a real one.
 func TestLimiter_AllowStrict_NilRedis_ReturnsErrNoRedis(t *testing.T) {
 	l := New(nil, 100, nil)
 	ctx := context.Background()
@@ -195,13 +174,6 @@ func TestLimiter_AllowStrict_NilRedis_ReturnsErrNoRedis(t *testing.T) {
 	}
 }
 
-// TestLimiter_AllowStrict_ScriptFailure_ReturnsErrorNotFallback is the
-// regression test for the real gap AllowStrict exists to close: Redis itself
-// is reachable (plain commands work) but the Lua/EVAL path alone fails — the
-// scenario Allow cannot surface to its caller because it silently substitutes
-// the per-pod in-memory fallback. AllowStrict must return an error instead of
-// a fallback-derived bool, so the caller can detect and fail closed on this
-// specific failure mode.
 func TestLimiter_AllowStrict_ScriptFailure_ReturnsErrorNotFallback(t *testing.T) {
 	mr := miniredis.RunT(t)
 	blockScripting(mr)

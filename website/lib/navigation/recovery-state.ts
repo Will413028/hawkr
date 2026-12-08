@@ -1,8 +1,7 @@
 import { stripLocale } from "@/lib/intl/paths";
 
-/** Shared ownership for pre-start and in-flight navigation recovery. No telemetry dependency. */
 export const NAVIGATION_WATCHDOG_MS = 10_000;
-/** Main-tab Flight streams need the existing longer budget under slow mobile networks. */
+
 export const MAIN_TAB_NAVIGATION_WATCHDOG_MS = 20_000;
 const RECOVERY_STORAGE_KEY = "__hk_navigation_recovery_used";
 const MAIN_TAB_PATHS = new Set([
@@ -190,7 +189,6 @@ export function releaseFailedDocumentNavigation(): void {
 	if (!documentPageHidden) documentLeaving = false;
 }
 
-/** One automatic recovery per user navigation chain, including across documents. */
 export function claimNavigationRecovery(): boolean {
 	if (recoveryUsed || documentLeaving) return false;
 	try {

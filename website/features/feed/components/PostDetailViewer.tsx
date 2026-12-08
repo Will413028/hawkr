@@ -22,7 +22,6 @@ import { useAppUiStore } from "@/lib/state/app-ui-store";
 import HashtagText from "./HashtagText";
 import PostTagChips from "./PostTagChips";
 
-/** Box (viewport px) of the grid thumbnail the viewer was opened from. */
 export interface OpenOriginRect {
 	top: number;
 	left: number;
@@ -36,10 +35,9 @@ interface PostDetailViewerProps {
 	onClose: () => void;
 	onNeedMore?: () => Promise<void> | void;
 	hasMore?: boolean;
-	/** The tapped card's thumbnail box. The whole detail surface scales out of
-	 *  it on open and back into it on close. Null → plain fade (e.g. deep link). */
+
 	openRect?: OpenOriginRect | null;
-	/** 唯讀呈現：只顯示數字，不渲染按讚、留言、分享與留言區（賣家的店面預覽）。 */
+
 	readOnly?: boolean;
 }
 
@@ -88,7 +86,6 @@ function formatPostProductPrice(price: string): string {
 	return trimmed;
 }
 
-/** Single post page within the snap viewer. */
 function PostPage({
 	post,
 	isActive,
@@ -104,10 +101,9 @@ function PostPage({
 }: {
 	post: PostListItem;
 	isActive: boolean;
-	/** False while the mobile sheet shows the SAME post's comments — keeps
-	 *  this aside copy from holding a duplicate SSE stream + REST fetch. */
+
 	commentsActive: boolean;
-	/** Mobile comments are intentionally mounted only in the bottom sheet. */
+
 	showInlineComments: boolean;
 	onLikeChange?: (id: number | string, liked: boolean) => void;
 	onRequestComments?: (postId: number | string) => void;
@@ -261,7 +257,7 @@ function PostPage({
 			typeof location !== "undefined"
 				? `${location.origin}/feed#${post.id}`
 				: "";
-		// Guests hitting the authed share endpoint get a 401 that the global
+
 		if (status === "signedIn") {
 			void sharePost(post.id).catch(() => undefined);
 		}
@@ -1186,10 +1182,6 @@ export default function PostDetailViewer({
 	return createPortal(node, document.body);
 }
 
-/**
- * One-shot scroll/drag teaching cue shown on first open per session.
- * Parent unmounts it after ~1.5s.
- */
 function PostViewerScrollHint() {
 	return (
 		<div className="post-viewer__scroll-hint" aria-hidden="true">

@@ -13,11 +13,6 @@ interface SendButtonProps {
 	className?: string;
 }
 
-/**
- * Chat compose send button. The glyph is a static icon. `currentColor`
- * keeps it paired with light/dark/disabled foreground tokens without a
- * MutationObserver or first-frame dependency.
- */
 export default function SendButton({
 	onClick,
 	disabled,

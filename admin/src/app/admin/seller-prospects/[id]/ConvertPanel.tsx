@@ -19,18 +19,6 @@ import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { ConvertConfirmDialog } from "./ConvertConfirmDialog";
 
-/**
- * 歸因綁定面板（10-task 計畫 Task 7）：typeahead 搜尋賣家＋送出歸因。
- *
- * 確認框抽在 `ConvertConfirmDialog.tsx`（見該檔說明）；本檔只管「找到正確的 store」——輸入框、debounce、既有
- * 店家搜尋（`useStoreSearch`：ListStores，登入信箱先查帳號）的查詢狀態，以及送出 `convert` 的 mutation。
- *
- * 是否掛載本面板由 `page.tsx` 依 `prospect.status` 決定（只有 ACTIVE 才掛）：
- * 已入駐／已封存／已被合併都已經有上方的 lockNotice 說明原因，再掛一張
- * 「搜尋店家」的面板只會讓人誤以為還能對這些狀態做歸因——那正是
- * `AGENTS.md` UI 契約說的「無功能控制」。
- */
-
 const DEBOUNCE_MS = 500;
 const SEARCH_LIMIT = 10;
 

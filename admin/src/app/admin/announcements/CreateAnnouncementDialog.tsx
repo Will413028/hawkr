@@ -20,11 +20,6 @@ import { runAction } from "@/lib/connect-action";
 
 const CREATE_FAILED_TEXT = "發送失敗，請稍後再試。";
 
-/**
- * 發送系統公告。公告一律只寫英文，所有使用者看到同一份。
- * 內容不變的失敗重送沿用同一個 `request_id`，伺服器以它去重，不會建出兩則；內容改過就換新的
- * （同一個 request_id 配不同內容會被伺服器拒絕）；成功後對話框關閉，再開是新的。
- */
 export default function CreateAnnouncementDialog({
 	onClose,
 }: {

@@ -76,7 +76,7 @@ func TestApplyOnlyRunsNewMigrations(t *testing.T) {
 	if err := migrate.Apply(context.Background(), d, []migrate.Module{migrate.TestModule("shop", map[string]string{"001_init.sql": v1})}); err != nil {
 		t.Fatal(err)
 	}
-	// 若 001 被重跑，CREATE SCHEMA shop 會因 schema 已存在而失敗。
+
 	if err := migrate.Apply(context.Background(), d, []migrate.Module{migrate.TestModule("shop", map[string]string{"001_init.sql": v1, "002_add_name.sql": v2})}); err != nil {
 		t.Fatal(err)
 	}
@@ -164,9 +164,9 @@ func TestIsolationChecksCatchModulesThatLeaveTheirSchema(t *testing.T) {
 	cases := []struct {
 		name    string
 		sql     string
-		wantErr bool     // 套用本身就會失敗
-		foreign []string // 套用成功，但留下不屬於自己的物件
-		noOwn   bool     // 沒有建立自己的 schema
+		wantErr bool
+		foreign []string
+		noOwn   bool
 	}{
 		{name: "只碰自己的 schema", sql: v1},
 		{name: "把表建在 public", sql: "CREATE SCHEMA shop;\nCREATE TABLE public.leak (id int);", foreign: []string{"relation public.leak"}},
@@ -257,9 +257,6 @@ func TestDescribeSchemaSeesEveryKindOfDifference(t *testing.T) {
 	}
 }
 
-// 單體規則 6 的函式檢查：`$$` 字串的函式（SQL 與 plpgsql）、回傳表或 view 整列的 BEGIN ATOMIC 函式（SETOF 與單列）都被列出；
-// 回傳 CREATE TYPE 的複合型別與純量的 BEGIN ATOMIC 函式不列出；觸發函式（RETURNS trigger，只能是 plpgsql 等程序語言）不列出；
-// 別的 schema 的函式不看。
 func TestFunctionsBreakingRule6ListsLooseBodiesAndWholeRowReturns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -292,7 +289,6 @@ func TestFunctionsBreakingRule6ListsLooseBodiesAndWholeRowReturns(t *testing.T) 
 	}
 }
 
-// 平台的 extension 在任何模組的 migration 之前安裝：模組的第一支 migration 就能參照 extension 的 operator class。
 func TestExtensionsAreInstalledBeforeModuleMigrations(t *testing.T) {
 	d := pg.NewDB(t)
 	sql := "CREATE SCHEMA shop;\nCREATE TABLE shop.items (name text NOT NULL);\n" +

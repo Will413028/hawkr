@@ -19,14 +19,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// DelegatedOrderBuyer carries the買家顯示名 only.
 type DelegatedOrderBuyer struct {
 	DisplayName string `json:"displayName"`
 }
 
-// DelegatedOrderRecipient is the masked recipient block of the **detail**. 遮罩由
-// order-service 做，不在 Gateway：放 Gateway 等於完整收件資訊在每一次列表請求時跨
-// gRPC 傳輸並落進 Gateway 記憶體與 log ＝ 把 deny-by-default 降級成「傳過來再遮掉」。
 type DelegatedOrderRecipient struct {
 	Name        string `json:"name"`
 	MaskedPhone string `json:"maskedPhone"`
@@ -34,35 +30,12 @@ type DelegatedOrderRecipient struct {
 	District    string `json:"district"`
 }
 
-// DelegatedOrderListRecipient is the列表版本，比詳情少一個 maskedPhone。
-//
-// OrderSummaryView 沒有收件人電話欄位（賣家列表 RPC 從不回），所以列表拿不到它。
-// 型別分離而不是與詳情共用後留空：共用會在每一列送出一個恆為空字串的 PII 欄位，
-// 讀契約的人以為列表拿得到、前端據此寫出一條永遠不執行的分支——那正是 DelegatedOrderListItem
-// 自己那段註解拒絕做的事（「與其填一個看起來像資料的空字串，不如不宣告」）。
-//
-// 反向也要成立：這裡不得為了補齊而去 OrderSummaryView 新增 recipient_phone。那會讓
-// 完整號碼流進**所有**賣家列表消費者，為了一個列表上用不到的欄位擴大 PII 面。要看電話
-// 走詳情，要看完整號碼走 recipient-contact（必落稽核）。
 type DelegatedOrderListRecipient struct {
 	Name     string `json:"name"`
 	City     string `json:"city"`
 	District string `json:"district"`
 }
 
-// DelegatedOrderListItem is one row of GET .../orders.
-//
-// ⚠️ 沒有 paymentMethod／updatedAt／buyer.maskedPhone／recipient.maskedPhone：
-// GetSellerOrders 的 OrderSummaryView 沒有這些來源欄位（賣家列表 RPC 從不回任何電話）。
-// 與其填一個看起來像資料的空字串，不如不宣告——deny-by-default 下也不得為了對齊範例而
-// 新增一個上游根本沒有的 PII 欄位。
-//
-// FirstProductName 反過來是「上游一直有、我們一直沒轉出去」的那一類：搜尋比對範圍含
-// order_items 的 product_name／sku_name（OrderRepository.SELLER_ORDER_FILTER），而列表
-// 的商品欄只印得出件數 ⇒ 搜一個品名拿到四筆，四列全是「共 2 件」，畫面無法自我解釋
-// 是哪一件命中。品名在 §8.1.5 的 order allow-list 內（「商品縮圖／名稱／件數」），且
-// OrderSummaryView.items 不在 applyDelegatedProjection 的 clear 清單內
-// （OrderGrpcService.java:863-885）⇒ 缺口只在這一層。
 type DelegatedOrderListItem struct {
 	OrderNo          string                      `json:"orderNo"`
 	CreatedAt        string                      `json:"createdAt"`
@@ -77,7 +50,6 @@ type DelegatedOrderListItem struct {
 	Recipient        DelegatedOrderListRecipient `json:"recipient"`
 }
 
-// DelegatedOrderItem is one line of the detail's items[].
 type DelegatedOrderItem struct {
 	ProductID       string `json:"productId"`
 	ProductName     string `json:"productName"`
@@ -90,34 +62,12 @@ type DelegatedOrderItem struct {
 	ImageKey        string `json:"imageKey"`
 }
 
-// DelegatedOrderTimelineEntry is one point of the status timeline. The existing DTO
-// keeps these as separate scalar columns; the delegated DTO collapses them into an
-// array because that is what the workspace renders.
-//
-// OccurredAt 允許為空：訂單**當下**的狀態一定發生過，但 orders 表只為建立／付款／出貨
-// 三個里程碑與三個結案節點（送達／完成／取消）留了時間欄。待出貨／待取貨／物流異常／
-// 部分退款／全額退款沒有專屬時間欄，此時送空字串由前端不渲染時間，比補一個 updated_at
-// 充數誠實——那一欄會被任何後續寫入推走（見 terminalStatusTime 的實測數字）。
 type DelegatedOrderTimelineEntry struct {
 	Status      string `json:"status"`
 	StatusLabel string `json:"statusLabel"`
 	OccurredAt  string `json:"occurredAt"`
 }
 
-// DelegatedOrderDetail is GET .../orders/{orderNo}.
-//
-// ⚠️ ItemsSubtotal／CancelReason／CancelRemark／CancelByRole 四欄逐項對照 §8.1.5 的
-// order allow-list：
-//   - `ItemsSubtotal` ＝ 上游 `total_original_amount`，屬「金額」。少了它，畫面上的
-//     運費／折扣／訂單金額三個數字湊不出彼此的關係，操作者無從判斷金額是否合理。
-//   - 取消三欄是「訂單時間軸」終態節點的內容本身：時間軸說得出「已取消」，說不出
-//     「為什麼」，而代行者要協助賣家正是需要那個為什麼。三欄皆非 PII、非金流明細；
-//     `cancel_remark` 的寫入者只有系統排程與賣家（買家自願取消時 `cancel_reason` 與
-//     `cancel_remark` 一律留 NULL，見 CodeMeta `OrderCancelReason` 的說明），所以它是
-//     賣家自己的內容，不是買家自由文字。
-//
-// 反向仍成立：`shipmentNo`／`labelKey`／`odno`／`validationNo`／`transactionId` 那一組
-// 履約與金流欄位一個都不加（admin_delegated_contract_test.go 以欄位名為錨守住）。
 type DelegatedOrderDetail struct {
 	OrderNo        string                        `json:"orderNo"`
 	CreatedAt      string                        `json:"createdAt"`
@@ -142,7 +92,6 @@ type DelegatedOrderDetail struct {
 	ShippingNote   string                        `json:"shippingNote"`
 }
 
-// DelegatedRecipientContact is the ONLY response that carries unmasked recipient data.
 type DelegatedRecipientContact struct {
 	Name        string `json:"name"`
 	Phone       string `json:"phone"`
@@ -150,22 +99,11 @@ type DelegatedRecipientContact struct {
 	ZipCode     string `json:"zipCode"`
 }
 
-// DelegatedRecipientContactData wraps it with the audit row id, which is what makes
-// this disclosure traceable at all.
 type DelegatedRecipientContactData struct {
 	AuditLogID string                    `json:"auditLogId"`
 	Recipient  DelegatedRecipientContact `json:"recipient"`
 }
 
-// ListDelegatedOrders handles GET .../orders.
-//
-// keyword 的比對範圍恰為 order_no、recipient_name 與 order_items 的 product_name／
-// sku_name，由 order-service 實作。**不得**擴充到 recipient_phone 或完整
-// shipping_address：判準是「列表投影看得到的才可以搜」——姓名在代行投影裡未遮罩、
-// 列表本來就顯示得出來，搜尋只是省去翻頁；而電話列表 RPC 從不回傳、地址只給到縣市區
-// ⇒ 拿它們當條件等於造出一支 oracle，輸入一個值看有沒有命中，就能在完全不揭露該值的
-// 前提下確認它存在，而且不會觸發 ORDER_PII_REVEAL 稽核（§8.1.5／A16）。
-//
 // @Summary      代行訂單列表
 // @Description  §6.1.10 的唯讀訂單列表，capability = orders.read。keyword 為模糊搜尋，比對範圍恰為訂單編號、收件人姓名與品項名稱（商品／規格）——刻意不含收件人電話與完整地址，那兩者列表投影本來就看不到，拿來當搜尋條件等於在不揭露值的前提下確認它存在。每一列帶 firstProductName（第一件品項名，product_name 為空時退回 sku_name），與 itemCount 一起讓畫面說得出 keyword 命中的是哪一件。date_from／date_to 依建單時間篩選。
 // @Tags         代行營運 (Delegated Operations)
@@ -268,8 +206,6 @@ func firstDelegatedProductName(items []*orderpb.OrderItemView) string {
 	return strings.TrimSpace(first.GetSkuName())
 }
 
-// GetDelegatedOrder handles GET .../orders/{orderNo}. reveal_recipient_contact stays
-// at its zero value here, and the zero value means masked.
 func (h *Holder) GetDelegatedOrder(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, false)
 	if !ok {
@@ -289,18 +225,6 @@ func (h *Holder) GetDelegatedOrder(c *gin.Context) {
 	response.OK(c, delegatedOrderDetailDTO(detail))
 }
 
-// RevealDelegatedRecipientContact handles GET .../orders/{orderNo}/recipient-contact.
-//
-// 這是唯一會回傳未遮罩收件資訊的端點，而且稽核 intent 必須先寫成功才揭露：intent
-// 失敗 → 9279，不揭露。capability 就是 orders.read，沒有第二層獨立揭露授權
-// （9278 已刪、是空號不得填補）。
-//
-// notify_seller 顯式寫 false：本端點沒有「通知賣家」勾選框，落到 DB 的 DEFAULT true
-// 就會靜默通知。查看訂單是高頻讀取、通知是低頻推播，逐次推播會稀釋通知的鑑別力。
-//
-// 已知代價（不得美化）：本列 risk_level='high' 雖計入 UI 風險操作並出現在結束摘要與
-// 稽核查詢，但那三個面都在平台側（稽核端點掛 requireAdmin()）⇒ 賣家本期看不到自己的
-// 買家收件資訊被誰看過。
 func (h *Holder) RevealDelegatedRecipientContact(c *gin.Context) {
 	req, ok := resolveDelegatedRequest(c, false)
 	if !ok {

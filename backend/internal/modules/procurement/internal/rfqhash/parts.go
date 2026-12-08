@@ -1,9 +1,3 @@
-// Package rfqhash 算詢價發布鏈的 hash（A9-D31 Q5、A9-D35）：S5 刪掉所有 hash 欄，hash 由不可變的列在 Go 重算。
-// 演算法是 SHA-256 對固定欄位順序的 JSON（struct 欄位順序即輸出順序，沒有 map，所以確定），原像（preimage）以發布核准的 schema_version 為版本：
-// 原像包含 schemaVersion，欄位集合依版本分派，不認得的版本回錯誤。同樣的版本與輸入永遠得到同一個值，改任何一個欄位 hash 就變。
-// 版本在系統上線後凍結：上線後新增或改變原像的欄位必須新增一個版本（新的原像型別與分派分支），不得更動既有版本，否則已發布的詢價 hash 會變；上線前沒有已存的 hash（根目錄 AGENTS.md「上線前不受相容性約束」），原像就地修改、不保留舊版本。每個版本有 golden 測試。
-// 三種 hash：受眾（Audience）、賣家可見內容（SellerFacing）與賣家回價一個版本的報價內容（SellerResponse，A9-D36，版本固定 SchemaV1，不含 ID、版本號與送出時間）。各自一個型別，不共用欄位，所以一個 hash 不會被當成另一個的值。
-// 賣家可見內容的 hash 是 AcceptSellerQuote 比對的對象，原像涵蓋賣家看到的全部欄位（ADR 2026-11-23-seller-facing-hash-supersedes-snapshot-hash）。
 package rfqhash
 
 import (
@@ -13,13 +7,11 @@ import (
 	"fmt"
 )
 
-// AudienceInput 是核准的受眾：店家（順序有意義）。
 type AudienceInput struct {
 	SchemaVersion string
 	StoreIDs      []int64
 }
 
-// Audience 回傳受眾的 hash：SHA-256 的小寫十六進位。店家順序不同、少一家或多一家 hash 都不同；沒有對象時 stores 輸出空陣列（不是 null）。
 func Audience(in AudienceInput) (string, error) {
 	switch in.SchemaVersion {
 	case SchemaV1:
@@ -38,7 +30,6 @@ type audienceV1 struct {
 	StoreIDs      []int64 `json:"storeIds"`
 }
 
-// SellerFacingInput 是賣家看得到的詢價內容（白名單欄位）；日期是 YYYY-MM-DD，沒有值的欄位輸出 null，沒有值的文字輸出空字串。
 type SellerFacingInput struct {
 	SchemaVersion    string
 	Item             string
@@ -53,7 +44,6 @@ type SellerFacingInput struct {
 	Range            SellerRange
 }
 
-// SellerRange 是賣家看到的買家預期單價區間與計價基準。
 type SellerRange struct {
 	BasisQuantity    int32
 	BasisUnit        string
@@ -61,7 +51,6 @@ type SellerRange struct {
 	UpperBoundAmount int64
 }
 
-// SellerFacing 回傳賣家可見內容的 hash：SHA-256 的小寫十六進位。
 func SellerFacing(in SellerFacingInput) (string, error) {
 	switch in.SchemaVersion {
 	case SchemaV1:

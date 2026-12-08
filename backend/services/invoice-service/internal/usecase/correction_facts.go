@@ -12,27 +12,20 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TrackLister 是事實蒐集需要的 AMEGO 出向面（只要一支）。
 type TrackLister interface {
 	ListTracks(ctx context.Context, c amego.Credential, year, period int) ([]amego.Track, error)
 }
 
-// CorrectionFactsInput 是蒐集事實所需的既有事實。
 type CorrectionFactsInput struct {
 	Document domain.Document
-	// OpenOperationID 是這張憑證上待送出的那一筆（0 ＝ 沒有）。
+
 	OpenOperationID int64
-	// ProviderStatus 取自 invoice_provider_accounts.status。
+
 	ProviderStatus string
-	// Credential 供 ListTracks 使用；只在 document 已 ISSUED 時才會被用到。
+
 	Credential amego.Credential
 }
 
-// GatherCorrectionFacts 把六項事實一次查齊。
-//
-// 🔴 **只有 document 已 ISSUED 時才打 AMEGO**：未開立走 R03，那條路徑不作廢也不重開，
-// 字軌餘量與它無關。無條件打會讓每一筆「只是改個統編」的請求都付一次外呼成本，
-// 而且在 AMEGO 掛掉時連 R03 都做不了——那是把不相干的依賴綁進來。
 func (u *Correction) GatherCorrectionFacts(
 	ctx context.Context, tracks TrackLister, in CorrectionFactsInput,
 ) (CorrectionFacts, error) {

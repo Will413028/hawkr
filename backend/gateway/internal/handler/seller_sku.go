@@ -10,13 +10,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SellerSkuListResponse 商品 SKU 列表回應
 type SellerSkuListResponse struct {
 	Skus  []SellerSkuResponse `json:"skus"`
 	Total int                 `json:"total"`
 }
 
-// SellerSkuResponse 單一 SKU 回應
 type SellerSkuResponse struct {
 	Id        string `json:"id"`
 	ProductId string `json:"productId"`
@@ -30,10 +28,6 @@ type SellerSkuResponse struct {
 	HeightCm  string `json:"heightCm"`
 }
 
-// ListSellerSkus lists all SKUs for a product (public route：viewer identity
-// only, never an owner claim — anonymous/buyer  只用來讓
-// product-service 判斷 selfOwned，非上架中商品一律走現有存取控制)。
-// GET /api/v1/products/:id/skus
 // @Summary      取得商品 SKU 列表
 // @Description  取得指定商品的所有 SKU，包含價格、庫存、運送方式等資訊
 // @Tags         商品 (Product)
@@ -66,7 +60,6 @@ func (h *Holder) ListSellerSkus(c *gin.Context) {
 	renderSellerSkuList(c, resp)
 }
 
-// GetSellerProductSkus 取得商品 SKU 列表（賣家管理用途，僅限商品擁有者存取）
 // @Summary      取得商品 SKU 列表（賣家管理）
 // @Description  取得指定商品的所有 SKU，包含價格、庫存、運送方式等資訊。僅限商品擁有者存取
 // @Tags         商家商品 (Seller Product)

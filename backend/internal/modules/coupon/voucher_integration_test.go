@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 )
 
-// 同一個活動上限 5，20 位買家同時領：恰好 5 張，其餘都是 ISSUE_LIMIT_REACHED，發行數不超過上限。
-// 拿掉 IncrementIssued 的遞增條件，超出的領取會撞 campaigns_issued_count_check 而不是 ISSUE_LIMIT_REACHED（或超發）。
 func TestConcurrentClaimNeverOverIssues(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -44,7 +42,6 @@ func TestConcurrentClaimNeverOverIssues(t *testing.T) {
 	}
 }
 
-// 領券冪等：同一位買家重送回既有的券，不再遞增；同一位買家並發重送也只有一張。
 func TestClaimIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -67,7 +64,6 @@ func TestClaimIsIdempotent(t *testing.T) {
 	}
 }
 
-// 領券的資格：ALL 給所有買家（含活動建立之後才註冊的），MEMBER 只給在該店有消費紀錄的，DESIGNATED 只給名單內的。
 func TestClaimChecksTargetEligibility(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -120,8 +116,6 @@ func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
 	}
 }
 
-// 一張券同時只被一筆訂單鎖：10 筆訂單同時鎖同一張券，恰好 1 筆成功，其餘 LOCKED_BY_OTHER_ORDER，券的 order_no 是成功的那筆。
-// 拿掉 LockVoucher 的 status = 'AVAILABLE' 條件，後面的訂單會覆寫前一筆的鎖，全部成功。
 func TestConcurrentLockSucceedsOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -155,7 +149,6 @@ func TestConcurrentLockSucceedsOnce(t *testing.T) {
 	}
 }
 
-// 同一筆訂單重送鎖券是冪等成功（含並發重送），稽核只記一次；別的訂單失敗；折抵金額依訂單計算。
 func TestLockIsIdempotentForTheSameOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -180,7 +173,6 @@ func TestLockIsIdempotentForTheSameOrder(t *testing.T) {
 	wantReason(t, err, coupon.ReasonVoucherLockedByOtherOrder)
 }
 
-// 一筆訂單同時只持有一張券；別人的券、不存在的券都是 NOT_FOUND。
 func TestLockRejectsSecondVoucherForTheSameOrderAndForeignVouchers(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -195,8 +187,6 @@ func TestLockRejectsSecondVoucherForTheSameOrderAndForeignVouchers(t *testing.T)
 	wantReason(t, err, coupon.ReasonVoucherNotFound)
 }
 
-// BD1 回歸：鎖券每次重驗資格。券領到之後買家被移出 DESIGNATED 名單，鎖券要失敗（舊的 reserve 不檢查）。
-// 拿掉 Lock 裡的資格判定呼叫，這個測試變紅。
 func TestLockRechecksEligibility(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -219,7 +209,6 @@ func TestLockRechecksEligibility(t *testing.T) {
 	}
 }
 
-// BD2：鎖券重驗時間窗、店家範圍與門檻，並依活動算折抵（現金不超過訂單金額，百分比取上限）。
 func TestLockChecksWindowScopeThresholdAndComputesDiscount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -270,7 +259,6 @@ func TestLockChecksWindowScopeThresholdAndComputesDiscount(t *testing.T) {
 	wantReason(t, err, coupon.ReasonOutsideWindow)
 }
 
-// Redeem、Release 重送冪等：Redeem 兩次第二次 Replayed；Release 兩次第二次沒有東西可釋放；釋放後券可以被別的訂單鎖。
 func TestRedeemAndReleaseReplayAreIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -314,7 +302,6 @@ func TestRedeemAndReleaseReplayAreIdempotent(t *testing.T) {
 	}
 }
 
-// 並發的 Redeem 與 Release 竟爭同一筆訂單的券：恰好一個贏，券最終是 REDEEMED 或 AVAILABLE，不會卡在中間。
 func TestConcurrentRedeemAndReleaseSettleOnOneOutcome(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -338,7 +325,6 @@ func TestConcurrentRedeemAndReleaseSettleOnOneOutcome(t *testing.T) {
 	}
 }
 
-// 所有寫入加入呼叫方的 transaction：外層 rollback，鎖定跟著撤銷；外層 commit 才生效。
 func TestWritesJoinTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -373,7 +359,6 @@ func TestWritesJoinTheCallersTransaction(t *testing.T) {
 	}
 }
 
-// 系統補償：同一個來源重送（含並發）只建一張券、一個活動；其他資料與參數以第一次為準。
 func TestCompensationResendCreatesOneVoucher(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -507,7 +492,6 @@ func TestCompensationRules(t *testing.T) {
 	}
 }
 
-// admin 指定發放：名單進資格表、各建一張券；已持有的不重發；全部或全不發（超過總量整筆失敗，名單也不留）。
 func TestIssueIsAllOrNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -541,7 +525,6 @@ func TestIssueIsAllOrNothing(t *testing.T) {
 	wantReason(t, err, coupon.ReasonNotDesignated)
 }
 
-// 並發的指定發放與領券都經活動列的鎖排隊，總量不被超過。
 func TestConcurrentIssueAndClaimRespectTheLimit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -568,7 +551,6 @@ func TestConcurrentIssueAndClaimRespectTheLimit(t *testing.T) {
 	}
 }
 
-// admin 作廢單張券：卡在 LOCKED 的券（Release 漏送）可以作廢，之後那筆訂單沒有券可核銷；已核銷的不能作廢。
 func TestVoidVoucherClearsAStuckLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -602,7 +584,6 @@ func TestVoidVoucherClearsAStuckLock(t *testing.T) {
 	}
 }
 
-// D8 修訂：賣家發行的活動在發行店家停權期間不能領、不能鎖，解除後恢復；平台活動不受影響；已鎖的券停權期間照常核銷。
 func TestSuspendedStoreBlocksClaimAndLockButNotRedeem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -650,9 +631,6 @@ func TestPendingDeletionStoreBlocksClaimAndLockUntilDeletionIsCancelled(t *testi
 	f.mustLock(held, "O-PENDING-DELETION")
 }
 
-// 同一筆訂單在兩個 transaction 各鎖一張不同的券：後到的在 UPDATE 卡在唯一鍵上，先到的 commit 後它撞上 vouchers_order_no_key，
-// 要回 ORDER_HOLDS_ANOTHER_VOUCHER（不是 Internal），而且它所在的 transaction 仍可使用、可以 commit（衝突發生在 savepoint 內）。
-// 時序由 pg_locks 決定：先到的 commit 之前，等到後到的確實卡在鎖上，兩邊的預先檢查都已通過。
 func TestConcurrentLockOfTwoVouchersForOneOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -738,7 +716,6 @@ func TestConcurrentLockOfTwoVouchersForOneOrder(t *testing.T) {
 	}
 }
 
-// 已由這筆訂單持有的券，重送 Lock 與 Quote 不因折抵算出 0 元而被拒絕（零折抵只擋新的鎖定）；券仍由該訂單持有。
 func TestReplayOfHeldVoucherIgnoresZeroDiscount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -770,7 +747,6 @@ func TestReplayOfHeldVoucherIgnoresZeroDiscount(t *testing.T) {
 	}
 }
 
-// 百分比折抵算出 0 元時不鎖券（不消耗券換不到折扣）。
 func TestLockRejectsAPercentDiscountThatRoundsToZero(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -791,7 +767,6 @@ func TestLockRejectsAPercentDiscountThatRoundsToZero(t *testing.T) {
 	}
 }
 
-// 長度以字元計（與 DB 的 char_length 一致）：128 個中文字的單號合法，129 個不合法；Issue 失敗時不回半成品。
 func TestLengthsCountRunesAndIssueFailureReturnsNoResult(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

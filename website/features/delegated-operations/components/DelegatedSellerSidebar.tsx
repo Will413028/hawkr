@@ -13,21 +13,6 @@ import { usePathname } from "@/lib/intl/navigation";
 import { delegatedHref, isDelegatedHiddenHref } from "../nav-policy";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 
-/**
- * 代行工作區的內側欄：**沿用賣家中心既有的選單資料**，只做三件事
- * （§6.1.14／定案第 3 條）：
- * 1. 濾掉禁區項（`nav-policy.ts` 的 `DELEGATED_HIDDEN_HREFS`，唯一要手動維護的清單）
- * 2. 連結改指向 `/adm/{storeId}/*`
- * 3. 「登出」改為「結束代行」
- *
- * 刻意**不渲染任何 badge**：badge 的資料來源是 dashboard／products／posts 三支
- * 輪詢，代行下不但沒有對應端點，打下去還會在稽核表製造一批 `*_READ` ＋ FAILED
- * 的列，把「有人試圖跨店讀取」這個安全訊號淹掉。
- *
- * 身分卡的頭像刻意是空 slot：`GET current` 的 target 沒有頭像，而為了畫一顆頭像
- * 去打 storefront 端點會在每一頁載入時多落一筆 `STOREFRONT_READ` 稽核列，而且
- * `storefront.read` 是可以不核發的 capability（沒給就只有側欄壞掉）。
- */
 export default function DelegatedSellerSidebar({
 	storeId,
 	onRequestEnd,
@@ -137,7 +122,6 @@ function DelegatedNavLink({
 	);
 }
 
-/** Longest-match：明細路由高亮它的父項，巢狀兄弟項不會雙重高亮。 */
 function isActiveDelegatedItem(
 	item: NavItem,
 	storeId: string,

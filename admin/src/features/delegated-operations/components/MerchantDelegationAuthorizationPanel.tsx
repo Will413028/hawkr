@@ -22,19 +22,6 @@ import type { DelegationAuthorization } from "../authorization";
 import DelegationAuthorizationDialog from "./DelegationAuthorizationDialog";
 import DelegationAuthorizationRevokeDialog from "./DelegationAuthorizationRevokeDialog";
 
-/**
- * 商家詳情頁「代行授權」分頁（backend#2444）。
- *
- * 這一頁答的是「這家店可不可以被代行、範圍多大」，與同一頁其他分頁旁的「開始代行
- * 營運」入口是兩件事：那顆按鈕建立**一次**工作階段，這裡決定它能不能建得起來。
- *
- * ⚠️ 兩種狀態都要服務，而且不能長得像錯誤：後端對「尚未開通」回 200 ＋
- * `exists=false`，不是 404。把它畫成錯誤畫面，操作者會去找維運而不是按下開通。
- *
- * ⚠️ 分頁的 `storeId` 是 `sellers.store_id` surrogate（URL 上的 `params.id`），
- * 不是 `account_id`：授權列以 store_id 為鍵。
- */
-
 const HISTORY_PAGE_SIZE = 10;
 
 interface MerchantDelegationAuthorizationPanelProps {
@@ -46,16 +33,6 @@ function capabilityList(codes: readonly string[]): string {
 	return codes.map(delegationCapabilityLabel).join("、") || "—";
 }
 
-/**
- * 「範圍變更」欄的內容。
- *
- * 只畫差異，完整清單收進可展開的面板 —— 兩份完整清單並排會把這一格撐成四五行，而
- * 「這一次動了什麼」正是集合減法的結果，讓讀的人自己算等於這張表沒做完它的工作。
- *
- * 「範圍未變更」不寫成「—」：那與「首次開通」（before 為空）在畫面上長得一樣，而兩者
- * 是相反的事。首次開通也不寫成「＋ 九項全部」了事 —— 標出「首次開通」才看得出這是開通
- * 而不是擴權。
- */
 function ScopeChangeCell({
 	before,
 	after,
@@ -115,11 +92,6 @@ function ScopeChangeCell({
 	);
 }
 
-/**
- * 「為什麼無效」。`effective` 是伺服端以 now() 逐列評估的結果，**這裡只負責解釋它**
- * ——不從三個時間欄自行推導 effective 與否，客戶端重算一次就會有兩套答案，而其中
- * 一套會在邊界時刻說謊。
- */
 function ineffectiveReason(authorization: DelegationAuthorization): string {
 	if (authorization.revokedAt) {
 		return `已於 ${formatClockTime(authorization.revokedAt)} 撤回`;
@@ -161,11 +133,6 @@ export default function MerchantDelegationAuthorizationPanel({
 		retry: false,
 	});
 
-	/**
-	 * 能力目錄只在對話框開啟時才取（`enabled`），而不是進分頁就抓：它是全域常數型的
-	 * 資料，每開一次商家頁就打一次是白費的往返。取不到就 fail-closed —— 對話框保持
-	 * 在 blocked 狀態，不退回本地依賴表。
-	 */
 	const catalogQuery = useQuery({
 		queryKey: ["delegation-capability-catalog"],
 		queryFn: getDelegationCapabilityCatalog,

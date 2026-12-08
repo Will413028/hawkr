@@ -37,7 +37,6 @@ func doRekeyReq(t *testing.T, r *gin.Engine, method, path string) *httptest.Resp
 	return w
 }
 
-// GetSellerProductDetail：request 欄位帶 surrogate；:630 guard 以 surrogate 比對 CreatedBy
 func TestGetSellerProductDetail_ComparesCreatedByAgainstSurrogate(t *testing.T) {
 	var gotReqAccountID int64
 	mock := &mockProductServiceClient{
@@ -80,8 +79,6 @@ func TestGetSellerProductDetail_RawAccountIDDoesNotMatchOwner(t *testing.T) {
 	assertCode(t, parseJSON(t, w.Body), 403)
 }
 
-// GetSellerProductSkus：request 欄位帶 surrogate；owner guard 以 surrogate 比對 CreatedBy
-// （#1558 跟進：ListSellerSkus 原本 /app 路由漏用 resolver，重開過店的賣家會鎖死自己非上架中商品的 SKU）
 func TestGetSellerProductSkus_PassesSurrogate(t *testing.T) {
 	var gotReqAccountID int64
 	mock := &mockProductServiceClient{

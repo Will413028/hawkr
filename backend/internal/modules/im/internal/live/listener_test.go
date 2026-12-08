@@ -48,7 +48,6 @@ func (f *fakeConn) Wait(ctx context.Context, _ time.Duration) (string, bool, err
 func (f *fakeConn) Alive(context.Context) (time.Time, error) { return f.alive, nil }
 func (f *fakeConn) Close(context.Context)                    {}
 
-// 重連迴圈：失敗以注入的 Sleep 退避（記錄每次等多久），連線成功後退避重置，重連成功後對訂閱發 epoch 並帶前一條連線的存活時間。
 func TestListenLoopBacksOffResetsAndSignalsEpoch(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -102,7 +101,6 @@ func TestListenLoopBacksOffResetsAndSignalsEpoch(t *testing.T) {
 	}
 }
 
-// 第一條連線的 epoch 帶的是啟動時讀到的資料庫時間：在第一次 LISTEN 成功之前就開的串流也會補洞。
 func TestFirstConnectionEpochCarriesTheStartupDatabaseTime(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -133,7 +131,6 @@ func TestFirstConnectionEpochCarriesTheStartupDatabaseTime(t *testing.T) {
 	}
 }
 
-// 讀不到資料庫時間就退避重試，成功之前不撥號。
 func TestListenLoopRetriesTheStartupTimeBeforeDialing(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())

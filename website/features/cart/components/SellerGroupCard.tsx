@@ -11,8 +11,7 @@ import { CartProductTile } from "./CartProductTile";
 interface SellerGroup {
 	sellerName: string;
 	sellerStoreId: string;
-	/** Canonical storefront segment (`store_code`) when the cart wire carries
-	 *  one — see `sellerPath` (#365). */
+
 	sellerStoreCode?: string;
 	sellerLogoUrl?: string;
 	sellerCity?: string;
@@ -23,7 +22,7 @@ interface SellerGroup {
 
 interface Props {
 	group: SellerGroup;
-	/** 店家卡片（BatchGetStores）的呈現；還沒讀到或沒有卡片時是 undefined，此時不顯示進店連結。 */
+
 	storeView?: StoreCardView;
 	groupKey: string;
 	isLocked: boolean;
@@ -43,10 +42,6 @@ function ntFormat(n: number) {
 	return `NT$ ${Math.max(0, Math.round(n)).toLocaleString()}`;
 }
 
-/**
- * One seller's bucket in the cart: header (avatar + name + location +
- * selection state) → item tiles.
- */
 export function SellerGroupCard({
 	group,
 	storeView,

@@ -336,7 +336,6 @@ func TestAuthorization(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "")
 }
 
-// 申請開店（豁免宣告，帳號還不是賣家）建立店家並授予角色；新店的 GetMyStore 列出還缺的曝光條件。
 func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -365,7 +364,6 @@ func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	wantCode(t, err, connect.CodeAlreadyExists, "")
 }
 
-// 輸入不合法時不建店、不授予角色；沒有店家的帳號讀自己的店是 not_found。
 func TestApplyStoreWithAnInvalidTownCodeCreatesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -388,8 +386,6 @@ func TestApplyStoreWithAnInvalidTownCodeCreatesNothing(t *testing.T) {
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 }
 
-// 同意的文件不對時，錯誤到 client 手上的樣子：版本落後是 failed_precondition 加 reason AGREEMENT_OUTDATED；種類不對是
-// invalid_argument，欄位指向 accepted_agreements。兩者都不建店。
 func TestApplyStoreAgreementErrorsReachTheClient(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -487,7 +483,6 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 	}
 }
 
-// CompleteMyStoreOnboarding 標記完成、冪等（已完成時 etag 不變），過期的 etag 是 VERSION_CONFLICT。
 func TestCompleteMyStoreOnboardingIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -608,8 +603,6 @@ func TestUpdateMyStoreVersionConflictAndMissingEtag(t *testing.T) {
 	}
 }
 
-// logo 與封面隨 UpdateMyStore 的 staged token 一起換，logo 滿足曝光條件；沒列進 update_mask 的不換；只有空白的 token
-// 指向請求的欄位。
 func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -650,7 +643,6 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	}
 }
 
-// 停權的賣家：寫入得到 permission_denied 與 SELLER_SUSPENDED，讀自己的店與關店仍可以。
 func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -691,8 +683,6 @@ func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound, "")
 }
 
-// 儀表板經完整的入口：訂單來源（舊服務）壞掉時只有銷售與訂單狀態不設，粉絲與瀏覽數來自單體自己的模組，照樣有值；期間一直有。
-// fixture 注入寬鬆的 DashboardBudget：粉絲與瀏覽數是真的 DB 讀取，測的是「來源壞掉只影響自己的區塊」，不是機器夠不夠快。
 func TestDashboardKeepsTheSectionsWhoseSourcesWorkWhenOrdersAreDown(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -718,7 +708,6 @@ func TestDashboardKeepsTheSectionsWhoseSourcesWorkWhenOrdersAreDown(t *testing.T
 	}
 }
 
-// 隨帳號刪除等待中的店家：寫入與關店是 failed_precondition，讀自己的店仍可以。
 func TestStoreWaitingForDeletionRejectsWritesButCanBeRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

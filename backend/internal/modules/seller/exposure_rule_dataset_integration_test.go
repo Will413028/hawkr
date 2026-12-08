@@ -23,12 +23,6 @@ type exposureCase struct {
 	exposableAt map[time.Duration]bool
 }
 
-// 曝光規則只寫在 seller 的 SQL（seller.pub_exposable_stores(at)，條件在 store_requirement_flags 與 effective_measures）。Go 只把讀出來的
-// 條件對應到 Requirement，「全部條件的 AND」在 Go（needs 表的 CapPublicListing）與 SQL 各寫一次。這個資料集鎖住四條路徑在每家店、
-// 每個評估時刻都相等：SQL 函式直接查、Module.ExposableStores（exposure.Classify 讀同一個函式）、CapabilitiesOf 的 PUBLIC_LISTING（Go 的
-// AND）與人工標註；缺項與人工標註相等（每個條件只缺它自己）；開通條件等於申請核准且收款帳戶的轉帳能力啟用。
-// 資料集含每個生命週期、個資清理、缺 logo 與鄉鎮市區、KYC 申請的每個狀態、沒有申請、沒有收款帳戶、收款帳戶的每個狀態，
-// 以及有固定期間的停權（剛好結束、早 1µs）、開放式 RISK、解除的 RISK（結束在下一刻）、警告、預告終止（剛好生效、早 1µs）。
 func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -238,10 +232,6 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	}
 }
 
-// 曝光條件 has_store_name 只看 NOT NULL，靠 stores_store_name_check 保證有值就不是空白，而且「空白」與寫入端的 strings.TrimSpace 同一個集合
-// （unicode.IsSpace）。直接以 SQL 寫入（繞過寫入端）：每個 unicode.IsSpace 的碼位（逐一列舉全部碼位，不是手抄的清單），單獨、在開頭、在結尾
-// 都被這一條擋下；夾在中間、以及 TrimSpace 不清的鄰近碼位（零寬空白、蒙古文母音分隔符、BOM、word joiner、控制字元）可以寫入，而且
-// 與 Go 的判斷相同。mutation：CHECK 改回一參數的 btrim → tab、NBSP、U+3000 等 24 個碼位寫入成功，失敗。
 func TestStoreNameCheckRejectsEveryUnicodeSpaceAtEitherEnd(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

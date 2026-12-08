@@ -45,7 +45,6 @@ type Step =
 	| { at: number; end: true }
 	| { at: number; fail: ConnectError };
 
-/** 一條連線的腳本：`at` 是連線開啟後的毫秒；到了 `end` 就正常結束。 */
 function connection(steps: Step[]) {
 	return async function* (
 		signal: AbortSignal,

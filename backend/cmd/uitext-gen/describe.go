@@ -10,10 +10,6 @@ import (
 
 const staffNote = "受眾：後台員工"
 
-// SyncDescriptions 依 §1.3 把 description 同步進來源語系的來源檔（記憶體中）：
-// enum 值的名詞、變體、staff 的 description ＝ descriptionOverride ?? proto 註解，再接 note；staff 附受眾。
-// 沒有 proto 來源的 key（訊息句、common.*）的 description 是手寫的，這裡只檢查非空。
-// 值沒有註解時退回列舉型別的註解加上值名，兩者都沒有就失敗（每個 key 都要有說明，§2.2 第 6 條）。
 func (m *Model) SyncDescriptions() error {
 	var errs errList
 	src := m.Catalog[m.Config.SourceLocale]

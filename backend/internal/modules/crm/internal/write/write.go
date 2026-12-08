@@ -1,4 +1,3 @@
-// Package write 是 crm 的寫入路徑：客戶分類與標籤。所有寫入帶 store_id（呼叫者由 seller session 決定），use case 自己開 transaction。
 package write
 
 import (
@@ -23,19 +22,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Buyers 是寫入的買家守門（buyer 公開 API）：transaction 內以 FOR KEY SHARE 確認買家尚未關閉，已關閉與不存在回 NotFound。
 type Buyers interface {
 	LockNotClosed(ctx context.Context, buyerID int64) error
 }
 
-// Stores 是寫入的店家守門（seller 公開 API）：transaction 內以 FOR KEY SHARE 確認店家尚未退場，已退場與不存在回 NotFound。
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
-	// Store 讀店家此刻的狀態（含停權的推導），給 authorize 在 transaction 內檢查賣家能力。
+
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-// Deps 是寫入路徑的依賴。
 type Deps struct {
 	DB     *db.DB
 	Buyers Buyers
@@ -44,10 +40,8 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是寫入路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立寫入路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -99,7 +93,6 @@ func nameTaken(ctx context.Context) error {
 	return model.WithReason(apperr.AlreadyExists("%s", text.CrmTagNameTaken(uitext.LocaleFrom(ctx))), model.ReasonTagNameTaken)
 }
 
-// NormalizeTagName 去頭尾空白並檢查長度（1 到 MaxTagNameRunes 個字元）；空白或超長回 InvalidInput。
 func NormalizeTagName(ctx context.Context, name string) (string, error) {
 	n := trimtext.Trim(name)
 	if r := utf8.RuneCountInString(n); r < 1 || r > model.MaxTagNameRunes {
@@ -131,7 +124,6 @@ func loadCustomer(ctx context.Context, q *store.Queries, storeID, buyerID int64)
 	return customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.OrderCount, r.FirstOrderAt)
 }
 
-// SetCustomerType 設定店家對買家的分類，回傳寫入當下的客戶。分類值不在值域回 InvalidInput；店家沒有這位客戶（沒有列）回 NotFound。
 func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t model.CustomerType) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err
@@ -160,7 +152,6 @@ func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t
 	return out, err
 }
 
-// CreateTag 建立標籤。名稱撞同店的標籤回 AlreadyExists；超過每店上限回 FailedPrecondition；店家已退場（守門 LockNotRetired 回 NotFound）回 NotFound（標籤不存在）。
 func (s *Service) CreateTag(ctx context.Context, storeID int64, name string) (model.Tag, error) {
 	if storeID <= 0 {
 		return model.Tag{}, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
@@ -207,7 +198,6 @@ func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID i
 	return nil
 }
 
-// RenameTag 改標籤名稱，回傳寫入當下的標籤。標籤不存在（或屬於別家店）回 NotFound，撞同店的別個標籤回 AlreadyExists。
 func (s *Service) RenameTag(ctx context.Context, storeID int64, tagID uuid.UUID, name string) (model.Tag, error) {
 	if storeID <= 0 {
 		return model.Tag{}, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
@@ -242,7 +232,6 @@ func (s *Service) RenameTag(ctx context.Context, storeID int64, tagID uuid.UUID,
 	return out, err
 }
 
-// DeleteTag 刪標籤；客戶身上的關聯由 FK cascade 刪除。標籤不存在回 NotFound。
 func (s *Service) DeleteTag(ctx context.Context, storeID int64, tagID uuid.UUID) error {
 	if storeID <= 0 {
 		return fmt.Errorf("crm：店家 %d 不是正整數", storeID)
@@ -266,9 +255,6 @@ func (s *Service) DeleteTag(ctx context.Context, storeID int64, tagID uuid.UUID)
 	})
 }
 
-// AddCustomerTags 替客戶貼上一批標籤（名稱不存在的先建立）。整批是一個 transaction：任何一步失敗，整批都沒有寫入，並回傳那個錯誤。
-// 客戶不存在回 NotFound；names 為空或超過 MaxTagsPerCall、名稱不合法回 InvalidInput；超過每店或每位客戶的上限回 FailedPrecondition。
-// 已貼過的標籤略過（冪等）。
 func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, names []string) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err
@@ -359,7 +345,6 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 	return out, err
 }
 
-// RemoveCustomerTag 移除客戶身上的一個標籤，回傳移除之後（同 transaction）的客戶。冪等：沒有這個關聯不是錯誤（移除後的狀態與呼叫者要的一致）。
 func (s *Service) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, tagID uuid.UUID) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err

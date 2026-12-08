@@ -1,10 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL，驗 B07 寫入面（§7.3.5 K01／K07／K11／K13）。
-//
-// 這些規則**沒有一條**是單元測試驗得到的：ON CONFLICT DO NOTHING 的 rows=0、
-// 四條 CAS 的述詞邊界、以及 chk_invcomp_resolved_pair 這條雙向等式——K13 少寫
-// 一句 `resolved_at = NULL` 會當場 23514，而 fake 不會有 CHECK。
 package postgres
 
 import (
@@ -39,11 +34,6 @@ func newComplaintInput(id, issuerID, docID, buyerID int64, orderNo string, now t
 	}
 }
 
-// K01：建案落地，且同一份 document 的第二件案子被 uq_invcomp_open_per_document 擋下。
-//
-// 🔴 擋下的形狀必須是 inserted=false 而不是 error：ON CONFLICT DO NOTHING 若指名了
-// conflict target，衝突會變成 23505 而整個交易 aborted（25P02），之後那句「查既有案件」
-// 的 SELECT 會炸成 500，而正確行為是回 9310 並導向既有案件。
 func TestIntegration_Complaint_CreateAndOpenPerDocumentUniqueness(t *testing.T) {
 	repo, ctx, issuerID, docID, orderNo := newComplaintFixture(t)
 	now := time.Now().UTC()
@@ -69,7 +59,6 @@ func TestIntegration_Complaint_CreateAndOpenPerDocumentUniqueness(t *testing.T) 
 	}
 }
 
-// K07：三條述詞（狀態、買家、版本）逐條驗，任一不成立即 rows=0。
 func TestIntegration_Complaint_EscalateByBuyerGuards(t *testing.T) {
 	repo, ctx, issuerID, docID, orderNo := newComplaintFixture(t)
 	now := time.Now().UTC()
@@ -105,8 +94,6 @@ func TestIntegration_Complaint_EscalateByBuyerGuards(t *testing.T) {
 	}
 }
 
-// K11：撤回**不寫 resolved_at**（chk_invcomp_resolved_pair 只綁 RESOLVED／VIOLATION_CONFIRMED，
-// 寫了反而 23514），且撤回後該 document 可以再建一件（WITHDRAWN 不在唯一索引的述詞內）。
 func TestIntegration_Complaint_WithdrawLeavesResolvedAtNullAndFreesTheDocument(t *testing.T) {
 	repo, ctx, issuerID, docID, orderNo := newComplaintFixture(t)
 	now := time.Now().UTC()
@@ -142,10 +129,6 @@ func TestIntegration_Complaint_WithdrawLeavesResolvedAtNullAndFreesTheDocument(t
 	}
 }
 
-// K13：重開必須在同一句 UPDATE 內清空 resolved_at。
-//
-// 🔴 這是本檔最重要的一支：少寫 `resolved_at = NULL`，每一次重開都會以 23514 失敗，
-// 而 fake 沒有 CHECK ⇒ 單元測試會全綠。
 func TestIntegration_Complaint_ReopenClearsResolvedAtAndEnforcesQuota(t *testing.T) {
 	repo, ctx, issuerID, docID, orderNo := newComplaintFixture(t)
 	now := time.Now().UTC()
@@ -202,8 +185,6 @@ func TestIntegration_Complaint_ReopenClearsResolvedAtAndEnforcesQuota(t *testing
 	}
 }
 
-// 時間軸：買家事件的 action 必須是 NULL，而 actor_account_id 不得為空
-// （chk_invcompev_actor_id：actor_type <> 'SYSTEM' ⇒ 非空）。
 func TestIntegration_Complaint_AppendEventKeepsActionNullForBuyer(t *testing.T) {
 	repo, ctx, issuerID, docID, orderNo := newComplaintFixture(t)
 	now := time.Now().UTC()

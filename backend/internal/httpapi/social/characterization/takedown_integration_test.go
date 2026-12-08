@@ -91,7 +91,6 @@ func wantCode(t *testing.T, what string, err error, want connect.Code) {
 	}
 }
 
-// 內容下架之後的店主限制與理由（A7-D28 第 1、2 點）：每一條各一個測試，共用同一個單體與資料庫，各自用新的店與貼文。
 func TestContentTakedownThroughConnect(t *testing.T) {
 	m := startMonolith(t)
 

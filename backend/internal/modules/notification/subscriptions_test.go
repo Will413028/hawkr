@@ -73,8 +73,6 @@ func subscribedTypes(subs []subscription) map[string][]string {
 	return out
 }
 
-// 每個被訂閱的單體事件都對應至少一個已註冊的型別（清除訂閱者除外），型別名稱要在註冊表裡，而且只能是同步訂閱者可以登記的型別
-// （公告與 fan-out 的子型別只由各自的派送建立）。
 func TestEverySubscriptionMapsToRegisteredTypes(t *testing.T) {
 	subs := (&Module{}).subscriptions()
 	for _, s := range subs {
@@ -103,7 +101,6 @@ func TestEverySubscriptionMapsToRegisteredTypes(t *testing.T) {
 	}
 }
 
-// 每個已註冊的型別都有訂閱者登記它；明列的例外只有公告（Fanout，後台建立）與 fan-out 的子型別（Spawned，由已被訂閱的母意圖展開）。
 func TestEveryRegisteredTypeHasASubscriptionOrIsAnnouncementOrSpawned(t *testing.T) {
 	subscribed := map[string]bool{}
 	for _, s := range (&Module{}).subscriptions() {
@@ -135,7 +132,6 @@ func hasSubscribedParent(child string, subscribed map[string]bool) bool {
 	return false
 }
 
-// 裁決表的每個非「不做」事件都有訂閱，登記的型別與裁決一致；表裡沒有裁決的通知訂閱也會紅。
 func TestSubscriptionsMatchTheEventAdjudication(t *testing.T) {
 	got := subscribedTypes((&Module{}).subscriptions())
 	for event, want := range adjudicatedEvents {

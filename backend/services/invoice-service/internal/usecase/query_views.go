@@ -234,13 +234,6 @@ var receiptStateNotices = map[string]string{
 	orderInvoiceStateOrderCancelled:  "訂單已取消，不會產製收據",
 }
 
-// StateNoticeFor 依文件種類選文案。**這是唯一的取用入口**——直接查
-// orderInvoiceStateNotices 就是本次 bug 的形狀。
-//
-// documentKind 為空字串（零 document 的訂單，還沒決定要開什麼）⇒ 走發票那份：
-// 那時買家看到的是「付款完成後會立即開立發票」，而絕大多數訂單確實如此；
-// 免用發票賣家的訂單在付款前就已知道會走收據線嗎？**不知道**——決策樹在
-// order.paid 才跑。這一格是誠實的預設值，不是遺漏。
 func StateNoticeFor(documentKind, state string) string {
 	if documentKind == codemeta.InvoiceDocumentKindReceipt.Value {
 		if s, ok := receiptStateNotices[state]; ok {
@@ -250,13 +243,8 @@ func StateNoticeFor(documentKind, state string) string {
 	return orderInvoiceStateNotices[state]
 }
 
-// ReceiptShippingFeeNotice 是 ShippingFeeNotice 的收據版本（#3026）。
-//
-// 原句逐字提到兩次「發票」，掛在收據上就是把收據講成發票。句型與資訊量保持一致：
-// 要說的是同一件事（運費已在總額內、另列的物流明細不是第二份憑證）。
 const ReceiptShippingFeeNotice = "物流費用已包含在本張收據的總額中，另列的物流明細不是另一張收據。"
 
-// ShippingFeeNoticeFor 依文件種類選運費說明。
 func ShippingFeeNoticeFor(documentKind string) string {
 	if documentKind == codemeta.InvoiceDocumentKindReceipt.Value {
 		return ReceiptShippingFeeNotice
@@ -264,25 +252,8 @@ func ShippingFeeNoticeFor(documentKind string) string {
 	return ShippingFeeNotice
 }
 
-// ShippingFeeNotice 是 B04／B05 底部 info banner 的定版字串（58A §B04 畫面表，#3031）。
-//
-// 🔴 **逐字，不得改寫**：58A 兩處都寫「逐字顯示後端 shippingFeeNotice」，B05 那頁還註明
-// 「本頁沒有該欄位時用同一句常數」⇒ 前端有一份硬編碼的同句話，兩邊一旦漂移，
-// 同一個買家在兩個頁面會看到兩種說法。
 const ShippingFeeNotice = "物流費用已包含在本張發票的銷售額中，另列的物流明細不是另一張發票。"
 
-// CorrectionStatusNotices 是 B06 進度卡（端點 11／12）每個 status 的逐字文案（#3031）。
-//
-// 🔴 **「前端不解析 statusNotice」與「statusNotice 沒有內容」是兩件事**，程式碼原本的
-// 註解把它們混成一件（寫著「這一欄沒有被規定的內容」）：58A §B06 逐字寫著
-// 「`statusNotice`→成功 toast 的 body（逐字）」——前端**顯示**它，只是不**解析**它去
-// 決定行為（那是 rejectReasonCode 的職責）。恆為空字串的結果是那個 toast 沒有內文。
-//
-// 文案規約沿用 orderInvoiceStateNotices：說買家下一步該預期什麼，不承諾本服務管不到的事
-// （例如退款）。
-//
-// ⚠️ REJECTED 只給一句中性的引導：真正的原因由 rejectReasonCode 決定文案，
-// 在這裡再寫一次會變成第二份真相，而兩份必然漂移。
 var CorrectionStatusNotices = map[string]string{
 	codemeta.InvoiceCorrectionStatusRequested.Value:             "已收到您的修改需求，正在確認可否修改",
 	codemeta.InvoiceCorrectionStatusRejected.Value:              "這次修改無法進行，請見下方原因",

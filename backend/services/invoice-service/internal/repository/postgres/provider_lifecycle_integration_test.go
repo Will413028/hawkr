@@ -1,15 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL，守的是 §6.1.8／§6.1.13 那八支狀態轉移的三種失效形狀，
-// 而三種在單元測試裡**全部驗不到**：
-//
-//	① **allowed-from 的邊界**：CAS 的 rows=0 是靜默的（不拋例外、不告警），
-//	   而 fake 的 ok 旗標是測試自己設的——它證明「呼叫端有處理 rows=0」，
-//	   證明不了「SQL 的述詞真的排除了那個狀態」。
-//	② **DB CHECK**：chk_ipa_cutover_requires_verified／chk_ipa_active_verified／
-//	   chk_ipa_rotation（雙向等式）。fake 沒有 CHECK ⇒ 對它們的鑑別力是零。
-//	③ **uq_ipa_fingerprint 的 partial 述詞**：REVOKED 不在述詞內 ⇒ 撤銷會釋放名額。
-//	   那是 §5 I-37 的第二向，賣家關店重開能不能綁回同一組憑證取決於它。
 package postgres
 
 import (
@@ -65,10 +55,6 @@ func seedProviderAccount(ctx context.Context, t *testing.T, pool *pgxpool.Pool, 
 
 func uniqueAppKey() string { return fmt.Sprintf("AK%d", time.Now().UnixNano()) }
 
-// TestIntegration_SetAutomationCutover_OnlyFromActive 驗 I-61 的 allowed-from。
-//
-// 🔴 這一支是單元測試的鏡像不了的那一半：fake 的 cutoverOK 旗標是測試自己設的，
-// 它證明「呼叫端把 rows=0 當守衛不成立」，證明不了述詞真的只放行 ACTIVE。
 func TestIntegration_SetAutomationCutover_OnlyFromActive(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -114,11 +100,6 @@ func TestIntegration_SetAutomationCutover_OnlyFromActive(t *testing.T) {
 	}
 }
 
-// TestIntegration_LandVerification_NilVerifiedAtBreaksCutoverCheck 是 CHECK 的專屬斷言。
-//
-// 🔴 這一支證明的是「呼叫端**必須**逐次明給 verified_at」這條規則的必要性：
-// 落失敗狀態時傳 nil，chk_ipa_cutover_requires_verified 會在該列已設切點時當場 23514。
-// 單元測試對它的鑑別力是零（fake 沒有 CHECK），而失效形狀是 prod 上的一句 500。
 func TestIntegration_LandVerification_NilVerifiedAtBreaksCutoverCheck(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -243,14 +224,6 @@ func TestIntegration_SuspendAndRevoke_AllowedFrom(t *testing.T) {
 	}
 }
 
-// TestIntegration_Revoke_KeepsCutoverAndReleasesFingerprint 是 P16 的兩條後果。
-//
-//	① automation_cutover_at **保留不清空**：歷史訂單的模式判定要用它。
-//	② uq_ipa_fingerprint 的 partial 述詞不含 REVOKED ⇒ 撤銷**釋放名額**，
-//	   賣家關店重開能綁回同一組憑證（§5 I-37 的第二向）。
-//
-// 第二向在單元測試裡構造不出來（fake 沒有 partial unique），而缺這一向時
-// 「索引寫成無條件唯一」也會綠——症狀是賣家關店重開後永遠設定不了憑證。
 func TestIntegration_Revoke_KeepsCutoverAndReleasesFingerprint(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -290,11 +263,6 @@ func TestIntegration_Revoke_KeepsCutoverAndReleasesFingerprint(t *testing.T) {
 	}
 }
 
-// TestIntegration_RotationLifecycle 驗 P11 → P12／P13 的三個落點都滿足
-// chk_ipa_rotation（(status='ROTATION_PENDING') = (pending_ciphertext IS NOT NULL)）
-// 與 chk_ipa_rotation_triplet（三欄同進同出）。
-//
-// 這兩條 CHECK 在單元測試裡不存在，而「少清一半」的失效形狀是寫入當下 23514。
 func TestIntegration_RotationLifecycle(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

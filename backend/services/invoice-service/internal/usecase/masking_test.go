@@ -56,9 +56,6 @@ func TestMaskCarrierID(t *testing.T) {
 	}
 }
 
-// TestMaskCarrierID_NeverLeaksMoreThanFourRunes 是規則本身的不變式，不是逐格對照：
-// 任何已知型別的輸出，明碼部分恆為 4 個字元（前 2 ＋ 後 2）。
-// 新增載具型別時若寫錯 slice 邊界，本支會抓到，而逐格表格不會（沒有那一列）。
 func TestMaskCarrierID_NeverLeaksMoreThanFourRunes(t *testing.T) {
 	for _, ct := range []string{amegoCarrierMobileBarcode, amegoCarrierCitizenCert} {
 		for _, v := range []string{"/T7R3U+P", "AB12345678901234", "ABCDEF", "ABCDEFGHIJKLMNOPQRST"} {

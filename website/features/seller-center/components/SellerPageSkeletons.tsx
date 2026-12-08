@@ -1,20 +1,3 @@
-/**
- * Per-page skeleton rows for the seller workspace. Each component mirrors
- * the column semantics and responsive geometry of its real-data sibling.
- * Content-dependent text wrapping, extra badges and row counts remain data-driven.
- *
- * Naming: <{Page}TableSkeletonRows> — drop straight inside the page's
- * `<tbody>`. They render React fragments of `<tr>` so the page keeps its
- * own `<table>` chrome (which carries column widths from the `<thead>`).
- *
- * For non-table surfaces (posts list, coupon list, dashboard panels):
- * each gets a self-contained skeleton that owns its outer layout.
- *
- * If you need a generic-shape table, use <SellerTableSkeletonRows> from
- * `./SellerSkeletons.tsx` instead — that one fills every cell with a
- * single bar and is fine when the column semantics don't carry visual
- * weight.
- */
 import * as React from "react";
 import "@/styles/components/seller-mobile-disclosure.css";
 import { SellerTableSkeletonRows } from "./SellerSkeletons";
@@ -26,8 +9,6 @@ function useRowKeys(count: number, prefix: string): string[] {
 	);
 }
 
-/** Shared bars stay inside the real cells so table widths, phone labels and
- * sticky/hidden columns have the same layout during the initial request. */
 const bone = "seller-skeleton__bone";
 
 type CellProps = {
@@ -144,7 +125,6 @@ interface RowsProps {
 	rows?: number;
 }
 
-/** Columns and checkbox visibility match the orders table. */
 export function SellerOrdersSkeletonRows({ rows = 6 }: RowsProps) {
 	return (
 		<>
@@ -169,7 +149,6 @@ export function SellerOrdersSkeletonRows({ rows = 6 }: RowsProps) {
 	);
 }
 
-/** Delegated lists omit social/date columns and may omit the bulk checkbox. */
 export function SellerProductsSkeletonRows({
 	rows = 6,
 	delegated = false,
@@ -273,7 +252,6 @@ interface PostsSkeletonProps {
 	delegated?: boolean;
 }
 
-/** Uses the production cover, text, chip and action layout. */
 export function SellerPostsSkeleton({
 	count = 4,
 	delegated = false,
@@ -318,8 +296,6 @@ export function SellerPostsSkeleton({
 	);
 }
 
-/** Phone records use the same 56px summary and 32px leading image as the
- * collapsed production disclosure, rather than the desktop feed card. */
 export function SellerMobileDisclosureSkeleton({
 	count = 4,
 }: {
@@ -380,17 +356,10 @@ function getShimmerDelay(index: number): React.CSSProperties {
 	return { animationDelay: `${delay}s` };
 }
 
-/** Staggered entrance delay for skeleton rows — each row eases in slightly
- *  after the previous one, giving the list a gentle top-down cascade as it
- *  appears (capped so longer lists don't drag). */
 function getEntranceDelay(index: number): React.CSSProperties {
 	return { animationDelay: `${Math.min(index, 5) * 0.07}s` };
 }
 
-/** Coupons list — reuses the real `.seller-coupons__*` grid (2-up cards,
- *  each `chip · main · state · actions`) so the skeleton lays out exactly
- *  like the loaded list with zero layout shift. Shimmer bars stand in for
- *  the value, title, meta rows, status pill and action buttons. */
 export function SellerCouponsSkeleton({ count = 4 }: CouponsSkeletonProps) {
 	const keys = useRowKeys(count, "skel-coupon");
 	return (
@@ -452,8 +421,6 @@ export function SellerCouponsSkeleton({ count = 4 }: CouponsSkeletonProps) {
 	);
 }
 
-/** Dashboard — hero stat (large) + 3 mini stats + 2 panels (todos +
- *  pending shipments). Composition of smaller pieces. */
 export function SellerDashboardSkeleton() {
 	return (
 		<div
@@ -500,7 +467,6 @@ export function SellerDashboardSkeleton() {
 	);
 }
 
-/** Invoice overview has a tax banner, three status panels and recent records. */
 export function SellerInvoiceOverviewSkeleton() {
 	return (
 		<div

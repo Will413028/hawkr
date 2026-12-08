@@ -1,10 +1,3 @@
-/**
- * Carries the just-confirmed orderNos across the PayUni redirect (same-tab
- * sessionStorage survives the cross-origin round-trip) so the success page can
- * fire one purchase per order, and dedups so a refresh of the success page
- * does not re-fire.
- */
-
 const PENDING_KEY = "hawkr:pending_purchase";
 const TRACKED_PREFIX = "hawkr:purchase_tracked:";
 
@@ -33,7 +26,6 @@ export function clearPendingPurchase(): void {
 	} catch {}
 }
 
-/** Returns true the first time an orderNo is seen; false on refresh/re-entry. */
 export function markPurchaseTracked(orderNo: string): boolean {
 	if (typeof sessionStorage === "undefined") return true;
 	const key = `${TRACKED_PREFIX}${orderNo}`;

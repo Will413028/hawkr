@@ -50,10 +50,6 @@ func validateSubmit(in *model.SubmitReportInput) (store.InsertReportParams, erro
 	return params, nil
 }
 
-// Submit 提出檢舉（登入的買家）。店家必須存在（已關閉的也可以檢舉）；呼叫者登入（AccountID）而且店家屬於他的帳號時回 invalid_argument（StoreID）。
-// 去重的期間內（同買家、同店家、同類別、同一個台北日）已有還沒有結果的通報時，這次的內容補充到它
-// （Supplemented）：每筆通報最多 MaxSupplements 則，已達上限時回 failed_precondition。每次送出都在同一個
-// transaction 發 ReportReceived（新的檢舉或補充）。已有結果的通報不再比對：這次是新的檢舉。佐證在寫入的 transaction 內 Confirm（只 Confirm，從不 MarkDeleted），任何一步失敗整筆回滾。
 func (s *Service) Submit(ctx context.Context, in model.SubmitReportInput) (model.SubmitReportResult, error) {
 	params, err := validateSubmit(&in)
 	if err != nil {
@@ -185,8 +181,6 @@ func (s *Service) appendSupplement(ctx context.Context, q *store.Queries, locked
 	return events.Publish(ctx, s.d.Events, received)
 }
 
-// AddSupplement 是檢舉人為自己還沒有結果的通報主動補充。別人的或不存在的通報一律 NotFound；通報已有結果回
-// failed_precondition；寫入走 appendSupplement，與去重併入的補充同一串、同一個上限。回傳補充之後的通報（含全部補充與佐證）。
 func (s *Service) AddSupplement(ctx context.Context, in model.AddSupplementInput) (model.Report, error) {
 	if in.BuyerID <= 0 {
 		return model.Report{}, apperr.InvalidInputOn([]string{"BuyerID"}, "ID 必須為正數")
@@ -243,7 +237,6 @@ func errMyReportNotFound(ctx context.Context) error {
 	return apperr.NotFound("%s", text.ReportMyNotFound(uitext.LocaleFrom(ctx)).Text)
 }
 
-// BuyerReport 讀檢舉人自己的一筆通報（含補充與佐證）；別人的或不存在的是 NotFound。
 func (s *Service) BuyerReport(ctx context.Context, buyerID int64, reportID uuid.UUID) (model.Report, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return model.Report{}, err
@@ -294,7 +287,6 @@ func (s *Service) duplicate(ctx context.Context, q *store.Queries, params store.
 	})
 }
 
-// Report 讀取一筆通報的後台檢視：補充、佐證、此刻可以做的動作與 etag（Version）。
 func (s *Service) Report(ctx context.Context, reportID uuid.UUID) (model.AdminReport, error) {
 	var out model.AdminReport
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -305,8 +297,6 @@ func (s *Service) Report(ctx context.Context, reportID uuid.UUID) (model.AdminRe
 	return out, err
 }
 
-// AdminReports 是 admin 的通報清單：可依處理狀態、生效的類別（案件裡的是平台判定類別，其他是檢舉人選的類別）、店家、案件與「可以當認定的來源」篩選。預設新到舊；待分案與案件的成員
-// 舊到新（等最久的在最前面）。清單與單筆的 can_* 由同一個 Availability；每頁的查詢數固定，與頁大小無關。
 func (s *Service) AdminReports(ctx context.Context, in model.ReportListInput) (model.AdminReportPage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {
@@ -382,7 +372,6 @@ func (s *Service) AdminReports(ctx context.Context, in model.ReportListInput) (m
 	return page, err
 }
 
-// BuyerReports 是登入的檢舉人自己的通報，新到舊。
 func (s *Service) BuyerReports(ctx context.Context, in model.BuyerReportListInput) (model.ReportPage, error) {
 	if err := model.Positive(in.BuyerID); err != nil {
 		return model.ReportPage{}, err

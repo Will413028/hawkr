@@ -23,27 +23,20 @@ interface ClarifyQuestionCardProps {
 		optionId: string;
 		optionLabel: string;
 	}) => void;
-	/** 卡片內的自由文字答案。crop_disambiguation 的 allowFreeText=true 時
-	 * 用來重新查找品項；不帶 crop-other。 */
+
 	onSubmitFreeText?: (freeText: string) => void;
-	/** 跳過這題（僅選填欄位；必填欄位由呼叫端不傳這個 prop 來隱藏按鈕）。
-	 * 未傳＝不渲染跳過按鈕。 */
+
 	onSkip?: (payload: { slotKey: string; skip: true }) => void;
-	/** quantity 複合問題卡／單位追問卡點選單位（backend-payuni#2442 §4/§5）。
-	 * 複合問題卡會帶上本地已輸入的 freeText 一起送出，單位追問卡只帶
-	 * unitOptionId。未傳＝不渲染單位 chips。 */
+
 	onPickUnit?: (payload: {
 		slotKey: string;
 		unitOptionId: string;
 		unitLabel: string;
 		freeText?: string;
 	}) => void;
-	/** crop_disambiguation 問句選「D 其他」後的自填描述提交
-	 * （品項分類消歧 gate）。未傳＝不渲染 D 子表單提交能力
-	 * （但 D chip 本身仍會展開表單，只是送不出去——理論上呼叫端一律會傳）。 */
+
 	onSubmitCropOther?: (payload: { description: string }) => void;
-	/** 上一題以 chip 作答時，新卡掛載後把焦點還給第一顆選項——
-	 * 鍵盤流程不落回 <body>。 */
+
 	autoFocusFirstOption?: boolean;
 }
 
@@ -70,19 +63,8 @@ const QUESTION_INPUT_HINTS: Record<
 	},
 };
 
-/** 到貨日改用全站共用的 DatePicker（components/ui），不再讓買家手打
- * `YYYY-MM-DD`——手打會踩到後端 `domain.Slots.Apply` 的日期格式驗證，而
- * 錯字要等一次 round trip 才知道。選出來的值本來就是 ISO，正好是 /answers
- * 期待的格式。 */
 const DATE_SLOT_KEY = "delivery_date";
 
-/** 到貨日不能挑今天以前。上限一年——再遠的採購需求在這個流程沒有意義，
- * 而日曆放到 2099 只會讓誤點的成本變高。
- *
- * 「今天」一律以**台北牆上時間**計算，不用 `getFullYear` 家族：那一族跟著
- * 瀏覽器時區跑，人在時差另一邊的買家會拿到差一天的下限（#374／#391 的同一個
- * root cause，`tests/date-formatting-taipei.test.ts` 也會擋）。這裡的日期是台灣
- * 的到貨日，台北時間才是正解。 */
 function taipeiIsoDate(offsetDays: number): string {
 	const parts = taipeiParts(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
 	if (!parts) return "";
@@ -92,21 +74,12 @@ function taipeiIsoDate(offsetDays: number): string {
 }
 
 const DATE_MIN_OFFSET_DAYS = 0;
-/** 365 天：不處理閏年差一天，這是日曆上限不是結算日。 */
+
 const DATE_MAX_OFFSET_DAYS = 365;
 
-/** 品項分類消歧問句（crop taxonomy gate）：
- * 動態 A/B/C 候選＋固定 D「其他」。D 選項不直接送 optionId，而是在本卡展開
- * 描述子表單（見下方 showCropOtherForm）。wire 值已與後端多輪對齊確認，
- * 不得改動。 */
 const CROP_DISAMBIGUATION_SLOT_KEY = "crop_disambiguation";
 const CROP_OTHER_OPTION_ID = "crop-other";
 
-/**
- * 引導式精確釐清的問題卡（B-244 Ask 3；規劃書 §3.3）。一次一題＋
- * 選項 chips：canonical value 出自伺服器白名單，client 只送 optionId。
- * 不是需求快照卡的復活——e2e 釘住需求快照的舊 class 不得存在，這裡全部用新 class。
- */
 export default function ClarifyQuestionCard(props: ClarifyQuestionCardProps) {
 	const questionKey = JSON.stringify(props.question);
 	return <ClarifyQuestionForm key={questionKey} {...props} />;

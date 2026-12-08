@@ -18,22 +18,6 @@ import {
 	useProcurementSession,
 } from "./useProcurementSession";
 
-/**
- * #2549 Phase 3 — justCompletedTurnId。
- *
- * 範圍說明（歷史，2026-08 之前）：`useProcurementSession` 這個 hook 本身在
- * 這個 repo 從未有 render-based 單元測試——`@testing-library/react`／
- * `jsdom`／`react-test-renderer` 都不是本專案的 dependency。`applyTurnResult`
- * 把 `justCompletedTurnId` 設成新 assistant turn id、`submitTurn` 樂觀更新把它
- * 清成 `null`，這兩處寫入點是 hook 內部的 `useCallback` closure，當時無法在
- * 沒有 hook render harness 的情況下獨立驗證，只對 module-level 的純函式
- * `initialState`／`restoredStateFrom` 做直接單元測試。
- *
- * `chore/testing-library-jsdom-setup` 補上 `@testing-library/react`／
- * `jsdom`（per-file `@vitest-environment jsdom`，全域仍是 `node`），下面
- * `applyTurnResult 寫入 justCompletedTurnId` 這個 describe 用 renderHook 真的
- * 掛載這個 hook，把上述已知落差關掉；純函式測試維持不動。
- */
 describe("justCompletedTurnId", () => {
 	it("initialState() 預設為 null（全新對話，尚未有任何一輪完成）", () => {
 		expect(initialState().justCompletedTurnId).toBeNull();
@@ -121,10 +105,6 @@ function renderProcurementSession() {
 	return renderHook(() => useProcurementSession(null, null), { wrapper });
 }
 
-/**
- * `applyTurnResult` 寫入 justCompletedTurnId：用 renderHook 掛載 hook，驗證
- * submitTurn → WatchRun → turn_result → applyTurnResult 這條鏈實際觀察得到的結果。
- */
 describe("applyTurnResult 寫入 justCompletedTurnId（renderHook）", () => {
 	it("WatchRun 帶回 turn_result：justCompletedTurnId 指到新 assistant turn，pendingTurn 回到 false，即時步驟清空", async () => {
 		const submit = vi.fn(() => submitTurnResponse());

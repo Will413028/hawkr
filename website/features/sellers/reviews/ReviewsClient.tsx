@@ -10,12 +10,12 @@ import { sellerReviewItem } from "./reviewItem";
 
 interface ReviewsClientProps {
 	sellerId: string;
-	/** Static rating-summary card (SEO body); does not paginate. */
+
 	statsCard: React.ReactNode;
-	/** First page reviews, rendered in the SSR/ISR HTML (SEO). */
+
 	initialReviews: SellerReviewItem[];
 	initialTotalPages: number;
-	/** 包住分頁的外殼；賣家預覽用它標出邊界放行的翻頁區。 */
+
 	paginationWrapper?: (pagination: React.ReactNode) => React.ReactNode;
 }
 

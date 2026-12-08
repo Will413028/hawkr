@@ -5,18 +5,6 @@ import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
-/**
- * 等待 `authWaiting` 期間的阻擋層。
- *
- * 刻意「不可關閉」：這是身分確認的交接點（等待 → 動作發動，或由
- * LoginRequiredModal 接手），中途關掉只會讓使用者對著一個什麼都不會發生的
- * 頁面。但「不可關閉」不等於「可以不擋」——舊版只畫了一層不透明 backdrop，
- * 後方所有元素仍可 Tab、可點、可捲，畫面被遮住卻還在接受操作。
- *
- * 改建在共用 `Dialog` 上：inert 掉 `.page-wrapper`、鎖住頁面捲動、把焦點收進
- * 面板，全部沿用同一份實作；`isDismissable={false}` 保住不可關閉的設計意圖
- * （Escape 與 backdrop 點擊都不會關）。
- */
 const WATCHDOG_MS = 15000;
 
 export default function AuthGateWaitModal({ open }: { open: boolean }) {

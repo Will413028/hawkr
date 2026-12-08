@@ -18,8 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
-// Owner 是店主的貼文管理、店家範圍的留言與動態數的來源（*social.Module）：店家身分由 handler 以 seller.CurrentStore 推導後交給模組，
-// 賣家能力在模組內檢查（帳號路徑與代行路徑同一個入口），handler 不檢查。
 type Owner interface {
 	CreatePost(ctx context.Context, store seller.Store, in social.CreatePostInput, actor *delegatedactor.Actor) (social.Post, error)
 	UpdatePost(ctx context.Context, store seller.Store, in social.UpdatePostInput, actor *delegatedactor.Actor) (social.Post, error)

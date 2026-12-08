@@ -1,5 +1,3 @@
-// Package interceptor provides gRPC server/client interceptors for logging,
-// correlation ID propagation, metrics, and error handling.
 package interceptor
 
 import (
@@ -37,30 +35,12 @@ func enrichContext(ctx context.Context, logger *zap.Logger) (context.Context, *z
 	return pkglogger.WithLogger(ctx, enriched), enriched
 }
 
-// LoggingOption configures LoggingInterceptor. Options are additive; the zero
-// configuration reproduces the historical behaviour (every non-OK status logs
-// at error level).
 type LoggingOption func(*loggingConfig)
 
 type loggingConfig struct {
 	expectedCodes map[string]map[codes.Code]struct{}
 }
 
-// WithExpectedCodes marks specific (method, status code) pairs as expected
-// business outcomes rather than failures: they log at info level under a
-// ".expected" event instead of error level under ".error". The returned error
-// is untouched — this changes observability only, never the wire contract.
-//
-// Scoping is deliberately per-method and opt-in. Some RPCs answer NotFound as
-// their normal negative answer (a web session lookup for an expired or revoked
-// cookie — a permanent share of real traffic),
-// while for others the very same code means something genuinely went wrong.
-// A blanket "NotFound is never an error" rule would silence the second group
-// too, so there is intentionally no way to express one here: an unlisted method
-// keeps logging at error level, and each entry names the exact codes it excuses.
-//
-// The keys are FULL method names ("/pkg.Service/Method") because that is what
-// grpc.UnaryServerInfo carries; a bare method name never matches.
 func WithExpectedCodes(m map[string][]codes.Code) LoggingOption {
 	return func(c *loggingConfig) {
 		if c.expectedCodes == nil {
@@ -88,8 +68,6 @@ func (c *loggingConfig) isExpected(fullMethod string, code codes.Code) bool {
 	return ok
 }
 
-// LoggingInterceptor returns a gRPC unary server interceptor that logs requests
-// and injects a context-aware logger with trace_id.
 func LoggingInterceptor(logger *zap.Logger, opts ...LoggingOption) grpc.UnaryServerInterceptor {
 	cfg := &loggingConfig{}
 	for _, opt := range opts {
@@ -169,7 +147,6 @@ func LoggingInterceptor(logger *zap.Logger, opts ...LoggingOption) grpc.UnarySer
 	}
 }
 
-// StreamLoggingInterceptor returns a gRPC stream server interceptor that logs streams.
 func StreamLoggingInterceptor(logger *zap.Logger) grpc.StreamServerInterceptor {
 	return func(
 		srv interface{},

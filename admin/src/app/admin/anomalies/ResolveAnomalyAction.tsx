@@ -36,10 +36,6 @@ const LIST_KEYS = [
 	}),
 ];
 
-/**
- * 列上的「結案」入口：每個可結案的物件一顆按鈕（一筆退款可有退款、收回、補差額），開對話框收結果與證據，
- * 成功後重讀三個列表（結案會改變付款、轉帳、退款任一個的狀態）。
- */
 export default function ResolveAnomalyAction({
 	targets,
 	displayId,

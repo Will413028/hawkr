@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-/** 去掉所有空白：JSX 會把長句斷在任意位置。 */
 function compact(relativePath: string) {
 	return readFileSync(
 		new URL(`../${relativePath}`, import.meta.url),

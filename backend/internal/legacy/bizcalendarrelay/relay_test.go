@@ -56,7 +56,6 @@ func calendarOf(t *testing.T, years ...int) *bizcalendar.Calendar {
 	return c
 }
 
-// 期望值全部硬寫日期，不呼叫被測的常數：自己對自己會讓改壞的窗口照樣全綠。
 func TestBatchIsWindowIntersectImportedYearsContiguousFromStart(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -107,7 +106,6 @@ func TestBatchIsWindowIntersectImportedYearsContiguousFromStart(t *testing.T) {
 	}
 }
 
-// 中間缺一年時只推到缺口之前（2026、2027、2030 已匯入的情形以 2026、2027 加缺口的日曆表示）。
 func TestBatchStopsAtTheFirstGap(t *testing.T) {
 	days := []bizcalendar.Day{}
 	for _, y := range []int{2026, 2027} {
@@ -212,7 +210,6 @@ func TestOnCalendarImportedEnqueuesOnePush(t *testing.T) {
 	}
 }
 
-// 排入失敗要回傳錯誤：匯入的 transaction 因此回滾，不會留下沒有推送的匯入。
 func TestOnCalendarImportedReturnsEnqueueError(t *testing.T) {
 	boom := errors.New("boom")
 	if err := OnCalendarImported(failingJobs{boom})(context.Background(), bizcalendar.CalendarImported{Year: 2026}); !errors.Is(err, boom) {
@@ -220,7 +217,6 @@ func TestOnCalendarImportedReturnsEnqueueError(t *testing.T) {
 	}
 }
 
-// 不設唯一鍵：執行中的 job 已讀了舊行事曆，此時排入的新推送不能被合併掉。失敗的 job 在一天內放棄，由每天的對帳重新排入。
 func TestPushArgsHaveNoUniquenessAndBoundedAttempts(t *testing.T) {
 	opts := PushArgs{}.InsertOpts()
 	if opts.UniqueOpts.ByArgs || opts.UniqueOpts.ByPeriod != 0 || len(opts.UniqueOpts.ByState) != 0 {
@@ -265,7 +261,6 @@ func TestPushWithAnUnchangedCalendarCallsTheClientOnce(t *testing.T) {
 	}
 }
 
-// 每次讀到的都不同：有限輪後回傳錯誤，讓 River 重試。
 func TestPushFailsWhenTheCalendarNeverStabilises(t *testing.T) {
 	c := &fakeClient{}
 	now := at("2026-11-22")

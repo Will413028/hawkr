@@ -43,17 +43,6 @@ import {
 	SellerTaxReviewStatus,
 } from "../src/lib/codemeta";
 
-/**
- * ADM 發票模組 A01／A02 的契約 gate。
- *
- * 這裡守的四件事全部有一個共同點：**做錯不會報錯**。
- *   - KPI key 打錯 → 那張卡直接消失（後端回的 key 對不上）
- *   - filter 值打錯 → 後端當成不篩，回全部；畫面看起來完全正常
- *   - 顏色表少一個值 → 那個狀態靜靜落 `gray`
- *   - 顯示對照沒有 default 分支 → 後端上線新值那天整頁白畫面，而測試用的是舊值域
- */
-
-/** 58 §6.1.11a 的 8 個 KPI key（封閉列舉、順序固定）。 */
 const EXPECTED_KPI_KEYS = [
 	"pending_tax_reviews",
 	"near_deadline",
@@ -65,7 +54,6 @@ const EXPECTED_KPI_KEYS = [
 	"suspended_sellers",
 ];
 
-/** 端點 38 的 filter 值域 ＋ 空字串（不篩）。 */
 const EXPECTED_FILTERS = [
 	"",
 	"NEW",
@@ -272,20 +260,12 @@ const INVOICE_PAGES = {
 	a13: "src/app/admin/invoices/documents/[documentId]/page.tsx",
 } as const;
 
-/** A04 的三支治理 dialog（58A 檔案總表 #8／#8b／#8c）。 */
 const A04_DIALOGS = [
 	"src/app/admin/invoices/provider-accounts/[storeId]/ProviderDeactivateDialog.tsx",
 	"src/app/admin/invoices/provider-accounts/[storeId]/ProviderReactivateDialog.tsx",
 	"src/app/admin/invoices/provider-accounts/[storeId]/ProviderRevokeDialog.tsx",
 ];
 
-/**
- * 把註解拿掉之後再比對。
- *
- * 沒有這一步的話，下面幾條「這個欄名不得出現」的斷言會被自己的說明文字命中——而那
- * 會逼人為了讓測試變綠去刪掉解釋，正好刪掉最該留下的東西。反過來說，拿掉註解之後
- * 斷言才真的在守 code：把 `job.totalAmount` 加進列渲染就會轉紅。
- */
 function stripComments(source: string): string {
 	let out = "";
 	let state: "code" | "line" | "block" | "'" | '"' | "`" = "code";
@@ -335,10 +315,6 @@ function stripComments(source: string): string {
 const readCode = async (path: string) =>
 	stripComments(await readFile(path, "utf8"));
 
-/**
- * 把一段程式碼壓成正規形式：空白壓成單一空格、括號與大括號旁邊的空白去掉、括號前與結尾的逗號去掉。
- * 兩邊都過這個函式再比對，比對的是「寫了什麼」，不依賴 biome 怎麼換行或縮排。
- */
 function squash(code: string): string {
 	return code
 		.replace(/\s+/gu, " ")
@@ -347,10 +323,6 @@ function squash(code: string): string {
 		.replace(/,(?=[)\]}]|$)/gu, "");
 }
 
-/**
- * 原始碼裡每一次呼叫 `name(…)` 的引數文字，每次呼叫一筆（括號配對，字串與樣板字串裡的括號不算），過 `squash`。
- * 前面接著 `.`、字母或數字的不算（`obj.name(`、`resetname(`）。呼叫前先用 `readCode` 拿掉註解。
- */
 function callArguments(source: string, name: string): string[] {
 	const calls: string[] = [];
 	const start = new RegExp(`(?<![\\w$.])${name}\\(`, "gu");
@@ -389,14 +361,6 @@ test("callArguments 取出呼叫的引數：不受換行、結尾逗號、字串
 	);
 });
 
-/**
- * `stripComments` 自己的 gate。
- *
- * 它是本檔**每一條**「這段 code 不得存在」斷言的前置處理 ⇒ 它多吃掉的每一個字元，
- * 都是那些斷言看不到的盲區，而盲區是完全靜默的（測試照樣全綠）。
- *
- * 第一條就是踩過的那一個：行註解裡的 `` `*.proto` `` 讓舊實作吃掉 A06 六成的原始碼。
- */
 test("stripComments 只剝註解，不會多吃真正的 code", () => {
 	const source = [
 		"// 說明裡提到 `internal/grpc/*.proto` 的 rpc 清單",
@@ -593,14 +557,6 @@ test("每一頁的 badge 查表都有 ?? 兜底", async () => {
 	}
 });
 
-/**
- * 全部 ADM 發票寫入端點的路徑尾段（逐字取自
- * `gateway/internal/router/constants.go` 的 `AdminInvoice*` 常數）。
- *
- * 🔴 **這份清單是本節每一條斷言的觀測窗**：不在清單裡的端點，下面的比對看不見它。
- * 所以新增任何 ADM 發票寫入端點時要先加進這裡——漏加的症狀是那支端點被靜默放行。
- * （gateway 那一側新增路由時同步加，兩邊都在同一個 PR 內。）
- */
 const ADM_INVOICE_WRITE_SEGMENTS = [
 	"actions",
 	"approvals",
@@ -618,20 +574,6 @@ const ADM_INVOICE_WRITE_SEGMENTS = [
 	"revocations",
 ];
 
-/**
- * 每一頁允許打的寫入端點。**沒有 key ＝ 一顆寫入鍵都不准有。**
- *
- * 進這份表的門檻是「四件全部實查過」：invoice-service 的 receiver 方法、Gateway
- * handler、`routes_invoice.go` 的掛載、以及該頁真的只打這幾支。移進來的那個 PR 要在
- * 說明裡列出證據。
- *
- * ⚠️ **2026-09-02 的教訓寫在這裡，因為它就是這份表存在的理由**：
- * 在那之前 a03／a06／a08／a13 四頁被判定為「後端沒實作」而整組不渲染，判定的依據是
- * 拿**猜的路徑名**去打 dev 拿到 404 —— `complaints/{id}/decisions`（真名 `.../actions`）、
- * `jobs/{id}/notification_resends`（它掛在 document 上）、
- * `jobs/{id}/external_issuances`（真名 `.../manual_results`）。九支 RPC 一直都在。
- * ⇒ **識別字取自路由註冊，不得取自記憶。** 404 只證明路徑打錯。
- */
 const PAGE_WRITE_TARGETS: Partial<
 	Record<keyof typeof INVOICE_PAGES, string[]>
 > = {
@@ -648,25 +590,9 @@ const PAGE_WRITE_TARGETS: Partial<
 	a13: ["notification_resends"],
 };
 
-/**
- * 「這一頁有沒有寫入呼叫」。
- *
- * 🔴 **不能只掃 `api.post`**：本 repo 需要自訂 header 的寫入（發票全部的 POST 都要帶
- * `Idempotency-Key`，而 `api.post` 不收 header）走的是 `services/api.ts` 的 `request()`
- * ＋ `method: "POST"` ⇒ 只掃 `api.post` 的話，**這個 repo 實際使用的寫入路徑完全在
- * 偵測範圍外**，gate 一路綠燈。A11 手動開票就是這個形狀。
- */
 const WRITE_CALL =
 	/\bapi\.(?:post|put|patch|delete)\s*[<(]|method:\s*"(?:POST|PUT|PATCH|DELETE)"/u;
 
-/**
- * 這一頁在原始碼裡出現過哪幾個寫入端點尾段。
- *
- * ⚠️ **兩種寫法都要認**：路徑可能直接寫在樣板字串裡（`` `.../notification_resends` ``），
- * 也可能經過頁面自己的 `actionPath("retries")` helper（A04／A06 都是後者）。
- * 只認前者的話，整頁的寫入目標會被讀成空集合而斷言仍然「通過」——那正是
- * fail-open：看不到就當作沒有。
- */
 function writeSegmentsIn(source: string): string[] {
 	return ADM_INVOICE_WRITE_SEGMENTS.filter((seg) =>
 		new RegExp(`(?:/|["'])${seg}\\b`, "u").test(source),
@@ -706,13 +632,6 @@ test("有寫入的發票頁，打到的端點集合逐一等於登記值", async
 	}
 });
 
-/**
- * `expectedVersion` 必須來自畫面上讀到的那筆資料。
- *
- * 它是樂觀鎖：兩位管理員同時開著同一頁時，後送出的那一位必須拿到版本衝突而不是
- * 覆蓋掉前一位的決策。寫死一個值（`"0"` 是最容易順手寫的）會讓那道保護整個消失，
- * 而**畫面上兩邊都會顯示成功**——沒有任何東西會轉紅。
- */
 test("樂觀鎖的 expectedVersion 不得是字面值", async () => {
 	for (const name of Object.keys(PAGE_WRITE_TARGETS)) {
 		const path = INVOICE_PAGES[name as keyof typeof INVOICE_PAGES];
@@ -726,19 +645,6 @@ test("樂觀鎖的 expectedVersion 不得是字面值", async () => {
 	}
 });
 
-/**
- * A03 的「決策 × 允許的來源狀態」逐列等於後端的 `taxDecisionAllowedFrom`。
- *
- * 🔴 這張表在**兩個方向**都是靜默的：
- *   - 多一個值 ⇒ 畫面上多一顆按鈕，按下去後端 CAS rows=0 回 9348，而 ADM 只看到
- *     一句「決策與狀態不相容」，不知道是自己按了一顆本來就不該存在的鍵。
- *   - 少一個值 ⇒ 合法的決策按鈕**不見了**。沒有錯誤、沒有紅字，只是那個決策做不到。
- *
- * 期望值逐字抄自 `services/invoice-service/internal/usecase/tax_profile.go` 的
- * `taxDecisionAllowedFrom`（＝ 58 §7.3.3 每一列轉移的來源狀態欄）。
- * ⚠️ `SUPPLEMENT_REQUIRED` 不在任何一列（補齊後由 T06 先推回 UNDER_REVIEW）；
- * ⚠️ `EXTEND` 是 `SellerTaxReviewDecision` 的第 8 值但不是端點 40 的決策。
- */
 test("A03：七個決策的來源狀態逐列對上後端的 allowed-from", () => {
 	assert.deepEqual(
 		Object.fromEntries(
@@ -784,17 +690,6 @@ test("A03：七個決策的來源狀態逐列對上後端的 allowed-from", () =
 	);
 });
 
-/**
- * A03 的「收據代製授權」前置條件（2026-09-05，`DEC-20260905-015836`）。
- *
- * 三件事各自靜默，所以三件都要有斷言：
- *   - 哪些狀態下賣家簽得了（端點 29 的 allowed-from）——少一個 ⇒ 那個狀態下 ADM
- *     看不到授權狀態，而他正要按下核定。
- *   - T08 只拘束 `APPROVE_INVOICE_EXEMPT` ——多拘束一個 ⇒ 那個裁決永遠按不下去，
- *     沒有錯誤、沒有紅字。
- *   - 9354 仍然要有分流 ——前端擋住不代表它不會回來（賣家可以在這一頁載入之後才
- *     取消授權）。
- */
 test("A03：收據代製授權簽得了的狀態逐列對上端點 29 的 allowed-from", () => {
 	assert.deepEqual(
 		[...RECEIPT_AUTH_SIGNABLE_STATUSES].sort(),
@@ -875,16 +770,6 @@ test("A03：授權欄與 9354 分流都真的接在 code 上", async () => {
 	);
 });
 
-/**
- * A08 三個會轉狀態的動作只能從 `ESCALATED_TO_ADM` 出發。
- *
- * 逐字等於 `invoice_complaints.sql` 兩支 CAS 的 `AND status = 'ESCALATED_TO_ADM'`
- * （`DecideEscalatedInvoiceComplaint` 與 `ReturnInvoiceComplaintToSeller`），
- * rows=0 一律回 9336。放寬 ⇒ 多一顆按下去必死的鍵。
- *
- * 另兩個動作（提醒賣家／建議暫停接單）在後端沒有狀態守衛，那兩列是本 repo 自訂的
- * 渲染條件——所以這裡只斷言**它們不是空的**，不斷言內容（內容不是契約鏡像）。
- */
 test("A08：三個會轉狀態的動作只准從 ESCALATED_TO_ADM 出發", () => {
 	for (const action of [
 		COMPLAINT_ACTION_REQUEST_REWORK,
@@ -917,13 +802,6 @@ test("A08：三個會轉狀態的動作只准從 ESCALATED_TO_ADM 出發", () =>
 	}
 });
 
-/**
- * 端點 41 的 decision 不得借用 `SellerTaxReviewDecision` 的值。
- *
- * 58 §6.1.12 逐字「端點 41 自己的 Decision 欄（APPROVE／REJECT）是另一組值域」。
- * 送 `EXTEND` 過去會拿到 `decision is outside the defined value set`——一顆 100% 失敗
- * 的按鈕，而失敗訊息看起來像是使用者做錯了什麼。
- */
 test("A03：延長裁決的兩個值不是 SellerTaxReviewDecision 的成員", () => {
 	assert.equal(TAX_EXTENSION_APPROVE, "APPROVE");
 	assert.equal(TAX_EXTENSION_REJECT, "REJECT");
@@ -942,13 +820,6 @@ test("A03：延長裁決的兩個值不是 SellerTaxReviewDecision 的成員", (
 	assert.equal(TAX_EXTENSION_MAX_DAYS, 365);
 });
 
-/**
- * A04 詳情頁的寫入**只准打那四支已實作的端點**。
- *
- * 上面那條 gate 對這一頁已經不適用（它是 WRITE_ENABLED），所以要有一條反向的：
- * 把它移出「禁止寫入」清單的同時，如果不補這一條，這一頁就變成整個發票模組裡
- * 唯一沒有人看管寫入目標的頁面——加一顆打端點 49（未實作）的按鈕不會有任何東西轉紅。
- */
 test("A04 詳情頁的寫入只打 44／45／66／67 四支", async () => {
 	const source = await readCode(INVOICE_PAGES.a04Detail);
 
@@ -980,12 +851,6 @@ test("A04 詳情頁的寫入只打 44／45／66／67 四支", async () => {
 	);
 });
 
-/**
- * 端點 44／66 必須帶 130 秒逾時（58A 陷阱 T10）。
- *
- * 兩支都在請求路徑上同步等 AMEGO。用 `api.ts` 預設的 10 秒，症狀不是「失敗」而是
- * **「按了說逾時，重新整理卻看到結果已經變了」**——後端仍在跑而且結果會落庫。
- */
 test("A04：端點 44／66 帶 130 秒逾時，45／67 不帶", async () => {
 	assert.equal(
 		PROVIDER_SYNC_TIMEOUT_MS,
@@ -1011,12 +876,6 @@ test("A04：端點 44／66 帶 130 秒逾時，45／67 不帶", async () => {
 	}
 });
 
-/**
- * `api.ts` 真的會用 `timeoutMs`。
- *
- * 沒有這一條，上面那支只驗到「頁面寫了這個字」——`request()` 把它當成無效參數丟掉的話，
- * 兩支端點照樣在 10 秒被 abort，而所有測試全綠。
- */
 test("api.ts 的 request() 真的會套用 timeoutMs", async () => {
 	const api = await readFile("src/services/api.ts", "utf8");
 	assert.match(api, /timeoutMs\?:\s*number/u, "RequestOptions 沒有 timeoutMs");
@@ -1027,13 +886,6 @@ test("api.ts 的 request() 真的會套用 timeoutMs", async () => {
 	);
 });
 
-/**
- * 五顆 CTA 的渲染條件逐一對上 58A §A04 的表。
- *
- * 放寬任何一組就是造出一顆按了必死的按鈕（例：對 `ACTIVE` 顯示「恢復連線」⇒
- * `ReactivateForAdmin` 的 `RequireStatus` 不符 ⇒ 9333），而放寬這件事本身不會讓
- * 任何既有測試轉紅。
- */
 test("A04：五顆 CTA 的來源狀態集合逐一對上 58A", () => {
 	assert.deepEqual([...HEALTH_CHECK_HIDDEN_STATUSES].sort(), [
 		"NOT_CONFIGURED",
@@ -1063,13 +915,6 @@ test("A04：五顆 CTA 的來源狀態集合逐一對上 58A", () => {
 	}
 });
 
-/**
- * A04 全頁（含三支 dialog）不得有任何顯示完整 AppKey 或憑證指紋的路徑（58A §A04 驗收）。
- *
- * `credentialFingerprint` 不在 58 §6 的兩個 provider DTO 上——外露 HMAC 指紋是一個
- * 沒有被裁決過的暴露面，畫面規格不能單方面決定。完整 AppKey 則是**根本不存在**
- * （proto 的 reserved 90 保證它加不回去），所以這裡要擋的是「前端自己造一個欄位去讀」。
- */
 test("A04：全頁沒有顯示完整 AppKey 或憑證指紋的路徑", async () => {
 	for (const path of [
 		INVOICE_PAGES.a04List,
@@ -1139,16 +984,6 @@ test("A08：措施只經建立措施對話框的 CreateMeasure 建立，不呼�
 	assert.doesNotMatch(source, /invoice_not_issued/u);
 });
 
-/**
- * 刻意不進 Sidebar 的非動態發票路由。
- *
- * 目前只有 A11：58A §A11 逐字「**Sidebar 不放這一項**：它是低頻的例外出口，放進選單
- * 會讓人以為手動開票是常規動作，而固定警示逐字寫著『請勿以手動開票取代系統工作』」。
- *
- * ⚠️ 豁免不等於免驗：C13 要防的是「頁面存在但沒有人找得到」，而 Sidebar 只是入口的
- * 一種。下面第二支測試改驗這些路由**至少被發票模組內的某個檔案連到**——不然這份
- * 豁免清單就變成一個把新頁面靜靜藏起來的後門。
- */
 const SIDEBAR_EXEMPT_ROUTES = ["/admin/invoices/issuances/new"];
 
 async function invoiceStaticRoutes(): Promise<string[]> {
@@ -1473,19 +1308,6 @@ test("A10／A12 的表格有 sr-only caption，且 .sr-only 真的有宣告", as
 	assert.match(css, /^\.sr-only \{/mu, "Invoice.css 沒有宣告 .sr-only");
 });
 
-/**
- * 用了住在別張樣式表的 class，就必須 import 那張表（58A §0.6 陷阱 C07）。
- *
- * 這是一個**完全靜默**的失效：`.adm-operation-boundary` 之類定義在
- * `DelegatedOperations.css`（頁面級樣式表），頁面沒有 import 它的話 class 名照樣寫得上、
- * （對話框骨架 `.adm-operation-dialog-*` 已搬進 Dialog 自己的樣式表，不再有這個問題。）
- * TS 不擋、測試全綠，而畫面上的對話框會變成「沒有遮罩、沒有置中、直接接在頁尾的一段
- * 純文字」。實際踩到：A04 詳情頁補上三支治理 dialog 時只 import 了 `Invoice.css`，
- * 27 條行為斷言全過（文字都在），是**看截圖**才發現對話框根本沒有樣式。
- *
- * 判準不寫死 class 清單：兩張表各自宣告了什麼由檔案本身決定，
- * 「用到只有 DelegatedOperations.css 有的 class」才要求 import。
- */
 test("發票頁用到 DelegatedOperations.css 專有的 class 時必須 import 它", async () => {
 	const classesIn = async (file: string) => {
 		const css = await readFile(file, "utf8");
@@ -1543,30 +1365,6 @@ test("A10 的明細 dialog 用共用 Dialog（portal 是 Dialog 唯一的行為�
 	);
 });
 
-/**
- * ADM **沒有路由清冊 gate**（58A §B-3.1.1），所以「按鈕指向一個不存在的頁面」在這個
- * repo 裡是完全靜默的：不編譯錯、不測試紅，使用者按下去得到一個 404。
- *
- * 這一條是那個 gate。它掃發票模組內所有指向 `/admin/invoices/**` 的連結字面值
- * （`router.push` 與 `KPI_META.href` 都涵蓋），把 `${…}` 當成動態段，再回檔案系統
- * 確認真的有對應的 `page.tsx`。
- *
- * ⚠️ 範圍只到 `/admin/invoices/**`：模組外的連結
- * 由那些模組自己負責，跨模組驗證會把這支 gate 變成全站路由清冊，那是另一件事。
- */
-/**
- * 把 `${…}` 插值折成一個不含括號的佔位符，再交給下面的連結掃描。
- *
- * 🔴 **沒有這一步，這支 gate 對「動態段裡有函式呼叫」的連結完全失明。**
- * `LINK` 的字元類把 `)` 當終止符（它要在 `router.push(...)` 的右括號停下來），
- * 於是 `` `/admin/invoices/provider-accounts/${encodeURIComponent(id)}/cutovers` ``
- * 只會被擷取到 `…/${encodeURIComponent(id` 為止 —— **路徑尾巴整段被切掉**，
- * 而切完剩下的 `/admin/invoices/provider-accounts/[x]` 剛好存在 ⇒ 一律綠燈。
- * 實測：把 `/cutovers` 打成 `/cutover` 不會轉紅。
- *
- * 折成 `${X}` 之後括號消失，尾巴保得住；對本來就沒有括號的插值（`${jobId}`）
- * 這一步是等價變換，既有斷言不受影響。
- */
 function normaliseInterpolations(source: string): string {
 	// biome-ignore lint/suspicious/noTemplateCurlyInString: 見上一行
 	return source.replace(/\$\{[^{}]*\}/gu, "${X}");

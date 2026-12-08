@@ -20,23 +20,15 @@ import {
 
 interface Props {
 	open: boolean;
-	/** Which preset prompt list to use — fixed by the calling screen's context. */
+
 	category: AiStyleCategory;
-	/** The original image bytes to enhance. */
+
 	source: Blob | null;
-	/** Called with the enhanced bytes when the user accepts the result. */
+
 	onApply: (enhanced: Blob) => void;
 	onClose: () => void;
 }
 
-/**
- * AI image enhancement dialog — mirrors the seller app's flow: pick a preset
- * style (with an example thumbnail) or type a custom prompt, run it, compare
- * before/after, then apply. Preset styles + the weekly quota come live from
- * `ListAiStyles` (falling back to the bundled list); the transform is
- * `TransformImage`. Operates on raw bytes so callers can hand
- * it a freshly-picked File (no CDN round-trip / CORS needed).
- */
 export default function AiImageEnhanceDialog({
 	open,
 	category,

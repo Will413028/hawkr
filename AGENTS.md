@@ -55,5 +55,5 @@
 - **驗證**：完成前跑與 CI 相同的檢查並看結果；看 CI 時看每個 job 自己的結論，不只看 run 的整體狀態。沒有驗證到的部分明確說出來。mutation 驗收寫進 `mutation/`，由 `mutation` CI job 跑。
 
 - **推之前**：累積多個 commit 才推時，依各 workflow 的 `paths` 把觸發到的檢查全跑，不只跑單體。根目錄 pre-commit 會 stash 未暫存的改動、commit 後還原：背景測試還在讀工作區時不要 commit。
-- **註解**：不寫任何註解；理由放 commit、PR 或設計文件。例外只有編譯指令（`//go:embed`、`//go:build`）與生成檔標頭。
+- **註解**：不寫任何註解；理由放 commit、PR 或設計文件。例外只有工具讀的指令（Go 的 `//go:`、`//nolint`、gateway 的 swag `// @`；SQL 的 sqlc `-- name:`；TS 的 `@ts-expect-error`、`biome-ignore`、`eslint-`、`@vitest-environment`、JSX pragma、shebang）與生成檔（檔頭標明生成，生成器本身也不產生說明註解；`scripts/atlas-diff.sh` 會刪掉 atlas 寫進 migration 的註解）。Go 與 SQL 由 `backend/internal/arch` 的 `TestHandWrittenCodeHasNoComments` 守，TS／JS 由根目錄 `pnpm run check:comments`（`no-comments` workflow）守。
 - **外部整合**：改 PayUni、7-ELEVEN、AMEGO 等整合前先讀 `backend/docs/third-party-integrations/` 的 API 總覽。

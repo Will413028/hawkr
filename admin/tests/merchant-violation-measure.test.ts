@@ -13,11 +13,6 @@ import {
 	violationMeasureRequestKey,
 } from "../src/app/admin/merchants/[id]/violation-measure";
 
-/**
- * 建立措施（違規依據的警告與停權）的請求與 request_id 的鍵：來源通報與引用的認定是集合，
- * 同一組選擇不論勾選順序（取消再勾回會換順序）都是同一個請求、同一個鍵。
- */
-
 function form(patch: Partial<ViolationMeasureForm> = {}): ViolationMeasureForm {
 	return {
 		measure: { case: "warning" },
@@ -146,10 +141,6 @@ test("排序不改動呼叫端的選取清單", () => {
 	assert.deepEqual(findings, ["f2", "f1"]);
 });
 
-/**
- * 發票申訴的停權建議帶進建立措施對話框的初始值（3b 修訂 6-1）：種類是停權、結束時間是現在加建議天數（台北時間）、
- * 理由是建議的原文；類別不預填（發票沒有對應的政策分類，由管理員選）。
- */
 test("發票停權建議的預填：停權、結束時間是 now 加建議天數、理由是建議的原文，類別不預填", () => {
 	const now = new Date("2026-10-18T02:00:00Z");
 	const initial = measureInitialFromSuggestion(
@@ -200,11 +191,6 @@ test("建議天數是空字串、0 或不是正整數：不預填結束時間（
 	);
 });
 
-/**
- * 天數有效、算出來的日期也是有效的 Date，但年份超過四位數：toLocalInput 得到五位數的年份，datetime-local 的值
- * （fromLocalInput 的格式）接不了，預填會變成一開啟就送不出去、而且管理員看不出為什麼的值。
- * 這條走的是 measureInitialFromSuggestion 的 `fromLocalInput(text)` 守門，不是前一個測試涵蓋的「天數不是正整數」或「Date 無效」。
- */
 test("建議天數大到結束時間的年份超過四位數：不預填結束時間；四位數年份的最大端照常預填", () => {
 	const now = new Date("2026-10-18T02:00:00Z");
 	assert.deepEqual(

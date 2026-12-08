@@ -18,26 +18,12 @@ import {
 import type { SellerPostRepo, SellerStorefrontRepo } from "@/lib/seller/repo";
 import type { SellerDataRepos } from "./scope";
 
-/**
- * 代行工作區的資料層（56 號 §6.1.7／§6.1.8／§6.1.9）。
- *
- * 這裡**不是**「賣家工廠換一個 root」：三個面的 wire 形狀與賣家端不同，而
- * `lib/{seller,products}` 的 normalizer 讀不到的欄位一律變成 `undefined` 而不報錯
- * （商店設定頁靜默少欄、商品列表整欄空白）。所以每一支都帶自己的 mapper。
- *
- * 三個共通欄（§6.1.0）由 `DelegatedMutationMeta` 帶進來，**一律必填**：
- * `operationReason` 缺席就是 9260／400，那是一個「表單完全不能用」的失敗，讓它在
- * 送出之前就以呼叫端錯誤現形，比讓操作者打完字才收到一個沒有 message 的 400 好。
- */
-
-/** BFF 的資源根（`delegatedFetch` 會補 `/adm/api` 前綴）。 */
 const STOREFRONT_ROOT = "/storefront";
 const PRODUCTS_ROOT = "/products";
 const POSTS_ROOT = "/posts";
 const MEDIA_ROOT = "/media/upload_sessions";
 const ORDERS_ROOT = "/orders";
 
-/** 代行沒有對應端點的資料層方法（§6.1.1 端點總表零命中）。 */
 export class DelegatedEndpointMissingError extends Error {
 	constructor(operation: string) {
 		super(
@@ -47,7 +33,6 @@ export class DelegatedEndpointMissingError extends Error {
 	}
 }
 
-/** 本期尚未接線的代行資料層方法（端點存在、前端映射未完成）。 */
 export class DelegatedRepoNotWiredError extends Error {
 	constructor(operation: string) {
 		super(`代行工作區的「${operation}」本期尚未接線。`);
@@ -55,12 +40,6 @@ export class DelegatedRepoNotWiredError extends Error {
 	}
 }
 
-/**
- * `Idempotency-Key`（§6.1.0）：8–128 字、`^[A-Za-z0-9._:-]+$`。
- *
- * ⚠️ 每次呼叫**產生新的一把**。重用同一把打不同 payload 是 9267；而重試同一次送出
- * 要沿用同一把，那是呼叫端在 catch 之後的事，不是這裡的預設。
- */
 function newIdempotencyKey(): string {
 	const random =
 		typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -81,7 +60,6 @@ function requireMeta(
 	return meta;
 }
 
-/** 共通三欄 ＋ 該端點自己的欄位。`notifySeller` 不靠 DB DEFAULT 兜底，缺席時顯式填 true。 */
 function mutationBody(
 	meta: DelegatedMutationMeta,
 	extra: Record<string, unknown> = {},
@@ -106,7 +84,6 @@ function numOrUndefined(value: unknown): number | undefined {
 	return Number.isFinite(n) ? n : undefined;
 }
 
-/** RFC3339 → unix 秒（`PostListItem.createdAt` 是 number）。 */
 function epochSeconds(value: unknown): number {
 	const parsed = Date.parse(String(value ?? ""));
 	return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
@@ -120,28 +97,10 @@ function asRecord(value: unknown): Wire {
 		: {};
 }
 
-/**
- * 代行寫入的統一回應形狀是 `{auditLogId, version, resource}` —— gateway 的
- * `respondDelegatedMutation`（`admin_delegated_common.go:214`）是**每一支**代行寫入
- * 端點的唯一出口，寫入後的資源一律在 `resource` 之下。
- *
- * ⚠️ 直接讀頂層（`data.postId`）的失敗形狀是**靜默的**：拿到 `undefined`、沒有例外、
- * HTTP 200、稽核列也照樣寫成 SUCCEEDED，只有接續的第二支呼叫被跳過。實測坐實：
- * 「儲存並發布」因此只建了未發布的貼文，從未打過 `/publish`。
- *
- * ⚠️ 批次端點**不走**這個 envelope（`response.OK` 直接吐 `{requested,…,results}`），
- * 它的解析不要套這一支。
- */
 function mutationResource(data: unknown): Wire {
 	return asRecord(asRecord(data).resource);
 }
 
-/**
- * 代行店面（`/admin/sellers/:store_id/storefront*`）：店面資料已在單體的 seller 模組，四條路由從步驟 9
- * 起固定回 503，到 A10 以 Connect 的代行契約恢復（計畫 `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 8）。這一支不轉換
- * 任何資料：請求照樣送出，授權鏈與稽核的結果、503 都原樣交給呼叫端；萬一回應成功也不讀它，丟
- * `DelegatedRepoNotWiredError`，不憑一個還沒有契約的形狀猜欄位。
- */
 export function createDelegatedStorefrontRepo(
 	fetcher: RepoFetcher,
 	storeId: string,
@@ -180,7 +139,6 @@ export function createDelegatedStorefrontRepo(
 	};
 }
 
-/** 代行商品列表 DTO → 賣家中心列表元件吃的形狀。 */
 export function mapDelegatedProductItem(raw: unknown): SellerProductListItem {
 	const r = asRecord(raw);
 	const imageKey = str(r.imageKey);
@@ -200,16 +158,6 @@ export function mapDelegatedProductItem(raw: unknown): SellerProductListItem {
 	};
 }
 
-/**
- * 賣家端的 SKU 輸入 → 代行 SKU 輸入。
- *
- * ⚠️ **`skuName` ↔ `spec`**：整條鏈上最容易接錯的一欄（Gateway DTO 註解明列）。接錯
- * 的失敗形狀是 9260「商品規格缺少必填欄位」——訊息指向規格，但真正缺的是欄名。
- *
- * ⚠️ 建立時**不送 `skuId`**：新規格沒有 id，送一個空字串等於宣稱「更新某個規格」。
- * 重量與長寬高一律送（就算是空字串）：product-service 對它們有「必須大於 0」的
- * 驗證，少送會在建立那一刻才以 400 現形，而前端這裡看不出是哪一欄。
- */
 function toDelegatedSkuInput(sku: SkuWriteInput): Record<string, unknown> {
 	return {
 		spec: sku.skuName,
@@ -224,7 +172,6 @@ function toDelegatedSkuInput(sku: SkuWriteInput): Record<string, unknown> {
 	};
 }
 
-/** 逐項結果（L3168）：整批被受理時頂層 `code` 恆為 0，成敗看 `failed`。 */
 export interface DelegatedBatchResultItem {
 	productId: string;
 	ok: boolean;
@@ -245,7 +192,6 @@ export interface DelegatedBatchUnpublishItem {
 	expectedVersion: string;
 }
 
-/** 批次下架 `items` 上限（L3144）：必須 ≥ 列表 `page_size` 上限，否則「全選本頁」勾完才失敗。 */
 export const DELEGATED_BATCH_UNPUBLISH_MAX = 50;
 
 export interface DelegatedProductCommands {
@@ -297,14 +243,6 @@ export function createDelegatedProductRepo(
 			};
 		},
 
-		/**
-		 * ⚠️ 讀取／PATCH 既有商品**不走這裡**，走
-		 * `features/delegated-operations/products/repo.ts`：代行的 detail 與 PATCH body
-		 * 和賣家端的 draft 形狀不同（`images` 是整份替換且要以 `{assetId}` 回送原圖、
-		 * `skus` 的刪除只認 `removedSkuIds`），半套映射的失敗形狀是**請求完全合法、
-		 * 回 `code: 0`，而賣家的商品圖片或規格被清空**（L3774／L3079）。這兩支留著
-		 * throw，是為了讓「有人不小心從賣家端的抽屜路徑進來」當場現形而不是靜默半套。
-		 */
 		fetchSellerProductEdit() {
 			return Promise.reject(new DelegatedRepoNotWiredError("商品編輯"));
 		},
@@ -312,20 +250,6 @@ export function createDelegatedProductRepo(
 			return Promise.reject(new DelegatedRepoNotWiredError("商品規格"));
 		},
 
-		/**
-		 * 建立商品（`POST .../products`，capability `products.write`）。
-		 *
-		 * 建立**一律落 4003 未上架**：body 沒有 `status` 欄位，上架只能另外打 `/publish`
-		 * （兩支端點、兩筆稽核列）。回應的頂層 `version` 是接著上架時
-		 * `expectedVersion` 的唯一來源。
-		 *
-		 * ⚠️ 三個「送出去就是 9260」的陷阱，每一個都不會在本地轉紅：
-		 * - **不得帶 `expectedVersion`**：新資源沒有版本，而 create 的 DTO 根本沒有
-		 *   這個欄位 ＋ `DisallowUnknownFields`（`admin_delegated_common.go:121`）
-		 * - **不得帶 `idempotencyKey`／`status`／`updateHashtags`**：前者是 header
-		 *   不是 body 欄位，後兩者是賣家端 `ProductWriteBody` 專有
-		 * - **描述要剝掉 `imageUrl`**（`toDescriptionWireInput`）
-		 */
 		async createProduct(
 			body,
 			meta,
@@ -363,7 +287,6 @@ export function createDelegatedProductRepo(
 			return Promise.reject(new DelegatedRepoNotWiredError("商品編輯"));
 		},
 
-		/** 賣家端是「傳 status 值」，代行是兩支命令端點（body 只收共通三欄）。 */
 		async updateProductStatus(id, status, meta): Promise<ProductWriteResult> {
 			const publish = status === "4004";
 			const checked = requireMeta(meta, publish ? "上架商品" : "下架商品");
@@ -421,7 +344,6 @@ export function createDelegatedProductRepo(
 	};
 }
 
-/** 代行貼文列表 DTO → 賣家中心動態列表吃的 `PostListItem`。 */
 export function mapDelegatedPost(raw: unknown, storeId: string): PostListItem {
 	const r = asRecord(raw);
 	const hiddenAt = r.hiddenAt == null ? undefined : epochSeconds(r.hiddenAt);
@@ -451,7 +373,6 @@ export function mapDelegatedPost(raw: unknown, storeId: string): PostListItem {
 	};
 }
 
-/** 代行貼文詳情 DTO → 店主詳情的形狀（代行 DTO 沒有店名、頭像與互動計數；下架資訊與列表同口徑）。 */
 export function mapDelegatedPostDetail(
 	raw: unknown,
 	storeId: string,
@@ -492,7 +413,6 @@ export function mapDelegatedPostDetail(
 	};
 }
 
-/** 伺服器的動態數（不含已刪除，每個狀態加總）。 */
 function summaryTotal(env: { data?: unknown }): number {
 	return Number(asRecord(env.data).total ?? 0);
 }
@@ -532,7 +452,6 @@ export function createDelegatedPostRepo(
 			return records.map((record) => mapDelegatedPost(record, storeId));
 		},
 
-		/** 一律建為未發布：`publishMode`／`scheduledPublishAt` 出現即 9260（L3205）。 */
 		async createSellerPost(
 			body,
 			meta,
@@ -574,15 +493,6 @@ export function createDelegatedPostRepo(
 			});
 		},
 
-		/**
-		 * 賣家中心的發布／下架入口在代行工作區不渲染（動作欄整段 `!delegated`），
-		 * 但介面上這一支必須有實作 —— 走的是代行自己的兩支命令端點，共通三欄由
-		 * `requireMeta` 強制。用 reject 佔位會在有人接線的那天變成一個「端點不存在」
-		 * 的謊：`SocialDelegatedService` 的 `PublishStorePost`／`UnpublishStorePost` 一直都在。
-		 *
-		 * ⚠️ 代行的 `/publish` 必填 `expectedVersion`，而它只在 `meta` 裡 —— 列表的
-		 * DTO 不帶版本，所以呼叫端得自己先取得版本再進來，不能拿列表那一列直接送。
-		 */
 		setSellerPostPublishStatus(id, target, meta): Promise<void> {
 			const publish = target === PostPublishStatus.PUBLISHED;
 			return command(
@@ -623,12 +533,6 @@ export interface DelegatedRepoBundle {
 	posts: DelegatedPostCommands;
 }
 
-/**
- * 一個工作階段一份（目標店家綁在每一條路徑上）。
- *
- * `fetcher` 可注入是為了測試；生產路徑一律是 `delegatedFetch` —— 它打的是同源的
- * `/adm/api/*`，憑證是 `Path=/adm` 的 httpOnly cookie，這一層看不到也碰不到。
- */
 export function createDelegatedRepos(
 	storeId: string,
 	fetcher: RepoFetcher = delegatedFetch,

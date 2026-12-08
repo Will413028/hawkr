@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ListProductsByCategory
 // @Summary 管理員取分類底下所有商品
 // @Description 依分類層級自動選欄位查（L1 看 category_lv1、L2 看 category_lv2、L3 看 category），含分頁。
 // @Tags 管理員 (Admin)
@@ -70,7 +69,6 @@ func (h *Holder) ListProductsByCategory(c *gin.Context) {
 	response.Page(c, products, resp.Total, resp.Page, resp.PageSize)
 }
 
-// BatchChangeProductCategory
 // @Summary 管理員批次更換商品分類（限 L3→L3）
 // @Description 兩種輸入模式擇一：(productIds + targetCategoryId) 或 (sourceCategoryId + targetCategoryId)。後端強制連動更新 product 的 lv1/lv2 反正規化欄位。
 // @Tags 管理員 (Admin)

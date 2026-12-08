@@ -83,7 +83,6 @@ func (h *Governance) CreateCaseInquiry(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&adminpb.CreateCaseInquiryResponse{Inquiry: toCaseInquiry(result.Inquiry), Case: toCase(result.Case)}), nil
 }
 
-// ListCaseInquiries 是案件詢問的分頁讀取（舊到新）。page token 綁定案件，換一個案件就從第一頁開始。
 func (h *Governance) ListCaseInquiries(ctx context.Context, req *connect.Request[adminpb.ListCaseInquiriesRequest]) (*connect.Response[adminpb.ListCaseInquiriesResponse], error) {
 	msg := req.Msg
 	caseID, err := rpc.ParseUUID("case_id", msg.GetCaseId())

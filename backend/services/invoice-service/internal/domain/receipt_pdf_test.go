@@ -36,8 +36,6 @@ func sampleReceipt() ReceiptData {
 	}
 }
 
-// 🔴 產出必須是**真的 PDF**：驗收條件逐字是「可開啟的收據 PDF（%PDF- magic bytes，
-// 不只是 HTTP 200）」。fpdf 對字型問題可能吐一個沒有內容的檔而不回 error。
 func TestReceiptRenderer_ProducesRealPDF(t *testing.T) {
 	r, err := NewReceiptRenderer(testFont(t))
 	if err != nil {
@@ -58,9 +56,6 @@ func TestReceiptRenderer_ProducesRealPDF(t *testing.T) {
 	}
 }
 
-// 🔴 版面版本必須留在**產物**裡（PDF metadata），而不是只留在原始碼的常數。
-// 收據改版之後，已寄出的那些不會回頭 —— 屆時「這張是哪一版畫的」只能從檔案本身讀。
-// 它同時是「不印在紙面上」的另一半：紙面不得出現版本字樣（那是開發者的資訊）。
 func TestReceiptRenderer_EmbedsLayoutVersionInMetadata(t *testing.T) {
 	r, err := NewReceiptRenderer(testFont(t))
 	if err != nil {
@@ -75,14 +70,12 @@ func TestReceiptRenderer_EmbedsLayoutVersionInMetadata(t *testing.T) {
 	}
 }
 
-// 🔴 沒有字型時 fail loud，不得回一份沒有中文的 PDF。
 func TestNewReceiptRenderer_RefusesEmptyFont(t *testing.T) {
 	if _, err := NewReceiptRenderer(nil); err == nil {
 		t.Fatal("空字型應報錯")
 	}
 }
 
-// 🔴 收據編號是這份文件的識別，缺它不得產出。
 func TestReceiptRenderer_RefusesWithoutReceiptNo(t *testing.T) {
 	r, err := NewReceiptRenderer(testFont(t))
 	if err != nil {
@@ -95,7 +88,6 @@ func TestReceiptRenderer_RefusesWithoutReceiptNo(t *testing.T) {
 	}
 }
 
-// money 不做浮點運算（10 檔 §4：金額以「元」的整數表示）。
 func TestMoney(t *testing.T) {
 	cases := map[int64]string{0: "0", 5: "5", 100: "100", 1055: "1,055",
 		1000000: "1,000,000", -1234: "-1,234"}
@@ -106,12 +98,6 @@ func TestMoney(t *testing.T) {
 	}
 }
 
-// 🔴 版面上不得出現任何買家個資：收據會落 media secure/ 並保存 5 年。
-//
-// 這一格用反射掃 ReceiptData（含巢狀 ReceiptSeller／ReceiptLine）的欄位名，
-// 命中買家個資的字樣就紅。**為什麼不去驗產出的 PDF**：PDF 的文字是編碼後的，
-// 「有沒有出現某個字串」在那一層驗不到 —— 那會變成一支永遠綠的測試。
-// 攔在型別上才是這條保證真正的位置：欄位不存在，就沒有東西能被畫上去。
 func TestReceiptData_HasNoBuyerPIIFields(t *testing.T) {
 	banned := []string{"buyer", "recipient", "email", "phone", "mobile",
 		"address", "name", "taxid", "carrier", "account"}
@@ -152,7 +138,6 @@ func TestReceiptData_HasNoBuyerPIIFields(t *testing.T) {
 	walk(reflect.TypeOf(ReceiptData{}))
 }
 
-// 🔴 買受人恆為「消費者」：本服務不持有買家真名（§5.1.5，I-45 有測試守著）。
 func TestReceiptNotice_IsExplicitAboutNotBeingAnInvoice(t *testing.T) {
 	if !bytes.Contains([]byte(ReceiptNotInvoiceNotice), []byte("非統一發票")) {
 		t.Fatal("那一行必須明說它不是統一發票——買家可能拿去報帳而被退件")

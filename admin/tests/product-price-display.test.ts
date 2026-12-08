@@ -4,16 +4,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { formatProductPriceRange } from "../src/lib/product-price";
 
-/**
- * 後端契約：價格欄位的 `"0"` ＝ 無價格（入站 `parsePrice("0") → null`、
- * 出站 `formatAmount(null) → "0"`）。ADM 兩張列出商品價格的表格必須照這個
- * 語意讀，否則管理員會看到「NT$ 0」而以為商家把商品標成零元。
- *
- * 為什麼要有這支測試：`"0"` 是 truthy，`if (!min && !max)` 這種 falsy 判斷
- * 完全擋不住它，而 TypeScript 也不會有意見（型別就是 string）。沒有斷言釘住，
- * 這個判斷隨時會被改回 falsy 版本而沒有任何機械保證會轉紅。
- */
-
 test('"0" 是無價格的表達，不得印成 NT$ 0', () => {
 	assert.equal(formatProductPriceRange("0", "0"), "--");
 	assert.equal(formatProductPriceRange("0", undefined), "--");
@@ -44,11 +34,6 @@ test("單一價格與區間的格式，含千分位", () => {
 	assert.equal(formatProductPriceRange(1200, 1200), "NT$ 1,200");
 });
 
-/**
- * 上面的單元測試只守住 helper 自己。真正會壞的是「頁面根本不呼叫 helper」——
- * `merchants/[id]` 原本就是裸插值 `NT$ {p.priceMin}~{p.priceMax}`，helper 修得
- * 再對也照不到它。所以這裡反向斷言：兩張表格都不得再出現裸插值的價格輸出。
- */
 const PAGES = [
 	"src/app/admin/products/page.tsx",
 	"src/app/admin/merchants/[id]/page.tsx",

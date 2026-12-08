@@ -10,14 +10,6 @@ import { siteMiddleware } from "../middleware";
 
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
-/**
- * Locale routing as the middleware composes it (ADR 2026-10-17 D1): the
- * site's own decisions (the session cookie's presence) run on the locale-free pathname, and whatever passes is next-intl's
- * response. The test process runs the dev flavor, which routes every supported locale, so `/en`
- * is a locale here; the prod behaviour of the same code (`/en` is not a locale) is the unit
- * tests of lib/intl and the built-server smoke.
- */
-
 const SIGNED_IN = { cookie: "__Host-hk_session=opaque" };
 
 function request(path: string, headers: Record<string, string> = {}) {
@@ -31,7 +23,6 @@ function location(response: Response): URL | null {
 	return value ? new URL(value) : null;
 }
 
-/** The internal path next-intl rewrote the request to (`x-middleware-rewrite`), if any. */
 function rewrittenTo(response: Response): string | null {
 	const value = response.headers.get("x-middleware-rewrite");
 	return value ? new URL(value).pathname : null;
@@ -39,7 +30,6 @@ function rewrittenTo(response: Response): string | null {
 
 const realFetch = globalThis.fetch;
 
-/** Nothing in this file may reach the network: a case that needs a backend answer installs its own fetch. */
 const noNetwork = (async (input: RequestInfo | URL) => {
 	const url = input instanceof Request ? input.url : String(input);
 	throw new Error(`middleware test made an unexpected request: ${url}`);
@@ -404,7 +394,6 @@ test("a non-default locale's UGC page answers X-Robots-Tag: noindex on an indexa
 
 const THREAD_ID = "00000000-0000-4000-8000-000000000001";
 
-/** Backend stand-in: GetStore answers the store, GetForumThread answers `thread`; every call is recorded. */
 function backend(thread: () => Response, calls: string[]) {
 	globalThis.fetch = (async (input: RequestInfo | URL) => {
 		const url = input instanceof Request ? input.url : String(input);

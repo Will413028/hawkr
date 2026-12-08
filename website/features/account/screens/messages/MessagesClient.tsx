@@ -5,26 +5,11 @@ import { chatWorkspaceRole } from "@/lib/chat/workspace";
 import { usePathname } from "@/lib/intl/navigation";
 
 interface Props {
-	/**
-	 * Legacy back-href kept for route compat — the topbar that used it
-	 * was removed (chat now sits directly under the navbar with no
-	 * intermediate "回帳戶總覽" link). Safe to delete from callers when
-	 * convenient.
-	 */
 	backHref?: string;
-	/**
-	 * Legacy — the sidebar lives in `layout.tsx` now and owns its own
-	 * href base, so this prop is no longer read. Kept on the signature
-	 * to avoid breaking seller-center's call site mid-refactor.
-	 */
+
 	threadHrefBase?: string;
 }
 
-/**
- * Right-pane "no thread selected" content for `/account/messages`.
- * The surrounding `<div className="chat-page">` + `<div className="chat-shell">`
- * + sidebar live in `layout.tsx` so they persist across navigation.
- */
 export default function MessagesClient(_: Props) {
 	const pathname = usePathname() || "";
 	const isSeller = chatWorkspaceRole(pathname) === "seller";

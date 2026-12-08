@@ -9,13 +9,9 @@ import type { Ref } from "react";
 import { errorMessage } from "@/lib/error-text";
 import { ApiClientError } from "@/services/api-error";
 
-/**
- * 外觀完全沿用 `DelegatedOperations.css` 既有的兩個 class，不另立第三套視覺：
- * 成功走 `.adm-authorization-notice`、失敗走 `.adm-operation-error`。
- */
 export interface GovernanceNotice {
 	tone: "success" | "error";
-	/** 一句話；要分開排的幾句（各自完整，client 不拼接也不補標點）傳陣列，每句一行。 */
+
 	text: string | readonly string[];
 }
 
@@ -30,13 +26,6 @@ function NoticeText({ text }: { text: GovernanceNotice["text"] }) {
 	);
 }
 
-/**
- * 後端 envelope 的 `message` 是寫給操作者看的業務說明，照原樣顯示並補上業務碼與
- * traceId——客服要追一筆治理操作靠的就是這兩個值。
- *
- * `fetch` 的網路層失敗是 `TypeError`（"Failed to fetch"），那句話對操作者沒有任何
- * 意義，換成呼叫端給的那一句；`api.ts` 自己包過的逾時／401 則已是中文，照用。
- */
 export function governanceErrorText(caught: unknown, fallback: string): string {
 	if (!(caught instanceof ApiClientError)) {
 		return caught instanceof Error && !isNoResponse(caught)

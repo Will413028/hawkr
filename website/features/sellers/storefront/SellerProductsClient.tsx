@@ -10,17 +10,11 @@ const PAGE_SIZE = 12;
 
 interface SellerProductsClientProps {
 	sellerId: string;
-	/** First page products, rendered in the SSR/ISR HTML (SEO). */
+
 	initialProducts: ProductRecord[];
 	initialTotalPages: number;
 }
 
-/**
- * Client-safe (soft, non-strict) page fetch that mirrors the server storefront
- * source order: the rich market endpoint first (so cards keep sale price +
- * favoriteCount), then the leaner seller endpoint as a fallback. Never throws —
- * an outage or genuinely empty page just leaves the current grid unchanged.
- */
 async function fetchStorefrontPage(
 	sellerId: string,
 	page: number,

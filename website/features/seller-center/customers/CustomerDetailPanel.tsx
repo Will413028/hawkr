@@ -29,10 +29,6 @@ import CustomerTagEditor from "./CustomerTagEditor";
 
 const CLASS_OPTIONS: CustomerType[] = [CustomerType.NORMAL, CustomerType.VIP];
 
-/**
- * VIP / 一般 切換 — `UpdateCustomer`（update_mask 只有 `type`）。
- * Optimistic; rolls back on failure and shows the server's text.
- */
 function CustomerClassControl({
 	buyerId,
 	initial,
@@ -104,25 +100,16 @@ function CustomerClassControl({
 	);
 }
 
-/** Format a unix timestamp (seconds or ms) as Taipei wall-clock date-time.
- *  Unit detection lives in `toEpochMs`, so this no longer carries its own copy. */
 function formatOrderTime(ts?: number): string {
 	return formatTaipeiDateTime(ts) || "—";
 }
 
 interface Props {
 	buyerId: string | number;
-	/** List-row data for an instant header before the detail request resolves
-	 * (used when the panel opens inside the customer-list drawer). */
+
 	summary?: SellerCustomer | null;
 }
 
-/**
- * The CRM customer-detail body — profile + classification + tags + stats +
- * purchase history. Rendered both as a full page (wrapped in SellerPageShell)
- * and inside the right-side drawer on the customer list, so a seller can flick
- * between customers without leaving the list.
- */
 export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 	const { data, loading, error } = useCustomerDetail(buyerId);
 	const invalidateDetail = useInvalidateCustomerDetail();

@@ -9,13 +9,6 @@ import {
 	foldInvoiceDocumentStatus,
 } from "./documentStatus";
 
-/**
- * 這兩張 display map 守的是同一件事：**後端先上線一個前端還不知道的值時，
- * 畫面不能白掉**（58A §0.6 C11）。
- *
- * 之所以要單獨測「未知值」而不是只測已知值：exhaustive switch 對現有值域一定
- * 全綠，而漏掉 default 分支的症狀只在後端加值那一天才出現，那時前端已經上線了。
- */
 describe("發票文件狀態的折疊表", () => {
 	it("五個進行中的狀態折成同一個買家可見標籤", () => {
 		const processing = [

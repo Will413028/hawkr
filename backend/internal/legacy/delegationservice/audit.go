@@ -56,7 +56,6 @@ func (s *Server) RecordAuditIntent(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(&pb.RecordAuditIntentResponse{Message: success, Data: toIntentData(res)}), nil
 }
 
-// RecordAuditIntentBatch 逐項成敗：一項寫不進去只讓那一項以業務碼收尾（沒有業務碼的錯誤是 9279），其他項照跑。
 func (s *Server) RecordAuditIntentBatch(ctx context.Context, req *connect.Request[pb.RecordAuditIntentBatchRequest]) (*connect.Response[pb.RecordAuditIntentBatchResponse], error) {
 	items := req.Msg.GetItems()
 	if len(items) == 0 || len(items) > delegation.DelegationMaxBatch {
@@ -139,7 +138,6 @@ func (s *Server) ConfirmAuditResult(ctx context.Context, req *connect.Request[pb
 	}}), nil
 }
 
-// ConfirmAuditResultBatch 全有或全無：失敗時所有列都留在 PENDING。
 func (s *Server) ConfirmAuditResultBatch(ctx context.Context, req *connect.Request[pb.ConfirmAuditResultBatchRequest]) (*connect.Response[pb.ConfirmAuditResultBatchResponse], error) {
 	items := req.Msg.GetItems()
 	if len(items) == 0 || len(items) > delegation.DelegationMaxBatch {
@@ -236,7 +234,6 @@ func (s *Server) ListAllAuditLogs(ctx context.Context, req *connect.Request[pb.L
 	}), nil
 }
 
-// GetSessionSummary 服務兩支端點（以 URL 的 session 查任意一個、以 credential 查自己的），差別只在 session 從哪裡來。
 func (s *Server) GetSessionSummary(ctx context.Context, req *connect.Request[pb.GetSessionSummaryRequest]) (*connect.Response[pb.GetSessionSummaryResponse], error) {
 	id, ok := parseID(req.Msg.GetSessionId())
 	if !ok {

@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// Cases 是案件的來源與處理者（*moderation.Module）。
 type Cases interface {
 	Cases(ctx context.Context, f moderation.CaseFilter, after *moderation.CaseCursor, size int32) (moderation.CasePage, error)
 	Case(ctx context.Context, id uuid.UUID) (moderation.CaseDetail, error)
@@ -53,7 +52,6 @@ type EvidenceOwners struct {
 	IM     IMEvidence
 }
 
-// Admin 實作 ModerationAdminService。授權（只有管理員、逐方法的權限）由 rpc 的 interceptor 與 adminauth 的宣告表檢查。
 type Admin struct {
 	cases  Cases
 	owners EvidenceOwners
@@ -61,7 +59,6 @@ type Admin struct {
 
 var _ moderationv1alpha1connect.ModerationAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(cases Cases, owners EvidenceOwners) *Admin { return &Admin{cases: cases, owners: owners} }
 
 var (

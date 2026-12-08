@@ -1,22 +1,5 @@
 "use client";
 
-/**
- * 商品詳情 Layout（client）— 把 PDP 的 JSX 主體抽成可共用的 layout。
- *
- * 設計目的：消除「server PDP」與「seller 預覽 PDP」雙份維護的問題。
- * server PDP（fetch 驅動）與 seller 預覽 PDP（import_data adapter 驅動）
- * 都把資料展平後傳本 layout 渲染。
- *
- * 預覽模式（previewMode=true）下：
- *   - 不渲染 <ProductViewTracker>（不對預覽 item 打 view event）
- *   - 不渲染 <ProductBackButton>（caller 負責 header 區塊）
- *   - <ProductSellerIntro> 與正式 PDP 走同一條判定：sellerStoreId 有值
- *     就顯示真實賣家卡（caller 把當下登入賣家 storeId 帶進來），缺值就
- *     不顯示。**不再注入「我的賣場」placeholder**。
- *   - 配送業者 icons 與 shippingNote 在 enabledCarriers/shippingNote 為空
- *     時自然省略（與正式 PDP 行為一致），不塞假 placeholder
- */
-
 import type { ReactNode } from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
@@ -43,7 +26,7 @@ export interface ProductDetailLayoutProps {
 	reviews: ProductReview[];
 	reviewTotal: number;
 	purchasable: boolean;
-	/** Map: 同一 block 物件參考 → OSS image 探到的 dims；caller 預先算好。 */
+
 	descriptionImageDims: Map<
 		Record<string, unknown>,
 		{ width: number; height: number } | null
@@ -62,18 +45,9 @@ export interface ProductDetailLayoutProps {
 	productId: string;
 	descriptionBlocks: Array<Record<string, unknown>>;
 	previewMode?: boolean;
-	/**
-	 * Streamed seller card (live PDP). When provided it replaces the inline
-	 * <ProductSellerIntro>, letting the seller + stats fetches resolve behind a
-	 * <Suspense> boundary instead of blocking the page render. The preview path
-	 * omits it and renders inline from its already-resolved seller props.
-	 */
+
 	sellerIntroSlot?: ReactNode;
-	/**
-	 * Streamed reviews section (live PDP). When provided it replaces the inline
-	 * <ProductReviewsSection>, keeping the reviews fetch off the critical path.
-	 * The preview path omits it and renders inline from `reviews`/`reviewTotal`.
-	 */
+
 	reviewsSlot?: ReactNode;
 }
 
@@ -89,7 +63,7 @@ export interface ProductReview {
 	date?: string;
 	createdAt?: string;
 	created_at?: number;
-	/** 目前登入者自己的評價，不顯示檢舉。 */
+
 	isMine?: boolean;
 }
 
@@ -110,7 +84,6 @@ function descriptionImageRaw(block: Record<string, unknown>): string {
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 const HTTP_URL = /^https?:\/\//i;
 
-/** 把 inline runs（02 §3.6）渲染成 span / a，逐 run 套粗體 / 斜體 / 底線 / 顏色 / 連結。 */
 function renderDescRuns(runsRaw: unknown, keyBase: string): React.ReactNode {
 	if (!Array.isArray(runsRaw)) return null;
 	return runsRaw.map((r, i) => {
@@ -147,7 +120,6 @@ function renderDescRuns(runsRaw: unknown, keyBase: string): React.ReactNode {
 	});
 }
 
-/** 渲染 table block（tableJson）。使用者核准橫向捲動：寬表格外層 overflow-x-auto。 */
 function DescriptionTable({
 	tableJson,
 	keyBase,
@@ -215,8 +187,6 @@ function DescriptionTable({
 	);
 }
 
-/** 渲染 list block（listJson）。有序 → 帶序號 <ol>，無序 → 帶項目符號 <ul>；
- *  每個 item 的 runs 透過 renderDescRuns 渲染（同 table cell）。 */
 function DescriptionList({
 	listJson,
 	keyBase,
@@ -261,10 +231,6 @@ function DescriptionList({
 	);
 }
 
-/**
- * 從 product payload 抽 gallery 上方的 hashtag chips。canonical 欄位是
- * `hashtags`（match 商城卡片 normaliseHashtags）；seller side 也可能用 `tags`。
- */
 function extractGalleryTags(product: Record<string, unknown>): string[] {
 	const candidates: unknown[] = [product.hashtags, product.tags];
 	for (const raw of candidates) {

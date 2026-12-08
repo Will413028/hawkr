@@ -255,7 +255,7 @@ export default function PageTransition({
 	const setLoading = useCallback(
 		(value: boolean, options?: { abort?: boolean }) => {
 			loadingRef.current = value;
-			// Single choke point for the loading flag — mirror it onto the global
+
 			if (value) {
 				endNavPendingRef.current ??= beginNavPending();
 			} else {

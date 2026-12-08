@@ -1,23 +1,3 @@
-/**
- * Client navigation watchdog.
- *
- * Next 16 only falls back to a hard navigation when an RSC soft-nav fetch
- * *rejects*. A hung fetch — a TCP half-open connection, a cold Worker that never
- * answers — never rejects, so a `<Link>` click can sit on the route loading
- * skeleton forever (the "一直 loading，重整才好" report). This arms a timer on
- * every router transition and, if the target route still hasn't committed when
- * it fires, forces a full-document navigation so the user is never trapped.
- *
- * It hooks Next's official `onRouterTransitionStart` instrumentation export
- * (wired in `instrumentation-client.ts`) rather than reaching into the router
- * internals, and only ever recovers a stuck transition — a soft-nav that
- * commits within the budget clears the timer as a no-op.
- *
- * Ordinary routes are considered committed once they leave the start URL. A
- * product route has a stronger contract: its target-specific, visibly rendered
- * ready marker must exist. This catches the intercepted-navigation failure where
- * history commits `/products/:id` but the Flight stream never mounts the modal.
- */
 import {
 	isProductDetailReady,
 	productIdFromPathname,
@@ -35,7 +15,6 @@ import {
 	scheduleNavigationRecovery,
 } from "@/lib/navigation/recovery-state";
 
-/** Shared budgets also apply when an intent never reaches the router start hook. */
 export {
 	MAIN_TAB_NAVIGATION_WATCHDOG_MS,
 	NAVIGATION_WATCHDOG_MS,
@@ -74,11 +53,6 @@ function hardNavigate(targetHref: string, replace: boolean): void {
 	}
 }
 
-/**
- * Start (or restart) the watchdog for a transition to `href`. A later transition
- * supersedes an earlier one via a monotonic token so only the newest pending
- * navigation can trigger a recovery.
- */
 export function armNavigationWatchdog(
 	href: string,
 	timeoutMs: number = navigationRecoveryTimeout(href),
@@ -116,7 +90,6 @@ export function armNavigationWatchdog(
 	});
 }
 
-/** Test-only: drop any pending timer so state doesn't leak across cases. */
 export function __resetNavigationWatchdogForTest(): void {
 	__resetNavigationRecoveryForTest();
 }

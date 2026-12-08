@@ -16,14 +16,6 @@ import (
 
 type metricExporterFactory func(context.Context, string) (sdkmetric.Exporter, error)
 
-// InitMeterProvider installs the process-wide OpenTelemetry MeterProvider.
-//
-// Metrics use the signal-specific endpoint when configured, otherwise the
-// common OTLP endpoint. If neither is configured, the provider is installed
-// without a reader so instrumentation remains safe but no localhost exporter
-// is created. Exporter construction is fail-soft, matching InitTracer: a
-// telemetry configuration problem must not prevent the service from starting.
-// The returned shutdown function flushes and releases the provider.
 func InitMeterProvider(serviceName string, logger *zap.Logger) (*sdkmetric.MeterProvider, func(context.Context) error) {
 	provider := newMeterProvider(
 		context.Background(),
@@ -36,10 +28,6 @@ func InitMeterProvider(serviceName string, logger *zap.Logger) (*sdkmetric.Meter
 	return provider, provider.Shutdown
 }
 
-// ValidateMetricsConfiguration enforces the production OTLP metrics contract.
-// Development/local environments may intentionally run without a Collector;
-// production must declare a usable OTLP HTTP(S) endpoint so removing the
-// application /metrics surface cannot silently remove all metrics.
 func ValidateMetricsConfiguration(env string) error {
 	endpoint := configuredOTLPEndpoint()
 	if endpoint == "" {

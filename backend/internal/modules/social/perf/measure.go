@@ -1,14 +1,5 @@
 //go:build ignore
 
-// A7-1a §9.3 的量測：go-jet 建的 query 直接呼叫 internal/reads 的建構函式（不手抄），sqlc 的 query 讀 social/db/queries 的 .sql 原文，
-// 逐支執行並量 p95，另外輸出 EXPLAIN (ANALYZE, BUFFERS)。檔案放在 social 底下才能 import 模組的 internal 套件。
-//
-//	cd backend && GOWORK=off go run ./internal/modules/social/perf/measure.go \
-//	    -dsn 'postgres://postgres:perf@127.0.0.1:55477/perf?sslmode=disable' -reps 200 -out /path/to/out
-//
-// 每個情境用 prepared statement、plan_cache_mode = force_generic_plan（量的是 generic plan，與連線池裡反覆執行的實際狀況一致）；
-// 先暖機 10 次，再計時 reps 次，回報 p50、p95、max。EXPLAIN 同樣在 generic plan 下做：PREPARE 之後 EXPLAIN (ANALYZE, BUFFERS) EXECUTE。
-// 時間是 client 量到的往返時間（單一連線、同機），不含網路；page_size 一律 50（max_rows）。
 package main
 
 import (

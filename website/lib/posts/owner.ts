@@ -1,9 +1,3 @@
-/**
- * 店主自己的貼文（SocialAppService 的 owner 方法）：建立、讀、列出、修改、發布、下架、刪除。
- * 寫入帶 etag（樂觀鎖）：etag 必須是畫面載入時拿到的版本，寫入前不重讀；
- * 版本已被改過時伺服器回 ABORTED（VERSION_CONFLICT），由呼叫端的錯誤路徑顯示。
- */
-
 import { create } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import {
@@ -20,7 +14,6 @@ import { postToDetail, postToListItem } from "./repo";
 
 export type OwnerPostClient = Client<typeof SocialAppService>;
 
-/** 貼文狀態 → 賣家中心畫面用的發布狀態碼（4401 未發布、4402 已發布、4403 已下架）。 */
 export function publishStatusOf(status: PostStatus): string | undefined {
 	switch (status) {
 		case PostStatus.DRAFT:
@@ -68,7 +61,6 @@ export function ownerDetail(post: Post): MyPostDetail {
 }
 
 export interface OwnerCreateInput {
-	/** 店主的建立就是發布（賣家中心只有一種送出）；代行路徑建的是草稿，不走這裡。 */
 	content: string;
 	stagedToken?: string;
 	productId?: string;
@@ -77,9 +69,9 @@ export interface OwnerCreateInput {
 
 export interface OwnerUpdateInput {
 	content: string;
-	/** 換新圖時的 staged token；沒帶就沿用目前的圖（update_mask 不含圖片）。 */
+
 	newStagedToken?: string;
-	/** undefined＝不變；null＝清除商品（product_id 在 update_mask 內但不帶值）。 */
+
 	productId?: string | null;
 	tags?: string[];
 }
@@ -147,7 +139,6 @@ export function createOwnerPostApi(client: OwnerPostClient) {
 			return ownerDetail(res.post);
 		},
 
-		/** 各狀態篇數加總（伺服器的 `GetStoreSocialSummary`，不含已刪除）。 */
 		async count(): Promise<number> {
 			const res = await client.getStoreSocialSummary({});
 			return res.postCounts.reduce((sum, c) => sum + Number(c.count), 0);
@@ -158,7 +149,6 @@ export function createOwnerPostApi(client: OwnerPostClient) {
 			return res.posts.map(ownerListItem);
 		},
 
-		/** 只列已發布的貼文（買家看得到的那些），以 page_token 分頁；`nextPageToken` 空字串是沒有下一頁。 */
 		async listPublished(
 			pageSize: number,
 			pageToken = "",

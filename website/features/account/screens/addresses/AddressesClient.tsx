@@ -195,7 +195,7 @@ function AddressPickerSheet({
 	open: boolean;
 	addresses: Address[];
 	loading: boolean;
-	/** When set, the sheet opens straight into the form pre-filled for editing. */
+
 	editTarget?: Address | null;
 	onSelectDefault: (id: string) => Promise<void>;
 	onCreate: (body: AddressInput) => Promise<void>;

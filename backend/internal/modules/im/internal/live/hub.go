@@ -15,35 +15,31 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Reader 是訂閱者讀資料的唯一路徑：與 unary 讀取同一個授權與內容規則。
 type Reader interface {
-	// MessagesAfter 是對話裡 seq 大於 afterSeq 的訊息（舊的在前）；對話不屬於 p 回 NotFound。
 	MessagesAfter(ctx context.Context, conversationID uuid.UUID, p model.Party, afterSeq int64, size int32) (model.MessagePage, error)
 	UnreadTotal(ctx context.Context, p model.Party) (int64, error)
-	// ActiveSince 是 p 這一方在 since（資料庫時間）之後有新訊息的對話，最多 limit 個。
+
 	ActiveSince(ctx context.Context, p model.Party, since time.Time, limit int) ([]uuid.UUID, error)
 }
 
-// Config 是即時通道的設定；零值欄位用預設。這些常數都是估計值，不是量測值。
 type Config struct {
-	MaxStreamsPerParty int           // 每個 Party 全域並行訂閱上限，預設 10
-	MaxCursors         int           // Subscribe 的游標上限，預設 50
-	MaxBacklog         int           // 每個對話一次最多交出的訊息數，預設 200
-	MaxPending         int           // 待處理訊號的對話數上限，預設 500
-	MaxDelivered       int           // 每個訂閱記住的游標數上限，預設 1000
-	PresenceTTL        time.Duration // 存活標記的有效期，預設 60 秒
-	PresenceBeat       time.Duration // 延長批次的間隔，預設 20 秒
-	AliveEvery         time.Duration // 監聽連線的存活確認間隔，預設 10 秒
-	BackoffBase        time.Duration // 重連退避起點，預設 0.5 秒
-	BackoffMax         time.Duration // 重連退避上限，預設 30 秒
+	MaxStreamsPerParty int
+	MaxCursors         int
+	MaxBacklog         int
+	MaxPending         int
+	MaxDelivered       int
+	PresenceTTL        time.Duration
+	PresenceBeat       time.Duration
+	AliveEvery         time.Duration
+	BackoffBase        time.Duration
+	BackoffMax         time.Duration
 
-	// NewTicker 建立週期訊號；測試注入以不靠真的時間。預設 time.NewTicker。
 	NewTicker func(d time.Duration) (<-chan time.Time, func())
-	// Sleep 等待 d 或 ctx 結束；測試注入。
+
 	Sleep func(ctx context.Context, d time.Duration) error
-	// Rand 回傳 [0,1)；測試注入。
+
 	Rand func() float64
-	// NewID 產生串流 ID（UUIDv7）。
+
 	NewID  func() uuid.UUID
 	Logger *slog.Logger
 }
@@ -101,7 +97,6 @@ type partyKey struct {
 	id   int64
 }
 
-// Hub 是進程內「Party → 訂閱者」的表與扇出。
 type Hub struct {
 	reader  Reader
 	streams Streams
@@ -114,24 +109,18 @@ type Hub struct {
 	dropped  atomic.Int64
 	received atomic.Int64
 
-	// AfterRegister、AfterBackfill 是測試縫：前者在 Subscribe 登記之後、補洞讀取之前，後者在第一輪補洞讀取之後、Ready 之前。
 	AfterRegister func()
 	AfterBackfill func()
 }
 
-// NewHub 建立 Hub。
 func NewHub(r Reader, s Streams, cfg Config) *Hub {
 	return &Hub{reader: r, streams: s, cfg: cfg.withDefaults(), subs: map[partyKey]map[*Subscription]struct{}{}}
 }
 
-// Received 是收到的通知總數（含被丟棄的）。
 func (h *Hub) Received() int64 { return h.received.Load() }
 
-// Dropped 是被丟棄（非 JSON、版本不認得、缺欄位）的通知數。
 func (h *Hub) Dropped() int64 { return h.dropped.Load() }
 
-// Subscribe 為 p 開一條訂閱。順序固定：寫存活標記（同時執行全域並行上限）→ 登記進 Hub → 補洞。登記先於補洞，
-// 兩者之間 commit 的訊息要嘛被補洞讀到，要嘛以通知處理，不漏也不重複。
 func (h *Hub) Subscribe(ctx context.Context, p model.Party, cursors map[uuid.UUID]int64) (*Subscription, error) {
 	if err := p.Authorize(); err != nil {
 		return nil, err
@@ -277,7 +266,6 @@ func (h *Hub) epoch(lastOK time.Time) {
 	}
 }
 
-// Run 持有監聽連線與存活標記的延長批次，直到 ctx 結束；結束時所有訂閱以 Shutdown 結束。
 func (h *Hub) Run(ctx context.Context, dial Dial) error {
 	var wg sync.WaitGroup
 	wg.Add(1)

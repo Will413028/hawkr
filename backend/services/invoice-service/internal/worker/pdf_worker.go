@@ -13,5 +13,4 @@ type pdfRunner interface {
 
 type pdfWorker struct{ uc pdfRunner }
 
-// RunOnce 由排程器每 60 秒呼叫一次。
 func (w *pdfWorker) RunOnce(ctx context.Context) error { return w.uc.RunOnce(ctx) }

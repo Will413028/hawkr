@@ -22,11 +22,6 @@ export interface FollowedSellersState {
 	ready: boolean;
 }
 
-/**
- * Check only sellers in the loaded feed pages. Each seller is its own query
- * (shared with `useIsFollowedSeller`), so a new feed page checks only its new
- * sellers and the already-checked ones keep their answer.
- */
 export function useFollowedSellers(
 	enabled: boolean,
 	sellerIds: Array<string | number>,

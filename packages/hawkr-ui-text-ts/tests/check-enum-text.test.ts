@@ -39,7 +39,6 @@ function tempDir(): string {
 	return d;
 }
 
-/** 一行 import 接程式本體（行號不位移）；E 是別名，回傳 `form:成員@行`。 */
 const PRE = `import { MeasureKind as E } from "${SELLER}";`;
 function scan(body: string, pre = PRE, consts?: ConstResolver): string[] {
 	return scanSource("a.tsx", `${pre} ${body}`, manifest, consts).map(

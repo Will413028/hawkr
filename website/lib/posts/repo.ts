@@ -1,8 +1,3 @@
-/**
- * 貼文的資料層：SocialPublicService／SocialAppService 的 Connect 呼叫與 `Post` → 畫面用 `PostListItem`、
- * `PostDetail` 的映射。列表是 page_token 分頁，沒有總數也沒有頁碼：結束只看 `nextPageToken` 是不是空字串。
- */
-
 import {
 	ActorKind,
 	type Post,
@@ -29,7 +24,7 @@ export const FALLBACK_POST_IMAGE = placeholders.post;
 
 export interface PostsPage {
 	records: PostListItem[];
-	/** 空字串是沒有下一頁。一頁可以少於 pageSize（伺服器在分頁之前過濾觀看者封鎖的店）。 */
+
 	nextPageToken: string;
 	pageSize: number;
 }
@@ -37,7 +32,6 @@ export interface PostsPage {
 const toSeconds = (t: { seconds: bigint } | undefined): number =>
 	t ? Number(t.seconds) : 0;
 
-/** 貼文帶的商品摘要（伺服器批次補）→ 卡片與單篇用的商品；商品已刪除、讀不到或下架時是 null。 */
 export function postProductOf(post: Post): PostProductData | null {
 	const product = post.product;
 	if (!product) return null;
@@ -68,10 +62,6 @@ function viewerActorOf(post: Post): PostViewerActor | undefined {
 	};
 }
 
-/**
- * 伺服器依觀看者算的留言權限。匿名讀取（訪客，或進了共用快取的讀取）沒有身分也不能留言，與「讀了但不能留言」
- * 分不出來，所以兩者都沒有時回 undefined（還不知道），由呼叫端用依觀看者的讀取補。
- */
 export function postViewerOf(post: Post): PostViewerState | undefined {
 	if (!viewerKnown(post)) return undefined;
 	return viewerStateOf(post);
@@ -91,7 +81,6 @@ function viewerField(post: Post): { viewer?: PostViewerState } {
 	return viewer ? { viewer } : {};
 }
 
-/** `Post` → 動態卡片用的列表項；缺圖補預設圖，店名缺漏補 Hawkr 選品。 */
 export function postToListItem(post: Post): PostListItem {
 	const image = imageUri(post.image, "card");
 	const store = post.store;
@@ -116,7 +105,6 @@ export function postToListItem(post: Post): PostListItem {
 	};
 }
 
-/** `Post` → 單篇貼文；商品摘要讀不到時 products 是空的，`productId` 仍照實帶回。 */
 export function postToDetail(post: Post): PostDetail & { productId?: string } {
 	const product = postProductOf(post);
 	const image = imageUri(post.image, "detail");
@@ -144,16 +132,13 @@ export function postToDetail(post: Post): PostDetail & { productId?: string } {
 export interface FetchPostsPageOptions extends PublicTransportOptions {
 	pageToken?: string;
 	pageSize?: number;
-	/** 只列這家店的貼文；不能與 tag 同時用（伺服器回 invalid_argument）。 */
+
 	storeId?: string;
 	tag?: string;
 	signal?: AbortSignal;
-	/**
-	 * 依觀看者讀（瀏覽器帶 session cookie）：登入者看得到自己的 `viewer_*`，買家封鎖的店的貼文不出現。
-	 * 不設是匿名讀取，結果可以進 server 端的共用快取。
-	 */
+
 	viewer?: boolean;
-	/** 失敗時丟錯，不回合成的空頁（快取重新生成不能把空頁記成新資料）。 */
+
 	strict?: boolean;
 }
 
@@ -195,7 +180,6 @@ export async function fetchPostsPage({
 	}
 }
 
-/** 單篇貼文（依觀看者；讀不到的貼文丟錯）。 */
 export async function fetchPostDetailForViewer(
 	postId: string,
 	signal?: AbortSignal,
@@ -205,7 +189,6 @@ export async function fetchPostDetailForViewer(
 	return postToDetail(res.post);
 }
 
-/** 觀看者在這則貼文的留言權限與身分（依觀看者讀單篇）；留言框用它決定提示字與要不要出現。 */
 export async function fetchPostViewerState(
 	postId: string,
 	signal?: AbortSignal,
@@ -215,15 +198,11 @@ export async function fetchPostViewerState(
 	return viewerStateOf(res.post);
 }
 
-/**
- * 「本週主題」：伺服器依最近 30 篇的瀏覽數排序，最多 `count` 篇；失敗回空陣列。
- * 匿名讀取，megamenu 與共用快取共用。
- */
 export async function fetchTrendingPosts(
 	count = 5,
 	opts: PublicTransportOptions & {
 		signal?: AbortSignal;
-		/** 失敗時丟錯，不回空陣列（快取重新生成不能把空結果記成新資料）。 */
+
 		strict?: boolean;
 	} = {},
 ): Promise<PostListItem[]> {
@@ -240,14 +219,12 @@ export async function fetchTrendingPosts(
 	}
 }
 
-/** 記一次單篇頁瀏覽：匿名也能呼叫，登入者帶 cookie 由伺服器去重；失敗不影響頁面。 */
 export async function recordPostView(postId: string): Promise<void> {
 	try {
 		await socialViewerClient().recordPostView({ postId });
 	} catch {}
 }
 
-/** 對貼文按讚或取消：兩個明確的方法，呼叫端要先知道目前的狀態。 */
 export async function setPostLiked(
 	postId: string,
 	liked: boolean,

@@ -220,7 +220,6 @@ func TestExchangeIdTokenIssuesAnAppSession(t *testing.T) {
 	}
 }
 
-// 登入只在請求真的帶了語系時記成帳號語系；沒帶時 Locale 為空，module 不更新 preferred_locale。
 func TestExchangeIdTokenRecordsOnlyARequestedLocale(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -789,7 +788,6 @@ func TestSetContactEmailPassesTheInputAndMapsTheField(t *testing.T) {
 	}
 }
 
-// 帳號停權時 GetSession 帶政策分類與理由（A7-D9）：帳號擁有者有權讀。
 func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { SellerInvoiceDocumentItem } from "@/lib/invoices/seller-types";
 import { pickPrimaryInvoiceDocument } from "./pickPrimaryInvoiceDocument";
 
-/** 只填本函式讀得到的欄位；其餘以 as 斷言帶過，避免測試被無關欄位綁死。 */
 function doc(
 	invoiceNumber: string,
 	status: string,

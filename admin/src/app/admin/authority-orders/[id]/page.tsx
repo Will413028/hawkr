@@ -82,13 +82,6 @@ type DialogState =
 
 const NONE = "-";
 
-/**
- * 來函詳情：來函、指名的對象（逐家的涵蓋狀態）、處理（完成與每個對象的告知）、保存（延長歷史）與導出的措施。
- * 按鈕只看伺服器的 can_*（來函的 can_complete／can_extend_hold／can_revoke、對象的 can_record_notice、店家的 can_create_measure／
- * can_create_termination），畫面不重算可用性；建立措施的三個入口帶 source_authority_order_id（違規依據另帶新認定的來源來函）。
- * 入口對應的店家有多家時不預設，先選再開（選項只列該動作的旗標為真的店家）。
- * 來函沒有內部註記。成功不另外提示；版本衝突重讀並顯示衝突句、對話框保留輸入。
- */
 export default function AuthorityOrderDetailPage() {
 	const router = useRouter();
 	const params = useParams<{ id: string }>();
@@ -145,7 +138,6 @@ export default function AuthorityOrderDetailPage() {
 	const revoke = useMutation(G.revokeAuthorityOrder, { onSuccess: invalidate });
 	const createMeasure = useMutation(G.createMeasure, { onSuccess: invalidate });
 
-	/** 送出來函的操作。版本衝突時先重讀再丟出衝突句（對話框留在原地、保留輸入）；其他失敗丟出伺服器的句子；成功才關閉對話框。 */
 	const run = async (call: () => Promise<unknown>): Promise<void> => {
 		const result = await runAction(call, {
 			reload: () => detail.refetch(),

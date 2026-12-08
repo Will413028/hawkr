@@ -60,7 +60,6 @@ const TARGET_KIND = {
 	chatMessage: ReportTargetKind.CHAT_MESSAGE,
 } as const;
 
-/** 檢舉一則評價或一則聊天訊息（`ModerationAppService.SubmitReport`）；同一個 `requestId` 重送回第一次的結果。 */
 export function submitCommunityReport(input: {
 	target: CommunityReportTarget;
 	category: PolicyCategory;

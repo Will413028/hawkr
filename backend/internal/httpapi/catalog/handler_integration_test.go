@@ -212,7 +212,6 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	}
 }
 
-// 賣家寫入走完整的 etag 與冪等語意：過時的 etag 回 VERSION_CONFLICT；request_id 重送只建立一個商品；庫存調整不改 etag。
 func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -271,7 +270,6 @@ func mustVersion(t *testing.T, etag string) int64 {
 	return v
 }
 
-// 店家不可曝光（KYC 被退回）時，這家店的商品從公開列表、搜尋與商品頁消失，恢復後回來；另一家可曝光的店不受影響。
 func TestNonExposableStoreProductsAreInvisibleToThePublic(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -317,7 +315,6 @@ func TestNonExposableStoreProductsAreInvisibleToThePublic(t *testing.T) {
 	}
 }
 
-// 已下架（ARCHIVED）的商品頁讀得到、availability 是不可購買、不在列表與搜尋；草稿與已刪除是 not_found；ACTIVE 有庫存是可購買。
 func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -360,7 +357,6 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound)
 }
 
-// 列表依 keyset 翻頁不重不漏，token 在公開與賣家各自可用；公開卡片帶店家與主圖。
 func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -397,7 +393,6 @@ func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 	}
 }
 
-// 公開 GET 帶 Vary（含 Accept-Language）與快取標頭，錯誤回應也一樣；分類名稱依 Accept-Language。走完整的 httpapi 入口（cachePolicy 與 interceptor）。
 func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	t.Parallel()
 	w := catalogtest.New(t, pg)
@@ -481,7 +476,6 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	}
 }
 
-// 庫存調整 commit 之後 SKU 被刪除（並行刪除，或同一個 request_id 重送時已刪除）：已生效的操作仍回成功與已生效的庫存，不回 not_found。
 func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
 	t.Parallel()
 	e := setup(t)

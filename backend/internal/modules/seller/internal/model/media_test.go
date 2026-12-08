@@ -63,7 +63,6 @@ func violationFields(t *testing.T, err error) []string {
 	return out
 }
 
-// 不合格的 token（media 拒絕、可見性不符）一次全部回報，各指到自己的欄位；其他錯誤立刻停下、原樣回傳；全部合格時與輸入一一對應。
 func TestConfirmAllReportsEveryRejectedItemAndStopsOnOtherErrors(t *testing.T) {
 	m := &stubMedia{
 		tokens:   map[string]media.Visibility{"a": media.VisibilitySecure, "b": media.VisibilityPublic, "c": media.VisibilitySecure},
@@ -93,7 +92,6 @@ func TestConfirmAllReportsEveryRejectedItemAndStopsOnOtherErrors(t *testing.T) {
 	}
 }
 
-// 機敏檔的型別是 media 上傳時記下的；media 說沒有是資料不一致（ErrFileMissing），不是機敏資產原樣回，其他錯誤原樣回。
 func TestReadSecureReturnsTheRecordedTypeAndClassifiesFailures(t *testing.T) {
 	id := uuid.NewV7()
 	pdf := []byte("%PDF-1.4 x")

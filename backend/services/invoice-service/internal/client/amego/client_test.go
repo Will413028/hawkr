@@ -121,11 +121,6 @@ func sampleIssueRequest() IssueRequest {
 	}
 }
 
-// TestGuardEnvironmentBlocksBeforeAnyRequest 是本 package 最重要的一支測試。
-//
-// 🔴 斷言的是 **request count == 0**，不是只看回傳值：「回了 ENV_GUARD」在
-// 「先打出去再判斷」的寫法下**一樣成立**，那樣的測試零鑑別力，而它守的正是
-// 「絕不對真實公司開出一張無法回收的真發票」。
 func TestGuardEnvironmentBlocksBeforeAnyRequest(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: false, TestInvoice: testInvoiceBAN}, okJSON(`{"code":0,"msg":""}`))
@@ -152,7 +147,6 @@ func TestGuardEnvironmentBlocksBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestGuardEnvironmentAllowsTestInvoice：dev 與 prod 走同一條 code path，只是資料不同。
 func TestGuardEnvironmentAllowsTestInvoice(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: false}, okJSON(`{"code":0,"msg":"","invoice_number":"AB00001111"}`))
@@ -164,8 +158,6 @@ func TestGuardEnvironmentAllowsTestInvoice(t *testing.T) {
 	}
 }
 
-// TestGuardEnvironmentAllowsRealWhenFlagOn：判定依據是 AMEGO_ALLOW_REAL_INVOICE，
-// 不是 Env == "prod"（W-21）。
 func TestGuardEnvironmentAllowsRealWhenFlagOn(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":0,"msg":"","invoice_number":"AB00001111"}`))
@@ -177,7 +169,6 @@ func TestGuardEnvironmentAllowsRealWhenFlagOn(t *testing.T) {
 	}
 }
 
-// TestGuardAppliesToReadOnlyCalls：§4.5.8 說的是「每一次外呼」。
 func TestGuardAppliesToReadOnlyCalls(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: false}, okJSON(`{"code":0,"msg":"","data":{}}`))
@@ -189,12 +180,6 @@ func TestGuardAppliesToReadOnlyCalls(t *testing.T) {
 	}
 }
 
-// TestSignIsComputedOverTheExactBytesSent 是「序列化一次」的端到端鑑別力測試。
-//
-// 伺服器端拿**收到的 data 字串**重算 md5(data+time+AppKey) 並與收到的 sign 比對——
-// 這正是 AMEGO 做的事。payload 刻意含 & < >：encoding/json 的 Marshal 會轉義它們
-// 而 encodeOnce 不會 ⇒ 任何「先 marshal 算 sign、再 marshal 一次送出」的寫法
-// 會讓兩邊分歧，這支測試就轉紅。
 func TestSignIsComputedOverTheExactBytesSent(t *testing.T) {
 	t.Parallel()
 	var mismatch atomic.Bool
@@ -232,7 +217,6 @@ func TestSignIsComputedOverTheExactBytesSent(t *testing.T) {
 	}
 }
 
-// TestIssueResultComesFromTopLevel：f0401 的業務結果攤在頂層、不放 data。
 func TestIssueResultComesFromTopLevel(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(
@@ -246,9 +230,6 @@ func TestIssueResultComesFromTopLevel(t *testing.T) {
 	}
 }
 
-// TestProviderCodeAcceptsStringAndNumber：code 在 g0401／g0501／f0701 回 String、
-// 查詢類回 Number。用 int 綁會在**折讓的錯誤路徑**上 unmarshal 失敗，而那正是
-// 最需要讀到錯誤碼的路徑。
 func TestProviderCodeAcceptsStringAndNumber(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -276,11 +257,6 @@ func TestProviderCodeAcceptsStringAndNumber(t *testing.T) {
 	}
 }
 
-// TestHTTP200NonJSONIsPermanentDecode：打錯路徑時 AMEGO 回 HTTP 200 ＋ text/html
-// ＋ body 是字串 `error`，不是 404。
-//
-// 🔴 歸 PERMANENT 不歸 UNKNOWN：那是開機就全錯的我方 bug，要的是立刻告警，
-// 不是每一筆都 fail-closed 停在 WAITING_CONFIRMATION 等一個永遠不會有結論的重查。
 func TestHTTP200NonJSONIsPermanentDecode(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, func(url.Values) (int, string, string) {
@@ -306,7 +282,6 @@ func TestHTTP200NonJSONIsPermanentDecode(t *testing.T) {
 	}
 }
 
-// TestNon200IsRecordedAndReconciled：HTTP status 恆為 200，哪天不是就是重要訊號。
 func TestNon200IsRecordedAndReconciled(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, func(url.Values) (int, string, string) {
@@ -329,10 +304,6 @@ func TestNon200IsRecordedAndReconciled(t *testing.T) {
 	}
 }
 
-// TestTransportTimeoutIsReconcileAndAudited：逾時的代價是「結果未知 ⇒ 要走對帳」。
-//
-// 同時驗證稽核用 context.WithoutCancel：外呼逾時時 ctx 已取消，直接沿用會讓
-// **最需要留下證據的那一筆反而寫不進去**。
 func TestTransportTimeoutIsReconcileAndAudited(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{
@@ -362,8 +333,6 @@ func TestTransportTimeoutIsReconcileAndAudited(t *testing.T) {
 	}
 }
 
-// TestBreakerTripsAndStopsSendingRequests 斷言跳閘後**不再發出請求**（request count），
-// 而不是只看回傳值。
 func TestBreakerTripsAndStopsSendingRequests(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{
@@ -400,8 +369,6 @@ func TestBreakerTripsAndStopsSendingRequests(t *testing.T) {
 	}
 }
 
-// TestExcludedFailuresNeverTripBreaker：一個賣家送錯統編不該讓其他賣家開不出發票
-// （pkg/sms 因 issue #2108 學到的同一課）。
 func TestExcludedFailuresNeverTripBreaker(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{
@@ -423,7 +390,6 @@ func TestExcludedFailuresNeverTripBreaker(t *testing.T) {
 	}
 }
 
-// TestAuditRecordsOnceWithMaskedSignAndNoAppKey。
 func TestAuditRecordsOnceWithMaskedSignAndNoAppKey(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":0,"msg":"","invoice_number":"AB00001111"}`))
@@ -475,7 +441,6 @@ func TestAuditRecordsOnceWithMaskedSignAndNoAppKey(t *testing.T) {
 	}
 }
 
-// TestAuditSinkPanicDoesNotFailTheCall：稽核寫入失敗永遠不可以讓一次開票失敗。
 func TestAuditSinkPanicDoesNotFailTheCall(t *testing.T) {
 	t.Parallel()
 	sink := &recordingSink{panicOnce: true}
@@ -489,7 +454,6 @@ func TestAuditSinkPanicDoesNotFailTheCall(t *testing.T) {
 	}
 }
 
-// TestCode71IsNotAnError：71 是「180 天內確定沒有」，與 51「不確定」語意完全不同。
 func TestCode71IsNotAnError(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":71,"msg":"查無資料"}`))
@@ -511,8 +475,6 @@ func TestCode71IsNotAnError(t *testing.T) {
 	}
 }
 
-// TestListInvoicesEmptyPageIsNotAnError：分頁超界回 code 0 ＋ 空陣列、不報錯
-// ⇒ 終止條件只能是「Records 為空」的顯式判定。
 func TestListInvoicesEmptyPageIsNotAnError(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":0,"msg":"","page_total":187,"page_now":999,"data_total":3738,"data":[]}`))
@@ -528,7 +490,6 @@ func TestListInvoicesEmptyPageIsNotAnError(t *testing.T) {
 	}
 }
 
-// TestUploadStatusToleratesBothShapes：文件同時列新版陣列與舊版物件，卻沒說怎麼切換。
 func TestUploadStatusToleratesBothShapes(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, body string }{
@@ -550,8 +511,6 @@ func TestUploadStatusToleratesBothShapes(t *testing.T) {
 	}
 }
 
-// TestUploadStatusNotFoundIsSilentlyReturned：超出窗口的憑證靜默回 NOT_FOUND +
-// code 0 + status -1 ⇒ client 原樣回報，讓呼叫端知道它**不能**用來判「開過沒有」。
 func TestUploadStatusNotFoundIsSilentlyReturned(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true},
@@ -565,8 +524,6 @@ func TestUploadStatusNotFoundIsSilentlyReturned(t *testing.T) {
 	}
 }
 
-// TestQueryCompanyNamesJoinsByBan：送重複統編只回一筆（去重）⇒ 必須用 ban 鍵值 join，
-// 不可索引對位。
 func TestQueryCompanyNamesJoinsByBan(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true},
@@ -583,8 +540,6 @@ func TestQueryCompanyNamesJoinsByBan(t *testing.T) {
 	}
 }
 
-// TestDownloadStyleWhitelist：AMEGO 對 download_style 不做值域驗證，
-// 錯誤值會靜默產生非預期版面的 PDF ⇒ 白名單由我方守，且不打出去。
 func TestDownloadStyleWhitelist(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":0,"msg":"","data":{"file_url":"https://x/y"}}`))
@@ -603,8 +558,6 @@ func TestDownloadStyleWhitelist(t *testing.T) {
 	}
 }
 
-// TestCode21DegradesLocalRateLimit：AMEGO 沒有 Retry-After／X-RateLimit-*
-// ⇒ 只能靠我方限速自動降檔。
 func TestCode21DegradesLocalRateLimit(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true, RateLimitQPS: 100}, okJSON(`{"code":21,"msg":"人數過多"}`))
@@ -617,8 +570,6 @@ func TestCode21DegradesLocalRateLimit(t *testing.T) {
 	}
 }
 
-// TestServerTimeUsesTimestampOnly：GET /json/time 沒有 code／msg、Content-Type 是
-// text/plain，且 text 是台北時間 ⇒ 程式一律只用 timestamp。
 func TestServerTimeUsesTimestampOnly(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, func(url.Values) (int, string, string) {
@@ -633,7 +584,6 @@ func TestServerTimeUsesTimestampOnly(t *testing.T) {
 	}
 }
 
-// TestVoidReturnsAcceptedNotDone：f0501 回 code 0 只代表**受理**。
 func TestVoidReturnsAcceptedNotDone(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":0,"msg":""}`))
@@ -653,7 +603,6 @@ func TestVoidReturnsAcceptedNotDone(t *testing.T) {
 	}
 }
 
-// TestIssueDataIsObjectNotArray：f0401 的 data 是**單一物件**（送陣列回 3040112）。
 func TestIssueDataIsObjectNotArray(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, Options{AllowRealInvoice: true}, okJSON(`{"code":0,"msg":"","invoice_number":"A"}`))
@@ -666,8 +615,6 @@ func TestIssueDataIsObjectNotArray(t *testing.T) {
 	}
 }
 
-// TestNewRejectsMissingTestInvoice：沒有測試統編 ⇒ guardEnvironment 的第二個放行
-// 條件永遠不成立，而那是靜默的 ⇒ 建構時就硬錯。
 func TestNewRejectsMissingTestInvoice(t *testing.T) {
 	t.Parallel()
 	_, err := New(Options{BaseURL: "https://x", Deadlines: DefaultDeadlines()})

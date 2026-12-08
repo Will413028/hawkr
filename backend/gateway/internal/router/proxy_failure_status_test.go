@@ -11,23 +11,10 @@ import (
 	"testing"
 )
 
-// 每一條反向代理路由都必須宣告「上游不可達時回什麼 status」，而判準是**這條路由的
-// 消費者是誰**：
-//
-//   - 我們自己的前端 → proxy.FailClientFacing（424）。Cloudflare 會把 origin 的 5xx
-//     body 整個換成 text/plain 錯誤頁，前端 response.json() 直接拋錯、拿不到 envelope。
-//
-// 「必填參數」只保證有人回答了這個問題，不保證答對。這支測試把答案逐條釘死在下面兩張表裡。
-//
-// ⚠️ **兩個套件都要掃**。只掃 router 會漏掉 proxy 套件內直接呼叫
-// `writeUpstreamFailureEnvelope` 的路徑（值寫死正確，但不受表約束）。
 func TestProxyRoutesDeclareFailureStatusByConsumer(t *testing.T) {
 	t.Run("router 套件：路由宣告", func(t *testing.T) {
 		expected := map[string]string{
 			"routes_invoice.go:CreateProxy:ServiceInvoice": "proxy.FailClientFacing",
-			// routes_seller.go:CreateProxy:ServiceSeller 已於 #2813 移除——那是條死路由
-			// （seller 模組未實作 /app/sellers/{id}、四個前端 repo 零呼叫端），
-			// 且它每個請求都 panic 回 500 空 body。不要因為看到這裡少一條就補回去。
 		}
 		got := scan(t, ".", func(fn string, call *ast.CallExpr, file, enclosing string) (string, string, bool) {
 			switch fn {

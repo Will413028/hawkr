@@ -1,25 +1,3 @@
-/**
- * Media contract guard — hawkr-website#430 D2 / D3 / D4.
- *
- * Every fixture in this file is a VERBATIM slice of a live dev response
- * (`https://test-api.example.com/api/v1`, captured 2026-08-05), never a
- * hand-written wire shape. That distinction is the whole point of the file:
- * #430 exists because a normalizer read `r.images`, a unit test fed it a
- * fabricated `images: [...]`, the test went green, and the seller's product
- * gallery was empty in production for months.
- *
- * Two things are asserted for each surface:
- *
- *   1. **Pair discipline (§231 / 49 §6.1)** — the wire sends `xxxKey` (the bare
- *      objectKey, SSOT) beside `xxxUrl` (the URL the Gateway composed from it).
- *      The normalizer must read the KEY. Both members are present in the
- *      fixture, so an edit that goes back to the URL turns this red.
- *
- *   2. **No guessing** — a payload carrying ONLY the field names that were
- *      deleted in #430 must produce nothing. Re-introducing any candidate as a
- *      fallback turns this red, whatever priority it is given.
- */
-
 import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
@@ -316,12 +294,6 @@ const LIVE_PRODUCT_CARD = {
 	],
 };
 
-/**
- * The same live record with its two surviving image fields swapped for every
- * name #430 D4 retired, all populated at once. Identity/price fields are kept
- * so the card passes the same reality filters as the live one — the ONLY
- * difference under test is which field name carries the image.
- */
 const RETIRED_ONLY_PRODUCT = {
 	...LIVE_PRODUCT_CARD,
 	imageKey: undefined,

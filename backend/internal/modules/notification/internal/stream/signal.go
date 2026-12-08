@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Channel 是 NOTIFY 的頻道名稱。
 const Channel = "notification_signals"
 
 const payloadVersion = 1
@@ -98,9 +97,6 @@ func isHint(h model.StateHint) bool {
 	return false
 }
 
-// NotifyInbox 在 ctx 帶的 transaction 內（寫入收件匣的同一個）發出 (帳號, 受眾) 的收件匣通知；沒有 transaction 時立即送出。
-// BUYER 受眾 storeID 為 0。訊號可合併，重試重複發出無害。
-// itemID 是這次新建或聚合更新的收件匣列（一則 NOTIFY 一個，不批次）；已讀、刪除等不新增通知的變化傳 uuid.Nil()。
 func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID int64, hint model.StateHint, itemID uuid.UUID) error {
 	p := payload{V: payloadVersion, Kind: kindInbox, Account: key.AccountID, Audience: string(key.Audience), Store: storeID, Hint: string(hint)}
 	if itemID != uuid.Nil() {
@@ -112,7 +108,6 @@ func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID int64, hint mod
 	return notify(ctx, d, p)
 }
 
-// NotifyWorkspace 發出這家店賣家工作區有變化的通知（可在呼叫端的 transaction 內，commit 後才送達）。不認得的 change 回錯誤。
 func NotifyWorkspace(ctx context.Context, d *db.DB, storeID int64, change SellerChange) error {
 	if storeID <= 0 || !change.valid() {
 		return fmt.Errorf("notification/stream：賣家工作區事件不合法（店 %d、變更 %d）", storeID, int(change))

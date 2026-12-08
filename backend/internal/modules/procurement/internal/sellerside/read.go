@@ -16,9 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-// List 回傳發給這家店的詢價，依 (published_at DESC, id DESC) keyset 分頁。不建任何列。
-// pageSize 為 0 是 DefaultPageSize、超過 MaxPageSize 以上限計，負數回 INVALID_ARGUMENT（PageSize）；pageToken 不是這個方法發出的 token 回 INVALID_ARGUMENT（page_token）。
-// 店家沒有賣家能力回 seller.Authorize 的錯。不過濾投遞失敗、已成交與買家已刪的詢價。
 func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageToken string) (model.SellerPublicationPage, error) {
 	if err := s.check(); err != nil {
 		return model.SellerPublicationPage{}, err
@@ -87,8 +84,6 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 	return out, err
 }
 
-// Get 回傳一筆發給這家店的詢價，加上這家店自己的草稿與目前的正式回價（沒有時為 nil）。不建任何列。
-// 詢價不存在、不是發給這家店的（包含沒被邀請）回 NOT_FOUND；買家已刪除的詢價照常讀得到。
 func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID) (model.SellerPublicationDetail, error) {
 	if err := s.check(); err != nil {
 		return model.SellerPublicationDetail{}, err

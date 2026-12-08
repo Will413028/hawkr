@@ -8,7 +8,6 @@ import (
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
-// 種子帳號（infra/seed-data/01-account.sql）：兩家賣家的店家 ID 與兩位買家的帳號、買家 ID。
 const (
 	StoreSeller  = "1009"
 	StoreSeller2 = "1004"
@@ -18,7 +17,6 @@ const (
 	BuyerID2      = "52002"
 )
 
-// coupon 的業務錯誤：characterize 的分類放不下的失敗。
 var (
 	ErrQuotaExceeded = errors.New("賣家模板配額已滿")
 	ErrSoldOut       = errors.New("發行上限已達")
@@ -52,7 +50,7 @@ const (
 	StatusActive   Status = "ACTIVE"
 	StatusInactive Status = "INACTIVE"
 	StatusExpired  Status = "EXPIRED"
-	// StatusEnded 是賣家收回（舊的 REVOKED）或 admin 停用後的狀態：新的模型只有提前結束（D5）。
+
 	StatusEnded Status = "ENDED"
 )
 
@@ -63,7 +61,6 @@ const (
 	IssuerSeller Issuer = "SELLER"
 )
 
-// TemplateInput 是建立模板的宣告；金額與數量 0 表示不送。
 type TemplateInput struct {
 	Title           string
 	Type            CouponType
@@ -74,14 +71,13 @@ type TemplateInput struct {
 	MaxDiscount     int64
 	StartAt         time.Time
 	EndAt           time.Time
-	// BuyerAccounts 是指定買家的帳號 ID。
+
 	BuyerAccounts   []string
 	TotalIssueLimit int
-	// ClaimRequired 為 nil 時不送，admin 的預設是需要領取。
+
 	ClaimRequired *bool
 }
 
-// Template 是模板。TotalIssueLimit 是 -1 表示不限量。
 type Template struct {
 	ID              string
 	Title           string
@@ -99,7 +95,7 @@ type Template struct {
 	IssuedCount     int
 	ClaimRequired   bool
 	Claimed         bool
-	// TargetBuyers 是指定買家的買家 ID，只有詳情會帶。
+
 	TargetBuyers []string
 }
 
@@ -108,33 +104,28 @@ type TemplateList struct {
 	Total   int
 }
 
-// Page 是分頁參數；0 表示不送。
 type Page struct {
 	Number int
 	Size   int
 }
 
-// ListQuery 是買家自己的券列表的查詢。Status 空字串不送，不認得的值原樣送出。
 type ListQuery struct {
 	Status string
 	Page   Page
 }
 
-// Instance 是買家已持有的一張券；Status 原樣保留 wire 的字串。
 type Instance struct {
 	ID         string
 	TemplateID string
 	Status     string
 }
 
-// MyCoupons 是買家的券列表：Available 是買家資格內、可用或可領的模板，Used 是已使用的券。
 type MyCoupons struct {
 	Available []Template
 	Used      []Instance
 	Total     int
 }
 
-// AvailableQuery 是結帳頁可用券的查詢；空字串與 0 不送。
 type AvailableQuery struct {
 	StoreID     string
 	OrderAmount int64
@@ -151,13 +142,11 @@ type AvailableList struct {
 	Total   int
 }
 
-// ClaimResult 是領券的結果；VoucherID 是領到的券的 ID（D2 之後才有）。
 type ClaimResult struct {
 	ClaimedAt string
 	VoucherID string
 }
 
-// SellerDetail 是賣家看到的模板詳情。
 type SellerDetail struct {
 	Template Template
 	Used     int

@@ -53,7 +53,6 @@ func newTestClient(t *testing.T, srv *fakeBuyer) *Client {
 	return NewClientWithStub(pb.NewBuyerServiceClient(conn), 500*time.Millisecond)
 }
 
-// 欄位名與型別抄自 api/proto/buyer/buyer.proto 的 BuyerDisplay（§0.3）。
 func TestBatchGetBuyerDisplay(t *testing.T) {
 	srv := &fakeBuyer{resp: &pb.BatchGetBuyerDisplayByBuyerIDsResponse{
 		Code: 0,

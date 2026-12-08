@@ -9,20 +9,6 @@ interface Props {
 	productId: string;
 }
 
-/**
- * Rendered in place of the PDP when `/public/products/{id}` 404s — i.e. the
- * product was unpublished/deleted but a buyer still has a stale link to it.
- *
- * The actions are context-aware via a `?from=` query param so the page speaks
- * the right language depending on where the dead link was clicked:
- *   - `from=recent` (瀏覽紀錄) → just point back to history; nothing to remove.
- *   - default / `from=favorites` (收藏) → offer a one-click remove of the dead
- *     favourite row so it stops showing up in the collection.
- *
- * `removeFavorite` is idempotent — when the product wasn't in the buyer's
- * favourites the backend silently 404s the DELETE, which we treat as "already
- * gone" rather than an error.
- */
 export default function ProductUnavailableView({ productId }: Props) {
 	const [fromRecent, setFromRecent] = React.useState(false);
 	React.useEffect(() => {

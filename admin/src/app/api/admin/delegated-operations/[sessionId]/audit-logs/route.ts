@@ -35,7 +35,6 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ sessionId: string }> };
 
-/** 值域外的篩選值在這裡就落地成「不篩選」會靜默回全集，所以一律當成參數錯。 */
 function pickFilter<T extends string>(
 	raw: string | null,
 	allowed: readonly T[],

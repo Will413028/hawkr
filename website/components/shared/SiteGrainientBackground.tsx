@@ -12,7 +12,6 @@ import { whenDocumentSettled } from "@/lib/hydration/document-settled";
 
 type SaveDataConnection = EventTarget & { saveData?: boolean };
 
-/** One persistent decoration outside route content. CSS owns the static first paint. */
 export default function SiteGrainientBackground() {
 	const viewportRef = useRef<HTMLDivElement>(null);
 

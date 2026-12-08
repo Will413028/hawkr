@@ -6,19 +6,6 @@ import { setInertOutside } from "@/lib/a11y/inert";
 import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Two loading affordances ported from the seller APP:
- *
- *   - `TruckSpinner`   — inline 24-32px truck glyph that gently
- *                        bobs in place (pure-CSS bob over a static SVG
- *                        so table rows can render many at once cheaply).
- *   - `TruckOverlay`   — page/dialog scrim with the truck icon bobbing over
- *                        a dashed road. Used for full-page loading or
- *                        bulk-operation modals.
- *
- * Runtime color/mask helpers live in `styles/globals.css`.
- */
-
 interface TruckSpinnerProps {
 	size?: number;
 	label?: string;
@@ -30,10 +17,6 @@ interface TruckMarkProps {
 	className?: string;
 }
 
-/**
- * The delivery-truck icon without overlay chrome. This is useful when the
- * caller already owns the loading surface and only needs the bobbing mark.
- */
 export function TruckMark({ size = 60, className }: TruckMarkProps) {
 	return (
 		<AppIcon
@@ -75,10 +58,8 @@ export function TruckSpinner({
 }
 
 interface TruckOverlayProps {
-	/** Shown under the truck. Optional. */
 	message?: string;
-	/** Render as a fixed full-screen overlay (default true). When false
-	 * renders inline so callers can park it inside a modal body. */
+
 	fullscreen?: boolean;
 }
 

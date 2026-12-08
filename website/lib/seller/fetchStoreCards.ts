@@ -4,15 +4,10 @@ import type { PublicTransportOptions } from "@/lib/connect/transport";
 
 const BATCH_LIMIT = 100;
 
-/** 排序去重並丟掉空字串：同一組店家不論傳入順序都得到同一個 query 鍵。 */
 export function normalizeStoreIds(ids: readonly string[]): string[] {
 	return [...new Set(ids.map((id) => id.trim()).filter(Boolean))].sort();
 }
 
-/**
- * 批次讀店家卡片（每次最多 100 家，超過分批）。沒有卡片的店（沒公開過、不存在）不在結果裡，
- * 呼叫端不區分兩者。
- */
 export async function fetchStoreCards(
 	ids: readonly string[],
 	opts: PublicTransportOptions & { signal?: AbortSignal } = {},

@@ -36,7 +36,6 @@ func resendRouter(ev *recordingResend) (http.Handler, *int) {
 	return withResendWebhook(ev, slog.New(slog.DiscardHandler), chain), &inner
 }
 
-// 簽章就是驗證：跨來源、沒有 session 的 POST 也到得了 Resend webhook，其他路徑仍被 CSRF 擋下。
 func TestResendWebhookBypassesCSRFAndSessionButOtherRoutesDoNot(t *testing.T) {
 	ev := &recordingResend{}
 	h, inner := resendRouter(ev)

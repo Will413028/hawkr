@@ -1,4 +1,3 @@
--- Create "kyc_applications" table
 CREATE TABLE "seller"."kyc_applications" (
   "application_id" uuid NOT NULL,
   "store_id" bigint NOT NULL,
@@ -77,15 +76,10 @@ CREATE TABLE "seller"."kyc_applications" (
   CONSTRAINT "kyc_applications_version_check" CHECK (version >= 1),
   CONSTRAINT "kyc_applications_website_check" CHECK ((website_url ~ '^https?://[^/?#]+'::text) AND (char_length(website_url) <= 500))
 );
--- Create index "kyc_applications_created" to table: "kyc_applications"
 CREATE INDEX "kyc_applications_created" ON "seller"."kyc_applications" ("created_at" DESC, "application_id" DESC) WHERE (status <> 'DRAFT'::text);
--- Create index "kyc_applications_open" to table: "kyc_applications"
 CREATE UNIQUE INDEX "kyc_applications_open" ON "seller"."kyc_applications" ("store_id") WHERE (status <> 'CANCELLED'::text);
--- Create index "kyc_applications_status" to table: "kyc_applications"
 CREATE INDEX "kyc_applications_status" ON "seller"."kyc_applications" ("status", "created_at" DESC, "application_id" DESC) WHERE (status <> 'DRAFT'::text);
--- Create index "kyc_applications_store" to table: "kyc_applications"
 CREATE INDEX "kyc_applications_store" ON "seller"."kyc_applications" ("store_id", "created_at" DESC, "application_id" DESC);
--- Create "kyc_documents" table
 CREATE TABLE "seller"."kyc_documents" (
   "application_id" uuid NOT NULL,
   "slot" text NOT NULL,
@@ -98,7 +92,6 @@ CREATE TABLE "seller"."kyc_documents" (
   CONSTRAINT "kyc_documents_position_check" CHECK (("position" >= 0) AND ("position" < 10) AND ((slot = 'COMPANY_DOCUMENT'::text) OR ("position" = 0))),
   CONSTRAINT "kyc_documents_slot_check" CHECK (slot = ANY (ARRAY['ID_CARD_FRONT'::text, 'ID_CARD_BACK'::text, 'BANK_BOOK'::text, 'COMPANY_DOCUMENT'::text]))
 );
--- Create "kyc_reveals" table
 CREATE TABLE "seller"."kyc_reveals" (
   "reveal_id" uuid NOT NULL,
   "application_id" uuid NOT NULL,
@@ -110,9 +103,7 @@ CREATE TABLE "seller"."kyc_reveals" (
   CONSTRAINT "kyc_reveals_admin_check" CHECK (admin_id > 0),
   CONSTRAINT "kyc_reveals_reason_check" CHECK ((char_length(reason) >= 1) AND (char_length(reason) <= 1000))
 );
--- Create index "kyc_reveals_application" to table: "kyc_reveals"
 CREATE INDEX "kyc_reveals_application" ON "seller"."kyc_reveals" ("application_id", "revealed_at");
--- Create "kyc_reviews" table
 CREATE TABLE "seller"."kyc_reviews" (
   "review_id" uuid NOT NULL,
   "application_id" uuid NOT NULL,
@@ -131,9 +122,7 @@ CREATE TABLE "seller"."kyc_reviews" (
   CONSTRAINT "kyc_reviews_reviewer_check" CHECK (((action = ANY (ARRAY['APPROVE'::text, 'REJECT'::text])) AND (reviewer_admin_id IS NOT NULL) AND (reviewer_admin_id > 0) AND (reviewer_name IS NOT NULL)) OR ((action = ANY (ARRAY['SUBMIT'::text, 'CANCEL'::text])) AND (reviewer_admin_id IS NULL) AND (reviewer_name IS NULL))),
   CONSTRAINT "kyc_reviews_reviewer_name_check" CHECK ((char_length(reviewer_name) >= 1) AND (char_length(reviewer_name) <= 100))
 );
--- Create index "kyc_reviews_application" to table: "kyc_reviews"
 CREATE INDEX "kyc_reviews_application" ON "seller"."kyc_reviews" ("application_id", "decided_at", "review_id");
--- Create "suspension_identities" table
 CREATE TABLE "seller"."suspension_identities" (
   "suspension_id" uuid NOT NULL,
   "kind" text NOT NULL,
@@ -145,5 +134,4 @@ CREATE TABLE "seller"."suspension_identities" (
   CONSTRAINT "suspension_identities_key_check" CHECK (key_id <> ''::text),
   CONSTRAINT "suspension_identities_kind_check" CHECK (kind = ANY (ARRAY['ID_CARD'::text, 'TAX_ID'::text, 'BANK_ACCOUNT'::text]))
 );
--- Create index "suspension_identities_hash" to table: "suspension_identities"
 CREATE INDEX "suspension_identities_hash" ON "seller"."suspension_identities" ("hash");

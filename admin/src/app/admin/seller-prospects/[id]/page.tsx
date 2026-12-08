@@ -26,11 +26,6 @@ import {
 	type MaterialSymbolName,
 } from "@hawkr/icons/material-symbol";
 
-/**
- * 站外業者詳情頁：頁面持有唯一的 `prospect`（含 etag），文字表單、圖片區塊、封存還原與轉成店家都以它的 etag 寫入，
- * 成功後以回應換掉它。只有進行中的業者可以換圖、儲存編輯與轉成店家；其他狀態欄位唯讀顯示並附狀態說明。
- */
-
 function statusBadgeVariant(status: ProspectStatus): BadgeVariant {
 	switch (status) {
 		case ProspectStatus.ACTIVE:
@@ -43,21 +38,12 @@ function statusBadgeVariant(status: ProspectStatus): BadgeVariant {
 }
 
 interface LockNotice {
-	/** 「已入駐」是好消息，不該套用「已封存／已被合併」那種警示紅；其餘兩種維持既有的鎖定紅。 */
 	tone: "success" | "danger";
 	icon: MaterialSymbolName;
 	title: string;
 	text: ReactNode;
 }
 
-/**
- * 三種鎖定狀態的說明，優先序：已入駐 > 已合併 > 已封存；同一筆只顯示排序最前面的一種。
- *
- * 不用 `GovernanceNoticeBanner`：它的 `text` 是純字串，容不下「已入駐，見〈商家詳情頁〉」這種需要內嵌連結的內容，
- * 改直接用它背後的兩個 class：`adm-authorization-notice`（綠色，已入駐是好消息）在 `DelegatedOperations.css`，
- * `audit-notice`（紅色，連同 `-icon`／`-content`／`-title`／`-text`，已封存與已被合併是「這一列現在不能做什麼事」）
- * 在 `src/app/globals.css`（全域載入）。
- */
 function buildLockNotice(prospect: Prospect): LockNotice | null {
 	if (prospect.status === ProspectStatus.CONVERTED) {
 		return {

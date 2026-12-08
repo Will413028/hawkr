@@ -41,7 +41,6 @@ func TestDefaultAuthorityDueByKind(t *testing.T) {
 	}
 }
 
-// 只有暫停帳號與限制或移除商品會產生措施，措施的理由書才是告知。
 func TestOnlySuspendAndRestrictCanBeNotifiedByMeasure(t *testing.T) {
 	for _, k := range AuthorityOrderKindValues() {
 		want := k == AuthoritySuspendAccount || k == AuthorityRestrictProduct
@@ -51,7 +50,6 @@ func TestOnlySuspendAndRestrictCanBeNotifiedByMeasure(t *testing.T) {
 	}
 }
 
-// Q5 (b)：保存期限取目前與「提供之後 184 天」較晚的；只有晚於目前才延長。
 func TestHoldAfterProvisionTakesTheLater(t *testing.T) {
 	current := DefaultHoldUntil(authorityEpoch)
 	for name, tt := range map[string]struct {
@@ -106,7 +104,6 @@ func TestEveryAuthorityOrderBlockHasADistinctSentence(t *testing.T) {
 	}
 }
 
-// 保存的涵蓋：登記時已清理（快照）是「來不及」，與時間無關；其餘已清理的是保存期限已過之後清的，不論現在保存是否有效；沒清的看保存期限。
 func TestStoreCoverageOf(t *testing.T) {
 	o := openOrder()
 	earlier, later := o.RegisteredAt.Add(-time.Second), o.RegisteredAt.Add(time.Hour)
@@ -131,8 +128,6 @@ func TestStoreCoverageOf(t *testing.T) {
 	}
 }
 
-// 撤銷登記之後保存解除：hold_until 可能還沒到，不能說「保存期限已過」（HoldEnded、PurgedAfterHoldEnded）；登記時已清理仍是登記當下的事實。
-// mutation：拿掉 Revoked 的分支 → 保存期限未到的撤銷來函變成 HoldEnded 與 HoldActive 不一致，斷言失敗。
 func TestStoreCoverageOfRevokedOrder(t *testing.T) {
 	o := openOrder()
 	at := o.RegisteredAt.Add(time.Minute)
@@ -170,8 +165,6 @@ func TestAuthorityTargetNames(t *testing.T) {
 	}
 }
 
-// 可用性逐格：處理中可以完成、延長、撤銷；已完成不能完成也不能撤銷、可以延長；已撤銷登記全部不行（原因是 REVOKED，先於 COMPLETED）；
-// 記下告知只對暫不告知的對象，撤銷登記之後一律不行。保存只在沒有撤銷登記而且期限未到時有效；撤銷登記的來函不能建立措施。
 func TestAuthorityOrderAvailabilityCells(t *testing.T) {
 	now := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
 	recheck := now

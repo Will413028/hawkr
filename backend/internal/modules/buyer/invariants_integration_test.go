@@ -206,7 +206,6 @@ func TestDeletionPIIBoundaries(t *testing.T) {
 	}
 }
 
-// 關閉買家的副作用：補貨取消、BuyerDeleted 恰好一次（時間是關閉當下）；重送不重複。頭像的終態釋放在 media_integration_test.go。
 func TestCloseForDeletionEffects(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)

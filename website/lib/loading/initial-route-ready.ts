@@ -13,8 +13,6 @@ export const SELLER_STOREFRONT_CONTENT_READY_SELECTOR =
 export const ROUTE_TERMINAL_READY_SELECTOR = "[data-hk-route-terminal-ready]";
 export const PRODUCT_DETAIL_ID_ATTRIBUTE = "data-hk-product-detail-id";
 
-/** Shared allowlist for the document bootstrap and React handoff. Never infer
- * public readiness from the absence of an account prefix or from any marker. */
 export const PUBLIC_INITIAL_CONTENT_RULES = [
 	{ pattern: "^/$", selectors: [HOME_CONTENT_READY_SELECTOR] },
 	{ pattern: "^/feed$", selectors: ['[data-hk-tab-content-ready="feed"]'] },
@@ -63,10 +61,6 @@ export function productIdFromPathname(rawPathname: string): string | null {
 	}
 }
 
-/**
- * A product route is ready only when the marker belongs to the requested
- * product and has left React's hidden Flight staging container.
- */
 export function isProductDetailReady(
 	pathname: string,
 	root: ParentNode = document,
@@ -96,7 +90,6 @@ export function publicRouteContentReadySelectors(
 	return rule ? [...rule.selectors] : [];
 }
 
-/** Hidden marker spans are valid; markers inside hidden Flight trees are not. */
 export function isPublicInitialContentReady(
 	pathname: string,
 	root: ParentNode = document,
@@ -119,14 +112,6 @@ export function isPublicInitialContentReady(
 	);
 }
 
-/**
- * Content signals that own the initial hard-load handoff for a pathname.
- *
- * Only routes whose request-time tree can outlive DOMContentLoaded belong
- * here. Their marker is emitted with the complete first content tree, so the
- * document splash remains the sole visual owner while a PPR/RSC hole is still
- * being filled. Soft navigations use the separate PageTransition contract.
- */
 export function routeContentReadySelectors(rawPathname: string): string[] {
 	const pathname = stripLocale(rawPathname);
 	const normalizedPathname =

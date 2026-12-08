@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils/cn";
 
 const UNAVAILABLE_HINT = "此裝置不支援動態背景";
 
-/** In the footer, never floating over a product action or mobile navigation. */
 export default function SiteBackgroundToggle({
 	variant = "footer",
 }: {

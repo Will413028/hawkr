@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Resolver 是 worker 端解析收件人、封鎖檢查與追蹤者展開要問的地方。
 type Resolver = registry.Resolver
 
 type resolver struct {
@@ -23,12 +22,10 @@ type resolver struct {
 	reporters CaseReporters
 }
 
-// CaseReporters 是 moderation 案件的檢舉人讀取（*moderation.Module 與 worker 用的 *moderation.CaseReader 都符合）。
 type CaseReporters interface {
 	CaseReporters(ctx context.Context, caseID uuid.UUID, side moderation.ReporterSide, afterID int64, size int32) (moderation.ReporterPage, error)
 }
 
-// NewResolver 把 buyer、seller 與 moderation 的檢舉人讀取組成 worker 端的收件人解析；三者都必填（缺一個是組裝錯誤，建構時就 panic，不等到第一個意圖）。
 func NewResolver(b *buyer.Module, s *seller.Module, reporters CaseReporters) Resolver {
 	if b == nil || s == nil || reporters == nil {
 		panic("notification.NewResolver：buyer、seller 與 reporters 都必填")
@@ -40,7 +37,6 @@ func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int6
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }
 
-// StoreAccounts 逐店讀 seller 的 Store（含已關閉的 stint）：不存在與已關閉的店不在結果裡；其餘錯誤原樣回傳（讓 job 重試）。
 func (r resolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
 	out := make(map[int64]int64, len(storeIDs))
 	for _, id := range slices.Compact(slices.Sorted(slices.Values(storeIDs))) {
@@ -85,7 +81,6 @@ func (r resolver) StoreFollowers(ctx context.Context, storeID, afterBuyerID int6
 
 type storeCodes struct{ stores *seller.Module }
 
-// NewStoreCodes 把 seller 組成讀取店家 store_code 的來源：只有曾經公開過的店有 store_code 可用（StoreCards 的規則），其餘不在結果裡、深連結留空。
 func NewStoreCodes(s *seller.Module) StoreCodes { return storeCodes{stores: s} }
 
 func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
@@ -103,7 +98,6 @@ func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []int64) (map[int64
 	return out, nil
 }
 
-// CaseReporters 從游標 afterID 之後讀 audience 那一邊的檢舉人，以 moderation 每頁的上限分頁，直到湊滿 limit 位或沒有更多；不從頭重走。
 func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID int64, limit int) ([]registry.ReporterRef, error) {
 	side := moderation.ReporterSideBuyer
 	if audience == model.AudienceStore {

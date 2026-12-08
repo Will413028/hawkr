@@ -7,13 +7,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 )
 
-// 推播 data 的 key 與值的前綴：App 依這份契約解析（D6、D14），改名要同時改兩支 App。
 const (
 	DataDeepLink          = "deep_link"
 	DataStateRefreshHints = "state_refresh_hints"
 	DataInboxItemID       = "inbox_item_id"
 
-	// StateRefreshHintPrefix 加上 model.StateHint 的值就是 proto enum StateRefreshHint 的名稱（例如 STATE_REFRESH_HINT_ORDER）。
 	StateRefreshHintPrefix = "STATE_REFRESH_HINT_"
 )
 

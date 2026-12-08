@@ -21,7 +21,6 @@ const (
 	reversalExceedsRemaining = "reversal_exceeds_remaining"
 )
 
-// EnqueueReversal 排入一筆退款的轉帳撤回 job（payment.transfer_reversal）：只在退款的 reversal_status 已經是 REVERSING 的同一個 transaction 內呼叫（job 以退款 ID 為唯一鍵，逐列收斂這筆退款進行中的撤回列）。
 func (s *Service) EnqueueReversal(ctx context.Context, refundID uuid.UUID) error {
 	return enqueueReversal(ctx, s.d.Jobs, refundID)
 }
@@ -131,16 +130,6 @@ func (s *Service) releaseWaitingReversals(ctx context.Context, q *store.Queries,
 	return nil
 }
 
-// Reverse 是撤回 job（payment.transfer_reversal）的內容：逐列收斂這筆退款進行中（REVERSING）的撤回列，每一列各自依結果三分（ADR D68，同 Transfer），一列失敗不擋其他列，錯誤合併後回給 River 重試。
-//   - 呼叫前先記撤回列的 called_at（這把鍵的第一次呼叫，獨立提交），帶列上的 idempotency_key 向目標轉帳（原轉帳或補差額轉帳）撤回 amount，成功後在一個 transaction 內
-//     依序鎖付款列、轉帳列、退款列（依 ID 升序）、撤回列，累加目標的累計撤回額，把撤回列記上 external_id、進 REVERSED，並重算退款列的彙總。賣家餘額不足不是錯誤，這裡沒有那個分支。
-//     撤回落地時退款已經 FAILED（接受之後才失敗）：錢留在平台、發 MoneyAnomaly。
-//   - 終局拒絕（ErrPermanent）釋出這一列（RELEASED，退款維持原狀、錢由平台吸收）並發 MoneyAnomaly；可重試拒絕換新的撤回冪等鍵並回錯誤由 River 重試，不計期限。
-//   - 結果不明同鍵重送到 ResendWindow，之後以 FindReversal 查回：找到就收下，查無滿 NotFoundAfter 才釋出這一列並發 MoneyAnomaly，查回連續失敗進 ANOMALY。
-//   - 目標不成立（轉帳不是 SUCCEEDED、補差額轉帳不是 DONE、外部 ID 變了）、amount 超過目標剩餘額度、provider 回的金額或外部 ID 與列不符進 ANOMALY（佔住目標額度、補掃不再重試、發 MoneyAnomaly；job 完成）。
-//   - provider 已撤回、列的狀態卻已不是 REVERSING：記 error log 並發 MoneyAnomaly，不靜默（同一個撤回 ID 的重複寫入除外）。
-//
-// 沒有 REVERSING 的撤回列的退款什麼都不做。final 為 true 時暫時性失敗只記警示 log 並回 nil，留給週期掃描。呼叫方不能在 transaction 內呼叫。
 func (s *Service) Reverse(ctx context.Context, refundID uuid.UUID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction

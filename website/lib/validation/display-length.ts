@@ -1,13 +1,3 @@
-/**
- * 計算字串的「顯示長度」，對齊後端 PayUni 物流欄位約束：
- *   - 半形 / 英數（code point <= 0x7F）算 1
- *   - 全形 / 中文（其餘 code point）算 2
- *
- * 逐 code point 計算（用 `for...of` 走訪而非 `.length`），避免 emoji /
- * 補充平面字元被當成兩個 UTF-16 code unit 重複計數。後端以同一規則
- * （半形 1、全形 2）驗證收件人 / 寄件人姓名與地址長度，前端先擋可避免
- * 送出後才被 PayUni 退件（如 SHIP02080）。
- */
 export function displayLength(input: string): number {
 	let total = 0;
 	for (const ch of input) {
@@ -17,15 +7,13 @@ export function displayLength(input: string): number {
 	return total;
 }
 
-/** 顯示長度規則說明文案，附在錯誤訊息後讓使用者理解計數方式。 */
 const DISPLAY_LENGTH_HINT = "（中文 1 字算 2、英文 1 字算 1）";
 
 export interface DisplayLengthOptions {
-	/** 欄位中文名稱，用於錯誤訊息（如「收件人姓名」）。 */
 	label: string;
-	/** 顯示長度下限（含）。 */
+
 	min: number;
-	/** 顯示長度上限（含）。 */
+
 	max: number;
 }
 

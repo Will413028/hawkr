@@ -37,8 +37,6 @@ func doAftersalesAdminReq(t *testing.T, r *gin.Engine, path string) *httptest.Re
 	return w
 }
 
-// appeal_state 一律是 AfterSaleAppealState 的 Value——回應欄位 appealState 與 DB 都存
-// Value，請求端收 Name 會讓同一欄位有兩種表示法（#2104：admin 狀態欄印出 "30"、統計卡恆 0）。
 func TestListAppealsForAdmin_ForwardsAppealStateValue(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -71,8 +69,6 @@ func TestListAppealsForAdmin_ForwardsAppealStateValue(t *testing.T) {
 	}
 }
 
-// Name（APPEALED / RESOLVED …）必須被擋在 gateway，不得靜默轉送——微服務至今仍收得下
-// Name，若 gateway 放行就等於保留一條 Name/Value 雙軌，契約不對稱會再長回來。
 func TestListAppealsForAdmin_RejectsNonValueAppealState(t *testing.T) {
 	for _, q := range []string{"APPEALED", "RESOLVED", "INVESTIGATING", "appealed", "0", "BOGUS"} {
 		t.Run(q, func(t *testing.T) {

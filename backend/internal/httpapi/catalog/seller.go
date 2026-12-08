@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 )
 
-// App 實作 SellerCatalogAppService：賣家管理自己店家的商品。店家由登入身分推導（seller.ActingStore），請求裡沒有 store_id；
-// 商品不是這家店的與不存在一樣回 not_found（模組以 storeID 限定每一次讀寫）。
 type App struct {
 	m      SellerModule
 	stores ActingStores
@@ -27,7 +25,6 @@ type App struct {
 
 var _ catalogv1alpha1connect.SellerCatalogAppServiceHandler = (*App)(nil)
 
-// NewApp 建立賣家的 handler。能力宣告表（declarations）與 service 的方法對不上時回錯誤，不能啟動。
 func NewApp(m SellerModule, stores ActingStores, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, m, stores, images, log)
 }

@@ -40,7 +40,6 @@ func ids(fs []Hit) []int64 {
 	return out
 }
 
-// S9：候選只收 OPEN 的店，維持輸入順序；暫停或不存在的店不會成為候選。
 func TestKeepOpenDropsStoresThatAreNotOpen(t *testing.T) {
 	gate := &fakeOpen{open: map[int64]struct{}{30: {}, 10: {}}}
 	got, err := KeepOpen(context.Background(), gate, found(10, 20, 30))
@@ -55,7 +54,6 @@ func TestKeepOpenDropsStoresThatAreNotOpen(t *testing.T) {
 	}
 }
 
-// fail-closed：讀不到店家狀態時不回任何候選。
 func TestKeepOpenFailsClosed(t *testing.T) {
 	boom := errors.New("boom")
 	got, err := KeepOpen(context.Background(), &fakeOpen{err: boom}, found(1))
@@ -72,7 +70,6 @@ func TestKeepOpenWithNothingFoundSkipsTheLookup(t *testing.T) {
 	}
 }
 
-// 同一家店重複出現只留第一筆，也只問一次。
 func TestKeepOpenDeduplicatesStoresKeepingTheFirst(t *testing.T) {
 	gate := &fakeOpen{open: map[int64]struct{}{10: {}, 20: {}}}
 	in := found(10, 20, 10)

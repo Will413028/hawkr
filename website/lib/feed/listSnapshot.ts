@@ -5,17 +5,16 @@ export type FeedListSnapshotTab = "recommend" | "follow" | "nearby";
 export type FeedListSnapshotFilterMode = "all" | "followed";
 
 export interface FeedListSnapshot {
-	/** pathname + search of the feed page this snapshot belongs to. */
 	key: string;
 	posts: PostListItem[];
 	page: number;
-	/** 載入到的最後一頁之後的 page_token；空字串是已到底。 */
+
 	nextPageToken: string;
 	done: boolean;
 	scrollY: number;
 	activeTab: FeedListSnapshotTab;
 	filterMode: FeedListSnapshotFilterMode;
-	/** Epoch ms stamped by `saveFeedListSnapshot`. */
+
 	savedAt?: number;
 }
 
@@ -52,19 +51,10 @@ export function saveFeedListSnapshot(snapshot: FeedListSnapshot): void {
 	} catch {}
 }
 
-/**
- * Read without consuming. Client-only navigation uses this during its initial
- * render, then consumes the entry after commit. Keeping the read non-mutating
- * makes it safe under React Strict Mode and concurrent render retries.
- */
 export function peekFeedListSnapshot(key: string): FeedListSnapshot | null {
 	return readStoredFeedListSnapshot(key);
 }
 
-/**
- * Browser state may seed a component that mounts after hydration, but it must
- * never change the first client tree that hydrates server HTML.
- */
 export function feedListSnapshotForInitialRender(
 	hydrationSafeClientRender: boolean,
 	readSnapshot: () => FeedListSnapshot | null,
@@ -72,11 +62,6 @@ export function feedListSnapshotForInitialRender(
 	return hydrationSafeClientRender ? readSnapshot() : null;
 }
 
-/**
- * One-shot restore for feed list navigation. Matching is intentionally scoped
- * to the exact pathname + search so `/feed`, `/feed?post=...`, and hashtag
- * filtered feeds never restore into each other.
- */
 export function takeFeedListSnapshot(key: string): FeedListSnapshot | null {
 	const snapshot = readStoredFeedListSnapshot(key);
 	try {

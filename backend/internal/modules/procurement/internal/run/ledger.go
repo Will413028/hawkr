@@ -1,5 +1,3 @@
-// Package run 是採購的 run 帳本：送出（配額、冪等、排入 job）、受守衛的狀態轉換與事件的寫入與續傳、取消、
-// reconciler 對帳 job 與 run、事件保留期的清除，以及 WatchRun 共用的 listener。LLM 與 provider 呼叫都不在這裡的 transaction 內（單體規則 5）。
 package run
 
 import (
@@ -17,44 +15,38 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// 事件類型：WatchRunResponse 的 oneof 欄位名。串流在送出 finished 之後結束；成功、失敗與取消都以它收尾。
 const (
 	EventRunAccepted = "run_accepted"
 	EventFinished    = "finished"
 	EventTurnResult  = "turn_result"
 )
 
-// Run 的失敗原因（與 schema 的 CHECK 相同）。
 const (
 	FailureWorkerLost       = "WORKER_LOST"
 	FailureSearchFailed     = "SEARCH_FAILED"
 	FailureTurnPipelineErr  = "TURN_PIPELINE_ERROR"
 	FailureModelUnavailable = "MODEL_UNAVAILABLE"
-	// FailureItemCategoryUnavailable 是候選搜尋發現已確認的品項分類不再是末層（A9-D29(7)）。
+
 	FailureItemCategoryUnavailable = "ITEM_CATEGORY_UNAVAILABLE"
-	// FailureAnswerRejected 是回答中斷的 run 在解析品項時答案被拒（A9-D26(4)、A9-D30(1)）：中斷仍是 PENDING，沒有還原任何東西。
+
 	FailureAnswerRejected   = "ANSWER_REJECTED"
 	notifyChannel           = "procurement_run"
 	protoStatusPrefix       = "RUN_STATUS_"
 	protoFailureReasonPrefx = "RUN_FAILURE_REASON_"
 )
 
-// Run 的類型（與 schema 的 CHECK 相同）。只有 TURN 扣額度。
 const (
 	RunTypeTurn            = "TURN"
 	RunTypeCandidateSearch = "CANDIDATE_SEARCH"
 	RunTypeResume          = "CLARIFICATION_RESUME"
 )
 
-// ChargesQuota 回報這個類型的 run 是否扣額度（A9-D24）：候選搜尋與回答中斷的子 run 不扣。
 func ChargesQuota(runType string) bool { return runType == RunTypeTurn }
 
-// IsTerminalEvent 回報事件類型是否是串流的結尾。
 func IsTerminalEvent(eventType string) bool {
 	return eventType == EventFinished
 }
 
-// Event 是帳本裡的一個事件；Payload 是 WatchRunResponse 的 oneof 欄位的 proto JSON（{"<type>": {...}}）。
 type Event struct {
 	Seq        int64
 	Type       string
@@ -62,7 +54,6 @@ type Event struct {
 	OccurredAt time.Time
 }
 
-// Cursor 是事件位置的不透明字串；0 表示還沒有事件。
 func Cursor(seq int64) string {
 	if seq <= 0 {
 		return ""
@@ -70,15 +61,11 @@ func Cursor(seq int64) string {
 	return fmt.Sprintf("%d", seq)
 }
 
-// Ledger 寫帳本。
 type Ledger struct {
 	DB  *db.DB
 	Now func() time.Time
 }
 
-// Append 在 transaction 內寫一筆事件並在 commit 時喚醒訂閱者；序號由 run 列配發。
-// 只在 run 非終態時寫：終態之後回 ErrRunTerminal（executor 收到就該停止），run 不存在回 NOT_FOUND。
-// 串流的結尾事件 finished 不經這裡，它只隨終態轉換一起寫（Transition）。
 func (l Ledger) Append(ctx context.Context, runID uuid.UUID, eventType string, payload []byte) (int64, error) {
 	if IsTerminalEvent(eventType) {
 		return 0, fmt.Errorf("run：%s 事件只能隨終態轉換寫入", eventType)
@@ -125,12 +112,6 @@ func (l Ledger) missingOrTerminal(ctx context.Context, q *store.Queries, runID u
 	return fmt.Errorf("run：狀態 %s 不接受寫入", r.Status)
 }
 
-// Transition 是 run 狀態的公開寫入口：同一個 transaction 內以 UPDATE … WHERE status IN (允許的來源) 轉換，終態同時寫串流的結尾事件
-// （狀態與結尾事件一起可見，訂閱者看得到終態就一定讀得到結尾）。回傳轉換後的列。
-// run 已在終態回 ErrRunTerminal，非終態但沒有這條邊回 *InvalidTransitionError，不存在回 NOT_FOUND。
-// 轉入 WAITING_FOR_INPUT 只能經 Interrupt（要同時有中斷），WAITING_FOR_INPUT 轉 SUCCEEDED 只在回答的提交點（要同時解決中斷）；這兩條邊公開的 Transition 都拒絕。
-// 回答中斷的 run（interrupt_id 非空）轉 SUCCEEDED 是回答的提交點：被回答的中斷轉 RESOLVED、提問的 run 轉 SUCCEEDED；
-// 等待輸入的 run 轉 CANCELLED 時它的 PENDING 中斷轉 CANCELLED。回答的 run 失敗或被取消不動中斷與提問的 run。
 func (l Ledger) Transition(ctx context.Context, runID uuid.UUID, to, failureReason string) (store.ProcurementAgentRun, error) {
 	if to == StatusWaitingForInput {
 		return store.ProcurementAgentRun{}, fmt.Errorf("run：%s 只能經 Ledger.Interrupt 轉入", to)
@@ -157,8 +138,6 @@ func (l Ledger) commitTransition(ctx context.Context, runID uuid.UUID, to, failu
 	return out, err
 }
 
-// LockAskingOf 是 lockAskingOf 的對外入口：回答 run 的 executor 在自己的 commit transaction 一開始、鎖自己的 run 之前呼叫它，
-// 才符合全域鎖順序（提問的 run、中斷、回答的 run）；不是回答 run 時只讀不鎖。
 func (l Ledger) LockAskingOf(ctx context.Context, runID uuid.UUID) error {
 	return l.lockAskingOf(ctx, runID)
 }
@@ -244,7 +223,6 @@ func (l Ledger) transition(ctx context.Context, runID uuid.UUID, to, failureReas
 	return out, err
 }
 
-// ErrInterruptNotPending 表示回答的提交點發現被回答的中斷已不是 PENDING（提問的 run 在回答期間被取消或取代）；提交整個回滾，回答的 run 留在原狀態，由呼叫端（executor）把它標失敗。
 var ErrInterruptNotPending = errors.New("run：被回答的中斷已不在等待回答")
 
 func (l Ledger) commitAnswer(ctx context.Context, interruptID uuid.UUID) error {

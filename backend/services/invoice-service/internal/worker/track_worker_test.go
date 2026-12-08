@@ -7,11 +7,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/timeutil"
 )
 
-// TestIsTrackScanSlot 釘住 §7.5.3 的排程規格：
-// 「每日 INVOICE_TRACK_BALANCE_CHECK_HOUR_UTC；單月 1–5 日改為每 4 小時」。
-//
-// 🔴 期初判定用**台北**日期。最重要的兩格是 UTC 月初的 00:00–08:00：那八小時在
-// 台北已經是下個月 1 日，若用 UTC 判定會整段漏掉加頻，而錯誤每兩個月才出現一次。
 func TestIsTrackScanSlot(t *testing.T) {
 	const base = 1
 
@@ -54,9 +49,6 @@ func TestIsTrackScanSlot(t *testing.T) {
 	}
 }
 
-// TestIsTrackScanSlot_PeriodStartCoversEveryOddMonth 防「只驗了 9 月就以為對」。
-//
-// 單月＝奇數月（1/3/5/7/9/11），與 §4.5.10 的雙月制期別起點一致；偶數月不得加頻。
 func TestIsTrackScanSlot_PeriodStartCoversEveryOddMonth(t *testing.T) {
 	const base = 1
 	for m := 1; m <= 12; m++ {

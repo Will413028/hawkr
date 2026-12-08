@@ -54,17 +54,6 @@ const STATE_BADGE_VARIANT: Record<string, BadgeVariant> = {
 
 const formatDateTime = formatTaipeiDateTimeShared;
 
-/**
- * 幣別前綴是 `NT$ `，不是裸 `$`。
- *
- * 這一頁在裁決要退多少錢，而 `$225` 讀者無從判斷是新台幣還是美元。
- *
- * ⚠️ 不要照抄「其他頁都已經是 NT$」這種說法去跳過清查 —— 本批修的當下，
- * `products/page.tsx` 的 `formatPriceRange` 與 `disputes/[id]` 的退款金額輸入框
- * 都還是裸 `$`（同批一起改掉了）。裸 `$` 沒有任何機械保證擋著，新頁面隨時會再長出來。
- * ⚠️ 全 ADM 有三份同名同責的 `formatAmount`（本檔、`disputes/[id]`、`anomalies`），
- * 這次只把值對齊、沒有合併 —— 合併會動到三頁的匯入，不在本次範圍。
- */
 function formatAmount(raw: string): string {
 	const n = Number(raw);
 	if (!Number.isFinite(n)) return raw || "-";

@@ -6,12 +6,6 @@ import {
 	orderInvoiceEmptyHint,
 } from "./orderInvoiceState";
 
-/**
- * 這張 display map 守兩件事：**後端加了前端還不知道的 state 時畫面不能白掉**
- * （58A §0.6 C11），以及**開票責任歸屬不可被折疊掉**（§B04）。後者不是美觀問題：
- * 「賣家自行開立」被顯示成「平台處理中」會讓買家對著平台等一張根本不在平台手上
- * 的發票。
- */
 describe("訂單發票 state 的橫幅折疊表", () => {
 	it("已成立的三個狀態不出橫幅，交給文件卡自己的 Chip 表達", () => {
 		for (const state of [
@@ -62,12 +56,6 @@ describe("訂單發票 state 的橫幅折疊表", () => {
 		expect(unseen?.role).toBe("status");
 	});
 
-	/**
-	 * backend #2904：已取消的訂單原本會拿到 `AWAITING_PAYMENT` ＋「付款完成後會立即
-	 * 開立發票」。後端補了第 9 個 state，前端**必須同批補分支**——落 `default` 的話
-	 * 標題是「處理中」、空狀態句是「系統正在處理，完成後會寄送 Email」，
-	 * 對一張已取消的訂單那是兩句假話，後者還多承諾了一封不會寄出的信。
-	 */
 	it("已取消的訂單有自己的分支，不落 default", () => {
 		const banner = foldOrderInvoiceState(ORDER_INVOICE_STATE.ORDER_CANCELLED);
 		expect(banner?.unknown).toBe(false);
@@ -84,12 +72,6 @@ describe("訂單發票 state 的橫幅折疊表", () => {
 		expect(hint).toContain("不會開立發票");
 	});
 
-	/**
-	 * 🔴 鑑別力：上面兩支若只比對字面值，把 `ORDER_CANCELLED` 的 case 刪掉之後
-	 * 它們確實會紅——但「刪掉 case」不是唯一的退步方式。這一支釘住的是
-	 * **每一個宣告出來的 state 都真的有自己的分支**，所以未來再加第 10 個值
-	 * 而忘了補 case 時，一樣會在這裡紅。
-	 */
 	it("宣告出來的每一個 state 都有自己的分支，沒有一個落 default", () => {
 		const states = Object.values(ORDER_INVOICE_STATE);
 		expect(states.length).toBe(9);

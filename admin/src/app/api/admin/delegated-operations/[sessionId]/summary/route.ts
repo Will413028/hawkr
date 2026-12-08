@@ -24,12 +24,6 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ sessionId: string }> };
 
-/**
- * 治理摘要：可查任意工作階段，身分是 ADM session。
- *
- * ⚠️ 它與工作區那支 `current/summary` 是兩支端點、兩種身分，**不得合併**：
- * credential 持有者若能自行指定 sessionId，就讀得到別人的代行紀錄。
- */
 export async function GET(request: NextRequest, context: Context) {
 	const { sessionId } = await context.params;
 	if (!isDelegatedSessionId(sessionId)) return invalidSessionId();

@@ -32,8 +32,6 @@ func (f *fixture) deleteBuyer(buyerID int64, fail bool) error {
 
 func (f *fixture) count(sql string, args ...any) int64 { return f.scalar(sql, args...) }
 
-// 刪帳訂閱者與外層 transaction 同生死（D8、規則 4）：外層回滾，券、名單、投影、稽核都回到原樣；提交後 AVAILABLE 的券作廢、名單與投影清掉，
-// LOCKED 與已核銷的券不動，別的買家不受影響，重放不再寫稽核。訂閱者改用 transaction 外的連線寫入時，回滾後變更仍在，這個測試變紅。
 func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -101,8 +99,6 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 	}
 }
 
-// MEMBER 活動可以由賣家建立；資格只在消費紀錄投影有列之後才成立。重放同一筆完成訂單冪等：只有一列，第二次回 recorded=false。
-// 投影不寫入時資格永遠不成立，後半段變紅。
 func TestMemberEligibilityFollowsTheProjection(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -133,8 +129,6 @@ func TestMemberEligibilityFollowsTheProjection(t *testing.T) {
 	}
 }
 
-// 買家刪帳後：持鎖訂單的 Release 把券作廢而不是回到可用；領券、指定發放、補償發券都拒絕不存在的買家。
-// Release 不看買家是否存在時，券回到 AVAILABLE，這個測試變紅。
 func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -176,8 +170,6 @@ func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
 	}
 }
 
-// 已刪帳買家的 order.completed（延遲或重送）不寫投影：存在時寫入，刪帳後 ack 並略過，不留下列。
-// 投影寫入不檢查買家是否存在時，刪帳後仍有一列，這個測試變紅。
 func TestRecordOrderCompletedSkipsADeletedBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

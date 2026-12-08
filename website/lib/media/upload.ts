@@ -1,14 +1,3 @@
-/**
- * 公開圖片上傳：呼叫 `@hawkr/api/connect/upload` 的流程（BeginUpload、預簽 PUT、CompleteUpload、GetUpload 輪詢）。
- *
- * 賣家與買家走 `MediaAppService`（同源 session cookie）；代行營運走 `/adm/api/media/upload_sessions*` 的 BFF，
- * 由它帶代行憑證轉給 `MediaDelegatedService`。預簽 PUT 用 XHR 回報上傳進度。
- *
- * `previewUrl` 是選取檔案的本機 object URL：伺服器在實體確定前不給預覽網址，畫面照舊能先顯示縮圖。
- * `stagedToken` 是交給擁有者端點（商品圖庫等）的短期憑證，見 lib/media/resolve-staged-images.ts。
- * 被拒絕（REJECTED）丟出的錯誤訊息是 `@hawkr/ui-text` 的 RejectReason 文字。
- */
-
 import { createClient } from "@connectrpc/connect";
 import {
 	type DelegatedPublicUploadClient,
@@ -27,13 +16,11 @@ import { activeLocale } from "@/lib/intl/active-locale";
 import { messagesFor } from "@/lib/intl/config";
 
 export interface UploadedAsset {
-	/** 選取檔案的本機 object URL，供 <img> 顯示；不是伺服器網址，也不要送給後端。 */
 	previewUrl: string;
-	/** Short-lived token for endpoints that accept staged uploads (product gallery). */
+
 	stagedToken: string;
 }
 
-/** Default max: 10MB. Backend likely caps lower; surface server error if so. */
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 const IMAGE_COMPRESSION_TRIGGER_BYTES = 2 * 1024 * 1024;
 const IMAGE_COMPRESSION_MAX_EDGE = 1600;
@@ -41,14 +28,9 @@ const IMAGE_COMPRESSION_QUALITY = 0.82;
 const IMAGE_COMPRESSION_TYPE = "image/webp";
 
 export interface UploadImageOptions {
-	/** When false, skip the client-side resize/re-encode and upload the original
-	 *  bytes (still capped at DEFAULT_MAX_BYTES). Product *description* images opt
-	 *  out so high-detail story art / embedded text stays crisp; the gallery keeps
-	 *  the default downscale to bound thumbnail weight. */
 	compress?: boolean;
 }
 
-/** 媒體上傳資料層的介面。 */
 export interface MediaUploadRepo {
 	uploadImageFile(
 		file: File,
@@ -58,7 +40,6 @@ export interface MediaUploadRepo {
 }
 
 export interface MediaUploadRepoOptions {
-	/** 代行 BFF 的資源根（`/media/upload_sessions`）；只在傳入 fetcher 時使用。 */
 	root?: string;
 }
 
@@ -67,9 +48,6 @@ type PublicUploader = (
 	onProgress?: (ratio: number) => void,
 ) => ReturnType<typeof uploadPublicFile>;
 
-/**
- * 不帶 fetcher 是賣家與買家路徑（`MediaAppService`）；帶 fetcher（代行的 `delegatedFetch`）時三步都走 BFF 路徑。
- */
 export function createMediaUploadRepo(
 	fetcher?: RepoFetcher,
 	options: MediaUploadRepoOptions = {},
@@ -95,7 +73,6 @@ export function createMediaUploadRepo(
 	};
 }
 
-/** 賣家路徑的預設實例；具名匯出 `uploadImageFile` 經由它。 */
 export const mediaUploadRepo = createMediaUploadRepo();
 
 export const uploadImageFile: MediaUploadRepo["uploadImageFile"] = (

@@ -238,8 +238,6 @@ func (f *announceFixture) reload(t *testing.T) announce.Announcement {
 	return page.Announcements[0]
 }
 
-// 沒有 device token 的帳號也收到收件匣那份（舊系統只送有 token 的人）；兩個帳號都計入 inbox_count，派送完成後 dispatched 為真。
-// mutation：收件匣加上「只寫給有 token 的帳號」→ 沒有 token 的帳號沒有收件匣列，失敗。
 func TestAccountWithoutDeviceTokenStillGetsTheInboxItem(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	withToken, without := f.newAccount(t), f.newAccount(t)
@@ -263,7 +261,6 @@ func TestAccountWithoutDeviceTokenStillGetsTheInboxItem(t *testing.T) {
 	}
 }
 
-// 推播與收件匣分開：每個收件人（不看 token）寫一筆 PENDING 的推播投遞紀錄並排渠道 job；關掉公告推播的人沒有推播紀錄，收件匣照樣有。
 func TestPushRespectsTheAnnouncementPreferenceAndInboxDoesNot(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	on, off := f.newAccount(t), f.newAccount(t)
@@ -286,7 +283,6 @@ func TestPushRespectsTheAnnouncementPreferenceAndInboxDoesNot(t *testing.T) {
 	}
 }
 
-// 派送分頁、可重跑：一頁 2 人、5 個帳號要多個 job；把第一頁重跑一次（等同 job 失敗重試）不會多寫列、不會重複計數、不會重複排渠道 job。
 func TestFanOutIsChunkedAndRerunningAPageIsIdempotent(t *testing.T) {
 	f := setupAnnounce(t, 2)
 	for range 5 {
@@ -326,7 +322,6 @@ func TestFanOutIsChunkedAndRerunningAPageIsIdempotent(t *testing.T) {
 	}
 }
 
-// 受眾逐個處理：BUYER 與 STORE 都選時，店家收件人帶 store_id，兩邊都完成才算派送完成。
 func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	f := setupAnnounce(t, 1)
 	acct := f.newAccount(t)
@@ -355,8 +350,6 @@ func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	}
 }
 
-// 同一個管理員以同一個 request_id 重送：回第一次的那一則、只有一則公告、只排一組 job、只寫一筆稽核；內容不同回 InvalidInput 指向 request_id。
-// mutation：建立時不帶 request_id（拿掉冪等）→ 重送建出第二則公告，失敗。
 func TestCreateWithTheSameRequestIDMakesOneAnnouncement(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	rid := uuid.NewV4()
@@ -403,7 +396,6 @@ func TestCreateWithTheSameRequestIDMakesOneAnnouncement(t *testing.T) {
 
 func asAppErr(err error, out **apperr.Error) bool { return errors.As(err, out) }
 
-// 欄位驗證：受眾不可空、不可重複、只能是 BUYER 或 STORE；標題與內文必填、去頭尾空白、有長度上限（以字計）。
 func TestCreateValidatesAudiencesTitleAndBody(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	long := func(n int) string {
@@ -442,7 +434,6 @@ func TestCreateValidatesAudiencesTitleAndBody(t *testing.T) {
 	}
 }
 
-// 列表：新到舊、keyset 分頁、page_size 預設與上限。
 func TestListAnnouncementsPagesNewestFirst(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	var ids []uuid.UUID
@@ -466,9 +457,6 @@ func TestListAnnouncementsPagesNewestFirst(t *testing.T) {
 	}
 }
 
-// 建立的公告出現在收件人的收件匣：列表（含 category=ANNOUNCEMENT 篩選，total 計入）、未讀數、全部已讀都看得到它；
-// 文字是公告的英文原文，zh-TW 請求也一樣。公告的收件匣列只存公告 ID，標題與內文在讀取時由公告型別解析。
-// mutation：型別註冊表排除 announcement → 收件匣的型別篩選把公告列藏起來，這個測試紅。
 func TestAnnouncementShowsInTheInboxAndIsRenderedInEnglish(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	ctx := context.Background()
@@ -505,9 +493,6 @@ func TestAnnouncementShowsInTheInboxAndIsRenderedInEnglish(t *testing.T) {
 	}
 }
 
-// 一個永遠寫不進去的收件人（買家帶了 store_id，違反 inbox_items_store_check 與 deliveries_store_check）不擋住整則公告：兩條鏈都略過它、游標照常前進，
-// 同一頁與之後的收件人照常收到，dispatched 為真；略過的收件人沒有任何列。
-// mutation：fanout.go 的 page 對永久性錯誤也直接 return → 派送卡在第一頁，後面的人收不到，dispatched 不會變真，失敗。
 func TestOneRecipientThatCanNeverBeWrittenDoesNotStopTheAnnouncement(t *testing.T) {
 	f := setupAnnounce(t, 2)
 	var accounts []int64
@@ -534,8 +519,6 @@ func TestOneRecipientThatCanNeverBeWrittenDoesNotStopTheAnnouncement(t *testing.
 	}
 }
 
-// 最後一頁不滿 Chunk 個收件人就直接收尾，不多排一個空頁：3 個買家、一頁 2 人，收件匣與推播各兩個 job（開頭一個加第二頁一個）。
-// mutation：fanout.go 的 `len(recipients) >= s.d.Chunk` 改成 `len(recipients) > 0` → 各多排一個空頁，失敗。
 func TestLastPartialPageFinishesWithoutAnExtraEmptyPage(t *testing.T) {
 	f := setupAnnounce(t, 2)
 	for range 3 {
@@ -554,9 +537,6 @@ func TestLastPartialPageFinishesWithoutAnExtraEmptyPage(t *testing.T) {
 	}
 }
 
-// 清除一個收件人的個資時，所有推播收件人共用的公告意圖（id 與公告相同，參數只有公告 ID）不被清掉：其他收件人的投遞紀錄仍連得到有內容的意圖，
-// 收件匣照樣組得出公告；被清除的收件人自己的列沒了。
-// mutation：retention.sql 的 ScrubRecipientIntentParams 拿掉 NOT EXISTS announcements 條件 → 共用意圖被換成 '{}'，失敗。
 func TestPurgingOneRecipientKeepsTheSharedAnnouncementIntent(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	ctx := context.Background()
@@ -587,8 +567,6 @@ func TestPurgingOneRecipientKeepsTheSharedAnnouncementIntent(t *testing.T) {
 	}
 }
 
-// 收件匣組文字時，單列的問題（參數快照壞掉）記錄後略過、其他列照常；讀公告內容本身失敗（資料庫錯誤）則整個請求失敗，不能悄悄藏掉通知。
-// mutation：inbox.go 的 renderRows 把 Load 的讀取錯誤也記錄後略過 → 第二段不再回錯誤，失敗。
 func TestInboxSkipsABrokenRowButFailsOnALoadError(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	ctx := context.Background()
@@ -614,8 +592,6 @@ func TestInboxSkipsABrokenRowButFailsOnALoadError(t *testing.T) {
 	}
 }
 
-// 公告的收件匣寫入與串流訊號同一個 transaction：訂閱者收到的未讀數與最新一則，和 UnreadCount 同一條規則（只算註冊的型別，含 announcement）。
-// mutation：fanout.go 的 writeInbox 不呼叫 Signals.InboxChanged → 訂閱者收不到公告的訊號，逾時失敗。
 func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	hub := stream.NewHub(inboxReader(f.inbox), slog.New(slog.DiscardHandler), time.Now)

@@ -1,15 +1,3 @@
-/**
- * Market — products listing (`/market/products`), ISR.
- *
- * The server fetches the param-independent sidebar data (categories / hashtags /
- * recommended sellers) and the canonical no-filter first
- * page, then ships that as the SEO body + ItemList JSON-LD. It reads no
- * request-time input, so the route stays statically renderable. All filter /
- * sort / tab params are read on the client by `MarketProductsListClient`, which
- * derives the view with the same pure function and fetches filtered pages
- * client-side — no per-request dynamic server render.
- */
-
 import { Suspense } from "react";
 import JsonLd from "@/components/seo/JsonLd";
 import { recommendedStoriesFromStores } from "@/features/feed/recommendedStories";
@@ -31,7 +19,6 @@ const INITIAL_PAGE_SIZE = 24;
 export default async function MarketProductsListPage({
 	locale = defaultLocale,
 }: {
-	/** The locale of the page: the ItemList JSON-LD lists that locale's product URLs. */
 	locale?: AppLocale;
 } = {}) {
 	const [categories, trendingHashtags, recommendedSellers] = await Promise.all([

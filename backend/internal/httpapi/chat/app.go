@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// App 實作 ChatAppService。
 type App struct {
 	reads    Reads
 	writes   Writes
@@ -33,7 +32,6 @@ type App struct {
 
 var _ chatv1alpha1connect.ChatAppServiceHandler = (*App)(nil)
 
-// NewApp 建立登入者的聊天 handler。能力宣告表（declarations）與 ChatAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(reads Reads, writes Writes, streams Streams, auth Reauthenticator, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, reads, writes, streams, auth, buyers, stores, images, log)
 }

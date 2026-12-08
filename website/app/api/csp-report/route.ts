@@ -1,13 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import type { NextRequest } from "next/server";
 
-/**
- * CSP violation sink. The browser POSTs here on every blocked/would-be-blocked
- * resource (see the `report-uri` directive in next.config.ts) while
- * CSP_REPORT_ONLY is true. Content-Type varies by browser
- * (`application/csp-report` or `application/reports+json`) but both bodies are
- * JSON, so `.json()` handles either without inspecting the header.
- */
 export async function POST(req: NextRequest) {
 	const report = await req.json().catch(() => null);
 	const envelope = Array.isArray(report) ? report[0] : report;
@@ -31,7 +24,7 @@ export async function POST(req: NextRequest) {
 	} catch {
 		sourceUrl = null;
 	}
-	//   2. webpack 打包進 `@editorjs/image` 的 `global` polyfill：
+
 	const isEmptyAnonymousFunctionProbe =
 		/^\(function anonymous\(\s*\)\s*\{\s*(?:return this;?)?\s*\}\)/.test(
 			scriptSample,

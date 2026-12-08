@@ -18,7 +18,6 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 )
 
-// IPv6 以 /64 聚合：同一個子網換位址不會多出額度。
 func TestVisitorSubjectAggregatesIPv6(t *testing.T) {
 	for in, want := range map[string]string{
 		"192.0.2.1":             "v:192.0.2.1",
@@ -34,7 +33,6 @@ func TestVisitorSubjectAggregatesIPv6(t *testing.T) {
 	}
 }
 
-// 計數表滿了：先清過期的；還是滿的時候新的身分不計數，既有的計數不被歸零（大量換位址不能替別人解除限流）。
 func TestRateLimiterKeepsCountsWhenFull(t *testing.T) {
 	now := time.Date(2026, 9, 27, 0, 0, 0, 0, time.UTC)
 	l := newRateLimiter(func() time.Time { return now })
@@ -62,7 +60,6 @@ func TestRateLimiterKeepsCountsWhenFull(t *testing.T) {
 	}
 }
 
-// 帳號的額度各自指定時間窗：一小時的額度不會在入口的一分鐘窗過後歸零，不同的 key（帳號、方法）互不影響，窗過了才重新計數。
 func TestAccountLimiterUsesTheWindowOfEachCall(t *testing.T) {
 	now := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	l := newAccountLimiter(func() time.Time { return now })
@@ -91,7 +88,6 @@ func TestAccountLimiterUsesTheWindowOfEachCall(t *testing.T) {
 	}
 }
 
-// 帳號的計數表滿了：新的帳號被拒絕（fail closed），既有的帳號照常計數；過了時間窗清掉過期的列之後新的帳號可以計數。
 func TestAccountLimiterFailsClosedWhenTheTableIsFull(t *testing.T) {
 	now := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	l := newAccountLimiter(func() time.Time { return now })
@@ -119,7 +115,6 @@ func TestAccountLimiterFailsClosedWhenTheTableIsFull(t *testing.T) {
 	}
 }
 
-// 登入的通報在入口照一般級別，帳號額度在 handler。
 func TestCreateReportUsesTheDefaultTierAtTheEntry(t *testing.T) {
 	t.Parallel()
 	if tierOf(sellerconnect.SellerReportAppServiceCreateReportProcedure) != tierDefault {
@@ -127,7 +122,6 @@ func TestCreateReportUsesTheDefaultTierAtTheEntry(t *testing.T) {
 	}
 }
 
-// 多個時間窗一起計：全部在額度內才都記一次；任何一個超過就都不記，回傳最久的等待時間。被長窗拒絕的請求不佔短窗的額度。
 func TestAllowAllCountsEveryWindowOrNone(t *testing.T) {
 	now := entryNow
 	l := newRateLimiter(func() time.Time { return now })
@@ -159,7 +153,6 @@ func TestAllowAllCountsEveryWindowOrNone(t *testing.T) {
 	}
 }
 
-// App 原生登入的兩個公開 procedure 共用同一個每 IP 的額度（不是公開的一般額度）。
 func TestAppLoginProceduresShareTheirOwnTier(t *testing.T) {
 	t.Parallel()
 	for _, procedure := range []string{
@@ -209,8 +202,6 @@ func TestBeginUploadHasALowerTierThanTheDefault(t *testing.T) {
 	}
 }
 
-// WatchNotifications 有自己的額度與計數器：一般的重連不受影響，開了就中止的迴圈在 tierWatch.visitor 次後被擋，且不擠掉同帳號其他呼叫的額度。
-// mutation：WatchNotifications 從 procedureTiers 拿掉 → 落回 tierDefault（300），串流在 121 次時不會被擋，失敗。
 func TestWatchNotificationsHasItsOwnGenerousLimit(t *testing.T) {
 	t.Parallel()
 	watch := notificationconnect.NotificationAppServiceWatchNotificationsProcedure

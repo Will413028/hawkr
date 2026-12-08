@@ -15,12 +15,6 @@ import {
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/**
- * Notification preference entries (category x channel) for the active workspace
- * role, keyed by role. Shared read for the preferences screen (toggle UI) and
- * the notifications list (derives its filter chips). Read-only — the
- * preferences screen owns the optimistic toggle locally.
- */
 export function useNotificationPreferences(role: RoleSlot): {
 	entries: PreferenceEntry[] | null;
 	loading: boolean;
@@ -42,7 +36,6 @@ export function useNotificationPreferences(role: RoleSlot): {
 	};
 }
 
-/** Invalidate the preference list for one role after a write elsewhere. */
 export function useInvalidateNotificationPreferences(): (
 	role: RoleSlot,
 ) => Promise<void> {

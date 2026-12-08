@@ -40,7 +40,6 @@ const CloseIcon = () => (
 	</svg>
 );
 
-/** @import import { Chip } from '@/components/ui/Chip'; */
 export const Chip: React.FC<ChipProps> = ({
 	variant = "solid",
 	color = "default",

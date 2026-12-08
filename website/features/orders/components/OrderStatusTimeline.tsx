@@ -11,29 +11,20 @@ import {
 } from "./orderStatusTimelineModel";
 
 interface OrderStatusTimelineProps {
-	/** Order's current status (matches the keys in STATUS_LABEL). */
 	status: string;
-	/**
-	 * Optional event log keyed by status. When provided, the matching step
-	 * shows the timestamp underneath the label so buyers/sellers see when
-	 * each milestone happened.
-	 */
+
 	events?: Partial<Record<string, number>>;
 	cancelReason?: string;
 	cancelByRole?: string;
 	cancelRemark?: string;
-	/** Latest after-sale case. When present, render the after-sale progress rail. */
+
 	aftersale?: AfterSaleCase | null;
-	/** Backend shipping method code or legacy label, e.g. 3001 / HOME_DELIVERY / 黑貓宅急便. */
+
 	shippingMethod?: string | null;
-	/** Compact mode is used inside seller after-sale rows. */
+
 	variant?: "default" | "compact";
 }
 
-/**
- * Statuses that terminate the timeline outside the normal flow. Cancellation
- * still uses the rail so the stopped step can be shown as 已取消.
- */
 const TERMINAL_VARIANTS: Record<
 	string,
 	{ label: string; tone: "danger" | "warning"; icon: string; detail?: string }
@@ -243,11 +234,6 @@ function TimelineDotIcon({
 	);
 }
 
-/**
- * Horizontal step rail for the order detail page header. Pure
- * presentational. Caller passes the current status string and optionally
- * a timestamp lookup.
- */
 export default function OrderStatusTimeline({
 	status,
 	events,

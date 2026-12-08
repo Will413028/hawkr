@@ -225,8 +225,6 @@ func (f *fixture) intakeWithChunk(chunk int) *intake.Service {
 	})
 }
 
-// 事件只帶 store_id 與買家 ID：worker 把店解析成擁有者帳號（真的 seller），寫進該店（STORE 受眾）的收件匣；查不到店、店已關閉的意圖不寫、參數清成 {}；
-// 店主自己對自己的店留言是自己觸發的事，被略過。
 func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 	f := setupResolution(t)
 	ctx := context.Background()
@@ -275,8 +273,6 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 	}
 }
 
-// 正式的 NewResolver 接真的 seller：存活的店解析成擁有者帳號、不存在與已關閉的店不在結果裡，店封鎖買家讀 seller 的封鎖表。
-// mutation：StoreAccounts 不略過已關閉的店，或 StoreBlocksBuyer 回 false → 這個測試紅。
 func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 	f := setupResolution(t)
 	ctx := context.Background()
@@ -311,7 +307,6 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 	}
 }
 
-// 封鎖雙方不送：買家對買家（兩個方向）、買家與店（買家封鎖店、店封鎖買家，收件人是店或是買家各測）。每組先有一個不被擋的對照。
 func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 	f := setupResolution(t)
 	a1, b1 := f.newBuyer(t)
@@ -364,8 +359,6 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 	want("actor 店封鎖收件買家", a2, 1)
 }
 
-// 重試時意圖已經寫過收件匣（連結存在），之後才出現封鎖：略過但不清參數，已寫的列與渠道 job 還要讀這份參數。
-// mutation：scrubSkipped 的 IntentHasRecipientRows 守門拿掉 → 參數被清成 {}，這個測試紅。
 func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 	f := setupResolution(t)
 	ctx := context.Background()
@@ -393,8 +386,6 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 	}
 }
 
-// 參數裡的買家號碼不合法（0）是永久錯誤：Process 取消 job（JobCancel），不是重試 25 次的暫時性錯誤。
-// mutation：registry 的 ErrBadParams 對應（BuyerRecipient 的 ID 檢查與 permanent 轉換）拿掉 → 回一般錯誤，這個測試紅。
 func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 	f := setupResolution(t)
 	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: 0, ActorSide: model.AudienceStore, ActorID: 1})
@@ -422,8 +413,6 @@ func (noBuyersResolver) BuyerAccounts(context.Context, []int64) (map[int64]int64
 	return map[int64]int64{}, nil
 }
 
-// 追蹤者 fan-out：母意圖分頁展開，每位追蹤者一個子意圖與收件匣列；封鎖店的追蹤者被略過；重跑（包含從頭整條鏈）不重複，
-// 重跑之前新增的追蹤者只多一筆。排頁 job 的唯一鍵不含 Completed、含 Running（River 的規定，見 intake 的 fanoutOpts）。
 func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	f := setupResolution(t)
 	svc := f.intakeWithChunk(2)
@@ -487,8 +476,6 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	}
 }
 
-// 型別自己濾掉整頁的追蹤者時，分頁仍沿底層前進：後面的追蹤者照樣收到，不會在短頁停下。
-// mutation：Fanout 改回以 len(Items) < 一頁筆數 判斷結束 → 第一頁被濾空就停，後面的追蹤者沒有收件匣列，這個測試紅。
 func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 	f := setupResolution(t)
 	svc := f.intakeWithChunk(2)
@@ -528,8 +515,6 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 	}
 }
 
-// 事件發生之後才追蹤的買家不通知；FanoutChunk 設得比 buyer 的分頁上限大時夾到上限，不會讓 buyer 回 InvalidInput 而重試。
-// mutation：查詢的 created_at <= followed_by 拿掉，或 fanoutChunk 不夾上限 → 這個測試紅。
 func TestFanoutSkipsLateFollowersAndClampsAnOversizedChunk(t *testing.T) {
 	f := setupResolution(t)
 	svc := f.intakeWithChunk(registry.MaxFollowerPage * 5)

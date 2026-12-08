@@ -292,7 +292,6 @@ func assetIDs(t *testing.T, f *fixture, id uuid.UUID) [2]uuid.UUID {
 	return out
 }
 
-// 沒有帶新圖的欄位沿用這筆 banner 現在的圖，不轉正任何東西。
 func TestUpdateBannerKeepsItsCurrentImages(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -313,7 +312,6 @@ func TestUpdateBannerKeepsItsCurrentImages(t *testing.T) {
 	}
 }
 
-// media 拒絕確認 staged token 時，欄位錯誤指向該 token、訊息用 media 給使用者的文字，media 原本的錯誤留在 cause，banner 不寫入。
 func TestMediaRejectionOfAnImageSurfacesUnchanged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -510,7 +508,6 @@ func TestUpdateBannerRejectsAStaleVersionBeforeFinalizing(t *testing.T) {
 	wantKind(t, err, apperr.KindInvalidInput)
 }
 
-// 兩個人同時從同一個版本修改同一筆食譜：只有一個人寫入，另一個人拿到版本衝突。
 func TestDeleteChecksTheVersionWhenGiven(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -588,7 +585,6 @@ func TestAppVersionGateWritesValidate(t *testing.T) {
 	}
 }
 
-// 以 key 識別的門檻：建立只建立、不覆寫；修改要帶目前的版本（ADR 的 D3）。
 func TestAppVersionGateCreateOnlyCreatesAndUpdateNeedsTheVersion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -628,7 +624,6 @@ func TestAppVersionGateCreateOnlyCreatesAndUpdateNeedsTheVersion(t *testing.T) {
 	}
 }
 
-// 兩個人同時建立同一組門檻：只有一個人建立成功，另一個人拿到已經存在，不會覆寫。
 func TestConcurrentCreatesOfTheSameGate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -668,8 +663,6 @@ func TestConcurrentCreatesOfTheSameGate(t *testing.T) {
 	}
 }
 
-// 排程的兩道防線判定一致：公開寫入 API 與 DB 的 banners_schedule_check 對同一組開始、結束時間
-// 必須給出同樣的結論。排程是 [開始, 結束)，所以開始等於結束也不合法。
 func TestBannerScheduleCheckMatchesTheGoRule(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -700,7 +693,6 @@ func TestBannerScheduleCheckMatchesTheGoRule(t *testing.T) {
 	}
 }
 
-// POST 目標的標準形式（小寫的 UUID）不只由模組的寫入守住：直接寫入非標準形式的列，DB 的 banners_action_check 也拒絕。
 func TestBannerPostTargetMustBeCanonicalInTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -724,8 +716,6 @@ func TestBannerPostTargetMustBeCanonicalInTheDatabase(t *testing.T) {
 	}
 }
 
-// 資料庫的 CHECK 與模組的值域一致（ADR 2026-09-25-codemeta-retirement D3）：值域只在 Go 與 CHECK 兩處，
-// 改了一邊沒改另一邊，這支測試就會失敗。
 func TestAppTargetChecksMatchTheGoTypes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -761,7 +751,6 @@ func productBannerInput(target string) content.BannerInput {
 	return in
 }
 
-// 商品目標建立時要經 catalog 確認公開可見。不存在的商品用合法的 UUID：被拒的原因只能是 catalog 回找不到，不是格式。
 func TestCreateBannerRequiresTheProductToBePubliclyVisible(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -797,7 +786,6 @@ func TestCreateBannerRequiresTheProductToBePubliclyVisible(t *testing.T) {
 	}
 }
 
-// 商品目標不是 UUID（舊的數字 ID）在問 catalog 之前就被拒；空白與大寫寫入前轉成小寫的標準形。
 func TestCreateBannerRejectsAProductTargetThatIsNotAUUIDAndStoresTheCanonicalForm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -827,7 +815,6 @@ func TestCreateBannerDoesNotSwallowACatalogFailure(t *testing.T) {
 	}
 }
 
-// 修改時只有換掉目標才檢查商品：目標沒變的 banner（例如商品後來下架）仍可修改其他欄位。
 func TestUpdateBannerChecksTheProductOnlyWhenTheTargetChanges(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -861,7 +848,6 @@ func postBannerInput(postID uuid.UUID) content.BannerInput {
 	return in
 }
 
-// A7-D28 第 7 點：貼文目標建立時要存在而且公開可讀；不存在、草稿、隱藏、下架、已刪除在 social 都是不可讀。
 func TestCreateBannerRequiresThePostToBePubliclyReadable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -891,7 +877,6 @@ func TestCreateBannerRequiresThePostToBePubliclyReadable(t *testing.T) {
 	}
 }
 
-// A7-D23 O5：前台讀取時，貼文目標已經不公開可讀的 banner 不顯示；貼文回到公開後再度出現；後台清單不過濾。
 func TestPublicReadHidesABannerWhoseTargetBecameNotReadable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -927,7 +912,6 @@ func TestPublicReadHidesABannerWhoseTargetBecameNotReadable(t *testing.T) {
 	}
 }
 
-// 目標前後有空白時存正規形的 UUID，前台讀取才找得到它。
 func TestCreateBannerStoresTheCanonicalPostTarget(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -952,7 +936,6 @@ func TestCreateBannerStoresTheCanonicalPostTarget(t *testing.T) {
 	}
 }
 
-// 更新時換成貼文目標：目標前後有空白也存正規形的 UUID（前台讀取才找得到），換成不可讀的貼文被拒，目標沒變（只差空白）時不再檢查貼文。
 func TestUpdateBannerStoresTheCanonicalPostTarget(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

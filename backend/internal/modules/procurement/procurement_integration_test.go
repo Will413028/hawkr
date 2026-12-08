@@ -136,7 +136,6 @@ func count(ctx context.Context, t *testing.T, d *db.DB, table, where string, arg
 	return n
 }
 
-// 讀取查詢與狀態轉移：每一支都至少被呼叫一次，而且驗證回來的內容與冪等行為。
 func TestStoreQueriesRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -372,7 +371,6 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	}
 }
 
-// S6（A9-D19 修訂）：live 鎖只擋 ACTIVE。接受單建單失敗後轉成 ORDER_FAILED 並解除鎖，買家可以再接受；沒失敗時同一張需求不能接受第二份。
 func TestLiveLockOnlyBlocksActiveAcceptances(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -409,7 +407,6 @@ func TestLiveLockOnlyBlocksActiveAcceptances(t *testing.T) {
 	}
 }
 
-// S9：候選沒有店名快照欄位，也沒有 lane、prospect。
 func TestCandidatesHaveNoStoreNameColumns(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -427,7 +424,6 @@ func TestCandidatesHaveNoStoreNameColumns(t *testing.T) {
 	}
 }
 
-// 額度（A9-D9）：一列計數器加條件 UPDATE，達上限即拒絕，退回後可再用，不會變負。
 func TestUsageCounterIsConditional(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -481,7 +477,6 @@ func snap(ctx context.Context, t *testing.T, d *db.DB, c chain) snapshotOfBuyer 
 	return s
 }
 
-// S10：BuyerDeleted 後，買家資料刪除；已發布的需求與賣家看得到的紀錄保留、buyer_id 設 NULL；別的買家不受影響；重送冪等。
 func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -543,8 +538,6 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	}
 }
 
-// S10 的原子性：其中一步失敗時，其餘步驟也不得生效（斷言「全部成立」鑑別力為零，所以注入第 N 步的失敗）。
-// 這裡讓最後面的額度刪除失敗，確認前面已刪的對話、已匿名的需求都跟著回滾。
 func TestBuyerDeletedIsAtomicWhenALaterStepFails(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -571,7 +564,6 @@ func TestBuyerDeletedIsAtomicWhenALaterStepFails(t *testing.T) {
 	}
 }
 
-// A9-D44(2)：邀請列是賣家可見性的唯一依據，沒被邀請的店不能有回價列；被邀請的店可以。
 func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -584,7 +576,6 @@ func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	}
 }
 
-// R2-1：conversion_basis 在契約不是必填，空字串要能寫入；超過 500 個字元仍被擋。
 func TestSellerResponseVersionAllowsEmptyConversionBasis(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -609,7 +600,6 @@ func TestSellerResponseVersionAllowsEmptyConversionBasis(t *testing.T) {
 	}
 }
 
-// R2-5：核准被 claim 之後買家被刪除（buyer_id 設 NULL），MarkApprovalSucceeded 仍要能收尾，不能卡在 EXECUTING。
 func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -637,7 +627,6 @@ func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	}
 }
 
-// 被核准引用的候選集不能被刪：FK 是 RESTRICT，核准、發布與賣家紀錄都保留。
 func TestDeletingACandidateSetReferencedByAnApprovalIsRestricted(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
@@ -656,7 +645,6 @@ func TestDeletingACandidateSetReferencedByAnApprovalIsRestricted(t *testing.T) {
 	}
 }
 
-// A9-D20 R4：BuyerDeleted 先刪 run（子表隨 CASCADE），之後匿名保留的發布；agent_runs.buyer_id 維持 NOT NULL，所以 run 只能刪、不能匿名。
 func TestBuyerDeletedDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)

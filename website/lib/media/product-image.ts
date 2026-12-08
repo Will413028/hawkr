@@ -4,17 +4,11 @@ export const PRODUCT_IMAGE_BACKGROUND = "#F5F1E8";
 export const PRODUCT_IMAGE_MIN_SCALE = 1;
 export const PRODUCT_IMAGE_MAX_SCALE = 4;
 
-/**
- * Product-image positioning is stored relative to the canonical output frame,
- * so the editor preview and the encoded 4:3 canvas stay identical at every
- * viewport size.
- */
 export interface ProductImageTransform {
-	/** 1 = the whole source is visible inside the frame. */
 	scale: number;
-	/** Horizontal translation as a fraction of the output width. */
+
 	offsetX: number;
-	/** Vertical translation as a fraction of the output height. */
+
 	offsetY: number;
 }
 
@@ -40,11 +34,6 @@ function assertPositiveDimension(value: number): void {
 	}
 }
 
-/**
- * Keep the canonical 4:3 product canvas no larger than the source's longest
- * edge. Portrait and square uploads are therefore reduced to fit rather than
- * being enlarged just to manufacture a 1600px file.
- */
 export function calculateProductImageOutputSize(
 	sourceWidth: number,
 	sourceHeight: number,
@@ -71,12 +60,6 @@ export function calculateProductImageOutputSize(
 	};
 }
 
-/**
- * react-easy-crop lays media out as `cover` before applying its zoom. This is
- * the raw zoom at which that covered media becomes fully contained instead.
- * The UI presents this value as 100%, hiding implementation geometry from the
- * seller.
- */
 export function calculateProductImageContainZoom(
 	sourceAspect: number,
 	targetAspect = PRODUCT_IMAGE_ASPECT,
@@ -86,7 +69,6 @@ export function calculateProductImageContainZoom(
 	return Math.min(1, sourceAspect / targetAspect, targetAspect / sourceAspect);
 }
 
-/** Full-image destination rect. Every source pixel remains visible. */
 export function calculateProductContainRect(
 	sourceWidth: number,
 	sourceHeight: number,
@@ -111,11 +93,6 @@ export function calculateProductContainRect(
 	};
 }
 
-/**
- * Destination rectangle for the seller's live viewport. The canvas clips any
- * part outside its 4:3 bounds, while the default transform is exactly the full
- * source rect returned by `calculateProductContainRect`.
- */
 export function calculateProductImageDestinationRect(
 	sourceWidth: number,
 	sourceHeight: number,
@@ -178,11 +155,6 @@ interface DrawProductImageOptions {
 	targetHeight: number;
 }
 
-/**
- * Paints one 4:3 product image. Complete-image mode uses the design system's
- * muted-paper surface behind the untouched foreground, so every source edge
- * is obvious and packaging text is never repeated or mistaken for a crop.
- */
 export function drawProductImage(
 	ctx: CanvasRenderingContext2D,
 	image: CanvasImageSource,

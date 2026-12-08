@@ -1,20 +1,5 @@
 "use client";
 
-/**
- * S05｜免用統一發票與收據授權（58A §S05）。
- *
- * 🔴 **本頁沒有任何「自行切換成免發票」的開關。** 免用資格是國稅局核定 ＋ ADM 審核
- * 的結果，API 層根本沒有讓賣家寫入的端點 ⇒ 畫面上不得出現 toggle、radio 或
- * 「切換開票方式」入口。這裡能做的只有一件事：**授權平台代製收據**。
- *
- * 🔴 **不具資格時整頁換 gate，不渲染一個 disabled 的表單。** blocked 退化成
- * 「看起來可以送出的表單」會讓賣家反覆嘗試一個結構上不可能成功的動作。
- *
- * 🔴 **「查看核定依據文件」看 `approvalBasisAvailable`，不看 assetId 非空**：
- * asset 可能存在但這個賣家無權下載（`UPLOADER_NOT_SELLER`）⇒ 組得出路徑、點下去
- * 必定失敗。做出一顆註定 404 的按鈕比不給按鈕更糟。
- */
-
 import * as React from "react";
 import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";

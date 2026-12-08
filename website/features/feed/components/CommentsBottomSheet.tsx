@@ -13,12 +13,6 @@ interface Props {
 const DISMISS_RATIO = 0.25;
 const DISMISS_VELOCITY = 0.6;
 
-/**
- * Mobile bottom sheet for feed comments — mirrors IG's reels comment UX.
- * The pager surface stays mounted underneath; the sheet's full-bleed
- * scrim swallows pointer events so the pager doesn't react to drags
- * happening inside the sheet.
- */
 export default function CommentsBottomSheet({ postId, open, onClose }: Props) {
 	const [mounted, setMounted] = React.useState(false);
 	const [dragY, setDragY] = React.useState(0);

@@ -37,11 +37,6 @@ import {
 } from "../src/app/admin/merchants/[id]/measure";
 import { actionErrorText, runAction } from "../src/lib/connect-action";
 
-/**
- * 商家詳情的措施邏輯（measure.ts）：風險類型與狀態的文字窮舉 enum、建立風險措施的輸入驗證與請求、request_id 的沿用規則、
- * 結束措施的失敗處理。時間都由測試傳入固定的 now，不讀時鐘。
- */
-
 const NOW = new Date("2026-10-13T02:00:00Z");
 
 function addDays(d: Date, days: number): Date {

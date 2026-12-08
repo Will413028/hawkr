@@ -154,7 +154,6 @@ type sellerOwners struct{ m *seller.Module }
 
 func (o *sellerOwners) bind(m *seller.Module) { o.m = m }
 
-// OwnerContactEmail 回傳店家所屬帳號目前的聯絡信箱：由 seller 解析（與核准前的送審檢查同一個規則）；店家不存在或沒有可用的信箱時 ok 是 false。
 func (o *sellerOwners) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
 	return o.m.OwnerContactEmail(ctx, storeID)
 }

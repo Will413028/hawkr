@@ -1,4 +1,3 @@
--- Create "sales_orders" table
 CREATE TABLE "catalog"."sales_orders" (
   "order_no" text NOT NULL,
   "recorded_at" timestamptz NOT NULL,

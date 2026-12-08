@@ -22,10 +22,6 @@ interface AddToCartButtonProps {
 	onAdded?: () => void;
 }
 
-/**
- * Map a CartError (or any thrown value) to a buyer-facing message.
- * Centralised so the toast text matches design across call sites.
- */
 function cartErrorMessage(err: unknown): string {
 	if (err instanceof CartError) {
 		if (err.code === 6002 || err.code === 6007) return "商品已下架或暫不可購買";
@@ -36,13 +32,6 @@ function cartErrorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : "加入購物車失敗,請稍後再試";
 }
 
-/**
- * A cart add usually resolves faster than the eye reads a state change. Showing
- * the pending skin immediately therefore produced a grey flash on every tap —
- * the button visibly destabilised itself to report work the buyer never waited
- * for. Below this threshold the button simply does not change; above it, the
- * wait is real and the pending state is the honest thing to show.
- */
 const PENDING_VISIBLE_AFTER_MS = 260;
 
 export default function AddToCartButton({
@@ -57,7 +46,7 @@ export default function AddToCartButton({
 }: AddToCartButtonProps) {
 	const [added, setAdded] = React.useState(false);
 	const [pending, setPending] = React.useState(false);
-	/** `pending` gates input; `showPending` gates the *skin*. See the threshold above. */
+
 	const [showPending, setShowPending] = React.useState(false);
 	const buttonRef = React.useRef<HTMLButtonElement & HTMLAnchorElement>(null);
 	const pendingTimerRef = React.useRef<number | null>(null);
@@ -81,13 +70,7 @@ export default function AddToCartButton({
 		},
 		[],
 	);
-	/**
-	 * Gated login prompt. Cart state lives in localStorage so guests
-	 * *technically* could add items, but the rest of the flow (checkout
-	 * + shipping) needs an authenticated session. Catching it here
-	 * matches the feed's like / save / comment behaviour and avoids a
-	 * dead-end when guests reach the cart page.
-	 */
+
 	const loginPayload = React.useMemo(
 		() => ({
 			title: "登入後即可加入購物車",

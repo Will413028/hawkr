@@ -123,8 +123,6 @@ func businessOf(b *pb.BusinessKYC) *pb.KYCApplication_Business {
 	return &pb.KYCApplication_Business{Business: b}
 }
 
-// 只有 update_mask 選到的欄位送給模組（沒選到的是 nil，保留原值）；etag 是版本，帳號來自店家；
-// 賣家型態只在 mask 列到那一支（它的欄位，或直接列 business／individual）時才送（更新沒列到就不切換）。
 func TestSaveKYCDraftSendsOnlyTheFieldsInTheMask(t *testing.T) {
 	m := &kycModule{}
 	_, err := saveKYC(t, m, &pb.KYCApplication{
@@ -158,8 +156,6 @@ func TestSaveKYCDraftSendsOnlyTheFieldsInTheMask(t *testing.T) {
 	}
 }
 
-// 選到卻沒有值的欄位是清掉（空字串）；沒帶 mask 時只有有值的欄位；OUTPUT_ONLY 的欄位列在 mask 裡也不送；建立（沒有 etag）必須
-// 設定 individual 或 business 其中一支，賣家型態就是那一支。
 func TestSaveKYCDraftClearsSelectedEmptyFieldsAndIgnoresOutputOnlyOnes(t *testing.T) {
 	m := &kycModule{}
 	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1"}, "website_url", "product_type", "status", "last_rejection", "etag", "id", "missing_fields"); err != nil {
@@ -205,7 +201,6 @@ func TestSaveKYCDraftClearsSelectedEmptyFieldsAndIgnoresOutputOnlyOnes(t *testin
 	}
 }
 
-// KYC 申請不再有食品業者登錄：food_business 不是申請的欄位，列進 update_mask 是 invalid_argument。
 func TestSaveKYCDraftRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 	m := &kycModule{}
 	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1"}, "food_business"); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
@@ -213,7 +208,6 @@ func TestSaveKYCDraftRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 	}
 }
 
-// 公司文件是狀態：整個換成請求的清單，每個元素是現有的圖片或新的 staged token；沒列進 mask 時不動。
 func TestSaveKYCDraftTreatsDocumentsAsState(t *testing.T) {
 	m := &kycModule{}
 	app := &pb.KYCApplication{
@@ -235,7 +229,6 @@ func TestSaveKYCDraftTreatsDocumentsAsState(t *testing.T) {
 	}
 }
 
-// 已刪除的欄位（D22、D37）不是可寫的路徑：列進 update_mask 是 invalid_argument，不會到模組。
 func TestSaveKYCDraftRejectsTheRemovedPIIPaths(t *testing.T) {
 	for _, path := range []string{"real_name", "birth_date", "english_name", "bank_name", "bank_code", "bank_account", "id_card_front", "id_card_back", "bank_book", "individual.id_card_no", "business.rep_id_card_no"} {
 		m := &kycModule{}
@@ -245,7 +238,6 @@ func TestSaveKYCDraftRejectsTheRemovedPIIPaths(t *testing.T) {
 	}
 }
 
-// 申請人不填組織型態：business.company_type 不是可寫的欄位，列在 update_mask 裡被拒絕，不會到模組。
 func TestSaveKYCDraftRejectsTheRetiredCompanyTypePath(t *testing.T) {
 	m := &kycModule{}
 	_, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: businessOf(&pb.BusinessKYC{CompanyName: "某某公司"})}, "business.company_type")
@@ -257,8 +249,6 @@ func TestSaveKYCDraftRejectsTheRetiredCompanyTypePath(t *testing.T) {
 	}
 }
 
-// update_mask 是 "*"：所有最上層的欄位加上設定的那一支，沒有型態的特例：個人與企業都能用，沒設定的那一支不展開；
-// 列到的欄位在另一支底下是請求自相矛盾。
 func TestSaveKYCDraftWildcardMaskCoversTheSetBranch(t *testing.T) {
 	m := &kycModule{}
 	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", ProductType: "有機蔬果", Subject: individualOf()}, "*"); err != nil {
@@ -311,7 +301,6 @@ func TestSaveKYCDraftRejectsBadRequests(t *testing.T) {
 	}
 }
 
-// 模組的草稿輸入每個欄位都有對應到請求的路徑（錯誤才指得到欄位），路徑在請求訊息裡真的存在。
 func TestKYCDraftFieldPathsCoverTheModuleInput(t *testing.T) {
 	typ := reflect.TypeFor[model.KYCDraftInput]()
 	for i := range typ.NumField() {
@@ -393,8 +382,6 @@ func inputOnlyFieldsSet(m protoreflect.Message, prefix string) (out []string) {
 	return out
 }
 
-// 回應不帶 INPUT_ONLY 的欄位（staged token，含 business 裡的）；補充文件只有 asset ID 與有授權的下載網址，沒有 object key；
-// 賣家型態是 subject 設定的那一支；缺的欄位依列舉的數字順序。
 func TestKYCResponseCarriesNoInputOnlyFieldsAndNoObjectKeys(t *testing.T) {
 	ind := toKYC(context.Background(), fullKYC(model.KYCIndividual))
 	if ind.GetIndividual() == nil || ind.GetBusiness() != nil {
@@ -441,7 +428,6 @@ func TestKYCResponseCarriesNoInputOnlyFieldsAndNoObjectKeys(t *testing.T) {
 	}
 }
 
-// SubmitKYC 的身分比對失敗是模組的固定文案：handler 原樣交回，不加欄位、帳號或原因的細節。
 func TestSubmitKYCPassesTheGenericIdentityErrorThroughUnchanged(t *testing.T) {
 	generic := apperr.FailedPrecondition("無法通過認證，請聯絡客服")
 	m := &kycModule{submitErr: generic}
@@ -479,7 +465,6 @@ func TestCancelKYCSendsTheVersionAndReason(t *testing.T) {
 	}
 }
 
-// 模組的值域與契約的列舉一一對應。
 func TestKYCAndGovernanceEnumsMatchTheModule(t *testing.T) {
 	fields := make([]string, 0, len(model.KYCFieldNames()))
 	for _, name := range model.KYCFieldNames() {
@@ -528,7 +513,6 @@ func lookup(t *testing.T, m *lookupModule, taxID string) (*pb.LookupBusinessRegi
 	return resp.Msg, nil
 }
 
-// 查無是回應沒有 registration（不是錯誤）；模組回的 unavailable 與沒有分類的錯誤原樣交回（兩者不混為一談）。
 func TestLookupBusinessRegistrationDistinguishesNotFoundFromUnavailable(t *testing.T) {
 	notFound, err := lookup(t, &lookupModule{}, "00000000")
 	if err != nil || notFound.GetRegistration() != nil {
@@ -573,8 +557,6 @@ func TestLookupBusinessRegistrationMapsTheRegistrationAndValidatesTheTaxID(t *te
 	}
 }
 
-// KYCField 與 KYCApplication 的欄位路徑一對一：退回、缺項與送出的 BadRequest 用同一套語彙。可寫的欄位（"*" 展開，
-// 兩支都算）去掉 etag 就是 KYCFieldNames；每個 KYCField 對到真的存在的路徑。
 func TestKYCFieldIsOneToOneWithTheWritableApplicationFields(t *testing.T) {
 	var writableLeaves []string
 	for _, subject := range []*pb.KYCApplication{

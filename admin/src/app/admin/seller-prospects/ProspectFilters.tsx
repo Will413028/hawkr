@@ -20,11 +20,9 @@ import {
 	vendorTypeText,
 } from "@/lib/seller-prospects";
 
-/** 列表頁路徑；page.tsx 的「清除篩選」與還沒改走 Connect 的頁面也要導回這裡，共用同一個常數。 */
 export const LIST_PATH = "/admin/seller-prospects";
 const DEBOUNCE_MS = 300;
 
-/** 篩選在網址的鍵（值是 `readProspectFilters` 認得的小寫字串或文字）。 */
 type FilterParam =
 	| "status"
 	| "outreachStatus"
@@ -33,13 +31,6 @@ type FilterParam =
 	| "region"
 	| "keyword";
 
-/**
- * 站外業者列表頁的篩選列。篩選全部落在 URL query（不用 local state 當唯一來源），重新整理或貼連結給同事都不會掉篩選。
- * 狀態沒有「全部」，預設進行中（網址不帶 status）；招商狀態與業者型態沒選就是不篩選。
- *
- * 三個文字輸入（關鍵字／分類／地區）各自維護一份本地 echo：URL 是最終落點，
- * 但每個鍵擊都寫 URL 會讓外層的 `useQuery` 逐鍵 refetch，所以停打 300ms 後才提交。
- */
 export default function ProspectFilters() {
 	const router = useRouter();
 	const searchParams = useSearchParams();

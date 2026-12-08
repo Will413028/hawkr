@@ -1,13 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL，守「停泊而非終結」（甲）的兩半：
-//
-//	① 程式面：Park 之後那一列**仍在 status='pending'** ⇒ CountPending 與
-//	   OldestPendingCreatedAt 還看得到它 ⇒ 告警 InvoiceOutboxLag 持續亮著；
-//	   而 next_attempt_at 被推到未來 ⇒ 不是每 tick 重撈的熱迴圈，到期會自己回來。
-//	② 監控面：**直接執行 monitoring/sql-exporter/sql_exporter.yml 裡那一支查詢**，
-//	   不是自己抄一份。抄一份的話兩端都是我寫的、自己跟自己對必然全綠，而那正是
-//	   2026-08-30 四個 P0 的共同結構性成因。
 package postgres
 
 import (
@@ -22,13 +14,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TestIntegration_OutboxPark_KeepsTheRowInTheBacklogAndBringsItBack 是「永久旗標 ＋
-// 告警方向相反」在**真 SQL** 上的證據。
-//
-// 舊行為 `SET status='failed', completed_at=now()` 會讓三件事同時發生，而三件都是靜默的：
-// 該列退出候選集合（FetchPending／Claim 的述詞是 'pending'）、退出積壓指標
-// （CountPending／OldestPendingCreatedAt 同一個述詞）、且永遠不會被清掉
-// （DeleteDoneBefore 只刪 'done'）。
 func TestIntegration_OutboxPark_KeepsTheRowInTheBacklogAndBringsItBack(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -97,18 +82,6 @@ func TestIntegration_OutboxPark_KeepsTheRowInTheBacklogAndBringsItBack(t *testin
 	})
 }
 
-// TestIntegration_ExporterStrandedQueriesRunAndDiscriminate 直接跑 sql_exporter.yml 裡
-// M30／M31 那兩支查詢。
-//
-// 🔴 兩件事一起驗，缺一都會讓這支變成裝飾：
-//   - **能跑**：查詢是手寫在 YAML 裡的，沒有任何東西保證它對得上 schema。打錯一個欄名
-//     的下場是那個 metric 永久缺席，而 `sum(...) > 0` 對「metric 不存在」永遠是 false
-//     ⇒ 告警看起來安安靜靜。
-//   - **有鑑別力**：塞一列「應該被數到」的資料進去，count 必須 > 0。只驗「能跑」的話，
-//     一支 `WHERE false` 也會通過。
-//
-// M30 一起驗是因為它就是 M31 的來源：M31 存在的理由正是 M30 的 FROM 只有 inbox，
-// 對 outbox 表結構性全盲。兩支並排跑，那個盲區才不會再長回來。
 func TestIntegration_ExporterStrandedQueriesRunAndDiscriminate(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

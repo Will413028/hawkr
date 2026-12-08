@@ -21,31 +21,12 @@ export interface DynamicRouteCatalogEntry {
 
 export interface PublicDynamicFixtureIds {
 	productId: string;
-	/**
-	 * CANONICAL storefront path segment (the seller's `store_code`). Routes are
-	 * materialized with this so a document assertion lands on the URL it asked
-	 * for instead of following the `308` in front of a `store_id` URL.
-	 */
+
 	sellerId: string;
-	/**
-	 * The key the public product feed actually exposes (`store_id`), kept so the
-	 * consolidation itself can be asserted. Equal to `sellerId` when the seller
-	 * has no distinct store_code to be sent to.
-	 */
+
 	sellerStoreId?: string;
 }
 
-/**
- * Every independently addressable dynamic App Router page.
- *
- * Keep this list explicit: the set-equality contract in site-links.spec.ts
- * intentionally fails whenever a dynamic page is added or removed without a
- * deliberate access/runtime test decision here.
- *
- * The intercepted product modal under `app/[locale]/(public)/@modal` is not an
- * independently addressable document, so it belongs in an interaction test
- * rather than this route catalog.
- */
 export const DYNAMIC_ROUTE_CATALOG: readonly DynamicRouteCatalogEntry[] = [
 	{
 		pattern: "/adm/[storeId]/[...area]",

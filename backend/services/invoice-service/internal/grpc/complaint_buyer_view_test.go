@@ -420,15 +420,6 @@ func bvStringLit(e ast.Expr) (string, bool) {
 	return s, true
 }
 
-// 這一支釘住「推導器壞掉會讓陰性斷言恆綠」那個 bug class。三件事一起驗：
-//
-//	① 推導結果非空（路徑打錯／生成檔換形狀 ⇒ 空集合 ⇒ 下面每一條 for 迴圈都不執行）
-//	② 兩個**已知**的成員都在裡面（少一個 ⇒ 解析器漏看了某一段）
-//	③ 解析出來的 label 與**編譯進來的常數**逐字相同 ⇒ 證明解析的是同一份檔案，
-//	   不是某個沒人用的副本（同源教訓：memory `feedback_no_blind_measurement`）
-//
-// ⚠️ 它**不是**一張把數量釘死的 pin。新增第三個含「違規」的 label 時本測試照樣綠，
-// 而那個新成員會自動出現在下面陰性斷言的標的裡——那正是本次要換掉列舉式判準的理由。
 func TestViolationWordedCodeMetaEntriesAreDerivedNotEnumerated(t *testing.T) {
 	entries := codemetaEntriesWithPhrase(t, forbiddenBuyerPhrase)
 	if len(entries) == 0 {
@@ -521,19 +512,6 @@ func appendWireLeaf(fd protoreflect.FieldDescriptor, v protoreflect.Value, path 
 	}
 }
 
-// 🔴 本檔最重要的一支。標的來自 CodeMeta 推導，斷言分三層：
-//
-//	A. 序列化後的**整個 payload** 不含「違規」二字 —— 涵蓋任何深度、任何欄位，
-//	   連 unknown fields 都在射程內（label 若以中文形式外洩必被抓）
-//	B. 任何字串葉節點都不**包含**推導出的 label —— 自由文字裡夾帶那句話也算洩漏
-//	C. 任何字串葉節點都不**等於**推導出的 value —— 這一層才是 ASCII enum 值的守衛，
-//	   也是第一版整個缺掉的那一層
-//
-// ⚠️ 六支 RPC 對三個投影軸的覆蓋不均，這是狀態機決定的、不是漏測：
-// `status` 軸只有端點 13（9310 分支）／14／15 帶得出 VIOLATION_CONFIRMED，因為它是
-// 終態、**沒有任何買家寫入邊從它出發**（63 要 SELLER_RESPONDED、64 要 OPEN 系、
-// 65 要 RESOLVED）⇒ 63／64／65 不可能回一個 status=VIOLATION_CONFIRMED 的視圖。
-// 而 `action`／`note` 兩軸六支全部覆蓋（時間軸恆帶 ADM 的裁定列）。
 func TestBuyerComplaintPayloadNeverLeaksViolationWording(t *testing.T) {
 	entries := codemetaEntriesWithPhrase(t, forbiddenBuyerPhrase)
 	if len(entries) == 0 {
@@ -579,9 +557,6 @@ func TestBuyerComplaintPayloadNeverLeaksViolationWording(t *testing.T) {
 	}
 }
 
-// 依 58A §B07 版面結構逐字「角色（賣家／**平台**）」：平台那一列必須還在，
-// 只是動作被投影成對買家安全的那一個。整列刪掉會讓案件從「平台處理中」跳到
-// 「申訴已完成」而歷程上沒有任何平台紀錄。
 func TestBuyerComplaintKeepsPlatformRowsWithSafeAction(t *testing.T) {
 	s := bvServer(codemeta.InvoiceComplaintStatusViolationConfirmed.Value, 3)
 	resp, err := s.GetInvoiceComplaint(context.Background(), &pb.GetInvoiceComplaintRequest{
@@ -626,12 +601,6 @@ func TestBuyerComplaintKeepsPlatformRowsWithSafeAction(t *testing.T) {
 	}
 }
 
-// 🔴 投影 status 之後，「有沒有重開邊」的唯一判準落在 reopen_allowed_after 上。
-// 這一支釘住它：終態案件被投影成 RESOLVED，但**不得**因此獲得一個重開時間，
-// 否則前端 §B07 共通規則第 4 條的重開鍵判斷會對終態案件開出一顆按得下去的鍵。
-//
-// 它同時守住 toComplaintInfo 與投影的**順序**：先投影再組裝的話，
-// `c.Status == complaintStatusResolved` 會成立、這一欄會被填上值，本測試轉紅。
 func TestBuyerViolationCaseCarriesNoReopenWindow(t *testing.T) {
 	s := bvServer(codemeta.InvoiceComplaintStatusViolationConfirmed.Value, 3)
 	resp, err := s.GetInvoiceComplaint(context.Background(), &pb.GetInvoiceComplaintRequest{
@@ -646,8 +615,6 @@ func TestBuyerViolationCaseCarriesNoReopenWindow(t *testing.T) {
 	}
 }
 
-// 賣家與 ADM 的視角不套投影：這條是「資訊沒有被銷毀、只是不給買家」的證據。
-// 少了它，把 responses[] 整個清空、把 status 改成別的值，也會讓陰性測試變綠。
 func TestSellerComplaintViewStillCarriesTheRuling(t *testing.T) {
 	s := bvServer(codemeta.InvoiceComplaintStatusViolationConfirmed.Value, 3)
 	resp, err := s.GetSellerInvoiceComplaint(context.Background(), &pb.GetSellerInvoiceComplaintRequest{
@@ -672,15 +639,6 @@ func TestSellerComplaintViewStillCarriesTheRuling(t *testing.T) {
 	}
 }
 
-// 判定不靠命名也不靠人記得：從 proto 描述子推導「入參帶 buyer_id 且回應可遞移到達
-// InvoiceComplaintInfo」的 RPC 全集，再與上面那張覆蓋表對帳。
-//
-// ⚠️ 標的是 **InvoiceComplaintInfo 不是 ComplaintResponseItem**：三個投影軸裡有兩個
-// （action／note）住在 responses[]，但 `status` 住在 Info 本身 ⇒ 錨在 Item 上的話，
-// 一支只回狀態、不回歷程的新 RPC 會整支落在閘門外。錨在 Info 上是兩者的超集。
-//
-// 為什麼需要它：漏套投影是**完全靜默**的——編譯過、既有測試全綠、畫面正常，
-// 只有真的有一件 DECIDE_VIOLATION 落地時才會外顯，而那時已經在 prod。
 func TestEveryBuyerFacingComplaintRPCIsCoveredByTheProjectionTest(t *testing.T) {
 	svc := pb.File_invoice_invoice_proto.Services().ByName("InvoiceService")
 	if svc == nil {

@@ -4,35 +4,21 @@ import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 
 export interface CarouselDotsProps {
-	/** Number of slides. */
 	count: number;
-	/** Zero-based index of the visible slide. */
+
 	active: number;
 	onSelect: (index: number) => void;
-	/** Accessible name of the tablist itself, e.g. "banner 切換". */
+
 	label: string;
-	/** Accessible name of one dot, e.g. `第 ${i + 1} 張：${title}`. */
+
 	dotLabel: (index: number) => string;
-	/** `id` of the slide region the tabs drive (`aria-controls`). */
+
 	controls: string;
-	/** Stable React key per dot; falls back to the index. */
+
 	dotKey?: (index: number) => React.Key;
 	className?: string;
 }
 
-/**
- * Shared carousel indicator row for the banner and megamenu carousels, which
- * previously each carried their own copy of the same 6×6px dots.
- *
- * Three things the copies got wrong and this one does not:
- *   - **Target size**: the dot stays 6px (the design), but each button carries
- *     a 44×44 hit area through a `before:` pseudo-element, so touch works.
- *   - **Keyboard**: a `role="tablist"` without arrow keys is a lie. Roving
- *     tabindex + Arrow/Home/End makes the tab list behave as announced, and
- *     `aria-controls` finally points at the slide region.
- *   - **Motion**: the old rule transitioned `width`, i.e. animated layout on
- *     every rotation. The width now swaps instantly; only colour transitions.
- */
 export default function CarouselDots({
 	count,
 	active,

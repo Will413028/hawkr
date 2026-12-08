@@ -15,13 +15,10 @@ interface SellerSubscribeButtonProps {
 	className?: string;
 	label: React.ReactNode;
 	activeLabel?: React.ReactNode;
-	/** Buyer-view preview preserves the buyer CTA appearance without writing. */
+
 	previewMode?: boolean;
 }
 
-/** Minimum ms between two effective taps. The optimistic flip means there is
- *  no `disabled` dim to block a fast double-tap, so this absorbs the natural
- *  human double-tap window before a second POST/DELETE can fire. */
 const CLICK_THROTTLE_MS = 350;
 
 export default function SellerSubscribeButton({

@@ -39,7 +39,6 @@ func (f *fixture) sellerList(t *testing.T, accountID int64, state *InquiryState)
 	}
 }
 
-// 別家店的帳號讀不到、回覆不了（與不存在同一個 not_found），也不轉正附件、不寫入；列表只含自己店家的詢問。
 func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -76,8 +75,6 @@ func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 	}
 }
 
-// 賣家回覆：詢問結束、管道是賣家中心、回覆的帳號是賣家、附件以賣家帳號（非管理員）轉正並只留數量、案件的版本前進；
-// 管理員從後台看到管道與回覆的帳號；之後再回覆（賣家或管理員）都不寫入。
 func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -147,7 +144,6 @@ func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 	}
 }
 
-// 管理員記下的回覆賣家看得到（唯讀，管道與內容），也不能再回覆；管理員不能選賣家中心管道。
 func TestSellerSeesTheAdminRecordedReplyAndAdminCannotPickTheSellerCenterChannel(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -169,7 +165,6 @@ func TestSellerSeesTheAdminRecordedReplyAndAdminCannotPickTheSellerCenterChannel
 	wantBlocked(t, err, "這筆詢問已經回覆過")
 }
 
-// 撤回之後（管理員撤回或案件結案）賣家仍讀得到（唯讀）但不能回覆，也不算待回覆。
 func TestSellerCannotReplyToAWithdrawnInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -192,7 +187,6 @@ func TestSellerCannotReplyToAWithdrawnInquiry(t *testing.T) {
 	}
 }
 
-// 逾期後仍可回覆；已關閉的店家，詢問開放中也能讀與回覆。
 func TestSellerCanReplyAfterTheDeadlineAndAfterTheStoreClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -215,7 +209,6 @@ func TestSellerCanReplyAfterTheDeadlineAndAfterTheStoreClosed(t *testing.T) {
 	}
 }
 
-// 列表新到舊、可依狀態篩選、分頁；待回覆數不受篩選與分頁影響，只算這個帳號的。
 func TestSellerInquiryListIsNewestFirstFilteredAndCounted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

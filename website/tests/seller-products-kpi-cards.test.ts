@@ -5,21 +5,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { nextSummaryTabIndex } from "../features/seller-center/components/SummaryStatCard";
 
-/**
- * 商品管理摘要列的「未上架（4003）」卡必須在**賣家側也渲染**（#2725）。
- *
- * 代行建立的商品一律落 4003。那張卡原本包在 `{delegated && …}` 裡，於是賣家打開
- * 自己的商品頁時，四張卡（總商品數／上架中／庫存預警／草稿）沒有一格收得下 4003 ——
- * 那批商品看得到、算不進任何一格、也**沒有任何篩選器選得到**（這一頁沒有狀態下拉，
- * 卡片就是唯一的篩選器）。
- *
- * ⚠️ 這裡掃的是**源碼結構**而不是渲染結果：這一頁是 `"use client"` 元件，整棵樹掛
- * 著 scope／認證閘／zustand／分類樹，要渲染得先立起半個工作區，而要守的東西只有
- * 一句「那張卡不在 `delegated` 守衛底下」。掃描器自己的鑑別力由下面第二支測試釘住
- * ——它要求「庫存預警」那張**必須**被偵測為 `!delegated` 守衛，所以第一支測到的空
- * 集合不可能是掃描器壞掉的產物。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PRODUCTS = "features/seller-center/products/ProductsPage.tsx";
 const SUMMARY_STAT_CARD =
@@ -30,7 +15,6 @@ function source(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8");
 }
 
-/** 摘要列那一段 JSX（第一張卡 → 底下的商品面板之前）。 */
 function statsRegion(text: string): string {
 	const start = text.indexOf("<SummaryStatCard");
 	const end = text.indexOf('<section className="seller-products__panel">');
@@ -38,13 +22,6 @@ function statsRegion(text: string): string {
 	return text.slice(start, end);
 }
 
-/**
- * 某個位置外圍還開著哪些 `{… && …}` 守衛（只回與 `delegated` 有關的那些）。
- *
- * 兩個坑：JSX 註解 `{/* … *\/}` 本身也是一對大括號，而註解裡就寫著 `delegated &&`
- * 這幾個字（正是被禁止的那個寫法），不剝掉的話刪掉守衛測試照樣是紅的；屬性裡的
- * `onClick={() => …}` 也是大括號，所以只能追深度、不能用正則抓。
- */
 function delegatedGuardsAt(region: string, index: number): string[] {
 	const stack: string[] = [];
 	let i = 0;
@@ -85,7 +62,6 @@ function delegatedGuardsAt(region: string, index: number): string[] {
 	return stack.filter((head) => /^\s*!?\s*delegated\s*&&/.test(head));
 }
 
-/** 每張 `<SummaryStatCard>` 的位置與它外圍的 delegated 守衛。 */
 function statCards(region: string): { at: number; guards: string[] }[] {
 	return [...region.matchAll(/<SummaryStatCard/g)].map((m) => ({
 		at: m.index ?? 0,

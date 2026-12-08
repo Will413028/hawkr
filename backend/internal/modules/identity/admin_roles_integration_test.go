@@ -46,7 +46,6 @@ func change(adminID int64) AdminRoleChangeInput {
 	return AdminRoleChangeInput{AdminID: adminID, Role: adminperm.RoleOwner, Reason: "  上線前授予自己  ", Source: AdminRoleSourceCLI, OSUser: "will"}
 }
 
-// 新管理員沒有角色；授予之後下一個請求就讀得到，撤銷之後下一個請求就沒有（不快取）；每次變更留下一筆事件。
 func TestGrantAndRevokeAdminRoleWriteEventsAndTakeEffectImmediately(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -128,7 +127,6 @@ func TestAdminRoleEventsLeaveTheOSUserEmptyWhenUnknown(t *testing.T) {
 	}
 }
 
-// 以 email 指定管理員（不分大小寫）；只指定既有的管理員，不預建；email 對應多位時要求改用 ID。
 func TestAdminRoleChangeFindsExistingAdminsOnly(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -196,7 +194,6 @@ func TestAdminRoleChangeValidatesItsInputBeforeWriting(t *testing.T) {
 	}
 }
 
-// 撤銷發出的 AdminRoleRevoked 與撤銷在同一個 transaction：訂閱者看得到未 commit 的刪除，失敗時角色與事件一起回滾。
 func TestRevokePublishesAdminRoleRevokedInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -297,8 +294,6 @@ func TestAdminAllowsReadsRolesInsideTheCallersTransaction(t *testing.T) {
 	}
 }
 
-// AdminAllowsNow 不鎖角色列：別的 transaction 持有角色列的 FOR UPDATE 時它照樣立刻回答（FOR SHARE 的 AdminAllows 會等到那個 transaction 結束，
-// 在排程發布的重驗裡會倒退鎖順序）。答案與 AdminAllows 相同，且不需要在 transaction 內呼叫。
 func TestAdminAllowsNowDoesNotWaitForARoleRowLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -330,8 +325,6 @@ func TestAdminAllowsNowDoesNotWaitForARoleRowLock(t *testing.T) {
 	}
 }
 
-// AdminAllows 以 FOR SHARE 鎖住角色列：它所在的 transaction 還沒結束時，撤銷的 DELETE 要等；結束之後撤銷才完成，
-// 之後的檢查讀不到角色。以 pg_stat_activity 的鎖等待判斷，不看時間。
 func TestRevokeWaitsForATransactionThatCheckedThePermission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -47,11 +47,10 @@ interface BannerEditorClientProps {
 type ImageSlot = "preview" | "popup";
 
 interface ImageSlotState {
-	/** 使用者選的新圖；null 表示沿用現有的圖（修改）或還沒選（新增）。 */
 	file: File | null;
-	/** 顯示用：新圖的 blob URL，或現有圖的網址。 */
+
 	previewUrl: string;
-	/** 新圖上傳後的 staged token。版本衝突後重新送出時沿用，不必再上傳。 */
+
 	stagedToken: string;
 }
 
@@ -61,7 +60,6 @@ const emptySlot: ImageSlotState = {
 	stagedToken: "",
 };
 
-/** 修改時列進 update_mask 的欄位：表單上有的欄位（順序與上架狀態不在這裡改）。 */
 const FORM_FIELDS = [
 	"title",
 	"button_text",
@@ -106,17 +104,16 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 		null,
 	);
 	const [canvasJson, setCanvasJson] = useState("");
-	/** 讀取時拿到的版本；修改時帶回去，別人先改過就回版本衝突。 */
+
 	const [etag, setEtag] = useState("");
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 	const [formError, setFormError] = useState("");
-	/** 版本衝突時的最新版本，給使用者對照。 */
+
 	const [latest, setLatest] = useState<AdminBanner | null>(null);
 
 	const [preview, setPreview] = useState<ImageSlotState>(emptySlot);
 	const [popup, setPopup] = useState<ImageSlotState>(emptySlot);
 
-	/** 把伺服器的 banner 放進表單（載入時，或使用者選擇改用最新版本時）。 */
 	const fillForm = useCallback((b: AdminBanner) => {
 		setTitle(b.title);
 		setButtonText(b.buttonText);
@@ -175,7 +172,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 
 	const actionForm = { actionType, actionUrl, actionId };
 
-	/** 上傳新選的圖（已經上傳過的沿用 staged token），回傳 token；沿用現有的圖時回空字串。 */
 	const stagedTokenOf = async (
 		slot: ImageSlotState,
 		setter: React.Dispatch<React.SetStateAction<ImageSlotState>>,
@@ -187,7 +183,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 		return token;
 	};
 
-	/** 送出。overwriteEtag 是使用者在版本衝突後選擇以自己的內容覆蓋時，最新版本的 etag。 */
 	const handleSave = async (overwriteEtag?: string) => {
 		if (!title.trim()) {
 			alert("請輸入標題");

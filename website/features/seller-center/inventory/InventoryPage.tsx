@@ -32,42 +32,18 @@ import {
 	useSellerInventoryUiStore,
 } from "./inventoryUiStore";
 
-/**
- * Inventory dashboard ported from 260509 SellerDashboardPage's
- * `activeTab === "inventory"` block (mock lines 1052–1224).
- *
- * The product LIST endpoint (/app/products) does NOT emit per-product stock
- * (B-192), so real stock is aggregated from each product's SKUs via
- * `GET /app/products/{id}/skus`: 當前庫存 = Σ sku.stock, 庫存價值 =
- * Σ (sku.stock × effective price). A per-product "safe stock" threshold isn't
- * on the list response either — the form persists `low_stock_threshold` but
- * the list omits it, so we fall back to a global default of 10 for the
- * "庫存不足 / 正常" pills until the backend surfaces it.
- */
-
 const SAFE_STOCK_DEFAULT = 10;
 const PAGE_SIZE = 50;
 
-/** Trailing window used for the weekly-sales sparkline + depletion forecast.
- *  Sales velocity is derived from the seller's recent orders (the product /
- *  SKU endpoints carry no sales history), so the forecast is only as deep as
- *  the orders we sample below. */
 const FORECAST_WEEKS = 8;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-/** How many recent seller orders to sample for the velocity estimate. */
+
 const ORDERS_SAMPLE = 200;
 
-/** Weeks of average demand we recommend keeping on hand as the safety
- *  buffer (the suggested 安全庫存 = 週均銷量 × this). */
 const SAFE_COVER_WEEKS = 2;
-/** Floor for the suggestion so slow movers still keep a small buffer. */
+
 const SAFE_STOCK_MIN = 5;
 
-/**
- * Suggested safety-stock level from the trailing weekly sales: hold roughly
- * `SAFE_COVER_WEEKS` weeks of average demand, with a small floor. Falls back
- * to the global default when the product has no recent sales signal.
- */
 function suggestedSafeStock(weekly: number[] | undefined): number {
 	const avg = (weekly ?? []).reduce((a, b) => a + b, 0) / FORECAST_WEEKS;
 	if (avg <= 0) return SAFE_STOCK_DEFAULT;
@@ -90,11 +66,6 @@ interface InventoryDisclosureItem {
 
 type EtaTone = "danger" | "warn" | "ok" | "none";
 
-/**
- * Estimate when a product runs out from its trailing weekly sales.
- * `weekly` holds `FORECAST_WEEKS` buckets (oldest → newest); the average
- * weekly burn divides into current stock to project weeks-to-empty.
- */
 function stockoutForecast(
 	stock: number,
 	weekly: number[] | undefined,
@@ -119,8 +90,6 @@ function stockoutForecast(
 	};
 }
 
-/** Minimal inline sparkline of the weekly-sales buckets. Renders a dash when
- *  there's no movement in the window. */
 function Sparkline({ values }: { values: number[] | undefined }) {
 	const data = values ?? [];
 	if (data.length === 0 || data.every((v) => v === 0)) {
@@ -167,7 +136,6 @@ function Sparkline({ values }: { values: number[] | undefined }) {
 	);
 }
 
-/** Aggregate per-product units sold per week from recent seller orders. */
 async function buildWeeklySales(): Promise<Map<string, number[]>> {
 	const res = await fetchOrders({ view: "seller", pageSize: ORDERS_SAMPLE });
 	const now = Date.now();
@@ -735,8 +703,6 @@ function inventoryDisclosureSummary(
 	};
 }
 
-/** Best available unit price for a list row — used only to approximate
- *  庫存價值 when the backend hasn't shipped `inventory_value` yet. */
 function priceOf(p: SellerProductListItem): number {
 	return Number(p.price_min ?? p.price ?? p.price_max ?? 0) || 0;
 }

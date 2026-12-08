@@ -13,25 +13,13 @@ export interface Env {
   IMAGES: ImagesBinding;
 }
 
-/** secure/、tmp/ 不可經 Worker 讀取（fail-closed，49 號 §6.5/§8.1）。 */
 const PUBLIC_KEY_PREFIX = "public/";
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
-/**
- * 公開圖資產 CORS：對外一律 `*`。這些是公開讀取的圖片（`<img src>` 本就能任意站嵌入），
- * 補 ACAO 只是讓瀏覽器端 `fetch()` 能讀回 bytes 與狀態碼（賣家編輯器 resolveStagedImages
- * 需要把既有圖 fetch 回瀏覽器重傳、AI 美化以既有圖為源等）。secure/、tmp/ 前綴在路由層
- * 本就 404，不因 CORS 放寬而暴露。
- *
- * Vary：ACAO 為固定常數 `*`（不反射 Origin），回應內容與請求 Origin 無關，故**不加**
- * `Vary: Origin`——否則會把共享 edge cache 依 Origin 無謂分裂。轉換類 preset 的 Accept
- * 協商已由 cache key 併入 `__fmt` 處理（見 buildCacheKeyUrl），同樣不需 `Vary: Accept`。
- */
 const CORS_ALLOW_ORIGIN = "*";
 const PREFLIGHT_MAX_AGE = "86400";
 
-/** `/i/{preset}/{objectKey}`，objectKey 本身可含 `/`。 */
 const ROUTE_PATTERN = /^\/i\/([^/]+)\/(.+)$/;
 
 type NegotiatedFormat = "image/avif" | "image/webp" | "image/jpeg" | "image/gif";
@@ -140,15 +128,6 @@ async function transformedResponse(
   return new Response(outputBytes, { status: raw.status, headers });
 }
 
-/**
- * 送給 Images binding `.output()` 的參數。
- *
- * 抽成具名純函式是為了**可驗證**：動畫保不保留取決於 CF 的編碼器，而本機
- * Miniflare 模擬器根本做不到（`image/gif` 直接回 `GIF output is not supported in
- * local mode`；`image/webp` 則靜默吐單幀），所以「輸出真的會動」只能在部署後對真
- * binding 實測。本機能守住的是**我方這一側的兩個前提**——格式沒落到靜態格式、
- * `anim` 有真的送出去——而這兩件事一旦破掉，功能就會靜默變回單張。
- */
 export function outputOptionsFor(
   preset: TransformPresetName,
   format: NegotiatedFormat,
@@ -159,14 +138,6 @@ export function outputOptionsFor(
     : { format, quality: config.quality };
 }
 
-/**
- * 49 號設計書假設 preset 可對 Images binding 直傳 `format=auto`，但實測
- * `ImageOutputOptions.format`（`wrangler types` 生成的 runtime types，見
- * worker-configuration.d.ts）只接受具體 MIME，無 "auto" 字面值——Worker 內自行依
- * `Accept` header 協商，效果等價於 cf.image 的 format=auto：
- * 支援 avif 優先 avif，其次 webp，都不支援則退回 jpeg（最大相容性，與現況 x-oss-process
- * 預設輸出等價）。
- */
 export function negotiateFormat(acceptHeader: string | null, animated = false): NegotiatedFormat {
   const accept = acceptHeader ?? "";
   if (animated) {
@@ -181,11 +152,6 @@ export function negotiateFormat(acceptHeader: string | null, animated = false): 
   return "image/jpeg";
 }
 
-/**
- * Edge cache key：immutable key 空間（objectKey 含 uuid，內容不變），直接以完整請求
- * URL 當 cache key 即可長期快取。轉換類 preset 額外把協商後的 format 併入 key，避免
- * 不同 Accept 能力的客戶端互相污染彼此的快取內容（Cache API 不對 Vary 做協商比對）。
- */
 function buildCacheKeyUrl(url: URL, format: NegotiatedFormat | null): string {
   if (format === null) {
     return url.toString();
@@ -195,11 +161,6 @@ function buildCacheKeyUrl(url: URL, format: NegotiatedFormat | null): string {
   return keyUrl.toString();
 }
 
-/**
- * 統一出口：對每個回應（快取命中或新建、200 或 buildResponse 的 404）補 ACAO，並在
- * HEAD 時去掉 body。快取存的是 finalize 前的 clone（不含 ACAO），故 CORS 一律在讀取時
- * 補上，快取命中與 miss 行為一致。以新 Headers 重建，避免動到 Cache API 回傳的唯讀 headers。
- */
 function finalizeResponse(response: Response, method: string): Response {
   const headers = new Headers(response.headers);
   headers.set("Access-Control-Allow-Origin", CORS_ALLOW_ORIGIN);
@@ -207,14 +168,12 @@ function finalizeResponse(response: Response, method: string): Response {
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
-/** 錯誤回應（404/400）也帶 ACAO，前端 fetch 才讀得到狀態碼而非被 CORS 吞成 opaque。 */
 function errorResponse(message: string, status: number): Response {
   const headers = new Headers();
   headers.set("Access-Control-Allow-Origin", CORS_ALLOW_ORIGIN);
   return new Response(message, { status, headers });
 }
 
-/** OPTIONS preflight：204 放行 GET/HEAD。 */
 function preflightResponse(): Response {
   const headers = new Headers();
   headers.set("Access-Control-Allow-Origin", CORS_ALLOW_ORIGIN);

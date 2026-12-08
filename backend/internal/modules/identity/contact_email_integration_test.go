@@ -22,8 +22,6 @@ func (f *fixture) selfEntered(t *testing.T, accountID int64) *string {
 	return v
 }
 
-// 聯絡信箱：已驗證的 email 優先，沒有才用自填的，都沒有時 ok 是 false；帳號不存在回 NotFound。
-// mutation：contactEmail 改成自填優先 → 第一段失敗；只回已驗證的 → 第二段失敗；不正規化已驗證的值 → 第一段失敗。
 func TestContactEmailPrefersTheVerifiedEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -52,8 +50,6 @@ func TestContactEmailPrefersTheVerifiedEmail(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 }
 
-// 設定自填信箱：正規化後存；只在沒有可用的已驗證 email 時可設；格式不合回 InvalidInput 指向 Email；不存在或已刪除回 NotFound；不寫進 account_identities。
-// mutation：拿掉「有已驗證 email 就拒絕」→ 第二段失敗；SetSelfEnteredEmail 不正規化 → 第一段失敗；同時把信箱寫進 account_identities → 最後一段失敗。
 func TestSetSelfEnteredEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -107,8 +103,6 @@ func TestSetSelfEnteredEmail(t *testing.T) {
 	}
 }
 
-// 刪除帳號清掉自填信箱（accounts_deleted_check 也要求），墓碑沒有聯絡信箱。
-// mutation：DeleteAccount 不清 self_entered_email → UPDATE 違反 accounts_deleted_check，刪除失敗，測試失敗。
 func TestDeletionClearsTheSelfEnteredEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -131,9 +125,6 @@ func TestDeletionClearsTheSelfEnteredEmail(t *testing.T) {
 	}
 }
 
-// 自填信箱不是自動連結的依據，也不影響登入時 email 的更新：LINE 帳號自填 shared@gmail.com 之後，Google 以同一個已驗證的 gmail 登入建新帳，不連結；
-// 之後 LINE 帳號登入拿到已驗證的 email，聯絡信箱改回已驗證的，自填的值保留。
-// mutation：自動連結的查詢改讀 accounts 的信箱（email 或 self_entered_email）→ 第一段變成連結，失敗；登入更新 email 時清掉自填 → 最後一段失敗。
 func TestSelfEnteredEmailIsNotAnAutoLinkAnchor(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -156,10 +147,6 @@ func TestSelfEnteredEmailIsNotAnAutoLinkAnchor(t *testing.T) {
 	}
 }
 
-// 已驗證的 email 格式不合（accounts.email 沒有格式 CHECK）視為沒有：聯絡信箱改用自填的，沒有自填的時 ok 是 false；
-// 設定自填信箱不被已驗證的壞值擋住，設定之後讀到自填的；已驗證的有效 email 仍擋設定。
-// mutation：contactEmail 不檢查已驗證 email 的格式 → 第一、二段失敗；SetSelfEnteredEmail 改回只看非空 → 第三段失敗；
-// 拿掉「有效的已驗證 email 就拒絕」→ 最後一段失敗。
 func TestInvalidVerifiedEmailIsTreatedAsAbsent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

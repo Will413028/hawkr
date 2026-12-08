@@ -11,7 +11,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// CreateInvoiceComplaint 建立一件申訴（端點 13 ＝ K01）。
 func (s *InvoiceServer) CreateInvoiceComplaint(
 	ctx context.Context, req *pb.CreateInvoiceComplaintRequest,
 ) (*pb.InvoiceComplaintResponse, error) {
@@ -48,7 +47,6 @@ func (s *InvoiceServer) CreateInvoiceComplaint(
 	return &pb.InvoiceComplaintResponse{Code: 0, Message: msgSuccess, Data: toBuyerComplaintInfo(res.View)}, nil
 }
 
-// RejectInvoiceComplaintResponse 是買家不接受賣家的回覆（端點 63 ＝ K07）。
 func (s *InvoiceServer) RejectInvoiceComplaintResponse(
 	ctx context.Context, req *pb.RejectInvoiceComplaintResponseRequest,
 ) (*pb.InvoiceComplaintResponse, error) {
@@ -62,9 +60,6 @@ func (s *InvoiceServer) RejectInvoiceComplaintResponse(
 	})
 }
 
-// WithdrawInvoiceComplaint 是買家撤回（端點 64 ＝ K11）。
-//
-// 沒有 reason：§7 K11 沒有必填理由的守衛，端點層不自行加嚴。
 func (s *InvoiceServer) WithdrawInvoiceComplaint(
 	ctx context.Context, req *pb.WithdrawInvoiceComplaintRequest,
 ) (*pb.InvoiceComplaintResponse, error) {
@@ -77,7 +72,6 @@ func (s *InvoiceServer) WithdrawInvoiceComplaint(
 	})
 }
 
-// ReopenInvoiceComplaint 是買家重開（端點 65 ＝ K13）。
 func (s *InvoiceServer) ReopenInvoiceComplaint(
 	ctx context.Context, req *pb.ReopenInvoiceComplaintRequest,
 ) (*pb.InvoiceComplaintResponse, error) {

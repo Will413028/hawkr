@@ -54,9 +54,6 @@ func (f *fakeOutboxRepo) MarkDone(_ context.Context, id int64, _ time.Time) erro
 	return nil
 }
 
-// Park 記下停泊：**status 不變**（所以 FetchPending 下一輪仍看得到它），只記錄
-// 停泊到期時間與錯誤。fake 這樣寫是刻意的——真表的 Park 也不動 status，而
-// 「停泊之後那一列還在不在 pending」正是本輪要守的不變式。
 func (f *fakeOutboxRepo) Park(_ context.Context, id int64, parkUntil time.Time, lastError string) (bool, error) {
 	f.parked[id] = lastError
 	f.parkUntil[id] = parkUntil
@@ -115,11 +112,6 @@ func testOutboxCfg() outbox.Config {
 	}
 }
 
-// TestOutboxWorker_PublishFailureLeavesRowPending 是**變異④的靶心**。
-//
-// 把 process 改成「先 MarkDone 再 publish」之後，publish 失敗那一列仍會變成 done
-// ⇒ 買家該收到的發票通知從此不存在，而且沒有任何錯誤、沒有任何告警。
-// 這一支用「publish 失敗時該列必須還在（未 done）」把那個形狀釘死。
 func TestOutboxWorker_PublishFailureLeavesRowPending(t *testing.T) {
 	repo := newFakeOutboxRepo(testOutboxEvent(1, map[string]any{"store_id": "2685914682"}))
 	pub := &fakePublisher{err: errors.New("broker unreachable")}
@@ -139,8 +131,6 @@ func TestOutboxWorker_PublishFailureLeavesRowPending(t *testing.T) {
 	}
 }
 
-// TestOutboxWorker_PublishSuccessMarksDone 是上一支的陽性對照：兩支缺一，
-// 「永遠不 MarkDone」也會讓上一支通過。
 func TestOutboxWorker_PublishSuccessMarksDone(t *testing.T) {
 	repo := newFakeOutboxRepo(testOutboxEvent(1, map[string]any{"store_id": "2685914682"}))
 	pub := &fakePublisher{}
@@ -182,10 +172,6 @@ func TestOutboxWorker_ResolvesSellerAccountAtDispatch(t *testing.T) {
 	}
 }
 
-// TestOutboxWorker_UnresolvedSellerStillPublishes 守「解析失敗帶 0、不阻斷派送」。
-//
-// 賣家向那一則通知會被下游 skip，但買家向靠 buyer_id 路由、完全不受影響。
-// 為了賣家那一則把整批事件卡住，是把小缺口換成大缺口。
 func TestOutboxWorker_UnresolvedSellerStillPublishes(t *testing.T) {
 	repo := newFakeOutboxRepo(testOutboxEvent(1, map[string]any{
 		"store_id": "2685914682", "buyer_id": "2623900520",
@@ -211,8 +197,6 @@ func TestOutboxWorker_UnresolvedSellerStillPublishes(t *testing.T) {
 	}
 }
 
-// TestOutboxWorker_DoesNotOverwriteExistingNotifyField 守冪等：重送同一列不得把
-// 已經解析好的值換掉。
 func TestOutboxWorker_DoesNotOverwriteExistingNotifyField(t *testing.T) {
 	repo := newFakeOutboxRepo(testOutboxEvent(1, map[string]any{
 		"store_id": "1", "notify_seller_account_id": "555",
@@ -240,21 +224,6 @@ func decodePublished(t *testing.T, pub *fakePublisher) map[string]any {
 	return out
 }
 
-// TestOutboxWorker_RetryExhaustionParksInsteadOfFlaggingTerminal 是「永久旗標 ＋
-// 告警方向相反」那個缺陷的行為層證據。
-//
-// 🔴 舊行為：耗盡重試 ⇒ `SET status='failed', completed_at=now()`。而
-//   - FetchPending／Claim／idx_invoutbox_pending 的述詞全是 status='pending'，
-//     且本表沒有任何時間欄能讓 'failed' 回到候選集合 ⇒ 永久旗標
-//   - CountPending／OldestPendingCreatedAt 的述詞也是 'pending' ⇒ 那一列一落到
-//     'failed' 就退出 outbox_oldest_pending_age_seconds ⇒ 告警 InvoiceOutboxLag
-//     在事件**真正卡死的那一刻**由 firing 轉 resolved
-//
-// 這一支釘住三件事，缺一都會讓上面那個形狀復活：
-//
-//	① 走的是 Park 不是任何終態寫入
-//	② 停泊之後那一列**仍然是候選**（fake 的 FetchPending 只排除 done）
-//	③ 停泊到期時間明顯晚於正常退避梯子的總長 ⇒ 不是沒有退避的熱迴圈
 func TestOutboxWorker_RetryExhaustionParksInsteadOfFlaggingTerminal(t *testing.T) {
 	ev := testOutboxEvent(1, map[string]any{"store_id": "2685914682"})
 	cfg := testOutboxCfg()
@@ -299,10 +268,6 @@ func TestOutboxWorker_RetryExhaustionParksInsteadOfFlaggingTerminal(t *testing.T
 	}
 }
 
-// TestOutboxWorker_ParkOnAnAlreadyQuarantinedRowIsNotAnError 守 rows=0 的處置。
-//
-// 'failed' 已不再由程式寫入，唯一來源是維運 SQL 的隔離。打在那樣一列上的 Park 會
-// rows=0；那不是錯誤（目標狀態已達成），但必須留痕，否則它從此無聲。
 func TestOutboxWorker_ParkOnAnAlreadyQuarantinedRowIsNotAnError(t *testing.T) {
 	ev := testOutboxEvent(1, map[string]any{"store_id": "2685914682"})
 	cfg := testOutboxCfg()

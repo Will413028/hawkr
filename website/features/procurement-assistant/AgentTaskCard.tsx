@@ -10,11 +10,6 @@ interface AgentTaskCardProps {
 	onAssign: () => void | Promise<void>;
 }
 
-/**
- * REQUIREMENT_READY 對應的真實下一步。這不是泛用 AI 建議卡：唯一 action 直接
- * 呼叫 POST /candidate-searches，並把 v5.0 的邊界（只找候選、不自動下單）放在
- * 指派按鈕旁，讓使用者知道自己正在授權哪一件事。
- */
 export default function AgentTaskCard({
 	pending = false,
 	onAssign,

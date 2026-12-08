@@ -22,17 +22,12 @@ const (
 	originAuthSkew    = 60 * time.Second
 )
 
-// OriginAuth 是驗證 origin-auth 的金鑰。Main（換金鑰時加上 Prev）給網頁的 worker，CI 另一把：持有 CI 金鑰的
-// 人不能簽 visitor，否則能以任何人的 IP 把對方擋在登入之外。空的金鑰表示停用那一類的驗證（以空的 key 驗 HMAC
-// 等於任何人都能簽）。
 type OriginAuth struct {
 	Main []byte
 	Prev []byte
 	CI   []byte
 }
 
-// ClientIP 決定連線端的 IP。Header 不是空字串時讀那個 header（部署在 CDN 後面時是 CDN 帶的 CF-Connecting-IP，
-// 入口只接受 CDN 的連線才能信任它，屬於後端 CD 的網路設定）；否則是 TCP 連線的位址。
 type ClientIP struct {
 	Header string
 }

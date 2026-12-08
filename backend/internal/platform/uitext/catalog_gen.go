@@ -5,7 +5,6 @@ package uitext
 
 import "strconv"
 
-// AdminModerationCaseReportOutcomeUnset 是 admin.moderation.CaseReport.outcome_unset 的文案。
 func (t Text) AdminModerationCaseReportOutcomeUnset() string {
 	if t.staff {
 		return "處理中"
@@ -16,8 +15,6 @@ func (t Text) AdminModerationCaseReportOutcomeUnset() string {
 	return "審核中"
 }
 
-// AssistantAssistantTool 是 assistant.AssistantTool 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) AssistantAssistantTool(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -40,8 +37,6 @@ func (t Text) AssistantAssistantTool(v string) (string, bool) {
 	return "", false
 }
 
-// BuyerGender 是 buyer.Gender 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) BuyerGender(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -64,7 +59,6 @@ func (t Text) BuyerGender(v string) (string, bool) {
 	return "", false
 }
 
-// BuyerProfileDeletedName 是 buyer.Profile.deleted_name 的文案。
 func (t Text) BuyerProfileDeletedName() string {
 	if t.Locale() == EN {
 		return "Deleted account"
@@ -72,7 +66,6 @@ func (t Text) BuyerProfileDeletedName() string {
 	return "已刪除帳號"
 }
 
-// BuyerProfileGenderUnset 是 buyer.Profile.gender_unset 的文案。
 func (t Text) BuyerProfileGenderUnset() string {
 	if t.Locale() == EN {
 		return "Not set"
@@ -80,7 +73,6 @@ func (t Text) BuyerProfileGenderUnset() string {
 	return "尚未設定"
 }
 
-// ChatMessageUnsupportedKind 是 chat.Message.unsupported_kind 的文案。
 func (t Text) ChatMessageUnsupportedKind() string {
 	if t.Locale() == EN {
 		return "Unsupported message"
@@ -88,7 +80,6 @@ func (t Text) ChatMessageUnsupportedKind() string {
 	return "不支援的訊息"
 }
 
-// ChatPreviewErased 是 chat.Preview.erased 的文案。
 func (t Text) ChatPreviewErased() string {
 	if t.Locale() == EN {
 		return "This message has been removed"
@@ -96,7 +87,6 @@ func (t Text) ChatPreviewErased() string {
 	return "此訊息已被移除"
 }
 
-// ChatPreviewHidden 是 chat.Preview.hidden 的文案。
 func (t Text) ChatPreviewHidden() string {
 	if t.Locale() == EN {
 		return "This message has been hidden"
@@ -104,7 +94,6 @@ func (t Text) ChatPreviewHidden() string {
 	return "此訊息已被隱藏"
 }
 
-// ChatPreviewImage 是 chat.Preview.image 的文案。
 func (t Text) ChatPreviewImage() string {
 	if t.Locale() == EN {
 		return "Sent a photo"
@@ -112,8 +101,6 @@ func (t Text) ChatPreviewImage() string {
 	return "傳送了一張圖片"
 }
 
-// CommonPolicyCategory 是 common.PolicyCategory 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CommonPolicyCategory(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -192,7 +179,6 @@ func (t Text) CommonPolicyCategory(v string) (string, bool) {
 	return "", false
 }
 
-// CommonStoreCardClosedStore 是 common.StoreCard.closed_store 的文案。
 func (t Text) CommonStoreCardClosedStore() string {
 	if t.Locale() == EN {
 		return "Closed store"
@@ -200,8 +186,6 @@ func (t Text) CommonStoreCardClosedStore() string {
 	return "已關閉的店家"
 }
 
-// CommonStoreCardStatus 是 common.StoreCardStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CommonStoreCardStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -224,8 +208,6 @@ func (t Text) CommonStoreCardStatus(v string) (string, bool) {
 	return "", false
 }
 
-// CommonError 是 common.error 的文案。
-// 回傳的 Message.Locale 是實際使用的語系（缺字時是來源語系）；不認得的 code 回 (Message{}, false)，伺服器不顯示「未知」。
 func (t Text) CommonError(code string) (Message, bool) {
 	switch code {
 	case "ABORTED":
@@ -262,13 +244,10 @@ func (t Text) CommonError(code string) (Message, bool) {
 	return Message{}, false
 }
 
-// CommonUnknown 是 common.unknown 的文案。
 func (t Text) CommonUnknown() string {
 	return "未知"
 }
 
-// CouponCampaignStatus 是 coupon.CampaignStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CouponCampaignStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -291,8 +270,6 @@ func (t Text) CouponCampaignStatus(v string) (string, bool) {
 	return "", false
 }
 
-// CouponDiscountType 是 coupon.DiscountType 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CouponDiscountType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -311,8 +288,6 @@ func (t Text) CouponDiscountType(v string) (string, bool) {
 	return "", false
 }
 
-// CouponTargetType 是 coupon.TargetType 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CouponTargetType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -339,8 +314,6 @@ func (t Text) CouponTargetType(v string) (string, bool) {
 	return "", false
 }
 
-// CouponVoucherOrigin 是 coupon.VoucherOrigin 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CouponVoucherOrigin(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -363,8 +336,6 @@ func (t Text) CouponVoucherOrigin(v string) (string, bool) {
 	return "", false
 }
 
-// CouponVoucherStatus 是 coupon.VoucherStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CouponVoucherStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -391,8 +362,6 @@ func (t Text) CouponVoucherStatus(v string) (string, bool) {
 	return "", false
 }
 
-// CrmCustomerSort 是 crm.CustomerSort 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CrmCustomerSort(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -415,8 +384,6 @@ func (t Text) CrmCustomerSort(v string) (string, bool) {
 	return "", false
 }
 
-// CrmCustomerType 是 crm.CustomerType 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CrmCustomerType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -435,8 +402,6 @@ func (t Text) CrmCustomerType(v string) (string, bool) {
 	return "", false
 }
 
-// MediaRejectReason 是 media.RejectReason 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) MediaRejectReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -467,7 +432,6 @@ func (t Text) MediaRejectReason(v string) (string, bool) {
 	return "", false
 }
 
-// ModerationCommunityReportOutcomeUnset 是 moderation.CommunityReport.outcome_unset 的文案。
 func (t Text) ModerationCommunityReportOutcomeUnset() string {
 	if t.Locale() == EN {
 		return "Under review"
@@ -475,8 +439,6 @@ func (t Text) ModerationCommunityReportOutcomeUnset() string {
 	return "審核中"
 }
 
-// ModerationReportOutcome 是 moderation.ReportOutcome 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) ModerationReportOutcome(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -504,8 +466,6 @@ func (t Text) ModerationReportOutcome(v string) (string, bool) {
 	return "", false
 }
 
-// ModerationReportTargetKind 是 moderation.ReportTargetKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) ModerationReportTargetKind(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -563,8 +523,6 @@ func (t Text) ModerationReportTargetKind(v string) (string, bool) {
 	return "", false
 }
 
-// NotificationNotificationCategory 是 notification.NotificationCategory 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) NotificationNotificationCategory(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -631,8 +589,6 @@ func (t Text) NotificationNotificationCategory(v string) (string, bool) {
 	return "", false
 }
 
-// NotificationNotificationChannel 是 notification.NotificationChannel 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -655,8 +611,6 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentEarningsEntryStatus 是 payment.EarningsEntryStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentEarningsEntryStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -679,8 +633,6 @@ func (t Text) PaymentEarningsEntryStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentEarningsEntryType 是 payment.EarningsEntryType 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentEarningsEntryType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -703,8 +655,6 @@ func (t Text) PaymentEarningsEntryType(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentAccountStatus 是 payment.PaymentAccountStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentAccountStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -735,8 +685,6 @@ func (t Text) PaymentPaymentAccountStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentAnomalyKind 是 payment.PaymentAnomalyKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentAnomalyKind(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -767,8 +715,6 @@ func (t Text) PaymentPaymentAnomalyKind(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentAnomalyOutcome 是 payment.PaymentAnomalyOutcome 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentAnomalyOutcome(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -787,8 +733,6 @@ func (t Text) PaymentPaymentAnomalyOutcome(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentAnomalyResolutionReason 是 payment.PaymentAnomalyResolutionReason 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -815,8 +759,6 @@ func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentRefundStatus 是 payment.PaymentRefundStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -847,8 +789,6 @@ func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentReversalStatus 是 payment.PaymentReversalStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentReversalStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -883,8 +823,6 @@ func (t Text) PaymentPaymentReversalStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentStatus 是 payment.PaymentStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -923,8 +861,6 @@ func (t Text) PaymentPaymentStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentTopupStatus 是 payment.PaymentTopupStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentTopupStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -959,8 +895,6 @@ func (t Text) PaymentPaymentTopupStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentPaymentTransferStatus 是 payment.PaymentTransferStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentPaymentTransferStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -987,8 +921,6 @@ func (t Text) PaymentPaymentTransferStatus(v string) (string, bool) {
 	return "", false
 }
 
-// PaymentRequirementCollection 是 payment.RequirementCollection 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) PaymentRequirementCollection(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1007,8 +939,6 @@ func (t Text) PaymentRequirementCollection(v string) (string, bool) {
 	return "", false
 }
 
-// ProcurementCancelDisposition 是 procurement.CancelDisposition 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) ProcurementCancelDisposition(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1035,8 +965,6 @@ func (t Text) ProcurementCancelDisposition(v string) (string, bool) {
 	return "", false
 }
 
-// ProcurementQuoteAcceptability 是 procurement.QuoteAcceptability 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) ProcurementQuoteAcceptability(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1067,8 +995,6 @@ func (t Text) ProcurementQuoteAcceptability(v string) (string, bool) {
 	return "", false
 }
 
-// ProcurementRejectionReason 是 procurement.RejectionReason 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) ProcurementRejectionReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1131,8 +1057,6 @@ func (t Text) ProcurementRejectionReason(v string) (string, bool) {
 	return "", false
 }
 
-// ProcurementRunFailureReason 是 procurement.RunFailureReason 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) ProcurementRunFailureReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1167,7 +1091,6 @@ func (t Text) ProcurementRunFailureReason(v string) (string, bool) {
 	return "", false
 }
 
-// ReviewReviewRatingLabel1 是 review.Review.rating_label_1 的文案。
 func (t Text) ReviewReviewRatingLabel1() string {
 	if t.Locale() == EN {
 		return "Very dissatisfied"
@@ -1175,7 +1098,6 @@ func (t Text) ReviewReviewRatingLabel1() string {
 	return "非常不滿意"
 }
 
-// ReviewReviewRatingLabel2 是 review.Review.rating_label_2 的文案。
 func (t Text) ReviewReviewRatingLabel2() string {
 	if t.Locale() == EN {
 		return "Dissatisfied"
@@ -1183,7 +1105,6 @@ func (t Text) ReviewReviewRatingLabel2() string {
 	return "不滿意"
 }
 
-// ReviewReviewRatingLabel3 是 review.Review.rating_label_3 的文案。
 func (t Text) ReviewReviewRatingLabel3() string {
 	if t.Locale() == EN {
 		return "Okay"
@@ -1191,7 +1112,6 @@ func (t Text) ReviewReviewRatingLabel3() string {
 	return "一般"
 }
 
-// ReviewReviewRatingLabel4 是 review.Review.rating_label_4 的文案。
 func (t Text) ReviewReviewRatingLabel4() string {
 	if t.Locale() == EN {
 		return "Satisfied"
@@ -1199,7 +1119,6 @@ func (t Text) ReviewReviewRatingLabel4() string {
 	return "滿意"
 }
 
-// ReviewReviewRatingLabel5 是 review.Review.rating_label_5 的文案。
 func (t Text) ReviewReviewRatingLabel5() string {
 	if t.Locale() == EN {
 		return "Very satisfied"
@@ -1207,7 +1126,6 @@ func (t Text) ReviewReviewRatingLabel5() string {
 	return "非常滿意"
 }
 
-// ReviewReviewAuthorAnonymousName 是 review.ReviewAuthor.anonymous_name 的文案。
 func (t Text) ReviewReviewAuthorAnonymousName() string {
 	if t.Locale() == EN {
 		return "Anonymous member"
@@ -1215,8 +1133,6 @@ func (t Text) ReviewReviewAuthorAnonymousName() string {
 	return "匿名會員"
 }
 
-// SellerContentKind 是 seller.ContentKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerContentKind(v string) (string, bool) {
 	switch v {
 	case "POST":
@@ -1235,8 +1151,6 @@ func (t Text) SellerContentKind(v string) (string, bool) {
 	return "", false
 }
 
-// SellerInquiryKind 是 seller.InquiryKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerInquiryKind(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1255,8 +1169,6 @@ func (t Text) SellerInquiryKind(v string) (string, bool) {
 	return "", false
 }
 
-// SellerInquiryReplyChannel 是 seller.InquiryReplyChannel 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerInquiryReplyChannel(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1287,8 +1199,6 @@ func (t Text) SellerInquiryReplyChannel(v string) (string, bool) {
 	return "", false
 }
 
-// SellerInquiryState 是 seller.InquiryState 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerInquiryState(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1311,7 +1221,6 @@ func (t Text) SellerInquiryState(v string) (string, bool) {
 	return "", false
 }
 
-// SellerKYCApplicationDecideTime 是 seller.KYCApplication.decide_time 的文案。
 func (t Text) SellerKYCApplicationDecideTime(time string) string {
 	if t.Locale() == EN {
 		return "Approved at: " + time
@@ -1319,7 +1228,6 @@ func (t Text) SellerKYCApplicationDecideTime(time string) string {
 	return "核准時間：" + time
 }
 
-// SellerKYCApplicationSubmitTime 是 seller.KYCApplication.submit_time 的文案。
 func (t Text) SellerKYCApplicationSubmitTime(time string) string {
 	if t.Locale() == EN {
 		return "Submitted at: " + time
@@ -1327,8 +1235,6 @@ func (t Text) SellerKYCApplicationSubmitTime(time string) string {
 	return "送出時間：" + time
 }
 
-// SellerKYCField 是 seller.KYCField 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerKYCField(v string) (string, bool) {
 	switch v {
 	case "PRODUCT_TYPE":
@@ -1351,8 +1257,6 @@ func (t Text) SellerKYCField(v string) (string, bool) {
 	return "", false
 }
 
-// SellerKYCStatus 是 seller.KYCStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerKYCStatus(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -1398,13 +1302,10 @@ func (t Text) SellerKYCStatus(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureAppealDeadline 是 seller.Measure.appeal_deadline 的文案。
 func (t Text) SellerMeasureAppealDeadline(deadline string) string {
 	return "申覆期限：" + deadline
 }
 
-// SellerMeasureMetaKind 是 seller.Measure.meta_kind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureMetaKind(kind string) (string, bool) {
 	kindText, ok := t.SellerMeasureKind(kind)
 	if !ok {
@@ -1416,8 +1317,6 @@ func (t Text) SellerMeasureMetaKind(kind string) (string, bool) {
 	return "措施：" + kindText, true
 }
 
-// SellerMeasureMetaSeverity 是 seller.Measure.meta_severity 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureMetaSeverity(severity string) (string, bool) {
 	severityText, ok := t.SellerViolationSeverity(severity)
 	if !ok {
@@ -1426,8 +1325,6 @@ func (t Text) SellerMeasureMetaSeverity(severity string) (string, bool) {
 	return "嚴重程度：" + severityText, true
 }
 
-// SellerMeasureMetaTerminationGround 是 seller.Measure.meta_termination_ground 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureMetaTerminationGround(ground string) (string, bool) {
 	groundText, ok := t.SellerTerminationGround(ground)
 	if !ok {
@@ -1436,12 +1333,10 @@ func (t Text) SellerMeasureMetaTerminationGround(ground string) (string, bool) {
 	return "事由：" + groundText, true
 }
 
-// SellerMeasureRejectionCooldownWarning 是 seller.Measure.rejection_cooldown_warning 的文案。
 func (t Text) SellerMeasureRejectionCooldownWarning(days int) string {
 	return "若本次經駁回，將於 " + strconv.Itoa(days) + " 日內不得再提出解除請求"
 }
 
-// SellerMeasureRemovedContentsCleared 是 seller.Measure.removed_contents_cleared 的文案。
 func (t Text) SellerMeasureRemovedContentsCleared() string {
 	if t.Locale() == EN {
 		return "The copy of this content was deleted after the retention period."
@@ -1449,7 +1344,6 @@ func (t Text) SellerMeasureRemovedContentsCleared() string {
 	return "內容副本已超過保留期限並刪除。"
 }
 
-// SellerMeasureRemovedContentsHeading 是 seller.Measure.removed_contents_heading 的文案。
 func (t Text) SellerMeasureRemovedContentsHeading() string {
 	if t.Locale() == EN {
 		return "Removed content"
@@ -1457,7 +1351,6 @@ func (t Text) SellerMeasureRemovedContentsHeading() string {
 	return "下架的內容"
 }
 
-// SellerMeasureSuspensionActiveOpen 是 seller.Measure.suspension_active_open 的文案。
 func (t Text) SellerMeasureSuspensionActiveOpen() string {
 	if t.Locale() == EN {
 		return "Suspended (no end date; under periodic review by the platform)"
@@ -1465,7 +1358,6 @@ func (t Text) SellerMeasureSuspensionActiveOpen() string {
 	return "停權中（未定結束時間，平台定期複審）"
 }
 
-// SellerMeasureSuspensionActiveUntil 是 seller.Measure.suspension_active_until 的文案。
 func (t Text) SellerMeasureSuspensionActiveUntil(end string) string {
 	if t.Locale() == EN {
 		return "Suspended until " + end
@@ -1473,7 +1365,6 @@ func (t Text) SellerMeasureSuspensionActiveUntil(end string) string {
 	return "停權中（至 " + end + "）"
 }
 
-// SellerMeasureSuspensionEnded 是 seller.Measure.suspension_ended 的文案。
 func (t Text) SellerMeasureSuspensionEnded(end string) string {
 	if t.Locale() == EN {
 		return "Ended on " + end
@@ -1481,28 +1372,22 @@ func (t Text) SellerMeasureSuspensionEnded(end string) string {
 	return "已於 " + end + " 結束"
 }
 
-// SellerMeasureTerminationEffective 是 seller.Measure.termination_effective 的文案。
 func (t Text) SellerMeasureTerminationEffective(start string) string {
 	return "終止生效：" + start
 }
 
-// SellerMeasureTerminationEffectiveEnded 是 seller.Measure.termination_effective_ended 的文案。
 func (t Text) SellerMeasureTerminationEffectiveEnded(start string, end string) string {
 	return "終止生效：" + start + "，合作已於 " + end + " 結束"
 }
 
-// SellerMeasureTerminationNotice 是 seller.Measure.termination_notice 的文案。
 func (t Text) SellerMeasureTerminationNotice(start string) string {
 	return "平台已通知將於 " + start + " 終止合作。在此之前店家照常營業；如有異議，可提出申覆。"
 }
 
-// SellerMeasureTitleFallback 是 seller.Measure.title_fallback 的文案。
 func (t Text) SellerMeasureTitleFallback() string {
 	return "措施紀錄"
 }
 
-// SellerMeasureTitleRisk 是 seller.Measure.title_risk 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureTitleRisk(ground string) (string, bool) {
 	groundText, ok := t.SellerRiskGround(ground)
 	if !ok {
@@ -1511,12 +1396,10 @@ func (t Text) SellerMeasureTitleRisk(ground string) (string, bool) {
 	return "風險：" + groundText, true
 }
 
-// SellerMeasureTitleRiskFallback 是 seller.Measure.title_risk_fallback 的文案。
 func (t Text) SellerMeasureTitleRiskFallback() string {
 	return "風險措施"
 }
 
-// SellerMeasureViewContentLink 是 seller.Measure.view_content_link 的文案。
 func (t Text) SellerMeasureViewContentLink() string {
 	if t.Locale() == EN {
 		return "View post"
@@ -1524,8 +1407,6 @@ func (t Text) SellerMeasureViewContentLink() string {
 	return "查看貼文"
 }
 
-// SellerMeasureBasis 是 seller.MeasureBasis 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureBasis(v string) (string, bool) {
 	switch v {
 	case "VIOLATION":
@@ -1538,8 +1419,6 @@ func (t Text) SellerMeasureBasis(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureKind 是 seller.MeasureKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureKind(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1560,13 +1439,10 @@ func (t Text) SellerMeasureKind(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestReplyNote 是 seller.MeasureRequest.reply_note 的文案。
 func (t Text) SellerMeasureRequestReplyNote(reason string) string {
 	return "平台回覆：" + reason
 }
 
-// SellerMeasureRequestKind 是 seller.MeasureRequestKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestKind(v string) (string, bool) {
 	switch v {
 	case "APPEAL":
@@ -1577,8 +1453,6 @@ func (t Text) SellerMeasureRequestKind(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestKindSubmittedNote 是 seller.MeasureRequestKind.submitted_note 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (string, bool) {
 	switch v {
 	case "APPEAL":
@@ -1589,8 +1463,6 @@ func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestState 是 seller.MeasureRequestState 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestState(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -1618,8 +1490,6 @@ func (t Text) SellerMeasureRequestState(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestStateWithKind 是 seller.MeasureRequestState.with_kind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -1708,8 +1578,6 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 	return "", false
 }
 
-// SellerMeasureState 是 seller.MeasureState 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureState(v string, kind string) (string, bool) {
 	switch v {
 	case "ISSUED":
@@ -1735,8 +1603,6 @@ func (t Text) SellerMeasureState(v string, kind string) (string, bool) {
 	return "", false
 }
 
-// SellerOnboardingActionButton 是 seller.OnboardingAction.button 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1767,8 +1633,6 @@ func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
 	return "", false
 }
 
-// SellerOnboardingTaskIdDescription 是 seller.OnboardingTaskId.description 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1795,8 +1659,6 @@ func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
 	return "", false
 }
 
-// SellerOnboardingTaskIdPanelDescription 是 seller.OnboardingTaskId.panel_description 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1823,8 +1685,6 @@ func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
 	return "", false
 }
 
-// SellerOnboardingTaskIdPanelTitle 是 seller.OnboardingTaskId.panel_title 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1851,7 +1711,6 @@ func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
 	return "", false
 }
 
-// SellerPaymentAccountPayoutsInactiveNote 是 seller.PaymentAccount.payouts_inactive_note 的文案。
 func (t Text) SellerPaymentAccountPayoutsInactiveNote() string {
 	if t.Locale() == EN {
 		return "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."
@@ -1859,8 +1718,6 @@ func (t Text) SellerPaymentAccountPayoutsInactiveNote() string {
 	return "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。"
 }
 
-// SellerReportOutcome 是 seller.ReportOutcome 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerReportOutcome(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -1906,8 +1763,6 @@ func (t Text) SellerReportOutcome(v string) (string, bool) {
 	return "", false
 }
 
-// SellerRevokeReason 是 seller.RevokeReason 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerRevokeReason(v string) (string, bool) {
 	switch v {
 	case "APPEAL_ACCEPTED":
@@ -1924,8 +1779,6 @@ func (t Text) SellerRevokeReason(v string) (string, bool) {
 	return "", false
 }
 
-// SellerRiskGround 是 seller.RiskGround 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerRiskGround(v string) (string, bool) {
 	switch v {
 	case "TRANSACTION":
@@ -1948,8 +1801,6 @@ func (t Text) SellerRiskGround(v string) (string, bool) {
 	return "", false
 }
 
-// SellerSellerRequirement 是 seller.SellerRequirement 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerSellerRequirement(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1976,8 +1827,6 @@ func (t Text) SellerSellerRequirement(v string) (string, bool) {
 	return "", false
 }
 
-// SellerStoreField 是 seller.StoreField 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerStoreField(v string) (string, bool) {
 	switch v {
 	case "ADDRESS":
@@ -1994,7 +1843,6 @@ func (t Text) SellerStoreField(v string) (string, bool) {
 	return "", false
 }
 
-// SellerStoreReportOutcomeUnset 是 seller.StoreReport.outcome_unset 的文案。
 func (t Text) SellerStoreReportOutcomeUnset() string {
 	if t.Locale() == EN {
 		return "Under review"
@@ -2002,8 +1850,6 @@ func (t Text) SellerStoreReportOutcomeUnset() string {
 	return "審核中"
 }
 
-// SellerTerminationGround 是 seller.TerminationGround 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerTerminationGround(v string) (string, bool) {
 	switch v {
 	case "NOTICE":
@@ -2032,8 +1878,6 @@ func (t Text) SellerTerminationGround(v string) (string, bool) {
 	return "", false
 }
 
-// SellerViolationSeverity 是 seller.ViolationSeverity 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerViolationSeverity(v string) (string, bool) {
 	switch v {
 	case "LOW":
@@ -2048,8 +1892,6 @@ func (t Text) SellerViolationSeverity(v string) (string, bool) {
 	return "", false
 }
 
-// SocialCommentStatePlaceholder 是 social.CommentState.placeholder 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SocialCommentStatePlaceholder(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

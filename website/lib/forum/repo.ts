@@ -1,8 +1,3 @@
-/**
- * 店家討論區的資料層：SocialPublicService.ListForumEntries 與 SocialAppService 的討論區方法（Connect）。
- * 列表是 page_token 分頁；討論區沒有讚（伺服器沒有討論區的讚，A7 計畫 2026-11-17）。
- */
-
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	ActorKind,
@@ -21,37 +16,37 @@ import { imageUri } from "../media/image";
 
 export interface SellerForumComment {
 	id: string;
-	/** 討論區所屬的店家 ID。 */
+
 	storeId: string;
 	parentId?: string | null;
 	replyToId?: string | null;
-	/** 伺服器不回被回覆者的名字：只在同一批列表裡找得到作者時才有。 */
+
 	replyToName?: string;
 	isMine: boolean;
 	userName: string;
 	avatarKey?: string;
-	/** 作者是買家或店家；佔位項目沒有作者。 */
+
 	authorKind?: "buyer" | "store";
-	/** 作者的買家或店家 ID（依 authorKind）；佔位項目沒有。 */
+
 	authorId?: string;
 	content: string;
 	replyCount?: number;
-	/** 建立時間（unix 秒）。 */
+
 	createdAt: number;
-	/** 不透明的版本字串；修改與刪除時帶回。 */
+
 	etag?: string;
-	/** VISIBLE 以外（刪除、隱藏）是佔位項目：沒有作者與內文，不能回覆、修改或刪除。 */
+
 	state: "visible" | "deleted" | "hidden";
 	viewerCanEdit: boolean;
 	viewerCanDelete: boolean;
 	viewerCanReply: boolean;
-	/** 送出中或伺服器那份還不在已載入頁的項目：只顯示，沒有任何操作。 */
+
 	optimistic?: boolean;
 }
 
 export interface SellerForumListResult {
 	records: SellerForumComment[];
-	/** 空字串是沒有下一頁。 */
+
 	nextPageToken: string;
 	pageSize: number;
 }
@@ -118,9 +113,9 @@ export interface FetchForumOptions {
 	pageToken?: string;
 	pageSize?: number;
 	signal?: AbortSignal;
-	/** 帶 session cookie 讀（瀏覽器）：伺服器才算得出 `is_mine` 與 `viewer_can_*`；SSR 是匿名讀取。 */
+
 	viewer?: boolean;
-	/** server 端呼叫必帶路由的語系（`activeLocale()` 只在瀏覽器可用）。 */
+
 	locale?: AppLocale;
 }
 
@@ -144,10 +139,6 @@ export async function fetchSellerForum(
 	return { records, nextPageToken: res.nextPageToken, pageSize };
 }
 
-/**
- * 單一討論串：頂層項目（刪除或隱藏而底下有回覆時是佔位項目）與回覆的第一頁。`top` 是一頁一筆的列表，
- * 與討論區列表同形，讓同一套快取與修改邏輯處理；`replies.nextPageToken` 交給 `fetchSellerForumReplies` 的 ListForumEntries 續讀。
- */
 export interface SellerForumThreadResult {
 	top: SellerForumListResult;
 	replies: SellerForumListResult;
@@ -214,7 +205,6 @@ export async function createSellerForumComment(
 	return forumEntryFromWire(res.entry);
 }
 
-/** 回覆：`parentId` 是頂層留言，`replyToId` 是針對的那一則（回覆某則回覆時兩者不同）。 */
 export async function replySellerForumComment(
 	storeId: string,
 	parentId: string,

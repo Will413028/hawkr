@@ -11,12 +11,11 @@ type CompactCategoryItem = {
 	label: string;
 	href: string;
 	separatorBefore?: boolean;
-	/** Registry glyph inside a circular frame. */
+
 	icon?: AppIconName;
-	/** Tailwind class for the icon's circular frame — lets each icon chip
-	 * carry a distinct accent ring. */
+
 	frameClass?: string;
-	/** One of the nine food categories; never used by promo chips. */
+
 	categoryId?: HawkrAgentCategoryId;
 };
 

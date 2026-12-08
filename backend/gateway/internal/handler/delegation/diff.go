@@ -1,11 +1,3 @@
-// Package delegation holds the two things every delegated mutation shares: the
-// three-step audit sequence (orchestrator.go) and the projection rules that decide
-// what may be written into the permanent audit table (this file).
-//
-// Both live here rather than in the four admin_delegated_*.go handlers on purpose.
-// A handler that assembles its own changed_fields or its own snapshot is a handler
-// that can quietly leak a field nobody registered, or skip the confirm step — and
-// neither failure produces an error at the time it happens.
 package delegation
 
 import (
@@ -19,9 +11,6 @@ import (
 	accountpb "github.com/Will413028/hawkr/go-pkg/proto/account"
 )
 
-// Formatter is a closed enumeration. Adding an eighth one requires changing 56 號
-// §6.1.12 first — the display rules are a contract with the audit UI, not a local
-// convenience.
 type Formatter string
 
 const (
@@ -34,32 +23,16 @@ const (
 	FormatterEnum      Formatter = "enum"
 )
 
-// FieldRule is the single definition of "how does this resource field appear in the
-// audit record, and may it be retained at all".
 type FieldRule struct {
-	// Label is the Chinese display name. This IS the SSOT: admin repo renders
-	// changedFields[].label directly and must not keep a second field→label table,
-	// or adding one field would mean editing two repos and the one that gets missed
-	// shows an English field name.
 	Label string
-	// Formatter turns the raw projected value into the display value.
+
 	Formatter Formatter
-	// Arg is the unit literal for qty, the character budget for truncate, or the
-	// CodeMeta enum name for enum. Always a literal — qty has no "take the product's
-	// own unit" mode, because stock_qty is a product-level aggregate while the unit
-	// lives on the SKU, and the unit column holds WeightUnit values (3301…) which
-	// would print as digits.
+
 	Arg string
-	// InSnapshot decides whether the field is retained in before/after snapshot.
-	// It is NOT the same question as "may the DTO return it": the DTO answers what
-	// may be shown for one request, this answers what may be kept permanently.
+
 	InSnapshot bool
 }
 
-// DelegationDiffRules is keyed by resourceType. A field that is not in the table is
-// not diffed and not retained — that direction is the fail-safe one. The day a
-// seller DTO grows a bankAccount field, it does not flow into a permanently stored,
-// admin-readable audit table just because nobody remembered to register it.
 var DelegationDiffRules = map[string]map[string]FieldRule{
 	"storefront": {
 		"name":          {Label: "店家名稱", Formatter: FormatterPlain, InSnapshot: true},
@@ -90,10 +63,6 @@ var DelegationDiffRules = map[string]map[string]FieldRule{
 	"order": {},
 }
 
-// Project produces the before/after snapshot projection. resource is the domain DTO
-// already normalised into scalars (arrays joined or counted, objects reduced to their
-// display field); the result contains only InSnapshot=true keys that the resource
-// actually carries.
 func Project(resourceType string, resource map[string]any) map[string]any {
 	rules, ok := DelegationDiffRules[resourceType]
 	if !ok || len(resource) == 0 {
@@ -111,39 +80,8 @@ func Project(resourceType string, resource map[string]any) map[string]any {
 	return out
 }
 
-// ScopeProductStatus is the comparison scope of PRODUCT_PUBLISH / PRODUCT_UNPUBLISH /
-// PRODUCT_BATCH_UNPUBLISH. 56 號 §6.1.11 明訂「PRODUCT_PUBLISH 這一列的 changedFields
-// 只會有 status」——本函式就是那句話的實作，不是效能優化。
-//
-// 這四個函式回的是**新的 slice** 而不是套件層變數：套件層的 []string 是可寫的，任何
-// 一個呼叫端 append 一次就改掉了其他所有呼叫端的比較範圍，而那個錯誤不會編譯失敗、
-// 不會有測試轉紅，只會讓稽核從那天起少記或多記欄位。
 func ScopeProductStatus() []string { return []string{"status"} }
 
-// Diff produces changed_fields from two projections.
-//
-// scope restricts the comparison to a subset of the rule table; nil means the whole
-// table. It is not an optimisation — it is what keeps the comparison well-defined.
-// Diff's one premise is that before and after are two samples of the SAME projection
-// over the SAME resource, so a key present on one side and absent on the other can
-// only mean "the value changed". A status-flip endpoint breaks that premise: its write
-// response is a command acknowledgement, not a resource snapshot, and every field it
-// does not carry then reads as cleared.
-//
-// dev 實測（2026-08-16）：代行換一次店家 logo 產出 10 列 changed_fields，其中 9 列是
-// 從未發生的變更（店名、地址、電話…全被記成「被清空」）。收窄比較範圍讓 before 與
-// after 依定義取樣同一組欄位，缺鍵歧義從結構上消失——而不是要求十三個呼叫端各自記得
-// 回一份完整資源。⚠️ Project() 刻意**不**跟著收窄：before_snapshot 仍存完整白名單投
-// 影，「上架當下這件商品長什麼樣」才舉證得出來。
-//
-// scope 內不在規則表的欄名一律略過（與規則表本身的 fail-safe 同向）。⚠️ 這代表**打錯
-// 一個字的 scope 會靜默退化成「什麼都不比較」**，所以每個 Scope* 函式的內容都由
-// TestDiffScopes_OnlyReferenceRegisteredFields 逐項對規則表核對。
-//
-// Comparison uses the RAW values and formatting happens afterwards. The reverse order
-// silently drops changes: truncate(60) makes two long texts that differ only at
-// character 200 look identical, and comparing the display values would discard that
-// edit entirely.
 func Diff(resourceType string, before, after map[string]any, scope []string) []*accountpb.ChangedField {
 	rules, ok := DelegationDiffRules[resourceType]
 	if !ok {
@@ -161,8 +99,7 @@ func Diff(resourceType string, before, after map[string]any, scope []string) []*
 			}
 		}
 	}
-	// Stable output: the audit row is evidence, and evidence that reorders itself
-	// between two reads of the same write is harder to trust than it needs to be.
+
 	sort.Strings(fields)
 
 	out := make([]*accountpb.ChangedField, 0, len(fields))
@@ -323,15 +260,6 @@ func groupThousands(n string) string {
 
 const snapshotMaxBytes = 64 * 1024
 
-// MarshalSnapshot serialises a projection for before_snapshot_json /
-// after_snapshot_json, replacing the whole object with a placeholder when it exceeds
-// 64 KB.
-//
-// Two things this must NOT do: fail (a rejected intent is fail-closed and would block
-// a legitimate write — trading business availability for audit convenience), and
-// truncate the JSON string (the tail would not be valid JSON and jsonb rejects it
-// with 22P02). oversize reports whether the placeholder was used so the caller can
-// emit the warn log.
 func MarshalSnapshot(projection map[string]any) (payload string, oversize bool) {
 	if len(projection) == 0 {
 		return "", false

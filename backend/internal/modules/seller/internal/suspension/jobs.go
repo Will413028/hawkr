@@ -15,17 +15,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// ExpiryArgs 在措施結束時重算帳號的停權期間。EndsAt 是排入當時的結束時間：改結束時間時以新的值再排一個，舊的
-// 那個照樣執行，重算是冪等的。
 type ExpiryArgs struct {
 	MeasureID uuid.UUID `json:"measure_id"`
 	EndsAt    time.Time `json:"ends_at"`
 }
 
-// Kind 是 River 的 job 種類。
 func (ExpiryArgs) Kind() string { return "seller.measure_expiry" }
 
-// ScheduleExpiry 在 ctx 的 transaction 內排入排在 endsAt 的到期重算；同一個措施、同一個結束時間只排一個。
 func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, endsAt time.Time) error {
 	return enqueuer.Enqueue(ctx, ExpiryArgs{MeasureID: measureID, EndsAt: endsAt.UTC()}, &river.InsertOpts{
 		ScheduledAt: endsAt,
@@ -33,11 +29,6 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 	})
 }
 
-// Expire 是到期 job 的內容：鎖住措施所在帳號的 stint，以 max(endsAt, 現在) 為判斷時間重算停權期間（結束的措施不再算
-// 生效，恢復時發 StoreUnsuspended）。用 endsAt 當下限是因為 worker 的時鐘可能比寫入措施的時鐘慢：job 在 endsAt 排程、
-// 照 DB 的時間準時被取出，但 worker 的 now 還在 endsAt 之前時，以 now 判斷會把剛結束的措施當成還生效、什麼都不做，
-// 這一輪就白跑（CR-3）。endsAt 是排入時的結束時間；措施後來延後時，判斷時間仍是舊的 endsAt，新的結束時間更晚，
-// 措施繼續生效，不會被提早結束。措施已撤銷、或不存在時，重算的結果不變，不寫入。
 func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
 	measure, err := store.New(s.d.DB.Conn(ctx)).MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -60,23 +51,16 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 	})
 }
 
-// ReconcileArgs 是措施的對帳：到期 job 遺失或寫入的 transaction 之外出了差錯時的保底。
 type ReconcileArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (ReconcileArgs) Kind() string { return "seller.reconcile_suspensions" }
 
-// InsertOpts 把同一小時的排程與重啟合併。
 func (ReconcileArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(time.Hour)
 }
 
 const reconcileBatch = 100
 
-// Reconcile 修補停權期間與措施不一致的帳號：有進行中的期間卻沒有生效中的措施（到期 job 遺失或晚到），或有生效中的
-// 措施卻沒有進行中的期間。只掃描有進行中期間（suspension_periods_open）或此刻有生效中停權措施（EffectiveMeasuresAll，
-// 只讀 measures、用部分索引排除已結束與已撤銷的列，讀取量不隨歷史成長）的帳號，各自在自己的 transaction 內以 Recompute 重算（它先鎖再讀）；回傳掃描的帳號數。
-// 權限不靠它：停權狀態每次讀取都由措施推導，這個 job 只讓期間與事件追上來。
 func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	if err := s.pruneIdentities(ctx); err != nil {
 		return 0, err
@@ -129,12 +113,10 @@ type expiryWorker struct {
 	service *Service
 }
 
-// Work 執行到期的重算。
 func (w *expiryWorker) Work(ctx context.Context, job *river.Job[ExpiryArgs]) error {
 	return w.service.Expire(ctx, job.Args.MeasureID, job.Args.EndsAt)
 }
 
-// Timeout 是一次重算的時間上限。
 func (w *expiryWorker) Timeout(*river.Job[ExpiryArgs]) time.Duration { return 30 * time.Second }
 
 type reconcileWorker struct {
@@ -142,22 +124,18 @@ type reconcileWorker struct {
 	service *Service
 }
 
-// Work 執行對帳。
 func (w *reconcileWorker) Work(ctx context.Context, _ *river.Job[ReconcileArgs]) error {
 	_, err := w.service.Reconcile(ctx)
 	return err
 }
 
-// Timeout 是一次對帳的時間上限。
 func (w *reconcileWorker) Timeout(*river.Job[ReconcileArgs]) time.Duration { return 5 * time.Minute }
 
-// AddWorkers 登記 River worker。
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &expiryWorker{service: s})
 	river.AddWorker(workers, &reconcileWorker{service: s})
 }
 
-// PeriodicJobs 回傳啟動即執行、每小時補跑的措施對帳。
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(
 		river.PeriodicInterval(time.Hour),

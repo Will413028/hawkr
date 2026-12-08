@@ -7,7 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// InvalidAdminIdInvalid 是模組句子 invalid.admin_id_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidAdminIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -16,7 +15,6 @@ func InvalidAdminIdInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "操作的管理員不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidAdminMemberTarget 是模組句子 invalid.admin_member_target；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidAdminMemberTarget(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -25,7 +23,6 @@ func InvalidAdminMemberTarget(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台活動不能以會員設定對象", Locale: uitext.ZhTW}
 }
 
-// InvalidAmountInvalid 是模組句子 invalid.amount_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -34,7 +31,6 @@ func InvalidAmountInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "補償金額或使用門檻超出允許範圍", Locale: uitext.ZhTW}
 }
 
-// InvalidBuyerCountInvalid 是模組句子 invalid.buyer_count_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidBuyerCountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -43,7 +39,6 @@ func InvalidBuyerCountInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "一次發放的買家人數必須是 1 到 500", Locale: uitext.ZhTW}
 }
 
-// InvalidBuyerIdInvalid 是模組句子 invalid.buyer_id_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidBuyerIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -52,7 +47,6 @@ func InvalidBuyerIdInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "買家不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidBuyerNotFound 是模組句子 invalid.buyer_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidBuyerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -61,7 +55,6 @@ func InvalidBuyerNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "買家不存在", Locale: uitext.ZhTW}
 }
 
-// InvalidBuyerStoreIssuerInvalid 是模組句子 invalid.buyer_store_issuer_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidBuyerStoreIssuerInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -70,7 +63,6 @@ func InvalidBuyerStoreIssuerInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "買家、店家或發行者不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidCashDiscountNoPercent 是模組句子 invalid.cash_discount_no_percent；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidCashDiscountNoPercent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -79,7 +71,6 @@ func InvalidCashDiscountNoPercent(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "現金折抵不能設定折抵百分比或折抵上限", Locale: uitext.ZhTW}
 }
 
-// InvalidCashDiscountPositive 是模組句子 invalid.cash_discount_positive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidCashDiscountPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -88,7 +79,6 @@ func InvalidCashDiscountPositive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "現金折抵金額必須大於 0", Locale: uitext.ZhTW}
 }
 
-// InvalidCompensationNotCreatable 是模組句子 invalid.compensation_not_creatable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidCompensationNotCreatable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -97,7 +87,6 @@ func InvalidCompensationNotCreatable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "補償活動不能手動建立", Locale: uitext.ZhTW}
 }
 
-// InvalidCompensationRuleInvalid 是模組句子 invalid.compensation_rule_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidCompensationRuleInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -106,7 +95,6 @@ func InvalidCompensationRuleInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "補償券的使用門檻必須至少是折抵金額的 5 倍，且訂單折抵後至少剩 100 元", Locale: uitext.ZhTW}
 }
 
-// InvalidDesignatedNeedsBuyers 是模組句子 invalid.designated_needs_buyers；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidDesignatedNeedsBuyers(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -115,7 +103,6 @@ func InvalidDesignatedNeedsBuyers(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "指定對象的活動必須設定名單", Locale: uitext.ZhTW}
 }
 
-// InvalidDiscountAboveThreshold 是模組句子 invalid.discount_above_threshold；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidDiscountAboveThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -124,7 +111,6 @@ func InvalidDiscountAboveThreshold(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "折抵金額不能高於使用門檻", Locale: uitext.ZhTW}
 }
 
-// InvalidEndInPast 是模組句子 invalid.end_in_past；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidEndInPast(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -133,7 +119,6 @@ func InvalidEndInPast(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "結束時間必須晚於現在", Locale: uitext.ZhTW}
 }
 
-// InvalidIdPositive 是模組句子 invalid.id_positive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidIdPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -142,7 +127,6 @@ func InvalidIdPositive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "編號必須是正整數", Locale: uitext.ZhTW}
 }
 
-// InvalidIssuerInvalid 是模組句子 invalid.issuer_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidIssuerInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -151,7 +135,6 @@ func InvalidIssuerInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "發行者必須是平台或一家店家", Locale: uitext.ZhTW}
 }
 
-// InvalidOrderAmountInvalid 是模組句子 invalid.order_amount_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidOrderAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -160,7 +143,6 @@ func InvalidOrderAmountInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單金額不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidOrderNoInvalid 是模組句子 invalid.order_no_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidOrderNoInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -169,7 +151,6 @@ func InvalidOrderNoInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單編號必須是 1 到 128 個字", Locale: uitext.ZhTW}
 }
 
-// InvalidOwnStoreOnly 是模組句子 invalid.own_store_only；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidOwnStoreOnly(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -178,7 +159,6 @@ func InvalidOwnStoreOnly(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家只能為自己的店建立活動", Locale: uitext.ZhTW}
 }
 
-// InvalidPercentNeedsCap 是模組句子 invalid.percent_needs_cap；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidPercentNeedsCap(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -187,7 +167,6 @@ func InvalidPercentNeedsCap(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "百分比折抵必須設定折抵上限", Locale: uitext.ZhTW}
 }
 
-// InvalidPercentNoAmount 是模組句子 invalid.percent_no_amount；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidPercentNoAmount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -196,7 +175,6 @@ func InvalidPercentNoAmount(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "百分比折抵不能設定固定折抵金額", Locale: uitext.ZhTW}
 }
 
-// InvalidPercentOutOfRange 是模組句子 invalid.percent_out_of_range；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidPercentOutOfRange(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -205,7 +183,6 @@ func InvalidPercentOutOfRange(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "折抵百分比必須介於 1 到 99", Locale: uitext.ZhTW}
 }
 
-// InvalidPeriodOrder 是模組句子 invalid.period_order；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidPeriodOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -214,7 +191,6 @@ func InvalidPeriodOrder(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "開始時間必須早於結束時間", Locale: uitext.ZhTW}
 }
 
-// InvalidQuotaInvalid 是模組句子 invalid.quota_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidQuotaInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -223,7 +199,6 @@ func InvalidQuotaInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "活動數上限不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidReasonLength 是模組句子 invalid.reason_length；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidReasonLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -232,7 +207,6 @@ func InvalidReasonLength(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "理由不能超過 255 個字", Locale: uitext.ZhTW}
 }
 
-// InvalidSellerCompensationNeedsThreshold 是模組句子 invalid.seller_compensation_needs_threshold；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidSellerCompensationNeedsThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -241,7 +215,6 @@ func InvalidSellerCompensationNeedsThreshold(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家發的補償券必須設定使用門檻", Locale: uitext.ZhTW}
 }
 
-// InvalidSourceInvalid 是模組句子 invalid.source_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidSourceInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -250,7 +223,6 @@ func InvalidSourceInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "補償來源不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidSourceOtherBuyer 是模組句子 invalid.source_other_buyer；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidSourceOtherBuyer(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -259,7 +231,6 @@ func InvalidSourceOtherBuyer(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個補償來源已經發給另一位買家", Locale: uitext.ZhTW}
 }
 
-// InvalidStoreClosed 是模組句子 invalid.store_closed；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidStoreClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -268,7 +239,6 @@ func InvalidStoreClosed(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家已關閉，不能建立限定這家店的活動", Locale: uitext.ZhTW}
 }
 
-// InvalidStoreInvalid 是模組句子 invalid.store_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidStoreInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -277,7 +247,6 @@ func InvalidStoreInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidStoreNotFound 是模組句子 invalid.store_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -286,7 +255,6 @@ func InvalidStoreNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家不存在", Locale: uitext.ZhTW}
 }
 
-// InvalidStoreOrTargetInvalid 是模組句子 invalid.store_or_target_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidStoreOrTargetInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -295,7 +263,6 @@ func InvalidStoreOrTargetInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家或指定名單的內容不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidTargetListOnlyDesignated 是模組句子 invalid.target_list_only_designated；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidTargetListOnlyDesignated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -304,7 +271,6 @@ func InvalidTargetListOnlyDesignated(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只有指定對象的活動能設定名單", Locale: uitext.ZhTW}
 }
 
-// InvalidTargetTypeInvalid 是模組句子 invalid.target_type_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidTargetTypeInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -313,7 +279,6 @@ func InvalidTargetTypeInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "活動對象不正確", Locale: uitext.ZhTW}
 }
 
-// InvalidThresholdNegative 是模組句子 invalid.threshold_negative；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidThresholdNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -322,7 +287,6 @@ func InvalidThresholdNegative(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "使用門檻不能是負數", Locale: uitext.ZhTW}
 }
 
-// InvalidTitleLength 是模組句子 invalid.title_length；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidTitleLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -331,7 +295,6 @@ func InvalidTitleLength(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "活動名稱必須是 1 到 100 個字", Locale: uitext.ZhTW}
 }
 
-// InvalidTotalLimitNegative 是模組句子 invalid.total_limit_negative；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidTotalLimitNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -340,7 +303,6 @@ func InvalidTotalLimitNegative(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "總發行量不能是負數", Locale: uitext.ZhTW}
 }
 
-// InvalidUnknownDiscountType 是模組句子 invalid.unknown_discount_type；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func InvalidUnknownDiscountType(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -349,7 +311,6 @@ func InvalidUnknownDiscountType(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "折抵方式不正確", Locale: uitext.ZhTW}
 }
 
-// ReasonBelowThreshold 是模組句子 reason.below_threshold；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonBelowThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -358,7 +319,6 @@ func ReasonBelowThreshold(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單金額未達使用門檻", Locale: uitext.ZhTW}
 }
 
-// ReasonCampaignNotActive 是模組句子 reason.campaign_not_active；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonCampaignNotActive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -367,7 +327,6 @@ func ReasonCampaignNotActive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個活動目前沒有進行", Locale: uitext.ZhTW}
 }
 
-// ReasonCampaignNotFound 是模組句子 reason.campaign_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonCampaignNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -376,7 +335,6 @@ func ReasonCampaignNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這個活動", Locale: uitext.ZhTW}
 }
 
-// ReasonInvalidStatus 是模組句子 reason.invalid_status；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonInvalidStatus(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -385,7 +343,6 @@ func ReasonInvalidStatus(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "目前的狀態不能進行這個操作", Locale: uitext.ZhTW}
 }
 
-// ReasonIssueLimitReached 是模組句子 reason.issue_limit_reached；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonIssueLimitReached(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -394,7 +351,6 @@ func ReasonIssueLimitReached(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個活動的優惠券已經發完", Locale: uitext.ZhTW}
 }
 
-// ReasonNoDiscount 是模組句子 reason.no_discount；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonNoDiscount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -403,7 +359,6 @@ func ReasonNoDiscount(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這張優惠券對這筆訂單沒有折抵", Locale: uitext.ZhTW}
 }
 
-// ReasonNoVoucherForOrder 是模組句子 reason.no_voucher_for_order；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonNoVoucherForOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -412,7 +367,6 @@ func ReasonNoVoucherForOrder(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆訂單沒有使用優惠券", Locale: uitext.ZhTW}
 }
 
-// ReasonNotApplicableToStore 是模組句子 reason.not_applicable_to_store；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonNotApplicableToStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -421,7 +375,6 @@ func ReasonNotApplicableToStore(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這張優惠券不適用於這家店", Locale: uitext.ZhTW}
 }
 
-// ReasonNotDesignated 是模組句子 reason.not_designated；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonNotDesignated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -430,7 +383,6 @@ func ReasonNotDesignated(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個活動不是指定對象的活動", Locale: uitext.ZhTW}
 }
 
-// ReasonNotEligible 是模組句子 reason.not_eligible；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonNotEligible(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -439,7 +391,6 @@ func ReasonNotEligible(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你不符合這個活動的資格", Locale: uitext.ZhTW}
 }
 
-// ReasonOrderHoldsAnotherVoucher 是模組句子 reason.order_holds_another_voucher；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonOrderHoldsAnotherVoucher(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -448,7 +399,6 @@ func ReasonOrderHoldsAnotherVoucher(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆訂單已經使用另一張優惠券", Locale: uitext.ZhTW}
 }
 
-// ReasonOutsideWindow 是模組句子 reason.outside_window；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonOutsideWindow(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -457,7 +407,6 @@ func ReasonOutsideWindow(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "現在不在活動期間內", Locale: uitext.ZhTW}
 }
 
-// ReasonQuotaExceeded 是模組句子 reason.quota_exceeded；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonQuotaExceeded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -466,7 +415,6 @@ func ReasonQuotaExceeded(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "同時進行的活動數已達上限", Locale: uitext.ZhTW}
 }
 
-// ReasonStoreNotFound 是模組句子 reason.store_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -475,7 +423,6 @@ func ReasonStoreNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這家店", Locale: uitext.ZhTW}
 }
 
-// ReasonStoreNotPublic 是模組句子 reason.store_not_public；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonStoreNotPublic(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -484,7 +431,6 @@ func ReasonStoreNotPublic(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家尚未公開，無法建立優惠券", Locale: uitext.ZhTW}
 }
 
-// ReasonStoreSuspended 是模組句子 reason.store_suspended；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonStoreSuspended(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -493,7 +439,6 @@ func ReasonStoreSuspended(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這家店目前無法使用優惠券", Locale: uitext.ZhTW}
 }
 
-// ReasonVoucherLockedByOtherOrder 是模組句子 reason.voucher_locked_by_other_order；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonVoucherLockedByOtherOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -502,7 +447,6 @@ func ReasonVoucherLockedByOtherOrder(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這張優惠券正被另一筆訂單使用", Locale: uitext.ZhTW}
 }
 
-// ReasonVoucherNotFound 是模組句子 reason.voucher_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonVoucherNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -511,7 +455,6 @@ func ReasonVoucherNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這張優惠券", Locale: uitext.ZhTW}
 }
 
-// ReasonVoucherUnavailable 是模組句子 reason.voucher_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReasonVoucherUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

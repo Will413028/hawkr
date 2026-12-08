@@ -4,14 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "@/components/shared/Link";
 import { type SearchHashtagHit, searchHashtags } from "@/lib/search/repo";
 
-/**
- * Client hashtag rail for `/search`. The route is ISR, so the query-dependent
- * hashtag set is fetched here rather than during a per-request server render.
- * With no query it shows trending tags; with a query it shows related ones —
- * same `/public/search/*` transport and markup as the previous server render.
- * Clicking a chip turns the hashtag into a normal search query (stays on the
- * search-page mental model instead of jumping to /feed).
- */
 export default function SearchHashtagNav({ query }: { query: string }) {
 	const { data } = useQuery<SearchHashtagHit[]>({
 		queryKey: ["search", "hashtags", query],

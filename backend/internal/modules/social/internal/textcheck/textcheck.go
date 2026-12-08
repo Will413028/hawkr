@@ -1,5 +1,3 @@
-// Package textcheck 是內容文字（貼文、留言、討論區留言）寫入前的檢查：去頭尾空白、必填、長度、髒字詞典。所有寫入路徑（建立與編輯）
-// 都經過同一個入口（SD6：舊碼只擋建立，編輯會繞過）。
 package textcheck
 
 import (
@@ -12,18 +10,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Kind 是被檢查的文字種類，決定錯誤訊息裡怎麼稱呼它（句子在 social/internal/text）。
 type Kind int
 
 const (
-	// PostBody 是貼文內文。
 	PostBody Kind = iota
-	// Comment 是留言與討論區留言。
+
 	Comment
 )
 
-// Body 回傳去掉頭尾空白後的 s。required 為真時不得是空的；長度以字元計，不得超過 maxRunes；不得命中髒字詞典。field 是模組輸入的
-// 欄位名，kind 決定錯誤訊息的名稱，l 是訊息的語系。
 func Body(l uitext.Locale, field string, kind Kind, s string, maxRunes int, required bool) (string, error) {
 	if !utf8.ValidString(s) {
 		return "", apperr.InvalidInputOn([]string{field}, "%s", invalidText(l, kind))

@@ -27,7 +27,6 @@ func publishRows(t *testing.T, ctx context.Context, q func(string, ...any) ([][2
 	return rows
 }
 
-// 五種轉送的事件各排入一個送出的 job，exchange 與 routing key 與 events.csv 登記的相同；事件與 job 在同一個 transaction：發布的寫入回滾時 job 一起回滾。
 func TestEachRelayedEventQueuesOnePublishJobInTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

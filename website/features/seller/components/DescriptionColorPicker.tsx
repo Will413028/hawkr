@@ -16,14 +16,13 @@ import {
 import styles from "@/styles/features/seller/DescriptionColorPicker.module.css";
 
 export interface DescriptionColorPickerProps {
-	/** Current opaque text color. Accepts 3- or 6-digit hex; outputs #rrggbb. */
 	value: string;
-	/** Runs once on Apply; pointer/keyboard/input changes remain a local draft. */
+
 	onApply: (hex: string) => void;
-	/** Capture the editor selection before pointer focus enters the picker. */
+
 	onOpen?: () => void;
 	disabled?: boolean;
-	/** Use the editor's native dialog to remain in its top layer in fullscreen. */
+
 	portalContainer?: HTMLElement | null;
 }
 
@@ -40,7 +39,6 @@ const RGB_LABELS = ["紅色 R", "綠色 G", "藍色 B"] as const;
 const FALLBACK = "#42493f";
 const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
 
-/** Feature-local color editor with a reversible draft and an explicit commit. */
 export function DescriptionColorPicker({
 	value,
 	onApply,

@@ -16,11 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// RequestTransfer 是訂單完成後把這張訂單應收的款項轉給賣家的入口（D6、D13；訂單一方的 GrantPayment 呼叫）：在一個 transaction 內依序鎖付款列與訂單應收列、確認已入帳，
-// 寫一筆 PENDING 轉帳（金額是訂單應收金額扣掉這張訂單的非失敗退款，賣家收款帳戶的外部 ID 寫成快照；帳戶必須已開通轉帳）並排入轉帳 job；provider 在 transaction 外由 job 呼叫（規則 5）。
-// 冪等（D-G）：這張訂單應收已有有效（PENDING、SUCCEEDED 或 ANOMALY）轉帳時一律回傳它（成功，不再檢查付款狀態與賣家帳戶，重複呼叫不會得到 FailedPrecondition），由唯一索引 transfers_active_order 守，不寫第二筆；
-// 同一筆付款別張訂單的轉帳互不影響。只有沒有有效轉帳時，付款未入帳、賣家帳戶未開通或沒有可轉的金額（這張訂單的退款全部 SUCCEEDED 而涵蓋整張應收；涵蓋整張但還有進行中的退款時仍寫列，
-// 暫定金額是進行中退款的加總，claim 會重算）才是 FailedPrecondition（FAILED 的轉帳不佔位，之後再呼叫會建新的一筆、換新鍵）。訂單不存在回 NotFound。呼叫方不能在 transaction 內呼叫。
 func (s *Service) RequestTransfer(ctx context.Context, orderNo string) (model.Transfer, error) {
 	if err := s.requireProvider(); err != nil {
 		return model.Transfer{}, err
@@ -131,16 +126,6 @@ func toTransfer(r store.PaymentTransfer) model.Transfer {
 	return t
 }
 
-// Transfer 是轉帳 job（payment.transfer_create）的內容：列還是 PENDING 時依結果三分收斂（ADR D68）。
-//   - 呼叫前先 claim（claimTransfer）：這把鍵的第一次送出在一個獨立的 transaction 內鎖付款列、以「付款金額減非失敗退款」算定金額並與 called_at 一起寫入，算出不大於 0 就不呼叫 provider、
-//     轉帳進 FAILED（fully_refunded）；之後帶列上的冪等鍵與金額、付款的 charge 建立轉帳（source_transaction），成功在新的 transaction 寫外部 ID 與 SUCCEEDED，並讓等待中的退款撤回開始。
-//   - provider 終局拒絕（ErrPermanent）進 FAILED（job 完成，不回錯誤）；可重試拒絕（ErrRetryableRefusal，例如平台餘額不足）換新冪等鍵、清掉 called_at（下一次送出重新 claim、重算金額）並回錯誤由 River 重試，不計任何期限。
-//   - 結果不明回錯誤，River 與週期掃描以同一把鍵重送，直到 ResendWindow；之後不再呼叫 provider，只以 FindTransfer 依嘗試 ID 查回：找到就收下，
-//     查無要滿 NotFoundAfter 才進 FAILED（之後 RequestTransfer 才建得出新的一筆、換新鍵），未滿回錯誤稍後再查；查回連續失敗 LookupFailureLimit 次進 ANOMALY。
-//   - 付款沒有 charge、provider 回的外部 ID 或金額與列不符進 ANOMALY（佔住唯一索引、補掃不再重試、發 MoneyAnomaly；job 完成）。
-//
-// 已不是 PENDING 的列什麼都不做。退款涵蓋整筆付款但還有進行中的（errRefundsInFlight）時記警示 log（轉帳與擋住它的退款 ID）並回該錯誤，不受 final 影響，job 以 snooze 等它們終局。
-// final 為 true 時其他暫時性失敗只記警示 log 並回 nil，留給週期掃描。呼叫方不能在 transaction 內呼叫。
 func (s *Service) Transfer(ctx context.Context, transferID uuid.UUID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction

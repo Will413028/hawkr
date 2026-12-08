@@ -23,11 +23,6 @@ import {
 } from "../src/app/admin/merchants/[id]/measure";
 import { SERVER_TEXT, why } from "./fixtures/measure-unavailability";
 
-/**
- * 措施詳情頁的對話框與註記區塊實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）：
- * 修改措施的欄位限制與原因、送出鍵在沒改任何欄位時停用、版本衝突時保留輸入；裁定的選項、勾選與提示；內部註記的時間軸與新增。
- */
-
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,
@@ -146,7 +141,7 @@ function mount(element: unknown, transport: unknown = transportWith({})) {
 	return {
 		queryClient,
 		mount: () => render(element),
-		/** 同一個根換上新的 props（例如重讀後的措施），元件狀態保留。 */
+
 		rerender: render,
 	};
 }

@@ -1,14 +1,3 @@
-/**
- * The single seam to GA4's gtag.js. Everything is gated on `env.gaId`
- * (empty → disabled, so dev/stage never emit). Dispatch goes through
- * `window.gtag` directly once bootstrapped. Commands emitted before bootstrap
- * stay in a module queue; `bootstrapGtag()` writes the required js/config
- * commands first, then flushes them so the privacy-normalized manual page_view
- * cannot be lost or appear before the GA4 configuration. Automatic page views
- * stay disabled: gtag would otherwise emit the raw browser URL before the App
- * Router observer can remove request/conversation identifiers.
- */
-
 import { getEnv } from "@/lib/config/env";
 import {
 	isAssistantAnalyticsRoute,
@@ -78,11 +67,6 @@ function currentSafePageContext(): AnalyticsPageContext | null {
 	};
 }
 
-/**
- * Establish the GA command queue without inserting any DOM nodes. Analytics
- * calls that occurred during hydration are flushed only after js/config, while
- * the external gtag.js script itself may load later behind the document barrier.
- */
 export function bootstrapGtag(gaId: string): void {
 	if (typeof window === "undefined" || !gaId) return;
 	if (bootstrappedGaId === gaId) return;
@@ -106,10 +90,6 @@ export function bootstrapGtag(gaId: string): void {
 	bootstrappedGaId = gaId;
 }
 
-/**
- * Update the Google tag's SPA context before sending the virtual page_view.
- * Automatic events emitted afterwards inherit only the sanitized page values.
- */
 export function updatePageContext(context: AnalyticsPageContext): void {
 	if (!isEnabled()) return;
 	gtagSafe("config", getEnv().gaId, {
@@ -119,7 +99,6 @@ export function updatePageContext(context: AnalyticsPageContext): void {
 	});
 }
 
-/** Fire a GA4 event. No-op when disabled. */
 export function track(eventName: string, params: GA4EventParams = {}): void {
 	if (!isEnabled()) return;
 	let safeParams = params;
@@ -163,18 +142,11 @@ export function track(eventName: string, params: GA4EventParams = {}): void {
 	gtagSafe("event", eventName, safeParams);
 }
 
-/** Set categorical GA4 user properties (role, login_method, …). */
 export function setUserProperties(props: Record<string, string>): void {
 	if (!isEnabled()) return;
 	gtagSafe("set", "user_properties", props);
 }
 
-/**
- * Consent Mode v2 update hook. Unused by default (no banner, full analytics);
- * a future banner calls this on the user's choice. To switch to a
- * consent-gated model, also emit gtag("consent","default",{denied}) before the
- * bootstrap config command.
- */
 export function setConsent(granted: boolean): void {
 	if (!isEnabled()) return;
 	const state = granted ? "granted" : "denied";
@@ -186,7 +158,6 @@ export function setConsent(granted: boolean): void {
 	});
 }
 
-/** Test-only reset for the module-scoped pre-bootstrap command queue. */
 export function __resetGtagForTest(): void {
 	pendingCommands = [];
 	bootstrappedGaId = "";

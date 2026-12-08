@@ -43,8 +43,6 @@ func newIssuers(refs ...int64) *tIssuers {
 	return r
 }
 
-// GetByRef 照 GetInvoiceIssuerByRef：查無回 9330（repository 的 notFound 映射），
-// usecase 必須把它翻成 9320，否則「還沒有 issuer」與「有 issuer 但沒送過審」對外可分辨。
 func (r *tIssuers) GetByRef(_ context.Context, _ string, refID int64) (domain.Issuer, error) {
 	row, ok := r.byRef[refID]
 	if !ok {
@@ -102,9 +100,6 @@ func (r *tProfiles) GetByID(_ context.Context, id int64) (domain.SellerTaxProfil
 	return domain.SellerTaxProfile{}, pkgerrors.NewBusiness(bizcode.SellerTaxProfileNotFound, "not found")
 }
 
-// ConfirmReceiptAuthorization 重現端點 29 那一句 CAS 的兩個 WHERE 述詞
-// （資格必須是 APPROVED_INVOICE_EXEMPT ＋ 樂觀鎖）。無條件回 true 會讓 9335／9322
-// 兩支陰性全綠而什麼都沒驗到。
 func (r *tProfiles) ConfirmReceiptAuthorization(_ context.Context, in domain.ConfirmReceiptAuthorization) (bool, error) {
 	if r.casFails {
 		return false, nil
@@ -166,7 +161,6 @@ func (r *tProfiles) mutate(id int64, guard func(domain.SellerTaxProfile) bool, f
 	return false
 }
 
-// ResetToDraft 照 ResetSellerTaxProfileToDraft：allowed-from ＋ 冷卻，**無 version 述詞**。
 func (r *tProfiles) ResetToDraft(_ context.Context, id int64, now time.Time) (bool, error) {
 	r.resetCalls++
 	return r.mutate(id, func(p domain.SellerTaxProfile) bool {
@@ -192,11 +186,6 @@ func (r *tProfiles) UpdateDraft(_ context.Context, in domain.UpdateSellerTaxDraf
 	}), nil
 }
 
-// Submit 模擬 T02 的**單一句** UPDATE：五欄同進同出。
-//
-// 🔴 attestation 兩欄與狀態／時鐘欄寫在同一個 mutate 內是刻意的鏡像——真實 SQL
-// 就是一句（見 db/queries/seller_tax_profiles.sql）。若把它們拆成兩次 mutate，
-// fake 會比 production 寬鬆，而「送審成功 ⇒ 條款必已簽」的測試就會失去鑑別力。
 func (r *tProfiles) Submit(_ context.Context, id, ver int64, attestationVersion string, attestedBy int64, until, now time.Time) (bool, error) {
 	r.submitCalls++
 	return r.mutate(id, func(p domain.SellerTaxProfile) bool {
@@ -239,16 +228,6 @@ func (r *tProfiles) RequestSupplement(_ context.Context, id, ver int64, note str
 	}), nil
 }
 
-// Approve **鏡射兩條 DB CHECK**（chk_stp_required_needs_taxid／chk_stp_exempt_no_taxid）。
-//
-// 🔴 為什麼替身要做這件事（#3089 B 組）：這兩條 CHECK 是 ApproveSellerTaxProfile
-// 那句 SQL 的檔頭逐字指名的守衛——「差別由 DB 層擋 ⇒ 共用一句不會放行錯誤組合
-// （傳錯值當場 23514）」。替身不鏡射它們，測試就會**對一個在真實 DB 上必定 23514
-// 的組合回綠**，而 23514 冒泡到使用者面前就是 HTTP 500。
-//
-// 實測：本鏡射加上之前，TestTaxProfile_Decide_CompatibilityMatrix 對
-// 「EXEMPT ＋ profile 帶統編」是綠的，而那正是 #3089 B 組第 5 項的實例
-// （dev 實打 HTTP 500）。**替身沒鏡射真實守衛**是本輪清理的缺陷類之一。
 func (r *tProfiles) Approve(_ context.Context, in domain.ApproveSellerTaxProfile) (bool, error) {
 	for _, row := range r.byIssuer {
 		if row.ID != in.ID {
@@ -439,10 +418,6 @@ func wantBiz(t *testing.T, err error, code int32) {
 	}
 }
 
-// 陽性：全新賣家（沒有 issuer、沒有 profile）存草稿 ⇒ 兩列都建起來，狀態 DRAFT。
-//
-// 這是本服務**唯一**的 invoice_issuers 建列點：它不成立，seller_tax_profiles 的 FK
-// 永遠找不到對象，整條 S02 一列都建不出來。
 func TestTaxProfile_SaveDraft_CreatesIssuerAndProfile(t *testing.T) {
 	e := newTaxEnv(t)
 	delete(e.issuers.byRef, tStoreA)
@@ -476,10 +451,6 @@ func TestTaxProfile_SaveDraft_CreatesIssuerAndProfile(t *testing.T) {
 	}
 }
 
-// 陰性（IDOR）：保留清單不是自己的 key ⇒ 400，而且**一份資產都不會被轉正**。
-//
-// 少了這道檢查，賣家可以把別人的 objectKey 塞進自己的佐證列，而那些 key 會被 ADM
-// 在複審時下載。
 func TestTaxProfile_SaveDraft_RejectsForeignEvidenceKeyBeforeFinalize(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 
@@ -496,7 +467,6 @@ func TestTaxProfile_SaveDraft_RejectsForeignEvidenceKeyBeforeFinalize(t *testing
 	}
 }
 
-// 陰性（狀態機）：SUBMITTED 的賣家不得就地改內容 ⇒ 9321，且**資料未被改動**。
 func TestTaxProfile_SaveDraft_StateInvalid(t *testing.T) {
 	e := newTaxEnv(t, profileAt("SUBMITTED"))
 	before := e.profiles.byIssuer[tIssuerA]
@@ -511,7 +481,6 @@ func TestTaxProfile_SaveDraft_StateInvalid(t *testing.T) {
 	}
 }
 
-// 陰性（樂觀鎖）：版本不符 ⇒ 9322。
 func TestTaxProfile_SaveDraft_VersionConflict(t *testing.T) {
 	row := profileAt("DRAFT")
 	row.Version = 3
@@ -524,9 +493,6 @@ func TestTaxProfile_SaveDraft_VersionConflict(t *testing.T) {
 	}
 }
 
-// 陰性（換發失敗即中止）：FinalizeImages 失敗 ⇒ DB 一個字都不寫。
-//
-// 放行的後果是 evidence_object_keys 少了那一份，而草稿存檔看起來是成功的。
 func TestTaxProfile_SaveDraft_FinalizeFailureWritesNothing(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 	e.evidence.err = errors.New("media down")
@@ -565,8 +531,6 @@ func TestTaxProfile_Submit_DraftToSubmitted(t *testing.T) {
 	}
 }
 
-// T02 守衛②：evidence_object_keys 為空 ⇒ **400 而不是 9321**（§7.3.3 逐字）。
-// 兩者的下一步完全不同：一個要補檔、一個要等審核。
 func TestTaxProfile_Submit_RequiresEvidence(t *testing.T) {
 	row := profileAt("DRAFT")
 	row.EvidenceObjectKeys = json.RawMessage(`[]`)
@@ -581,7 +545,6 @@ func TestTaxProfile_Submit_RequiresEvidence(t *testing.T) {
 	}
 }
 
-// T02 守衛①：必填欄位不齊 ⇒ 400。
 func TestTaxProfile_Submit_RequiresCompleteIdentity(t *testing.T) {
 	row := profileAt("DRAFT")
 	row.LegalName = nil
@@ -593,7 +556,6 @@ func TestTaxProfile_Submit_RequiresCompleteIdentity(t *testing.T) {
 	}
 }
 
-// T01 重申：REJECTED ＋ 冷卻已過 ⇒ 先回 DRAFT 再 T02，一次請求走完兩條邊。
 func TestTaxProfile_Submit_ReapplyAfterCooldown(t *testing.T) {
 	row := profileAt("REJECTED")
 	past := tNow.Add(-time.Hour)
@@ -612,8 +574,6 @@ func TestTaxProfile_Submit_ReapplyAfterCooldown(t *testing.T) {
 	}
 }
 
-// 陰性（冷卻）：REJECTED ＋ 冷卻未到 ⇒ **9324 ＋ data**（preserveData，HTTP 200），
-// 不是 9321：前端要靠 data.reapplyCooldownUntil 顯示倒數。
 func TestTaxProfile_Submit_CooldownBlocked(t *testing.T) {
 	row := profileAt("REJECTED")
 	future := tNow.Add(3 * 24 * time.Hour)
@@ -635,17 +595,12 @@ func TestTaxProfile_Submit_CooldownBlocked(t *testing.T) {
 	}
 }
 
-// 陰性（Tier A）：別人的 store_id ⇒ 9320，與「查無」同一個出口。
 func TestTaxProfile_Submit_ForeignStoreIsNotFound(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 	_, err := e.uc.Submit(context.Background(), SubmitTaxProfileInput{StoreID: tStoreB, AcceptedTerms: true})
 	wantBiz(t, err, bizcode.SellerTaxProfileNotFound)
 }
 
-// 陽性：勾了條款送審 ⇒ 狀態、兩個時鐘欄、條款兩欄**一起**落庫。
-//
-// 🔴 這一支只證明「有寫」，證明不了「同時寫」。原子性由
-// TestTaxProfile_Submit_AttestationIsWrittenInTheSameStatement 守。
 func TestTaxProfile_Submit_AcceptedTermsRecordsAttestation(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 
@@ -672,11 +627,6 @@ func TestTaxProfile_Submit_AcceptedTermsRecordsAttestation(t *testing.T) {
 	}
 }
 
-// 稽核：條款簽署必須留下**是誰簽的**（自然人），不只是簽了哪一版。
-//
-// 🔴 裁決 C 之後端點 19 是絕大多數賣家**唯一**的簽署動作 ⇒ 這裡缺 actor，
-// 那份「審核期間發票由賣家自行開立、責任在賣家」的憑據就查不到簽署主體。
-// 端點 22（補簽）本來就有帶，主路徑反而沒有——這一支把兩條路徑拉齊。
 func TestTaxProfile_Submit_RecordsSigningAccount(t *testing.T) {
 	const actor int64 = 4242
 	e := newTaxEnv(t, profileAt("DRAFT"))
@@ -706,12 +656,6 @@ func TestTaxProfile_Submit_RecordsSigningAccount(t *testing.T) {
 	}
 }
 
-// 🔴 **原子性**：條款兩欄與狀態／時鐘欄必須由**同一句** UPDATE 寫。
-//
-// 鑑別力來源：fake 的 Submit 只在 attestationVersion 非空時才寫條款兩欄，且與狀態
-// 同在一次 mutate 內 ⇒ 若 production 改成「先 Submit 再另外一句 Attest」，
-// usecase 傳進來的 attestationVersion 會是空字串，本測試當場紅。
-// 換句話說：把兩個寫入拆開，這一支就抓得到，不必等到真的有人在交易外呼叫。
 func TestTaxProfile_Submit_AttestationIsWrittenInTheSameStatement(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 
@@ -731,12 +675,6 @@ func TestTaxProfile_Submit_AttestationIsWrittenInTheSameStatement(t *testing.T) 
 	}
 }
 
-// 🔴 **陰性**：accepted_terms=false ⇒ 9325，且**一筆都不寫**。
-//
-// 兩個斷言缺一不可：
-//   - 狀態不變：賣家沒有被推進 SUBMITTED
-//   - repo 零呼叫：證明判定發生在交易**之前**。只斷言狀態的話，把判定挪進交易內
-//     （寫了再 rollback）照樣綠，而那會讓 REJECTED 的入邊先做掉 T01 ResetToDraft。
 func TestTaxProfile_Submit_RejectsUnacceptedTerms(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 	before := e.profiles.byIssuer[tIssuerA]
@@ -763,12 +701,6 @@ func TestTaxProfile_Submit_RejectsUnacceptedTerms(t *testing.T) {
 	}
 }
 
-// 🔴 陰性 ×「重申」入邊：REJECTED ＋ 冷卻已過 ＋ 未勾條款 ⇒ 9325，
-// 且**連 T01 ResetToDraft 都不做**。
-//
-// 這一支是上一支抓不到的那一半：REJECTED 的路徑上 ResetToDraft 會真的改狀態，
-// 判定若在交易內，賣家的 review_status 會先變 DRAFT 再 rollback ——最終值相同，
-// 只有呼叫次數看得出差別。
 func TestTaxProfile_Submit_UnacceptedTermsDoesNotResetRejected(t *testing.T) {
 	row := profileAt("REJECTED")
 	past := tNow.Add(-time.Hour)
@@ -789,12 +721,6 @@ func TestTaxProfile_Submit_UnacceptedTermsDoesNotResetRejected(t *testing.T) {
 	}
 }
 
-// T04 仍走得通（裁決 C 逐字：「T04 保留給補簽等例外路徑」）。
-//
-// 🔴 這不是多餘的重複：裁決把簽署搬到端點 19 之後，很容易以為 T04 就此死掉。
-// 實際上端點 19 之後的列仍是 SUBMITTED（狀態值沒變），而 SUBMITTED 正是
-// AttestSellerSelfIssue 的 allowed-from ⇒ 補簽路徑完整保留，且它是唯一
-// 能把賣家推進 SELF_ISSUE_PENDING 的邊。
 func TestTaxProfile_Submit_ThenAttestStillReachesSelfIssuePending(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 
@@ -815,10 +741,6 @@ func TestTaxProfile_Submit_ThenAttestStillReachesSelfIssuePending(t *testing.T) 
 	}
 }
 
-// 端點 22：回送的條款版本必須是**當期**版本（58A §S04「不符後端回 400」）。
-//
-// 沒有這一句，賣家可以簽下一個平台從未發布過的版本字串，而那份記錄是
-// 「審核期間由賣家自行開票、責任在賣家」的唯一書面憑據。
 func TestTaxProfile_AcceptAttestation_RejectsStaleTermsVersion(t *testing.T) {
 	e := newTaxEnv(t, profileAt("SUBMITTED"))
 
@@ -833,15 +755,6 @@ func TestTaxProfile_AcceptAttestation_RejectsStaleTermsVersion(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// 端點 20：賣家申請延長
-// ---------------------------------------------------------------------------
-// 稽核：端點 18／20 也要留下**是誰做的**（backend#3048）。
-//
-// 🔴 這不是「本設計不記 actor」而是同一份設計漏了兩支：同一張表、同一個 actor_type，
-// 8 個 reason_code 裡 6 個記得到、2 個記不到（dev 實查 SELLER_TAX_DRAFT_CREATED 6 筆
-// 全 NULL、SELLER_TAX_EXTENSION_REQUESTED 3 筆全 NULL，而 SELLER_TAX_SUBMITTED 全有）。
-// 根因是那兩支的 proto request 根本沒有 actor 欄位，usecase 只好寫死 nil。
 func TestTaxProfile_SaveDraft_RecordsActorOnCreation(t *testing.T) {
 	const actor int64 = 5151
 	e := newTaxEnv(t)
@@ -925,7 +838,6 @@ func TestTaxProfile_RequestExtension_RecordsHistoryWithoutStateChange(t *testing
 	}
 }
 
-// 陰性：已延長過 ⇒ 9323。UI 不渲染 CTA，但後端仍必須擋——UI 隱藏不是授權。
 func TestTaxProfile_RequestExtension_AlreadyUsed(t *testing.T) {
 	row := profileAt("SELF_ISSUE_PENDING")
 	row.ExtensionCount = 1
@@ -937,7 +849,6 @@ func TestTaxProfile_RequestExtension_AlreadyUsed(t *testing.T) {
 	wantBiz(t, err, bizcode.SellerTaxExtensionAlreadyUsed)
 }
 
-// 陰性（狀態機）：UNDER_REVIEW 不是 EXTEND 的來源狀態 ⇒ 9321。
 func TestTaxProfile_RequestExtension_StateInvalid(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 	_, err := e.uc.RequestExtension(context.Background(), RequestTaxExtensionInput{
@@ -976,7 +887,6 @@ func TestTaxProfile_AcceptAttestation_SubmittedToSelfIssuePending(t *testing.T) 
 	}
 }
 
-// 陰性（狀態機）：DRAFT 不是 T04 的來源狀態 ⇒ 9321，資料未改動。
 func TestTaxProfile_AcceptAttestation_StateInvalid(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 	before := e.profiles.byIssuer[tIssuerA]
@@ -1007,8 +917,6 @@ func TestTaxProfile_AcceptAttestation_RejectsUnaccepted(t *testing.T) {
 	}
 }
 
-// 相容表逐格驗：每一列必須逐字等於 §7.3.3 對應轉移的來源狀態欄。
-// 多一個值 ⇒ CAS rows=0 靜默失敗；少一個值 ⇒ 合法決策被 9348 擋掉。
 func TestTaxProfile_Decide_CompatibilityMatrix(t *testing.T) {
 	statuses := []string{
 		"DRAFT", "SUBMITTED", "UNDER_REVIEW", "SUPPLEMENT_REQUIRED", "SELF_ISSUE_PENDING",
@@ -1042,8 +950,6 @@ func TestTaxProfile_Decide_CompatibilityMatrix(t *testing.T) {
 	}
 }
 
-// 陽性：APPROVE_INVOICE_REQUIRED 寫 approved_at ＋ approval_valid_until（預設 365 天），
-// 並寫一筆稽核 ＋ 一則 P11。
 func TestTaxProfile_Decide_ApproveWritesAllFourArtifacts(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 
@@ -1073,12 +979,6 @@ func TestTaxProfile_Decide_ApproveWritesAllFourArtifacts(t *testing.T) {
 	}
 }
 
-// #3049：ADM 核定「應開統一發票」而賣家沒填統編 ⇒ 必須回業務碼，不得讓
-// chk_stp_required_needs_taxid 變成第一道防線（23514 冒泡成 500，並把 relation 名、
-// constraint 名與 SQLSTATE 外送給瀏覽器）。
-//
-// 這是 A03 的**正常結果之一**不是邊角：S02 表單逐字寫「免用統一發票的自然人賣家可留空」、
-// A03 逐字寫「賣家自述不是平台的判定結果」⇒ 賣家照著填、ADM 照著判就會走到這裡。
 func TestTaxProfile_Decide_ApproveRequiredWithoutTaxIDIsBusinessError(t *testing.T) {
 	p := profileAt("SELF_ISSUE_PENDING")
 	p.ClaimedObligation = codemeta.SellerTaxObligationExempt.Value
@@ -1096,8 +996,6 @@ func TestTaxProfile_Decide_ApproveRequiredWithoutTaxIDIsBusinessError(t *testing
 	}
 }
 
-// legal_name 與 tax_id 同在那條 CHECK 裡，守衛必須涵蓋兩者
-// ——只擋一半，另一半照樣 500。
 func TestTaxProfile_Decide_ApproveRequiredWithoutLegalNameIsBusinessError(t *testing.T) {
 	p := profileAt("UNDER_REVIEW")
 	p.LegalName = nil
@@ -1111,8 +1009,6 @@ func TestTaxProfile_Decide_ApproveRequiredWithoutLegalNameIsBusinessError(t *tes
 	wantBiz(t, err, bizcode.InvoiceTaxApprovalIdentityIncomplete)
 }
 
-// 🔴 陽性對照：補上統編後**必須成功**轉 APPROVED_INVOICE_REQUIRED。
-// 只驗「不再 500」分不清「修好了」與「整條路徑被關掉」。
 func TestTaxProfile_Decide_ApproveRequiredSucceedsOnceIdentityComplete(t *testing.T) {
 	p := profileAt("SELF_ISSUE_PENDING")
 	p.ClaimedObligation = codemeta.SellerTaxObligationExempt.Value
@@ -1131,9 +1027,6 @@ func TestTaxProfile_Decide_ApproveRequiredSucceedsOnceIdentityComplete(t *testin
 	}
 }
 
-// 🔴 陰性對照：同一位沒有統編的賣家按「核定免用統一發票」仍須成功。
-// chk_stp_exempt_no_taxid 反過來**禁止** EXEMPT 帶統編 ⇒ 新守衛套到這條路上就是把
-// 免用統一發票的賣家全部鎖死。
 func TestTaxProfile_Decide_ApproveExemptWithoutTaxIDStillSucceeds(t *testing.T) {
 	p := profileAt("SELF_ISSUE_PENDING")
 	p.ClaimedObligation = codemeta.SellerTaxObligationExempt.Value
@@ -1157,7 +1050,6 @@ func TestTaxProfile_Decide_ApproveExemptWithoutTaxIDStillSucceeds(t *testing.T) 
 	}
 }
 
-// REJECT 必寫 cooldown_until ＝ now + 7 天。少寫它，被駁回的賣家可以立刻無限重送。
 func TestTaxProfile_Decide_RejectSetsCooldown(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 	if _, err := e.uc.Decide(context.Background(), TaxDecisionInput{
@@ -1172,8 +1064,6 @@ func TestTaxProfile_Decide_RejectSetsCooldown(t *testing.T) {
 	}
 }
 
-// T16 自轉移：狀態不變、**不動任何時鐘欄位**，而且**不發 P11**
-// （事件叫 status_changed，發一則狀態沒變的出去，下游去重鍵會撞）。
 func TestTaxProfile_Decide_KeepUnderReviewTouchesNoClock(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 	before := e.profiles.byIssuer[tIssuerA]
@@ -1200,7 +1090,6 @@ func TestTaxProfile_Decide_KeepUnderReviewTouchesNoClock(t *testing.T) {
 	}
 }
 
-// REVOKE 需要二次確認：confirmed 缺席 ⇒ **400 而不是 9348**（§6.1.12 逐字）。
 func TestTaxProfile_Decide_RevokeNeedsConfirmation(t *testing.T) {
 	e := newTaxEnv(t, profileAt("APPROVED_INVOICE_REQUIRED"))
 	_, err := e.uc.Decide(context.Background(), TaxDecisionInput{
@@ -1226,7 +1115,6 @@ func TestTaxProfile_Decide_RevokeNeedsConfirmation(t *testing.T) {
 	}
 }
 
-// APPROVE_INVOICE_EXEMPT 同樣需要二次確認。
 func TestTaxProfile_Decide_ApproveExemptNeedsConfirmation(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 	_, err := e.uc.Decide(context.Background(), TaxDecisionInput{
@@ -1269,8 +1157,6 @@ func TestTaxProfile_Decide_VersionConflict(t *testing.T) {
 	}
 }
 
-// 陽性：APPROVE 就地改寫 pending_valid_until ＋ extension_count = 1，**狀態不變**。
-// 基準是**原到期日**不是 now：以 now 起算會讓快到期的案子被延成完整的 30 天。
 func TestTaxProfile_DecideExtension_Approve(t *testing.T) {
 	e := newTaxEnv(t, profileAt("SELF_ISSUE_PENDING"))
 	before := e.profiles.byIssuer[tIssuerA]
@@ -1297,7 +1183,6 @@ func TestTaxProfile_DecideExtension_Approve(t *testing.T) {
 	}
 }
 
-// 陰性：已延長過 ⇒ 9323，且期限未被改動。
 func TestTaxProfile_DecideExtension_AlreadyUsed(t *testing.T) {
 	row := profileAt("SELF_ISSUE_PENDING")
 	row.ExtensionCount = 1
@@ -1313,7 +1198,6 @@ func TestTaxProfile_DecideExtension_AlreadyUsed(t *testing.T) {
 	}
 }
 
-// 陰性（狀態機）：UNDER_REVIEW 不是 T11 的來源狀態 ⇒ 9321。
 func TestTaxProfile_DecideExtension_StateInvalid(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 	_, err := e.uc.DecideExtension(context.Background(), TaxExtensionDecisionInput{
@@ -1322,7 +1206,6 @@ func TestTaxProfile_DecideExtension_StateInvalid(t *testing.T) {
 	wantBiz(t, err, bizcode.SellerTaxProfileStateInvalid)
 }
 
-// REJECT 不改狀態，但**仍要寫 invoice_admin_audit_logs**（§6.1.12 逐字）。
 func TestTaxProfile_DecideExtension_RejectStillAudits(t *testing.T) {
 	e := newTaxEnv(t, profileAt("SELF_ISSUE_PENDING"))
 	before := e.profiles.byIssuer[tIssuerA]
@@ -1359,14 +1242,6 @@ func TestTaxProfile_DecideExtension_InvalidDays(t *testing.T) {
 	}
 }
 
-// TestTaxProfile_Decide_CASRowsZeroIsNotSuccess 守住「rows=0 不得當成功」。
-//
-// 🔴 Go 端的相容表是**第一道**防線，它在正常路徑上就把不相容的決策擋掉 ⇒ CAS 的
-// !ok 分支只有在「另一個 pod 在同一瞬間改掉了狀態」時才走得到。本測試用 casFails
-// 直接構造那一格。
-//
-// 少了它，把 taxCASResult 的 !ok 改成 `return nil`（靜默失敗）**整組測試照樣綠**，
-// 而線上的症狀是：ADM 按下裁決、看到成功、狀態沒變、稽核卻記了一筆「已核准」。
 func TestTaxProfile_Decide_CASRowsZeroIsNotSuccess(t *testing.T) {
 	e := newTaxEnv(t, profileAt("UNDER_REVIEW"))
 	e.profiles.casFails = true
@@ -1381,7 +1256,6 @@ func TestTaxProfile_Decide_CASRowsZeroIsNotSuccess(t *testing.T) {
 	}
 }
 
-// 同一形狀套在賣家側：T02 的 CAS rows=0 必須回 9321，而不是回一個「送出成功」。
 func TestTaxProfile_Submit_CASRowsZeroIsNotSuccess(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 	e.profiles.casFails = true
@@ -1393,7 +1267,6 @@ func TestTaxProfile_Submit_CASRowsZeroIsNotSuccess(t *testing.T) {
 	}
 }
 
-// T11 的 CAS rows=0（extension_count 被另一個 ADM 搶先寫成 1）必須回 9323。
 func TestTaxProfile_DecideExtension_CASRowsZeroIsNotSuccess(t *testing.T) {
 	e := newTaxEnv(t, profileAt("SELF_ISSUE_PENDING"))
 	e.profiles.casFails = true
@@ -1407,8 +1280,6 @@ func TestTaxProfile_DecideExtension_CASRowsZeroIsNotSuccess(t *testing.T) {
 	}
 }
 
-// #3031：條款是**自然人的意思表示**（§6.1.7）——只有版本與時間、沒有人，
-// 爭議時舉不出簽署主體。三元組必須同一句寫（真實 SQL 就是一句）。
 func TestSubmit_RecordsAttestedByAccountID(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 
@@ -1427,10 +1298,6 @@ func TestSubmit_RecordsAttestedByAccountID(t *testing.T) {
 	}
 }
 
-// B 組第 4 項：賣家自填統編零格式驗證（chk_stp_tax_id）。
-//
-// 買家側的同型欄位一直都走 domain.IsBusinessTaxID ⇒ 兩側標準不一致，
-// 而不一致的那一側是 **HTTP 500**。
 func TestTaxProfile_SaveDraft_RejectsMalformedTaxID(t *testing.T) {
 	for _, tc := range []struct{ name, taxID string }{
 		{"七碼", "1234567"},
@@ -1454,9 +1321,6 @@ func TestTaxProfile_SaveDraft_RejectsMalformedTaxID(t *testing.T) {
 	}
 }
 
-// 🔴 陽性對照：合法統編與**空字串**都必須放行。
-// 只驗「非法會被擋」分不清「修好了」與「這個欄位再也存不進去」——
-// 空字串是合法輸入（還沒填／清掉重填，chk_stp_tax_id 允許 NULL）。
 func TestTaxProfile_SaveDraft_AcceptsValidAndEmptyTaxID(t *testing.T) {
 	for _, tc := range []struct{ name, taxID string }{
 		{"合法八碼", "12345678"},
@@ -1475,10 +1339,6 @@ func TestTaxProfile_SaveDraft_AcceptsValidAndEmptyTaxID(t *testing.T) {
 	}
 }
 
-// B 組第 5 項：APPROVE_INVOICE_EXEMPT 沒有守衛（chk_stp_exempt_no_taxid）。
-//
-// **#3049 的鏡像另一半**：那一次補了 REQUIRED 缺統編這一格，而對稱的
-// 「EXEMPT 卻帶著統編」原封不動地留著，可達性逐字對稱。
 func TestTaxProfile_Decide_ApproveExemptWithTaxIDIsBusinessError(t *testing.T) {
 	p := profileAt("UNDER_REVIEW")
 	e := newTaxEnv(t, p)
@@ -1495,11 +1355,6 @@ func TestTaxProfile_Decide_ApproveExemptWithTaxIDIsBusinessError(t *testing.T) {
 	}
 }
 
-// #3089 稽核 A-4：22001（欄位超長）與 CodeMeta 值域的守衛。
-//
-// 與 B 組三項同一個缺陷類，只是 SQLSTATE 不同（22001 vs 23514）——症狀一模一樣：
-// SQLSTATE 冒泡成 HTTP 500，賣家看到「系統錯誤」而不是可以照做的下一步。
-// 在此之前這四欄一個都沒守，只有 legal_name(120) 被守著。
 func TestTaxProfile_SaveDraft_GuardsFieldLengthsAndEntityType(t *testing.T) {
 	long := func(n int) string { return strings.Repeat("字", n) }
 	for _, tc := range []struct {
@@ -1528,8 +1383,6 @@ func TestTaxProfile_SaveDraft_GuardsFieldLengthsAndEntityType(t *testing.T) {
 	}
 }
 
-// 🔴 陽性對照：邊界值與空字串都必須放行。
-// 只驗「超長會被擋」分不清「修好了」與「這些欄位再也存不進去」。
 func TestTaxProfile_SaveDraft_AcceptsBoundaryLengths(t *testing.T) {
 	e := newTaxEnv(t, profileAt("DRAFT"))
 	if _, err := e.uc.SaveDraft(context.Background(), SaveTaxDraftInput{
@@ -1546,15 +1399,6 @@ func TestTaxProfile_SaveDraft_AcceptsBoundaryLengths(t *testing.T) {
 	}
 }
 
-// #3089 第 11 項：admNotes[].createdAt 讀整列 updated_at。
-//
-// 推動 updated_at 的是 BumpSellerTaxProfilePendingOrderCounters ——
-// **每一筆為該賣家建 document 的已付款訂單**都會打到它。
-// 症狀是 A03 上那則備註的時間隨接單量一直往前跳，而備註一個字都沒改。
-// #3051 是同一個形狀（credential_updated_at 被健康檢查每分鐘改寫）。
-//
-// 🔴 這一支驗的是 **SQL 的述詞**（review_note IS DISTINCT FROM …）而不是
-// Go 的欄位搬運：真正的保證在那一句 CASE WHEN 上，Go 這邊只是讀它。
 func TestSellerTaxProfileSQL_ReviewNoteAtOnlyMovesWhenNoteChanges(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "db", "queries", "seller_tax_profiles.sql"))
 	if err != nil {

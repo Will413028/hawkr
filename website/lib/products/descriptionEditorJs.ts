@@ -1,20 +1,3 @@
-/**
- * Bridge between Editor.js (the seller-facing block editor) and the backend's
- * `{ version: "1.0", blocks: ProductDescriptionBlock[] }` shape (02 §3.6
- * inline-run 模型) that the mobile apps also read.
- *
- *   Editor.js                       ⇄  backend block
- *   ──────────────────────────────────────────────────────────────
- *   paragraph (inline HTML)         ⇄  { type:"text", runs:[{text,bold,…,href}], style? }
- *   header (level 2 / 3)            ⇄  { type:"text", runs, style:{ fontSize, fontWeight:700 } }
- *   table  (withHeadings, content)  ⇄  { type:"table", tableJson }
- *   image (file.url)                ⇄  { type:"image", imageKey, stagedToken }
- *
- * Inline runs preserve per-segment bold / italic / underline / colour / link.
- * Paragraph-level style keeps only fontSize (heading) + textAlign. Legacy
- * `content` (no runs) is read as a single run for backward compatibility.
- */
-
 import type { OutputBlockData, OutputData } from "@editorjs/editorjs";
 import { resolveCdnUrl, toObjectKey } from "@/lib/media/cdn";
 import {
@@ -27,7 +10,6 @@ import {
 
 export const TABLE_CELL_ALIGN_ATTRIBUTE = "data-hk-cell-align";
 
-/** Heading level ⇄ backend fontSize (px string, matches BLOCK_FONT_SIZES). */
 const HEADER_SIZE_BY_LEVEL: Record<number, string> = { 2: "26px", 3: "20px" };
 
 function headerLevelForFontSize(fontSize?: string): number | null {
@@ -44,7 +26,6 @@ function escapeAttr(s: string): string {
 	return escapeHtml(s).replace(/"/g, "&quot;");
 }
 
-/** Plain-text fallback for non-DOM contexts (e.g. an accidental SSR call). */
 function stripTags(html: string): string {
 	return html
 		.replace(/<br\s*\/?>/gi, "\n")
@@ -57,7 +38,6 @@ function stripTags(html: string): string {
 		.replace(/&#39;/g, "'");
 }
 
-/** Normalise a CSS colour (hex or `rgb(...)`) to `#rrggbb`, or undefined. */
 export function toHexColor(raw: string | null | undefined): string | undefined {
 	if (!raw) return undefined;
 	const s = raw.trim().toLowerCase();
@@ -75,8 +55,6 @@ export function toHexColor(raw: string | null | undefined): string | undefined {
 	return undefined;
 }
 
-/** A single run → the inline HTML Editor.js understands (link outermost so a
- *  linked bold word round-trips). */
 function runToHtml(run: InlineRun): string {
 	let html = escapeHtml(run.text ?? "");
 	if (run.color) html = `<span style="color:${run.color}">${html}</span>`;
@@ -102,8 +80,6 @@ function styleKey(r: InlineRun): string {
 	].join("|");
 }
 
-/** Merge adjacent runs with identical style, drop empty — the canonical form
- *  that keeps save → reload → save idempotent (02 §3.6.1). */
 function normalizeRuns(runs: InlineRun[]): InlineRun[] {
 	const out: InlineRun[] = [];
 	for (const r of runs) {
@@ -168,7 +144,6 @@ function walkInline(node: Node, style: InlineRun, runs: InlineRun[]): void {
 	}
 }
 
-/** Editor.js inline HTML → normalized runs. */
 function htmlToRuns(html: string): InlineRun[] {
 	if (!html) return [];
 	if (typeof document === "undefined") {
@@ -182,8 +157,6 @@ function htmlToRuns(html: string): InlineRun[] {
 	return runs.some((run) => run.text.trim()) ? normalizeRuns(runs) : [];
 }
 
-/** Re-wrap legacy plain text (no runs) in the inline tags for whole-paragraph
- *  style captured on a previous save, so old rows still render before backfill. */
 function wrapLegacyInline(escapedText: string, style: BlockTextStyle): string {
 	let out = escapedText;
 	if (style.color) out = `<span style="color:${style.color}">${out}</span>`;
@@ -197,7 +170,6 @@ function isRenderableImage(url: string | undefined): url is string {
 	return !!url && url !== "__pending__" && url !== "__error__";
 }
 
-/** Name of the block tune that carries paragraph alignment in the editor. */
 const ALIGN_TUNE = "align";
 
 function tunesForStyle(
@@ -253,7 +225,6 @@ function tableCellFromEditorHtml(cellHtml: unknown): TableCell {
 	};
 }
 
-/** backend tableJson string → Editor.js table tool data. */
 function tableJsonToEditorData(tableJson: string | undefined): {
 	withHeadings: boolean;
 	content: string[][];
@@ -273,7 +244,6 @@ function tableJsonToEditorData(tableJson: string | undefined): {
 	return { withHeadings: !!model.withHeadings, content };
 }
 
-/** Editor.js table tool data → backend tableJson string. */
 function editorDataToTableJson(data: unknown): string | null {
 	const d = data as { withHeadings?: boolean; content?: unknown };
 	const content = Array.isArray(d?.content) ? (d.content as unknown[]) : [];
@@ -297,15 +267,12 @@ interface ListModel {
 	textAlign?: "center" | "right";
 }
 
-/** `@editorjs/list` item may be a plain HTML string (flat list) or a nested
- *  `{ content, items }` object — extract the item's own HTML either way. */
 function listItemHtml(item: unknown): string {
 	if (typeof item === "string") return item;
 	const o = item as { content?: unknown } | null;
 	return typeof o?.content === "string" ? o.content : "";
 }
 
-/** backend listJson string → Editor.js list tool data. */
 function listJsonToEditorData(listJson: string | undefined): {
 	style: "ordered" | "unordered";
 	items: string[];
@@ -329,7 +296,6 @@ function listJsonToEditorData(listJson: string | undefined): {
 	};
 }
 
-/** Editor.js list tool data → backend listJson string. */
 function editorDataToListJson(
 	data: unknown,
 	textAlign?: "center" | "right",
@@ -347,7 +313,6 @@ function editorDataToListJson(
 	});
 }
 
-/** backend description → Editor.js initial/render data. */
 export function toEditorData(
 	desc: ProductDescription | null | undefined,
 ): OutputData {
@@ -453,7 +418,6 @@ interface EditorImageData {
 	caption?: string;
 }
 
-/** Editor.js saved data → backend description (drops empty blocks). */
 export function fromEditorData(
 	data: OutputData | null | undefined,
 ): ProductDescription {

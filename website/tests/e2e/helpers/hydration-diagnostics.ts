@@ -10,14 +10,6 @@ function withoutHash(url: string): string {
 	return index === -1 ? url : url.slice(0, index);
 }
 
-/**
- * Names the mismatch behind a hydration error, which the production build
- * reports only as a minified code. Records the SSR HTML of main-frame
- * navigations and, when a hydration error appears as a pageerror or a console
- * error, attaches the SSR HTML, the client DOM and a short info file to the
- * running test. The capture is awaited before the page's context closes, and
- * it never throws or alters what a spec asserts.
- */
 export function captureHydrationDiagnostics(page: Page): void {
 	const testInfo = test.info();
 	const ssrByUrl = new Map<string, { url: string; body: string }>();

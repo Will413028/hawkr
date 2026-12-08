@@ -37,7 +37,6 @@ func next(more bool, lastID uuid.UUID) *model.RecordCursor {
 	return &model.RecordCursor{ID: lastID}
 }
 
-// ListPayments 是後台的付款清單（新的在前、keyset）；status 不是付款狀態回 InvalidInput，空字串不篩。
 func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after *model.RecordCursor, size int32) (model.PaymentRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.PaymentStatusValues(), f.Status) {
 		return model.PaymentRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "付款狀態不合")
@@ -83,7 +82,6 @@ func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after
 	return out, nil
 }
 
-// ListTransfers 是後台的轉帳清單（新的在前、keyset）；status 不是轉帳狀態回 InvalidInput，空字串不篩。
 func (s *Service) ListTransfers(ctx context.Context, f model.TransferFilter, after *model.RecordCursor, size int32) (model.TransferRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.TransferStatusValues(), f.Status) {
 		return model.TransferRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "轉帳狀態不合")
@@ -124,7 +122,6 @@ func (s *Service) ListTransfers(ctx context.Context, f model.TransferFilter, aft
 	return out, nil
 }
 
-// ListRefunds 是後台的退款清單（新的在前、keyset），每筆附撤回列；status 不是退款狀態回 InvalidInput，空字串不篩。
 func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *model.RecordCursor, size int32) (model.RefundRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.RefundStatusValues(), f.Status) {
 		return model.RefundRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "退款狀態不合")

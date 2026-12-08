@@ -4,25 +4,16 @@ import AppIcon from "@/components/shared/AppIcon";
 import { cn } from "@/lib/utils/cn";
 
 export interface ImageFallbackProps {
-	/**
-	 * Sizing/shape classes mirrored from the image (e.g. `w-16 h-16 rounded-md`)
-	 * so the placeholder occupies the exact same box as the image would have.
-	 */
 	className?: string;
-	/** Mirrors next/image `fill` — absolutely fills the positioned parent. */
+
 	fill?: boolean;
-	/** Pixel box of the image, used to scale the icon and decide caption visibility. */
+
 	width?: number;
 	height?: number;
-	/** Accessible + visible caption. Defaults to 圖片無法顯示. */
+
 	label?: string;
 }
 
-/**
- * Graceful stand-in for an image that is missing or failed to load. Instead of
- * the browser's broken-image glyph, it renders the `image` icon inside the
- * image's footprint and (when there is room) a "圖片無法顯示" caption.
- */
 export default function ImageFallback({
 	className,
 	fill,

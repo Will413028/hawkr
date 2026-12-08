@@ -30,16 +30,12 @@ func baseValid() *Config {
 	return c
 }
 
-// 前提檢查：baseValid 本身必須通過。少了這一支，下面每一條「期望轉紅」都可能是
-// 因為別的欄位不合法而紅的——那種綠燈完全沒有鑑別力（同 §13.4 ②類的「注入真問題
-// 後仍轉紅」要求）。
 func TestBaseValidConfigPasses(t *testing.T) {
 	if err := baseValid().Validate(); err != nil {
 		t.Fatalf("baseValid() 應該通過，卻回 %v", err)
 	}
 }
 
-// §4.5.8 驗收 #1：ALLOW_REAL=false ＋ 正式統編 ⇒ 對真實公司開出無法回收的真發票。
 func TestValidate_RejectsRealTaxIDWhenRealInvoiceDisallowed(t *testing.T) {
 	c := baseValid()
 	c.Amego.AllowRealInvoice = false
@@ -53,7 +49,6 @@ func TestValidate_RejectsRealTaxIDWhenRealInvoiceDisallowed(t *testing.T) {
 	}
 }
 
-// §4.5.8 驗收 #2：ALLOW_REAL=true ＋ 測試統編 ⇒ 開出的發票不進任何公司的帳。
 func TestValidate_RejectsTestTaxIDWhenRealInvoiceAllowed(t *testing.T) {
 	c := baseValid()
 	c.Amego.AllowRealInvoice = true
@@ -67,8 +62,6 @@ func TestValidate_RejectsTestTaxIDWhenRealInvoiceAllowed(t *testing.T) {
 	}
 }
 
-// §4.5.8 驗收 #3：反向失效。prod 沒開 ALLOW_REAL ⇒ 一張發票都開不出來，
-// 而且沒有任何錯誤訊號——「開不出來」比「開錯」更容易被當成沒有訂單。
 func TestValidate_RejectsProdWithoutAllowRealInvoice(t *testing.T) {
 	for _, env := range []string{"prod", "production", "PROD", " production "} {
 		t.Run(env, func(t *testing.T) {
@@ -83,9 +76,6 @@ func TestValidate_RejectsProdWithoutAllowRealInvoice(t *testing.T) {
 	}
 }
 
-// 判定依據必須是 AMEGO_ALLOW_REAL_INVOICE，**不是 Env == "prod"**（§4.6 W-21）。
-// 反向斷言：非 prod 環境開了 ALLOW_REAL 且配正式統編，是合法的（例如 staging 對
-// 真實統編做一次驗證）——把判準綁在 Env 上會誤擋這一格。
 func TestValidate_AllowRealIsTheGateNotEnvName(t *testing.T) {
 	c := baseValid()
 	c.Env = "dev"
@@ -96,9 +86,6 @@ func TestValidate_AllowRealIsTheGateNotEnvName(t *testing.T) {
 	}
 }
 
-// §4.5.8 驗收 #5：這一條驗的是「上面四條本身有沒有鑑別力」。
-// AMEGO_TEST_INVOICE 是比較的基準；把它換成別的值，#1／#2 的判定必須跟著翻轉。
-// 若換了基準四條全都不動，代表比較根本沒發生（例如兩邊都被當成空字串跳過）。
 func TestValidate_TestInvoiceIsActuallyTheBaseline(t *testing.T) {
 	c := baseValid()
 	c.Amego.TestInvoice = "99999999"
@@ -117,8 +104,6 @@ func TestValidate_TestInvoiceIsActuallyTheBaseline(t *testing.T) {
 	}
 }
 
-// 兩個統編都是必填。空字串會讓上面三條互斥斷言整段跳過（`!= ""` 的守衛），
-// 那正是「斷言存在但從不執行」的形狀 —— 所以缺值必須在更前面就被擋下。
 func TestValidate_TaxIDsAreRequired(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -141,17 +126,6 @@ func TestValidate_TaxIDsAreRequired(t *testing.T) {
 	}
 }
 
-// 加密金鑰：lookup key 與 master key 必須不同（§8.1.1(f)）。
-// 共用一把的後果不是「比較不安全」而是操作性的：master key 可隨時輪替，
-// 而 lookup key 一旦輪替全表 fingerprint 同時失效。
-// #3230：AMEGO_PLATFORM_INVOICE 為空時，**prod 的實際組合**必須能通過 Validate。
-//
-// 🔴 這一格只有單元測試驗得到。dev 的部署組合是 ENV=dev ＋ AllowReal=false ＋
-// PlatformInvoice==TestInvoice，走不到「ENV=prod 才觸發」那條斷言；而 prod 唯一會走的
-// 組合（ENV=prod ＋ AllowReal=true ＋ 平台統編空）在 dev 上根本不存在。
-// 把驗證全押在 dev 環境 ＝ 漏測 prod 真正會走的那條分支。
-//
-// 這一格若失守，症狀就是 #3230：pod 起不來 → 部署者設 replicas: 0 → 76 條發票路由全 503。
 func TestValidate_PlatformInvoiceOptional_ProdCombination(t *testing.T) {
 	c := baseValid()
 	c.Env = "prod"
@@ -163,12 +137,6 @@ func TestValidate_PlatformInvoiceOptional_ProdCombination(t *testing.T) {
 	}
 }
 
-// 平台統編為空**不得**讓 fail-closed 鬆一個位元：兩條 conflict 斷言的前提是
-// 「TestInvoice 與 PlatformInvoice 皆非空」，一旦有人填了值，兩個災難方向必須照樣被擋。
-//
-// （兩個方向各自的正例在 TestValidate_RejectsRealTaxIDWhenRealInvoiceDisallowed 與
-// TestValidate_RejectsTestTaxIDWhenRealInvoiceAllowed；本測試驗的是「放寬必填之後
-// 那兩條仍然生效」，而不是重複它們。）
 func TestValidate_OptionalPlatformInvoiceDoesNotWeakenGuards(t *testing.T) {
 	c := baseValid()
 	c.Amego.PlatformInvoice = "45444444"
@@ -194,8 +162,6 @@ func TestValidate_LookupKeyMustDifferFromMasterKey(t *testing.T) {
 	}
 }
 
-// 租約下界（§4.3.3）：租約必須大於單筆最壞耗時，否則持有者還在打 AMEGO
-// 就被另一個副本合法搶走 ⇒ 重複開票。編譯、測試、/metrics 全部正常。
 func TestValidate_LeaseMustExceedHTTPTimeout(t *testing.T) {
 	c := baseValid()
 	c.Schedule.IssueLeaseSeconds = 20
@@ -208,9 +174,6 @@ func TestValidate_LeaseMustExceedHTTPTimeout(t *testing.T) {
 	}
 }
 
-// credential_key_version 是 smallint（§5.1.3）。上界寫成 99999 的話，落在
-// (32767, 99999] 的值 boot 期會通過，卻在**寫入第一列憑證時**才撞 22003——
-// 那時錯誤出現在一個與設定無關的地方，而 pod 早就 Ready 了。
 func TestValidate_MasterKeyVersionRespectsSmallintUpperBound(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

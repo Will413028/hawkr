@@ -318,7 +318,6 @@ func TestSocialAppRejectsMalformedInput(t *testing.T) {
 	}
 }
 
-// 模組的拒絕（被店家封鎖的買家留言、被隱藏的留言不能改）原樣傳到 client，不被吞掉或改寫成成功。
 func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 	ctx := t.Context()
 	w := &fakeWrites{post: post(5), err: apperr.PermissionDenied("這家店已限制你在此互動")}
@@ -344,7 +343,6 @@ func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 	}
 }
 
-// 回應的 viewer_* 欄位依呼叫者此刻的身分：店主在自己店的貼文留言，回應仍帶店主的刪除與回覆權。
 func TestCreateCommentResponseForTheStoreOwner(t *testing.T) {
 	own := &seller.Store{StoreID: 5}
 	w := &fakeWrites{post: post(5)}

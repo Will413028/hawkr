@@ -46,7 +46,6 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 type OpenDialog = "deactivate" | "reactivate" | "revoke" | null;
 
-/** 已完成的治理動作（端點 45／67 共用一個形狀，時間欄各自不同）。 */
 type Completion =
 	| { kind: "deactivate"; data: DeactivateProviderAccountResultData }
 	| { kind: "revoke"; data: RevokeProviderAccountResultData };
@@ -71,17 +70,6 @@ function Field({
 	);
 }
 
-/**
- * 頁面級的結果橫幅。三個 tone 各自沿用既有的 class，**不新增色值**
- * （`tests/admin-color-ratchet.test.ts` 會擋新 hex，而這三個 tone 本來就都有既有樣式）。
- *
- * `danger` 用 `role="alert"`（要打斷），`success`／`warning` 用 `role="status"`
- * ＋ `aria-live="polite"`（不打斷，但兩分鐘的等待結束時要說話）。
- *
- * ⚠️ success 走 `Invoice.css` 自己的 `.invoice-success-notice` 而不是借
- * `.adm-authorization-notice`：後者住在 `DelegatedOperations.css`，一旦哪天這一頁不再
- * import 那張表，借來的 class 會變成零樣式而**不會有任何東西轉紅**（陷阱 C07）。
- */
 function ResultBanner({ result }: { result: ProviderVerifyResult | null }) {
 	if (!result) return null;
 	if (result.tone === "danger") {
@@ -117,11 +105,6 @@ export default function ProviderAccountDetailPage() {
 	const [banner, setBanner] = useState<ProviderVerifyResult | null>(null);
 	const [completion, setCompletion] = useState<Completion | null>(null);
 
-	/**
-	 * 冪等鍵。**送出失敗不換**（陷阱 T28），但**收到回應之後要換**：
-	 * `uq_invadmaudit_client_request` 是 `(actor, action, request_id)` 的唯一索引而插入走
-	 * `ON CONFLICT DO NOTHING` ⇒ 沿用同一把鍵的第二次操作會靜靜地不寫稽核列。
-	 */
 	const [idempotencyKey, setIdempotencyKey] = useState(
 		createProviderIdempotencyKey,
 	);
@@ -147,10 +130,6 @@ export default function ProviderAccountDetailPage() {
 	const actionPath = (action: string) =>
 		`${PROVIDER_ACCOUNTS_ENDPOINT}/${encodeURIComponent(storeId)}/${action}`;
 
-	/**
-	 * 業務碼分流。回 `true` ＝ 已經在頁面層處理掉（dialog 該關），
-	 * 回 `false` ＝ 交給呼叫端就地顯示（§B-3.1.5「錯誤就地顯示、不關 dialog」）。
-	 */
 	const routeBusinessError = (caught: unknown): boolean => {
 		if (!(caught instanceof ApiClientError)) return false;
 		setIdempotencyKey(createProviderIdempotencyKey());
@@ -174,13 +153,6 @@ export default function ProviderAccountDetailPage() {
 		return false;
 	};
 
-	/**
-	 * 端點 44｜重新測試連線。
-	 *
-	 * 唯讀、不產生任何發票；同步等 AMEGO ⇒ `timeoutMs` 130 秒。
-	 * 檢查結果的三種落點（OK／憑證錯／AMEGO 連不上）由回來的 `status` 決定 ——
-	 * 見 `providerVerifyResultOf` 的說明（端點 44 的 gateway handler 目前吃掉了 9331）。
-	 */
 	const healthCheck = useMutation({
 		mutationFn: async () => {
 			const res = await request<InvoiceEnvelope<SellerProviderAccountData>>(
@@ -233,7 +205,6 @@ export default function ProviderAccountDetailPage() {
 		},
 	});
 
-	/** 端點 45｜停用連線。成功後不自動離開，切「已完成」畫面。 */
 	const deactivate = useMutation({
 		mutationFn: async (reason: string) => {
 			const res = await request<
@@ -261,16 +232,6 @@ export default function ProviderAccountDetailPage() {
 		},
 	});
 
-	/**
-	 * 端點 66｜恢復連線。同步等 AMEGO ⇒ `timeoutMs` 130 秒。
-	 *
-	 * ⚠️ `confirmed: true` 固定帶上：58A 逐字「無 confirmed、沒有 checkbox」，但實作端
-	 * `usecase.ReactivateForAdmin` 對 `confirmed != true` 一律回 `ErrProviderConfirmRequired`
-	 * ⇒ 不帶就是 100% 失敗。畫面維持 58A 的樣子（不長出一個勾選框），值在 wire 上補齊。
-	 *
-	 * 🔴 成功**不代表回到 `ACTIVE`**：P15 是 `SUSPENDED → CREDENTIAL_VERIFYING → 驗證結果`。
-	 * banner 一律由回來的 `status` 決定，文案寫「已送出重新驗證」不寫「已恢復啟用」。
-	 */
 	const reactivate = useMutation({
 		mutationFn: async (reason: string) => {
 			const res = await request<InvoiceEnvelope<SellerProviderAccountData>>(
@@ -328,7 +289,6 @@ export default function ProviderAccountDetailPage() {
 		},
 	});
 
-	/** 端點 67｜撤銷連線。**不可逆**；成功後 `status` 變 `REVOKED`，治理 CTA 全數收起。 */
 	const revoke = useMutation({
 		mutationFn: async (reason: string) => {
 			const res = await request<

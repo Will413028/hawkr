@@ -21,7 +21,6 @@ type Binding struct {
 	Handle               func(context.Context, []byte) error
 }
 
-// Run 訂閱 durable queue，連線中斷後重新宣告；永久錯誤送 dead-letter queue。
 func Run(ctx context.Context, url string, bindings []Binding, isPermanent func(error) bool, log *slog.Logger) {
 	for ctx.Err() == nil {
 		if err := runOnce(ctx, url, bindings, isPermanent, log, drainTimeout); err != nil && ctx.Err() == nil {
@@ -126,8 +125,6 @@ func waitTimeout(wg *sync.WaitGroup, d time.Duration) {
 	}
 }
 
-// Process 以 ctx 執行 handler 並 ack 或 nack，回傳是否成功（永久錯誤送 DLQ 也算處理完）；暫時失敗時 nack 放回 queue，
-// 由呼叫端決定要不要等一下再接下一則。
 func Process(ctx context.Context, delivery amqp.Delivery, binding Binding, isPermanent func(error) bool, log *slog.Logger) bool {
 	if err := binding.Handle(ctx, delivery.Body); err != nil {
 		log.ErrorContext(ctx, "rabbitmq：處理事件失敗", "queue", binding.Queue, "error", err)

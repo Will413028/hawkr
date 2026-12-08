@@ -87,7 +87,6 @@ func TestOnboardingEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// GetMyOnboarding 把任務清單轉成契約：順序、id、state、action 與 LocalizedMessage 都設，complete 等於閘門，不出現 UNSPECIFIED。
 func TestGetMyOnboardingReturnsOrderedTasksAndTheGate(t *testing.T) {
 	m := &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusSubmitted}}
 	pay := &paymentModule{configured: true}
@@ -118,9 +117,6 @@ func TestGetMyOnboardingReturnsOrderedTasksAndTheGate(t *testing.T) {
 	}
 }
 
-// 讀取失敗只讓需要那個來源的任務是 UNKNOWN，方法本身成功（D26）：KYC 讀不到時平台審核是 UNKNOWN；KYC 已核准、收款帳戶讀不到時只有收款帳戶是 UNKNOWN。
-// 沒有收款帳戶列（NotFound）不是失敗。
-// mutation：KYC 讀取失敗時回錯誤 → 這個測試的 err 不是 nil，失敗。
 func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 	const (
 		review      = pb.OnboardingTaskId_ONBOARDING_TASK_ID_PLATFORM_REVIEW
@@ -166,8 +162,6 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 	}
 }
 
-// RefreshMyPaymentAccount 以呼叫者的店家同步重讀收款帳戶（D33），成功回空回應；重讀失敗原樣回錯誤（unavailable），不吞掉。
-// mutation：不呼叫 SyncAccountUnlessFresh → syncedFor 是空的，失敗；失敗時回 nil → 第二段的 err 是 nil，失敗。
 func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	pay := &paymentModule{}
 	h := &App{m: &onboardingModule{}, payments: pay, log: quietLog}
@@ -186,8 +180,6 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	}
 }
 
-// 兩個方法的契約屬性：GetMyOnboarding 唯讀（NO_SIDE_EFFECTS、effect Read、停權也能讀：宣告的能力不要求未停權），
-// RefreshMyPaymentAccount 是寫入（IDEMPOTENT、effect Write、停權時不能做）。
 func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 	read := declarations[sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure]
 	write := declarations[sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure]
@@ -205,7 +197,6 @@ func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 	}
 }
 
-// 開通任務依收款開通是否設定決定有沒有「開始設定」的下一步。
 func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T) {
 	for _, configured := range []bool{true, false} {
 		h := &App{m: &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}}, payments: &paymentModule{
@@ -231,7 +222,6 @@ func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T
 	}
 }
 
-// 後台的 GetStoreOnboarding 與賣家端是同一個函式：條件來自店家，後台讀不到草稿所以沒有申請就是「未送出」；讀取失敗只讓該項 UNKNOWN。
 func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	m := &onboardingAdminModule{store: storeWithGate(true, true)}
 	h := NewAdmin(m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, nil)
@@ -277,9 +267,6 @@ func paymentTask(t *testing.T, resp *pb.GetMyOnboardingResponse) *pb.OnboardingT
 	return nil
 }
 
-// 收款帳戶讀取結果的兩個旗標進任務：建立失敗（有帳戶列、沒有外部帳戶、有 create_failed_at）給聯絡客服；設定好但還沒有帳戶列是進行中且沒有下一步。
-// mutation 1：readPaymentAccount 不填 CreateFailed → 建立失敗的列變成「建立中」，失敗。
-// mutation 2：不填 Configured → 設定好但還沒有帳戶列的列變成「尚未開放」，失敗。
 func TestGetMyOnboardingReadsCreateFailedAndConfiguredFromPayment(t *testing.T) {
 	failedAt := time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
@@ -308,8 +295,6 @@ func TestGetMyOnboardingReadsCreateFailedAndConfiguredFromPayment(t *testing.T) 
 	}
 }
 
-// 停權的店家可以讀開通任務，但需要 CAP_STOREFRONT_WRITE 的下一步不給（NONE）；狀態不變。
-// mutation：OnboardingTasksOf 不看 Store.Can → 停權的列照給 SUBMIT_CERTIFICATION，失敗。
 func TestGetMyOnboardingGivesNoWriteActionsToASuspendedStore(t *testing.T) {
 	store := storeWithGate(false, false)
 	store.Sanctions = sanctionsOf(true)
@@ -325,8 +310,6 @@ func TestGetMyOnboardingGivesNoWriteActionsToASuspendedStore(t *testing.T) {
 	}
 }
 
-// GetMyOnboarding 的 log 是 App 自己的，不經儀表板的接線（Dashboard.Log 沒設也要記到）。
-// mutation：改回 h.dashboardLog() → 這個測試的 buffer 是空的，失敗。
 func TestGetMyOnboardingLogsToItsOwnLogger(t *testing.T) {
 	var buf bytes.Buffer
 	h := &App{m: &onboardingModule{kycErr: errors.New("壞了")}, payments: &paymentModule{}, log: slog.New(slog.NewTextHandler(&buf, nil))}

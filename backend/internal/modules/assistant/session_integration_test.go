@@ -29,7 +29,6 @@ func newDB(t *testing.T) *db.DB {
 	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "assistant", Dir: Migrations()}))
 }
 
-// ADK 公開的 session.Service 合格測試；每個子測試用全新的資料庫。
 func TestADKServiceConformance(t *testing.T) {
 	sessiontestsuite.RunServiceTests(t, sessiontestsuite.SuiteOptions{
 		SupportsUserProvidedSessionID: true,
@@ -117,7 +116,6 @@ func TestDuplicateCreateKeepsOriginalAndDoesNotWriteSharedState(t *testing.T) {
 	}
 }
 
-// Create、AppendEvent 在提交後才更新 live session，外層 transaction 之後 rollback 會讓記憶體分岔，所以在外層 transaction 內一律拒絕。
 func TestCreateAndAppendRefuseToRunInsideOuterTx(t *testing.T) {
 	d := newDB(t)
 	s := adksession.New(d)
@@ -140,8 +138,6 @@ func TestCreateAndAppendRefuseToRunInsideOuterTx(t *testing.T) {
 	}
 }
 
-// 規則 3：Get 的 session 列與 events 在同一份唯讀快照；快照不能開在 transaction 內，所以在外層 transaction 內呼叫會被 db 拒絕。
-// 若 Get 拆成兩個沒有快照的語句，這裡會成功而不是回 ErrSnapshotInTx。
 func TestGetReadsInOneSnapshot(t *testing.T) {
 	d := newDB(t)
 	s := adksession.New(d)

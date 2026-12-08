@@ -10,27 +10,17 @@ import { imageUri } from "@/lib/media/image";
 type CommonProps = Omit<ImageProps, "width" | "height" | "src"> & {
 	width?: number;
 	height?: number;
-	/** Override the caption shown by the fallback when the image can't load. */
+
 	fallbackLabel?: string;
 };
 
-/** 舊 REST 的圖片（object key 或網址），依 `preset` 組成媒體網址（buildImageUrl）。 */
 type LegacyImageProps = CommonProps & {
 	src?: ImageProps["src"];
 	image?: never;
-	/**
-	 * Named media-gateway derivative. Card surfaces should request the smallest
-	 * preset that preserves their rendered quality instead of downloading the
-	 * original object. Gate-off deployments keep the legacy CDN URL unchanged.
-	 */
+
 	preset?: ImagePreset;
 };
 
-/**
- * 對外 API（Connect）回的圖片：只把 `uri_template` 的 `{preset}` 換成 `preset`，不經過 buildImageUrl
- * （ADR 2026-09-25-api-image-uri-template D3）；值是 undefined 時顯示沒有圖片。preset 必填：API 的圖片
- * 不以原圖為預設（同一份 ADR 不選「以原圖為預設網址」的理由）。
- */
 type ApiImageProps = CommonProps & {
 	src?: never;
 	image: ApiImage | undefined;
@@ -44,12 +34,6 @@ function hasUsableSrc(src: ImageProps["src"]): boolean {
 	return src != null;
 }
 
-/**
- * `fill` has no intrinsic size, so it genuinely needs a `sizes` hint. A fixed
- * width/height box does not: telling the browser a 64px thumbnail may be
- * `100vw` makes it pick the largest derivative it can find for a slot it
- * already knows the size of.
- */
 const FILL_SIZES_DEFAULT = "(max-width: 768px) 100vw, 800px";
 
 export default function AppImage(allProps: AppImageProps) {

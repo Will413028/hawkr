@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// AcceptInput 是 AcceptSellerQuote 的輸入：ExpectedVersion 是買家看到的回價版本，ExpectedSellerFacingHash 是買家畫面上那份詢價內容的 hash。
 type AcceptInput struct {
 	BuyerID                                int64
 	RequestID, ClientRequestID, ResponseID uuid.UUID
@@ -23,11 +22,6 @@ type AcceptInput struct {
 	ExpectedSellerFacingHash               string
 }
 
-// Accept 接受賣家回價的指定版本並凍結成交價；同一個 transaction 鎖回價身分列、檢查、寫入接受單並排入建單的 job（OrderProvisioningArgs），任何一步失敗全部還原、不排 job。
-// 版本號不是正數、hash 是空的回 INVALID_ARGUMENT。重送同一個 ClientRequestID 且內容（需求、回價、版本、hash）相同回第一次的接受單（Replayed，先於其餘檢查，不再排 job），內容不同回 INVALID_ARGUMENT（client_request_id）。
-// 回價不屬於這位買家的這張需求回 NOT_FOUND；目前版本不是 ExpectedVersion 或該版已撤回回 ABORTED／VERSION_CONFLICT（seller_response）；賣家已停止寫入回 FAILED_PRECONDITION／RFQ_RECIPIENT_CLOSED；
-// 版本已過有效期限回 FAILED_PRECONDITION／RFQ_RESPONSE_EXPIRED；ExpectedSellerFacingHash 與伺服器從這次發布的核准與需求版本重算的值不符回 ABORTED／VERSION_CONFLICT（publication）；
-// 這張需求已有進行中的成交回 FAILED_PRECONDITION／RFQ_CHECKOUT_ALREADY_ACTIVE（有訂單時 metadata 的 orderNo 是既有訂單）。
 func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, error) {
 	switch {
 	case in.ExpectedVersion <= 0:

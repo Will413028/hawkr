@@ -1,15 +1,5 @@
 //go:build integration
 
-// C3 的核心不變式：`order.cancelled` 的 handler 全程在**一個交易**內，所以
-// invoice_inbox_events 上永遠不會留下一列非終態的 ORDER_CANCELLED。
-//
-// 🔴 為什麼一定要在真 DB 上驗：單元測試裡的 rollbackTx 是我自己寫的 snapshot/restore
-// ——它證明的是「我的 fake 會還原」，不是「pgx 的交易會還原」。把 handler 改成兩個
-// 獨立交易時，那個 fake 只要跟著改就照樣全綠。真 TxManager 沒有這個空間。
-//
-// 這一列若留得下來，它會是一列**沒有任何執行者**的孤兒：INV.dl 的兜底掃描
-// （FetchDueByType）只撈 ORDER_PAID，而 M30 invoice_inbox_stranded_rows 要 7 天後
-// 才看得到它——也就是說，失效與訊號之間有一週的靜默期。
 package mq
 
 import (
@@ -62,7 +52,6 @@ func (e *explodingCancelled) Insert(ctx context.Context, in domain.CancelledOrde
 	return e.CancelledOrderRepository.Insert(ctx, in)
 }
 
-// TestIntegration_OrderCancelledLeavesNoNonTerminalInboxRow 是本設計的載重測試。
 func TestIntegration_OrderCancelledLeavesNoNonTerminalInboxRow(t *testing.T) {
 	ctx := context.Background()
 	pool := mqTestPool(t)
@@ -123,11 +112,6 @@ func TestIntegration_OrderCancelledLeavesNoNonTerminalInboxRow(t *testing.T) {
 	}
 }
 
-// TestIntegration_OrderCancelledMarksProcessedInSameTx 是上一支的正向對照：
-// 一次就成功的路徑，inbox 列必須是 PROCESSED 且 processed_at 非空。
-//
-// 🔴 少了 processed_at 的斷言，「把 MarkProcessed 拿掉」只會讓 status 停在 RECEIVED
-// ——而上一支的 ④ 仍然會綠（業務列還在）。兩支合起來才蓋得住。
 func TestIntegration_OrderCancelledMarksProcessedInSameTx(t *testing.T) {
 	ctx := context.Background()
 	pool := mqTestPool(t)

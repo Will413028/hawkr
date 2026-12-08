@@ -1043,7 +1043,7 @@ function RulingModal({
 	title: string;
 	subtitle: string;
 	confirmLabel: string;
-	/** 不可逆的駁回用危險色；其餘用主色。 */
+
 	danger?: boolean;
 	submitting: boolean;
 	children: React.ReactNode;

@@ -37,7 +37,6 @@ import {
 } from "./payment-account";
 import type { usePaymentAccount } from "./use-store-detail";
 
-/** 錨點：審核待辦 PAYMENT_ACCOUNT_CREATE_FAILED 與 PAYMENT_ACCOUNT_PURGE_STUCK 的連結帶這個 hash（queue-item.ts）。 */
 export const PAYMENT_ACCOUNT_ANCHOR = "payment-account";
 
 export const REFRESHED_TEXT = "已重新整理";
@@ -82,7 +81,6 @@ function Field({
 	);
 }
 
-/** 收款帳戶卡（純呈現）：資料與動作由 PaymentAccountSection 接上。 */
 export function PaymentAccountCard({
 	state,
 	refreshing,
@@ -97,12 +95,12 @@ export function PaymentAccountCard({
 	state: PaymentAccountState;
 	refreshing: boolean;
 	retrying: boolean;
-	/** 重試關閉進行中。 */
+
 	purging: boolean;
 	onRefresh: () => void;
 	onRetryCreate: () => void;
 	onRetryPurge: () => void;
-	/** 「已在金流商處理，刪除對應」：由呼叫端先確認再送出。 */
+
 	onDeleteMapping: () => void;
 	onReload: () => void;
 }) {
@@ -253,10 +251,6 @@ export function PaymentAccountCard({
 	);
 }
 
-/**
- * 商家詳情放的收款帳戶區塊：資料來自頁面的 usePaymentAccount，動作的結果走頁面的 notice（onNotice，與重新綁定同一個結果區）。
- * 重新整理與重試建立的回應都直接寫進快取（重新整理是同步重讀，回應帶最新帳戶）。
- */
 export function PaymentAccountSection({
 	storeId,
 	payment,

@@ -108,8 +108,6 @@ func TestGetSellerReceiptAuthorization_EligibleWithBasis(t *testing.T) {
 	}
 }
 
-// 🔴 三態不得在 mapper 抹平：不可用時**不得回 assetId**（Gateway 用它組下載路徑，
-// 回了就等於給賣家一個點下去必定 404 的連結）。
 func TestGetSellerReceiptAuthorization_BasisUnavailableCarriesNoAssetID(t *testing.T) {
 	cases := map[string]struct {
 		basisKey   string
@@ -171,7 +169,6 @@ func TestConfirmSellerReceiptAuthorization_Success(t *testing.T) {
 	}
 }
 
-// 非免用統一發票核准賣家 ⇒ 9335 走 envelope，不是 gRPC error。
 func TestConfirmSellerReceiptAuthorization_NotEligibleReturns9335(t *testing.T) {
 	s := raServer(raProfile(codemeta.SellerTaxReviewStatusApprovedInvoiceRequired.Value, ""))
 
@@ -205,7 +202,6 @@ func TestConfirmSellerReceiptAuthorization_RejectsBadInput(t *testing.T) {
 	}
 }
 
-// 取消授權（authorized=false）是正常業務結果，且不需要 consentVersion。
 func TestConfirmSellerReceiptAuthorization_Revoke(t *testing.T) {
 	authorized := raNow.Add(-time.Hour)
 	ver := "v2026-07"

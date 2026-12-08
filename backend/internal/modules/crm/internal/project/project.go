@@ -1,7 +1,3 @@
-// Package project 是消費統計的投影（過渡：ordering 搬進單體後改讀 ordering 的 pub_*，這個套件與 order_nets、ledger 退場）。
-// 兩個事件（order.completed、aftersales.refund.completed）各一個 transaction：守門（買家 LockNotClosed、店家 LockNotRetired，擁有者列的 FOR KEY SHARE）→
-// 鎖住該單的 order_nets 列 → ledger 去重 → 更新淨額 → 把這張單貢獻的變化量加到客戶。
-// 兩個 Record 方法的 recorded 為 true 表示事件是新的（ledger 新增一列），即使它沒有改變任何統計（同單號的第二個 order.completed、已歸零後的全額退款）。
 package project
 
 import (
@@ -23,17 +19,14 @@ const (
 	prefixRefund = "refund:"
 )
 
-// Buyers 是投影的買家守門（buyer 公開 API）：transaction 內以 FOR KEY SHARE 確認買家尚未關閉，已關閉與不存在回 NotFound。
 type Buyers interface {
 	LockNotClosed(ctx context.Context, buyerID int64) error
 }
 
-// Stores 是投影的店家守門（seller 公開 API）：transaction 內以 FOR KEY SHARE 確認店家尚未退場，已退場與不存在回 NotFound。
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
 }
 
-// Deps 是投影的依賴。
 type Deps struct {
 	DB     *db.DB
 	Buyers Buyers
@@ -42,10 +35,8 @@ type Deps struct {
 	Logger *slog.Logger
 }
 
-// Service 執行投影。
 type Service struct{ d Deps }
 
-// New 建立投影。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -66,7 +57,6 @@ func checkCommon(key, orderNo string, storeID, buyerID int64) error {
 	return nil
 }
 
-// RecordOrderCompleted 記一筆完成的訂單：以 event_id 去重（重放回 recorded=false）。買家或店家已刪帳、退場時不寫任何東西（recorded=false）。
 func (s *Service) RecordOrderCompleted(ctx context.Context, e model.OrderCompleted) (bool, error) {
 	if err := checkCommon(e.EventID, e.OrderNo, e.StoreID, e.BuyerID); err != nil {
 		return false, err
@@ -79,8 +69,6 @@ func (s *Service) RecordOrderCompleted(ctx context.Context, e model.OrderComplet
 	}, true)
 }
 
-// RecordRefund 記一筆完成的退款：以 Refund.Key 去重。退款不建立客戶列（客戶只在首筆完成訂單時建立）；退款先到時只記在這單的淨額，
-// 訂單到時一併算進去。
 func (s *Service) RecordRefund(ctx context.Context, r model.Refund) (bool, error) {
 	if err := checkCommon(r.Key, r.OrderNo, r.StoreID, r.BuyerID); err != nil {
 		return false, err

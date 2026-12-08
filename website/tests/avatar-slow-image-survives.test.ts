@@ -5,28 +5,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Avatar from "../components/shared/Avatar";
 
-/**
- * Slowness is not failure.
- *
- * `Avatar` used to arm a 4-second timer and, when it elapsed, render the
- * fallback INSTEAD of the image. That swap unmounts the <img>: the in-flight
- * request is abandoned and the photo can never appear, however close it was to
- * arriving. A cold CDN image-transform miss routinely takes longer than four
- * seconds, so the protection was firing on healthy avatars and permanently
- * destroying them (#410). Measured on a throttled SPA navigation, the timer
- * armed on every mount and the <img> count went to 0 and stayed there — an
- * image delivered at 6s never came back.
- *
- * The fix is that the <img> stays mounted for the whole life of the request and
- * the fallback is painted UNDER it as a background layer, so the two are no
- * longer alternatives. Only a real `error` — terminal for a given src, and
- * reset when the src changes — replaces the element.
- *
- * These assertions pin both halves. The timer check is deliberately a source
- * check: the regression is not a wrong value, it is the mechanism existing at
- * all, and "add a slightly longer timeout" is the tempting wrong fix.
- */
-
 const avatarSource = () =>
 	readFile(new URL("../components/shared/Avatar.tsx", import.meta.url), "utf8");
 

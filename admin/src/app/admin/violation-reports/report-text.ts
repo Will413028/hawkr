@@ -22,7 +22,6 @@ export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
 	return staffTextOrUnknown(sellerReportOutcome(outcome));
 }
 
-/** 決定的名稱：採取措施｜不採取措施。 */
 const CASE_DECISION_TEXT: Record<
 	Exclude<CaseDecision, CaseDecision.UNSPECIFIED>,
 	string
@@ -35,7 +34,6 @@ export function caseDecisionText(decision: CaseDecision): string {
 	return textOf<CaseDecision>(CASE_DECISION_TEXT, decision);
 }
 
-/** 還沒有結果的通報的狀態；有結果（RESOLVED）時列出的是結果的名稱，見 reportStatusText。 */
 const REPORT_STATE_TEXT: Record<
 	Exclude<ReportState, ReportState.UNSPECIFIED | ReportState.RESOLVED>,
 	string
@@ -44,7 +42,6 @@ const REPORT_STATE_TEXT: Record<
 	[ReportState.IN_CASE]: "處理中",
 };
 
-/** 通報的狀態：待分案｜處理中｜{結果}。 */
 export function reportStatusText(
 	report: Pick<Report, "state" | "outcome">,
 ): string {
@@ -62,7 +59,6 @@ const CASE_STATE_TEXT: Record<
 	[CaseState.CLOSED]: "已結案",
 };
 
-/** 通報都移到其他案件而由系統關閉：不是一次決定，所以沒有決定的名稱。 */
 const CASE_CLOSE_REASON_TEXT: Record<
 	Exclude<
 		CaseCloseReason,
@@ -73,7 +69,6 @@ const CASE_CLOSE_REASON_TEXT: Record<
 	[CaseCloseReason.NO_REPORTS]: "沒有通報",
 };
 
-/** 案件的狀態：進行中｜已結案：採取措施｜已結案：不採取措施｜已結案：沒有通報。 */
 export function caseStatusText(
 	kase: Pick<Case, "state" | "closeReason" | "decision">,
 ): string {

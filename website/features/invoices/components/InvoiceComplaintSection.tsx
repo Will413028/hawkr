@@ -51,34 +51,21 @@ const TONE_CLASS: Record<InvoiceComplaintTone, string> = {
 	neutral: "border-divider bg-content2 text-foreground-soft",
 };
 
-/** 歷程上的「誰」。買家自己的動作不進這一軸，所以只有兩個角色。 */
 function actorLabel(actor: string): string {
 	if (actor === "SELLER") return T.actorSeller;
 	if (actor === "ADMIN") return T.actorAdmin;
 	return actor;
 }
 
-/**
- * 動作中文一律走 CodeMeta `InvoiceComplaintAction`（6 值），**不得手抄那六句**。
- *
- * ⚠️ `action` 可以是空字串——系統事件與買家自己的動作不寫這一欄；那時退回
- * `note`／狀態名都不對，直接不渲染標題行的動作段。
- */
 function actionLabel(action: string): string {
 	if (!action) return "";
 	return INVOICE_COMPLAINT_ACTION_LABEL[action] ?? action;
 }
 
-/** Chip 用的狀態名走 CodeMeta；橫幅的兩句話走折疊表（兩者職責不同）。 */
 function statusChipLabel(status: string): string {
 	return INVOICE_COMPLAINT_STATUS_LABEL[status] ?? status;
 }
 
-/**
- * 碼 → 哪一種話。**分流表在 `complaintActionErrorKind` 一處並有測試守著**——
- * 9322 與 9336 都是 409 而處置相反（前者禁用後端 message、後者必須用），看 HTTP
- * status 永遠分不出來。
- */
 function actionErrorText(err: unknown): string {
 	switch (complaintActionErrorKind(invoiceBizCode(err))) {
 		case "notFound":
@@ -99,17 +86,6 @@ interface InvoiceComplaintSectionProps {
 	complaintId: string;
 }
 
-/**
- * B07｜案件狀態與歷程（58A §B07），內嵌於 B04 的發票卡底部。
- *
- * 為什麼不開獨立路由：既有先例就是內嵌（訂單詳情的售後摘要）；9310 要「導向既有
- * 案件」，同一張卡上就是零導航；而本畫面的資訊量（狀態＋倒數＋3–5 筆事件）一張
- * 卡裝得下。
- *
- * 🔴 買家能做的動作**只有四個**：提出（13）、不接受（63）、撤回（64）、重新提出
- * （65）。「主動確認已解決」Phase 1 沒有端點（`SELLER_RESPONDED` 沉默滿 72 小時
- * 即自動結案）⇒ **不要自己加一顆「確認已解決」按鈕**，它會打到一支不存在的端點。
- */
 export const InvoiceComplaintSection = React.forwardRef<
 	HTMLElement,
 	InvoiceComplaintSectionProps

@@ -31,7 +31,6 @@ type trackWorker struct {
 	now         func() time.Time
 }
 
-// RunOnce 由排程器每小時呼叫；不是掃描時點就直接返回。
 func (w *trackWorker) RunOnce(ctx context.Context) error {
 	if !isTrackScanSlot(w.now(), w.baseHourUTC) {
 		return nil

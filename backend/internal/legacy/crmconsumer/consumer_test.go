@@ -71,7 +71,6 @@ func without(body, name string) string {
 	return strings.Replace(strings.Replace(cut, ",,", ",", 1), "{,", "{", 1)
 }
 
-// CD6：兩個事件對同一種壞輸入分類一致，壞輸入全部是 permanent；好的輸入排一個 job。
 func TestMalformedInputsArePermanentForBothEvents(t *testing.T) {
 	t.Parallel()
 	type input struct {
@@ -161,7 +160,6 @@ func TestRefundFieldValidation(t *testing.T) {
 	}
 }
 
-// 全額退款不信、也不解析 refund_amount：壞的金額不影響全額退款。
 func TestFullRefundIgnoresRefundAmount(t *testing.T) {
 	t.Parallel()
 	jobs := &recordedJobs{}
@@ -202,7 +200,6 @@ func TestRefundDedupKey(t *testing.T) {
 	}
 }
 
-// 冪等鍵：同一筆退款重發時 event_id 每次都不同，鍵只看 external_ref_id（case_no），所以 River 的唯一鍵也一樣。
 func TestRefundKeyIgnoresEventID(t *testing.T) {
 	t.Parallel()
 	jobs := &recordedJobs{}
@@ -262,7 +259,6 @@ func TestOrderWorkerPassesFieldsAndCancelsHopelessErrors(t *testing.T) {
 	}
 }
 
-// CD10：退款的店家與買家來自訂單解析（tx 外）；訂單不存在取消，其他錯誤重試。
 func TestRefundWorkerResolvesPartiesAndClassifiesErrors(t *testing.T) {
 	t.Parallel()
 	args := RefundCompletedArgs{Key: "REF-1", OrderNo: "O1", Outcome: "PARTIAL_REFUND", Amount: 300}

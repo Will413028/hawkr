@@ -34,13 +34,6 @@ func premiseParseFile(t *testing.T, fset *token.FileSet, path string) *ast.File 
 	return f
 }
 
-// ---------------------------------------------------------------------------
-// 前提：preserveData 名單與它的 return nil 分支
-// ---------------------------------------------------------------------------
-//
-// 這兩樣東西同時是「失效模式存不存在」與「bizcarrier 有沒有存在意義」的判定材料。
-// 名單清空或分支改成回 error ⇒ handler 的 `if err != nil` 攔得住了，整套 carrier
-// 要由人決定是否退場。靜默轉綠會讓那個決定沒有人做。
 func TestPreserveDataPremiseStillHolds(t *testing.T) {
 	fset := token.NewFileSet()
 	f := premiseParseFile(t, fset, preserveDataInterceptorPath)

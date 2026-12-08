@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * Wires the in-app toast queue to real events:
- *
- *   • New messages — subscribes to the shared chat socket and toasts inbound
- *     peer messages immediately. Connects the singleton (idempotent; nothing
- *     disconnects it) so toasts fire app-wide, not just on chat pages. Skips
- *     the user's own messages and stays quiet while they're in the messages UI.
- *
- *   • New orders / notifications — the notification stream's inbox signal names
- *     the new inbox item ids; exactly those are toasted (visible tab only).
- *     Message-type inbox rows are left to the socket path above so a message
- *     never double-toasts.
- *
- * Renders nothing — mount it once inside the toast + unread providers.
- */
-
 import { InboxPresentation } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import * as React from "react";
 import { useAuth } from "@/lib/auth/context";
@@ -40,15 +24,10 @@ import {
 import { useNotificationToast } from "@/lib/notifications/toast-context";
 import { notificationWorkspaceRole } from "@/lib/notifications/workspace";
 
-/** Inbox rows read per signal: the server sends at most 20 new ids per signal. */
 const SIGNAL_PAGE_SIZE = 20;
-/** Upper bound on the per-effect "already toasted" memo. */
+
 const SEEN_MESSAGE_LIMIT = 500;
 
-/**
- * The messaging AREA, not any path containing the word. `includes("/messages")`
- * would silently swallow every toast on a future `/help/messages-faq`.
- */
 function isMessagesArea(rawPathname: string): boolean {
 	const pathname = stripLocale(rawPathname);
 	return (

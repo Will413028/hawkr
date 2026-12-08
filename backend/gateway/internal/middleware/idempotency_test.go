@@ -80,8 +80,6 @@ func bizCode(t *testing.T, w *httptest.ResponseRecorder) int32 {
 	return env.Code
 }
 
-// 🔴 判定依據：同一把鍵送**不同**內容，handler 不得被跑第二次。
-// dev 實測（issue #3015 步驟 B）修復前是：200 ＋ 新的 profileId ＋ 有效列 2→3。
 func TestIdempotency_SameKeyDifferentBody_DoesNotExecuteTwice(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -104,9 +102,6 @@ func TestIdempotency_SameKeyDifferentBody_DoesNotExecuteTwice(t *testing.T) {
 	}
 }
 
-// 同鍵同 body ⇒ 回放上一次的回應本體，且 handler 不再執行。
-// 斷言 body **完全相同**：靠下游業務去重的話第二次會是另一個碼（例如 9306），
-// 那正是「看起來像冪等」的假象。
 func TestIdempotency_SameKeySameBody_ReplaysWithoutReexecuting(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -146,7 +141,6 @@ func TestIdempotency_DifferentKeys_AreIndependent(t *testing.T) {
 	}
 }
 
-// 同一把鍵在上一次還沒跑完時再送 ⇒ 9351，且不得並行執行。
 func TestIdempotency_ConcurrentSameKey_ReturnsInProgress(t *testing.T) {
 	h := &countingHandler{release: make(chan struct{})}
 	acc := testAccountID
@@ -179,7 +173,6 @@ func TestIdempotency_ConcurrentSameKey_ReturnsInProgress(t *testing.T) {
 	closeRelease()
 }
 
-// 非 2xx 不留紀錄：使用者修好問題後用同一把鍵重送，必須真的重跑。
 func TestIdempotency_NonSuccessIsNotCached(t *testing.T) {
 	h := &countingHandler{status: http.StatusUnprocessableEntity}
 	acc := testAccountID
@@ -197,7 +190,6 @@ func TestIdempotency_NonSuccessIsNotCached(t *testing.T) {
 	}
 }
 
-// 作用域帶 accountId：不同帳號用同一把鍵不得互相回放（否則是跨帳號資料外洩）。
 func TestIdempotency_ScopeIncludesAccount(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -215,8 +207,6 @@ func TestIdempotency_ScopeIncludesAccount(t *testing.T) {
 	}
 }
 
-// 路徑參數進指紋：同一把鍵刪兩個不同 profile_id 是兩份不同請求 ⇒ 9350，
-// 不得互相回放（回放會讓第二筆「看起來刪掉了」而其實沒有）。
 func TestIdempotency_PathParamsAreInFingerprint(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -239,7 +229,6 @@ func TestIdempotency_PathParamsAreInFingerprint(t *testing.T) {
 	}
 }
 
-// 格式驗證維持原行為（本次改動不得放寬它）。
 func TestIdempotency_FormatValidationUnchanged(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -256,7 +245,6 @@ func TestIdempotency_FormatValidationUnchanged(t *testing.T) {
 	}
 }
 
-// GET 不受管：middleware 掛在群組上，讀取路由不得因此被要求 header。
 func TestIdempotency_ReadMethodsPassThrough(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -270,9 +258,6 @@ func TestIdempotency_ReadMethodsPassThrough(t *testing.T) {
 	}
 }
 
-// 沒有可信 accountId ⇒ 放行（見 middleware doc「擋不住什麼」①）。
-// 這一條是刻意的 fail-open，寫成測試是為了讓它「被改掉時有人知道」，
-// 而不是留成沒人發現的預設行為。
 func TestIdempotency_NoAccountFallsThrough(t *testing.T) {
 	h := &countingHandler{}
 	r := newIdempotencyEngine(NewIdempotencyStore(0, 0), h, nil)
@@ -284,7 +269,6 @@ func TestIdempotency_NoAccountFallsThrough(t *testing.T) {
 	}
 }
 
-// handler 讀得到 body：middleware 讀完必須塞回去。
 func TestIdempotency_HandlerStillSeesBody(t *testing.T) {
 	h := &countingHandler{}
 	acc := testAccountID
@@ -330,7 +314,6 @@ func TestIdempotencyStore_EvictsOldestWhenFull(t *testing.T) {
 	}
 }
 
-// 進行中的紀錄不得被容量逐出：丟掉它等於讓第二個請求同時開跑。
 func TestIdempotencyStore_InFlightNotEvicted(t *testing.T) {
 	store := NewIdempotencyStore(1, time.Hour)
 	store.Begin("inflight", "fp")
@@ -341,7 +324,6 @@ func TestIdempotencyStore_InFlightNotEvicted(t *testing.T) {
 	}
 }
 
-// 回應太大就不留紀錄（回放半截 JSON 比不回放危險）。
 func TestIdempotencyStore_OversizedBodyNotStored(t *testing.T) {
 	store := NewIdempotencyStore(0, time.Hour)
 	store.Begin("big", "fp")

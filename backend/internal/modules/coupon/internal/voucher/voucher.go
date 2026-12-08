@@ -1,6 +1,3 @@
-// Package voucher 是券的寫入路徑：領券、admin 指定發放、系統補償，以及訂單面的 Lock、Redeem、Release 與 admin 作廢。
-// 所有寫入都在呼叫方的 transaction 內（ctx 沒有 transaction 時自己開一個）；每一個狀態轉換都是條件式 UPDATE，
-// 條件寫在 WHERE 裡，不做「先讀、再判斷、再寫」，稽核紀錄與狀態在同一個 transaction，寫入失敗整筆失敗。
 package voucher
 
 import (
@@ -21,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Buyers 是「這些買家存在」的 port：領券與發券前確認買家還在，釋放時用來判斷買家是否已刪帳。讀取失敗回錯誤，不當成不存在。
 type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
 }
@@ -50,7 +46,6 @@ func (s *Service) requireBuyer(ctx context.Context, buyerID int64) error {
 	return nil
 }
 
-// Deps 是券寫入路徑的依賴。
 type Deps struct {
 	DB         *db.DB
 	Qualify    *qualify.Service
@@ -60,10 +55,8 @@ type Deps struct {
 	Now        func() time.Time
 }
 
-// Service 是券寫入路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立券寫入路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -98,14 +91,11 @@ func validOrderNo(ctx context.Context, orderNo string) error {
 	return nil
 }
 
-// ClaimResult 是領券的結果；Created 為 false 表示買家已經有這個活動的券（重送，回既有的）。
 type ClaimResult struct {
 	Voucher model.Voucher
 	Created bool
 }
 
-// Claim 讓買家領取活動的券：鎖住活動列、檢查資格（與 Lock 同一個判定）、以條件式 UPDATE 遞增發行數，再建立券。
-// 買家已有這個活動的券時回既有的那張（冪等，不遞增）。超過總量回 ReasonIssueLimitReached。
 func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (ClaimResult, error) {
 	if buyerID <= 0 {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
@@ -186,22 +176,17 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 	return rows.Voucher(row), nil
 }
 
-// IssueInput 是 admin 指定發放的輸入；只能發放平台發的非補償活動，店家發的與補償活動回 NotFound。
 type IssueInput struct {
 	CampaignID uuid.UUID
 	BuyerIDs   []int64
 	AdminID    int64
 }
 
-// IssueResult 是指定發放的結果。
 type IssueResult struct {
-	// Issued 是這次新建的券數；AlreadyHeld 是原本就持有這個活動的券的買家數。
 	Issued      int
 	AlreadyHeld int
 }
 
-// Issue 對 DESIGNATED 活動指定發放：把買家加進資格名單（之後 Lock 重驗資格時才過得了）並各建一張券。
-// 全部或全不發：新建的券數會超過總量就整筆失敗（ReasonIssueLimitReached）。
 func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error) {
 	if in.AdminID <= 0 {
 		return IssueResult{}, model.Invalid(ctx, "AdminID", model.InvalidAdminIDInvalid)
@@ -300,30 +285,26 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	return res, nil
 }
 
-// CompensationInput 是系統補償券的輸入。(SourceType, SourceID) 是冪等鍵（D4）：同一個來源重送只建一張。
 type CompensationInput struct {
 	SourceType model.SourceType
 	SourceID   string
 	BuyerID    int64
-	// StoreID 是補償券適用的店家，必填：缺值不能被放大成全平台券。
+
 	StoreID int64
 	Amount  int64
-	// MinOrderAmount 是門檻；賣家發的必須大於 0，且至少是面額的 5 倍、與面額相差至少 100（沿用 Java 的補償券規則）。
+
 	MinOrderAmount int64
 	EndAt          time.Time
 	Title          string
 	Issuer         model.Issuer
 }
 
-// CompensationResult 是補償券的結果；Created 為 false 表示這個來源已經發過（重送，回原本的）。
 type CompensationResult struct {
 	Voucher  model.Voucher
 	Campaign model.Campaign
 	Created  bool
 }
 
-// IssueCompensation 建立一張補償券：一券一活動（總量 1），活動與券都以 (SourceType, SourceID) 去重。重送時回原本的券，
-// 不比對其他參數；同一個來源給不同買家回 InvalidInput。
 func (s *Service) IssueCompensation(ctx context.Context, in CompensationInput) (CompensationResult, error) {
 	sourceID := in.SourceID
 	if !in.SourceType.Valid() || utf8.RuneCountInString(sourceID) < 1 || utf8.RuneCountInString(sourceID) > model.MaxSourceIDLen {
@@ -422,7 +403,6 @@ func (s *Service) existingCompensation(ctx context.Context, q *store.Queries, in
 	return nil
 }
 
-// LockInput 是鎖券與驗券的輸入：訂單面的 StoreID 與 OrderAmount 用來檢查店家範圍與門檻並算出折抵。
 type LockInput struct {
 	VoucherID   uuid.UUID
 	BuyerID     int64
@@ -431,7 +411,6 @@ type LockInput struct {
 	OrderAmount int64
 }
 
-// LockResult 是鎖券與驗券的結果。Replayed 為 true 表示這張券本來就由同一筆訂單持有（冪等重送）。
 type LockResult struct {
 	Voucher  model.Voucher
 	Discount int64
@@ -443,8 +422,6 @@ func heldBy(v store.CouponCouponVoucher, orderNo string) bool {
 	return (st == model.VoucherLocked || st == model.VoucherRedeemed) && v.OrderNo != nil && *v.OrderNo == orderNo
 }
 
-// Quote 驗券但不鎖：與 Lock 同一組檢查（資格、時間窗、店家範圍、門檻），回傳折抵金額。OrderNo 可以是空字串，表示這次驗券
-// 還沒有對應的訂單（Java 結帳預覽與建單前的驗券）；有值時必須合法，並讓「已由這筆訂單持有」的券略過資格重驗，與 Lock 的重送一致。
 func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 	if in.OrderNo != "" {
 		if err := validOrderNo(ctx, in.OrderNo); err != nil {
@@ -508,10 +485,6 @@ func (s *Service) load(ctx context.Context, q *store.Queries, in LockInput) (sto
 	return vrow, rows.Campaign(crow), nil
 }
 
-// Lock 把一張券鎖給一筆訂單：一張券同時只被一筆訂單鎖，同一筆訂單重送是冪等成功，別的訂單回 ReasonVoucherLockedByOtherOrder。
-// 鎖沒有到期時間：只有持鎖訂單的 Release 或 Redeem（或 admin 作廢）能解除（D3）。
-// 每次鎖定都重驗資格、時間窗、店家範圍與門檻（BD1、BD2），與領券同一個判定；只有「已由同一筆訂單持有」的重送略過資格
-// （活動結束後重送仍成功，D5：locked 照常完成）。
 func (s *Service) Lock(ctx context.Context, in LockInput) (LockResult, error) {
 	if err := validOrderNo(ctx, in.OrderNo); err != nil {
 		return LockResult{}, err
@@ -609,14 +582,11 @@ func (s *Service) lostLock(ctx context.Context, q *store.Queries, id uuid.UUID, 
 	return LockResult{}, errors.New("coupon：券仍是 AVAILABLE 但條件式鎖定沒有更新任何列")
 }
 
-// RedeemResult 是核銷的結果；Replayed 為 true 表示這筆訂單的券早就核銷了（冪等重送）。
 type RedeemResult struct {
 	VoucherID uuid.UUID
 	Replayed  bool
 }
 
-// Redeem 核銷持有這筆訂單的鎖定中的券。重送冪等；這筆訂單沒有持有任何券回 NotFound（ReasonNoVoucherForOrder）。
-// 核銷不檢查活動狀態與時間：鎖定當下已驗過，結束活動或過期都不影響已鎖的券（D5、BD8）。
 func (s *Service) Redeem(ctx context.Context, orderNo string) (RedeemResult, error) {
 	if err := validOrderNo(ctx, orderNo); err != nil {
 		return RedeemResult{}, err
@@ -650,16 +620,11 @@ func (s *Service) Redeem(ctx context.Context, orderNo string) (RedeemResult, err
 	return res, err
 }
 
-// ReleaseResult 是釋放的結果；Released 為 false 表示這筆訂單沒有持有任何券（重送，或本來就沒用券）。
-// Voided 為 true 表示活動已結束，券沒有回到可用而是作廢（D5）。
 type ReleaseResult struct {
 	Released bool
 	Voided   bool
 }
 
-// Release 釋放持有這筆訂單的券（以 order_no 為鍵，D3 A）：鎖定中的回到可用；已核銷的（賣家取消已付款訂單）也回到可用。
-// 活動已結束（D5：結束之後沒有 AVAILABLE）或買家已刪帳時改為作廢。重送冪等。讀活動列時共享鎖，與結束活動排隊，所以不會在結束
-// 掃過之後才回到可用。
 func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, error) {
 	if err := validOrderNo(ctx, orderNo); err != nil {
 		return ReleaseResult{}, err
@@ -701,8 +666,6 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 	return res, err
 }
 
-// ForCampaign 回傳買家在這個活動持有的券（每位買家在同一個活動至多一張，所以不需要挑選）；沒有領過或被發放過回 NotFound
-// （ReasonVoucherNotFound）。只讀，不改狀態。給把 Java 的活動識別對到券的轉接層用。
 func (s *Service) ForCampaign(ctx context.Context, buyerID int64, campaignID uuid.UUID) (model.Voucher, error) {
 	if buyerID <= 0 {
 		return model.Voucher{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
@@ -717,14 +680,12 @@ func (s *Service) ForCampaign(ctx context.Context, buyerID int64, campaignID uui
 	return rows.Voucher(row), nil
 }
 
-// VoidInput 是 admin 作廢單張券的輸入。
 type VoidInput struct {
 	VoucherID uuid.UUID
 	AdminID   int64
 	Reason    string
 }
 
-// Void 作廢單張券（admin，D6）：AVAILABLE 或 LOCKED（Release 漏送而卡住的券）；已核銷的與已作廢的回 ReasonInvalidStatus。
 func (s *Service) Void(ctx context.Context, in VoidInput) error {
 	if in.AdminID <= 0 {
 		return model.Invalid(ctx, "AdminID", model.InvalidAdminIDInvalid)

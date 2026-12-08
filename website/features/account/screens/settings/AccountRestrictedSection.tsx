@@ -9,10 +9,6 @@ import {
 } from "@/lib/auth/suspension";
 import { useUiText } from "@/lib/i18n/ui-text";
 
-/**
- * 設定頁頂端的「帳號受限」區塊（受限登入，A7-D17）：帳號被停權時列停權日期、類別與說明。
- * 刪除帳號沿用同頁的 `DeleteAccountSection`。沒有停權時不顯示。
- */
 export default function AccountRestrictedSection() {
 	const ut = useUiText();
 	const t = useTranslations("account.suspension");

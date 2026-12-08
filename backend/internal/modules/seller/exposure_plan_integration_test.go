@@ -69,13 +69,6 @@ func measureScans(t *testing.T, plan []byte) []map[string]any {
 	return out
 }
 
-// 上層模組 join pub_exposable_stores 的標準寫法（db/pub.sql 的用法：`EXISTS (... pub_exposable_stores($now) e WHERE e.store_id = p.store_id)`）
-// 與 seller 自己的 exposure.Classify（ExposableStoreIDs）讀 measures 時以帳號為鍵：外層小時，每個讀 measures 的節點都是 measures_enforced_suspension
-// 上以外層 account_id 為 Index Cond 的探測；外層大（2000 筆商品、3000 家店）時 planner 可以改成 hash anti join，生效集合只讀一次。
-// 任何情況下都不能把沒有帳號條件的 measures 掃描重複執行（EXPLAIN ANALYZE 的 loops），不重掃全平台的生效中措施（審查實測：UNION ALL 兩段時帳號條件推不進去，成本是外層列數 × 全平台
-// 生效中的措施）。種子：3000 家可曝光條件都滿足的店、6 萬筆已結束的停權、1500 筆生效中；商品 49 與 2000 筆兩種外層。
-// mutation：effective_measures 改回 UNION ALL 兩段 → 外層小的兩個查詢出現沒有 account_id 的 measures_active_timed、measures_active_open 掃描，
-// 而且每個探測執行一次，失敗。
 func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

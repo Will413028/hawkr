@@ -27,13 +27,11 @@ const (
 	receiptReasonRevoked    = "SELLER_RECEIPT_AUTHORIZATION_REVOKED"
 )
 
-// 型別邊界錯誤（契約違規 ⇒ 400，不借業務碼）。
 var (
 	ErrReceiptConsentRequired = errors.New("invoice: consent_version is required when authorizing")
 	ErrReceiptConsentTooLong  = errors.New("invoice: consent_version exceeds 32 characters")
 )
 
-// ReceiptAuthorizationView 是端點 28／29 的回應（proto SellerReceiptAuthorizationData）。
 type ReceiptAuthorizationView struct {
 	Eligible           bool
 	IneligibleReason   string
@@ -42,10 +40,7 @@ type ReceiptAuthorizationView struct {
 	ApprovalValidUntil *time.Time
 	AuthorizedAt       *time.Time
 	ConsentVersion     string
-	// ReceiptTemplateKey 目前恆為空字串：平台自己的收據樣式範本**還沒有這個 asset**
-	// （§6.1.9 只定義了它的語意與待遇，沒有指定 objectKey）。§25 要求只存／只回
-	// objectKey，而現在沒有 key 可回 ⇒ 空字串是誠實值，不是佔位。
-	// 有了範本之後唯一要改的是它的來源，形狀不動。
+
 	ReceiptTemplateKey string
 	Version            int64
 
@@ -54,7 +49,6 @@ type ReceiptAuthorizationView struct {
 	ApprovalBasisUnavailableReason string
 }
 
-// GetSellerReceiptAuthorization 是端點 28（S05 讀）。
 func (u *Query) GetSellerReceiptAuthorization(ctx context.Context, storeID int64) (ReceiptAuthorizationView, error) {
 	issuer, err := u.sellerIssuer(ctx, storeID, bizcode.SellerTaxProfileNotFound)
 	if err != nil {
@@ -67,7 +61,6 @@ func (u *Query) GetSellerReceiptAuthorization(ctx context.Context, storeID int64
 	return buildReceiptAuthorizationView(profile, u.now()), nil
 }
 
-// ConfirmReceiptAuthorizationInput 是端點 29 的輸入。
 type ConfirmReceiptAuthorizationInput struct {
 	StoreID         int64
 	ConsentVersion  string
@@ -76,14 +69,6 @@ type ConfirmReceiptAuthorizationInput struct {
 	IdempotencyKey  string
 }
 
-// ConfirmReceiptAuthorization 是端點 29（S05 寫）。
-//
-// 🔴 資格守衛在 SQL 的 WHERE（ConfirmSellerReceiptAuthorization 的 allowed-from），本層的
-// pre-read 只負責把 rows=0 翻成**可分辨**的碼：資格不符 ⇒ 9335、版本被搶先 ⇒ 9322。
-// 兩者的下一步不同（一個是去補件／等複審，一個是重新整理），共用一個碼等於沒有回答。
-//
-// ⚠️ authorized=false 是**取消授權**，不是錯誤：兩欄一起清成 NULL
-// （chk_stp_receipt_auth_pair 要求同進同出，只清一欄當場 23514）。
 func (u *TaxProfile) ConfirmReceiptAuthorization(
 	ctx context.Context, in ConfirmReceiptAuthorizationInput,
 ) (ReceiptAuthorizationView, error) {

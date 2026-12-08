@@ -49,10 +49,6 @@ func (f *fixture) storeClosures(t *testing.T, storeID int64) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", storeID)
 }
 
-// 申覆期限：終止合作生效後 4416 小時（21.2 從生效起算，不是從建立）；deadline − 1µs 還可申覆，deadline 時 can_appeal 是 false、原因含
-// APPEAL_WINDOW_ENDED、SubmitAppeal 回 FailedPrecondition；停權沒有期限、不受影響。原因的順序：已撤銷且期滿是 [REVOKED, APPEAL_WINDOW_ENDED]；
-// can_appeal == 原因為空 == SubmitAppeal 成功。
-// mutation：起算改成 created_at → 21.2 的邊界失敗；`>=` 改 `>` → 邊界失敗；CanAppeal 自己再寫一次不呼叫原因函式 → 一致性失敗。
 func TestAppealWindowOfATermination(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -95,8 +91,6 @@ func TestAppealWindowOfATermination(t *testing.T) {
 	}
 }
 
-// 期滿前提出的申覆，期滿後裁定 ACCEPTED：恢復同一個店（legal hold 擋住期間內的清理，裁定之前就算已超過保留期也沒被清）。
-// mutation：拿掉 hold 條件，裁定前清理 job 已把店清掉，這裡不能恢復。
 func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -209,9 +203,6 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	}
 }
 
-// legal hold 看帳號：帳號上的終止有待處理的申覆時，該帳號「所有」已關閉的 stint（含賣家自己關閉的舊 stint）過期也不清、不發 StoreRetired；
-// 裁定之後下一輪清理。關聯帳號的來源措施有待處理的申覆時，關聯帳號的 stint 也不清。
-// mutation：hold 只看關店的那筆措施（不看帳號）→ 舊 stint 那條失敗；hold 不看來源措施 → 關聯那條失敗。
 func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -244,8 +235,6 @@ func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 	}
 }
 
-// Reopen 與清理用同一個判斷式：保留期已滿但清理 job 還沒跑時撤銷——不重開，只撤銷紀錄；之後清理照常。
-// mutation：Reopen 改成只看「未清理」→ 這裡會重開。
 func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -280,8 +269,6 @@ func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T
 	}
 }
 
-// 帳號被 identity 停權時撤銷終止措施只撤銷紀錄、不重開店（否則會有店且被停權）；解除停權後店家仍是關閉的。
-// mutation：ReopenPlan 拿掉 account.Suspended 的判斷 → 這裡會重開。
 func TestRevokingATerminationOfASuspendedAccountDoesNotReopen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -297,9 +284,6 @@ func TestRevokingATerminationOfASuspendedAccountDoesNotReopen(t *testing.T) {
 	}
 }
 
-// 申覆期間內撤銷（或接受申覆）：同一個 store_id、店號、商品與 KYC 欄位仍在、SELLER 重新授予、store_closures 有一列、可曝光恢復、沒有
-// seller.deleted（StoreRetired）。
-// mutation：Reopen 不重新授予 SELLER。
 func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -343,7 +327,6 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 	}
 }
 
-// 帳號已開新店（21.2 允許）時撤銷：只撤銷、不重開；帳號在等待刪除時也不重開。
 func TestRevokeDoesNotReopenWhenTheAccountHasANewStoreOrIsLeaving(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -366,8 +349,6 @@ func TestRevokeDoesNotReopenWhenTheAccountHasANewStoreOrIsLeaving(t *testing.T) 
 	}
 }
 
-// 申覆期間後撤銷 21.3：個資清理之後身分快照仍在（禁止入駐的依據，不受清理影響），撤銷之後快照刪除、帳號可以開新店（新的 store_id）。
-// mutation：清理順手刪快照。
 func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -403,9 +384,6 @@ func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testi
 	}
 }
 
-// 關聯帳號（W9）：admin 的措施詳情列出同身分的其他帳號（不列本帳號、不列未命中者）；建立關聯措施的各種拒絕；來源撤銷時關聯措施在同一個
-// transaction 一併撤銷（RevokeMeasure、DecideAppeal(ACCEPTED)），待處理請求以 CLOSED 結案，申覆期間內的關聯店家重開；關聯措施自己的申覆成立只撤銷它。
-// mutation：連帶撤銷移到 transaction 之後；只在 RevokeMeasure 觸發；反向連動。
 func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -481,7 +459,6 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	_ = accountA
 }
 
-// 來源撤銷的三條路徑都在同一個 transaction 連帶撤銷關聯終止（CASCADED），待處理請求 CLOSED，申覆期間內的關聯店家重開。
 func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"revoke", "appeal", "finding"} {
@@ -560,7 +537,6 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 	}
 }
 
-// 來源的申覆待處理時，關聯帳號的已關閉 stint 也不清理（legal hold 看來源措施）。
 func TestLinkedAccountStoresAreHeldWhileTheSourceHasAPendingAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -584,7 +560,6 @@ func TestLinkedAccountStoresAreHeldWhileTheSourceHasAPendingAppeal(t *testing.T)
 	_ = res
 }
 
-// 鎖：來源與關聯帳號並發撤銷與建立，重複多次沒有 deadlock（壓力測試；不當 mutation 斷言）。
 func TestConcurrentSourceRevokeAndLinkedCreateNeverDeadlock(t *testing.T) {
 	testdb.RequireStress(t)
 	t.Parallel()
@@ -618,8 +593,6 @@ func TestConcurrentSourceRevokeAndLinkedCreateNeverDeadlock(t *testing.T) {
 	}
 }
 
-// 鎖：並發的「建立措施」與「關店」在同一個有兩個 stint 的帳號上重複 200 次，沒有 deadlock（先鎖帳號全部的 stint 再寫措施；改回 LockStore(current) 時預期
-// 出現 40P01，非確定性，不當 mutation 斷言）。
 func TestConcurrentMeasureCreationAndCloseOnAnAccountWithTwoStintsNeverDeadlock(t *testing.T) {
 	testdb.RequireStress(t)
 	t.Parallel()
@@ -653,7 +626,6 @@ func TestConcurrentMeasureCreationAndCloseOnAnAccountWithTwoStintsNeverDeadlock(
 	}
 }
 
-// 21.3 之後的清單與篩選：SCHEDULED 篩選只含預定生效的；ENDED 不含 SCHEDULED（預告期間內因店家關閉而結束的是 ENDED，不在 SCHEDULED 清單）。
 func TestSchedulingAndEndingAreSeparatedInTheMeasureLists(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -683,9 +655,6 @@ func TestSchedulingAndEndingAreSeparatedInTheMeasureLists(t *testing.T) {
 	}
 }
 
-// 終止合作的資料集：逐帳號的 EffectiveMeasures、全部帳號的 EffectiveMeasuresAll、ScheduledMeasureIDs 與 model.StateOf 對同一份資料回傳同一批狀態，
-// 並且與人工標註相等（開始時間剛好是 now 與 ±1µs、預告期間內因店家關閉而結束的措施——結束時間早於開始時間——是 ENDED，不在 SCHEDULED 的清單）。
-// mutation：StateOf 把 SCHEDULED 的判斷移到 ENDED 之前；ScheduledMeasureIDs 拿掉 ends_at 的條件。
 func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -821,8 +790,6 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	f.assertCurrentValuesMatchHistory(t)
 }
 
-// 關聯帳號的比對用金鑰環的每一把金鑰重算，不比申請上已存的 hash：HMAC 輪替之後（新的金鑰在前、舊的留著），不論快照或對方的保存列是哪一把金鑰寫的，
-// 同統編的帳號都列得出來、都能建立關聯終止。mutation：LinkedAccountHits 只用第一把金鑰（s.p.hashes(input)[:1]）或回到比對存的 hash → 兩個方向都失敗。
 func TestLinkedAccountsAreFoundAcrossHMACKeyRotation(t *testing.T) {
 	t.Parallel()
 	for name, sourceFirst := range map[string]bool{"快照用舊金鑰、對方的保存列用新金鑰": true, "快照用新金鑰、對方的保存列用舊金鑰": false} {
@@ -857,8 +824,6 @@ func TestLinkedAccountsAreFoundAcrossHMACKeyRotation(t *testing.T) {
 	}
 }
 
-// 來源措施已撤銷：不能再當關聯終止的來源（invalid_argument，指 source_measure_id，原因是來源已撤銷，不是身分快照沒有相同）。
-// mutation：拿掉來源狀態的檢查 → 錯誤原因變成「沒有相同」，訊息斷言失敗。
 func TestLinkedTerminationRejectsARevokedSource(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -872,8 +837,6 @@ func TestLinkedTerminationRejectsARevokedSource(t *testing.T) {
 	}
 }
 
-// 連帶撤銷與來源的撤銷在同一個 transaction：關聯終止撤銷時的事件處理失敗（事件在 transaction 內送出），整筆回滾，來源與關聯終止都還是生效中；
-// 排除失敗後重試，兩者一起撤銷。mutation：連帶撤銷的錯誤被吞掉或移到來源 commit 之後 → 第一次呼叫沒有回錯或來源已被撤銷，斷言失敗。
 func TestSourceRevocationRollsBackTogetherWithTheCascade(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"revoke", "appeal"} {
@@ -931,8 +894,6 @@ func TestSourceRevocationRollsBackTogetherWithTheCascade(t *testing.T) {
 	}
 }
 
-// legal hold 只看未撤銷的終止合作：關聯終止已被撤銷（自己的撤銷，來源不受影響），來源上的待處理申覆不再暫停該帳號已關閉 stint 的清理；
-// 來源所在的帳號自己的申覆仍然暫停。mutation：RetireDueStores 拿掉 tm.status = 'ENFORCED' → 關聯帳號被暫停，斷言失敗。
 func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -957,8 +918,6 @@ func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	}
 }
 
-// measures 的結束時間一定晚於建立時間（T5a：預告終止在關店時結束，關店晚於建立）；資料庫層擋下 ends_at <= created_at。
-// mutation：拿掉 measures_ends_check → 更新成功，斷言失敗。
 func TestMeasureEndsAfterItIsCreated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -39,7 +39,6 @@ func uploadState(t *testing.T, f *fixture, assetID uuid.UUID) string {
 	return state
 }
 
-// 換圖：新資產在同一個 transaction 內確認並成為目前頭像，被換掉的資產標為刪除。
 func TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -67,7 +66,6 @@ func TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T
 	}
 }
 
-// 第一次設定頭像沒有舊資產可刪；同一張圖重複確認不會把自己標為刪除。
 func TestFirstAvatarMarksNothingDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -83,7 +81,6 @@ func TestFirstAvatarMarksNothingDeleted(t *testing.T) {
 	}
 }
 
-// 寫入回滾：換圖在 MarkDeleted 寫入請求後失敗而整筆回滾時，新資產仍是暫存、舊資產仍有效、業務列不變。
 func TestRolledBackAvatarWriteLeavesTheNewAssetStaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -116,7 +113,6 @@ func TestRolledBackAvatarWriteLeavesTheNewAssetStaged(t *testing.T) {
 	}
 }
 
-// 版本衝突與驗證失敗發生在 Confirm 之前，新資產維持暫存。
 func TestRejectedAvatarWriteDoesNotConfirm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -132,7 +128,6 @@ func TestRejectedAvatarWriteDoesNotConfirm(t *testing.T) {
 	}
 }
 
-// 別人的 token 不能確認：回錯誤，資產維持暫存。
 func TestAvatarTokenOfAnotherAccountIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -147,7 +142,6 @@ func TestAvatarTokenOfAnotherAccountIsRefused(t *testing.T) {
 	}
 }
 
-// 終態：關閉買家時目前的頭像標為刪除；沒有頭像的買家關閉不動任何資產；重送冪等。
 func TestClosingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -170,7 +164,6 @@ func TestClosingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
 	}
 }
 
-// 關閉的 transaction 回滾時頭像不被標為刪除。
 func TestRolledBackCloseKeepsTheAvatarActive(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -192,7 +185,6 @@ func TestRolledBackCloseKeepsTheAvatarActive(t *testing.T) {
 	}
 }
 
-// 機敏資產不能當頭像：回 InvalidInput 指到 AvatarStagedToken，資產維持暫存。
 func TestSecureAssetCannotBeTheAvatar(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

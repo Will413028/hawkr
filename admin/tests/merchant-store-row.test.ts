@@ -16,10 +16,6 @@ import {
 	rowState,
 } from "../src/app/admin/merchants/store-row";
 
-/**
- * 商家清單一列的顯示判斷：徽章與按鈕顏色由 kyc_status（沒有申請時不設）、suspended 與店家的生命週期推出；代行入口能不能用不在這裡（伺服器的 delegationUnavailabilities）。
- */
-
 function item(
 	status: KYCStatus | undefined,
 	opts: {

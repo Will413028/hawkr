@@ -222,7 +222,6 @@ func (d *connectDriver) SellerUpdate(ctx context.Context, c ch.Caller, id string
 	return d.sellerProduct(c, res.Msg.GetProduct()), nil
 }
 
-// SellerSetStock 的預期值不符與調整後為負都是 failed_precondition，對應 ErrStockMismatch。
 func (d *connectDriver) SellerSetStock(ctx context.Context, c ch.Caller, id string, quantity, expected int64) error {
 	cur, err := d.mine(ctx, c, id)
 	if err != nil {
@@ -237,7 +236,6 @@ func (d *connectDriver) SellerSetStock(ctx context.Context, c ch.Caller, id stri
 	return preconditionAs(err, ErrStockMismatch)
 }
 
-// SellerSetListed 上架是 ACTIVE、下架是 ARCHIVED（D16）；ACTIVE 沒有主圖是 failed_precondition（D22），對應 ErrWrongStatus。
 func (d *connectDriver) SellerSetListed(ctx context.Context, c ch.Caller, id string, listed bool) error {
 	cur, err := d.mine(ctx, c, id)
 	if err != nil {

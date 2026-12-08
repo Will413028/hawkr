@@ -34,13 +34,12 @@ import {
 interface Props {
 	kase: Case;
 	onClose: () => void;
-	/** 送出決定；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof DecideCaseRequestSchema>,
 	) => Promise<void>;
 }
 
-/** 決定案件：決定即結案、不能重開。違規要選處置、類別並寫給作者的理由；下架店家的內容還要填嚴重度（店家由伺服器依案件快照決定）。 */
 export default function DecideModerationCaseDialog({
 	kase,
 	onClose,

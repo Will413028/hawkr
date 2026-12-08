@@ -260,7 +260,6 @@ func couponAdminMethodCount() int {
 	return adminpb.File_hawkr_admin_coupon_v1alpha1_coupon_proto.Services().ByName("CouponAdminService").Methods().Len()
 }
 
-// 寫入方法把 actor（管理員 ID 與 procedure 名稱）交給模組，由模組在同一個 transaction 寫後台紀錄；管理員身分不來自請求。
 func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()
@@ -355,7 +354,6 @@ func TestAdminPublishAndEndReturnSuccessAfterStoreCardReadFailure(t *testing.T) 
 	}
 }
 
-// 無發放上限與上限 0 是兩回事：不設送給模組 0（模組的無上限），設 0 在入口擋下、不碰模組，設正值照傳；回應的無上限不設欄位。
 func TestAdminCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()
@@ -486,8 +484,6 @@ func TestAdminWriteInputValidation(t *testing.T) {
 	}
 }
 
-// 列表依狀態與發行者篩選：條件交給模組；明確送出 UNSPECIFIED 的狀態、沒設內容的 issuer、格式錯誤的店家 ID 都被拒絕；
-// page token 只能用在同一組篩選。
 func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()
@@ -693,7 +689,6 @@ func wireReason(err error) string {
 	return ""
 }
 
-// 模組的業務原因對到契約的 ErrorReason；找不到不帶原因。
 func TestAdminErrorsCarryTheContractReason(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	r.module.err = apperr.FailedPrecondition("%s", "領完了")
@@ -710,7 +705,6 @@ func TestAdminErrorsCarryTheContractReason(t *testing.T) {
 	}
 }
 
-// 模組函式的欄位名對到請求路徑，路徑要真的存在於請求。
 func TestAdminFieldNamesMapToRequestPaths(t *testing.T) {
 	for name, c := range map[string]struct {
 		msg   proto.Message
@@ -750,7 +744,6 @@ func fieldViolations(t *testing.T, err error) []string {
 	return out
 }
 
-// 買家與店家的存在檢查在模組：handler 只把模組回的欄位錯誤對應到請求路徑（發放的索引是請求陣列的位置）。
 func TestAdminMapsTheModulesExistenceErrorsToRequestPaths(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()
@@ -781,7 +774,6 @@ func TestAdminGetCampaignKeepsStoreScopeWhenStoreCardIsMissing(t *testing.T) {
 	}
 }
 
-// 發放請求的原始 ID 個數上限是 2 * MaxIssueBatch：超過立即 invalid_argument，不呼叫模組；上限內（含重複）原樣交給模組去重。
 func TestAdminGrantBoundsTheRawBuyerList(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()

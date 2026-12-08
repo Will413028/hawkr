@@ -1,5 +1,3 @@
-// Package admin 是後台對修圖風格與店家額度的維護（ImageAiAdminService 的 8 支方法）：規則、樂觀鎖（version 對外是 etag）、縮圖的 media 引用，
-// 以及每個寫入在同一個 transaction 內寫的後台動作紀錄（adminaudit）。
 package admin
 
 import (
@@ -21,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Queries 是本套件用到的 sqlc 查詢（*store.Queries 滿足它）。
 type Queries interface {
 	ListStylesForAdmin(ctx context.Context, category string) ([]store.ImageaiStyle, error)
 	GetStyle(ctx context.Context, id uuid.UUID) (store.ImageaiStyle, error)
@@ -39,41 +36,34 @@ type Queries interface {
 	DeleteQuota(ctx context.Context, storeID int64) (int64, error)
 }
 
-// QueriesOf 回傳 Deps.Q 的實作：ctx 所在連線（transaction 內是該 transaction）上的 sqlc 查詢。
 func QueriesOf(d *db.DB) func(ctx context.Context) Queries {
 	return func(ctx context.Context) Queries { return store.New(d.Conn(ctx)) }
 }
 
-// Audit 是後台動作紀錄（*adminaudit.Log）：Record 必須在呼叫方的 transaction 內。
 type Audit interface {
 	Record(ctx context.Context, e adminaudit.Entry) error
 }
 
-// Stores 是對 seller 的需求：Exists 確認店家存在（含已退場、已關閉的），LockNotRetired 在 transaction 內鎖住店家列並確認未退場；不存在都回 NotFound。
 type Stores interface {
 	Exists(ctx context.Context, storeID int64) error
 	LockNotRetired(ctx context.Context, storeID int64) error
 }
 
-// Deps 是 Service 的依賴。
 type Deps struct {
-	// Tx 開 transaction（*db.DB 的 InTx）。
 	Tx func(ctx context.Context, fn func(ctx context.Context) error) error
-	// Q 回傳 ctx 所在連線（transaction 內是該 transaction）上的查詢。
+
 	Q      func(ctx context.Context) Queries
 	Audit  Audit
 	Media  model.Media
 	Stores Stores
-	// Used 是店家本週已用的修圖次數。
+
 	Used  func(ctx context.Context, storeID int64) (int32, error)
 	NewID func() uuid.UUID
 	Now   func() time.Time
 }
 
-// Service 是後台的風格與額度維護。
 type Service struct{ d Deps }
 
-// New 建立 Service。
 func New(d Deps) *Service { return &Service{d: d} }
 
 const (

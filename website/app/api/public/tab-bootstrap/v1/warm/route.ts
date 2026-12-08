@@ -12,18 +12,6 @@ function isWarmableTab(value: string | null): value is WarmableTab {
 	return value === "feed" || value === "market" || value === "search";
 }
 
-/**
- * Data-only idle warmer for the anonymous main tabs.
- *
- * `router.prefetch()` remains reserved for hover/focus intent because those
- * signals provide real dwell time before navigation. Idle warming uses this
- * endpoint; touch pointer-down starts no speculative request so the following
- * click owns the connection. Market/Search fill the exact safe Cache-Components
- * entries used by their canonical landings. `feed` stays accepted for older
- * clients but is a no-op: its bounded direct gateway response is private and
- * cannot warm browser or Cache Components state, so speculative reads would
- * only duplicate the real navigation.
- */
 export async function GET(request: Request) {
 	const tab = new URL(request.url).searchParams.get("tab");
 	if (!isWarmableTab(tab)) {

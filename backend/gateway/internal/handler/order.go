@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// OrderDetailResponse 訂單詳情回應
 type OrderDetailResponse struct {
 	OrderNo             string `json:"orderNo,omitempty"`
 	CreateTime          string `json:"createTime,omitempty"`
@@ -39,61 +38,56 @@ type OrderDetailResponse struct {
 	DiscountAmount      string `json:"discountAmount,omitempty"`
 	PaymentMethod       string `json:"paymentMethod,omitempty"`
 	SellerName          string `json:"sellerName,omitempty"`
-	// 賣家 canonical 短碼（sellers.store_code）；storeId 是內部代理鍵，賣家頁
-	// canonical 網址走 storeCode。與 sellerName 同源自 order-service 的
-	// batchGetSellerMeta，聚合失敗時不輸出。
+
 	StoreCode        string                    `json:"storeCode,omitempty"`
-	SellerLogoKey    string                    `json:"logoKey,omitempty"` // 商家 logo objectKey（SSOT；49 §6.1）
-	SellerLogoUrl    string                    `json:"logoUrl,omitempty"` // 商家 logo 顯示 URL（Gateway 組）
+	SellerLogoKey    string                    `json:"logoKey,omitempty"`
+	SellerLogoUrl    string                    `json:"logoUrl,omitempty"`
 	SellerCity       string                    `json:"sellerCity,omitempty"`
 	SellerDistrict   string                    `json:"sellerDistrict,omitempty"`
 	BuyerNickname    string                    `json:"buyerNickname,omitempty"`
-	BuyerAvatarKey   string                    `json:"avatarKey,omitempty"` // 買家頭像 objectKey（SSOT；49 §6.1）
-	BuyerAvatarUrl   string                    `json:"avatarUrl,omitempty"` // 買家頭像顯示 URL（Gateway 組）
+	BuyerAvatarKey   string                    `json:"avatarKey,omitempty"`
+	BuyerAvatarUrl   string                    `json:"avatarUrl,omitempty"`
 	CancelReason     string                    `json:"cancelReason,omitempty"`
 	CancelRemark     string                    `json:"cancelRemark,omitempty"`
 	CancelByRole     string                    `json:"cancelByRole,omitempty"`
 	ReviewDeadline   string                    `json:"reviewDeadline,omitempty"`
-	Review           *OrderReviewResponse      `json:"review"` // 訂單評論快照（訂單層級單一，取最近一筆商品評論；未評論為 null）
+	Review           *OrderReviewResponse      `json:"review"`
 	AutoCompleteAt   string                    `json:"autoCompleteAt,omitempty"`
-	PaymentDeadline  string                    `json:"paymentDeadline,omitempty"` // 付款期限（ISO 8601 UTC，僅 status=0 時有值）
+	PaymentDeadline  string                    `json:"paymentDeadline,omitempty"`
 	ProviderStatus   string                    `json:"providerStatus,omitempty"`
 	ProviderMessage  string                    `json:"providerMessage,omitempty"`
-	ReceiptPhotoKeys []string                  `json:"receiptPhotoKeys,omitempty"` // 收貨照片 objectKey（SSOT）
-	ReceiptPhotoUrls []string                  `json:"receiptPhotoUrls,omitempty"` // 收貨照片顯示 URL（Gateway 組）
+	ReceiptPhotoKeys []string                  `json:"receiptPhotoKeys,omitempty"`
+	ReceiptPhotoUrls []string                  `json:"receiptPhotoUrls,omitempty"`
 	Items            []OrderItemDetailResponse `json:"items,omitempty"`
 	RefundHistory    []RefundRequestResponse   `json:"refundHistory,omitempty"`
 	IsReviewed       bool                      `json:"isReviewed"`
 	CanReview        bool                      `json:"canReview"`
 }
 
-// OrderItemDetailResponse 訂單明細項目
 type OrderItemDetailResponse struct {
 	ID              string `json:"id,omitempty"`
-	ProductID       string `json:"productId,omitempty"`   // 商品 ID（快照）
-	ProductName     string `json:"productName,omitempty"` // 商品名稱（快照）
+	ProductID       string `json:"productId,omitempty"`
+	ProductName     string `json:"productName,omitempty"`
 	SkuID           string `json:"skuId,omitempty"`
-	SkuName         string `json:"skuName,omitempty"` // 規格名稱
+	SkuName         string `json:"skuName,omitempty"`
 	Quantity        string `json:"quantity,omitempty"`
-	UnitPrice       string `json:"unitPrice,omitempty"` // 實際成交單價快照（無特價=listPrice，有特價=當時 sale_price）
-	ListPrice       string `json:"listPrice,omitempty"` // 原價快照（給前端 strike-through 顯示）
+	UnitPrice       string `json:"unitPrice,omitempty"`
+	ListPrice       string `json:"listPrice,omitempty"`
 	ActualPayAmount string `json:"actualPayAmount,omitempty"`
-	RefundStatus    string `json:"refundStatus,omitempty"` // 退款狀態（0=正常, 10=退款中, 20=已退款, 21=退款駁回）
+	RefundStatus    string `json:"refundStatus,omitempty"`
 	ShareDiscount   string `json:"shareDiscount,omitempty"`
-	ImageKey        string `json:"imageKey,omitempty"` // 商品圖片 objectKey（SSOT；49 §6.1）
-	ImageUrl        string `json:"imageUrl,omitempty"` // 商品圖片顯示 URL（Gateway 組）
+	ImageKey        string `json:"imageKey,omitempty"`
+	ImageUrl        string `json:"imageUrl,omitempty"`
 }
 
-// OrderReviewResponse 訂單評論快照（訂單層級單一，取該訂單最近一筆商品評論；凍結快照，來源 review.created MQ 事件）
 type OrderReviewResponse struct {
-	Rating    string   `json:"rating,omitempty"`    // 評分 1-5（數字字串）
-	Content   string   `json:"content,omitempty"`   // 評論文字（可空）
-	ImageKeys []string `json:"imageKeys,omitempty"` // 評論附圖 objectKey（SSOT，前端 buildImageUrl 組顯示；49 §6.1）
-	ImageUrls []string `json:"imageUrls,omitempty"` // 評論附圖顯示 URL（Gateway 組）
-	CreatedAt string   `json:"createdAt,omitempty"` // 評論建立時間（ISO 8601 UTC）
+	Rating    string   `json:"rating,omitempty"`
+	Content   string   `json:"content,omitempty"`
+	ImageKeys []string `json:"imageKeys,omitempty"`
+	ImageUrls []string `json:"imageUrls,omitempty"`
+	CreatedAt string   `json:"createdAt,omitempty"`
 }
 
-// RefundRequestResponse 退款申請紀錄
 type RefundRequestResponse struct {
 	RequestNo    string `json:"requestNo,omitempty"`
 	OrderItemID  string `json:"orderItemId,omitempty"`
@@ -103,14 +97,11 @@ type RefundRequestResponse struct {
 	CreateTime   string `json:"createTime,omitempty"`
 }
 
-// OrderSummaryResponse 訂單摘要（列表用）
-// OrderStatusCountResponse 單一狀態的訂單筆數（數字皆 string）
 type OrderStatusCountResponse struct {
 	Status string `json:"status"`
 	Count  string `json:"count"`
 }
 
-// MyOrderStatusCountsResponse 買家訂單各狀態筆數 rollup（total 為 counts 加總）
 type MyOrderStatusCountsResponse struct {
 	Counts []OrderStatusCountResponse `json:"counts"`
 	Total  string                     `json:"total"`
@@ -123,10 +114,10 @@ type OrderSummaryResponse struct {
 	ItemCount         string `json:"itemCount,omitempty"`
 	StoreID           string `json:"storeId,omitempty"`
 	SellerName        string `json:"sellerName,omitempty"`
-	// 賣家 canonical 短碼；見 OrderDetailResponse.StoreCode。
+
 	StoreCode       string                  `json:"storeCode,omitempty"`
-	SellerLogoKey   string                  `json:"logoKey,omitempty"` // 商家 logo objectKey（SSOT；49 §6.1）
-	SellerLogoUrl   string                  `json:"logoUrl,omitempty"` // 商家 logo 顯示 URL（Gateway 組）
+	SellerLogoKey   string                  `json:"logoKey,omitempty"`
+	SellerLogoUrl   string                  `json:"logoUrl,omitempty"`
 	SellerCity      string                  `json:"sellerCity,omitempty"`
 	SellerDistrict  string                  `json:"sellerDistrict,omitempty"`
 	ShippingMethod  string                  `json:"shippingMethod,omitempty"`
@@ -138,12 +129,12 @@ type OrderSummaryResponse struct {
 	RecipientName   string                  `json:"recipientName,omitempty"`
 	CreateTime      string                  `json:"createTime,omitempty"`
 	ShippingAddress string                  `json:"shippingAddress,omitempty"`
-	BuyerAvatarKey  string                  `json:"avatarKey,omitempty"` // 買家頭像 objectKey（SSOT；49 §6.1）
-	BuyerAvatarUrl  string                  `json:"avatarUrl,omitempty"` // 買家頭像顯示 URL（Gateway 組）
+	BuyerAvatarKey  string                  `json:"avatarKey,omitempty"`
+	BuyerAvatarUrl  string                  `json:"avatarUrl,omitempty"`
 	OrderNo         string                  `json:"orderNo,omitempty"`
 	ReviewDeadline  string                  `json:"reviewDeadline,omitempty"`
 	AutoCompleteAt  string                  `json:"autoCompleteAt,omitempty"`
-	PaymentDeadline string                  `json:"paymentDeadline,omitempty"` // 付款期限（ISO 8601 UTC，僅 status=0 時有值）
+	PaymentDeadline string                  `json:"paymentDeadline,omitempty"`
 	CancelReason    string                  `json:"cancelReason,omitempty"`
 	CancelRemark    string                  `json:"cancelRemark,omitempty"`
 	CancelByRole    string                  `json:"cancelByRole,omitempty"`
@@ -154,45 +145,39 @@ type OrderSummaryResponse struct {
 	CanReview       bool                    `json:"canReview"`
 }
 
-// AdminOrderSummaryResponse Admin 訂單列表單筆（/admin/orders）。
-// 在共用摘要之上補 admin 交易頁欄位；App 端列表 DTO（OrderSummaryResponse）不揭露。
 type AdminOrderSummaryResponse struct {
 	OrderSummaryResponse
-	PaymentMethod string `json:"paymentMethod,omitempty"` // 付款方式（PaymentMethod value；合法值以 CodeMeta business-type-codes.md 為準，2001-2004；未付款為空字串）
+	PaymentMethod string `json:"paymentMethod,omitempty"`
 }
 
-// OrderItemViewResponse 訂單摘要明細項目
 type OrderItemViewResponse struct {
 	ID          string `json:"id,omitempty"`
-	ProductID   string `json:"productId,omitempty"`   // 商品 ID（快照）
-	ProductName string `json:"productName,omitempty"` // 商品名稱（快照）
+	ProductID   string `json:"productId,omitempty"`
+	ProductName string `json:"productName,omitempty"`
 	SkuID       string `json:"skuId,omitempty"`
-	SkuName     string `json:"skuName,omitempty"` // 規格名稱
+	SkuName     string `json:"skuName,omitempty"`
 	Quantity    string `json:"quantity,omitempty"`
-	UnitPrice   string `json:"unitPrice,omitempty"` // 實際成交單價快照（無特價=listPrice，有特價=當時 sale_price）
-	ListPrice   string `json:"listPrice,omitempty"` // 原價快照（給前端 strike-through 顯示用）
-	ImageKey    string `json:"imageKey,omitempty"`  // 商品圖片 objectKey（SSOT；49 §6.1）
-	ImageUrl    string `json:"imageUrl,omitempty"`  // 商品圖片顯示 URL（Gateway 組）
+	UnitPrice   string `json:"unitPrice,omitempty"`
+	ListPrice   string `json:"listPrice,omitempty"`
+	ImageKey    string `json:"imageKey,omitempty"`
+	ImageUrl    string `json:"imageUrl,omitempty"`
 }
 
-// AdminOrderDetailResponse 管理端訂單詳情（含資金流水 + §29 provider 對帳明細）
 type AdminOrderDetailResponse struct {
 	OrderInfo       *OrderDetailResponse           `json:"orderInfo,omitempty"`
 	ProviderContext *AdminOrderProviderContextResp `json:"providerContext,omitempty"`
 	Logs            []FinancialLogResponse         `json:"logs,omitempty"`
 }
 
-// AdminOrderProviderContextResp §29 Admin 對帳 provider 資訊
 type AdminOrderProviderContextResp struct {
-	ProviderSource   string `json:"providerSource"` // CodeMeta ProviderSource：PAYMENT / PAYMENT_REFUND / SHIPPING；"" = 無第三方環節可對帳
+	ProviderSource   string `json:"providerSource"`
 	ProviderStatus   string `json:"providerStatus"`
 	ProviderMessage  string `json:"providerMessage"`
-	ProviderTradeNo  string `json:"providerTradeNo,omitempty"`  // Payment 相關
-	ProviderRefundNo string `json:"providerRefundNo,omitempty"` // Refund 相關
-	ShipTradeNo      string `json:"shipTradeNo,omitempty"`      // Shipping 相關
+	ProviderTradeNo  string `json:"providerTradeNo,omitempty"`
+	ProviderRefundNo string `json:"providerRefundNo,omitempty"`
+	ShipTradeNo      string `json:"shipTradeNo,omitempty"`
 }
 
-// FinancialLogResponse 資金流水紀錄
 type FinancialLogResponse struct {
 	Type          string `json:"type,omitempty"`
 	Amount        string `json:"amount,omitempty"`
@@ -200,7 +185,6 @@ type FinancialLogResponse struct {
 	CreateTime    string `json:"createTime,omitempty"`
 }
 
-// CreateOrderRequest 建立訂單請求
 type CreateOrderRequest struct {
 	StoreID             string                   `json:"storeId" binding:"required"`
 	TotalOriginalAmount string                   `json:"totalOriginalAmount" binding:"required"`
@@ -210,21 +194,18 @@ type CreateOrderRequest struct {
 	Items               []CreateOrderItemRequest `json:"items" binding:"required"`
 }
 
-// CreateOrderItemRequest 建立訂單明細項目
 type CreateOrderItemRequest struct {
 	SkuID     string `json:"skuId" binding:"required"`
 	SkuName   string `json:"skuName" binding:"required"`
 	Quantity  string `json:"quantity" binding:"required"`
-	UnitPrice string `json:"unitPrice" binding:"required"` // 實際成交單價（無特價=listPrice）
-	ListPrice string `json:"listPrice,omitempty"`          // 原價快照（無特價可省略，後端視為 = unitPrice）
+	UnitPrice string `json:"unitPrice" binding:"required"`
+	ListPrice string `json:"listPrice,omitempty"`
 }
 
-// CreateOrderResponse 建立訂單回應
 type CreateOrderResponse struct {
 	OrderNo string `json:"orderNo"`
 }
 
-// SuccessResponse 通用成功回應
 type SuccessResponse struct {
 	Success bool `json:"success"`
 }
@@ -418,7 +399,6 @@ func convertAdminOrderDetail(d *pb.AdminOrderDetailData, mediaBase string) *Admi
 	return r
 }
 
-// CreateOrder 建立訂單
 // @Summary      建立訂單
 // @Description  買家建立新訂單，需提供店家 ID（store_id）、商品項目及金額
 // @Tags         訂單 (Order)
@@ -496,7 +476,6 @@ func (h *Holder) CreateOrder(c *gin.Context) {
 	})
 }
 
-// CancelOrder 取消訂單
 // @Summary      取消訂單
 // @Description  買家取消指定訂單
 // @Tags         訂單 (Order)
@@ -540,9 +519,6 @@ func (h *Holder) CancelOrder(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, map[string]bool{"success": resp.Success})
 }
 
-// GetMyOrders 查詢訂單列表
-// 買家視角：預設，查詢自己購買的訂單
-// 賣家視角：?view=seller，查詢自己銷售的訂單（可搭配 buyer_id 篩選指定買家）
 // @Summary      查詢我的訂單列表
 // @Description  查詢當前用戶的訂單列表。預設為買家視角；傳入 view=seller 切換為賣家視角，可搭配 buyer_id（CRM 回的買家代理鍵）篩選指定買家的訂單
 // @Tags         訂單 (Order)
@@ -621,8 +597,6 @@ func (h *Holder) GetMyOrders(c *gin.Context) {
 	})
 }
 
-// GetMyOrderStatusCounts 查詢買家訂單各狀態筆數 rollup
-// 買家訂單頁各狀態 tab 筆數的唯一真實來源（取代前端多發 page_size=1 探測，見 03 §2.1）
 // @Summary      查詢買家訂單各狀態筆數
 // @Description  回傳當前買家各 OrderStatus 的原始狀態筆數（GROUP BY status），筆數為 0 的狀態省略；total 為 counts 加總。tab 分組加總由前端自行處理。賣家視角（view=seller/selling）一律 400 拒絕，賣家統計請走 Connect SellerAppService.GetMyDashboard。
 // @Tags         訂單 (Order)
@@ -674,9 +648,6 @@ func (h *Holder) GetMyOrderStatusCounts(c *gin.Context) {
 	})
 }
 
-// GetOrder 查詢訂單詳情
-// 買家視角：預設
-// 賣家視角：?view=seller
 // @Summary      查詢訂單詳情
 // @Description  查詢指定訂單的詳細資訊。預設為買家視角；傳入 view=seller 切換為賣家視角
 // @Tags         訂單 (Order)
@@ -738,12 +709,10 @@ func (h *Holder) GetOrder(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, convertOrderDetail(resp.Data, h.MediaBaseURL))
 }
 
-// ConfirmReceiptRequest 確認收貨請求
 type ConfirmReceiptRequest struct {
-	StagedTokens []string `json:"stagedTokens,omitempty"` // 買家收貨照片 stagedToken（選填，由 media-service 預上傳取得）
+	StagedTokens []string `json:"stagedTokens,omitempty"`
 }
 
-// ConfirmReceipt 買家確認收貨
 // @Summary      確認收貨
 // @Description  買家對已送達訂單確認收貨，提前完成訂單。可選擇附上收貨照片（先呼叫 media-service 取得 stagedTokens）。若未主動確認，系統將在送達後 3 天自動完成。確認後系統將非同步進行撥款指示
 // @Tags         訂單 (Order)
@@ -791,7 +760,6 @@ func (h *Holder) ConfirmReceipt(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, map[string]bool{"success": resp.Success})
 }
 
-// SearchOrders 後台搜尋訂單
 // @Summary      後台搜尋訂單
 // @Description  管理員搜尋訂單，支援依訂單編號、買家 ID、賣家 ID、狀態篩選
 // @Tags         管理員 (Admin)
@@ -844,7 +812,6 @@ func (h *Holder) SearchOrders(c *gin.Context) {
 	})
 }
 
-// GetAdminOrderDetail 後台查詢訂單詳情（含資金流水）
 // @Summary      後台查詢訂單詳情
 // @Description  管理員查詢指定訂單的詳細資訊，包含資金流水
 // @Tags         管理員 (Admin)

@@ -18,9 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// Registry 是登記資料來源的 port：真正的實作是 platform/gcis 的 Client（回來源的原始資料，轉成模組的型別只有 model.NewRegistration
-// 一處），測試用替身。found 為 false 且沒有錯誤是查無；來源這一次沒有給出可用的答案回 gcis.ErrUnavailable，統編格式不合回
-// gcis.ErrInvalidTaxID。外部呼叫，不可在資料庫 transaction 內呼叫。
 type Registry interface {
 	Lookup(ctx context.Context, taxID string) (reg gcis.Registration, found bool, err error)
 }
@@ -38,15 +35,12 @@ const (
 
 func registryCheckDeadline(requestedAt time.Time) time.Time { return requestedAt.Add(registryDeadline) }
 
-// RegistryCheckArgs 是一次登記資料查詢的 job，以 check_id 為唯一鍵。
 type RegistryCheckArgs struct {
 	CheckID uuid.UUID `json:"check_id" river:"unique"`
 }
 
-// Kind 是 River 的 job 種類。
 func (RegistryCheckArgs) Kind() string { return "seller.kyc_registry_check" }
 
-// InsertOpts 是排入選項：以 check_id 去重（不含已完成的），重試上限 registryMaxAttempts 只防失控。
 func (RegistryCheckArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(registryMaxAttempts)
 }
@@ -69,10 +63,6 @@ func (s *Service) requestRegistryCheck(ctx context.Context, q *store.Queries, ap
 	return row, err
 }
 
-// RequeryRegistration 是後台對審核中的公司型申請重新查詢登記資料：在同一個 transaction 內把這一輪還沒查完的查詢全部取代
-// （CANCELLED），再新增一筆並排入 job，回應不等結果。所以任何原因留下的 PENDING（程序當掉、job 被丟棄）都能由它收掉；被取代的 job
-// 之後認領時看到它已不是 PENDING，直接結束。申請不是 SUBMITTED 或不是公司型回 FailedPrecondition，不存在或是草稿回 NotFound。鎖與
-// 核准、退回相同（帳號全部的 stint 先、申請列後），所以與它們序列化：重新查詢不會晚於狀態改變。回傳新增的這筆進行中的查詢（帶期限）。
 func (s *Service) RequeryRegistration(ctx context.Context, in model.RequeryKYCRegistrationInput) (model.RegistrationCheck, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.RegistrationCheck{}, err
@@ -105,9 +95,6 @@ func (s *Service) RequeryRegistration(ctx context.Context, in model.RequeryKYCRe
 	return out, err
 }
 
-// SweepRegistryChecks 是掃描 job 的內容（給 worker 與測試呼叫）：先把期限在「現在加一個掃描間隔」之前還在 PENDING 的查詢收成終態（保證終態），
-// 再把閒置超過 registryResyncIdle 的 PENDING 補排 job（job 遺失、當掉或被丟棄時的保底；唯一鍵讓還在排隊、執行或等重試的 job 不會重複）。
-// 回傳收掉的查詢數與實際排入的補排數（被唯一鍵略過的不算）。
 func (s *Service) SweepRegistryChecks(ctx context.Context) (expired int64, resynced int, err error) {
 	now := s.d.Now().UTC()
 	q := store.New(s.d.DB.Conn(ctx))
@@ -138,13 +125,10 @@ func (s *Service) SweepRegistryChecks(ctx context.Context) (expired int64, resyn
 	return expired, resynced, nil
 }
 
-// RegistrySweepArgs 是定期的掃描 job（補排遺失的查詢 job、把過期的 PENDING 收成終態）。
 type RegistrySweepArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (RegistrySweepArgs) Kind() string { return "seller.kyc_registry_sweep" }
 
-// InsertOpts 把同一段時間內的排程與重啟合併。
 func (RegistrySweepArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(registrySweepInterval / 2)
 }
@@ -154,18 +138,15 @@ type registrySweepWorker struct {
 	service *Service
 }
 
-// Work 執行掃描。
 func (w *registrySweepWorker) Work(ctx context.Context, _ *river.Job[RegistrySweepArgs]) error {
 	_, _, err := w.service.SweepRegistryChecks(ctx)
 	return err
 }
 
-// Timeout 是一次掃描的時間上限。
 func (w *registrySweepWorker) Timeout(*river.Job[RegistrySweepArgs]) time.Duration {
 	return 2 * time.Minute
 }
 
-// PeriodicJobs 回傳啟動即執行、每 registrySweepInterval 的掃描。
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(
 		river.PeriodicInterval(registrySweepInterval),
@@ -174,9 +155,6 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	)}
 }
 
-// LookupRegistration 是互動的統編查詢（賣家填表時帶入公司資料）：呼叫資料來源並轉成模組的型別（與送件的查詢快照同一個入口
-// model.NewRegistration）。外部呼叫，不可在 transaction 內；沒有 deadline 以外的重試。查無是 found 為 false；來源沒有給出可用的答案
-// 回 Unavailable。統編的格式與檢查碼由呼叫方先驗證（model.NormalizeTaxID）。
 func (s *Service) LookupRegistration(ctx context.Context, taxID string) (model.Registration, bool, error) {
 	if _, ok := db.TxFrom(ctx); ok {
 		return model.Registration{}, false, apperr.FailedPrecondition("統編查詢必須在 transaction 外")
@@ -200,10 +178,6 @@ type registryClaim struct {
 	subject model.RegistrationSubject
 }
 
-// RunRegistryCheck 執行一次登記資料查詢（job 的內容）。查詢不是 PENDING（已寫入、或個資清理刪掉了它）就結束；申請已經不是這一輪
-// 送件審核中、或同一輪已有更新的查詢時，認領就把它寫成 CANCELLED 並結束（見 claimRegistryCheck）。來源暫時不可用、呼叫方取消或沒有分類的錯誤，在不是最後
-// 一次嘗試時回傳錯誤讓 River 重試；final（最後一次嘗試）時一律把查詢記為 UNAVAILABLE，不留 PENDING。統編格式被來源拒絕是不變量被破壞（申請上的統編在草稿時已驗證）：記 error 並寫 UNAVAILABLE，
-// 重試不會改變結果。
 func (s *Service) RunRegistryCheck(ctx context.Context, checkID uuid.UUID, final bool) error {
 	claim, ok, err := s.claimRegistryCheck(ctx, checkID)
 	if err != nil || !ok {
@@ -308,17 +282,14 @@ type registryCheckWorker struct {
 	service *Service
 }
 
-// Work 執行一次查詢；最後一次嘗試的任何失敗都由 RunRegistryCheck 記錄成結果，不留 PENDING。
 func (w *registryCheckWorker) Work(ctx context.Context, job *river.Job[RegistryCheckArgs]) error {
 	return w.service.RunRegistryCheck(ctx, job.Args.CheckID, job.Attempt >= job.MaxAttempts)
 }
 
-// Timeout 是一次查詢的時間上限。
 func (w *registryCheckWorker) Timeout(*river.Job[RegistryCheckArgs]) time.Duration {
 	return registryJobTimeout
 }
 
-// AddWorkers 登記 River worker。
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &registryCheckWorker{service: s})
 	river.AddWorker(workers, &registrySweepWorker{service: s})

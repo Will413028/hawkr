@@ -4,7 +4,6 @@ import test, { afterEach, beforeEach, mock } from "node:test";
 import { NextRequest } from "next/server";
 import { adminSession } from "../src/lib/session";
 
-/** Access JWT（測試以 mock 取代來源）；null 是沒有憑證。 */
 let adminToken: string | null = "qa-admin-session-token";
 beforeEach(() => {
 	adminToken = "qa-admin-session-token";
@@ -13,20 +12,6 @@ beforeEach(() => {
 afterEach(() => {
 	mock.restoreAll();
 });
-
-/**
- * 建立代行工作階段時的 404 有兩種來源，而它們的下一步相反：
- *
- *   ① 路由不存在 → 這個環境沒有代行營運服務，操作者該找維運
- *   ② 9286「這家店從來沒有授權列」→ 該去商家詳情頁按開通
- *
- * 後端把 preflight 的拒絕碼原樣透傳（delegation 模組 `session.go`），而 9286 在
- * gateway 的狀態表上就是 404（`bizhttp.go`）。BFF 若以 status 分派，②會被講成①，
- * 管理員去找維運等一個沒有壞掉的服務。
- *
- * 本檔守的就是「以碼分派」：三個情境的 `delegation_error` 必須兩兩不同，而不只是
- * 各自「有值」——後者在把全部 404 壓成同一個碼時照樣成立。
- */
 
 const WEB_ORIGIN = "https://web-dev.example.com";
 process.env.WEB_ORIGIN = WEB_ORIGIN;
@@ -134,11 +119,6 @@ test("建立端點的 404 以業務碼分派，不以 HTTP status 分派", async
 	);
 });
 
-/**
- * 碼帶回來之後還要被譯成句子，而那份對照是 `authorization.ts` 的
- * `DELEGATION_AUTHORIZATION_ERROR_MESSAGES`（治理面板與代行入口共用一份）。
- * 這一支把元件真的渲染出來，確認入口那邊沒有繞過它自己寫一份。
- */
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 

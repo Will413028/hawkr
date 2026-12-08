@@ -131,11 +131,6 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 	}
 }
 
-// 「此刻生效中」的讀取量不隨歷史的認定停權成長：在 6 萬筆已結束的停權之上，對帳、後台清單的停權篩選與措施列表的
-// ACTIVE、ENDED 篩選用到預期的索引，而且沒有掃描措施或版本的整張表。結果也一致：EffectiveMeasuresAll 與逐帳號的
-// EffectiveMeasures 對同一個時間點回傳同一批措施。有固定期間與沒有固定期間的各用 measures 上的一個部分索引、都有 Index Cond：有固定期間的走
-// measures_active_timed（ends_at > now），沒有固定期間的走 measures_active_open（索引只含未撤銷也未結束的列；種子含已結束但沒撤銷的
-// RISK 與沒有固定期間但已撤銷的 RISK，它們不在索引裡）。
 func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -228,9 +223,6 @@ type shapedMeasure struct {
 	want      bool
 }
 
-// 逐帳號的 EffectiveMeasures、全部帳號的 EffectiveMeasuresAll 與 model.StateOf 對同一份資料集回傳同一批生效中的措施（集合相等，
-// 不只筆數）：資料集含已撤銷、警告、結束時間剛好是 now、剛好晚 1µs、尚未開始、延長與縮短的多版本、沒有固定期間與已結束的 RISK，
-// 並且與人工標註的預期集合相等，三條路徑不會一起錯。
 func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

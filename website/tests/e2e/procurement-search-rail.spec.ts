@@ -17,9 +17,6 @@ import {
 	snapshotReadyJson,
 } from "./helpers/mock-procurement-rfq";
 
-/** 三列 activity 加上一筆重複 heartbeat（同一列同一狀態再來一次，cursor 不同），
- * 最後以 `finished` 正常結束串流。第三列收不收得到，就是重複的那一筆沒有把列重複畫出來、
- * 也沒有讓訂閱中斷的證據。 */
 function railFrames() {
 	const searchParent = {
 		rowId: "9001",
@@ -50,7 +47,6 @@ function railFrames() {
 	];
 }
 
-/** 一直回 RUNNING，讓 searching 階段停得夠久看得到軌。 */
 function runningPoll() {
 	return candidateSearchJson("RUNNING");
 }

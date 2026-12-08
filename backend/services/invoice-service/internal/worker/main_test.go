@@ -1,8 +1,5 @@
 //go:build !integration
 
-// 本檔是**非** integration 模式下的 TestMain。integration 模式那一份在
-// main_integration_test.go —— 同一個 package 只能有一個 TestMain，而 integration
-// 模式還要多做一件事（起 postgres 容器並重放 migrations）。
 package worker
 
 import (

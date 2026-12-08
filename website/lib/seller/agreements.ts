@@ -4,7 +4,6 @@ import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_p
 import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { SELLER_AGREEMENTS } from "@/features/legal/documents/sellerAgreements.gen";
 
-/** 要帶回 ApplyStore 與 SubmitKYC 的同意。 */
 export interface AgreementAcceptanceInput {
 	kind: AgreementKind;
 	version: string;
@@ -24,19 +23,16 @@ function agreementOf(kind: AgreementKind): {
 	return found;
 }
 
-/** 賣家在這個 bundle 裡實際看到的版本與位置。 */
 export function agreementUrl(kind: AgreementKind): string {
 	return agreementOf(kind).url;
 }
 
-/** 依 bundle 裡的版本組出要送的同意；種類不在 bundle 裡就 throw，不送出空版本。 */
 export function acceptancesOf(
 	kinds: readonly AgreementKind[],
 ): AgreementAcceptanceInput[] {
 	return kinds.map((kind) => ({ kind, version: agreementOf(kind).version }));
 }
 
-/** 伺服器回 failed_precondition 加 reason AGREEMENT_OUTDATED：版本已不是現行。 */
 export function isAgreementOutdated(error: unknown): boolean {
 	const e = ConnectError.from(error);
 	if (e.code !== Code.FailedPrecondition) return false;

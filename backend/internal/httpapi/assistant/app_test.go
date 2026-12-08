@@ -280,7 +280,6 @@ func TestWatchConvertsEveryEventKind(t *testing.T) {
 	}
 }
 
-// error 事件的 reason 一律是 ASSISTANT_TURN_FAILED，FailureKind 的細分不外流。
 func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 	for _, kind := range []assistant.FailureKind{assistant.FailureNoOutput, assistant.FailureInterrupted} {
 		m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{
@@ -298,7 +297,6 @@ func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 	}
 }
 
-// 訂閱只能讀自己的輪次：別的買家、不存在、已清除的輪次一律 NOT_FOUND，且不洩漏它存在。
 func TestWatchRefusesATurnThatIsNotTheCallers(t *testing.T) {
 	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID + 1}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventFinished}}}
 	c, _ := setup(t, m, time.Second)
@@ -323,7 +321,6 @@ func TestWatchRequiresATurnID(t *testing.T) {
 	}
 }
 
-// 串流滿窗口就正常結束（沒有錯誤、沒有終止事件）：client 以最後的 cursor 接續。
 func TestWatchEndsNormallyWhenTheWindowIsUp(t *testing.T) {
 	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventText, Text: "嗨"}}, live: make(chan assistant.TurnEvent)}
 	c, _ := setup(t, m, 150*time.Millisecond)
@@ -420,7 +417,6 @@ func TestSendLimitErrorsCarryRetryInfo(t *testing.T) {
 	t.Fatal("RESOURCE_EXHAUSTED 沒有 RetryInfo")
 }
 
-// 模組的每一支 Tool 都對得到 AssistantTool；新增 Tool 卻漏了對應，這支測試先失敗。
 func TestEveryModelToolMapsToAnAssistantTool(t *testing.T) {
 	n := 0
 	for tool := assistant.ToolGetMyOrders; tool < assistant.ToolCount; tool++ {
@@ -440,7 +436,6 @@ func TestEveryModelToolMapsToAnAssistantTool(t *testing.T) {
 	}
 }
 
-// 事件裡的 tool 對不到時，串流以 ASSISTANT_TURN_FAILED 的 error 事件結束，不是讓 RPC 中止。
 func TestWatchEndsWithATurnFailedEventWhenAToolHasNoMapping(t *testing.T) {
 	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{
 		{Cursor: "1", Kind: assistant.EventText, Text: "你"},

@@ -113,8 +113,6 @@ const (
 	procRecordProductView = "/hawkr.seller.v1alpha1.SellerPublicService/RecordProductView"
 )
 
-// 停權的帳號：讀取與自助放行（principal 與停權時間都在 ctx）；寫入回 permission_denied 與 ACCOUNT_SUSPENDED，handler 不被呼叫；
-// 公開的 service 以訪客執行（ctx 沒有 principal）。
 func TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{procGetSession, procGetProfile, procDeleteAccount} {
@@ -142,7 +140,6 @@ func TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction(t *testing.T) {
 	}
 }
 
-// 沒有停權的帳號不受影響：寫入照樣到 handler，ctx 沒有停權時間。
 func TestNonSuspendedAccountIsNotRestricted(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{procGetSession, procAddFavorite, procDeleteAccount} {
@@ -156,7 +153,6 @@ func TestNonSuspendedAccountIsNotRestricted(t *testing.T) {
 	}
 }
 
-// 每個宣告的 procedure 的結果都等於它的宣告：寫入擋下，讀取與自助放行，公開的一律訪客。
 func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.T) {
 	h := suspendedEntry()
 	for proc, effect := range customerEffects {
@@ -179,7 +175,6 @@ func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.
 	}
 }
 
-// SocialAppService 的寫入方法，停權的帳號回 ACCOUNT_SUSPENDED、模組不被呼叫；店主的讀取方法（動作性質是讀取，A7-D18）照常放行；RecordPostView 是公開方法，停權的帳號以訪客執行（計為匿名瀏覽）。
 func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 	h := suspendedEntry()
 	methods := socialv1alpha1.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
@@ -210,7 +205,6 @@ func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 	}
 }
 
-// 舊 gateway 的 REST（不是 Connect）依 HTTP method：GET、HEAD 放行，其餘回 gateway 的 403 envelope。
 func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 	h := suspendedEntry()
 	rec, got := callAs(t, h, "suspended", http.MethodGet, "/api/v1/app/orders")
@@ -236,7 +230,6 @@ func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 	}
 }
 
-// 沒有業務原因的 403：gateway 形狀的 envelope 不帶 reason 欄位。
 func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", http.NoBody)
@@ -250,7 +243,6 @@ func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 	}
 }
 
-// 宣告表與掛載的顧客 service 一一對應：connectServices 啟動時比對，數量等於掛載的方法數。
 func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
 	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
@@ -269,7 +261,6 @@ func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
 	}
 }
 
-// 少一個、多一個、值不合法的宣告都不能啟動。
 func TestCustomerEffectTableMustMatchTheServicesExactly(t *testing.T) {
 	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
@@ -309,7 +300,6 @@ func TestCustomerEffectTableMustMatchTheServicesExactly(t *testing.T) {
 	}
 }
 
-// 宣告要誠實：proto 標 NO_SIDE_EFFECTS 的方法一定是讀取，標 IDEMPOTENT（只用於改變狀態的方法）的一定不是讀取。
 func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
 	for procedure, effect := range customerEffects {
 		svc, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
@@ -331,7 +321,6 @@ func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
 	}
 }
 
-// 要求換協定（WebSocket 升級）的 GET 有副作用，視為寫入：停權的帳號回 gateway 形狀的 403，不轉給 gateway；一般的 GET 照樣放行。
 func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 	h := suspendedEntry()
 	for name, headers := range map[string]map[string]string{
@@ -360,8 +349,6 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 	}
 }
 
-// 作者讀自己的處分與被隱藏內容的理由（A7-D9）宣告為讀取：停權的帳號可以呼叫，handler 看得到 principal 與停權時間。
-// 封鎖是保護動作（宣告為自助），停權時也放行；名單是讀取。
 func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{
@@ -381,8 +368,6 @@ func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) 
 	}
 }
 
-// 通知（NotificationAppService）：停權的帳號讀得到收件匣（要讀到停權通知）、偏好與串流，也能標已讀與註銷 token；
-// 刪除、改偏好與註冊 token 是寫入，停權時不放行（註冊同一個 token 的路徑也不放行）。
 func TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken(t *testing.T) {
 	h := suspendedEntry()
 	const svc = "/hawkr.notification.v1alpha1.NotificationAppService/"

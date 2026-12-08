@@ -4,7 +4,6 @@ import (
 	"testing"
 )
 
-// TestResolveInputObjectKey 覆蓋輸入正規化小函式（供後續切片其他輸入面複用）。
 func TestResolveInputObjectKey(t *testing.T) {
 	const mediaBase = "https://test-media.example.com"
 	tests := []struct {

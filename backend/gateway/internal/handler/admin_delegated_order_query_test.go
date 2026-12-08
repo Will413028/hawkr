@@ -122,8 +122,6 @@ func TestListDelegatedOrders_ForwardsEveryContractQueryParam(t *testing.T) {
 	}
 }
 
-// 不合法的值一律 9260，而且必須在 gRPC 那一跳**之前**失敗：晚一步失敗會把一個輸入問題
-// 變成一次上游來回，錯誤訊息也不再指得回是哪個參數寫錯。
 func TestListDelegatedOrders_RejectsInvalidFiltersBeforeUpstream(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -159,8 +157,6 @@ func TestListDelegatedOrders_RejectsInvalidFiltersBeforeUpstream(t *testing.T) {
 	}
 }
 
-// 255 是「還可能有答案」的最後一點（product_name／sku_name／product.name 都是
-// VARCHAR(255)），不是隨手挑的小數字：訂在更短的地方會擋掉合法查詢。
 func TestListDelegatedOrders_KeywordAtMaxLengthIsAccepted(t *testing.T) {
 	r, seen := newDelegatedOrderListRouter(t)
 	kw := strings.Repeat("梨", delegatedKeywordMaxRunes)

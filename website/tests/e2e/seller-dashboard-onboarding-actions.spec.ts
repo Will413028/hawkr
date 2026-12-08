@@ -26,10 +26,8 @@ const BASE_STORE: MockStore = {
 	logoUriTemplate: "https://example.com/{preset}/logo.png",
 };
 
-/** 平台審核通過且收款帳戶啟用：公開條件齊全。 */
 const APPROVED_STORE: MockStore = { ...BASE_STORE };
 
-/** 還沒認證：伺服器的公開條件缺 ONBOARDING_COMPLETE。 */
 const NOT_STARTED_STORE: MockStore = {
 	...BASE_STORE,
 	missingRequirements: ["ONBOARDING_COMPLETE"],
@@ -38,12 +36,12 @@ const NOT_STARTED_STORE: MockStore = {
 interface SellerFixture {
 	store: MockStore;
 	flow: MockKycStatus;
-	/** GetMyOnboarding 的回應；沒給時由申請狀態產生（見 mock-gateway 的 `onboardingOf`）。 */
+
 	onboarding?: MockOnboardingTask[] | "error";
 }
 
 const APPROVED: SellerFixture = { store: APPROVED_STORE, flow: "APPROVED" };
-/** 商店資料還缺項：伺服器的任務是 ACTION_REQUIRED、下一步 EDIT_PROFILE。 */
+
 const PROFILE_MISSING: SellerFixture = {
 	store: { ...BASE_STORE, missingRequirements: ["LOGO"] },
 	flow: "APPROVED",
@@ -225,32 +223,18 @@ async function expectLocation(page: Page, expected: string): Promise<void> {
 }
 
 interface TaskActionCase {
-	/** 併進 test 標題，讓失敗直接指名是哪一顆按鈕。 */
 	name: string;
 	taskTitle: string;
 	panelTitle: string;
 	cta: string;
-	/** 點下去該落在哪裡（pathname + search + hash）。 */
+
 	location: string;
-	/** 落地後該頁必須成立的內容。 */
+
 	verify: (page: Page) => Promise<void>;
-	/** 預設是 APPROVED（必要任務都完成）。 */
+
 	fixture?: SellerFixture;
 }
 
-/**
- * 「哪顆任務按鈕該落到哪一頁」的矩陣。每一列是一組獨立契約，所以是一列一個
- * test，不是一個 test 走完全部。
- *
- * 為什麼要拆：原本各列擠在同一個 test 裡循序跑，一輪要付 15 次導航。實測
- * （2026-08-27，production build ＋ CDP 6 倍 CPU 節流；該倍率下同檔的
- * not-started 那支耗時 3.5s，而 CI run 33010266441 實測 3.6s，可視為共用
- * runner 的等效速度）整支要 22.1s，而 test timeout 是 30s —— 只剩 8 秒餘裕，
- * runner 上任何額外爭用都會把它從中間砍斷。更麻煩的是**砍在哪一步只反映當下
- * 累積的耗時、不代表那一步壞掉**：CI 砍在 shipping action，本機 9 倍節流砍在
- * new-product action，兩者都不是真的故障點。拆開之後每一列各自擁有完整的 30
- * 秒預算，斷言一條沒改、沒少。
- */
 const APPROVED_TASK_ACTIONS: TaskActionCase[] = [
 	{
 		name: "store profile action",

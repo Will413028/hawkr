@@ -4,14 +4,6 @@ import { describe, expect, it } from "vitest";
 import { INVOICE_MANUAL_REASON_LABEL } from "@/lib/codemeta/generated";
 import { manualReasonNotice } from "./manualReasonNotice";
 
-/**
- * 賣家收到「電子發票開立失敗…請至賣家中心的『發票異常作業』**查看原因**並處理」，
- * 到了那裡必須真的看得到原因。
- *
- * 🔴 2026-09-05 第 6 輪稽核：後端四個入口都填了 manualReasonCode、前端型別接了、
- * CodeMeta 的 label 也生成了 —— 而畫面層零消費者。與 correctionRejectNotice
- * 是同一個形狀（後端說「請見下方原因」，而下方沒有原因）。
- */
 describe("manualReasonNotice", () => {
 	it("字軌不足要給行動指引，而且必須指向財政部（重試無效）", () => {
 		const got = manualReasonNotice("SELLER_TRACK_INSUFFICIENT");

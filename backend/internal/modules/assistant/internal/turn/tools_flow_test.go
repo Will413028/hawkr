@@ -42,7 +42,6 @@ func sampleOrders() *fakeOrders {
 	}
 }
 
-// 每個 agent 的每支 tool 都至少被呼叫一次，而且每次都經過包裝層（有一個 tool_result 與一次觀察點呼叫）。
 func TestEveryToolOfEveryAgentIsReportedThroughTheWrapper(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -283,7 +282,6 @@ func trackResponse(t *testing.T, llm *scriptedLLM, orders *fakeOrders) (map[stri
 	return resp, evs
 }
 
-// 追蹤 tool 只選 CodeMeta OrderStatus 的 20、30、32、35、40、54；每個包裹帶自己的狀態碼（A9-D16 第 1 點）。
 func TestTrackingSelectsExactlyTheInTransitFamilyOfStatusesAndEachPackageCarriesItsCode(t *testing.T) {
 	orders := &fakeOrders{details: map[string]buyeragent.OrderDetail{}}
 	for _, st := range []string{"0", "10", "20", "30", "32", "35", "40", "50", "54", "60", "70", "80"} {
@@ -344,7 +342,6 @@ func TestTrackingSucceedsWithANoteCodeWhenSomePackageDetailsCannotBeLoaded(t *te
 	}
 }
 
-// 全部失敗一律 upstream_unavailable，不看哪一筆最後失敗；順序兩種都測。已不存在的訂單不改變結論。
 func TestTrackingAllFailingIsUpstreamUnavailableWhateverTheCausesAndTheirOrder(t *testing.T) {
 	gone := fmt.Errorf("adapter：%w", buyeragent.ErrOrderNotFound)
 	boom := errors.New("timeout")
@@ -363,7 +360,6 @@ func TestTrackingAllFailingIsUpstreamUnavailableWhateverTheCausesAndTheirOrder(t
 	}
 }
 
-// 已不存在的訂單靜默略過，不觸發 some_packages_unavailable；上游錯誤才觸發。
 func TestTrackingDropsGoneOrdersSilentlyButNotesUpstreamFailures(t *testing.T) {
 	base := func(errB error) *fakeOrders {
 		return &fakeOrders{
@@ -387,7 +383,6 @@ func TestTrackingDropsGoneOrdersSilentlyButNotesUpstreamFailures(t *testing.T) {
 	}
 }
 
-// 滿頁（等於一次查的筆數）時帶 more_packages_not_shown；不滿頁不帶；兩種但書可同時出現。
 func TestTrackingNotesWhenThePageIsFull(t *testing.T) {
 	mk := func(n int, failLast bool) *fakeOrders {
 		o := &fakeOrders{details: map[string]buyeragent.OrderDetail{}, detailErrs: map[string]error{}}
@@ -415,7 +410,6 @@ func TestTrackingNotesWhenThePageIsFull(t *testing.T) {
 	}
 }
 
-// 日誌方案：全部失敗只由 guardedTool 記一次（合併的原因，含訂單號）；部分失敗逐筆記（含訂單號與 tool 名稱）。
 func TestTrackingLogsEachUpstreamCauseExactlyOnceWithOrderNoAndToolName(t *testing.T) {
 	var buf bytes.Buffer
 	old := slog.Default()

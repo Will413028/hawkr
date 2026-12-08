@@ -1,15 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL。它存在的理由只有一個：**Tier A 的擁有者述詞住在 SQL 的 WHERE 裡，
-// 而任何 fake repository 都會忠實地照著述詞回答**——把 `AND buyer_id = $2` 從 query 拿掉，
-// 單元測試的 fake 照樣正確、照樣全綠，只有真的 PostgreSQL 會把別人的那一列交出來。
-//
-// 同一條理由適用於 §8.1.3(c) 的 PII 揭露稽核：fake 記得下 append，但「那一列真的寫進
-// invoice_admin_audit_logs 了嗎」只有真 DB 答得出來（reason_code／reason_detail 都是
-// NOT NULL，少填一個就是寫入失敗而不是少一欄）。
-//
-// 跑法：`make test-integration`（需要本機 Docker daemon）。harness（pg／itPool／itKeyRing）
-// 與 integration_test.go 共用，見該檔檔頭。
 package usecase
 
 import (
@@ -121,13 +111,6 @@ func qitSeedDocument(t *testing.T, env *qitEnv, docID int64, buyerID int64, orde
 	return doc
 }
 
-// TestIntegration_Query_TierA_ComplaintOwnerIsInSQLPredicate 是「把擁有者條件從 WHERE
-// 拿掉」這個變異的唯一偵測點。
-//
-// 判準有兩層，缺一都會讓變異溜過去：
-//
-//	① 別人的申訴**查不到**（若 complainant_buyer_id 不在 WHERE，這裡會拿到那一列）
-//	② 查不到與不存在回**完全相同**的業務碼與訊息（§8.1.4(c)）
 func TestIntegration_Query_TierA_ComplaintOwnerIsInSQLPredicate(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -162,11 +145,6 @@ func TestIntegration_Query_TierA_ComplaintOwnerIsInSQLPredicate(t *testing.T) {
 	}
 }
 
-// TestIntegration_Query_TierA_BuyerProfilesOwnerIsInSQLPredicate 同上，列表版。
-//
-// 順帶釘住「明碼不出服務邊界」：display_value 取的是 carrier_value_mask，
-// 而 carrier_value_ciphertext 是真的密文（本測試自己加密後落庫）。
-// 把 mapper 改成解密回明碼，第二段斷言當場紅。
 func TestIntegration_Query_TierA_BuyerProfilesOwnerIsInSQLPredicate(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -213,10 +191,6 @@ func TestIntegration_Query_TierA_BuyerProfilesOwnerIsInSQLPredicate(t *testing.T
 	}
 }
 
-// TestIntegration_Query_AdminDocumentDetail_RevealsPlaintextAndWritesAuditRow 驗兩半。
-//
-// 兩半都要，而且必須是同一支測試：只驗「看得到明碼」⇒ 把稽核拿掉不會紅；
-// 只驗「有稽核」⇒ 把明碼遮回去不會紅，而 ADM 就查不了申訴案。
 func TestIntegration_Query_AdminDocumentDetail_RevealsPlaintextAndWritesAuditRow(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -268,8 +242,6 @@ func TestIntegration_Query_AdminDocumentDetail_RevealsPlaintextAndWritesAuditRow
 	}
 }
 
-// TestIntegration_Query_SellerTaxProfile_ForeignStoreGetsSameNotFound 是賣家側的
-// SQL 層 Tier A：issuer_ref_id = store_id 這條述詞在 invoice_issuers 上。
 func TestIntegration_Query_SellerTaxProfile_ForeignStoreGetsSameNotFound(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -296,15 +268,6 @@ func assertSameDomainError(t *testing.T, a, b error, why string) {
 	}
 }
 
-// 端點 16 的 `selfIssueEffective` 錨在 review_status，不是 attested_at（裁決 C）。
-//
-// 🔴 這一支跑真 DB，守的是 S01 那顆琥珀 pill「自行開票責任生效中」與 banner 追加句
-// 「審核期間由你自行開立與交付發票。」的資料源。判準若退回 `attested_at != nil`，
-// 賣家一送審就會看到那句法律告知，而同一刻後端給的是 LEGACY_MANUAL／
-// TAX_PROFILE_NOT_APPROVED、待審接單上限也不適用 —— 畫面與系統行為相反，
-// 且沒有任何編譯錯或執行期訊號。
-//
-// 陰性（SUBMITTED）才是重點：陽性那半在判準壞掉時照樣是綠的。
 func TestIntegration_Query_SellerCapability_SelfIssueEffectiveAnchorsOnStatus(t *testing.T) {
 	env := qitSetup(t)
 	ctx := context.Background()

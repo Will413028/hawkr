@@ -1,16 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * 賣家路徑的線上契約（本次工廠化重構的回歸網）。
- *
- * 這次改的是**全賣家共用的資料層**，弄壞的症狀是賣家中心整片壞掉，不是代行不能用。
- * 所以逐條釘住「賣家按下去之後實際送出的請求」：method、路徑、body ——
- * 與重構前 `git show HEAD:lib/{products/seller-repo,seller/repo}.ts` 逐字相同。
- *
- * 覆蓋 §13 要求的賣家流程：建商品／編商品／上下架（發貼文已是 Connect，請求形狀由 `lib/posts/owner.unit.test.ts` 釘住）。改店面已經是 Connect（`SellerAppService.UpdateMyStore`），
- * 它的請求形狀由 `lib/seller/repo.unit.test.ts` 釘住。
- */
-
 const calls: Array<{
 	method: string;
 	path: string;

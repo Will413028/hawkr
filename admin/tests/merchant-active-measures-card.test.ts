@@ -19,14 +19,6 @@ import {
 	RiskGround,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-/**
- * 商家詳情的停權狀態卡實際渲染出來的 HTML（ActiveMeasureCards，GetStore.active_measures）。
- *
- * 守的是：結束按鈕只由措施自己的 `can_end` 決定；違規依據的措施沒有結束按鈕，
- * 只連到它依據的違規（可能不只一筆）；風險依據的措施顯示風險類型、給賣家的理由與複審期限，沒有結束時間時說明由平台定期複審。
- * 清單中的每一筆都要畫出來。寫法與 delegated-operation-entry-gating.test.ts 相同（renderToStaticMarkup），不是拿 regex 掃源碼。
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 
@@ -63,7 +55,6 @@ function renderCards(
 	);
 }
 
-/** 狀態區每一張卡的 HTML（依 DOM 順序）。 */
 function cardsOf(html: string): string[] {
 	return html.split('class="audit-notice rejected suspension-banner"').slice(1);
 }

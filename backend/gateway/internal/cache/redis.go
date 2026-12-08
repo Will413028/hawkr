@@ -11,7 +11,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// RedisClient 封裝 Redis 連線，提供快取清除功能
 var RedisClient *redis.Client
 
 var servicePatterns = map[string][]string{
@@ -22,7 +21,6 @@ var servicePatterns = map[string][]string{
 	"favorite": {"fav:set:*"},
 }
 
-// InitRedis 初始化 Redis 連線（可選，連不上不影響 Gateway 正常運作）
 func InitRedis() {
 	if os.Getenv("REDIS_HOST") == "" {
 		zap.S().Warn("REDIS_HOST 未設定，快取清除 API 不可用")
@@ -50,7 +48,6 @@ func InitRedis() {
 	zap.S().Infof("Redis 連線成功: %s", opts.Addr)
 }
 
-// FlushService 清除指定服務的快取，回傳清除的 key 數量
 func FlushService(ctx context.Context, service string) (int64, error) {
 	if RedisClient == nil {
 		return 0, fmt.Errorf("redis 未連線")
@@ -72,7 +69,6 @@ func FlushService(ctx context.Context, service string) (int64, error) {
 	return total, nil
 }
 
-// FlushAll 清除所有服務的快取，回傳各服務清除的 key 數量
 func FlushAll(ctx context.Context) (map[string]int64, error) {
 	if RedisClient == nil {
 		return nil, fmt.Errorf("redis 未連線")

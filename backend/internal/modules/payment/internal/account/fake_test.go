@@ -15,8 +15,6 @@ func deadlineCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// 取得 ID 以冪等鍵得到同一個外部帳戶，完成設定可以換信箱重送，每次呼叫的信箱都記下來（D55 買到的性質）。
-// mutation：Fake 的取得不以鍵回同一個帳戶 → 兩個 ID 不同，失敗。
 func TestFakeAcquireWithTheSameKeyReturnsTheSameAccountAndConfigureIsRepeatable(t *testing.T) {
 	f := NewFake()
 	ctx := deadlineCtx(t)

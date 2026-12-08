@@ -9,20 +9,6 @@ import {
 	fetchDelegatedEndSummary,
 } from "../state/session-client";
 
-/**
- * 結束確認 ＋ 結束摘要綠卡（mockup §4.11.3、L1032）。
- *
- * ⚠️ 綠卡與四列摘要的唯一資料來源是 `GET /adm/api/session/summary`。**不是**
- * `DELETE current`（它的 `data` 恰為 `{"ended": true}`，一個數字都沒有），也不是
- * `{sessionId}/summary`（那支掛 `requireAdmin()`，www host 打不到）。
- *
- * ⚠️ 拿不到摘要時**不得**把「未執行任何出貨或財務操作」寫死：那句話的價值來自
- * `fulfillmentActionCount`／`financeActionCount` 恆為 `"0"` 這個結構性保證，寫死
- * 之後它就從 P0 事故訊號退化成永遠顯示綠色的裝飾文案。
- *
- * ⚠️ 「稽核狀態」同理由 `pendingAuditCount` 決定，且**與綠卡不同源、不得連動**：
- * 一次 PENDING 殘留不該把一句永遠為真的安全宣稱變成紅色。
- */
 export default function OperationEndDialog({
 	open,
 	onClose,

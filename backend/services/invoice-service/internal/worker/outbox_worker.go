@@ -16,30 +16,16 @@ type outboxRow struct{ ev domain.OutboxEvent }
 func (r outboxRow) OutboxID() int64         { return r.ev.ID }
 func (r outboxRow) OutboxAttemptCount() int { return int(r.ev.AttemptCount) }
 
-// RawPublisher 是 INV.ob 需要的發布面。
 type RawPublisher interface {
 	PublishRaw(ctx context.Context, exchange, routingKey string, body []byte) error
 }
 
-// SellerAccountResolver 把賣家業務鍵（store_id）解析成登入 principal（account_id）。
-//
-// §6.3.3.2：`notify_*_account_id` 的解析在 **outbox 派送時**做、不在業務交易內做
-// —— 業務交易內做的話，一次 gRPC 逾時會把整筆開票交易一起帶走。
-//
-// 解析失敗帶 `"0"` 讓下游 skip、**不阻斷派送**：買家向的通知靠 `buyer_id` 路由，
-// 不依賴這個值；賣家向的那一則少送一次，比整批事件卡住好。
 type SellerAccountResolver interface {
 	ResolveSellerAccountID(ctx context.Context, storeID int64) (int64, error)
 }
 
-// UnresolvedSellerAccountResolver 在 SEL peer client 落地前佔位（§6.2）。
-//
-// ⚠️ 它回 error ⇒ 每一則事件的 `notify_seller_account_id` 都會是 `"0"` ⇒ **賣家向的
-// 站內通知與 FCM 全部不會送達**（買家向不受影響）。這不是「暫時降級」而是一個必須被
-// 記錄的缺口，所以 dispatch 端會逐次記 Warn。
 type UnresolvedSellerAccountResolver struct{}
 
-// ResolveSellerAccountID 一律回 0 與一個說明性的 error。
 func (UnresolvedSellerAccountResolver) ResolveSellerAccountID(context.Context, int64) (int64, error) {
 	return 0, fmt.Errorf("invoice: seller account resolver is not wired yet (see 58 §6.2)")
 }
@@ -76,25 +62,6 @@ func (r *outboxRepo) MarkDone(ctx context.Context, id int64, now time.Time) erro
 	return r.repo.MarkDone(ctx, id, now)
 }
 
-// MarkFailed 是 pkg/outbox.Worker 對「重試次數用盡」的呼叫點，本服務把它實作成
-// **停泊**（§29 的 dlParkInterval 同一形狀），不是終態旗標。
-//
-// 🔴 為什麼不能照字面 `SET status='failed'`：
-//   - 候選述詞（FetchPending／Claim）與 idx_invoutbox_pending 都是 status='pending'，
-//     而本表沒有任何時間欄能讓 'failed' 回到候選集合 ⇒ 永久旗標（規則⑧禁止）
-//   - CountPending／OldestPendingCreatedAt 的述詞同樣是 'pending' ⇒ 那一列一落到
-//     'failed' 就退出 outbox_oldest_pending_age_seconds ⇒ **告警 InvoiceOutboxLag
-//     會在事件真正卡死的那一刻由 firing 轉 resolved**（唯一在響的燈自己熄掉）
-//   - DeleteDoneBefore 只刪 'done' ⇒ 那一列永久留在表上而永無執行者
-//
-// 停泊之後那一列仍是 'pending'（積壓指標看得到、告警持續亮著），next_attempt_at 被推到
-// now+parkInterval（下一輪不會重撈）。真實的失敗成因幾乎都是可修的——broker 不可用、
-// exchange 尚未 apply、DB 短暫不可用——修好之後停泊到期那一輪自己撿回來，不需要任何
-// backfill CLI（§22 禁止）。重送由 notification-service 的冪等鍵承接（見檔頭）。
-//
-// 誠實標註的代價：修不好的那一列會永遠留在 pending，outbox_oldest_pending_age_seconds
-// 不會回到 0。那正是要的——它需要一個真的會去看的人，而偵測面是
-// invoice_outbox_stranded_rows（M31）＋ 告警 InvoiceOutboxStranded。
 func (r *outboxRepo) MarkFailed(ctx context.Context, id int64, lastErr string, now time.Time) error {
 	parked, err := r.repo.Park(ctx, id, now.Add(r.parkInterval), lastErr)
 	if err != nil {
@@ -114,7 +81,6 @@ func (r *outboxRepo) UpdateAttempt(ctx context.Context, id int64, attemptCount i
 	return r.repo.UpdateAttempt(ctx, id, int32(attemptCount), nextAttemptAt, le) //nolint:gosec // attemptCount 上界是 MaxAttempts
 }
 
-// OutboxWorker 是 INV.ob 的整支。
 type OutboxWorker struct {
 	w        *outbox.Worker[outboxRow]
 	pub      RawPublisher
@@ -124,9 +90,6 @@ type OutboxWorker struct {
 	monitorR outbox.MonitorRepo
 }
 
-// NewOutboxWorker 組出 INV.ob。
-//
-// parkInterval 的推導在 di.go；本函式只負責接線。
 func NewOutboxWorker(
 	repo domain.OutboxRepository,
 	pub RawPublisher,
@@ -159,10 +122,8 @@ func NewOutboxWorker(
 	return ow
 }
 
-// RunOnce 跑一輪派送。
 func (w *OutboxWorker) RunOnce(ctx context.Context) error { return w.w.RunOnce(ctx) }
 
-// RefreshMetrics 更新 outbox_pending_rows / outbox_oldest_pending_age_seconds（M11）。
 func (w *OutboxWorker) RefreshMetrics(ctx context.Context) error {
 	return w.obs.Refresh(ctx, w.monitorR, time.Now().UTC())
 }

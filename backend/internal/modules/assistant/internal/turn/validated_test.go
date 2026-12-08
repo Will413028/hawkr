@@ -8,8 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
 )
 
-// 每個有 tool 的 agent 都以 VALIDATED 模式把可呼叫的函式限制在自己宣告的 tool（A9-D15 第 3 點修訂）。
-// 預期名單取自同一個請求實際宣告的函式，不另寫一份。
 func TestEveryAgentWithToolsRestrictsFunctionCallingToItsOwnToolNames(t *testing.T) {
 	cases := []struct {
 		topic model.Topic

@@ -10,7 +10,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// RecoveryInterceptor returns a gRPC unary server interceptor that recovers from panics.
 func RecoveryInterceptor(logger *zap.Logger) grpc.UnaryServerInterceptor {
 	return func(
 		ctx context.Context,
@@ -34,7 +33,6 @@ func RecoveryInterceptor(logger *zap.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// StreamRecoveryInterceptor returns a gRPC stream server interceptor that recovers from panics.
 func StreamRecoveryInterceptor(logger *zap.Logger) grpc.StreamServerInterceptor {
 	return func(
 		srv interface{},

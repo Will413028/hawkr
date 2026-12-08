@@ -13,9 +13,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// InitTracer initializes the global TracerProvider with OTLP gRPC exporter.
-// Returns a shutdown function. If OTEL_EXPORTER_OTLP_ENDPOINT is not set,
-// traces are still created (for context propagation) but not exported.
 func InitTracer(serviceName string, logger *zap.Logger) func(context.Context) error {
 	opts := []sdktrace.TracerProviderOption{
 		sdktrace.WithResource(newServiceResource(serviceName)),

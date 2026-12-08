@@ -1,11 +1,3 @@
-// Package llm 是單體唯一允許建構 LLM client 的地方。
-//
-// 兩個由此消除的缺陷類別：provider quirk 在拷貝之間漂移（DeepSeek 少了 reasoning.effort=none，強制 tool_choice 一律
-// HTTP 400），以及缺金鑰讓整個服務起不來。消費者拿到的是一個已經決定好開通與否的 Model，自己不建、也不判；
-// internal/arch 禁止其他套件 import 各 provider 的 SDK。
-//
-// 模型名只能取自封閉的登記表，不是自由字串：模型名與 provider quirk 綁定，未驗過的模型可能靜默送出被端點拒絕的 request。
-// 設定不完整時 New 回停用的 Model（它的 LLM 一律回 ErrDisabled），不讓啟動失敗，並以 log 與 Status 說明原因。
 package llm
 
 import (
@@ -26,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 )
 
-// Provider 是登記表裡的 provider。
 type Provider string
 
 const (
@@ -35,43 +26,38 @@ const (
 )
 
 const (
-	// DefaultModel 是模型名未設定時的值；沒有金鑰時視為尚未開通，而不是設定錯誤。
 	DefaultModel = "gemini-2.5-flash"
-	// DeepSeekFlash 與 DeepSeekV4Pro 是 DeepSeek 已驗過的模型名。
+
 	DeepSeekFlash = "deepseek-flash"
 	DeepSeekV4Pro = "deepseek-v4-pro"
-	// GeminiImage 是修圖用的圖片模型，只有 ImageAI 角色能用，ImageAI 也只能用圖片模型。
+
 	GeminiImage = "gemini-2.5-flash-image"
 
 	deepSeekBaseURL = "https://api.deepseek.com"
 )
 
-// Role 是 LLM 的用途；每個用途各自選模型。
 type Role string
 
 const (
-	// Assistant 是買家助理，只能用 Gemini。
 	Assistant Role = "assistant"
-	// Procurement 是採購對話與抽取，登記表內的任一模型。
+
 	Procurement Role = "procurement"
-	// ImageAI 是賣家的 AI 修圖，只能用 Gemini 的圖片模型；它的 client 是 ImageModel，不是 ADK 的 model.LLM。
+
 	ImageAI Role = "imageai"
 )
 
-// Status 說明一個 Model 為什麼開通或停用。
 type Status string
 
 const (
 	StatusEnabled Status = "enabled"
-	// StatusNotConfigured 是預設模型沒有金鑰：沒有人選過它，不算設定錯誤。
+
 	StatusNotConfigured Status = "not_configured"
-	// StatusDisabled 是呼叫端刻意不開通（DisabledImage）：不讀金鑰、不建 client，不是缺設定也不是設定錯誤。
+
 	StatusDisabled Status = "disabled"
-	// StatusMisconfigured 是模型名不在登記表、角色不允許該模型、明確選了的 provider 缺金鑰，或 client 建構失敗。
+
 	StatusMisconfigured Status = "misconfigured"
 )
 
-// ErrDisabled 是 LLM 尚未開通時呼叫端得到的錯誤。
 var ErrDisabled = apperr.Unavailable("AI 助理尚未開通，請稍後再試")
 
 type modelSpec struct {
@@ -114,7 +100,6 @@ func roleAccepts(role Role, spec modelSpec) bool {
 	return slices.Contains(roleProviders[role], spec.provider) && spec.image == (role == ImageAI)
 }
 
-// KnownModels 回傳登記表的模型名（已排序）。
 func KnownModels() []string {
 	names := make([]string, 0, len(registry))
 	for name := range registry {
@@ -124,15 +109,13 @@ func KnownModels() []string {
 	return names
 }
 
-// Config 是 LLM 的設定；空字串的模型名取 DefaultModel。
 type Config struct {
 	GeminiAPIKey   string
 	DeepSeekAPIKey string
-	// Models 是各用途選的模型名。
+
 	Models map[Role]string
 }
 
-// ReadConfig 讀 GEMINI_API_KEY、DEEPSEEK_API_KEY、LLM_ASSISTANT_MODEL、LLM_PROCUREMENT_MODEL、LLM_IMAGEAI_MODEL；全部選填。
 func ReadConfig(e *config.Env) Config {
 	return Config{
 		GeminiAPIKey:   e.StringOr("GEMINI_API_KEY", ""),
@@ -159,7 +142,6 @@ func keyName(p Provider) string {
 	return "GEMINI_API_KEY"
 }
 
-// Model 是一個已決定開通與否的 LLM。零值不可用，由 New 建構。
 type Model struct {
 	llm      model.LLM
 	name     string
@@ -167,24 +149,19 @@ type Model struct {
 	status   Status
 }
 
-// LLM 永遠非 nil：停用時是回 ErrDisabled 的實作。
 func (m Model) LLM() model.LLM { return m.llm }
 
-// Name 是開通的模型名，停用時為空字串。
 func (m Model) Name() string { return m.name }
 
-// Provider 是開通的 provider，停用時為空字串。
 func (m Model) Provider() Provider { return m.provider }
 
 func (m Model) Status() Status { return m.status }
 func (m Model) Enabled() bool  { return m.status == StatusEnabled }
 
-// New 決定 role 的 LLM 開通狀態並建構 client。永遠不回 error。
 func New(role Role, cfg Config, log *slog.Logger) Model {
 	return build(role, cfg, log, "")
 }
 
-// NewModel 以給定的 client 組出已開通的 Model，讓組裝測試與整合測試用替身 client 走正式的 Model 路徑；正式程式只經 New。
 func NewModel(l model.LLM, name string, provider Provider) Model {
 	return Model{llm: l, name: name, provider: provider, status: StatusEnabled}
 }

@@ -41,8 +41,6 @@ func earningsStatus(kind model.EarningsType, raw string) (model.EarningsStatus, 
 	return "", fmt.Errorf("charge：入帳帳本不認得的來源狀態 %s/%s", kind, raw)
 }
 
-// ListEarnings 是賣家入帳帳本（新的在前、keyset）：只列 storeID 這家店的訂單應收的轉帳、收回與補差額，沒有 provider 呼叫。
-// OrderNo 長度不合與 From 不早於 To 回 InvalidInput；別家店的訂單編號沒有列，回空頁。
 func (s *Service) ListEarnings(ctx context.Context, storeID int64, f model.EarningsFilter, after *model.RecordCursor, size int32) (model.EarningsPage, error) {
 	if storeID <= 0 {
 		return model.EarningsPage{}, apperr.InvalidInputOn([]string{"StoreID"}, "店家不合")
@@ -81,8 +79,6 @@ func (s *Service) ListEarnings(ctx context.Context, storeID int64, f model.Earni
 
 const orderEarningsPage = model.MaxRecordPageSize
 
-// OrderEarnings 回傳 storeID 這家店一張訂單的全部入帳列（新的在前）與已完成列的淨額。訂單不是這家店的、或沒有訂單應收（沒有付款）回 NotFound，
-// 兩者不分（不洩漏別家店的訂單存在與否）；有訂單應收但還沒有任何列時回空列與淨額 0。
 func (s *Service) OrderEarnings(ctx context.Context, storeID int64, orderNo string) (model.OrderEarnings, error) {
 	orderNo = strings.TrimSpace(orderNo)
 	if orderNo == "" {

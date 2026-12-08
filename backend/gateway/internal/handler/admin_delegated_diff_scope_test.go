@@ -169,13 +169,6 @@ func newDelegatedScopeRouter(t *testing.T) (*gin.Engine, *scopeAuditStub) {
 	return r, audit
 }
 
-// TestDelegatedAudit_ChangedFieldsStayInsideTheMutationScope 是本案的機械判準：
-// 對每一支寫入端點跑一次完整的 orchestrate，斷言 changed_fields 的欄位集合恰好等於
-// 該 action 動得到的欄位。
-//
-// 「動得到的欄位」在測試裡是**期望值**（人寫的），在程式裡是 Spec.SnapshotFields
-// （宣告的）—— 兩者由這支測試對帳。第 14 支端點若沿用「寫入回應就是資源全貌」的錯誤
-// 假設，這裡會立刻看到多出來的欄位。
 func TestDelegatedAudit_ChangedFieldsStayInsideTheMutationScope(t *testing.T) {
 	cases := []struct {
 		action string
@@ -231,17 +224,6 @@ func TestDelegatedAudit_ChangedFieldsStayInsideTheMutationScope(t *testing.T) {
 	}
 }
 
-// 建立類單獨一組：沒有 before，所以每一個「這次真的設了值」的欄位都是「— → 值」一列，
-// 不受 SnapshotFields 收窄影響（建立本來就該記下它設了什麼）。
-//
-// ⚠️ 但**不是整張規則表**。建立時沒有給值的欄位，缺席的 before 與空值的 after 會渲染
-// 成同一個字串（plain／truncate 的空形是「—」、qty 是「0 張」），那一列描述的是「從沒有
-// 變成沒有」——它不是變更。changed_fields 是爭議時的舉證，記到假的比少記更糟：dev 三案
-// 獨立重現「代行建立一則無配圖、無關聯商品的貼文」，稽核固定多出 imageKeys「0 張 →
-// 0 張」與 productIds「0 項 → 0 項」兩列從未發生的變更，而稽核列不可竄改。
-//
-// 「建立當下這件東西長什麼樣」不靠 changed_fields 舉證，靠 after_snapshot —— Project()
-// 仍存完整白名單投影，本區別不會讓任何資訊消失。
 func TestDelegatedAudit_CreateActionsRecordTheWholeProjection(t *testing.T) {
 	cases := []struct {
 		action  string
@@ -277,13 +259,6 @@ func TestDelegatedAudit_CreateActionsRecordTheWholeProjection(t *testing.T) {
 	}
 }
 
-// SnapshotFields 漏填 = 選了全表 = 稽核可能虛報，而它不編譯失敗、不轉紅、回應完全
-// 正常。上面那張表守的是「已知的 12 個 action」，這一支守的是**第 13 個之後**：任何
-// 新的 Orchestrate／OrchestrateBatch 呼叫點都必須明寫 SnapshotFields（要全表就寫
-// nil），把「想過這件事」留在版控裡。
-//
-// 以 AST 而不是 grep 為錨：註解與字串裡出現 SnapshotFields 不算數，只有真的填在
-// composite literal 的 key 才算（§5「命中的是程式碼還是註解」）。
 func TestDelegatedOrchestrateCallSites_AllDeclareSnapshotFields(t *testing.T) {
 	all, err := filepath.Glob("*.go")
 	if err != nil {
@@ -384,21 +359,6 @@ func equalStringSets(got, want []string) bool {
 	return true
 }
 
-// TestDelegatedAudit_BatchBeforeSnapshotMatchesSinglePath 鎖住批次與單筆的 before
-// 快照對稱。
-//
-// changed_fields 與 before_snapshot 是兩件不同的事，很容易被混為一談：
-//   - changed_fields 收窄到 {status} 是**對的**（狀態切換只動得到 status，多記一欄就是
-//     虛報一筆從未發生的變更，見本檔開頭）
-//   - before_snapshot **不跟著收窄**：它是爭議時的舉證素材，要回答的是「平台動手當下，
-//     這件商品長什麼樣」
-//
-// 批次曾經只在 before_snapshot 存一個 status 鍵，因為它的 before 來自
-// BatchGetSellerProductsForDelegation，而該 RPC 當時只回 id/found/version/status/name。
-// 於是「一次動 50 件」這個最高風險的操作，留下的舉證素材反而最少。
-//
-// 這支測試的判準刻意是**與單筆逐鍵相同**，而不是「至少 N 個鍵」：規則表日後長出第 13 欄
-// 時，只有前者會在批次沒跟上時轉紅。
 func TestDelegatedAudit_BatchBeforeSnapshotMatchesSinglePath(t *testing.T) {
 	snapshotKeys := func(t *testing.T, method, path, body string) []string {
 		t.Helper()
@@ -455,11 +415,6 @@ func TestDelegatedAudit_BatchBeforeSnapshotMatchesSinglePath(t *testing.T) {
 	}
 }
 
-// TestBatchProductResourceFallsBackWhenDetailMissing 守住滾動部署窗口。
-//
-// Gateway 先於 product-service 上線時，BatchProductSnapshot.detail 會是 nil。此時照樣
-// 投影會產出一整組空字串，稽核列記下「名稱是空的、產地是空的」這種從未成立的事實 ——
-// 比只記 status 更糟。正確行為是退回舊形狀。
 func TestBatchProductResourceFallsBackWhenDetailMissing(t *testing.T) {
 	h := &Holder{}
 	res := batchProductResource(h, &productpb.BatchProductSnapshot{

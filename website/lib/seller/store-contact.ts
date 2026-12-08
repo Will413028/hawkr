@@ -1,8 +1,3 @@
-/**
- * 店家的聯絡資料（聯絡人姓名、聯絡人手機、客服電子信箱）與送出 KYC 之前還缺的店家欄位。
- * 這些欄位屬於店家（`UpdateMyStore`），KYC 申請上沒有它們的副本。
- */
-
 import type { StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { sellerStoreField } from "@hawkr/ui-text/keys";
 import { optionalText, type UiText } from "../i18n/ui-text";
@@ -31,7 +26,6 @@ export interface StoreContactErrors {
 	emailErr: string | null;
 }
 
-/** 已填的欄位的格式錯誤；空白不在這裡報（是否必填由伺服器的缺項決定）。 */
 export function storeContactErrors(contact: StoreContact): StoreContactErrors {
 	return {
 		nameErr: contact.contactName
@@ -52,7 +46,6 @@ export function hasStoreContactErrors(errors: StoreContactErrors): boolean {
 	);
 }
 
-/** 店家欄位的呈現名稱（共用文案目錄）；UNSPECIFIED 與不認得的欄位回 undefined。 */
 export function storeFieldLabel(
 	ut: UiText,
 	field: StoreField,
@@ -60,7 +53,6 @@ export function storeFieldLabel(
 	return optionalText(ut, sellerStoreField(field));
 }
 
-/** 目錄認得的店家欄位（UNSPECIFIED 與不認得的值不是）；不需要文字時判斷用。 */
 export function isKnownStoreField(field: StoreField): boolean {
 	return sellerStoreField(field) !== undefined;
 }
@@ -71,7 +63,6 @@ const CONTACT_FIELD_OF_PATH: Record<string, keyof StoreContactErrors> = {
 	"store.support_email": "emailErr",
 };
 
-/** UpdateMyStore 的欄位錯誤（`store.` 加 Store 的欄位名）對應到聯絡欄位的錯誤文字；其他欄位忽略。 */
 export function storeContactServerErrors(
 	fields: Record<string, string>,
 ): StoreContactErrors {
@@ -87,7 +78,6 @@ export function storeContactServerErrors(
 	return out;
 }
 
-/** 伺服器的 `missing_store_fields` 轉成畫面的缺項清單：缺什麼只由伺服器決定，這裡不依本機輸入增減。 */
 export function storeMissingItemsOf(
 	ut: UiText,
 	missing: readonly StoreField[],
@@ -101,10 +91,6 @@ export function storeMissingItemsOf(
 	return out;
 }
 
-/**
- * SubmitKYC 回 failed_precondition 之後重讀申請：伺服器的 `missing_store_fields` 有缺項就列出缺哪些，沒有缺項時
- * （例如身分比對的固定訊息）原樣顯示伺服器的訊息。
- */
 export function submitPreconditionMessage(
 	ut: UiText,
 	missing: readonly StoreField[],

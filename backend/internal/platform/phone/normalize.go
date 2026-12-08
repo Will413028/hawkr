@@ -1,9 +1,7 @@
-// Package phone 提供台灣聯絡電話處理。
 package phone
 
 import "strings"
 
-// NormalizeToLocal 移除常見符號，將台灣國碼轉為本地格式。
 func NormalizeToLocal(value string) string {
 	value = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(value)
 	if strings.HasPrefix(value, "+886") {
@@ -15,7 +13,6 @@ func NormalizeToLocal(value string) string {
 	return value
 }
 
-// Valid 檢查正規化後的台灣聯絡電話格式。
 func Valid(value string) bool {
 	if len(value) < 9 || len(value) > 10 || value[0] != '0' {
 		return false
@@ -30,8 +27,6 @@ func Valid(value string) bool {
 
 var areaCodes = []string{"0800", "0809", "0826", "0836", "082", "037", "049", "089", "02", "03", "04", "05", "06", "07", "08", "09"}
 
-// FormatWithAreaCode 把正規化後的台灣電話（NormalizeToLocal 的結果，可帶「#分機」）轉成「區碼-電話號碼」，有分機時接「#分機」，
-// 例：0298887777#123 → 02-98887777#123。區碼不在表裡、號碼不是 5 到 8 碼的數字、或分機不是 1 到 6 碼的數字時 ok 為 false。
 func FormatWithAreaCode(value string) (formatted string, ok bool) {
 	number, extension, hasExtension := strings.Cut(value, "#")
 	if !digits(number) || (hasExtension && (len(extension) < 1 || len(extension) > 6 || !digits(extension))) {

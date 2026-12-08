@@ -67,9 +67,6 @@ func (p *productStoresStub) StoreIDs(_ context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
-// 登入買家的商品瀏覽經 buyer 的 ProductViewed 追加成 seller 的原始事件（只有 insert，不在請求內解析商品或碰彙總）：商品服務
-// 不通時瀏覽照樣成功（舊的耦合：RecordVisit 在請求內解析商品，服務掛了就失敗）；之後由彙總 job 解析出 store_id（不是帳號 ID：
-// 舊實作的 relay 把帳號 ID 當 seller_id 寫入，儀表板以 store_id 讀，App 來源的瀏覽從不進儀表板）再進每日彙總。
 func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *testing.T) {
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(

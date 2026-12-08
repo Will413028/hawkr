@@ -13,23 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// Result 是一次重算的結果。
 type Result struct {
-	Candidates int  // 合格店家數（有公開商品且可曝光），也是這次算出的列數
-	Written    bool // 結果有沒有寫進快照；false 表示已有更晚開始的重算成功，這次的結果被丟棄（不是錯誤）
+	Candidates int
+	Written    bool
 }
 
-// Recompute 重算全部合格店家的分數並整批取代快照。流程：
-//  1. 記下這次嘗試的開始時間（recompute_state）；
-//  2. product port 取有公開商品的店家全集，與 seller 的曝光資格（分批，每批 seller.MaxBatchSize）取交集；
-//  3. order port 一次取近 30 天的統計；
-//  4. review port 批次取評價（每批 MaxRatingBatch 家）；
-//  5. 以公式算分（internal/model），一個 transaction 鎖住狀態列、確認這次比目前快照的那次更晚開始，才刪除並寫入整份快照。
-//
-// 外部呼叫都在 transaction 之外。任何上游失敗都回 error（River 重試），上一份快照原封不動，失敗的時間與原因記進
-// recompute_state；不把失敗的評價或統計換成 0 或預設值。上游回傳違反契約的資料（沒問的店家、不合法的數值）同樣讓整次
-// 失敗，不靜默排除單一店家：批次的上游沒有「某一家失敗」的情況，違反契約代表上游有 bug，要大聲失敗，舊快照照舊服務。
-// 重疊或重試時，開始得比目前快照更早的結果會被丟棄（見 replace）。log 在 error 層級並標明是哪個上游。
 func (s *Service) Recompute(ctx context.Context) (Result, error) {
 	started := s.d.Now().UTC().Truncate(time.Microsecond)
 	if err := store.New(s.d.DB.Conn(ctx)).RecordRecomputeAttempt(ctx, store.RecordRecomputeAttemptParams{Job: scoresJob, StartedAt: started}); err != nil {

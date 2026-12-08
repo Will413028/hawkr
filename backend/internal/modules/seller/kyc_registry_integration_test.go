@@ -130,7 +130,6 @@ func (f *fixture) adminView(t *testing.T, id uuid.UUID) KYCAdminApplication {
 	return a
 }
 
-// 公司型送件在同一個 transaction 內建立 PENDING 的查詢並排入 job；個人型不建。
 func TestCompanySubmitCreatesAPendingCheckAndEnqueuesTheJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -166,7 +165,6 @@ func TestCompanySubmitCreatesAPendingCheckAndEnqueuesTheJob(t *testing.T) {
 	}
 }
 
-// job 查到登記資料：存快照、逐欄比對。寫法不同（臺與台、全形數字與空白）不算不一致；不一致與無法比對的欄位各自記錄。
 func TestRegistryCheckFoundStoresTheSnapshotAndComparesField(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -243,7 +241,6 @@ func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	}
 }
 
-// 未知的現況落在 UNKNOWN 並保留原文；不一致只記錄，申請的狀態不變。
 func TestRegistryCheckUnknownStatusKeepsTheTextAndNeverChangesTheApplication(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -280,7 +277,6 @@ func TestRegistryCheckNotFound(t *testing.T) {
 	}
 }
 
-// 暫時失敗：回錯誤讓 River 重試，查詢仍是 PENDING；最後一次嘗試才寫 UNAVAILABLE。
 func TestRegistryCheckRetriesTransientFailuresAndWritesUnavailableOnTheFinalAttempt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -321,7 +317,6 @@ func TestRegistryCheckRetriesTransientFailuresAndWritesUnavailableOnTheFinalAtte
 	}
 }
 
-// 統編格式被拒絕不可能發生（草稿時已驗證）：記 error 並寫 UNAVAILABLE（不留 PENDING，也不重試）。
 func TestRegistryCheckInvalidTaxIDWritesUnavailableAndLogsAnError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -338,7 +333,6 @@ func TestRegistryCheckInvalidTaxIDWritesUnavailableAndLogsAnError(t *testing.T) 
 	}
 }
 
-// 結果只在查詢仍是 PENDING 時寫入：先寫入的結果不被後來的（重複投遞、重試）覆寫。
 func TestRegistryCheckResultIsNeverOverwritten(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -374,7 +368,6 @@ func TestRegistryCheckResultIsNeverOverwritten(t *testing.T) {
 	}
 }
 
-// 後台顯示 seq 最大的已完成查詢；重新查詢把這一輪還沒查完的查詢取代（CANCELLED），所以被取代的查詢不會晚於新的完成。
 func TestAdminViewShowsTheLatestCompletedCheckAndRequerySupersedesAPendingOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -415,7 +408,6 @@ func (f *fixture) checkOutcome(t *testing.T, id uuid.UUID) string {
 	return outcome
 }
 
-// 被取代的舊查詢在呼叫期間（認領之後、寫入之前）被重新查詢取代：它的結果寫不進去（不是 PENDING），顯示的是新的。
 func TestASupersededCheckCannotWriteItsResult(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -439,7 +431,6 @@ func TestASupersededCheckCannotWriteItsResult(t *testing.T) {
 	}
 }
 
-// 認領時同一輪已有 seq 更大的查詢：寫 CANCELLED 結束（沒有被重新查詢取代、卻留下的舊 PENDING 也會被收掉）。
 func TestClaimingAQuerySupersededByANewerOneCancelsIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -458,7 +449,6 @@ func TestClaimingAQuerySupersededByANewerOneCancelsIt(t *testing.T) {
 	}
 }
 
-// 已取消的申請不顯示「查詢中」：只有審核中（SUBMITTED）才算。
 func TestACancelledApplicationShowsNoPendingCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -474,7 +464,6 @@ func TestACancelledApplicationShowsNoPendingCheck(t *testing.T) {
 	}
 }
 
-// 輪次：同一輪的多次重新查詢綁定同一個 submission_seq；退回後重送是新的一輪（加一）。
 func TestChecksAreBoundToTheSubmissionRound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -509,7 +498,6 @@ func TestChecksAreBoundToTheSubmissionRound(t *testing.T) {
 	}
 }
 
-// 重新查詢只在 SUBMITTED、公司型時；個人型與已決定的回 FailedPrecondition，草稿與不存在是 NotFound。
 func TestRequeryRegistrationRules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -559,7 +547,6 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	}
 }
 
-// 組合 etag：顯示的查詢變了（新的已完成結果）而 etag 是舊的，核准與退回回 aborted；用新的 etag 成功，審核紀錄記下依據的查詢。
 func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -616,7 +603,6 @@ func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testin
 	}
 }
 
-// 沒有查詢、查詢中或不可用時照樣能核准與退回，引用是 NULL；個人型 etag 的查詢序號永遠是 0。
 func TestApproveAndRejectWithoutAFinishedCheckRecordNoReference(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -644,7 +630,6 @@ func TestApproveAndRejectWithoutAFinishedCheckRecordNoReference(t *testing.T) {
 	}
 }
 
-// 個資清理：全部查詢列與申請的個資同時刪除，審核紀錄保留、引用置 NULL。
 func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -683,8 +668,6 @@ func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	}
 }
 
-// 查詢的 job 以 check_id 為 River 的唯一鍵（以真的 River 排入）：每筆查詢（送件、每次重新查詢）各有一個 job；掃描對還在排隊的 job
-// 不會重複排入，job 被丟棄之後才補排新的；同一個 check_id 的重複投遞由「仍是 PENDING 才寫」擋下，不會覆寫已寫入的結果。
 func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -732,8 +715,6 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	}
 }
 
-// schema 的 CHECK：FOUND 一定有登記資料、其他結果一定沒有；比對的欄位只能是四個路徑且兩個清單不重疊；
-// 審核紀錄只有核准與退回能引用查詢。
 func TestRegistryCheckSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -773,8 +754,6 @@ func TestRegistryCheckSchemaConstraints(t *testing.T) {
 	}
 }
 
-// FOUND 一定有統編、名稱與現況分類：欄位是 NULL 時 CHECK 也要擋（SQL 的 CHECK 對 NULL 的比較結果是 NULL，會放行，所以條件要明寫
-// IS NOT NULL）。
 func TestFoundCheckRequiresTheTaxIDNameAndStatus(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -808,7 +787,6 @@ func (f *fixture) resubmit(t *testing.T, accountID int64, sub KYCApplication) KY
 	return again
 }
 
-// 退回後重送沿用同一筆申請：新一輪的查詢完成前，後台沒有快照（上一輪的不顯示成這一輪的依據），核准引用 NULL；新一輪完成後顯示新的。
 func TestResubmittedApplicationDoesNotShowThePreviousRoundsSnapshot(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -855,7 +833,6 @@ func TestResubmittedApplicationShowsTheNewRoundOnceItCompletes(t *testing.T) {
 	}
 }
 
-// 退回（或重送）之後才被認領的舊查詢：寫成 CANCELLED，不呼叫資料來源，不出現在檢視，也不成為下一輪的快照。
 func TestClaimingAQueryAfterTheRoundEndedCancelsIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -897,7 +874,6 @@ func TestClaimingAQueryAfterTheRoundEndedCancelsIt(t *testing.T) {
 	}
 }
 
-// 重送之後可以重新查詢：上一輪還在 PENDING 的查詢不擋也不被動到（它只在認領時被放棄）；這一輪有查詢中的會被取代。
 func TestRequeryAfterResubmitIsNotBlockedByThePreviousRoundsPendingCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -918,7 +894,6 @@ func TestRequeryAfterResubmitIsNotBlockedByThePreviousRoundsPendingCheck(t *test
 	}
 }
 
-// 來源回的停業期間顛倒時不存日期、寫入成功（儲存端的 CHECK 不接受迄日早於起日）。
 func TestRegistryCheckDropsAnInvertedSuspensionPeriod(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -933,8 +908,6 @@ func TestRegistryCheckDropsAnInvertedSuspensionPeriod(t *testing.T) {
 	}
 }
 
-// 互動的統編查詢經模組：與快照同一個轉換入口（現況分類、地址拆分、停業期間的合理性）；查無是 found 為 false，來源不可用是
-// Unavailable，沒有分類的錯誤原樣交回；在 transaction 內呼叫被拒絕（外部呼叫）。
 func TestLookupBusinessRegistrationThroughTheModule(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -971,7 +944,6 @@ func TestLookupBusinessRegistrationThroughTheModule(t *testing.T) {
 	}))
 }
 
-// 「查詢中」只看目前這一輪：上一輪還停在 PENDING 的查詢（job 遺失）不讓這一輪顯示查詢中。
 func TestPendingFlagIgnoresThePreviousRoundsPendingCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -996,7 +968,6 @@ func TestPendingFlagIgnoresThePreviousRoundsPendingCheck(t *testing.T) {
 	}
 }
 
-// 進行中的查詢帶要求時間與期限；期限在重試的最壞總長（約 94 分鐘）之後。
 func TestAPendingCheckCarriesItsRequestTimeAndDeadline(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1020,7 +991,6 @@ func TestAPendingCheckCarriesItsRequestTimeAndDeadline(t *testing.T) {
 	}
 }
 
-// 重新查詢回傳新增的這筆進行中的查詢（帶期限），並取代進行中的那一筆（CANCELLED）。
 func TestRequeryReturnsTheNewPendingCheckAndSupersedesTheRunningOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1045,7 +1015,6 @@ func TestRequeryReturnsTheNewPendingCheckAndSupersedesTheRunningOne(t *testing.T
 	}
 }
 
-// job 遺失（程序當掉、River 丟棄）的 PENDING：期限之前掃描不改它的結果，到了期限收成 UNAVAILABLE，不需要任何人按重新查詢。
 func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1080,7 +1049,6 @@ func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testin
 	}
 }
 
-// 期限已過才醒來的 job（或重複投遞）不覆寫已收成的終態，也不呼叫資料來源。
 func TestALateJobDoesNotOverwriteTheSweptTerminalState(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1098,7 +1066,6 @@ func TestALateJobDoesNotOverwriteTheSweptTerminalState(t *testing.T) {
 	}
 }
 
-// 閒置的 PENDING 由掃描補排 job（唯一鍵是 check_id，River 讓還在排隊或重試的 job 不重複）；剛排入的不補排。
 func TestSweepRequeuesAnIdlePendingCheckWithTheSameUniqueKey(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1132,7 +1099,6 @@ func TestSweepRequeuesAnIdlePendingCheckWithTheSameUniqueKey(t *testing.T) {
 	}
 }
 
-// 已經不屬於審核中這一輪的過期 PENDING（申請取消、被更新的取代）收成 CANCELLED，與認領時放棄的語意一致，不假稱「來源不可用」。
 func TestSweepCancelsAnExpiredPendingCheckThatIsNoLongerCurrent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1150,8 +1116,6 @@ func TestSweepCancelsAnExpiredPendingCheckThatIsNoLongerCurrent(t *testing.T) {
 	}
 }
 
-// 過期的 job 不再呼叫資料來源：重試拖過了期限（或 job 很晚才醒來）時，下一次執行直接把查詢記成 UNAVAILABLE，不論是不是最後一次嘗試；
-// 期限之前的 job 照常呼叫。
 func TestAJobThatRunsAfterTheDeadlineWritesUnavailableWithoutCallingTheRegistry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

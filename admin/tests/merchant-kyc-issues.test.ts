@@ -33,11 +33,6 @@ import {
 	validateRejectDraft,
 } from "../src/app/admin/merchants/[id]/kyc-application";
 
-/**
- * 退回的逐項問題（2b-0 契約：RejectKYCRequest.issues）：原因碼的呈現文字、可以指出問題的欄位、加入一項問題與送出前的檢查、
- * 送出的請求形狀，以及賣家尚未處理的問題與審核紀錄的呈現。
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 interface ReactLike {
@@ -63,7 +58,6 @@ const noop = () => {};
 
 const COMPANY = KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS;
 
-/** 伺服器給的可指出問題的欄位（model.IssuableFields，依 KYCField 數字順序）；測試只模擬它的輸出，不自己推規則。 */
 const INDIVIDUAL_ISSUABLE = [
 	KYCField.KYC_FIELD_PRODUCT_TYPE,
 	KYCField.KYC_FIELD_WEBSITE_URL,

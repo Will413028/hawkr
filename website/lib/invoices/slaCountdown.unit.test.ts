@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { foldSlaCountdown } from "./slaCountdown";
 
-/**
- * 這張表守的是 §0.3 的四條規則與 §B-1.0.9 B06t 的那個坑：
- * `remainingBusinessDays` 是**數字字串且可為負**，直接拿去比大小是**字典序**——
- * `"-2" >= "3"` 為 false，而 `"10" >= "3"` 也為 false ⇒ 逾期與充裕會被歸成同一
- * 級，而畫面看起來完全正常。
- */
 describe("工作天倒數的折疊表", () => {
 	it("後端算不出來（空字串）時顯示「處理期限計算中」，不退化成日曆天", () => {
 		const display = foldSlaCountdown("", "");

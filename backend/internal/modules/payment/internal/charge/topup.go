@@ -58,17 +58,6 @@ func (s *Service) releaseWaitingTopups(ctx context.Context, q *store.Queries, pa
 	return nil
 }
 
-// TopUp 是補差額轉帳 job（payment.transfer_topup）的內容（D11 補充）：已算進轉帳金額的退款失敗之後，賣家少收了那筆錢，補一筆轉帳給賣家，不留在平台。
-// 退款列的 topup_status 是 SENDING 時依結果三分收斂（ADR D68，同 Transfer）：
-//   - 呼叫前先記 topup_called_at（這把鍵的第一次呼叫，獨立提交），帶列上的 topup_idempotency_key 把退款額轉給賣家（同付款的 charge、transfer_group 與轉帳的收款帳戶），
-//     成功後在一個 transaction 內鎖付款列、退款列，進 DONE 並記 topup_external_id。補差額轉帳不是轉帳列，不動轉帳的 amount 與唯一索引。
-//   - 終局拒絕（ErrPermanent）進 RELEASED（賣家少收，發 MoneyAnomaly 交後台）；可重試拒絕（平台餘額不足）只在這把鍵的第一次呼叫被拒絕才換新鍵並回錯誤由 River 重試，不計期限。
-//   - 結果不明回錯誤，同鍵重送到 ResendWindow，之後以 FindTransfer 依嘗試 ID 查回：找到就收下；查無滿 NotFoundAfter 就是證明上一次不存在，換新鍵重送（錢不能留在平台）；
-//     查回連續失敗進 ANOMALY。
-//   - 轉帳不是 SUCCEEDED、付款沒有 charge、provider 回的外部 ID 或金額與列不符進 ANOMALY（補掃不再重試、發 MoneyAnomaly；job 完成）。
-//   - provider 已轉帳、列的 topup_status 卻已不是 SENDING：記 error log 並發 MoneyAnomaly，不靜默（同一個轉帳 ID 的重複寫入除外）。
-//
-// topup_status 不是 SENDING 的退款什麼都不做。final 為 true 時暫時性失敗只記警示 log 並回 nil，留給週期掃描。呼叫方不能在 transaction 內呼叫。
 func (s *Service) TopUp(ctx context.Context, refundID uuid.UUID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction

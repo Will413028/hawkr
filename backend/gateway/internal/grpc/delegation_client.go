@@ -35,134 +35,90 @@ func requireCapability(d *commonpb.DelegationContext, rpc string, want pkgdelega
 		bizcode.DelegationInternalContractMismatch, rpc, want, got))
 }
 
-// RecordAuditIntent writes the PENDING audit row that every delegated mutation must
-// have before it touches any domain state. Failure is fail-closed (9279): the caller
-// must NOT proceed to the domain write.
 func (c *AccountClient) RecordAuditIntent(ctx context.Context, req *accountpb.RecordAuditIntentRequest, deadlineMs int) (*accountpb.RecordAuditIntentResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.RecordAuditIntent(ctx, req)
 }
 
-// ConfirmAuditResult closes the audit row opened by RecordAuditIntent with the real
-// outcome, and is what makes the seller-notification outbox row appear (only when the
-// intent recorded notify_seller = true and the result is SUCCEEDED).
 func (c *AccountClient) ConfirmAuditResult(ctx context.Context, req *accountpb.ConfirmAuditResultRequest, deadlineMs int) (*accountpb.ConfirmAuditResultResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ConfirmAuditResult(ctx, req)
 }
 
-// RecordAuditIntentBatch is the O(1)-hop form for batch operations (§7.2.8): one
-// transaction with a SAVEPOINT per item, so one failing item does not abort the rest.
 func (c *AccountClient) RecordAuditIntentBatch(ctx context.Context, req *accountpb.RecordAuditIntentBatchRequest, deadlineMs int) (*accountpb.RecordAuditIntentBatchResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.RecordAuditIntentBatch(ctx, req)
 }
 
-// ConfirmAuditResultBatch is all-or-nothing by design: a failure leaves N rows in
-// PENDING rather than an unknown mixture, which is the one regression this shape
-// accepts and must never be reported as success.
 func (c *AccountClient) ConfirmAuditResultBatch(ctx context.Context, req *accountpb.ConfirmAuditResultBatchRequest, deadlineMs int) (*accountpb.ConfirmAuditResultBatchResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ConfirmAuditResultBatch(ctx, req)
 }
 
-// ListDelegationAuditLogs backs GET .../{sessionId}/audit-logs.
 func (c *AccountClient) ListDelegationAuditLogs(ctx context.Context, req *accountpb.ListAuditLogsRequest, deadlineMs int) (*accountpb.ListAuditLogsResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ListAuditLogs(ctx, req)
 }
 
-// GetDelegationSessionSummary backs BOTH summary endpoints — the ADM-authenticated
-// one (session_id from the URL) and the credential-authenticated one (session_id
-// resolved from the credential). One RPC on purpose: two would mean two
-// implementations of "zero fulfilment, zero finance".
 func (c *AccountClient) GetDelegationSessionSummary(ctx context.Context, sessionID string, deadlineMs int) (*accountpb.GetSessionSummaryResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.GetSessionSummary(ctx, &accountpb.GetSessionSummaryRequest{SessionId: sessionID})
 }
 
-// ListDelegationSessions backs GET .../delegated-operations（跨工作階段治理列表）。
-// 唯讀，deadline 沿用 CurrentMs——與其他查詢同級（單張表一次 OFFSET 分頁 ＋ 一次 count）。
 func (c *AccountClient) ListDelegationSessions(ctx context.Context, req *accountpb.ListSessionsRequest, deadlineMs int) (*accountpb.ListSessionsResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ListSessions(ctx, req)
 }
 
-// ListAllDelegationAuditLogs backs GET .../delegated-operations/audit-logs（跨 session）。
 func (c *AccountClient) ListAllDelegationAuditLogs(ctx context.Context, req *accountpb.ListAllAuditLogsRequest, deadlineMs int) (*accountpb.ListAllAuditLogsResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ListAllAuditLogs(ctx, req)
 }
 
-// ListDelegationAuthorizations backs GET .../delegated-operations/authorizations.
 func (c *AccountClient) ListDelegationAuthorizations(ctx context.Context, req *accountpb.ListDelegationAuthorizationsRequest, deadlineMs int) (*accountpb.ListDelegationAuthorizationsResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ListDelegationAuthorizations(ctx, req)
 }
 
-// GetDelegationAuthorization backs GET .../authorizations/{store_id}. 查無授權列不是
-// 錯誤：回 code=0 ＋ data.exists=false，由 handler 原樣投影。
 func (c *AccountClient) GetDelegationAuthorization(ctx context.Context, req *accountpb.GetDelegationAuthorizationRequest, deadlineMs int) (*accountpb.GetDelegationAuthorizationResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.GetDelegationAuthorization(ctx, req)
 }
 
-// GrantDelegationAuthorization backs POST .../authorizations（首建與復權共用一支）。
 func (c *AccountClient) GrantDelegationAuthorization(ctx context.Context, req *accountpb.GrantDelegationAuthorizationRequest, deadlineMs int) (*accountpb.GrantDelegationAuthorizationResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.GrantDelegationAuthorization(ctx, req)
 }
 
-// UpdateDelegationAuthorization backs PUT .../authorizations/{store_id}（全量取代）。
 func (c *AccountClient) UpdateDelegationAuthorization(ctx context.Context, req *accountpb.UpdateDelegationAuthorizationRequest, deadlineMs int) (*accountpb.UpdateDelegationAuthorizationResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.UpdateDelegationAuthorization(ctx, req)
 }
 
-// RevokeDelegationAuthorization backs POST .../authorizations/{store_id}/revoke。
-// 它會在 delegation 模組的同一個交易內連帶中止該店進行中的工作階段，因此比其他寫入
-// 多做一件事——deadline 仍沿用 CreateMs：連帶撤銷是同一個交易內的一句 UPDATE，不是
-// 額外的網路往返。
 func (c *AccountClient) RevokeDelegationAuthorization(ctx context.Context, req *accountpb.RevokeDelegationAuthorizationRequest, deadlineMs int) (*accountpb.RevokeDelegationAuthorizationResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.RevokeDelegationAuthorization(ctx, req)
 }
 
-// ListDelegationAuthorizationHistory backs GET .../authorizations/{store_id}/history.
 func (c *AccountClient) ListDelegationAuthorizationHistory(ctx context.Context, req *accountpb.ListDelegationAuthorizationHistoryRequest, deadlineMs int) (*accountpb.ListDelegationAuthorizationHistoryResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.ListDelegationAuthorizationHistory(ctx, req)
 }
 
-// GetStoreStateForGuard reads the target store's lifecycle state for 授權鏈第 8 項
-// (§8.1.3 第 8 項) — "can this store still be operated on behalf of right now".
-//
-// It deliberately sends NO DelegationContext. This hop is the Gateway's own
-// authorization judgment, taken BEFORE anything is allowed through, so there is no
-// audit_log_id to carry and nothing to authorize yet; the seller module therefore takes
-// the S0 branch (d == nil ⇒ existing path). Filling delegation here would get the
-// call rejected as a write-context read with an empty audit_log_id.
-//
-// The verdict the caller reads is not only lifecycle_status. The seller module answers
-// this lookup with a non-zero envelope code in two cases that both mean "not
-// delegable": a soft-deleted store (the lookup filters deleted_at IS NULL ⇒ NotFound)
-// and a closed one (handler.go:114 answers 4040 for public callers). Both land as
-// 9265 at the call site, exactly as the delegation module's preflight already treats them
-// (internal/client/seller/client.go:95).
 func (c *SellerClient) GetStoreStateForGuard(ctx context.Context, storeID int64, deadlineMs int) (*sellerpb.SellerResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
@@ -214,11 +170,6 @@ func (c *ProductClient) UpdateSellerProductStatusForDelegation(ctx context.Conte
 	return c.client.UpdateSellerProductStatus(ctx, req)
 }
 
-// BatchGetSellerProductsForDelegation is hop ② of the batch shape and runs BEFORE the
-// audit intent exists, so its DelegationContext carries an empty audit_log_id and the
-// read capability (products.read). Declaring products.publish here would make S1b
-// reject every batch unpublish with 9260 — the operation would be entirely unusable
-// while every unit test that only feeds write fixtures stayed green.
 func (c *ProductClient) BatchGetSellerProductsForDelegation(ctx context.Context, req *productpb.BatchGetSellerProductsForDelegationRequest, deadlineMs int) (*productpb.BatchGetSellerProductsForDelegationResponse, error) {
 	if err := requireCapability(req.GetDelegation(), "ProductService.BatchGetSellerProductsForDelegation", pkgdelegation.CapProductsRead); err != nil {
 		return nil, err
@@ -246,9 +197,6 @@ func (c *OrderClient) GetSellerOrdersForDelegation(ctx context.Context, req *ord
 	return c.orderClient.GetSellerOrders(ctx, req)
 }
 
-// GetSellerOrderDetailForDelegation carries reveal_recipient_contact. Everything but
-// the recipient-contact endpoint leaves it at its zero value, and the zero value is
-// "masked" — that is the whole reason the field is named reveal_* rather than mask_*.
 func (c *OrderClient) GetSellerOrderDetailForDelegation(ctx context.Context, req *orderpb.GetSellerOrderDetailRequest, deadlineMs int) (*orderpb.GetSellerOrderDetailResponse, error) {
 	if err := requireCapability(req.GetDelegation(), "OrderService.GetSellerOrderDetail", pkgdelegation.CapOrdersRead); err != nil {
 		return nil, err

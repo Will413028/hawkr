@@ -18,7 +18,6 @@ const wrapPagination = (pagination: React.ReactNode) => (
 	<PreviewReadingControl>{pagination}</PreviewReadingControl>
 );
 
-/** 只在店家能公開時才掛載：讀買家看得到的公開評價與統計。 */
 function PublicReviews() {
 	const { view } = usePreviewStore();
 	const query = useQuery({

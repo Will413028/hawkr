@@ -5,16 +5,6 @@ import SellerPageShell from "@/features/seller/components/SellerPageShell";
 import SellerProfileV2 from "@/features/seller/components/SellerProfileV2";
 import { getCachedStore } from "@/lib/api/cached";
 
-/**
- * Shared chrome for the four storefront tabs (商品/貼文/留言/評價).
- *
- * The profile header + app banner used to be re-rendered by every tab
- * page, so each tab switch rebuilt unchanged chrome (avatar/cover remount,
- * scroll-fade replay, stats refetch) — visible jitter. As a layout it
- * persists across tab navigation; only the content below swaps.
- * PageTransition also treats same-seller tab paths as a persistent shell
- * (see getPersistentShell), so no wrapper animation plays either.
- */
 export default async function StorefrontTabsLayout({
 	children,
 	params,

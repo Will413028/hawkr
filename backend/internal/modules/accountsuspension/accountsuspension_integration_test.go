@@ -323,8 +323,6 @@ func waitForLockWaiter[T any](t *testing.T, f *fixture, done <-chan T) {
 	}
 }
 
-// 開店的 transaction 還沒 commit 時，停權要等它（兩者持有同一把帳號列鎖），等到之後看得到店家而被拒絕：拿掉 Suspend 的
-// LockAccount，停權讀不到未 commit 的店家而成功，這個測試失敗。
 func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -359,7 +357,6 @@ func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 	}
 }
 
-// 反過來：停權的 transaction 還沒 commit 時，開店要等它，等到之後帳號已停權而被拒絕。
 func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -392,7 +389,6 @@ func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 	}
 }
 
-// 並行的停權與開店：不論誰先，結果都不是「有店且被停權」。
 func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -412,8 +408,6 @@ func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 	}
 }
 
-// 鎖順序：identity 帳號列 → buyer → seller。停權只用到帳號列與 seller 的讀取，與走完整條路徑的 accountdeletion 並行不死結，
-// 也不留下「帳號已刪除卻有未解除的停權紀錄」。
 func TestSuspendAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

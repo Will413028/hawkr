@@ -30,10 +30,6 @@ func TestAmegoMetricsArePreRegistered(t *testing.T) {
 	}
 }
 
-// TestAmegoMetricsPreExpandEveryEndpoint 守「每個端點都預先展開」。
-//
-// 🔴 錨在 `Endpoints()` 不是手寫一份清單：新增一支 API 時手寫清單不會提醒你回來改，
-// 而少展開的那個端點在第一次被打之前不存在於 /metrics。
 func TestAmegoMetricsPreExpandEveryEndpoint(t *testing.T) {
 	body := scrapeAmegoMetrics(t)
 	eps := observedEndpoints()
@@ -53,11 +49,6 @@ func TestAmegoMetricsPreExpandEveryEndpoint(t *testing.T) {
 	}
 }
 
-// TestOutcomeForSeparatesBizFromTransport 是 M2 的鑑別力本體。
-//
-// SLO-4 的分子刻意含 `biz_error`（對方回業務錯誤代表往返成功）；把它折進
-// transport_error 會讓我方 bug 被記在對方帳上，而那個錯誤**不會讓任何測試轉紅**
-// ——比率仍然算得出來，只是答案是錯的。所以逐 Kind 釘死。
 func TestOutcomeForSeparatesBizFromTransport(t *testing.T) {
 	cases := []struct {
 		kind string
@@ -79,13 +70,6 @@ func TestOutcomeForSeparatesBizFromTransport(t *testing.T) {
 	}
 }
 
-// TestDoObservesEveryCall 是 ② 的本體：**真的打一次**，看 M2／M3 動了。
-//
-// 不加 t.Parallel()：三支指標是 process 全域的，並行跑會讓「前後差」失去意義。
-//
-// 變異驗證（2026-09-05 實跑）：把 `do()` defer 裡的 `observeCall(...)` 拿掉，
-// 本測試轉紅；還原後轉綠。**只驗「序列存在」的測試對那個變異完全無感**——
-// 那正是 M3／M4／M14 有註冊零觀測而沒有任何東西轉紅的原因。
 func TestDoObservesEveryCall(t *testing.T) {
 	codeSeries := `invoice_amego_response_code_total{code="0",endpoint="` + EndpointIssue + `"}`
 	durSeries := `invoice_amego_request_duration_seconds_count{endpoint="` + EndpointIssue + `",outcome="ok"}`
@@ -103,12 +87,6 @@ func TestDoObservesEveryCall(t *testing.T) {
 	}
 }
 
-// TestServerTimeIsOutsideTheObservationWindow 把觀測窗的邊界寫成會失敗的東西。
-//
-// `/json/time` 走自己的路徑（免簽章、不走斷路器、不寫 audit）⇒ 不經過 do()
-// ⇒ 它**不該**有預先展開的序列：一條永遠為 0 的序列在 `> 0` 型告警與儀表板上
-// 等於「這支端點從來沒出過問題」。哪天有人把 ServerTime 改走 do()，這裡轉紅，
-// 提醒把它加進 observedEndpoints()。
 func TestServerTimeIsOutsideTheObservationWindow(t *testing.T) {
 	for _, ep := range observedEndpoints() {
 		if ep == EndpointServerTime {
@@ -121,12 +99,6 @@ func TestServerTimeIsOutsideTheObservationWindow(t *testing.T) {
 	}
 }
 
-// TestCode21ObservesAmegoRateLimited 守 M4 的 source="amego" 那一半。
-//
-// 它是「我方限速沒守住／對方調緊了」的**唯一**可觀測訊號：AMEGO 未公開 QPS 上限、
-// 回應也沒有 Retry-After。source="local"（我方 limiter 擋下）是設計中的正常行為，
-// 兩者混在一起會讓告警 ① 在尖峰長期紅著而被忽略 ⇒ 這裡連 biz_error 的 outcome
-// 一起釘住，確認 code 21 沒有被記成傳輸面失敗。
 func TestCode21ObservesAmegoRateLimited(t *testing.T) {
 	before := counterValue(t, `invoice_amego_rate_limited_total{source="amego"}`)
 	bizBefore := counterValue(t,
@@ -147,10 +119,6 @@ func TestCode21ObservesAmegoRateLimited(t *testing.T) {
 	}
 }
 
-// TestObserveAuditWriteFailedIncrements 守 M14。
-//
-// 呼叫端在 internal/client（repoAuditSink.logFail），那一層的測試不看 /metrics
-// ⇒ 這裡是「這支計數器真的會動」唯一的機械保證。
 func TestObserveAuditWriteFailedIncrements(t *testing.T) {
 	before := counterValue(t, "invoice_audit_write_failed_total")
 	ObserveAuditWriteFailed()

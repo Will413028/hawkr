@@ -107,8 +107,6 @@ func check(t *testing.T, name string, a rabbitmq.PublishArgs, payload map[string
 	}
 }
 
-// 每個 routing key 一個測試，斷言完整的 JSON（解成 map[string]any，所以 string 與 number 分得清楚），對照舊 publisher 的 struct
-// （pkg/mq/events.go；wire_test.go 另外逐欄位比對 struct 的 tag）。
 func TestSellerDeletedWire(t *testing.T) {
 	a, got := run(t, &fakeStores{}, OnStoreRetired, seller.StoreRetired{OccurredAt: occurredAt, EventID: eventID, StoreID: 91, StoreCode: 26100000091, AccountID: 7})
 	check(t, "seller.deleted", a, got, "hawkr.seller", "seller.deleted", map[string]any{
@@ -129,7 +127,6 @@ func TestSellerSuspendedWireForARiskSuspension(t *testing.T) {
 	}
 }
 
-// 只依據認定的停權（或 relay 時已沒有生效中的措施）：reasonCode 是空字串（不省略）、不帶 reasonLabel，事件照樣送出。
 func TestSellerSuspendedWireWithoutARiskSuspension(t *testing.T) {
 	category := policy.Fraud
 	governance := seller.Store{Sanctions: seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation, LeadCategory: &category})}
@@ -142,7 +139,6 @@ func TestSellerSuspendedWireWithoutARiskSuspension(t *testing.T) {
 	}
 }
 
-// 讀到的店家沒有推導過停權狀態（Sanctions 是 nil）時不送出：重試，不當成沒有原因的停權。
 func TestSellerSuspendedWithAnUnderivedStoreIsRetriedNotPublished(t *testing.T) {
 	relayed := &recordingJobs{}
 	if err := OnStoreSuspended(relayed)(context.Background(), seller.StoreSuspended{EventID: eventID, StoreID: 91, AccountID: 7, PeriodID: 55}); err != nil {
@@ -167,7 +163,6 @@ func TestSellerSuspendedReadFailureIsRetriedNotPublishedWithoutAReason(t *testin
 	}
 }
 
-// 沒有 BaseEvent；store_id 是字串，occurred_at 是秒精度的 UTC。
 func TestSellerProfileChangedWire(t *testing.T) {
 	a, got := run(t, &fakeStores{}, OnStoreProfileChanged, seller.StoreProfileChanged{OccurredAt: occurredAt, EventID: eventID, StoreID: 91})
 	check(t, "seller.profile.changed", a, got, "hawkr.seller", "seller.profile.changed", map[string]any{
@@ -187,7 +182,6 @@ func TestSellerExposureChangedWire(t *testing.T) {
 	}
 }
 
-// OnX 把事件交給 jobs.Enqueuer（呼叫方在發布的 transaction 內），失敗時回錯誤讓整筆回滾。
 func TestOnXReturnsTheEnqueueError(t *testing.T) {
 	q := failingJobs{}
 	if err := OnStoreExposureChanged(q)(context.Background(), seller.StoreExposureChanged{EventID: eventID}); err == nil {

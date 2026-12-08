@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 每個來源狀態都收斂成賣家的三種狀態之一；來源新增狀態而這裡沒對應時回錯誤，不猜。
 func TestEarningsStatusCoversEverySourceStatus(t *testing.T) {
 	type c struct {
 		kind model.EarningsType
@@ -46,7 +45,6 @@ func TestEarningsStatusCoversEverySourceStatus(t *testing.T) {
 	}
 }
 
-// 篩選不合在碰資料庫之前就擋下。
 func TestListEarningsRejectsBadInputBeforeReadingAnything(t *testing.T) {
 	s := &Service{}
 	now := time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)

@@ -187,9 +187,6 @@ func pageAll(t *testing.T, m *reviewqueue.Module, now time.Time, kinds []reviewq
 	}
 }
 
-// 翻頁不漏不重：每頁 1、2、3、7 筆，資料含期限相同、開始時間也相同、跨種類的列；逐頁讀完的序列等於 pub_review_items 依全序排好的序列。
-// mutation：ORDER BY 或 keyset 的 row-value 少掉 item_id，同一個 (期限, 開始, 種類) 的多件就會在頁界重複或漏掉，這裡失敗（見 TestOrderingIsBytewiseNotLocale
-// 對 item_id 的 COLLATE "C" 的 mutation；N＋1 的 mutation 在 handler 的測試）。
 func TestListPagesWithoutGapsOrDuplicates(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -231,7 +228,6 @@ func TestListPagesWithoutGapsOrDuplicates(t *testing.T) {
 	}
 }
 
-// kinds 篩選：每一種單獨篩選的集合等於全部裡那一種的集合（順序同全序）；空的 kinds 沒有結果（展開成全部是呼叫端的事）。
 func TestListFiltersByKinds(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -263,7 +259,6 @@ func TestListFiltersByKinds(t *testing.T) {
 	}
 }
 
-// 輸入的檢查：limit 要正數、種類要有效（空字串與未知的值不是種類）、游標要是真的位置。
 func TestListRejectsInvalidInput(t *testing.T) {
 	t.Parallel()
 	_, m := setup(t)
@@ -377,11 +372,6 @@ func setupICU(t *testing.T) (*db.DB, *reviewqueue.Module) {
 	return d, reviewqueue.New(reviewqueue.Deps{DB: d})
 }
 
-// 全序是位元組順序，不是資料庫的 collation：在預設 collation 是 ICU 語言排序的 database 裡（a < A < b < B），query 的 ORDER BY 與 keyset 的
-// row-value 比較沒有 COLLATE "C" 時依語言排序，逐頁讀完的序列不等於位元組順序（A < B < a < b），翻頁在頁界漏掉或重複。
-// mutation：拿掉 ORDER BY 或 keyset 任一處的 item_id 的 COLLATE "C"，這裡失敗。kind 的 COLLATE "C" 不在內：現在的 kind 值在預設與 C collation
-// 下順序相同，拿掉它這裡抓不到（實測）；保留它是為了與 item_id 一致、不依賴資料庫的 collation。觸發：新增的 kind 值若與既有值在
-// collation 下順序不同（例如 '_' 對字母的位置），這支 ICU 測試要加入跨種類的列。
 func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 	t.Parallel()
 	d, m := setupICU(t)
@@ -429,8 +419,6 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 	}
 }
 
-// payment 的待辦和 seller 的一起排序分頁：建立失敗的收款帳戶出現在結果裡，帶店家 ID、店名是空字串（由後台入口補），期限是失敗後 24 小時。
-// mutation：items.sql 拿掉 payment.pub_review_items 的 UNION ALL 分支 → 沒有這一列，失敗。
 func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -446,8 +434,6 @@ func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
 	}
 }
 
-// 清理進了終局的收款帳戶（purge_blocked_at 有值）也出現在待辦，種類是 PAYMENT_ACCOUNT_PURGE_STUCK，開始時間是進終局的時刻、期限 24 小時；建立失敗的種類不受影響。
-// mutation：payment.pub_review_items 拿掉 PURGE_STUCK 分支 → 沒有這一列，失敗。
 func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -540,9 +526,6 @@ func moderationWorld(t *testing.T, d *db.DB) (open, other []modCase) {
 	return []modCase{openOne, openMany, reopened, buyerOpen, buyerReopened}, []modCase{closedViolation, closedNo, buyerClosed}
 }
 
-// 每種領域狀態進不進待辦，等於 moderation 的判定式（案件的 closed_at IS NULL）：進行中的（一筆或多筆檢舉、結案後同對象重開的新案件、買家對象）都在，
-// 結案的（VIOLATION、NO_VIOLATION、買家的結案）都不在；期限是開案後 72 小時、開始是期限前 24 小時，kind 是 MODERATION_CASE，item_id 與 CaseID 是案件 ID，沒有店家。
-// mutation：moderation.review_moderation_case 漏掉一種進行中的狀態（例如 WHERE 加 AND target_kind <> 'BUYER'）→ 進行中的買家案件不在待辦，這裡失敗。
 func TestModerationCasesAreInTheQueueExactlyWhenOpen(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -582,7 +565,6 @@ func TestModerationCasesAreInTheQueueExactlyWhenOpen(t *testing.T) {
 	}
 }
 
-// 期限與時間無關：at 只是呼叫方傳入的時間，不是 now()；案件已逾期（at 在期限之後）仍在待辦，at 早於開案也一樣在。
 func TestModerationCaseDeadlineDoesNotDependOnAt(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -597,9 +579,6 @@ func TestModerationCaseDeadlineDoesNotDependOnAt(t *testing.T) {
 	}
 }
 
-// 跨種類的 keyset：seller 的通報、payment 的收款帳戶與 moderation 的案件交錯，其中有期限與開始時間都相同的列；每頁 1、2、3、5 筆讀完，
-// 序列等於三個來源的全部列依 (期限, 開始, 種類, ID) 的位元組順序排好的序列，沒有漏、沒有重複，也沒有多出別的列。
-// mutation：items.sql 拿掉 moderation 的 UNION ALL 分支，序列少了案件，這裡失敗。
 func TestCrossSourceKeysetPagingWithModeration(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)

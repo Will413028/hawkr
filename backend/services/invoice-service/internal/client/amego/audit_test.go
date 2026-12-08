@@ -5,15 +5,6 @@ import (
 	"testing"
 )
 
-// TestAuditFromContext_DefaultsToFirstAttempt 守 attempt_seq 的下限。
-//
-// 🔴 這一支守的是「不會回 0」，而 0 的後果**不在本 package**：DB 的
-// chk_invpaudit_attempt 是 >= 1，而 sink 會把 INSERT 失敗吞掉只記一行 log
-// ⇒ 回 0 的那天，整張 invoice_provider_audit_logs 會安靜地保持空的
-// （2026-09-01 實際發生過，上線至今 0 列）。
-//
-// ⚠️ 它擋不住「別的欄位違反別的約束」——那要 integration test
-// （provider_audit_integration_test.go）才驗得到。兩支是不同的問題，不可互相取代。
 func TestAuditFromContext_DefaultsToFirstAttempt(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

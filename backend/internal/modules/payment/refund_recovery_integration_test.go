@@ -31,10 +31,6 @@ func (f *chargeFixture) reversalOf(t *testing.T, refundID interface{ String() st
 	return f.text(t, "SELECT reversal_status FROM payment.refunds WHERE id = $1::uuid", refundID.String())
 }
 
-// 轉帳送出前的退款：轉帳在第一次送出時才算定金額（付款減非失敗退款），這筆退款已在其中，所以轉帳少付、沒有預留也沒有撤回；全額退款讓轉帳不呼叫 provider 直接終局。
-// mutation：claimTransfer 的金額改回寫列時的 locked.Amount（不重算）→ provider 收到 100，失敗。
-// mutation：claimTransfer 算出不大於 0 時仍呼叫 provider → 全額退款的轉帳呼叫了 provider，失敗。
-// 全額退款還在進行中時轉帳等退款終局，退款成功才進 FAILED（fully_refunded）。
 func TestARefundBeforeTheTransferIsSentMakesTheTransferPayLessAndNeedsNoReversal(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -76,10 +72,6 @@ func TestARefundBeforeTheTransferIsSentMakesTheTransferPayLessAndNeedsNoReversal
 	f.noViolations(t)
 }
 
-// 換新冪等鍵才重算金額：可重試拒絕（平台餘額不足）之後換新鍵、清掉 called_at，下一次送出重新 claim。
-// 拒絕發生在 claim 之後：這段時間進來的退款預留了收回額度（WAITING），換鍵後的重算已把它從金額扣掉，預留釋出、不必撤回；同一把鍵的金額不變（fake 對同鍵不同額回永久失敗）。
-// mutation：RotateTransferKey 不清 called_at → 換鍵後不重新 claim，provider 又收到 100，失敗。
-// mutation：claimTransfer 的重算分支不釋出 WAITING 預留 → 預留留在列上，失敗。
 func TestAKeyRotationRecomputesTheTransferAmountAndReleasesTheReservationsItAlreadyCovers(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture
@@ -120,9 +112,6 @@ func TestAKeyRotationRecomputesTheTransferAmountAndReleasesTheReservationsItAlre
 	f.noViolations(t)
 }
 
-// 併發：退款與轉帳送出同時進來，只會排成先後，不會多付。證明競態真的形成：退款停在「已持有付款列鎖、列已寫入、尚未提交」（job 排入時阻塞），
-// 轉帳的 claim 必須等在付款列的鎖上（pg_stat_activity 看得到 Lock 等待）；放行之後 claim 看得到這筆退款，轉帳只付 60、沒有撤回。
-// 付款列的鎖本身由 TestTheTransferClaimWaitsOnThePaymentRowLockAloneAndSeesTheRefundCommittedUnderIt 守（這裡退款同時持有轉帳列的鎖，拿掉 LockPayment 也會被擋住）。
 func TestAConcurrentRefundAndTheTransferSendNeverOverpay(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -185,10 +174,6 @@ func TestAConcurrentRefundAndTheTransferSendNeverOverpay(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 轉帳金額已承諾（PENDING 且呼叫過）時的退款照常受理並預留額度；撤回等「provider 接受退款」與「轉帳成立」兩個事件都到齊，誰後到誰排：
-// 退款在轉帳結果不明時先被接受（pending 也算接受）→ 轉帳成立的 transaction 排撤回；轉帳先成立 → 退款被接受的 transaction 排撤回。撤回不等退款成功。
-// mutation：acceptRefund 只在 target 是 SUCCEEDED 時開始撤回（pending 不開始）→ 退款 pending 時沒有撤回 job，失敗。
-// mutation：acceptTransfer 成功後不呼叫 startReversals → 轉帳成立後沒有撤回 job，失敗。
 func TestARefundAcceptedWhileTheTransferIsPendingStartsTheReversalWhenTheTransferSucceeds(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -261,8 +246,6 @@ func TestARefundAcceptedWhileTheTransferIsPendingStartsTheReversalWhenTheTransfe
 	f.noViolations(t)
 }
 
-// 轉帳在 claim 之後被 provider 永久拒絕：這段時間進來的退款預留（WAITING）同 transaction 釋出（錢本來就在平台手上），退款照常退、不撤回。
-// mutation：failTransfer 拿掉 releaseWaitingReversals → 預留留在 WAITING，失敗。
 func TestATransferThatFailsPermanentlyReleasesTheReservationsOfRefundsMadeAfterItsClaim(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture
@@ -294,9 +277,6 @@ func TestATransferThatFailsPermanentlyReleasesTheReservationsOfRefundsMadeAfterI
 	f.noViolations(t)
 }
 
-// 退款在撤回開始之前失敗：預留釋出、不撤回。涵蓋 provider 直接拒絕，以及先被接受（轉帳還沒成立所以撤回仍在等）之後才變成失敗；轉帳之後才成立也不會排撤回。
-// mutation：寫 FAILED 的 SQL（FailRefundCall、ApplyRefundSnapshot）不釋出 WAITING → 違反 refunds_failed_releases_waiting_check 或留著預留，失敗。
-// mutation：failRefund 之後仍排撤回（startReversals 不看退款狀態）→ 有撤回呼叫，失敗。
 func TestARefundThatFailsBeforeTheReversalStartsReleasesTheReservationAndNeverReverses(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -333,10 +313,6 @@ func TestARefundThatFailsBeforeTheReversalStartsReleasesTheReservationAndNeverRe
 	f.noViolations(t)
 }
 
-// 退款在撤回開始之後才失敗：撤回照樣收斂到底（不能取消已送出的呼叫），落地時錢留在平台（轉帳的 reversed_amount 不減）並發 MoneyAnomaly；
-// 撤回已落地之後才失敗則在退款變失敗的 transaction 發 MoneyAnomaly。
-// mutation：acceptReversal 在退款已 FAILED 時不發 MoneyAnomaly → 第一段沒有事件，失敗。
-// mutation：afterRefundFailed 拿掉 REVERSED 的 MoneyAnomaly → 第二段沒有事件，失敗。
 func TestARefundThatFailsAfterTheReversalStartedKeepsTheReversalAndAlertsTheMoneyAnomaly(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -373,9 +349,6 @@ func TestARefundThatFailsAfterTheReversalStartedKeepsTheReversalAndAlertsTheMone
 	f.noViolations(t)
 }
 
-// 預留額度：撤回的 ANOMALY 持續佔住預留（退款本身已 FAILED、額度已釋出時也一樣），新退款的收回額＝min(退款額, 轉帳金額 − 已撤回 − 其他預留)；
-// 撤回永久失敗則釋出預留，退款維持原狀、錢由平台吸收並發 MoneyAnomaly。
-// mutation：PendingReversalTotal 不計 ANOMALY → 新退款預留 100，失敗。
 func TestAnAnomalousReversalKeepsHoldingItsReservationAndAPermanentFailureReleasesIt(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -401,9 +374,6 @@ func TestAnAnomalousReversalKeepsHoldingItsReservationAndAPermanentFailureReleas
 	f.noViolations(t)
 }
 
-// 轉帳的 ANOMALY 人工結案成功：等待中的預留依 provider 核實的轉帳為準重新分配（核實的金額 − provider 上已撤回的額度），不用列上的數字；
-// provider 上已被另外撤回 70 時，預留 40 的退款只能收回 30，撤回呼叫的金額也是 30；結案成失敗則釋出等待中的預留。
-// mutation：resolveTransfer 以 0 取代 proof.reversed（用列上的數字）→ 預留仍是 40、撤回超過 provider 的剩餘額度被拒絕，失敗。
 func TestResolvingATransferAnomalyAsSucceededCapsTheWaitingReversalsByTheVerifiedTransfer(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -461,11 +431,6 @@ func TestResolvingATransferAnomalyAsSucceededCapsTheWaitingReversalsByTheVerifie
 	f.noViolations(t)
 }
 
-// 退款已涵蓋整筆付款、其中還有進行中的退款：轉帳等它們終局，不先終結成 fully_refunded（那樣退款失敗之後賣家永遠收不到）。
-// 兩種時序：轉帳列在先、退款在後（claim 時才發現，轉帳保持 PENDING、不承諾金額）；退款在先、之後才請求轉帳（RequestTransfer 不拒絕，暫定金額是進行中退款的加總）。
-// 退款失敗之後轉帳照常以 100 送出，賣家恰好收到一次。
-// mutation：claimTransfer 拿掉 errRefundsInFlight 的判斷（算出不大於 0 就終結）→ 轉帳直接 FAILED（fully_refunded），退款失敗之後賣家沒有收到 100，失敗。
-// mutation：transferTerms 在進行中的退款涵蓋整筆付款時仍拒絕（拿掉 InFlightRefundTotal 的判斷）→ 請求被拒、沒有轉帳列，失敗。
 func TestATransferCoveredByInFlightRefundsWaitsForThemAndPaysTheSellerWhenTheyFail(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -505,8 +470,6 @@ func TestATransferCoveredByInFlightRefundsWaitsForThemAndPaysTheSellerWhenTheyFa
 	f.noViolations(t)
 }
 
-// 退款呼叫的 ANOMALY 人工結案成失敗：先前已有撤回成立（reversal_recovered 大於 0）時，和退款自己失敗一樣發 MoneyAnomaly（refund_failed_after_reversal，撤回已落地、錢留在平台）。
-// mutation：resolveRefund 的失敗分支不呼叫 afterRefundFailed → 沒有事件，失敗。
 func TestResolvingARefundAnomalyAsFailedAfterAReversalLandedAlertsTheMoneyAnomaly(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -524,9 +487,6 @@ func TestResolvingARefundAnomalyAsFailedAfterAReversalLandedAlertsTheMoneyAnomal
 	f.noViolations(t)
 }
 
-// 開始收回時各目標的剩餘額度不夠預留額（預留的不變量被破壞）：預留縮到分得到的額度、發 MoneyAnomaly，事件的物件是退款（ObjectID 是退款 ID）；
-// 造法：預留之後轉帳的 reversed_amount 被推到 30，剩餘只有 70，預留 100 的退款被接受時只分得 70。
-// mutation：startReversals 的 MoneyAnomaly 改回 AnomalyReversal → 事件種類不是 AnomalyRefund，失敗。
 func TestAReservationLargerThanTheTargetsRemainingIsCappedAndAlertsOnTheRefund(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -546,9 +506,6 @@ func TestAReservationLargerThanTheTargetsRemainingIsCappedAndAlertsOnTheRefund(t
 	f.noViolations(t)
 }
 
-// 預留額度逐列算：已失敗的退款還有一列撤回在 REVERSING、另一列已 RELEASED（錢留在平台，不再佔額度）時，只有 REVERSING 的那一列佔預留；
-// 新退款的預留 = min(退款額, 轉帳金額 − 已撤回 − 其他預留) = 90，不是把 RELEASED 那列也算進去的 40。
-// mutation：PendingReversalTotal 改回彙總的 reversal_amount − reversal_recovered（WAITING、REVERSING、ANOMALY 的退款）→ 預留 40，失敗。
 func TestAReleasedReversalRowOfAFailedRefundNoLongerReservesCapacity(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -564,9 +521,6 @@ VALUES (gen_random_uuid(), $1, (SELECT id FROM payment.payment_orders WHERE paym
 	f.noViolations(t)
 }
 
-// 轉帳的 claim 等付款列的鎖：另一個 transaction 只持有付款列的鎖（不碰轉帳列）寫入退款、尚未提交時，claim 必須等它，提交之後才看得到這筆退款（轉帳只付 60）。
-// 與 TestAConcurrentRefundAndTheTransferSendNeverOverpay（退款走 CreateRefund，同時鎖了轉帳列，轉帳列的鎖也會擋住 claim）不同，這裡只有付款列的鎖能把兩者排成先後。
-// mutation：claimTransfer 的 LockPayment 改成不鎖的讀取（PaymentByID）→ claim 不等這個 transaction、以 100 送出，下面「claim 在付款列被鎖時就結束」失敗。
 func TestTheTransferClaimWaitsOnThePaymentRowLockAloneAndSeesTheRefundCommittedUnderIt(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

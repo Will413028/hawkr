@@ -1,41 +1,3 @@
-/**
- * #365 — every internal seller link must resolve to the CANONICAL storefront
- * segment (`store_code`) whenever the payload it renders from carries one.
- *
- * A store_id href is not broken (middleware 308s it), but it costs a second
- * navigation per tap and points crawlers away from the canonical URL — the
- * exact consolidation the redirect exists to achieve. These cases pin both
- * halves so the surfaces cannot silently drift back:
- *
- *   1. the data pipelines keep carrying store_code from the wire, and
- *   2. the components build hrefs through `sellerPath()` rather than
- *      interpolating `/sellers/${id}` themselves.
- *
- * Recommended sellers were in the second group until the gateway began
- * emitting their segment; they now read it like every other surface.
- *
- * backend#2235 收斂後**全部來源都是 camelCase `storeCode`** —— 這裡以前記載著
- * 「兩個推薦來源用 snake、商品內嵌賣家用 camel」，那個分歧已經不存在
- * （`recommended_sellers.go:40-42`、`marketplace.go:26`）。分歧消失並不代表
- * 這條測試沒用了：rows 是 loosely-typed `Record<string, unknown>`，讀錯名字
- * **不會**型別錯誤，只會恆為 undefined 而讓該表面悄悄退回 308。
- *
- * Posts joined this file in #2098 phase 3: the gateway now lifts store_code off
- * the GetSellerBatch call `enrichPostsWithSellerInfo` already makes for the
- * store name and logo, so `/public/posts` and the marketplace's `latest_posts`
- * both carry the segment at no extra RPC.
- *
- * Orders, coupons, browsing history and im conversations joined in #2137. Each
- * was assumed to need a new seller lookup; each turned out to already make one
- * (order-service and coupon-service via batchGetSellerMeta, the buyer module and
- * im-service via GetSellerBatch) and to be dropping store_code while copying
- * the store name and logo out of the very same response. Zero extra RPC, so
- * they cleared the "already fetched, merely dropped" bar.
- *
- * Those four pass the code to `sellerPath()`. A payload
- * that reaches them without a code has lost the seller block entirely (service
- * degraded), so the row renders as plain text rather than a link.
- */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
@@ -49,11 +11,6 @@ import { type CartGroupWire, flattenGroups } from "../lib/cart/types";
 import { mapProduct } from "../lib/market/listFilters";
 import { sellerCanonicalUrl, sellerPath, sellerUrl } from "../lib/seo/urls";
 
-/**
- * `sellerPath` called the way every #2137 surface calls it: the canonical
- * segment alone, no fallback id. An absent code must yield "" (no link), never
- * a store_id path.
- */
 function canonicalOnly(storeCode: string | undefined): string {
 	return sellerPath(storeCode);
 }
@@ -64,7 +21,6 @@ function source(relativePath: string): string {
 	return readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
 }
 
-/** Files that render a seller link from a payload known to carry store_code. */
 const CANONICAL_LINK_SOURCES = [
 	"features/product/components/ProductSellerIntro.tsx",
 	"features/market/components/MarketProductCard.tsx",
@@ -74,43 +30,10 @@ const CANONICAL_LINK_SOURCES = [
 	"features/feed/components/PostDetailViewer.tsx",
 ];
 
-/**
- * The #2137 surfaces, with the field their normalizer must keep carrying.
- *
- * Each of these link sites reads ONLY the canonical segment, so a normalizer
- * that quietly stops copying it does not fall back to a store_id link — it
- * removes the link. That is a silent regression a source-level assertion on
- * the component cannot see, so the pipeline half is pinned separately below.
- */
-
-/**
- * The StoryRail producers are enforced by DISCOVERY rather than by a list.
- *
- * `CANONICAL_LINK_SOURCES` above only covers files that build an href, so it
- * cannot reach a rail producer: those hand a `StoryItem` to StoryRail and never
- * import `sellerPath` themselves. And because `StoryItem.storeCode` is
- * optional, a producer that forgets it still type-checks — the failure is a
- * silent 308 per tap, the exact shape a hardcoded list keeps missing (three
- * separate producers were already shipped without it).
- *
- * So the set is derived from the tree: any file that constructs a StoryItem
- * must either carry the segment or be listed as an explicit exception below.
- */
 const STORY_ITEM_DEFINITION = "features/feed/components/StoryRail.tsx";
 
-/**
- * Producers whose upstream payload has no store_code at all, with the reason.
- *
- * Empty since #2098 phase 3: `/public/posts` now carries the segment (the
- * gateway lifts it off the GetSellerBatch response it already makes for the
- * store name and logo), so the last excused producer — FeedPage — reads it like
- * every other rail. Kept as a mechanism, not deleted: the discovery test below
- * fails a new producer that forgets the field, and an author needs somewhere
- * legitimate to record a genuine gap rather than deleting the assertion.
- */
 const STORY_PRODUCERS_WITHOUT_SEGMENT: Record<string, string> = {};
 
-/** Every file under the scanned roots that BUILDS a StoryItem. */
 function discoverStoryItemProducers(): string[] {
 	const roots = ["features", "app", "components"];
 	const found: string[] = [];
@@ -157,7 +80,6 @@ test("seller links on store_code-bearing surfaces are built through sellerPath()
 	}
 });
 
-/** 參照入口（購物車、訂單、優惠券、聊天、追蹤清單）：進店連結與狀態來自 BatchGetStores 的店家卡片，不讀快照裡的店網址。 */
 const CARD_REFERENCE_SOURCES = [
 	"features/cart/CartClient.tsx",
 	"features/account/screens/favorites/FavoritesClient.tsx",
@@ -317,14 +239,6 @@ test("followed-seller rows keep store_code alongside the seller_id the API keys 
 	assert.equal(row.store?.storeCode, STORE_CODE);
 });
 
-/**
- * Favorites and member cards render the seller's identity (name + logo) but
- * carry only a store_id, so any seller link added to them would be a
- * non-canonical one — and once backend#2098 phase 3 narrows the storefront
- * resolver to store_code, a 404. Both normalizers are whitelists: a field the
- * gateway sends but they don't copy is silently dropped, which reads to the
- * next author as "the backend doesn't send it". These pin the pipeline half.
- */
 test("favorite rows carry the seller store_code the wire now sends", async () => {
 	const row = create(FavoriteSchema, {
 		product: {
@@ -402,25 +316,6 @@ test("conversation rows carry the seller store_code the wire sends", async () =>
 	assert.equal(canonicalOnly(buyerPeer.storeCode), "");
 });
 
-/**
- * The routes build their canonical from the PAYLOAD, and the payload spells the
- * segment `storeCode`.
- *
- * This is the half a link-side test cannot see. `sellerPath` callers hand the
- * field in explicitly, so a misread shows up as a wrong href. A canonical is
- * built inside `generateMetadata` from `getCachedSeller`'s loosely-typed
- * result, where reading the retired `store_code` compiles, resolves to
- * undefined, and falls through to the request's own id segment — which is
- * ALREADY the store_code on every request middleware canonicalized. So the bug
- * is invisible exactly as long as the backend is healthy: middleware fails OPEN
- * on a rate limit / 5xx / timeout (`storefront-guard.ts` → `{kind:"unknown"}`),
- * and on that path the page renders at the store_id URL and self-canonicalizes
- * to the WRONG one.
- *
- * Hence the fixture below uses a seller whose code differs from its id (dev's
- * `2636840881` → `2649605557`). A fixture where the two coincide passes with or
- * without the fix and would pin nothing.
- */
 test("sellerCanonicalUrl reads the payload's storeCode, not the request's id", () => {
 	assert.equal(
 		sellerCanonicalUrl({ storeCode: STORE_CODE }, STORE_ID),
@@ -455,7 +350,6 @@ test("the retired store_code spelling is not honoured as a fallback", () => {
 	);
 });
 
-/** Every seller route that emits a self-canonical. */
 const SELLER_CANONICAL_ROUTES = [
 	"features/sellers/storefront/metadata.ts",
 	"features/sellers/posts/SellerPostsPage.tsx",
@@ -490,28 +384,6 @@ test("every seller route derives its canonical through sellerCanonicalUrl", () =
 	}
 });
 
-/**
- * Wire names the 2026-08-05/06 camelCase convergence (backend#2235) retired,
- * each with the files still allowed to spell them and why.
- *
- * WHY A SWEEP AND NOT ONE ASSERTION PER SURFACE. Every one of these misreads
- * has the same signature and the same reason it survives review: the payload is
- * loosely typed, so the retired spelling COMPILES, resolves to `undefined`, and
- * lands on a fallback that happens to be right in the common case — the request
- * id already equals the store_code, the wallet prefetch is only a perf hint,
- * the optimistic cache write is only a head start on a refetch. Nothing throws,
- * nothing turns red, and the defect surfaces only when the surrounding
- * conditions stop coinciding. A per-surface assertion can only pin the surfaces
- * someone already thought of; the sweep pins the class.
- *
- * `staged_token` / `appeal_reason` / `appeal_evidence_asset_ids` are the write
- * side of the same class, and they do NOT degrade quietly: the gateway rejects
- * the body outright (verified against dev on 2026-08-06 — `400 staged_token is
- * required` on buyer-avatar finalize, `400 … 'AppealReason' failed on the
- * 'required' tag` on violation appeal). They are swept here anyway because the
- * cause is identical and the next one may well land on an optional field, where
- * it would go back to being silent.
- */
 const RETIRED_WIRE_NAMES: Record<string, Record<string, string>> = {
 	store_code: {},
 	overall_certification_status: {},
@@ -520,19 +392,6 @@ const RETIRED_WIRE_NAMES: Record<string, Record<string, string>> = {
 	appeal_evidence_asset_ids: {},
 };
 
-/**
- * Identifier / string-literal occurrences of `name` in shipped source, found on
- * the TypeScript AST rather than by grep.
- *
- * Grep cannot do this one: the canonical code carries several paragraphs of
- * prose that legitimately spell `store_code` (it is what the segment IS called
- * on the backend and in every issue), and a comment-stripping regex would have
- * to get string literals containing `//` right to stay sound — a regex that is
- * wrong in the safe direction still produces false NEGATIVES, which is the one
- * failure mode a gate may not have. The AST has no comment nodes at all, so a
- * prose mention is structurally invisible and a real read is structurally
- * visible.
- */
 function findRetiredNameReads(
 	name: string,
 ): Array<{ file: string; line: number }> {

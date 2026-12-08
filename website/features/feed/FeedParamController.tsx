@@ -19,11 +19,6 @@ const TOPIC_LABELS: Record<string, string> = {
 	deal: "優惠活動",
 };
 
-/**
- * Flatten a PostDetail into a PostListItem so it can join the InfiniteFeed
- * grid. Both shapes carry `imageKeys[]`; only the product chip narrows (detail
- * has `products[]`, the list carries one), so pick the first of those.
- */
 function postDetailToListItem(detail: PostDetail): PostListItem {
 	return {
 		id: detail.id,
@@ -54,26 +49,15 @@ function postDetailToListItem(detail: PostDetail): PostListItem {
 }
 
 interface FeedParamControllerProps {
-	/** Canonical (unscoped) page-1 posts, server-rendered into the ISR HTML. */
 	initialPosts: PostListItem[];
-	/** The page_token after `initialPosts`; empty when the seed is the whole list. */
+
 	initialNextPageToken: string;
 	stories: StoryItem[];
 	pageSize: number;
-	/** The canonical server seed timed out; let the client query recover. */
+
 	initialSeedFailed: boolean;
 }
 
-/**
- * Client owner of `/feed`'s URL params. The route is ISR — the server renders
- * the canonical page-1 feed (the SEO body) with no request-time input, and this
- * component reads `?seller` / `?hashtag` / `?topic` / `?post` here (via
- * `useUrlSearchParams`, not `useSearchParams`, so the route stays statically
- * renderable) and applies them client-side:
- *   - seller / hashtag → re-scope the feed query (FeedClientShell → useFeedPosts)
- *   - topic            → the topic banner label
- *   - post             → fetch the post detail and open the viewer over the feed
- */
 export default function FeedParamController({
 	initialPosts,
 	initialNextPageToken,

@@ -86,7 +86,6 @@ func accountCtx(id int64) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
 }
 
-// 登入的檢舉以呼叫者的買家為檢舉人、帳號為佐證的上傳者與「不能檢舉自己的店」的比對；去重期間內的重複送出補充到原本那一筆，回成功與那一句。
 func TestCreateReportUsesTheCallersBuyer(t *testing.T) {
 	m := &reportModule{}
 	h := newTestReports(t, m, buyersOf{5: 500})
@@ -129,7 +128,6 @@ func TestGetMyReportUnresolvedHasNoOutcome(t *testing.T) {
 	}
 }
 
-// GetMyReport 以呼叫者的買家為範圍，回應帶補充與佐證的順序，不帶平台內部的分案（案件、嚴重度、處理的管理員）；模組的 NotFound 原樣轉出。
 func TestGetMyReportIsScopedToTheCallersBuyer(t *testing.T) {
 	admin := int64(9)
 	assessed := policy.Fraud
@@ -166,7 +164,6 @@ func TestGetMyReportIsScopedToTheCallersBuyer(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// AddReportSupplement 以呼叫者的買家與帳號寫入，額度與 CreateReport 同樣的兩個時間窗（各自計數）；超過額度不呼叫模組。
 func TestAddReportSupplementUsesTheCallersBuyerAndQuota(t *testing.T) {
 	reportID := uuid.NewV7()
 	m := &reportModule{detail: model.Report{ID: reportID, StoreID: 12, Category: policy.Fraud, CreatedAt: governanceNow}}
@@ -200,8 +197,6 @@ func TestAddReportSupplementUsesTheCallersBuyerAndQuota(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 登入通報的帳號額度：兩個時間窗在同一次 Allow 一起計（key 帶帳號與時間窗；全部在額度內才都計，由 limiter 保證），任何一個
-// 超過就回 resource_exhausted，不呼叫模組。匿名的入口不在 handler 計數。
 func TestCreateReportCountsBothAccountQuotasTogether(t *testing.T) {
 	m := &reportModule{}
 	limiter := &limiterFake{}
@@ -252,7 +247,6 @@ func reportErrFields(t *testing.T, err error) []string {
 	return out
 }
 
-// 模組把被拒絕的第二張佐證指成 EvidenceTokens[1]；對外是 BadRequest 的 evidence_staged_tokens[1]。
 func TestCreateReportPointsAtTheRejectedEvidenceToken(t *testing.T) {
 	m := &reportModule{err: apperr.InvalidInputOn([]string{"EvidenceTokens[1]"}, "圖片無法使用，請重新上傳")}
 	h := newTestReports(t, m, buyersOf{5: 50})
@@ -269,7 +263,6 @@ func TestCreateReportPointsAtTheRejectedEvidenceToken(t *testing.T) {
 	}
 }
 
-// 對應表的每個路徑都要在請求訊息裡存在，proto 改名時這裡會失敗。
 func TestReportPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
@@ -283,7 +276,6 @@ func TestReportPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// can_supplement 與 supplement_max 由模組的 CanSupplement 與 MaxSupplements 決定（讀取與補充的回應相同）；client 不自己推導。
 func TestReportResponsesCarryCanSupplementAndTheMax(t *testing.T) {
 	outcome := model.OutcomeInsufficient
 	reportID := uuid.NewV7()

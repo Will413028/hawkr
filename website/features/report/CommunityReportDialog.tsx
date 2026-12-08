@@ -31,10 +31,6 @@ type Outcome =
 	| { kind: "error"; message: string }
 	| { kind: "done" };
 
-/**
- * 評價與聊天訊息的檢舉表單（`ModerationAppService.SubmitReport`）：選原因，選了「其他」才要說明。
- * 內容沒變的重試帶同一個 request_id（伺服器回第一次的結果），內容變了換新的。
- */
 export default function CommunityReportDialog({
 	open,
 	onClose,

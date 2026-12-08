@@ -26,12 +26,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Accounts 是登記來函時驗證被指名的帳號存在需要的 identity 公開 API（含已刪除的墓碑：帳號存在過，來函照樣要登記與回覆）。
 type Accounts interface {
 	Account(context.Context, int64) (identity.Account, error)
 }
 
-// ConflictTargetAuthorityOrder 是完成、延長保存與記下告知帶的來函 etag 過時（版本衝突的 conflictTarget）。
 const ConflictTargetAuthorityOrder = "authority_order"
 
 func errAuthorityOrderVersion() error {
@@ -258,10 +256,6 @@ func distinctAccounts(targets []model.AuthorityTargetInput) []int64 {
 	return slices.Compact(ids)
 }
 
-// CreateAuthorityOrder 登記主管機關的一份來函。冪等重送（帶 request_id）先於有狀態的驗證：同一位管理員、同一個 request_id、同樣的內容回傳原本那一份（AIP-155
-// 的 stale success 例外），內容不同回 InvalidInput；鎖住被指名的帳號之後再查一次。帳號存在與否在 transaction 外問 identity；transaction 內先依 account_id 升序鎖住
-// 被指名帳號的店家列（沒有店家的帳號沒有列可鎖，也沒有資料要保存），再取現在（登記時間因此晚於任何先 commit 的清理）、檢查收文時間與店家屬於帳號。保存期限定為收文後 AuthorityHold。
-// 不發事件：沒有消費者。
 func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAuthorityOrderInput) (model.CreateAuthorityOrderResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.CreateAuthorityOrderResult{}, err
@@ -499,9 +493,6 @@ func validateNotice(order model.AuthorityOrder, target model.AuthorityOrderTarge
 	return v, nil
 }
 
-// CompleteAuthorityOrder 標記來函完成：處理摘要、每個對象的告知（剛好一筆，依 targets 的位置），調取資料的來函可以帶實際提供資料的時間（不設是現在，必須在 [收文, 現在]），
-// 保存期限延到「提供時間＋AuthorityHold」（比目前晚才延，記一列 DATA_PROVIDED；取收文與提供兩者較晚的，設計 Q5 (b)）。完成不解除保存。etag 必須相符。
-// 鎖順序：被指名帳號的店家列 → 來函列。已完成回 failed_precondition。
 func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteAuthorityOrderInput) (model.AdminAuthorityOrder, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminAuthorityOrder{}, err
@@ -605,9 +596,6 @@ func (s *Service) targetNotices(ctx context.Context, q *store.Queries, order mod
 	return out, nil
 }
 
-// ExtendAuthorityOrderHold 延長保存期限（只能延長：新值必須晚於目前，否則 failed_precondition），在同一個 transaction 追加一列 ADMIN 的延長歷史（前值、新值、原因、作者）。
-// 已撤銷登記的來函不能延長（Availability().ExtendHold）。已完成或已到期的來函也能延長：資料可能還沒被清（店家還開著，或剛到期而清理還沒跑），訴訟也可能在完成之後才發生；逐家的涵蓋狀態照實顯示已清理的店家。
-// 鎖順序：被指名帳號的店家列 → 來函列。
 func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendAuthorityOrderHoldInput) (model.AdminAuthorityOrder, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminAuthorityOrder{}, err
@@ -650,9 +638,6 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 	return result, err
 }
 
-// RecordAuthorityTargetNotice 記下暫不告知的對象後來的告知：改成已告知，或寫新的確認日期。只有目前是暫不告知的對象能改（Availability().RecordNotice，
-// API 的 can_record_notice 是同一份）；被取代的值在同一個 transaction 寫進歷史
-// （誰、何時取代的）。讓來函的版本前進。不鎖店家列：不改保存。
 func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in model.RecordAuthorityTargetNoticeInput) (model.AdminAuthorityOrder, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminAuthorityOrder{}, err
@@ -703,10 +688,6 @@ func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in model.Reco
 	return result, err
 }
 
-// RevokeAuthorityOrder 撤銷登記錯誤的來函（Availability().Revoke：還沒完成、還沒撤銷），必須附原因；撤銷之後保存解除（StoreHolds 不看已撤銷的來函）、
-// 不在處理中、不能再當作措施的來源，紀錄（時間、管理員、原因）保留。etag 必須相符。冪等以管理員為範圍：這份來函已由同一位管理員撤銷時回傳目前的紀錄與
-// AlreadyRevoked（重送，不比較 etag 與原因）；已由別的管理員撤銷或已完成回 failed_precondition（先問能不能撤銷、再比 etag，與其他指令同序，所以拿撤銷之前的 etag 的第二位管理員得到 failed_precondition）。不鎖店家列：解除保存只會讓清理更早可以進行，清理在鎖住候選之後才問保存，
-// 看到的是撤銷之前或之後的其中一個，兩者都正確。鎖順序：來函列（建立措施以 FOR SHARE 讀同一列，所以撤銷與建立措施串行）。
 func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAuthorityOrderInput) (model.RevokeAuthorityOrderResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.RevokeAuthorityOrderResult{}, err
@@ -754,7 +735,6 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAutho
 	return result, err
 }
 
-// AuthorityOrder 是一份來函的後台檢視（含對象逐家的涵蓋狀態、告知與延長歷史）；不存在回 NotFound。
 func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (model.AdminAuthorityOrder, error) {
 	var out model.AdminAuthorityOrder
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -765,7 +745,6 @@ func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (model.Admin
 	return out, err
 }
 
-// AuthorityOrders 是來函清單：OPEN 依期限舊到新，其餘依收文時間新到舊（keyset）；多讀一筆判斷有沒有下一頁。清單的來函帶對象與涵蓋狀態，不帶延長歷史。
 func (s *Service) AuthorityOrders(ctx context.Context, in model.AuthorityOrderListInput) (model.AdminAuthorityOrderPage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {

@@ -24,8 +24,6 @@ func (f *fakeTimeSource) ServerTime(context.Context) (time.Time, error) {
 	return time.Unix(f.unix.Load(), 0).UTC(), nil
 }
 
-// TestClockZeroOffsetBehavesLikeNoLayer：offset 正常時恆為 0
-// ⇒ 行為與沒有這一層完全相同。
 func TestClockZeroOffsetBehavesLikeNoLayer(t *testing.T) {
 	t.Parallel()
 	base := time.Unix(1787577174, 0).UTC()
@@ -38,8 +36,6 @@ func TestClockZeroOffsetBehavesLikeNoLayer(t *testing.T) {
 	}
 }
 
-// TestClockResyncCompensatesOffset：pod 偏移超過 ±60 秒就全線 code 15
-// ⇒ 補償後送出的 time 必須落回伺服器時間。
 func TestClockResyncCompensatesOffset(t *testing.T) {
 	t.Parallel()
 	local := time.Unix(1787577174, 0).UTC()
@@ -58,11 +54,6 @@ func TestClockResyncCompensatesOffset(t *testing.T) {
 	}
 }
 
-// TestClockResyncFailureKeepsOldOffset。
-//
-// 🔴 失敗時保留舊 offset、**不歸零**：歸零等於宣稱「本機時間是對的」，
-// 而我們剛剛才失去確認它的能力。採持續補償而非啟動時 fail-closed 的理由同源——
-// 一次上游校時抖動不該讓整個服務起不來，而法定存證期限的時鐘還在跑。
 func TestClockResyncFailureKeepsOldOffset(t *testing.T) {
 	t.Parallel()
 	local := time.Unix(1787577174, 0).UTC()
@@ -82,8 +73,6 @@ func TestClockResyncFailureKeepsOldOffset(t *testing.T) {
 	}
 }
 
-// TestClientClockIsResyncableFromServerTime：校時來源是免簽章、免 Credential 的
-// GET /json/time ⇒ 校時本身不會因憑證問題失敗。
 func TestClientClockIsResyncableFromServerTime(t *testing.T) {
 	t.Parallel()
 	serverUnix := time.Now().Unix() + 240

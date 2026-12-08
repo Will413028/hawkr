@@ -87,7 +87,6 @@ func (f *fixture) account(t *testing.T, roles ...identity.Role) int64 {
 	return id
 }
 
-// account_type 的買家位元由 adapter 合成（W5）：identity 只存 SELLER，舊契約仍是買家 1、兩者 3。
 func TestGetAccountInfo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

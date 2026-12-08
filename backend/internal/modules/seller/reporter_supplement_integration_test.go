@@ -35,7 +35,6 @@ func (f *fixture) addSupplement(t *testing.T, reportID uuid.UUID, description st
 	})
 }
 
-// 主動補充與去重併入的補充走同一條寫入路徑：同一串（依時間）、同樣發帶 SupplementID 的 ReportReceived、admin 的「有新的補充」成立、佐證位置接續。
 func TestReporterSupplementUsesTheSamePathAsTheDedupeSupplement(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -82,7 +81,6 @@ func TestReporterSupplementUsesTheSamePathAsTheDedupeSupplement(t *testing.T) {
 	}
 }
 
-// 兩種來源共用同一個 10 則上限：合計第 11 則（不論從哪條入口）回 failed_precondition，什麼都不存、不發事件。
 func TestReporterAndDedupeSupplementsShareTheTenSupplementCap(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -108,7 +106,6 @@ func TestReporterAndDedupeSupplementsShareTheTenSupplementCap(t *testing.T) {
 	}
 }
 
-// 檢舉已經有結果就不能再補充（failed_precondition），什麼都不存。
 func TestReporterCannotSupplementAReportThatHasAnOutcome(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -122,7 +119,6 @@ func TestReporterCannotSupplementAReportThatHasAnOutcome(t *testing.T) {
 	}
 }
 
-// 別人的與不存在的檢舉 id 一律 not_found（讀與補充都是），不洩漏存在與否；別人的檢舉不會確認佐證、不會被寫入。
 func TestReporterOnlySeesAndSupplementsTheirOwnReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -151,7 +147,6 @@ func TestReporterOnlySeesAndSupplementsTheirOwnReports(t *testing.T) {
 	}
 }
 
-// 補充的輸入驗證：內容 1 到 2000 字、佐證最多 5 張。
 func TestReporterSupplementValidatesTheInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

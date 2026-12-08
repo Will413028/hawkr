@@ -104,7 +104,6 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 	}
 }
 
-// 新的 seller.exposure.changed 沒有舊 publisher：它的形狀是 BaseEvent 加三個欄位，Java 的派工依此實作。
 func TestExposureChangedIsTheBaseEventPlusTheAnnouncement(t *testing.T) {
 	want := oldFields(t, mqEvents, "BaseEvent")
 	want["store_id"] = wireField{typ: "int64"}
@@ -127,8 +126,6 @@ func TestExposureChangedIsTheBaseEventPlusTheAnnouncement(t *testing.T) {
 	}
 }
 
-// 舊的 BaseEvent 帶 correlation_id 與 metadata（omitempty）：relay 的 baseEvent 少了這兩個，是因為舊 publisher 從來不設它們
-// （NewBaseEvent 只給空 map，空 map 在 omitempty 之下不輸出）。這個測試守住「舊的 omitempty」這個前提。
 func TestLegacyBaseEventOmitsTheKeysTheRelayDoesNotCarry(t *testing.T) {
 	old := oldFields(t, mqEvents, "BaseEvent")
 	mine := newFields(reflect.TypeOf(baseEvent{}))

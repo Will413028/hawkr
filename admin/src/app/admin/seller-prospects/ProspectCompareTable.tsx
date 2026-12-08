@@ -11,19 +11,12 @@ import {
 	vendorTypeText,
 } from "@/lib/seller-prospects";
 
-/**
- * `MergeDialog.tsx` 的逐欄比對表（疑似重複頁與修改時的合併出口共用），欄位讀 `Prospect`。
- *
- * 對話框（overlay、a11y）由 `MergeDialog.tsx` 經共用 `<Dialog>` 畫；本檔只是對話框內容，沒有 overlay，也不該自己畫。
- */
-
 const UNFILLED = "未填寫";
 
 function timeText(time: Prospect["createTime"]): string {
 	return time ? formatDateTimeShort(timestampDate(time)) : "-";
 }
 
-/** 聯絡方式合成一列：每筆「{類型}：{值}」，主要的加「（主要）」。 */
 function contactsCell(prospect: Prospect): ReactNode {
 	if (prospect.contacts.length === 0) return UNFILLED;
 	return prospect.contacts.map((c) => (
@@ -41,16 +34,10 @@ interface FieldRow {
 	key: string;
 	label: string;
 	render: (p: Prospect) => ReactNode;
-	/**
-	 * 自由文字欄位可能很長（後端是 textarea），預設截斷成固定行數＋可展開，不讓它撐破逐欄比對表的版面。
-	 */
+
 	truncatable?: boolean;
 }
 
-/**
- * 逐欄比對的欄位清單：只挑對「這兩筆是不是同一家、留哪一筆」決策有意義的欄位，
- * 也包含預設勝方的完整度用到的欄位（`defaultWinnerId`），管理員看得到系統為什麼選了這一邊。
- */
 const FIELD_ROWS: FieldRow[] = [
 	{
 		key: "displayName",
@@ -117,14 +104,6 @@ const FIELD_ROWS: FieldRow[] = [
 	},
 ];
 
-/**
- * 截斷到 3 行；repo 其餘頁面沒有現成的多行截斷 class 可重用，這裡用行內樣式，
- * 不新增 CSS 檔也不新增 hex（`-webkit-line-clamp` 全瀏覽器含行動版都吃）。
- *
- * 必須套在 `<td>` 內層元素（例如包一層 `<div>`），不能直接套在 `<td>` 自己身上：`display: "-webkit-box"` 會讓該節點不再是
- * `display: table-cell`，依 CSS 2.1 §17.2.1 匿名表格物件生成規則，連續的非 table-cell 兄弟節點會被包進同一個匿名 cell，
- * 左右兩欄會塌成一格。
- */
 const CLAMP_STYLE: CSSProperties = {
 	display: "-webkit-box",
 	WebkitLineClamp: 3,

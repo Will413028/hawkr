@@ -6,7 +6,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/codemeta"
 )
 
-// InvoiceTaxCategory 是全書唯一 Code != Value 的 enum：轉換走 Value，拿 Code 去 FromValue 必然失敗。
 func TestTaxCategoryToDBAndBack(t *testing.T) {
 	cases := []struct {
 		meta codemeta.InvoiceTaxCategory
@@ -37,7 +36,6 @@ func TestTaxCategoryFromDB_UnknownIsFailClosed(t *testing.T) {
 	}
 }
 
-// 拿 Code 去 FromValue 必然 ok=false —— 這是 §C.10 明列的第二個容易寫錯的地方。
 func TestTaxCategoryFromValue_RejectsCode(t *testing.T) {
 	if _, ok := codemeta.InvoiceTaxCategoryFromValue(codemeta.InvoiceTaxCategoryTaxable.Code); ok {
 		t.Fatal("InvoiceTaxCategoryFromValue(\"TAXABLE\") should be false")

@@ -17,19 +17,8 @@ import {
 import { procurementFailureFrom } from "./errors";
 import { createExclusiveMutationGuard } from "./session-operation";
 
-/**
- * 買家端報價比較與接受的資料層。
- *
- * 與 `useProcurementSession` 分開的理由：那支綁的是一輪對話的 session 身分
- * （turn、revision、candidate set），而比較與接受綁的是**一張詢價與一個
- * immutable 版本**，兩者的失效條件不同。塞進同一支 hook 會讓「換一輪對話」
- * 這件事誤傷已經送出的接受請求。
- */
-
-/** 一頁最多 100 筆（契約上限）。 */
 const RESPONSES_PAGE_SIZE = 100;
 
-/** 每次送出動作產生一個 client_request_id；沿用同一個值重送是呼叫端的責任。 */
 function newClientRequestId(): string {
 	return crypto.randomUUID();
 }

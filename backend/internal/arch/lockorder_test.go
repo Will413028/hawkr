@@ -7,9 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 )
 
-// TestLockOrderIsBottomUpOverTheDependencyTable 守住 platform/lockorder.Modules 和依賴表是同一個圖：每個模組
-// 都在表裡、恰好一次，而且排在它依賴的每個模組之後（規則 4「由下往上」）。platform 不能 import arch，所以順序表
-// 放在 platform，由這裡對齊。
 func TestLockOrderIsBottomUpOverTheDependencyTable(t *testing.T) {
 	t.Parallel()
 	for _, problem := range lockOrderProblems(Dependencies, lockorder.Modules) {

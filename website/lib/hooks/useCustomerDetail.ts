@@ -23,16 +23,6 @@ interface UseCustomerDetailResult {
 	error: string | null;
 }
 
-/**
- * One CRM customer's detail + purchase history, keyed by buyerId. The body
- * ({@link CustomerDetailPanel}) renders both as a full page and inside the
- * customer-list drawer, so keying by buyerId lets a seller flick between
- * customers — and reopen one — without refetching. The customer is `GetCustomer`;
- * purchase history comes from the store order list filtered by buyer (CRM exposes no
- * orders, A6-D23 W6). After a classification /
- * tag mutation, invalidate via {@link useInvalidateCustomerDetail} so the panel
- * reflects it on the next open.
- */
 export function useCustomerDetail(
 	buyerId: string | number,
 	options?: { enabled?: boolean },
@@ -68,10 +58,6 @@ export function useCustomerDetail(
 	};
 }
 
-/**
- * Returns a callback that invalidates one customer's detail query so the panel
- * refetches — call it after a classification / tag mutation.
- */
 export function useInvalidateCustomerDetail(): (
 	buyerId: string | number,
 ) => Promise<void> {

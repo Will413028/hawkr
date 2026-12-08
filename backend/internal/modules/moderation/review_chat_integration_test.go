@@ -170,7 +170,6 @@ func (f *fixture) hidden(t *testing.T, party im.Party, conv uuid.UUID, seq int64
 	return false, nil
 }
 
-// 8.1-1：檢舉 → 快照 → 隱藏 → 還原（評價）。公開讀取與統計隨隱藏消失、隨還原回來，隱藏與還原各登記一次評分待重算（review 的佇列序號加一）；案件維持結案、決定不改，撤銷紀錄與稽核在原案件旁。
 func TestReviewReportHideAndReverse(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -245,7 +244,6 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	}
 }
 
-// ReverseHide 只對處置是 HIDE 的已結案案件：進行中、WARN、不違規都是 FailedPrecondition；不存在是 NotFound；缺案件、原因空白是 InvalidInput。
 func TestReverseHideRequiresAClosedHideCase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -280,7 +278,6 @@ func TestReverseHideRequiresAClosedHideCase(t *testing.T) {
 	}
 }
 
-// 撤銷社群留言的隱藏：同一個入口也還原 social（W1 讓社群內容一併受惠）。
 func TestReverseHideRestoresACommentAndRecordsTheReversal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -305,8 +302,6 @@ func TestReverseHideRestoresACommentAndRecordsTheReversal(t *testing.T) {
 	}
 }
 
-// 8.1-2（檢舉面）：快照的 Context 恰好前 5、後 5、不含被檢舉的那則；被隱藏的前文是墓碑，隱藏的內容不進快照；前後文的圖片一併被證據保全；
-// 店家寫的訊息在買家單方檢舉下 HIDE 仍是 FailedPrecondition（W2 在 A6-4c）。
 func TestChatReportFreezesContextWindow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -369,7 +364,6 @@ func TestChatReportFreezesContextWindow(t *testing.T) {
 	}
 }
 
-// 8.1-2（處置面）：買家寄的聊天訊息（案件直接建立）HIDE → 讀取路徑回墓碑、對話預覽 Hidden 且不帶文字（ID1）→ 撤銷 → 內容與預覽回來；HIDE 只走 im，不走 review。
 func TestChatHideAndReverseThroughIM(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -412,7 +406,6 @@ func TestChatHideAndReverseThroughIM(t *testing.T) {
 	}
 }
 
-// 8.1-3：非對話方檢舉訊息 → NotFound；檢舉已隱藏的訊息 → NotFound；檢舉自己的訊息或評價 → InvalidInput；評價被隱藏後不能再被檢舉。
 func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -468,7 +461,6 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	}
 }
 
-// 8.1-4：評價已被刪帳清除後 HIDE → 成功、沒有隱藏紀錄（對齊 TestHideOfDeletedBuyerContentSucceedsWithoutCallingSocial）；作者取自快照。
 func TestHideOfAPurgedReviewSucceedsWithoutAHideRecord(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -488,7 +480,6 @@ func TestHideOfAPurgedReviewSucceedsWithoutAHideRecord(t *testing.T) {
 	}
 }
 
-// 8.1-5：作者已關閉（買家 CLOSED、評價作者刪帳中）時 HIDE 仍成功：隱藏與還原不取擁有者的守門。
 func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -522,7 +513,6 @@ func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	}
 }
 
-// 買家寄的聊天訊息與評價的 WARN、BAN 走作者（取自快照）：聊天案件的作者是店家時 WARN 回 FailedPrecondition，買家作者時警告記在 social。
 func TestChatAndReviewWarnUseTheFrozenAuthor(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -542,7 +532,6 @@ func TestChatAndReviewWarnUseTheFrozenAuthor(t *testing.T) {
 	}
 }
 
-// 8.1-6：同一則訊息上 Decide（HIDE）、im 的抹除、同對話的 Send 並行，各跑 N 次：沒有死鎖，鎖序檢查器（testdb）沒有違規；不假設先後。
 func TestHideRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -588,7 +577,6 @@ func TestHideRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	}
 }
 
-// 撤銷時內容已被清除（評價刪除）：同 Hide 的規則視為成功，撤銷仍記在案件上。殺死的變異：ReverseHide 在擁有者回 NotFound 時回錯。
 func TestReverseHideOfAPurgedReviewStillRecordsTheReversal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -615,8 +603,6 @@ func TestReverseHideOfAPurgedReviewStillRecordsTheReversal(t *testing.T) {
 	}
 }
 
-// 冪等的 Hide 讓後到的案件沿用先到案件的那一筆：撤銷後到的案件不能還原別案的隱藏（FailedPrecondition，內容仍隱藏），撤銷先到的案件才還原。
-// 殺死的變異：Restore 忽略 source_ref（B 的撤銷會還原 A 的隱藏）。
 func TestReverseOfALaterCaseDoesNotRestoreAnEarlierCasesHide(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -644,8 +630,6 @@ func TestReverseOfALaterCaseDoesNotRestoreAnEarlierCasesHide(t *testing.T) {
 	}
 }
 
-// 第二個案件沿用第一個案件的隱藏（冪等 Hide）後，撤銷第二個回 FailedPrecondition、內容仍隱藏、不留紀錄；撤銷第一個才還原。
-// 殺死的變異：review／social 的 Restore 忽略 source_ref。
 func TestReverseOfALaterCaseDoesNotRestoreAnEarlierCasesHideForReviewAndComment(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

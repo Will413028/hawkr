@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 )
 
-// AppModule 是買家 handler 需要的模組方法：付款只讀寫呼叫者自己的（模組以買家 ID 比對歸屬，他人的訂單回 NotFound）。
 type AppModule interface {
 	CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (payment.Payment, error)
 	GetPayment(ctx context.Context, buyerID int64, orderNo string) (payment.Payment, error)
@@ -24,7 +23,6 @@ var (
 	errUnknownProvider  = errors.New("httpapi/payment：付款的 provider 沒有對應的 client session")
 )
 
-// App 是 PaymentAppService 的 handler。授權（只有顧客帳號、停權的帳號不能建立付款）由 rpc 的 interceptor 與 customerEffects 檢查。
 type App struct {
 	m              AppModule
 	buyers         rpc.BuyerLookup
@@ -33,8 +31,6 @@ type App struct {
 
 var _ paymentv1alpha1connect.PaymentAppServiceHandler = (*App)(nil)
 
-// NewApp 建立買家的 handler。publishableKey 是 Stripe 的公開金鑰（不是 secret），隨 AWAITING_PAYMENT 的付款回給 client 初始化 Stripe.js 與 PaymentSheet；
-// 沒有設定時 Stripe 付款的 session 回 internal（設定錯誤），其他狀態不受影響。
 func NewApp(m AppModule, buyers rpc.BuyerLookup, publishableKey string) *App {
 	return &App{m: m, buyers: buyers, publishableKey: publishableKey}
 }
@@ -67,7 +63,6 @@ func (h *App) toPayment(p payment.Payment, orderNo string) (*paymentpb.Payment, 
 	return out, nil
 }
 
-// CreatePayment 對呼叫者自己的待付款訂單建立付款；歸屬、可付與金額都由模組向訂單一方確認，這裡只轉換。
 func (h *App) CreatePayment(ctx context.Context, req *connect.Request[paymentpb.CreatePaymentRequest]) (*connect.Response[paymentpb.CreatePaymentResponse], error) {
 	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
 	if err != nil {
@@ -84,7 +79,6 @@ func (h *App) CreatePayment(ctx context.Context, req *connect.Request[paymentpb.
 	return connect.NewResponse(&paymentpb.CreatePaymentResponse{Payment: out}), nil
 }
 
-// GetPayment 讀呼叫者自己的付款；他人的付款回 not_found（模組以買家 ID 比對）。
 func (h *App) GetPayment(ctx context.Context, req *connect.Request[paymentpb.GetPaymentRequest]) (*connect.Response[paymentpb.GetPaymentResponse], error) {
 	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
 	if err != nil {

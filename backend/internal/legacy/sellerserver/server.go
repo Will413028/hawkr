@@ -1,5 +1,3 @@
-// Package sellerserver exposes the SellerService methods still used by legacy services (Java and the late-migrating Go services):
-// the read methods served from the seller module. The other methods stay Unimplemented.
 package sellerserver
 
 import (
@@ -22,19 +20,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
-// RatingStats 是一家有評價的店的統計。
 type RatingStats struct {
 	Count   int64
 	Average float64
 }
 
-// Ratings 是店家評價統計的來源（review 還在舊服務，由組裝點接上）：只回有評價的店，沒有出現在回傳裡的店沒有評價；讀取失敗回錯誤，
-// 不推定為沒有評價。
 type Ratings interface {
 	StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]RatingStats, error)
 }
 
-// Followers 是店家粉絲數的來源（buyer 模組擁有追蹤）：沒有粉絲的店家是 0。
 type Followers interface {
 	SubscriberCounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
 }
@@ -45,7 +39,6 @@ const (
 	codeSellerNotFound = 9233
 )
 
-// Server 實作 legacy 的 SellerService 讀取方法。
 type Server struct {
 	sellerconnect.UnimplementedSellerServiceHandler
 	seller    *seller.Module
@@ -56,7 +49,6 @@ type Server struct {
 
 var _ sellerconnect.SellerServiceHandler = (*Server)(nil)
 
-// New 建立 server；ratings 與 followers 是評分與粉絲數的來源，必填。
 func New(m *seller.Module, ratings Ratings, followers Followers, log *slog.Logger) *Server {
 	if m == nil || ratings == nil || followers == nil {
 		panic("sellerserver: missing dependency")
@@ -184,8 +176,6 @@ func (s *Server) bestEffortRatings(ctx context.Context, storeIDs []int64) map[in
 	return stats
 }
 
-// GetSeller 對已關閉的店回找不到：舊 seller-service 關店一定同時寫 deleted_at，兩條查詢都濾掉它（store_id 路徑回 404，account_id
-// 路徑回 9233）。停權狀態與原因碼來自模組同一次讀取。
 func (s *Server) GetSeller(ctx context.Context, req *connect.Request[pb.GetSellerRequest]) (*connect.Response[pb.SellerResponse], error) {
 	var (
 		st  seller.Store
@@ -261,8 +251,6 @@ func (s *Server) GetCurrentStoreID(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(&pb.GetCurrentStoreIDResponse{StoreId: st.StoreID}), nil
 }
 
-// GetSellerBatch 不填 rating：呼叫方（im 讀 store_id、name、logo_key、store_code、lifecycle_status，aftersales 讀 store_id、name、
-// logo_key）都不讀它，補評分只會讓每次批次多一個 review-service 的依賴與最多 300ms 的延遲。
 func (s *Server) GetSellerBatch(ctx context.Context, req *connect.Request[pb.GetSellerBatchRequest]) (*connect.Response[pb.SellerBatchResponse], error) {
 	stores, err := s.seller.BatchStores(ctx, positive(req.Msg.GetStoreIds()))
 	if err != nil {
@@ -332,9 +320,6 @@ func (s *Server) ListStoreIDsByAccount(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&pb.ListStoreIDsByAccountResponse{StoreIds: ids}), nil
 }
 
-// GetSellerStats 的 total_products、total_orders、total_sales 一直是 0（舊 server 也沒填，舊 AI 服務只讀 rating 與 followers），
-// 不填。評分與粉絲數各自降級（舊 server 的行為）：讀不到的那一欄留 0、記 warn（含店家與欄位），另一欄照填；店家本身讀不到
-// 仍是錯誤。
 func (s *Server) GetSellerStats(ctx context.Context, req *connect.Request[pb.GetSellerStatsRequest]) (*connect.Response[pb.SellerStatsResponse], error) {
 	var (
 		st  seller.Store
@@ -428,7 +413,6 @@ func formatAll(ids []int64) []string {
 	return out
 }
 
-// SearchSellerProspects 不填 public_email、public_phone、public_social（舊 server 的窄投影也清空它們，採購候選只需要網站與品牌圖）。
 func (s *Server) SearchSellerProspects(ctx context.Context, req *connect.Request[pb.SearchSellerProspectsRequest]) (*connect.Response[pb.SearchSellerProspectsResponse], error) {
 	hits, err := s.seller.SearchProspects(ctx, seller.ProspectSearchInput{
 		Category: req.Msg.GetCategory(), Region: req.Msg.GetRegion(), Keywords: req.Msg.GetKeywords(),

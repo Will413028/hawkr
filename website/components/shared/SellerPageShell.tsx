@@ -2,49 +2,22 @@ import type * as React from "react";
 import { cn } from "@/lib/utils/cn";
 
 interface SellerPageShellProps {
-	/** h1 page title (e.g. "通知", "訂單管理"). Required. */
 	title: React.ReactNode;
-	/** Optional uppercase eyebrow above the title (e.g. "近 7 天"). */
+
 	eyebrow?: React.ReactNode;
-	/** Optional subtitle line under the title. */
+
 	subtitle?: React.ReactNode;
-	/** Right-side actions (CTA buttons, search box, filter dropdown, etc). */
+
 	actions?: React.ReactNode;
-	/** Optional class on the action slot for route-specific responsive layout. */
+
 	actionsClassName?: string;
-	/** Extra content slotted between the header and the children body
-	 *  (e.g. filter pill bar, banner, breadcrumb). Renders inline with
-	 *  the canonical gap-6 spacing. */
+
 	toolbar?: React.ReactNode;
-	/** Optional extra class on the outer wrapper for one-off tweaks. */
+
 	className?: string;
 	children?: React.ReactNode;
 }
 
-/**
- * Canonical page shell for `/seller-center/*` and the workspace-like
- * surfaces in `/account/*` (notifications, messages, etc).
- *
- * Emits the `.sc-page` markup contract documented in
- * `styles/components/sc-page.css` so every page renders the same
- * title-row scale, gutter, and spacing. Pages should ideally not
- * hand-roll `<header>` + `<h1>` markup; reach for this component.
- *
- * Layout:
- *   ┌─────────────────────────────────────────────────┐
- *   │ EYEBROW (optional)                              │
- *   │ Title                            Actions ▸ ▸ ▸ │
- *   │ Subtitle (optional)                             │
- *   ├─────────────────────────────────────────────────┤
- *   │ Toolbar (optional — filter pills, banner)        │
- *   ├─────────────────────────────────────────────────┤
- *   │ children (the page body)                         │
- *   └─────────────────────────────────────────────────┘
- *
- * Spacing between header / toolbar / children is `--hkui-space-6`
- * automatically; each child section is responsible for its own
- * inner padding (usually via `.seller-card` or `.sc-page__section`).
- */
 export function SellerPageShell({
 	title,
 	eyebrow,

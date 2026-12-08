@@ -1,4 +1,3 @@
-// Package view 把 store 的列轉成對外型別，並讀案件加檢舉（結果由案件的決定推導）。
 package view
 
 import (
@@ -20,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// Case 轉換案件列。
 func Case(r store.ModerationCase) model.Case {
 	t := model.Target{Kind: model.TargetKind(r.TargetKind)}
 	if r.ContentID != nil {
@@ -48,7 +46,6 @@ func Case(r store.ModerationCase) model.Case {
 	return c
 }
 
-// Report 轉換檢舉列；decision 是所屬案件的決定（nil 是進行中），結果由它推導。
 func Report(r store.ModerationReport, decision *string) model.Report {
 	out := model.Report{
 		ID: r.ID, CaseID: r.CaseID, ReporterBuyerID: deref(r.ReporterBuyerID), ReporterStoreID: deref(r.ReporterStoreID), Category: policy.Category(r.Category),
@@ -60,7 +57,6 @@ func Report(r store.ModerationReport, decision *string) model.Report {
 	return out
 }
 
-// Detail 讀一個案件與它的全部檢舉；案件不存在回 pgx.ErrNoRows。
 func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDetail, error) {
 	row, err := q.GetCase(ctx, id)
 	if err != nil {
@@ -82,10 +78,8 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 	return out, nil
 }
 
-// Reader 是案件的讀取入口。
 type Reader struct{ DB *db.DB }
 
-// Case 讀一個案件與它的全部檢舉；案件不存在回 NotFound。
 func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error) {
 	d, err := Detail(ctx, store.New(r.DB.Conn(ctx)), id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -94,7 +88,6 @@ func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error
 	return d, err
 }
 
-// Cases 列案件（不含檢舉），開案時間新的在前（keyset，不回總數）。篩選的狀態或對象種類不是合法的值回 InvalidInput；size 依 pagination.PageSize。
 func (r Reader) Cases(ctx context.Context, f model.CaseFilter, after *model.CaseCursor, size int32) (model.CasePage, error) {
 	if f.State != "" && !slices.Contains(model.CaseStates(), f.State) {
 		return model.CasePage{}, apperr.InvalidInputOn([]string{"State"}, "%s", text.CaseListStateInvalid())
@@ -172,7 +165,6 @@ func (r Reader) annotate(ctx context.Context, q *store.Queries, rows []store.Mod
 	return nil
 }
 
-// OpenReportCounts 回每篇貼文在進行中案件裡的檢舉數；只算進行中案件，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（讀的人當 0）。
 func (r Reader) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
 	out := make(map[uuid.UUID]int64, len(postIDs))
 	if len(postIDs) == 0 {
@@ -195,8 +187,6 @@ func deref(p *int64) int64 {
 	return *p
 }
 
-// CaseReporters 是案件一邊的檢舉人（買家或店家），依檢舉人號碼由小到大的 keyset，從 afterID 之後（不含）讀，給結案通知分頁 fan-out（worker 只組 Reader，
-// 不需要完整的 Module）；案件沒有這邊的檢舉人或不存在都回空頁。
 func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.ReporterSide, afterID int64, size int32) (model.ReporterPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {

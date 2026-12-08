@@ -1,19 +1,11 @@
 export interface NormalizeWebHrefOptions {
-	/** Permit a fully-qualified URL to leave the Hawkr origin. */
 	allowExternal?: boolean;
-	/** Permit plain HTTP for integrations that still explicitly require it. */
+
 	allowInsecureHttp?: boolean;
 }
 
 const INTERNAL_BASE = "https://hawkr.invalid";
 
-/**
- * Normalise an untrusted navigation value before rendering it as an href.
- *
- * Root-relative paths stay root-relative. Protocol-relative/backslash/control-
- * character variants are rejected because browsers can reinterpret them as an
- * off-origin URL. Absolute destinations are opt-in and HTTPS-only by default.
- */
 export function normalizeWebHref(
 	value: unknown,
 	options: NormalizeWebHrefOptions = {},

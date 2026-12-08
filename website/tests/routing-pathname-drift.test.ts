@@ -5,16 +5,8 @@ import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "../i18n/routing";
 import { routingPathname } from "../lib/intl/paths";
 
-/**
- * `routingPathname` (lib/intl/paths.ts) reproduces how next-intl normalises a path before it routes
- * (`decodeURI`, then its private `sanitizePathname`: backslash, tab/newline, repeated slashes), so the
- * site's own checks (login guard, locale rules, noindex) judge the same string next-intl rewrites.
- * That copy can drift when next-intl is upgraded. This runs next-intl's own middleware on the same
- * inputs and requires its rewrite target to be the path `routingPathname` computes.
- */
 const intl = createIntlMiddleware(routing);
 
-/** Where next-intl sends the request: the rewrite target, or the request's own path when it leaves it as is. */
 function rewriteTarget(path: string): string {
 	const request = new NextRequest(`http://localhost:3000${path}`, {
 		headers: { host: "localhost:3000" },
@@ -26,7 +18,6 @@ function rewriteTarget(path: string): string {
 	return routed;
 }
 
-/** What next-intl should route the request to, from `routingPathname`: the default locale is rewritten to /zh-TW. */
 function expectedTarget(path: string): string {
 	const routed = routingPathname(path);
 	assert.ok(routed, `routingPathname rejected ${path}`);

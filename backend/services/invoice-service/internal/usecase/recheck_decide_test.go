@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TestDecideRecheck 釘住 §7.3 的重查狀態機（J17／J23–J26／J31）。
 func TestDecideRecheck(t *testing.T) {
 	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	ago := func(d time.Duration) *time.Time { v := now.Add(-d); return &v }
@@ -104,11 +103,6 @@ func TestDecideRecheck(t *testing.T) {
 	}
 }
 
-// TestRecheckBackoff 釘住 §7.5.3 的階梯 30s→1m→2m→5m→10m→30m。
-//
-// 🔴 階梯位置由 `now − unknown_since` 推導，不是由 attempt_count（前置 ①）。
-// 計數器在「claim 成功但副本崩潰」之後會失真而時間戳不會——失真的方向是
-// 計數停住、時間繼續走 ⇒ 那一列用最短間隔重查到天荒地老。
 func TestRecheckBackoff(t *testing.T) {
 	cases := []struct {
 		elapsed time.Duration
@@ -130,7 +124,6 @@ func TestRecheckBackoff(t *testing.T) {
 	}
 }
 
-// TestDecideRecheck_NextAttemptUsesLadder 確認排程時間真的用了階梯而不是固定值。
 func TestDecideRecheck_NextAttemptUsesLadder(t *testing.T) {
 	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	early := now.Add(-time.Minute)
@@ -145,11 +138,6 @@ func TestDecideRecheck_NextAttemptUsesLadder(t *testing.T) {
 	}
 }
 
-// TestUploadNextAt 釘住候選集合②的離場條件。
-//
-// 🔴 終態回 nil ＝ 離開候選集合。少了這一格，91／-1 的列會**永久滯留**在
-// upload_recheck 的候選裡，每 60 秒被 claim 一次、打一次 AMEGO，直到天荒地老
-// ——而它們的上傳結果已經不會再變（§5.2.3 第 3 組警告的正是這個形狀）。
 func TestUploadNextAt(t *testing.T) {
 	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	issued := now.Add(-3 * time.Hour)
@@ -175,16 +163,6 @@ func TestUploadNextAt(t *testing.T) {
 	}
 }
 
-// #3014：這個迴圈原本**沒有任何終止條件**。
-//
-// 唯一的出邊是「拿得到 status 且為終態」，於是 status 永遠拿不到的那一列就永遠留在
-// 候選集合裡：dev 實測 attempts 累到 29 仍在排程，對 AMEGO 的呼叫 92% 是這個迴圈、
-// 真正的開票只佔 0.4%。
-//
-// 🔴 三格的方向必須同時成立，只驗其中一格會讓修法退化：
-//   - 只驗「PERMANENT 停」⇒ 寫成「一律不重試」也會過，而那會讓暫時性故障永久放棄
-//   - 只驗「RETRYABLE 續」⇒ 等於沒修
-//   - 只驗次數上限 ⇒ PERMANENT 仍會白跑 48 次
 func TestUploadNextAt_TerminationConditions(t *testing.T) {
 	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	issued := now.Add(-3 * time.Hour)

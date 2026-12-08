@@ -145,8 +145,6 @@ func TestLoginRejectsUnknownProviderAndClient(t *testing.T) {
 	}
 }
 
-// 自動連結只在進來的 Google 身分已驗證、是 gmail.com 或帶 hd 時，且恰好一個存活帳號上有符合資格的 Google 身分，其 email 相符。
-// 目標用身分登入建立（existing）；accountOnly 是 accounts.email 有值、但登入身分沒有已驗證 email 的帳號，永遠不是目標。
 func TestAutoLinking(t *testing.T) {
 	t.Parallel()
 	gmailTarget := who{provider: ProviderGoogle, subject: "g0", email: "shared@gmail.com", verified: true}
@@ -229,7 +227,6 @@ func TestAutoLinking(t *testing.T) {
 	}
 }
 
-// LINE 以已驗證的 email X 建帳之後，Google（gmail、已驗證）以 X 登入建新帳：LINE 帳號不多出 Google 身分。
 func TestLineVerifiedEmailIsNotAnAutoLinkAnchor(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -243,7 +240,6 @@ func TestLineVerifiedEmailIsNotAnAutoLinkAnchor(t *testing.T) {
 	}
 }
 
-// 已刪帳號的身分是墓碑（email 已清），不會成為自動連結的目標。
 func TestAutoLinkIgnoresTombstones(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -347,7 +343,6 @@ func TestConcurrentFirstLoginsShareOneAccount(t *testing.T) {
 	}
 }
 
-// 登入建帳、寫身分與建 session 是同一個 transaction（R4）：最後一句失敗時前面的都不留。
 func TestLoginIsAtomic(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -383,7 +378,6 @@ func TestLoginIssuesAFreshSessionAndRevokesThePreviousOne(t *testing.T) {
 	}
 }
 
-// Authenticate 回傳請求所用的 session（ID 與 client 種類），給 SignOut、ListSessions、RevokeSession 認出「目前這個」；Login 回傳絕對到期時間。
 func TestAuthenticateNamesTheSessionItResolved(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -573,7 +567,6 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	f.authenticated(t, again.Token)
 }
 
-// 停權寫停權紀錄、accounts.suspended_at 與刪 session 是同一個 transaction（R4）：刪 session 失敗時前面的都不留。
 func TestSuspensionAndSessionDeletionAreAtomic(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -628,7 +621,6 @@ func TestDeletionEndsSessionsAndLeavesIdentityTombstones(t *testing.T) {
 	}
 }
 
-// 已刪帳號的身分不能被連到另一個帳號：自動連結只看存活帳號，手動連結回 AlreadyExists 且不改資料。
 func TestDeletedAccountsIdentityCannotBeReusedOrLinked(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -648,7 +640,6 @@ func TestDeletedAccountsIdentityCannotBeReusedOrLinked(t *testing.T) {
 	wantKind(t, err, apperr.KindUnauthenticated)
 }
 
-// 刪帳的墓碑、刪 session 與清身分個資是同一個 transaction（R4）：任何一句失敗，前面的都不留。
 func TestDeletionIsAtomicAcrossSessionsAndIdentities(t *testing.T) {
 	for _, c := range []struct{ op, table string }{{"DELETE", "sessions"}, {"UPDATE", "account_identities"}} {
 		t.Run(c.table, func(t *testing.T) {
@@ -831,7 +822,6 @@ func TestListLinkedIdentitiesReturnsOnlyTheAccountsOwn(t *testing.T) {
 	}
 }
 
-// schema 沒有 (account_id, provider) 唯一約束：同一帳號連兩個 Google 身分時兩筆都回。
 func TestListLinkedIdentitiesReturnsTwoIdentitiesOfTheSameProvider(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

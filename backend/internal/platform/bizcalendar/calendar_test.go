@@ -188,7 +188,6 @@ func TestNewCalendarRejectsInconsistentRows(t *testing.T) {
 	}
 }
 
-// 期望值全部硬寫日期。
 func TestCoveredThrough(t *testing.T) {
 	c := testCalendar(t)
 	tests := []struct {

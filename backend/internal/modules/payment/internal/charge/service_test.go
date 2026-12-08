@@ -18,7 +18,6 @@ func (r *recordingEnqueuer) Enqueue(_ context.Context, _ river.JobArgs, opts *ri
 	return nil
 }
 
-// 補做 job 可以延後執行：請求內建立的上限之後才跑；沒有指定時刻（掃描）立刻執行。
 func TestEnqueueCreateAtDelaysTheJobOnlyWhenAskedTo(t *testing.T) {
 	t.Parallel()
 	rec := &recordingEnqueuer{}
@@ -37,7 +36,6 @@ func TestEnqueueCreateAtDelaysTheJobOnlyWhenAskedTo(t *testing.T) {
 	}
 }
 
-// 付款說明：訂單的商品名稱（去頭尾空白、超過上限以 rune 截斷），沒有就用訂單編號；永遠不是空字串（payments_description_check）。
 func TestPaymentDescriptionTrimsFallsBackToTheOrderNoAndCapsByRunes(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {

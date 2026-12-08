@@ -1,5 +1,3 @@
-// Package chat 是 im 模組的 Connect handler：前台的 hawkr.chat.v1alpha1（ChatAppService）。這裡只做欄位的轉換、身分的推導與顯示資料的組裝
-// （店家卡片來自 seller、買家名稱與頭像來自 buyer、圖片網址由 rpc.Images 組成），規則在 internal/modules/im。
 package chat
 
 import (
@@ -22,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Reads 是聊天的讀取來源（*im.Module）。
 type Reads interface {
 	ListConversations(ctx context.Context, p im.Party, after *im.Cursor, size int32) (im.ConversationPage, error)
 	StoreConversationByBuyer(ctx context.Context, p im.Party, buyerID int64) (im.Conversation, error)
@@ -33,20 +30,17 @@ type Reads interface {
 	ConversationParties(ctx context.Context, conversationID uuid.UUID) (im.ConversationParties, error)
 }
 
-// Writes 是聊天的寫入來源（*im.Module）。
 type Writes interface {
 	Send(ctx context.Context, in im.SendInput) (im.Message, error)
 	MarkRead(ctx context.Context, conversationID uuid.UUID, p im.Party, uptoSeq int64) error
 	MarkAllRead(ctx context.Context, p im.Party) error
 }
 
-// Buyers 是呼叫者的買家身分與對話對方（買家）的顯示資料的來源（*buyer.Module）。
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
-// Stores 是呼叫者此刻的店與對話對方（店家）的卡片的來源（*seller.Module）。
 type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)

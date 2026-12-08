@@ -16,7 +16,6 @@ const (
 	maxAccountPageSize     = 100
 )
 
-// ListAccounts 列出存活的帳號，新到舊（後台的會員頁）。After 為 nil 時從第一頁開始。
 func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) (model.AccountPage, error) {
 	size, err := pagination.PageSize(in.Size, defaultAccountPageSize, maxAccountPageSize)
 	if err != nil {

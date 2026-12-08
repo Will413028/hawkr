@@ -18,7 +18,6 @@ func readProviders(m map[string]string) (notificationProviders, error) {
 	return p, e.Err()
 }
 
-// 沒有設定的 provider 只在 dev 環境用替身；其他環境（沒有 dev 金鑰、或與 Cloudflare Access 並存）啟動失敗，替身不會在正式環境把投遞標成 SENT。
 func TestNotificationProviderFakesOnlyInDevEnvironment(t *testing.T) {
 	keyFile := writeDevKey(t)
 	for name, env := range map[string]map[string]string{
@@ -42,7 +41,6 @@ func TestNotificationProviderFakesOnlyInDevEnvironment(t *testing.T) {
 	}
 }
 
-// 金鑰與其必要的搭配設定要一起給，只給一半啟動失敗；Resend 兩個都給時用真的 client。
 func TestNotificationProvidersRequireTheirSettingsTogether(t *testing.T) {
 	dev := map[string]string{"DEV_AUTH_KEY_FILE": writeDevKey(t)}
 	with := func(m map[string]string) map[string]string {
@@ -74,7 +72,6 @@ func TestNotificationProvidersRequireTheirSettingsTogether(t *testing.T) {
 	}
 }
 
-// 推播圖片的網址與 API 回應同一個 MEDIA_ORIGIN，preset 是推播專用的（媒體網域由 rpc.NewImages 驗證，零值不會到這裡）。
 func TestPushImageURLUsesTheMediaOriginAndPushPreset(t *testing.T) {
 	images, err := rpc.NewImages("https://media.example")
 	if err != nil {
@@ -89,7 +86,6 @@ func TestPushImageURLUsesTheMediaOriginAndPushPreset(t *testing.T) {
 	}
 }
 
-// suppression 名單的 HMAC 密鑰：dev 環境沒設用固定 dev 密鑰；其他環境沒設啟動失敗；太短、舊密鑰與目前相同、只設舊密鑰都失敗；兩把都合格時帶進去。
 func TestSuppressionKeysConfig(t *testing.T) {
 	dev := map[string]string{"DEV_AUTH_KEY_FILE": writeDevKey(t)}
 	with := func(kv ...string) map[string]string {

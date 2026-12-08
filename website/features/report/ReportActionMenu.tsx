@@ -15,9 +15,8 @@ import type { CommunityReportTarget } from "./api";
 import CommunityReportDialog from "./CommunityReportDialog";
 
 export interface BlockAction {
-	/** 被封鎖的人（確認視窗標題與完成訊息用）。 */
 	name: string;
-	/** 確認視窗的說明（封鎖的後果，依買家方或店家方不同）。 */
+
 	description: string;
 	run: () => Promise<unknown>;
 	onBlocked?: () => void;
@@ -25,7 +24,7 @@ export interface BlockAction {
 
 export interface ReportActionMenuProps {
 	target: CommunityReportTarget;
-	/** 給了才有「封鎖」項（照 App：檢舉＋封鎖在同一個選單）；評價只檢舉，不給。 */
+
 	block?: BlockAction;
 	className?: string;
 }
@@ -36,10 +35,6 @@ type BlockState =
 	| { kind: "error"; message: string }
 	| { kind: "done" };
 
-/**
- * 「⋯」選單：檢舉，可加封鎖（照 buyer-app／seller-app 的檢舉與封鎖流程）。訪客點檢舉先走登入引導，
- * 登入後才開表單；封鎖要先在確認視窗確認，已經封鎖時也算成功。
- */
 export default function ReportActionMenu({
 	target,
 	block,

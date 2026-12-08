@@ -6,12 +6,6 @@ import (
 	"time"
 )
 
-// TestParseEventTime_BothQueueFormats 守 §6.3.2.2 陷阱表第 1 列：兩條 queue 的
-// occurred_at 格式**不同**。
-//
-// C2 走 Java 的 formatIso8601（帶 Z，RFC3339 可解）；C1 走 LocalDateTime.toString()
-// ——無 Z、無時區，而且秒與奈秒同時為 0 時連秒都省略。只用 RFC3339 解 C1 必定失敗，
-// 而失敗若被吞成零值，法定期限會落在 1970。
 func TestParseEventTime_BothQueueFormats(t *testing.T) {
 	cases := map[string]struct {
 		in   string
@@ -39,7 +33,6 @@ func TestParseEventTime_BothQueueFormats(t *testing.T) {
 	}
 }
 
-// TestParseEventTime_FailsLoud 守「解析不出來就回 error」——不得回零值。
 func TestParseEventTime_FailsLoud(t *testing.T) {
 	for _, in := range []string{"", "  ", "yesterday", "2026-08-25", "1756114862"} {
 		if _, err := parseEventTime(in); err == nil {
@@ -48,8 +41,6 @@ func TestParseEventTime_FailsLoud(t *testing.T) {
 	}
 }
 
-// TestDedupKeys 守 §6.3.5.2 的鍵組成。前綴打錯不會報錯，只會讓唯一鍵落在另一個
-// 命名空間 ⇒ 去重整個失效。
 func TestDedupKeys(t *testing.T) {
 	if got := orderPaidDedupKey("O123"); got != "ORDER_PAID:O123" {
 		t.Errorf("orderPaidDedupKey = %q", got)
@@ -59,11 +50,6 @@ func TestDedupKeys(t *testing.T) {
 	}
 }
 
-// TestDedupKeyLengthGuard 守欄寬。
-//
-// business_dedup_key 是 varchar(160)，上界情境是 "REFUND:"(7) ＋ refund_ref(128) ＝ 135。
-// 這一支釘住「135 進得去、161 被擋下」——擋下是 fail-loud 的 error，不是靜默截斷
-// （截斷後的鍵會與另一筆退款撞在一起）。
 func TestDedupKeyLengthGuard(t *testing.T) {
 	worstCase := refundDedupKey(strings.Repeat("x", 128))
 	if len(worstCase) != 135 {
@@ -77,8 +63,6 @@ func TestDedupKeyLengthGuard(t *testing.T) {
 	}
 }
 
-// TestPaymentFactsPaidAtCoalesces 守 §5.3.4 的 COALESCE：ATM 的 webhook 通常沒有
-// provider_paid_at，那是正常值不是異常。
 func TestPaymentFactsPaidAtCoalesces(t *testing.T) {
 	payTime := time.Date(2026, 8, 25, 1, 0, 0, 0, time.UTC)
 	providerPaid := time.Date(2026, 8, 25, 0, 30, 0, 0, time.UTC)

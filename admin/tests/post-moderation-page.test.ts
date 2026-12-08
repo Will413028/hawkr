@@ -42,11 +42,6 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 
-/**
- * 貼文管理（/admin/posts）：keyset 的上一頁與下一頁；「下架」建立以該貼文為對象的內容下架措施；
- * 「恢復」撤銷下架它的措施（帶 takedown_measure_id、手動撤銷原因與讀到的 etag），沒有第二個入口。
- */
-
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 	ToastProvider: unknown;
 };

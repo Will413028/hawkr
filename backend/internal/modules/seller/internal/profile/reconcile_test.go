@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// 啟動即執行、每 15 分鐘補跑，同一個週期的排程與重啟合併。
 func TestReconcilePeriodicConfiguration(t *testing.T) {
 	periodicJobs := New(Deps{}).PeriodicJobs()
 	if len(periodicJobs) != 1 {

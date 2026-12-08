@@ -70,7 +70,6 @@ func count(t *testing.T, d *db.DB, sql string, args ...any) int {
 	return n
 }
 
-// 每支測試拿到 template 的一份複本：schema 與 migration 紀錄都在，資料互不相見；template 本身只能複製、不能連。
 func TestEachDatabaseIsAnIsolatedCopyOfTheTemplate(t *testing.T) {
 	t.Parallel()
 	step := testdb.Migrations(atlasModule("shop", map[string]string{"001_init.sql": v1}))
@@ -93,8 +92,6 @@ func TestEachDatabaseIsAnIsolatedCopyOfTheTemplate(t *testing.T) {
 	}
 }
 
-// migration 改了就是另一個 template：拿到的是新的 schema，不是先前建好的舊 template。改動包括同一個檔案裡
-// 長度不變的內容（items → itemz）與新增的檔案。
 func TestChangedMigrationsBuildANewTemplate(t *testing.T) {
 	t.Parallel()
 	const tables = "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'shop' AND table_name = $1 AND column_name = $2"
@@ -111,7 +108,6 @@ func TestChangedMigrationsBuildANewTemplate(t *testing.T) {
 	}
 }
 
-// 同一個 template 的第一次使用同時來自很多支平行測試：只建一次，每支都拿到完整的複本。
 func TestConcurrentFirstUseBuildsTheTemplateOnce(t *testing.T) {
 	t.Parallel()
 	step := testdb.Migrations(atlasModule("shop", map[string]string{"001_init.sql": v1, "002_add_name.sql": v2, "003_more.sql": "CREATE TABLE shop.more (id int);"}))
@@ -126,7 +122,6 @@ func TestConcurrentFirstUseBuildsTheTemplateOnce(t *testing.T) {
 	}
 }
 
-// 沒有 step 的是空的 database（測 migration 本身用）。
 func TestNoStepsGivesAnEmptyDatabase(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t)
@@ -135,9 +130,6 @@ func TestNoStepsGivesAnEmptyDatabase(t *testing.T) {
 	}
 }
 
-// 跨行程：另一個套件行程（沒有共用的行程內狀態，只共用 container）同時第一次用到同一個 template，
-// 靠 advisory lock 排隊，只建一次；沒有 lock 的話 CREATE DATABASE 會撞名。
-// 內容帶時間戳：每次執行都是新的 template，-count=N 也會真的建。
 func TestTemplateBuildAcrossProcessesIsSerializedByAdvisoryLock(t *testing.T) {
 	t.Parallel()
 	step := testdb.Migrations(atlasModule("shop", map[string]string{"001_init.sql": v1, "002_add_name.sql": v2, "003_cross.sql": fmt.Sprintf("CREATE TABLE shop.cross_process_%d (id int);", time.Now().UnixNano())}))
@@ -169,7 +161,6 @@ func TestTemplateBuildAcrossProcessesIsSerializedByAdvisoryLock(t *testing.T) {
 	})
 }
 
-// 前一個行程建到一半就結束（database 在、沒標成 template、裡面有殘缺的內容）：下一個使用者 DROP 後重建。
 func TestHalfBuiltTemplateIsRebuilt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -196,7 +187,6 @@ func TestHalfBuiltTemplateIsRebuilt(t *testing.T) {
 	}
 }
 
-// 找到的共用 container 在用到之前被回收：第一次失敗，重試一次起一個新的；兩次都失敗才回錯誤。
 func TestStartRetriesOnceWhenTheSharedContainerVanishes(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
@@ -222,8 +212,6 @@ func TestStartRetriesOnceWhenTheSharedContainerVanishes(t *testing.T) {
 	}
 }
 
-// NewDB 的連線池掛著鎖順序檢查：同一個 transaction 先鎖 seller 的列、再等 identity 的列要回報，由下往上不回報。
-// 用 schema 名稱就是模組名稱的兩張表模擬，不套任何模組的 migration。
 func TestNewDBReportsATransactionThatLocksALowerModuleAfterAHigherOne(t *testing.T) {
 	t.Parallel()
 	var got []string

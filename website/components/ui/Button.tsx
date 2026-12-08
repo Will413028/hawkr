@@ -39,20 +39,17 @@ interface ButtonProps
 			"children" | "color" | "size"
 		>,
 		ButtonStyleOpts {
-	/** When set, the button renders as a Next.js `<Link>` (navigation CTA). */
 	href?: string;
-	/** Anchor-only — only meaningful when `href` is set (renders as `<Link>` /
-	 *  `<a>`). Forwarded onto the rendered anchor; ignored on `<button>`. */
+
 	target?: React.AnchorHTMLAttributes<HTMLAnchorElement>["target"];
 	rel?: React.AnchorHTMLAttributes<HTMLAnchorElement>["rel"];
 	startContent?: React.ReactNode;
 	endContent?: React.ReactNode;
-	/** Visible while `isLoading`; keep it short and action-specific. */
+
 	loadingLabel?: React.ReactNode;
-	/** Stable widest pending label used only for idle width reservation. Supply
-	 *  this when a toggle's visible `loadingLabel` changes with its direction. */
+
 	loadingReservationLabel?: React.ReactNode;
-	/** Optional semantic loader (for example Upload). Defaults to the brand LOGO. */
+
 	loadingIndicator?: React.ReactNode;
 	children?: React.ReactNode;
 }
@@ -120,10 +117,6 @@ interface ButtonLoadingContentProps {
 	constrain?: boolean;
 }
 
-/**
- * Shared pending content for action buttons. The surrounding button owns the
- * fixed geometry; this content only communicates the in-flight state.
- */
 export function ButtonLoadingContent({
 	label = "處理中…",
 	indicator,
@@ -247,7 +240,6 @@ export function buttonClasses({
 	);
 }
 
-/** @import import Button from '@/components/ui/Button'; */
 const Button = React.forwardRef<
 	HTMLButtonElement & HTMLAnchorElement,
 	ButtonProps

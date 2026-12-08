@@ -19,12 +19,10 @@ import { categoriesForContentKinds } from "@/lib/policy-category";
 
 export const POSTS_PAGE_SIZE = 20;
 
-/** ListPosts 的請求：page token 綁定篩選條件，換條件時呼叫端回到第一頁。 */
 export function listPostsRequest(takenDownOnly: boolean, pageToken: string) {
 	return { pageSize: POSTS_PAGE_SIZE, pageToken, takenDownOnly };
 }
 
-/** 貼文是否已被內容下架措施下架（恢復要撤銷這個措施）。 */
 export function takedownMeasureOf(post: AdminPost): string | undefined {
 	return post.takedownMeasureId || undefined;
 }
@@ -32,9 +30,9 @@ export function takedownMeasureOf(post: AdminPost): string | undefined {
 export interface TakedownForm {
 	category: PolicyCategory;
 	severity: ViolationSeverity;
-	/** 給賣家的理由。 */
+
 	statement: string;
-	/** 第一則內部註記（賣家看不到）。 */
+
 	note: string;
 }
 
@@ -51,7 +49,6 @@ export function productTakedownKind(): ContentKind {
 	return ContentKind.PRODUCT;
 }
 
-/** 送出前的檢查，與伺服器的規則一致（CreateMeasureRequest）；回傳第一個錯誤，沒有錯誤回 undefined。 */
 export function validateTakedown(
 	form: TakedownForm,
 	kind: ContentKind = ContentKind.POST,
@@ -75,7 +72,6 @@ export function validateTakedown(
 	return undefined;
 }
 
-/** 輸入內容的鍵，與 request_id 一起用（merchants/[id]/measure.ts 的 requestIdFor）。 */
 export function takedownRequestKey(
 	content: TakedownTarget,
 	form: TakedownForm,
@@ -90,9 +86,6 @@ export function takedownRequestKey(
 	]);
 }
 
-/**
- * CreateMeasure 的請求：以這則貼文為對象的內容下架措施，依據是一筆違規認定。呼叫前須先通過 validateTakedown。
- */
 export function buildTakedown(
 	requestId: string,
 	content: TakedownTarget,
@@ -124,7 +117,6 @@ export function buildTakedown(
 	};
 }
 
-/** 這則貼文已有生效中的下架措施（別的管理員或檢舉案件先下架）：伺服器拒絕建立第二個措施。 */
 export function isTakedownAlreadyActive(caught: unknown): boolean {
 	const decision = classifyError(factsFromError(ConnectError.from(caught)));
 	return (

@@ -13,11 +13,9 @@ var (
 	ascStartID    = uuid.UUID{}
 )
 
-// DescStart 是由大到小排序的第一頁游標；AscStart 是由小到大排序的第一頁游標。測試用它們驗證「第一頁等於帶極值游標的一頁」。
 func DescStart() (time.Time, uuid.UUID) { return descStartTime, descStartID }
 func AscStart() (time.Time, uuid.UUID)  { return ascStartTime, ascStartID }
 
-// Key 回 SQL 的游標參數；nil（第一頁）回方向的極值。
 func (c *PostCursor) Key() (time.Time, uuid.UUID) {
 	if c == nil {
 		return DescStart()

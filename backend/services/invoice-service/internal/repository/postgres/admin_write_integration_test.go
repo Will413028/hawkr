@@ -75,8 +75,6 @@ func itoa(v int64) string {
 	return string(b)
 }
 
-// 🔴 這支守的是本波新增的那句 `AND version = @expected_version`。
-// 少了它，端點 56／62 的 expectedVersion 就只是應用層的一句 if（純 TOCTOU）。
 func TestIntegration_AdminWrite_ResolvedExternallyRequiresVersion(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -105,7 +103,6 @@ func TestIntegration_AdminWrite_ResolvedExternallyRequiresVersion(t *testing.T) 
 	}
 }
 
-// allowed-from 只有 MANUAL_PROCESS_ALLOWED（J30）。
 func TestIntegration_AdminWrite_ResolvedExternallyStateGuard(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -124,8 +121,6 @@ func TestIntegration_AdminWrite_ResolvedExternallyStateGuard(t *testing.T) {
 	}
 }
 
-// 🔴 chk_invdoc_external_no 是**三條**雙向等式：只寫號碼、另兩欄留空會當場 23514。
-// 這一條在 fake 上永遠測不到——fake 沒有 CHECK。
 func TestIntegration_AdminWrite_DocumentResolvedExternallyWritesAllThreeColumns(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -164,8 +159,6 @@ func TestIntegration_AdminWrite_DocumentResolvedExternallyWritesAllThreeColumns(
 	}
 }
 
-// K08／K09 進 RESOLVED／VIOLATION_CONFIRMED 時 resolved_at 必須同一句寫
-// （chk_invcomp_resolved_pair 是雙向等式）。這一條同樣只有真 DB 驗得到。
 func TestIntegration_AdminWrite_DecideEscalatedWritesResolvedAt(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -215,7 +208,6 @@ func TestIntegration_AdminWrite_DecideEscalatedWritesResolvedAt(t *testing.T) {
 	}
 }
 
-// K10 必須同時重置 sla_due_at 並清 overdue_at：兩者都不會拋例外，這正是它們危險的地方。
 func TestIntegration_AdminWrite_ReturnToSellerResetsSla(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -257,17 +249,6 @@ func TestIntegration_AdminWrite_ReturnToSellerResetsSla(t *testing.T) {
 	}
 }
 
-// 🔴 本支守的是「auditLogId 必須是真的列 id」。
-//
-// 原本 InsertInvoiceAdminAuditLog 是 :execrows，回的是受影響列數 ⇒ 每一次都回 1。
-// 那比不回更糟：**1 長得像一個合法的 id**，ADM 拿它去 A10 查稽核列只會查不到，
-// 而且看不出是為什麼。改成 :one RETURNING id 之後型別仍是 int64 ⇒ **編譯完全不會錯**，
-// 所以這個不變式只有執行期測得到。
-//
-// 兩個斷言缺一不可：
-//
-//	① 回傳值必須等於 DB 裡真的那一列的 id（否則就只是換了個常數）
-//	② 兩次不同的插入必須回不同的 id（否則「恆為 1」照樣通過 ①）
 func TestIntegration_AdminAuditLog_ReturnsRealRowID(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -346,8 +327,6 @@ func TestIntegration_NotificationResend_TenMinuteWindow(t *testing.T) {
 	}
 }
 
-// 🔴 重寄**不得遞增 version**：它不是狀態轉移，沒有人拿它做樂觀鎖。跟著 +1 的話，
-// ADM 開著 A06 頁面時只要有人按了重寄，他的重試／取消就會被回 9343 而畫面上什麼都沒變。
 func TestIntegration_NotificationResend_DoesNotBumpVersion(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -374,11 +353,6 @@ func TestIntegration_NotificationResend_DoesNotBumpVersion(t *testing.T) {
 	}
 }
 
-// chk_invdoc_resend_pair：時點與次數同進同出（雙向）。
-//
-// 只有次數沒有時點 ⇒ 窗口述詞永遠放行（等於沒有限流）；
-// 只有時點沒有次數 ⇒ notification_ref_id 的去重種子恆為 0，第二封信會被
-// notification-service 依 reference_id 靜默吞掉，而按下去的人看到的是成功。
 func TestIntegration_NotificationResend_PairCheckIsBidirectional(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

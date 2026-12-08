@@ -13,8 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// CLI 的撤銷與 serve 用同一個組裝（newDelegation）：撤掉 OWNER 時，delegation 的訂閱在同一個 transaction 內撤銷該管理員進行中的
-// 代行；授予與撤銷各留下 source 是 CLI 的事件。
 func TestAdminRoleCLIRevokeEndsRunningDelegations(t *testing.T) {
 	ctx := context.Background()
 	url := migratedURL(t)
@@ -82,7 +80,6 @@ func TestAdminRoleCLIRevokeEndsRunningDelegations(t *testing.T) {
 	}
 }
 
-// 本機 seed 的 dev 管理員是 OWNER，授予留下一筆事件，重跑 seed 不重複。
 func TestSeedGrantsTheDevAdminOwnerOnce(t *testing.T) {
 	ctx := context.Background()
 	url := migratedURL(t)

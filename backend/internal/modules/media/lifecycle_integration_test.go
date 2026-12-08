@@ -588,7 +588,6 @@ func TestConfirm_Success(t *testing.T) {
 	}
 }
 
-// 確認過的暫存永遠不會被 GC 認領：不論 settle 有沒有跑。
 func TestGC_NeverClaimsAConfirmedUploadSettledOrNot(t *testing.T) {
 	for _, settle := range []bool{false, true} {
 		t.Run(map[bool]string{false: "unsettled", true: "settled"}[settle], func(t *testing.T) { testGCNeverClaimsConfirmed(t, settle) })
@@ -1083,7 +1082,6 @@ func TestProcess_ShutdownOnLastAttemptDoesNotReject(t *testing.T) {
 	}
 }
 
-// 可見性不符的 Confirm 在寫認領之前被拒絕：回 InvalidInput、沒有認領列，之後以正確的可見性確認仍成功。
 func TestConfirm_VisibilityMismatchIsRejectedBeforeAnyClaim(t *testing.T) {
 	f := setup(t)
 	pub := ready(t, f, owner)

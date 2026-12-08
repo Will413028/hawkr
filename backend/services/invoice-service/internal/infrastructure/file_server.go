@@ -28,32 +28,18 @@ const notFoundBizCode = bizcode.InvoiceDocumentNotFound
 
 const fileReadHeaderTimeout = 10 * time.Second
 
-// FileServerParams contains the fx dependencies for the PDF download channel.
 type FileServerParams struct {
 	fx.In
 	Lifecycle fx.Lifecycle
 	Config    *config.Config
 	Files     *usecase.DocumentFile
-	// AdminJobs 提供 A4 解鎖證據的下載（#3108 第 4 件）。
+
 	AdminJobs *usecase.AdminJob
-	// TaxEvidence 提供後台稅籍審核頁的佐證檔下載（plan 8f-1）。
+
 	TaxEvidence *usecase.TaxEvidenceFile
 	Logger      *zap.Logger
 }
 
-// NewFileHTTPServer 建立 10042 的 PDF 授權下載通道（58 號設計書 §4.3.1 / §6.1.4）。
-//
-// 為什麼是**獨立的 http.Server** 而不是掛在 10040：
-//   - 10040 的共用 router 由 pkg/server 提供，並被 TestNewRouter_ExposesOnlyOperationalRoutes
-//     釘死在 /health、/metrics、/debug/pprof 三條；把 bytes 路由掛上去會讓那支測試轉紅。
-//   - NetworkPolicy 對這兩個 port 的來源集合不同：10040 需要 node/pod CIDR 的 ipBlock
-//     （kubelet probe 與中央 Prometheus），10042 只放行 gateway 一個 podSelector。
-//     併在同一個 port 上就沒辦法只放行 gateway。
-//   - gRPC 面不承載 bytes，所以也不能併進 10041。
-//
-// Gateway 側以 proxy.CreateProxy(ServiceInvoice, …) 反代到這裡，且**已在反代之前**
-// 注入 x-buyer-id／x-store-id（proxy 本身只帶 x-account-id／x-account-type）。
-// 到這裡的路徑已被 gateway 去掉 /api/v1 前綴。
 func NewFileHTTPServer(p FileServerParams) *http.Server {
 	mux := http.NewServeMux()
 

@@ -82,13 +82,6 @@ interface SearchProductsData {
 	records: SearchProductCard[];
 }
 
-/**
- * Client-fetched search results. The route is ISR (server renders the landing
- * page for the no-query default); when the buyer submits a query the URL gains
- * `?q=` and this component fetches the matching products over the same
- * client-safe `/public/search/*` transport the server used, so no per-request
- * dynamic SSR is needed. A failure stays retryable.
- */
 export default function SearchResultsClient({
 	query,
 	sort,

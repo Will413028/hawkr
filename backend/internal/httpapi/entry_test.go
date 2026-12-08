@@ -56,7 +56,6 @@ func (fakeAuth) Authenticate(_ context.Context, token string) (identity.Authenti
 
 var entrySessionID = uuid.MustParse("01930000-0000-7000-8000-000000000001")
 
-// 認證用的 session 與憑證的來源放進 ctx，給 SignOut、ListSessions、RevokeSession 用；沒有 session 的呼叫者（管理員）ctx 沒有。
 func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testing.T) {
 	t.Parallel()
 	var got rpc.Session
@@ -344,8 +343,6 @@ func TestConnectIsRateLimitedByTier(t *testing.T) {
 	}
 }
 
-// 檔案回應（/api/files/）與 Connect 同一條入口鏈：經過限流（級別同後台的 Connect 方法），超過額度回 429 加 Retry-After，不是 Connect 的錯誤
-// 格式，也不可快取；額度內的請求到達 handler。
 func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testing.T) {
 	const pattern = "GET /api/files/app/test/{id}"
 	var served int
@@ -374,7 +371,6 @@ func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testin
 	}
 }
 
-// 轉給 gateway 的 WebSocket 與 SSE 經過入口的整條中介層（tracing、CSRF、session）之後仍然可以 upgrade、逐筆送出。
 func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 	legacy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -433,7 +429,6 @@ func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 	}
 }
 
-// 入口開新的 trace：client 帶來的 traceparent 不接續（L265），每個請求的 trace id 都不同。
 func TestEntryStartsItsOwnTrace(t *testing.T) {
 	h := entry(t, caller)
 	const clientTrace = "4bf92f3577b34da6a3ce929d0e0e4736"
@@ -472,7 +467,6 @@ func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	}
 }
 
-// 連線端 IP 放進 ctx 的來源只有一個（ClientIP.of，與限流身分同一套）：訪客與已登入的請求都有；已登入時限流身分換成 a:<ID>，IP 仍在。
 func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	var got string
 	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -509,7 +503,6 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	}
 }
 
-// 每條 /api/files/admin/ 路由都要宣告目錄裡的權限，其他路由不得宣告權限；宣告不合法時 assemble 失敗（不能啟動）。
 func TestFileRoutesMustDeclareAnAdminPermission(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	for name, route := range map[string]fileRoute{

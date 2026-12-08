@@ -13,7 +13,6 @@ const SEARCH_STATUS_LABEL: Record<SearchStatus, string> = {
 	FAILED: "失敗",
 };
 
-/** 搜尋 run 的狀態收斂成進度列的三態：還沒有結果、成功、失敗（取消與失敗同樣沒有候選）。 */
 function searchStatusOf(
 	candidateSet: ProcurementCandidateSearch | null,
 ): SearchStatus {
@@ -24,9 +23,6 @@ function searchStatusOf(
 	return "PENDING";
 }
 
-/** 輪詢掛掉時的重試入口。抽出來是因為 searching 階段有兩種畫面（合併後的軌、
- * 退回的輪詢進度卡片），兩邊都必須看得到它——留在卡片裡的話，軌取代卡片時
- * 輪詢死掉就沒有任何重試的地方。 */
 export function SearchPollErrorAlert({
 	onRetryPolling,
 }: {

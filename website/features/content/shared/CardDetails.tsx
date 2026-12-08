@@ -1,10 +1,5 @@
 import Link from "@/components/shared/Link";
 
-/**
- * Body of a description card: summary paragraph, notes, numbered steps and an
- * optional deep link. Shared by the collapsible FAQ card and the seller guide,
- * which shows it expanded.
- */
 export default function CardDetails({
 	id,
 	body,

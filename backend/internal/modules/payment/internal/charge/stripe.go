@@ -12,24 +12,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 )
 
-// StripeName 是 Stripe 付款 adapter 的 provider 代碼：付款事件走自己的 snapshot event destination 與簽章密鑰，
-// 在 inbox 的 provider 名稱必須與收款帳戶的 adapter（"stripe"）不同。
 const StripeName = "stripe_payments"
 
-// StripeCurrency 是付款與轉帳的幣別（ADR D67）：訂單的整數金額當 USD 的最小單位（cent）照搬，不做匯率；port 與資料模型不帶幣別。
 const StripeCurrency = "usd"
 
 const metadataValueMax = 500
 
 const stripeBalanceInsufficient = "balance_insufficient"
 
-// Stripe 是 Provider 的 Stripe 實作：PaymentIntent、退款、轉帳與撤回都經 internal/platform/stripe 的遮罩 client
-// （每個呼叫都有 deadline、429 在 client 內有限次退避），金額照搬 cent。
 type Stripe struct {
 	client *stripe.Client
 }
 
-// NewStripe 建立 Stripe adapter；client 的 WebhookSecret 必須是付款 event destination 的密鑰（不是收款帳戶的）。
 func NewStripe(client *stripe.Client) (*Stripe, error) {
 	if client == nil {
 		return nil, errors.New("charge：Stripe client 必填")
@@ -39,7 +33,6 @@ func NewStripe(client *stripe.Client) (*Stripe, error) {
 
 var _ Provider = (*Stripe)(nil)
 
-// Name 實作 Provider。
 func (s *Stripe) Name() string { return StripeName }
 
 func classifyMoney(err error) error {
@@ -88,7 +81,6 @@ func snapshotOf(pi stripe.PaymentIntent) Snapshot {
 	return snap
 }
 
-// CreatePayment 實作 Provider。
 func (s *Stripe) CreatePayment(ctx context.Context, in CreateInput) (Snapshot, error) {
 	if in.IdempotencyKey == "" || in.TransferGroup == "" {
 		return Snapshot{}, fmt.Errorf("%w：缺少冪等鍵或 transfer_group", ErrPermanent)
@@ -107,7 +99,6 @@ func (s *Stripe) CreatePayment(ctx context.Context, in CreateInput) (Snapshot, e
 	return snapshotOf(pi), nil
 }
 
-// FindPayment 實作 Provider：PaymentIntent 的列表沒有 metadata 篩選，列出 created 不早於 createdAfter 的全部並比對 attempt_id；沒看完回錯誤，不回「找不到」。
 func (s *Stripe) FindPayment(ctx context.Context, attemptID string, createdAfter time.Time) (Snapshot, bool, error) {
 	pi, found, err := s.client.FindPaymentIntentByAttempt(ctx, attemptID, createdAfter)
 	if err != nil || !found {
@@ -116,7 +107,6 @@ func (s *Stripe) FindPayment(ctx context.Context, attemptID string, createdAfter
 	return snapshotOf(pi), true, nil
 }
 
-// GetPayment 實作 Provider。
 func (s *Stripe) GetPayment(ctx context.Context, externalID string) (Snapshot, error) {
 	pi, err := s.client.GetPaymentIntent(ctx, externalID)
 	if err != nil {
@@ -125,8 +115,6 @@ func (s *Stripe) GetPayment(ctx context.Context, externalID string) (Snapshot, e
 	return snapshotOf(pi), nil
 }
 
-// CancelPayment 實作 Provider：已取消或已入帳的 PaymentIntent 取消會被 Stripe 拒絕（文件只寫「回錯誤」，error code 是 payment_intent_unexpected_state；sandbox 未實測），
-// 所以任何確定的 4xx 都重讀並回傳目前的快照：已取消視為成功，已入帳回入帳的快照（由呼叫方處理）；重讀到其他狀態、或重讀也失敗，回原本的錯誤分類。
 func (s *Stripe) CancelPayment(ctx context.Context, externalID string) (Snapshot, error) {
 	pi, err := s.client.CancelPaymentIntent(ctx, externalID)
 	if err == nil {
@@ -166,7 +154,6 @@ func refundSnapshotOf(r stripe.Refund) RefundSnapshot {
 	return snap
 }
 
-// CreateRefund 實作 Provider。
 func (s *Stripe) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot, error) {
 	r, err := s.client.CreateRefund(ctx, in.ExternalPaymentID, in.Amount, in.IdempotencyKey)
 	if err != nil {
@@ -175,7 +162,6 @@ func (s *Stripe) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapsh
 	return refundSnapshotOf(r), nil
 }
 
-// FindRefund 實作 Provider：以 payment_intent 與 created 下限篩選列出退款，依 attempt_id 比對。
 func (s *Stripe) FindRefund(ctx context.Context, externalPaymentID, attemptID string, createdAfter time.Time) (RefundSnapshot, bool, error) {
 	r, found, err := s.client.FindRefundByAttempt(ctx, externalPaymentID, attemptID, createdAfter)
 	if err != nil || !found {
@@ -184,7 +170,6 @@ func (s *Stripe) FindRefund(ctx context.Context, externalPaymentID, attemptID st
 	return refundSnapshotOf(r), true, nil
 }
 
-// GetRefund 實作 Provider。
 func (s *Stripe) GetRefund(ctx context.Context, externalID string) (RefundSnapshot, error) {
 	r, err := s.client.GetRefund(ctx, externalID)
 	if err != nil {
@@ -193,7 +178,6 @@ func (s *Stripe) GetRefund(ctx context.Context, externalID string) (RefundSnapsh
 	return refundSnapshotOf(r), nil
 }
 
-// CreateTransfer 實作 Provider。
 func (s *Stripe) CreateTransfer(ctx context.Context, in TransferInput) (TransferSnapshot, error) {
 	t, err := s.client.CreateTransfer(ctx, stripe.TransferInput{
 		Amount: in.Amount, Currency: StripeCurrency, SourceTransaction: in.SourceChargeID, Destination: in.DestinationAccountID,
@@ -205,7 +189,6 @@ func (s *Stripe) CreateTransfer(ctx context.Context, in TransferInput) (Transfer
 	return TransferSnapshot{ExternalID: t.ID, Amount: t.Amount, ReversedAmount: t.AmountReversed}, nil
 }
 
-// FindTransfer 實作 Provider：以 transfer_group 與 created 下限篩選列出轉帳，依 attempt_id 比對。
 func (s *Stripe) FindTransfer(ctx context.Context, transferGroup, attemptID string, createdAfter time.Time) (TransferSnapshot, bool, error) {
 	t, found, err := s.client.FindTransferByAttempt(ctx, transferGroup, attemptID, createdAfter)
 	if err != nil || !found {
@@ -214,7 +197,6 @@ func (s *Stripe) FindTransfer(ctx context.Context, transferGroup, attemptID stri
 	return TransferSnapshot{ExternalID: t.ID, Amount: t.Amount, ReversedAmount: t.AmountReversed}, true, nil
 }
 
-// ReverseTransfer 實作 Provider：賣家餘額不足時 Stripe 仍回 200（餘額變負，spikes.md #9），所以沒有餘額分支。
 func (s *Stripe) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalSnapshot, error) {
 	r, err := s.client.CreateTransferReversal(ctx, in.ExternalTransferID, in.Amount, in.IdempotencyKey)
 	if err != nil {
@@ -223,7 +205,6 @@ func (s *Stripe) ReverseTransfer(ctx context.Context, in ReversalInput) (Reversa
 	return ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}, nil
 }
 
-// FindReversal 實作 Provider：列出該轉帳的撤回，依 attempt_id 比對。
 func (s *Stripe) FindReversal(ctx context.Context, externalTransferID, attemptID string) (ReversalSnapshot, bool, error) {
 	r, found, err := s.client.FindReversalByAttempt(ctx, externalTransferID, attemptID)
 	if err != nil || !found {
@@ -232,7 +213,6 @@ func (s *Stripe) FindReversal(ctx context.Context, externalTransferID, attemptID
 	return ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}, true, nil
 }
 
-// ParseEvent 實作 Provider：只處理 PaymentIntent 與退款的事件；事件內容不攜帶狀態，處理者重讀物件。
 func (s *Stripe) ParseEvent(header http.Header, body []byte) (Event, error) {
 	ev, err := s.client.ParsePaymentEvent(header, body)
 	switch {

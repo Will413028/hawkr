@@ -3,11 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * The same-origin API proxy of a deployed build, read from the routes manifest `next build` wrote
- * (`pnpm run test:build-output`, run after the build). The build must be a non-local-proxy build with
- * `API_BASE_URL` set (website CI pins it to http://127.0.0.1:9/api/v1).
- */
 const MANIFEST = fileURLToPath(
 	new URL("../../.next/routes-manifest.json", import.meta.url),
 );

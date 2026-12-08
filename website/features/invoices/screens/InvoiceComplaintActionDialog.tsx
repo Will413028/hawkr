@@ -11,34 +11,19 @@ const T = INVOICE_COMPLAINT_TEXT;
 
 const REASON_MAX = 500;
 
-/** 三支動作端點各自的欄位規則——差別只有這一個維度，所以共用一個 Dialog。 */
 export type ComplaintActionKind = "reject" | "withdraw" | "reopen";
 
 interface InvoiceComplaintActionDialogProps {
 	kind: ComplaintActionKind | null;
-	/** `reopenCount` 已用掉的次數，只有 `reopen` 的說明句用得到。 */
+
 	reopenRemaining: number;
 	submitting: boolean;
 	errorMessage: string;
 	onClose: () => void;
-	/** `withdraw` 一律送空字串——端點層與前端都不自行加嚴。 */
+
 	onConfirm: (reason: string) => void;
 }
 
-/**
- * B07 的三顆動作鍵的二次確認（端點 63／64／65）。
- *
- * 🔴 **三者的必填規則各不相同，而且與建案相反**——照抄任何一個到另一個都會錯：
- *
- * | 動作 | 欄位 | 送出鍵 |
- * |---|---|---|
- * | 63 不接受賣家回覆 | `<Textarea>` **必填** | 空白時 `disabled` |
- * | 64 撤回申訴 | **沒有輸入欄** | 永遠可按 |
- * | 65 重新提出 | `<Textarea>` 選填 | 不因空白而 disable |
- *
- * `kind` 轉為非 null 時重置 state（否則第二次開啟看到上次殘留）。冪等鍵由呼叫端
- * 在**開啟**這個 Dialog 時 mint 一次、重試沿用同一把（§0.4 ②）。
- */
 export function InvoiceComplaintActionDialog({
 	kind,
 	reopenRemaining,

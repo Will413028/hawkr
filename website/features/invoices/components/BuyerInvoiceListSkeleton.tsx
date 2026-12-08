@@ -24,7 +24,6 @@ export function BuyerInvoiceSkeletonRows() {
 	);
 }
 
-/** Matches the mobile document card's date/status, number, issuer and amount. */
 export function BuyerInvoiceSkeletonCards() {
 	return (
 		<>

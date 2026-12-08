@@ -9,12 +9,6 @@ interface ScrollableTableRegionProps {
 	children: React.ReactNode;
 }
 
-/**
- * A horizontally scrollable table container. It becomes a labelled region and
- * a keyboard stop only while its content actually overflows horizontally, so
- * a keyboard user can scroll the table without a pointer and a non-scrolling
- * container never leaves an empty tab stop.
- */
 export function ScrollableTableRegion({
 	label,
 	className,

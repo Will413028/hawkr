@@ -250,7 +250,6 @@ func campaign() coupon.Campaign {
 	}
 }
 
-// 宣告與 service 的方法一一對應：缺一列不能啟動；賣家方法宣告的能力就是 actingStore 向 seller 要的能力（宣告＝執行）。
 func TestDeclarationsMatchTheServiceAndDriveTheCapabilityCheck(t *testing.T) {
 	r := newRig(t)
 	for _, p := range []string{couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure, couponv1alpha1connect.CouponAppServiceEndCampaignProcedure} {
@@ -432,7 +431,6 @@ func TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes(t
 	}
 }
 
-// 名單裡的買家：buyer 標為已刪除的不設名稱；buyer 模組沒有回的買家是資料不一致，整個請求失敗，不補成空名稱。
 func TestDesignatedBuyersDeletedIsEmptyNameAndMissingFailsTheRequest(t *testing.T) {
 	r := newRig(t)
 	name := "小明"
@@ -452,7 +450,6 @@ func TestDesignatedBuyersDeletedIsEmptyNameAndMissingFailsTheRequest(t *testing.
 	}
 }
 
-// expired 取自模組（它的時鐘），handler 不另外判斷。
 func TestSellerCampaignExpiredComesFromTheModule(t *testing.T) {
 	r := newRig(t)
 	r.module.list = coupon.SellerCampaignPage{Campaigns: []coupon.SellerCampaign{{Campaign: campaign(), Expired: true}}}
@@ -472,7 +469,6 @@ func TestSellerCampaignExpiredComesFromTheModule(t *testing.T) {
 	}
 }
 
-// MEMBER 活動可以建立：入口不再擋，資格由模組以消費紀錄投影判定；傳給模組的是 MEMBER。
 func TestCreateCampaignAcceptsMemberTargetType(t *testing.T) {
 	r := newRig(t)
 	r.module.created = campaign()
@@ -497,7 +493,6 @@ func TestCreateCampaignPublicCardRejectionDoesNotReadCardOrWarn(t *testing.T) {
 	}
 }
 
-// 指定發放的名單只收這家店的客戶：不是客戶的回 invalid_argument 並指出第幾個，不呼叫模組；crm 讀取失敗整個失敗。
 func TestCreateCampaignDesignatedListMustBeStoreCustomers(t *testing.T) {
 	r := newRig(t)
 	r.module.created = campaign()
@@ -520,7 +515,6 @@ func TestCreateCampaignDesignatedListMustBeStoreCustomers(t *testing.T) {
 	}
 }
 
-// 指定名單超過上限在入口擋下：invalid_argument 在 designated_buyer_ids，crm 與模組都沒被呼叫；剛好上限的名單一次 crm 查詢。
 func TestCreateCampaignDesignatedListAboveTheCapMakesNoCalls(t *testing.T) {
 	r := newRig(t)
 	in := cashInput()
@@ -540,7 +534,6 @@ func TestCreateCampaignDesignatedListAboveTheCapMakesNoCalls(t *testing.T) {
 	}
 }
 
-// 結帳的 order_amount 超過上限：錢包空與不空都回同一個 invalid_argument，欄位是 checkout.order_amount，模組沒被呼叫。
 func TestListMyVouchersRejectsOrderAmountAboveTheMaximum(t *testing.T) {
 	for name, wallet := range map[string]coupon.VoucherPage{
 		"empty wallet": {},
@@ -561,7 +554,6 @@ func TestListMyVouchersRejectsOrderAmountAboveTheMaximum(t *testing.T) {
 	}
 }
 
-// 賣家的列表與明細宣告收縮類能力：停權的店家仍能找出活動 ID 並結束它。
 func TestSellerReadsDeclareTheContractionCapability(t *testing.T) {
 	r := newRig(t)
 	for _, p := range []string{couponv1alpha1connect.CouponAppServiceListCampaignsProcedure, couponv1alpha1connect.CouponAppServiceGetCampaignProcedure, couponv1alpha1connect.CouponAppServiceEndCampaignProcedure} {
@@ -748,7 +740,6 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	}
 }
 
-// 模組的業務原因對到契約的 ErrorReason；沒有對應的（找不到）不帶原因。
 func TestClaimFailureCarriesTheContractReason(t *testing.T) {
 	cases := map[coupon.Reason]string{
 		coupon.ReasonIssueLimitReached: "COUPON_ISSUE_LIMIT_REACHED",
@@ -779,7 +770,6 @@ func TestModuleFieldNamesMapToRequestPaths(t *testing.T) {
 	}
 }
 
-// 錯誤句子與 LocalizedMessage.locale 都依請求語系：en 的請求拿到 en 的句子，標記也是 en（不是寫死 zh-TW）；沒有 header 是 zh-TW。
 func TestErrorLocaleFollowsTheRequestLocale(t *testing.T) {
 	r := newRig(t)
 	r.module.err = nil
@@ -836,7 +826,6 @@ func withAccount(next http.Handler) http.Handler {
 	})
 }
 
-// 格式錯誤的 ID 回 invalid_argument 並指出欄位，不安靜變成 0 或空值（BD14、BD24），也不呼叫模組。
 func TestMalformedIDsAreRejectedNotSwallowed(t *testing.T) {
 	r := newRig(t)
 	bad := "x"

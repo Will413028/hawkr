@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AnswerSlotInput 是 SubmitAnswer 的輸入（A9-D31、A9-D33(1)）：只收確定性的回答（選項、數量、略過；品項文字須唯一對到一個末層分類）。
 type AnswerSlotInput struct {
 	BuyerID            int64
 	RequestID          uuid.UUID

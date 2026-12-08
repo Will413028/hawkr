@@ -8,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 )
 
-// 寫入路徑能回報的欄位 = KYCFieldNames 扣掉文件類的欄位：新增 KYCField 沒接上 diff，這個測試就紅。
 func TestFieldDiffsCoverEveryNonDocumentField(t *testing.T) {
 	var want []string
 	for _, f := range model.KYCFieldNames() {

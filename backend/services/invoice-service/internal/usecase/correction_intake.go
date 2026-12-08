@@ -15,56 +15,37 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// CorrectionIntakeDeps 是組裝需要的五個讀取面。
-//
-// 刻意逐一列出而不是收一個大 Repository：介面越窄，「這一層會碰哪些東西」在型別上
-// 就越說得清楚（同 HealthProbe／TrackLister 的理由）。
 type CorrectionIntakeDeps struct {
 	Documents  domain.DocumentRepository
 	Operations domain.OperationRepository
 	Accounts   domain.ProviderAccountRepository
 	Tracks     TrackLister
-	// Corrections 供序列閘門判「這條鏈上有沒有進行中的更正」（#3087）。
-	// nil 容忍：既有測試與非 R04 路徑不需要它。
+
 	Corrections domain.CorrectionRequestRepository
-	// Preferences 是 R03 推導 carrier_selection_mode／buyer_invoice_preference_id
-	// 所需的常用發票資料（#3085）。
-	//
-	// 🔴 少了它，ReviseSnapshotInput 的四個欄位只能留空，而 order-service 驗
-	// invoice_kind 必填 ⇒ R03 一路回 400（包成 500 給買家）。
-	// 歸屬驗證在 SQL 述詞裡（identityFromPreference 的註解：Tier A），
-	// 這一層不得自己補 `if pref.BuyerID != buyerID`。
+
 	Preferences domain.BuyerPreferenceRepository
 }
 
-// CorrectionIntake 組裝並委派。
 type CorrectionIntake struct {
 	deps       CorrectionIntakeDeps
 	correction *Correction
 }
 
-// NewCorrectionIntake 建組裝層。
 func NewCorrectionIntake(deps CorrectionIntakeDeps, correction *Correction) *CorrectionIntake {
 	return &CorrectionIntake{deps: deps, correction: correction}
 }
 
-// SubmitCorrectionRequest 是端點 11 的原始輸入（handler 只做 proto→這個型別的轉換）。
 type SubmitCorrectionRequest struct {
 	BuyerID                 int64
 	OrderNo                 string
 	ExpectedSnapshotVersion int32
-	// NewInvoice 是買家改後的發票資料。沿用 checkout 的型別——那是本服務唯一一份
-	// 買家發票輸入的形狀，另立一份會讓兩邊的驗證規則漂移。
+
 	NewInvoice CheckoutInvoiceSpec
 	Reason     string
-	// IdempotencyKey 一路傳到 ORD.ReviseOrderInvoiceSnapshotInternal 當冪等鍵。
+
 	IdempotencyKey string
 }
 
-// SubmitCorrectionOutput 是端點 11 的回應素材。
-//
-// 🔴 handling_mode 與 status 的值域**零交集**（proto 註解逐字）：前者是「選定的做法」、
-// 後者是「做完了沒」。放同一格會讓前端分不出「要作廢重開」與「已作廢重開完成」。
 type SubmitCorrectionOutput struct {
 	CorrectionID int64
 	Route        CorrectionRoute
@@ -82,7 +63,6 @@ const (
 	correctionStatusVoidReissue        = "VOID_REISSUE_IN_PROGRESS"
 )
 
-// Submit 是端點 11 的入口：組裝 → 委派 → 折成回應素材。
 func (u *CorrectionIntake) Submit(ctx context.Context, req SubmitCorrectionRequest) (SubmitCorrectionOutput, error) {
 	docs, err := u.deps.Documents.ListOrderDocumentsForBuyer(ctx, req.OrderNo, req.BuyerID)
 	if err != nil {

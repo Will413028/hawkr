@@ -322,7 +322,6 @@ func TestConnectAuthorization(t *testing.T) {
 	wantCode(t, err, connect.CodeInternal, "")
 }
 
-// 地址上限（W4）在 Connect 上是 failed_precondition（要先刪掉一筆），帶給使用者看的 LocalizedMessage；預設頁大小一頁就是完整清單。
 func TestConnectAddressCap(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -618,8 +617,6 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
 }
 
-// 補貨訂閱以規格（SKU）為粒度（D26）：有貨的規格拒絕訂閱（failed_precondition，RESTOCK_SKU_IN_STOCK），不存在或不屬於該商品的規格是 not_found；
-// 缺貨的規格訂閱成功，清單帶 sku_id，取消只看 sku_id。
 func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -782,7 +779,6 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-// 追蹤的對象以 seller 模組判斷：開了店但還沒通過身分認證的店家不能追蹤，與不存在的店家同一個 not_found（不洩漏哪些店存在）。
 func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

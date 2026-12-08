@@ -33,34 +33,16 @@ import {
 	updateDelegationAuthorization,
 } from "@/services/delegated-operations";
 
-/**
- * 開通／調整代行授權範圍。
- *
- * 骨架沿用 `OperationPreflightDialog`：loading／blocked／表單三個狀態互斥，**blocked
- * 不會退化成一個看起來可以送出的表單**。這裡 blocked 的成因只有一個——拿不到能力
- * 目錄。目錄是依賴閉包的唯一權威（`GET …/capabilities`），沒有它就無從決定「勾了
- * A 要不要連帶勾 B」，而猜錯的兩種結果（畫面擋掉合法組合／放行後被 9287 拒絕）都
- * 不會有任何東西轉紅。因此是 fail-closed：不開表單，不退回本地表。
- *
- * ⚠️ 送出走 `fetch`（同源、不跨 host），與 `OperationPreflightDialog` 的原生表單
- * 導覽不同——那一支是因為跨 host 的 303 只有瀏覽器跟得動。
- *
- * ⚠️ 冪等鍵：**內容改變就換一把**（那是另一個請求，不該被上一個請求的冪等結果
- * 接住），但**送出失敗不換**（開通可能已經生效而回應沒送到，換鍵會讓後端把重試當成
- * 第二次開通並回 9285）。
- */
-
 interface CatalogLoadError {
 	title: string;
 	message: string;
 }
 
 interface DelegationAuthorizationDialogProps {
-	/** grant ＝ 首建或復權（後端以同一支作答，實際分支由回應的 outcome 回報）。 */
 	mode: "grant" | "update";
 	storeId: string;
 	storeName: string;
-	/** 目前這一列（可能是已撤回的舊列）。grant 模式僅供對照，不預填範圍。 */
+
 	current: DelegationAuthorization | null;
 	catalog?: DelegationCapabilityCatalog;
 	catalogLoading: boolean;
@@ -98,10 +80,7 @@ export default function DelegationAuthorizationDialog({
 	const [sourceReference, setSourceReference] = useState(
 		isUpdate && current ? current.sourceReference : "",
 	);
-	/**
-	 * 首次開通（含復權）一律從空集合開始 —— 設計書「首批一律最小必要子集」。預填上
-	 * 一次的範圍會讓「復權」實際上變成「原樣還原」，而撤回的理由往往正是範圍太寬。
-	 */
+
 	const [selected, setSelected] = useState<string[]>(
 		isUpdate && current ? current.grantedCapabilities : [],
 	);

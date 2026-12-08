@@ -9,7 +9,6 @@ export function cartSellerKeyOf(item: {
 	return item.sellerStoreId || item.sellerName || "unknown";
 }
 
-/** Select one store atomically. Other stores stay in the cart, unselected. */
 export function selectCartSeller(
 	items: CartItem[],
 	previous: CartSelection,
@@ -42,8 +41,6 @@ export function selectCartItem(
 	);
 }
 
-/** Reconcile server rows without undoing an explicit deselection or choosing
- * another store after removal. Only a new cart with no saved choice defaults. */
 export function reconcileCartSelection(
 	items: CartItem[],
 	previous: CartSelection,

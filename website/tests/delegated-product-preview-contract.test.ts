@@ -4,16 +4,6 @@ import { delegatedPreviewProduct } from "../features/delegated-operations/produc
 import type { DelegatedProductDetail } from "../features/delegated-operations/products/repo";
 import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutProps";
 
-/**
- * 代行商品預覽的欄名契約（56 號 §2.2 out-of-scope 第 13 列）。
- *
- * 預覽以**代行 GET 的 DTO** 自繪買家視角，而代行 DTO 與買家 PDP 的欄名在三處不同。
- * 這三處的共同特徵是 **接錯不會報錯**：`deriveDetailLayoutProps` 對讀不到的欄位一律
- * 給空值或 fallback，畫面照樣渲染 —— 圖庫空一片、規格叫「規格 1」。所以每一處各釘
- * 一條，而且**斷言的是 derive 之後的結果**（畫面真正吃到的東西），不是 mapper 的中間
- * 產物：只驗中間產物的話，derive 哪天改讀別的名字，這裡照樣是綠的。
- */
-
 const DETAIL: DelegatedProductDetail = {
 	productId: "7495464541774413824",
 	version: "19",
@@ -172,14 +162,6 @@ test("預覽注入 storeId，否則整張賣家卡不畫", () => {
 	assert.equal(withoutStore.sellerStoreId, "");
 });
 
-/**
- * 上面每一條驗的都是**送進 layout 的 props**。這一條驗的是 layout 真的把它畫出來、
- * 而且畫出來的東西**沒有任何一條通往買家公開面的連結**。
- *
- * 為什麼靜態 gate 之外還需要它：`tests/delegated-public-surface-exit.test.ts` 掃的是
- * 源碼字面值，而 `ProductDetailLayout` 的公開連結（麵包屑、購買盒的商品連結、賣家卡）
- * 是**由 props 決定**的 —— `previewMode` 沒有守住哪一條，源碼掃描完全看不出來。
- */
 test("預覽真的渲染得出來，且畫面上沒有通往買家公開面的連結", async () => {
 	const React = (await import("react")).default;
 	mock.module("next/image", {
@@ -286,17 +268,6 @@ test("預覽真的渲染得出來，且畫面上沒有通往買家公開面的�
 	);
 });
 
-/**
- * 預覽存在的理由本身：「這個商品買家買不買得到」。
- *
- * ⚠️ 這一條的失敗方向是最壞的那一邊。`deriveDetailLayoutProps` 的判定是
- * `product.purchasable !== false` —— 欄位**缺席就恆為 true**，於是未上架商品的預覽
- * 會顯示成「可以購買」，而那正是這個畫面要回答的那個問題。
- *
- * 2026-08-19 dev 實測就踩到：gateway 已於 #2479 補上 `purchasable`／`publicationState`
- * 兩欄，但前端 DTO 與 mapper 都沒接 ⇒ 未啟用商品的預覽購買區塊與可買商品長得一樣，
- * 只靠按鈕 disabled 與兩句文字撐著。兩半各自正確，組合起來是不完整的。
- */
 test("預覽映射：purchasable=false 必須傳到 derive 之後（漏掉＝草稿顯示成可以購買）", () => {
 	assert.equal(
 		delegatedPreviewProduct(DETAIL, "2685914682").purchasable,

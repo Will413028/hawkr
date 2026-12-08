@@ -465,9 +465,6 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	}
 }
 
-// 評分 worker 的並行安全：租約逾期被第二個 worker 接手時，兩個處理同一商品的 transaction 以 catalog 商品列的行鎖序列化，
-// 後拿到鎖的重讀統計，最終是最新的評分，不被先讀統計、後寫入的舊值覆蓋。
-// 決定性：第一個 worker 停在 SetRating 之前（已鎖商品列、已讀統計），第二個 worker 啟動後，等它要嘛呼叫了 LockProduct（被鎖擋住）要嘛已經做完，才放行第一個。
 func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

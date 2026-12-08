@@ -21,7 +21,6 @@ var pureHelpers = []string{
 	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "moderationReportReceivedIntent", "socialAuthorBuyer", "messageAuthorBuyer", "string",
 }
 
-// 治理訂閱者同樣在來源的 transaction 內執行：只准呼叫 Accept（每個函式語法上剛好一處）與純函式，不讀別的模組、不碰資料庫。
 func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
 	fns, imports := funcs(t, "subscribers_governance.go")
 	if len(fns) < 27 {
@@ -55,7 +54,6 @@ func TestGovernanceIntentHelpersArePure(t *testing.T) {
 	}
 }
 
-// 註冊表的字串值與擁有模組的列舉值一致（註冊表不 import 來源模組，這裡是兩邊唯一的對照）。
 func TestRegistryValuesMatchTheOwnersEnums(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
 		{registry.MeasureKindWarning, string(seller.MeasureWarning)},
@@ -98,7 +96,6 @@ func render(t *testing.T, typ string, params any, l uitext.Locale) error {
 	return err
 }
 
-// 擁有模組的每個列舉值都有文案：措施種類、請求種類、詢問種類、檢舉結果、代行動作；文案缺任何一個就紅，不在執行期才發現。
 func TestEveryOwnerEnumValueRenders(t *testing.T) {
 	at := time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
@@ -157,7 +154,6 @@ func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 	}
 }
 
-// 接受與駁回的裁定都是 store_measure_request_decided（冪等鍵是請求 ID，參數帶裁定，D3）；其他裁定是錯誤。
 func TestRequestDecidedIntentRegistersEveryDecisionAsRequestDecided(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
 	req := uuid.MustParse("0190a000-0000-7000-8000-000000000003")
@@ -181,7 +177,6 @@ func TestRequestDecidedIntentRegistersEveryDecisionAsRequestDecided(t *testing.T
 	}
 }
 
-// 接受申覆的撤銷、接受解除請求的結束由裁定通知，不另發；其他撤銷原因與管理員直接結束照常通知。
 func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
 	for _, r := range seller.RevokeReasonValues() {
 		if got, want := measureRevokedNotified(seller.MeasureRevoked{Reason: r}), r != seller.RevokeAppealAccepted; got != want {
@@ -211,7 +206,6 @@ func TestModerationReportReceivedIntentSplitsBuyerAndStoreReporters(t *testing.T
 	}
 }
 
-// 作者通知只給買家作者：店家作者（社群留言、聊天訊息）不通知，店家內容走 seller 的措施。
 func TestAuthorNoticesAreOnlyForBuyerAuthors(t *testing.T) {
 	if id, ok := socialAuthorBuyer(social.Actor{Kind: social.ActorBuyer, ID: 7}); !ok || id != 7 {
 		t.Errorf("買家作者：%d %v", id, ok)

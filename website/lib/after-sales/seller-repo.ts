@@ -1,16 +1,3 @@
-/**
- * Seller-side after-sale API.
- *
- *   GET  /app/seller/after_sales?page=&page_size=&status= — list cases
- *   GET  /app/seller/after_sales/{caseNo}                 — case detail
- *   POST /app/seller/after_sales/{caseNo}/resolve         — 6 decisions
- *   POST /app/seller/after_sales/{caseNo}/confirm_receipt — receive + inspect
- *
- * The list pulls a single page of 100 — matches the APP `keepAlive` cache and
- * is plenty for the typical seller. Soft-fails to empty on 404 so the order
- * page keeps rendering before the endpoint is live on an env.
- */
-
 import { apiClient } from "../api/client";
 import { normalizeArbitration, normalizeDetail } from "./normalize";
 import { fetchAfterSaleList } from "./shared";
@@ -31,7 +18,6 @@ export function fetchSellerAfterSales(
 	});
 }
 
-/** GET /app/seller/after_sales/{caseNo} — full case detail (seller view). */
 export async function fetchSellerAfterSaleDetail(
 	caseNo: string,
 ): Promise<AfterSaleDetail> {
@@ -42,13 +28,11 @@ export async function fetchSellerAfterSaleDetail(
 }
 
 export interface ResolveResult {
-	/** 7-11 return code surfaced in the success toast, when present. */
 	returnShipmentNo?: string;
 	partnerId?: string;
 	validationNo?: string;
 }
 
-/** POST .../resolve — apply one of the 6 seller decisions. */
 export async function resolveAfterSale(
 	input: ResolveAfterSaleInput,
 ): Promise<ResolveResult> {
@@ -72,8 +56,6 @@ export async function resolveAfterSale(
 	};
 }
 
-/** POST .../confirm_receipt — confirm return received + run refund, with
- * optional inspection deduction. */
 export async function confirmReceipt(
 	input: ConfirmReceiptInput,
 ): Promise<boolean> {
@@ -90,7 +72,6 @@ export async function confirmReceipt(
 	return true;
 }
 
-/** GET /app/seller/after_sales/{caseNo}/arbitration — seller arbitration view. */
 export async function fetchSellerAfterSaleArbitration(
 	caseNo: string,
 ): Promise<AfterSaleArbitration> {
@@ -100,6 +81,4 @@ export async function fetchSellerAfterSaleArbitration(
 	return normalizeArbitration(env.data ?? {});
 }
 
-/** @deprecated Use {@link fetchSellerAfterSaleDetail}. Kept for the old
- * `lib/seller/after-sales` import surface. */
 export const fetchAfterSaleDetail = fetchSellerAfterSaleDetail;

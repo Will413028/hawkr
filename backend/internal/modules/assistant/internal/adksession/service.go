@@ -1,10 +1,3 @@
-// Package adksession 以 pgx 實作 ADK v2 的 session.Service（A9-D5、A9-D19 S7）。
-//
-// 四張表（sessions、events、app_states、user_states）在 assistant 的 schema（形狀見 assistant 的 db/schema.sql），
-// 本套件不擁有任何表，只服務 assistant 模組。
-//
-// 驗收是 ADK 公開的 session/sessiontestsuite.RunServiceTests（assistant 的 session_integration_test.go，在 CI 的 Postgres 上跑）。
-// 寫入都在 db.InTx 內，transaction 內沒有任何外部 provider 呼叫（backend/AGENTS.md 規則 5）。
 package adksession
 
 import (
@@ -23,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Service 實作 session.Service。
 type Service struct {
 	db *db.DB
 	q  *queries
@@ -31,17 +23,12 @@ type Service struct {
 
 var _ session.Service = (*Service)(nil)
 
-// New 建立 session service。
 func New(d *db.DB) *Service {
 	return &Service{db: d, q: newQueries(d.Conn)}
 }
 
-// ErrInOuterTx 是在已有 transaction 的 ctx 上呼叫 Create 或 AppendEvent 時回傳的錯誤：這兩個方法在提交後才更新
-// 傳入或回傳的 live session，外層 transaction 之後 rollback 會讓記憶體與資料庫分岔，所以必須是最上層的呼叫。
 var ErrInOuterTx = errors.New("adksession：寫入不能開在外層 transaction 內")
 
-// ErrEventExists 是 event id 已存在於該 session 時回傳（以 errors.Is 判斷）。InsertEvent 用 ON CONFLICT DO NOTHING
-// 看影響列數，不依賴解析驅動回傳的 unique violation 錯誤。
 var ErrEventExists = errors.New("adksession：event 已存在")
 
 func requireNoOuterTx(ctx context.Context) error {
@@ -76,8 +63,6 @@ func unmarshalState(b []byte) (map[string]any, error) {
 	return m, nil
 }
 
-// Create 建立 session。同一個 (AppName, UserID, SessionID) 已存在時回錯，不覆蓋。
-// 初始 state 依前綴分流：app:、user: 寫進共用的 app、user 層，temp: 丟棄，其餘是 session 層。
 func (s *Service) Create(ctx context.Context, req *session.CreateRequest) (*session.CreateResponse, error) {
 	if req.AppName == "" || req.UserID == "" {
 		return nil, fmt.Errorf("app_name and user_id are required, got app_name: %q, user_id: %q", req.AppName, req.UserID)
@@ -153,8 +138,6 @@ func toLive(appName, userID, id string, sess, app, user []byte, updatedAt time.T
 	return &liveSession{appName: appName, userID: userID, sessionID: id, state: mergeStates(am, um, sm), updatedAt: updatedAt}, nil
 }
 
-// Get 取 session 與它的 events（時間由舊到新）。NumRecentEvents 與 After 同時給時，先篩 After 再取最近 N 筆。
-// 不存在或屬於別的使用者時回傳包裝 session.ErrNotFound 的錯誤。
 func (s *Service) Get(ctx context.Context, req *session.GetRequest) (*session.GetResponse, error) {
 	if req.AppName == "" || req.UserID == "" || req.SessionID == "" {
 		return nil, fmt.Errorf("app_name, user_id, session_id are required, got app_name: %q, user_id: %q, session_id: %q", req.AppName, req.UserID, req.SessionID)
@@ -209,7 +192,6 @@ func (s *Service) getInSnapshot(ctx context.Context, req *session.GetRequest) (*
 	return live, nil
 }
 
-// List 列出 app 的 sessions，不含 events。UserID 為空時列出該 app 全部使用者的 sessions。
 func (s *Service) List(ctx context.Context, req *session.ListRequest) (*session.ListResponse, error) {
 	if req.AppName == "" {
 		return nil, fmt.Errorf("app_name is required, got app_name: %q", req.AppName)
@@ -229,7 +211,6 @@ func (s *Service) List(ctx context.Context, req *session.ListRequest) (*session.
 	return &session.ListResponse{Sessions: out}, nil
 }
 
-// Delete 刪除 session（events 由 FK 連帶刪除）。不存在或屬於別的使用者時不是錯誤。
 func (s *Service) Delete(ctx context.Context, req *session.DeleteRequest) error {
 	if req.AppName == "" || req.UserID == "" || req.SessionID == "" {
 		return fmt.Errorf("app_name, user_id, session_id are required, got app_name: %q, user_id: %q, session_id: %q", req.AppName, req.UserID, req.SessionID)
@@ -240,10 +221,6 @@ func (s *Service) Delete(ctx context.Context, req *session.DeleteRequest) error 
 	return nil
 }
 
-// AppendEvent 把 event 寫進 session：partial event 不寫；沒有 ID 的補 ID（就地）；時間截到微秒（就地，
-// 與 timestamptz 精度一致）；StateDelta 的 temp: key 在寫入前剝除。state delta 依前綴合併進 session、app、user 層，
-// 合併在 SQL 內完成（jsonb 的 ||），不是讀出再寫回，所以並行的 append 不會互相蓋掉 key。
-// session 不存在時回傳包裝 session.ErrNotFound 的錯誤。
 func (s *Service) AppendEvent(ctx context.Context, cur session.Session, ev *session.Event) error {
 	if cur == nil {
 		return fmt.Errorf("session is nil")

@@ -1,8 +1,3 @@
-/**
- * 帳號的聯絡信箱（identity 的 `GetContactEmail`／`SetContactEmail`）：賣家的收款帳戶聯絡人用它。
- * provider 驗證過的信箱唯讀；沒有的時候賣家自己填，未驗證。送出平台審核（`SubmitKYC`）之前要有其中之一。
- */
-
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
@@ -15,11 +10,10 @@ import { authedTransport } from "@/lib/connect/transport";
 
 export interface AccountContactEmail {
 	email: string;
-	/** `verified`：provider 驗證過、唯讀；`self-entered`：賣家自己填的，可以改。 */
+
 	source: "verified" | "self-entered";
 }
 
-/** 伺服器的格式規則：去前後空白、轉小寫後至多 254 字，`local@domain` 且網域要有點。 */
 export const CONTACT_EMAIL_MAX_LENGTH = 254;
 const CONTACT_EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 
@@ -55,13 +49,11 @@ function contactOf(
 	}
 }
 
-/** 目前的聯絡信箱；帳號還沒有是 null。 */
 export async function fetchContactEmail(): Promise<AccountContactEmail | null> {
 	const res = await identityApp().getContactEmail({});
 	return contactOf(res.contactEmail);
 }
 
-/** 設定自填的聯絡信箱（帳號有 provider 驗證過的信箱時伺服器拒絕）。 */
 export async function setContactEmail(
 	email: string,
 ): Promise<AccountContactEmail> {
@@ -73,7 +65,6 @@ export async function setContactEmail(
 	return contact;
 }
 
-/** `SubmitKYC` 回 failed_precondition 加 reason CONTACT_EMAIL_REQUIRED；顯示的文字由錯誤分類（伺服器的 LocalizedMessage 或預設文字）決定。 */
 export function isContactEmailRequired(error: unknown): boolean {
 	const e = ConnectError.from(error);
 	if (e.code !== Code.FailedPrecondition) return false;

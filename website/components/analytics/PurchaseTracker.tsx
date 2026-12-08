@@ -9,12 +9,6 @@ import {
 } from "@/lib/analytics/purchase-store";
 import { fetchOrder } from "@/lib/orders/repo";
 
-/**
- * Fires one GA4 purchase per order. Arrival at /checkout/success ⇒ paid
- * (the payment step routes only paid orders there), so no status re-check
- * is needed. Order numbers come from sessionStorage (set at confirm); falls back to the URL order param.
- * Dedup is per-orderNo so a refresh does not re-fire.
- */
 export default function PurchaseTracker({
 	fallbackOrderNo,
 }: {

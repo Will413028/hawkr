@@ -21,10 +21,6 @@ import {
 import { uploadInquiryEvidence } from "./inquiryEvidenceUpload";
 import { itemErrorsByToken, replyDraftState } from "./inquiryReply";
 
-/**
- * 詢問的回覆表單：一則內文加最多 `replyAttachmentMax` 張機敏附件。一則詢問只能回覆一次（送出後表單消失，改顯示已回覆）；
- * 送出失敗若是已被回覆或撤回，重讀後依伺服器的 `canReply` 關閉表單。
- */
 export default function InquiryReplyForm({
 	inquiry,
 }: {

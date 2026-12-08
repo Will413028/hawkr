@@ -66,7 +66,6 @@ func (f *fakeAdminRoles) RevokeAdminRole(context.Context, identity.AdminRoleChan
 	return f.revoke, f.err
 }
 
-// 撤掉之後沒有任何管理員持有該角色時印出警告（允許，CLI 本身就是 break-glass）；還有人持有時不警告。
 func TestApplyAdminRoleWarnsWhenTheLastOwnerIsRevoked(t *testing.T) {
 	in := identity.AdminRoleChangeInput{AdminID: 7, Role: adminperm.RoleOwner}
 	for _, tc := range []struct {

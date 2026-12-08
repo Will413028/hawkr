@@ -132,7 +132,6 @@ func TestTaxEvidenceFile_ReadsDocumentAtPosition(t *testing.T) {
 	}
 }
 
-// 位置語意與 GetTaxReview 的 document_id 同源：同一份 profile 取 EvidenceKeys 的 i+1。
 func TestTaxEvidenceFile_PositionMatchesEvidenceKeysOrder(t *testing.T) {
 	uc, m, _ := newTaxEvidenceFixture()
 	keys := profileWithKeys(5000, "secure/certification/a.png", "secure/certification/b.png").EvidenceKeys()
@@ -177,7 +176,6 @@ func TestTaxEvidenceFile_NotFoundCellsNeverReachMedia(t *testing.T) {
 	}
 }
 
-// 兩個 store 各自的第 1 份必須對到各自 profile 的 key 與 id，不得串用。
 func TestTaxEvidenceFile_StoreScopesTheProfile(t *testing.T) {
 	uc, m, _ := newTaxEvidenceFixture()
 	if _, err := uc.Read(context.Background(), testAdmin, 200, 1); err != nil {

@@ -4,22 +4,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * 商店設定：**同一次載入內的第二次寫入必須帶新版本**（56 號 §3.4 樂觀鎖）。
- *
- * 這一頁在一次載入內可以連續寫三種東西 —— 儲存商店資訊、換頭像、換封面 —— 而每一次
- * 成功都會把店面版本推進一格。原本三支資料層方法都回 `void`，把後端已經送回來的
- * `version` 當場丟掉，於是第二次送出帶的仍是頁面剛載入時那個版本 ⇒ **必 9266「資料
- * 已被更新」**。它的難堪之處在於現場只有代行者一個人在改：訊息指向「有人搶先改了」，
- * 實際上搶先的是他自己的上一次儲存，而且每撞一次就在稽核表留下一列 FAILED。
- *
- * ⚠️ **不得改用「背景 refetch 回來就把版本抄進表單」的一行修法。** `useSellerSelf`
- * 有 `staleTime` ＋ `refetchOnWindowFocus`：那等於在代行者切回分頁的那一刻，把賣家
- * 這段期間的修改當成自己的版本 —— 送出時 `expectedVersion` 相符、回 `code: 0`，
- * 樂觀鎖從此永遠不會擋。那是拿「一個會被擋下來的錯誤」換「一次無聲的覆寫」。
- * 所以本檔第二節反向釘住：etag 只在第一次載入、或版本衝突之後才從 refetch 採用。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const PROFILE_CLIENT = "features/seller-center/profile/SellerProfileClient.tsx";
@@ -29,19 +13,6 @@ function read(file: string): string {
 	return readFileSync(join(ROOT, file), "utf8");
 }
 
-/**
- * 這個 repo 沒有 DOM 測試環境（`vitest.config.ts` 是 `environment: "node"`，也沒有
- * jsdom／testing-library），連續兩次儲存無法真的點兩下驗證。所以接線這一段改用
- * 這個 repo 既有的原始碼掃描形式釘住 —— 它擋不住邏輯寫錯，但擋得住「整條接線被拿掉」
- * 與「有人把版本改回從 refetch 抄」這兩種讓 bug 原樣長回來的改法。
- */
-
-/**
- * 抓出「採用伺服器 etag」那支 effect 的**程式碼**（註解剝掉）。
- *
- * 剝註解不是為了整潔：那一段旁邊的說明文字本身就在講「etag 為什麼不能每次都抄」，
- * 不剝掉的話述詞會被自己的說明打到，變成一支恆紅、於是遲早被人放寬的測試。
- */
 function etagEffectCode(source: string): string {
 	const start = source.indexOf(
 		"React.useEffect(() => {\n\t\tif (serverEtag && etag === null)",

@@ -2,13 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { storeSeoDescription, storeSeoTitle } from "../lib/seo/store-summary";
 
-/**
- * The store page's title and description are generated from what the page
- * shows; there is no stored override (ADR 2026-10-09-store-seo-platform-
- * generated). Expected strings are written out in full on purpose: deriving
- * them from the function's own pieces would agree with any regression.
- */
-
 const farm = { name: "範例鮮果", county: "花蓮縣", town: "壽豐鄉" };
 
 test("title is name, location and the brand, each once", () => {

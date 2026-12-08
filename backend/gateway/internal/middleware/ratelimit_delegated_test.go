@@ -49,11 +49,6 @@ func doRL(r *gin.Engine, method, url string) *httptest.ResponseRecorder {
 	return w
 }
 
-// 56 號 §6.1.0 行 2317：代行沿用既有 tierDefault，而「9273 即該既有 tier 觸發時回傳的
-// 業務碼」。實作原本一路送裸 429，於是 §6.5.1 登錄的 9273 在整個 repo 沒有 emitter，
-// 前端為它寫的「倒數後安全重試、不得重複 mutation」分支永遠不會被觸發。
-//
-// ⚠️ HTTP 仍必須是 429：bizhttp.go 對 9273 登錄的就是 429，改動的只有業務碼。
 func TestRateLimiter_DelegatedRouteReturnsDelegationRateLimited(t *testing.T) {
 	middleware.RegisterDelegatedRoute(http.MethodGet, delegatedProductsRoute)
 
@@ -82,8 +77,6 @@ func TestRateLimiter_DelegatedRouteReturnsDelegationRateLimited(t *testing.T) {
 	}
 }
 
-// 反向：同一段路徑下的非代行管理端點不得被順手改碼。9273 的語意是「代行工作階段被
-// 節流」，發到一支與代行無關的端點上會讓前端誤判成代行狀態出了事。
 func TestRateLimiter_NonDelegatedAdminRouteKeepsPlain429(t *testing.T) {
 	middleware.RegisterDelegatedRoute(http.MethodGet, delegatedProductsRoute)
 
@@ -110,9 +103,6 @@ func TestRateLimiter_NonDelegatedAdminRouteKeepsPlain429(t *testing.T) {
 	}
 }
 
-// auth-failure 軸與 tier 額度是兩個不同的軸，但對呼叫端的意思相同（被節流了，倒數後
-// 再來）。代行路由上兩條 429 分支共用 9273，否則同一組端點的同一個 HTTP status 會帶
-// 兩種業務碼，其中一種還沒登錄。要分辨成因用 message 與 block log 的 reason 欄。
 func TestRateLimiter_DelegatedAuthFailureBranchAlsoReturns9273(t *testing.T) {
 	middleware.RegisterDelegatedRoute(http.MethodGet, delegatedProductsRoute)
 
@@ -141,7 +131,6 @@ func TestRateLimiter_DelegatedAuthFailureBranchAlsoReturns9273(t *testing.T) {
 	}
 }
 
-// 未匹配任何路由（404，FullPath 為空）不得被判成代行——那是 raw URL 判斷才會犯的錯。
 func TestIsDelegatedRoute_UnmatchedRouteIsNotDelegated(t *testing.T) {
 	middleware.RegisterDelegatedRoute(http.MethodGet, delegatedProductsRoute)
 

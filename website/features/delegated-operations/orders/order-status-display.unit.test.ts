@@ -7,12 +7,6 @@ import {
 } from "./display";
 import { EMPTY_DELEGATED_ORDER_FILTERS } from "./filters";
 
-/**
- * 終態訂單曾在列表每一列與詳情卡上被宣告「僅賣家可出貨／出貨、取號、叫件與確認寄出
- * 僅能由賣家帳號執行」。那句話對一筆已取消的訂單是雙重錯誤：CTA 不是因為權限才沒有，
- * 而且賣家本人也出不了貨 —— 正是 §8.1.1「不要在畫面上宣告這裡有出貨功能只是你沒權限」
- * 要防的形狀。判準抽在這裡，兩個呼叫端（列表列、詳情卡）共用同一份。
- */
 describe("isTerminalOrderStatus", () => {
 	it("CodeMeta 標了（終態）的三個為真", () => {
 		expect(isTerminalOrderStatus(OrderStatus.COMPLETED)).toBe(true);
@@ -42,10 +36,6 @@ describe("isTerminalOrderStatus", () => {
 	});
 });
 
-/**
- * 取消說明要與賣家中心詳情頁讀到的是同一句話：代行者與賣家對同一筆訂單溝通時，
- * 兩邊看到不同措辭就對不上。
- */
 describe("formatCancelNote", () => {
 	it("系統排程取消：角色 ＋ 原因", () => {
 		expect(formatCancelNote(OrderCancelByRole.SYSTEM, "9101", "")).toBe(
@@ -81,12 +71,6 @@ describe("formatCancelNote", () => {
 		);
 	});
 
-	/**
-	 * 後端系統取消把「角色＋原因」再抄一次進備註（`SellerCancelService:220`
-	 * ＝ `"系統自動取消：" + label`），dev 實測整句是
-	 * 「系統自動取消訂單：出貨逾時自動取消：系統自動取消：出貨逾時自動取消」。
-	 * 「備註 === 原因」擋不住它 —— 備註是超集不是相等。
-	 */
 	it("備註是「角色：原因」的複述時整段丟掉", () => {
 		expect(
 			formatCancelNote(
@@ -128,13 +112,6 @@ describe("formatCancelNote", () => {
 	});
 });
 
-/**
- * 零筆訂單有兩種完全不同的意思，不得共用一個畫面。
- *
- * dev 實測：這家店「全部訂單 81」，篩「部分退款」零命中，畫面卻是變體預設的
- * 「目前沒有訂單／買家下單後會自動出現在這裡」—— 對讀畫面的平台管理員來說，那是在
- * 宣稱這家店還沒開始賣，而正確的下一步（清掉篩選）也就想不到。
- */
 describe("delegatedOrdersEmptyCopy", () => {
 	const noFilter = EMPTY_DELEGATED_ORDER_FILTERS;
 	const withStatus = { ...noFilter, status: OrderStatus.PARTIALLY_REFUNDED };
@@ -165,11 +142,6 @@ describe("delegatedOrdersEmptyCopy", () => {
 		}
 	});
 
-	/**
-	 * `status` 是空的、但關鍵字或日期把清單篩成零筆 —— 只看 `status` 的舊判準會在這裡
-	 * 退回「目前沒有訂單」，也就是替目標店家宣稱它還沒開始賣。這幾條把新的兩個外殼
-	 * 一起釘住。
-	 */
 	it("只打了關鍵字而零筆時，講出是哪個關鍵字沒命中", () => {
 		const copy = delegatedOrdersEmptyCopy({ ...noFilter, keyword: "番茄" });
 		expect(copy?.description).toContain("番茄");

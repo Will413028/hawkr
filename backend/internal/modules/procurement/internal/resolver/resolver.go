@@ -1,10 +1,3 @@
-// Package resolver 把買家的品項用詞對到平台分類樹的節點（A9-D7）：分類樹加人工同義詞，沒有農產別名層。
-//
-// 買家的用詞不會被覆寫（AD3）：先以買家的原詞比對分類名稱；原詞有命中就只用它，同義詞不被查閱。原詞完全沒有命中時，
-// 才查人工同義詞，以同義詞指向的名稱比對。Resolution.BuyerTerm 永遠是買家的原詞（去頭尾空白），不論怎麼命中。
-// 同義詞放在本目錄的 synonyms.json（go:embed），空表起步，不沿用農產內容（A9-D19 S8）。
-//
-// 分類樹由 TaxonomyReader 提供（catalog 搬進單體前是 internal/legacy 的 client，經 internal/app 轉接），經單一 in-process 快取：TTL 過期後仍回舊樹並在背景更新，失敗退避（B8；catalog 搬進單體時整段刪除）。
 package resolver
 
 import (
@@ -22,69 +15,59 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Node 是分類樹的一個節點；ParentID 是 nil 表示根。
 type Node struct {
 	ID       uuid.UUID
 	ParentID *uuid.UUID
 	Name     string
 }
 
-// TaxonomyReader 讀平台的啟用分類樹（扁平節點）。
 type TaxonomyReader interface {
 	CategoryTree(ctx context.Context) ([]Node, error)
 }
 
-// Via 是命中的方式。
 type Via string
 
 const (
-	// ViaExact 是買家的原詞直接命中分類名稱。
 	ViaExact Via = "EXACT"
-	// ViaSynonym 是原詞沒有命中、經人工同義詞命中。
+
 	ViaSynonym Via = "SYNONYM"
 )
 
-// Match 是命中的一個分類。
 type Match struct {
 	CategoryID uuid.UUID
 	Name       string
-	// Path 是從根到這個節點的名稱，以「 > 」串接。
+
 	Path string
 	Via  Via
-	// RootID、RootName 是路徑最上層（大類）的節點；根節點自己的 RootID 是自己的 ID。
+
 	RootID   uuid.UUID
 	RootName string
-	// Leaf 是這個節點沒有子節點（末層品項）。
+
 	Leaf bool
 }
 
-// Resolution 是一次解析的結果。
 type Resolution struct {
-	// BuyerTerm 是買家的原詞（去頭尾空白），不被同義詞覆寫。
 	BuyerTerm string
 	Matches   []Match
 }
 
 const (
-	// TreeTTL 是分類樹快取的存活時間。
 	TreeTTL = 30 * time.Second
-	// LoadTimeout 是一次讀分類樹的上限。
+
 	LoadTimeout = 30 * time.Second
-	// RetryBackoff 是讀取失敗後不再發起讀取的時間。
+
 	RetryBackoff = 10 * time.Second
 )
 
 //go:embed synonyms.json
 var embeddedSynonyms []byte
 
-// Synonyms 是正規化後的詞到分類名稱清單的對照。
 type Synonyms map[string][]string
 
 type synonymFile struct {
 	Synonyms map[string][]string `json:"synonyms"`
 }
 
-// LoadSynonyms 解析並驗證同義詞檔：詞與目標都非空、詞已經是正規化形式、不指向自己。
 func LoadSynonyms(data []byte) (Synonyms, error) {
 	var f synonymFile
 	if err := json.Unmarshal(data, &f); err != nil {
@@ -111,7 +94,6 @@ func LoadSynonyms(data []byte) (Synonyms, error) {
 	return out, nil
 }
 
-// EmbeddedSynonyms 回傳內嵌的人工同義詞；檔案不合法是程式錯誤。
 func EmbeddedSynonyms() Synonyms {
 	s, err := LoadSynonyms(embeddedSynonyms)
 	if err != nil {
@@ -120,7 +102,6 @@ func EmbeddedSynonyms() Synonyms {
 	return s
 }
 
-// Resolver 解析買家用詞。
 type Resolver struct {
 	reader   TaxonomyReader
 	synonyms Synonyms
@@ -137,15 +118,12 @@ type Resolver struct {
 	beforeWait func()
 }
 
-// New 建立解析器；now 是模組注入的時鐘（快取的 TTL 用它判斷）。
 func New(reader TaxonomyReader, syn Synonyms, now func() time.Time) *Resolver {
 	return &Resolver{reader: reader, synonyms: syn, now: now}
 }
 
-// ErrEmptyTerm 是買家的用詞去掉空白後是空的。
 var ErrEmptyTerm = errors.New("resolver：用詞是空的")
 
-// Resolve 解析一個用詞。沒有命中不是錯誤（Matches 為空）；讀不到分類樹回錯誤。
 func (r *Resolver) Resolve(ctx context.Context, term string) (Resolution, error) {
 	buyerTerm := strings.TrimSpace(term)
 	if buyerTerm == "" {
@@ -166,7 +144,6 @@ func (r *Resolver) Resolve(ctx context.Context, term string) (Resolution, error)
 	return res, nil
 }
 
-// Leaves 回傳大類 rootID 底下的末層節點（不含大類自己），順序依分類樹讀取結果。
 func (r *Resolver) Leaves(ctx context.Context, rootID uuid.UUID) ([]Match, error) {
 	idx, err := r.index(ctx)
 	if err != nil {
@@ -185,7 +162,6 @@ func (r *Resolver) Leaves(ctx context.Context, rootID uuid.UUID) ([]Match, error
 	return out, nil
 }
 
-// Leaf 以分類 ID 查現行分類樹：節點存在而且是末層（沒有子節點）才回 true。
 func (r *Resolver) Leaf(ctx context.Context, categoryID uuid.UUID) (Match, bool, error) {
 	idx, err := r.index(ctx)
 	if err != nil {
@@ -194,8 +170,6 @@ func (r *Resolver) Leaf(ctx context.Context, categoryID uuid.UUID) (Match, bool,
 	return leafIn(idx, categoryID)
 }
 
-// LeafAsOf 與 Leaf 相同，但答案一定來自「開始讀取的時間不早於 notBefore」且仍在 TTL 之內的分類樹：快取樹較舊或已過期時同步等一次讀取，
-// 失敗（含退避期間）回錯誤，不退回舊樹。給「答案會決定破壞性動作」或「必須看得到某個時間點之前建立的分類」的呼叫端用；Leaf 的 stale-while-revalidate 語意不變。
 func (r *Resolver) LeafAsOf(ctx context.Context, categoryID uuid.UUID, notBefore time.Time) (Match, bool, error) {
 	idx, err := r.indexAsOf(ctx, notBefore)
 	if err != nil {

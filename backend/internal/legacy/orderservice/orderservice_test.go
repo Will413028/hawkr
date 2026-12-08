@@ -205,7 +205,6 @@ func TestHasOpenStoreOrders(t *testing.T) {
 	}
 }
 
-// 篩選條件必須含 0（待付款）與每一個未結狀態，且不含任何已結的狀態：它是這個檢查的核心。
 func TestStoreOrderFilterIsExactlyTheOpenStatuses(t *testing.T) {
 	if openStatusFilter != "0,10,20,30,32,35,40" {
 		t.Fatalf("filter=%q", openStatusFilter)

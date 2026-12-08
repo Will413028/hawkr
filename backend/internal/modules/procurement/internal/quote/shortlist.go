@@ -13,8 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// PutShortlist 把賣家回價的一個版本放進入圍清單；同一則回價已在清單時換成這個版本（A9-D31 Q12，唯一鍵 (request_id, seller_response_id)），回掛著的版本。
-// 版本號不是正數回 INVALID_ARGUMENT（seller_response_version）；回價不屬於這位買家的這張需求、或沒有這個版本回 NOT_FOUND。
 func (s Service) PutShortlist(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
 	if version <= 0 {
 		return model.ShortlistEntry{}, apperr.InvalidInputOn([]string{"seller_response_version"}, "seller_response_version 必須是正整數")
@@ -40,8 +38,6 @@ func (s Service) PutShortlist(ctx context.Context, buyerID int64, requestID, sel
 	return out, err
 }
 
-// DeleteShortlist 把賣家回價從入圍清單移除（目標狀態的方法，不在清單時結果相同，Present 為 false）；Version 是被移除那一列掛的版本，不在清單時是請求帶的版本。
-// 需求不屬於這位買家回 NOT_FOUND；版本號不是正數回 INVALID_ARGUMENT（seller_response_version）。
 func (s Service) DeleteShortlist(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
 	if version <= 0 {
 		return model.ShortlistEntry{}, apperr.InvalidInputOn([]string{"seller_response_version"}, "seller_response_version 必須是正整數")

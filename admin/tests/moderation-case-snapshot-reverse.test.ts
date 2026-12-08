@@ -35,8 +35,6 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 
-/** 案件詳情：被檢舉內容快照（五種 oneof、聊天前後文與墓碑）與撤銷隱藏。 */
-
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 	ToastProvider: unknown;
 };

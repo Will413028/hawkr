@@ -1,14 +1,8 @@
-/** BuyerAppService restock methods; subscription state is separate from favorites. */
-
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { RestockSubscription } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { buyerAppClient } from "../connect/buyer";
 import { imageUri } from "../media/image";
 
-/**
- * Subscribe the current buyer to restock notifications for one SKU of a product.
- * Idempotent — backend returns the existing subscription if already ACTIVE.
- */
 export async function subscribeRestock(
 	productId: number | string,
 	skuId: number | string,
@@ -19,10 +13,6 @@ export async function subscribeRestock(
 	});
 }
 
-/**
- * Unsubscribe (cancel) the current buyer's restock subscription for this
- * SKU. Idempotent — backend returns 200 even if no subscription exists.
- */
 export async function unsubscribeRestock(
 	skuId: number | string,
 ): Promise<void> {
@@ -37,7 +27,7 @@ export interface RestockSubscriptionItem {
 	productImage: string;
 	productStatus: string;
 	createdAt: string;
-	/** ProductStatus == "4004" AND !deleted — purchasable right now. */
+
 	available: boolean;
 }
 
@@ -64,11 +54,6 @@ export interface RestockListPage {
 	nextCursorId: string;
 }
 
-/**
- * GET buyer's ACTIVE restock subscriptions, cursor-paginated.
- * Backend response carries enrichment best-effort — product enrich failure
- * leaves productName / productImage as empty strings (still safe to render).
- */
 export async function fetchRestockSubscriptions(
 	opts: { cursorId?: string; pageSize?: number } = {},
 ): Promise<RestockListPage> {

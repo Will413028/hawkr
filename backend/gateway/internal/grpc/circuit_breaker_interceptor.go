@@ -81,9 +81,6 @@ func getBreaker(target string, cfg breakerConfig) *gobreaker.CircuitBreaker[any]
 	return actual.(*gobreaker.CircuitBreaker[any])
 }
 
-// CircuitBreakerInterceptor wraps each downstream gRPC call in a per-target breaker.
-// Placed as the INNERMOST chained interceptor so it observes raw transport errors
-// (EnvelopeGuard's business-error translation happens in an outer layer).
 func CircuitBreakerInterceptor() grpc.UnaryClientInterceptor {
 	return circuitBreakerInterceptorWith(loadBreakerConfig())
 }

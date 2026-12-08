@@ -60,8 +60,6 @@ func mustInt(t *testing.T, s string) int64 {
 	return n
 }
 
-// devSeedAccountIDs 要與 01-account.sql 的 seed_accounts 雙向一致：01 多一個帳號，它的刪帳申請不會被前提檢查擋下；這裡多一個，前提檢查會無端拒絕。
-// 帶賣家店家的帳號要與 devSeedStores 的店家與 store_id 逐一對上（01 的 seller_store_id 是種子店家）。
 func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	rows := seedTable(t, accountSeedSQL(t), "seed_accounts (id, email, seller_store_id)")
 	var got []int64
@@ -93,7 +91,6 @@ func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	}
 }
 
-// 買家的 buyer_id 一律是 account_id + 50000，帳號與買家的集合一一對應。
 func TestAccountSeedBuyersFollowTheIDRule(t *testing.T) {
 	sql := accountSeedSQL(t)
 	accounts := map[int64]bool{}
@@ -112,7 +109,6 @@ func TestAccountSeedBuyersFollowTheIDRule(t *testing.T) {
 	}
 }
 
-// 01 是 upsert：不刪任何列；dev 使用者以帳號 ID 識別，seed 不建任何假的登入身分（account_identities）。
 func TestAccountSeedNeverDeletesAndCreatesNoLoginIdentities(t *testing.T) {
 	sql := accountSeedSQL(t)
 	if m := regexp.MustCompile(`(?i)\b(DELETE\s+FROM|TRUNCATE)`).FindString(sql); m != "" {
@@ -123,7 +119,6 @@ func TestAccountSeedNeverDeletesAndCreatesNoLoginIdentities(t *testing.T) {
 	}
 }
 
-// 01 的地址上限是買家模組 MaxAddresses 的複本；種子地址的固定 address_id 是 buyer_id * 100 加序號，且屬於種子買家。
 func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 	sql := accountSeedSQL(t)
 	n := regexp.MustCompile(`max_addresses CONSTANT INT := (\d+);`).FindStringSubmatch(sql)

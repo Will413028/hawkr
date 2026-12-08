@@ -5,7 +5,6 @@ export const COMPLAINT_BANNER_LAYOUT = "rounded-hkui-md border p-4 text-sm";
 const BONE =
 	"block rounded bg-content2 animate-pulse motion-reduce:animate-none";
 
-/** Complaint status always occupies the same bordered banner shell. */
 export function InvoiceComplaintLoadingBody() {
 	return (
 		<div
@@ -29,7 +28,6 @@ export function InvoiceComplaintLoadingBody() {
 	);
 }
 
-/** State-dependent document/banner content is unknown; reserve text line boxes. */
 export function InvoiceLoadingLines() {
 	return (
 		<div className="flex flex-col gap-2 text-sm" aria-hidden="true">

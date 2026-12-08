@@ -45,7 +45,6 @@ function defaultInputs(
 	};
 }
 
-/** Keeps source inspection and editable settings scoped to the actual File. */
 export function useGifEditor(file: File | undefined, enabled: boolean) {
 	const [inspection, setInspection] = React.useState<GifInspection | null>(
 		null,
@@ -177,7 +176,6 @@ interface GifEditControlsProps {
 	onChange?: () => void;
 }
 
-/** Animation settings share the crop dialog's existing sidebar and fields. */
 export default function GifEditControls({
 	editor,
 	disabled = false,

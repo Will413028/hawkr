@@ -59,7 +59,6 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 const ISSUANCES_ENDPOINT = "/api/v1/admin/invoices/issuances";
 
-/** 本波不可用的 `source.kind`（理由見檔頭）。 */
 const UNAVAILABLE_SOURCES = new Set<string>([SOURCE_KIND_ORDER_SNAPSHOT]);
 const UNAVAILABLE_SOURCE_REASON =
 	"後端尚未提供訂單快照的賣家與買家解析，本波不開放。";
@@ -100,7 +99,6 @@ function Card({
 	);
 }
 
-/** 一組 radio。`disabledReason` 非空 ＝ 不可選，並在選項下方印出原因。 */
 function RadioGroup({
 	name,
 	legend,
@@ -254,7 +252,6 @@ export default function ManualIssuancePage() {
 		};
 	});
 
-	/** 換 issuer 時，把不再合法的 recipient／source 一起帶到合法的一組上。 */
 	const changeIssuer = (next: string) => {
 		setIssuerKind(next);
 		setIssuerStoreName("");
@@ -340,7 +337,6 @@ export default function ManualIssuancePage() {
 		},
 	});
 
-	/** 送出。丟回 rejection 讓確認框自己就地顯示錯誤、不關閉。 */
 	const handleSubmit = async () => {
 		await submit.mutateAsync();
 	};

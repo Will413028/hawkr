@@ -1,10 +1,3 @@
-// Package infrastructure 是 Layer 1：三個獨立的監聽面。
-//
-//	10040 HTTP  內部運維面（health / metrics / pprof）—— 走 pkg/server 的共用 router，
-//	            永不承載業務 API（pkg/server/http_test.go 的
-//	            TestNewRouter_ExposesOnlyOperationalRoutes 把它釘死在那三條）
-//	10041 gRPC  業務面，唯一 caller 是 Gateway
-//	10042 HTTP  PDF 授權下載通道（§6.1.4）—— 獨立的 http.Server，見 file_server.go
 package infrastructure
 
 import (
@@ -14,7 +7,6 @@ import (
 	"go.uber.org/fx"
 )
 
-// Module provides infrastructure dependencies.
 var Module = fx.Module("infrastructure",
 	fx.Provide(func(cfg *config.Config) pkgserver.ServerConfig {
 		return pkgserver.ServerConfig{

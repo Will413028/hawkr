@@ -9,15 +9,6 @@ import {
 	fetchDelegatedOrderStatusTotals,
 } from "./repo";
 
-/**
- * 代行訂單列表的搜尋與日期範圍（56 號 §6.1.10 的 Query 契約，backend#2478）。
- *
- * 這一組守三件事，三件都是「畫面看起來正常、答案卻是錯的」那一類：
- *   1. 條件真的送到**伺服器**（不是前端 `.filter()` 當前這一頁）
- *   2. KPI 五張卡與清單吃**同一組**條件（否則兩個數字並排互相矛盾）
- *   3. 日期以**台北曆日**進、以 **UTC instant** 出（差 8 小時，畫面上看不出來）
- */
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 interface Call {
@@ -25,13 +16,6 @@ interface Call {
 	query: Record<string, string>;
 }
 
-/**
- * 回一個最小的 `response.Page` 形狀，並側錄打出去的 path 與 query。
- *
- * ⚠️ `RepoFetcher` 的 query 走**第二個參數**（`delegatedFetch(path, { query })`）而不是
- * 併進 path —— 側錄 path 就好會讓底下每一條斷言都拿到 `null`，看起來像「篩選沒送出去」，
- * 實際上是量錯了地方。
- */
 function recordingFetcher(calls: Call[], total = "7") {
 	return async (path: string, opts?: { query?: Record<string, string> }) => {
 		calls.push({ path, query: { ...(opts?.query ?? {}) } });
@@ -66,12 +50,6 @@ describe("列表：篩選條件送到伺服器", () => {
 		expect(qs.get("date_to")).toBe("2026-08-19T15:59:59Z");
 	});
 
-	/**
-	 * 台北曆日 → UTC instant。使用者選 8/19 指的是台北的 8/19，而後端比對的是
-	 * `created_at` 這個 instant：不換算的話 `2026-08-19` 會被當成 UTC 午夜，篩到的
-	 * 其實是台北 8/19 08:00 起算的那 24 小時 —— 少掉當天早上八小時的訂單、多算了
-	 * 隔天早上八小時，而畫面上完全看不出來。
-	 */
 	it("日期以台北曆日進、UTC instant 出（差的正是 8 小時）", async () => {
 		const calls: Call[] = [];
 		const repo = createDelegatedOrderRepo(
@@ -97,10 +75,6 @@ describe("列表：篩選條件送到伺服器", () => {
 		expect([...qs.keys()].sort()).toEqual(["page", "page_size"]);
 	});
 
-	/**
-	 * 只打了幾個空白也算沒搜。不 trim 的話 `keyword=%20` 會送到後端，`ILIKE '% %'`
-	 * 命中一堆含空白的品名 —— 使用者以為自己還沒開始搜，清單卻已經被篩過一輪。
-	 */
 	it("只有空白的關鍵字不送", async () => {
 		const calls: Call[] = [];
 		const repo = createDelegatedOrderRepo(
@@ -133,11 +107,6 @@ describe("KPI 卡與清單吃同一組條件", () => {
 		OrderStatus.SHIPPING_ABNORMAL,
 	];
 
-	/**
-	 * 本組的鑑別力驗證方式：把 `fetchDelegatedOrderStatusTotals` 裡的
-	 * `keyword`／`dateFrom`／`dateTo` 任一個拿掉，這一條當場轉紅。
-	 * 那正是要防的畫面 —— 搜尋「番茄」之後清單剩 3 筆，卡片仍寫著「全部 81 筆」。
-	 */
 	it("五支查詢每一支都帶著清單當下的 keyword 與日期範圍", async () => {
 		const calls: Call[] = [];
 		const repo = createDelegatedOrderRepo(
@@ -179,11 +148,6 @@ describe("KPI 卡與清單吃同一組條件", () => {
 	});
 });
 
-/**
- * 型別層擋得住「KPI 少收一個條件」（必填欄位），擋不住「頁面拿兩份不同的條件物件
- * 分別餵給兩支 hook」—— 那是兩份都合法、只是內容會漂移。這一條把頁面上的那一份
- * 釘成單一來源。
- */
 describe("頁面只組一份條件，兩支查詢共用", () => {
 	const source = readFileSync(
 		join(ROOT, "features/delegated-operations/orders/DelegatedOrdersPage.tsx"),

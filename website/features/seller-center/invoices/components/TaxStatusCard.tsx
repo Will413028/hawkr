@@ -1,26 +1,16 @@
 "use client";
 
-/**
- * N6｜稅務身分狀態卡（58A §S01 ②／§S02 ②）。
- *
- * 呈現決策全部來自 `../invoiceTaxStatusBanner.ts`；本元件只負責排版，不再自己
- * 判狀態——多一處判定就是多一份會漂移的狀態機。
- *
- * 🔴 狀態不可只靠顏色（§0.2.3）：每個 tone 都配一句 `<strong>` 標題文字，且
- * `role="status"`（`danger` 用 `role="alert"`）。
- */
-
 import Button from "@/components/ui/Button";
 import type { InvoiceTaxStatusBanner } from "../invoiceTaxStatusBanner";
 import { DeadlineCountdown } from "./DeadlineCountdown";
 
 interface Props {
 	banner: InvoiceTaxStatusBanner;
-	/** ISO 8601 UTC；`banner.showDeadline` 為 false 時忽略。 */
+
 	deadlineAt?: string;
-	/** 自行開票責任生效中的琥珀 pill。 */
+
 	selfIssueEffective?: boolean;
-	/** 補件備註（`admNotes[]`）；只有 `SUPPLEMENT_REQUIRED` 會有內容。 */
+
 	notes?: readonly string[];
 	className?: string;
 }

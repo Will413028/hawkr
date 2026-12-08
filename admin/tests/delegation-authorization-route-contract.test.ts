@@ -4,13 +4,6 @@ import test from "node:test";
 import { isDelegatedOperationNamespace } from "../src/features/delegated-operations/server/bff-boundary";
 import { DELEGATED_OPERATION_UPSTREAM } from "../src/features/delegated-operations/server/upstream";
 
-/**
- * 授權列七支的 same-origin route 契約（backend#2444）。
- *
- * 這組是 source-level 契約，不是假裝成瀏覽器 E2E：實際的 cookie 轉送、CSRF 與
- * gateway 回應仍要 dev 實打。
- */
-
 const ROUTE_FILES = [
 	"src/app/api/admin/delegated-operations/capabilities/route.ts",
 	"src/app/api/admin/delegated-operations/authorizations/route.ts",

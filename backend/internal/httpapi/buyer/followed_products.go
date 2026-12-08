@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// FollowedProducts 是「追蹤中」動態的來源（B4 的 D24 Q2）：呼叫者追蹤的店家（buyer 擁有追蹤關係），與經 catalog 的 Go API 讀這些店家的公開商品。
-// 追蹤的店家清單與商品過濾都在這裡之外：這裡不自己判斷店家可不可曝光，那是 catalog 依請求的 clock 做的。
 type FollowedProducts struct {
 	Follows interface {
 		FollowedStoreIDs(ctx context.Context, buyerID int64) ([]int64, error)
@@ -25,18 +23,16 @@ type FollowedProducts struct {
 		ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []int64, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
 	}
 	Cards *httpcatalog.Presenter
-	// Now 是請求的 clock。
+
 	Now func() time.Time
 }
 
-// Complete 回報是否全部設好；NewHandler 組裝時一定設好。
 func (f FollowedProducts) Complete() bool {
 	return f.Follows != nil && f.Catalog != nil && f.Cards != nil && f.Now != nil
 }
 
 var errFollowedNotWired = connect.NewError(connect.CodeUnimplemented, errors.New("buyer: ListFollowedStoreProducts is not wired yet"))
 
-// ListFollowedStoreProducts 列出呼叫者追蹤的店家的公開商品，最新上架在前。沒有追蹤任何店家回空清單。
 func (a *App) ListFollowedStoreProducts(ctx context.Context, req *connect.Request[pb.ListFollowedStoreProductsRequest]) (*connect.Response[pb.ListFollowedStoreProductsResponse], error) {
 	f := a.ports.Followed
 	if !f.Complete() {

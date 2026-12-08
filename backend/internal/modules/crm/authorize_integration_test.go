@@ -10,8 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 賣家能力由模組檢查：handler 只推導店家身分，所以在 handler 檢查之後才發生的停權，寫入與讀取仍然被擋（SELLER_SUSPENDED），
-// 被擋的寫入沒有任何副作用；停權解除後恢復。VIPStatuses 是買家端的讀取，不要求店家能力。
 func TestSuspendedStoreIsRejectedByTheModuleForWritesAndReads(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -62,7 +60,6 @@ func TestSuspendedStoreIsRejectedByTheModuleForWritesAndReads(t *testing.T) {
 	}
 }
 
-// 寫入回傳寫入當下的列（同 transaction），不是 commit 之後另外讀。
 func TestWritesReturnTheWrittenRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

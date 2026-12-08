@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// ListStyles 列出風格（含停用的），依顯示順序；category 為 nil 是全部用途，不合法回 InvalidInput（欄位 Category）。
 func (s *Service) ListStyles(ctx context.Context, category *model.StyleCategory) ([]model.AdminStyle, error) {
 	filter := ""
 	if category != nil {
@@ -35,7 +34,6 @@ func (s *Service) ListStyles(ctx context.Context, category *model.StyleCategory)
 	return out, nil
 }
 
-// Style 回傳一個風格（後台），不存在回 NotFound。
 func (s *Service) Style(ctx context.Context, id uuid.UUID) (model.AdminStyle, error) {
 	row, err := s.d.Q(ctx).GetStyle(ctx, id)
 	if notFound(err) {
@@ -60,8 +58,6 @@ func validateText(ctx context.Context, label, prompt string) (string, string, er
 	return label, prompt, nil
 }
 
-// CreateStyle 新增風格：縮圖必須是新上傳的圖（staged token）；新增的風格都不是預設（換預設用 SetDefault）。
-// name 在用途內重複回 AlreadyExists。
 func (s *Service) CreateStyle(ctx context.Context, in model.CreateStyleInput) (model.AdminStyle, error) {
 	l := loc(ctx)
 	if !validCategory(in.Category) {
@@ -105,9 +101,6 @@ func (s *Service) CreateStyle(ctx context.Context, in model.CreateStyleInput) (m
 	return toStyle(row), nil
 }
 
-// UpdateStyle 整筆覆寫風格可改的欄位（name、category 建立後不能改）。Version 是讀取時拿到的版本，與目前的不符回 VersionConflict、不寫入；
-// 版本在鎖住風格列後比對，最後以條件式 UPDATE 為準；新縮圖在鎖住風格列之後的 transaction 內 Confirm，任何一步失敗整筆回滾，新圖仍是暫存。
-// 預設風格不能在這裡改（換預設是 SetDefault）；停用目前的預設風格回 FailedPrecondition（A9-D39）。
 func (s *Service) UpdateStyle(ctx context.Context, in model.UpdateStyleInput) (model.AdminStyle, error) {
 	l := loc(ctx)
 	if in.Version <= 0 {
@@ -166,9 +159,6 @@ func (s *Service) UpdateStyle(ctx context.Context, in model.UpdateStyleInput) (m
 	return toStyle(row), nil
 }
 
-// SetDefault 把風格設成它用途的預設風格（A9-D39，自訂方法）：鎖住該用途的全部風格列（依 id 排序）讓同用途的 SetDefault 串行，
-// 同一個 transaction 內取消原本的預設、標記目標，寫一筆目標的稽核（detail 記原預設的 id）。version 為 0 不檢查版本，不為 0 必須與目標目前的相符（VersionConflict）。
-// 目標停用回 FailedPrecondition，不存在回 NotFound；已經是預設時什麼都不改、不寫稽核，回傳該風格。
 func (s *Service) SetDefault(ctx context.Context, actor model.Actor, id uuid.UUID, version int64) (model.AdminStyle, error) {
 	var out store.ImageaiStyle
 	err := s.d.Tx(ctx, func(ctx context.Context) error {
@@ -236,8 +226,6 @@ func changedFields(old, now store.ImageaiStyle, thumbnail bool) []string {
 	return out
 }
 
-// DeleteStyle 刪除風格並在同一個 transaction 內把它的縮圖標記刪除（終態：沒有列就沒有目前的資產）。version 為 0 表示不檢查版本；不為 0 時必須與目前的相符。
-// 用途的預設風格不能刪（A9-D39，FailedPrecondition）。
 func (s *Service) DeleteStyle(ctx context.Context, actor model.Actor, id uuid.UUID, version int64) error {
 	return s.d.Tx(ctx, func(ctx context.Context) error {
 		q := s.d.Q(ctx)

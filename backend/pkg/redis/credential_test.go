@@ -9,11 +9,6 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// The two axes answer with different authority, and this is the test that says
-// so. A missing blacklist key IS "not blocked" — its writers mirror `accounts`
-// and a web session dies at its row regardless. A missing credential key is
-// NOT "valid": a bearer JWT has no row of its own, so a key that was never
-// written (MISCONF) or has been evicted (allkeys-lru) is the entire revocation.
 func TestCheckAuthState_CleanCaller_BlockIsDefiniteCredentialIsNot(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -55,9 +50,6 @@ func TestCheckAuthState_EpochVoidsOlderTokensOnly(t *testing.T) {
 	}
 }
 
-// The epoch is stored and compared at second precision — all a JWT `iat`
-// carries. A token minted in the same second as the bump must survive rather
-// than be caught by sub-second drift.
 func TestCheckAuthState_EpochComparisonIsSecondPrecision(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -71,9 +63,6 @@ func TestCheckAuthState_EpochComparisonIsSecondPrecision(t *testing.T) {
 	}
 }
 
-// No bearer credential (a web cookie, or an anonymous caller): the credential
-// lists are not queried at all, and the answer must be "nothing to refuse"
-// rather than an unknown that would send the caller to the SSOT for no reason.
 func TestCheckAuthState_NoTokenHash_SkipsTheCredentialLists(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -90,9 +79,6 @@ func TestCheckAuthState_NoTokenHash_SkipsTheCredentialLists(t *testing.T) {
 	}
 }
 
-// A blocked account and a revoked credential are independent facts and must be
-// reported independently — collapsing them would make the account-level and
-// credential-level revocations indistinguishable.
 func TestCheckAuthState_BlockAndRevocationAreIndependent(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -109,9 +95,6 @@ func TestCheckAuthState_BlockAndRevocationAreIndependent(t *testing.T) {
 	}
 }
 
-// THE case the tri-state exists for. A dead Redis must not be reported as a
-// clean bill of health on either axis — that is what makes the gateway rebuild
-// from the account SSOT instead of silently skipping both checks.
 func TestCheckAuthState_RedisDown_IsUnknownOnBothAxes(t *testing.T) {
 	dead := redis.NewClient(&redis.Options{Addr: "127.0.0.1:19998"})
 	t.Cleanup(func() { _ = dead.Close() })
@@ -132,9 +115,6 @@ func TestCheckAuthState_NilClient_IsUnknown(t *testing.T) {
 	}
 }
 
-// An epoch value that cannot be parsed is corruption, not evidence. Reading it
-// as "valid" would silently disable the epoch; reading it as "revoked" would
-// log the whole account out over a bad byte.
 func TestCheckAuthState_UnparseableEpoch_IsUnknown(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -147,8 +127,6 @@ func TestCheckAuthState_UnparseableEpoch_IsUnknown(t *testing.T) {
 	}
 }
 
-// A JWT with no iat cannot be placed relative to the epoch, so the epoch has
-// nothing to say about it — the per-token list is what covers it.
 func TestCheckAuthState_ZeroIssuedAt_EpochCannotSpeak(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -161,20 +139,12 @@ func TestCheckAuthState_ZeroIssuedAt_EpochCannotSpeak(t *testing.T) {
 	}
 }
 
-// The epoch must outlive any credential minted before it, or a revocation
-// silently lapses while its victims are still usable.
 func TestAuthEpochTTL_OutlivesASessionLifetime(t *testing.T) {
 	if got, want := pkgredis.AuthEpochTTL(), pkgredis.SessionTTL(); got <= want {
 		t.Fatalf("AuthEpochTTL = %v, must exceed SessionTTL %v", got, want)
 	}
 }
 
-// The roles epoch is the STALENESS axis, deliberately separate from the auth
-// epoch's REVOCATION axis. A role grant moves it so the gateway stops trusting
-// the roles baked into an older JWT; the refresh path ignores it entirely, so
-// the client trades the stale token for a fresh one instead of being logged
-// out. Both epochs convict here because both mean "this bearer token must not
-// be used as-is" — they differ only in what the holder can do about it.
 func TestCheckAuthState_RolesEpochVoidsOlderTokens(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()
@@ -191,10 +161,6 @@ func TestCheckAuthState_RolesEpochVoidsOlderTokens(t *testing.T) {
 	}
 }
 
-// A cookie caller presents no bearer credential, so neither epoch has anything
-// to refuse. Web sessions carry their own role set and are refreshed in place
-// at the grant point — convicting them here would log out the exact browser
-// that just gained the role.
 func TestCheckAuthState_NoTokenHash_RolesEpochStaysSilent(t *testing.T) {
 	rdb := newTestClient(t)
 	ctx := context.Background()

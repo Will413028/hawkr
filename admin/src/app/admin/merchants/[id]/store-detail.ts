@@ -12,20 +12,19 @@ import { formatAddress } from "@hawkr/twaddr/lookup";
 
 export const SUSPEND_WARNING_TEXT =
 	"停權後買家看不到這家店與它的商品，未付款訂單會被取消，優惠券會停用。";
-/** 實作者補：建立風險措施成功後的頁首提示；後半句沿用 D4 第 2 點停權成功的原文。 */
+
 export const MEASURE_CREATED_TEXT =
 	"已建立風險措施，賣家已停權。買家已看不到這家店；未付款訂單與優惠券會陸續取消、停用。";
-/** 實作者補：建立措施（違規依據的警告或停權）成功後的頁首提示。 */
+
 export const VIOLATION_MEASURE_CREATED_TEXT = "已建立措施。";
 export const LIFT_SUCCESS_TEXT =
 	"已解除停權。店家符合公開條件時商品會恢復顯示，優惠券會自動恢復；已取消的訂單不會恢復。";
-/** 實作者補：結束措施對話框的說明；第一句與 LIFT_SUCCESS_TEXT 的內容一致（沿用 D4 第 2 點），第二句因為帳號可以同時有多個生效中的措施而補。 */
+
 export const END_HINT_TEXT =
 	"結束後店家符合公開條件時商品會恢復顯示，優惠券會自動恢復；已取消的訂單不會恢復。帳號還有其他生效中的措施時，要全部結束或撤銷後才會恢復公開。";
 export const DELETE_ACCOUNT_WARNING_TEXT =
 	"刪除整個帳號（買家與店家）。沒有未完成的訂單時立即刪除，否則等最後一筆訂單完成後自動刪除。無法復原。";
 
-/** 刪除帳號的結果（DeleteAccount）。UNSPECIFIED 不是結果，回 undefined，畫面不能宣告成功。 */
 export function deletionOutcome(
 	state: DeleteAccountResponse_DeletionState,
 ): { title: string; text: string } | undefined {
@@ -45,11 +44,9 @@ export function deletionOutcome(
 	}
 }
 
-/** 結束措施後的成功訊息：重讀後帳號仍有生效中的措施就照實說；沒有時用 D4 第 2 點的原文。 */
 export const END_SUCCESS_STILL_SUSPENDED_TEXT =
 	"已結束這個措施。帳號仍有其他生效中的措施，要全部結束或撤銷後才會恢復公開。";
 
-/** 結束後重讀失敗時的成功訊息：不斷言仍有或沒有其他生效中的措施（D4 第 2 點的原文只在確認沒有其他措施時用）。 */
 export const END_SUCCESS_NEUTRAL_TEXT = "已結束措施。";
 
 export function endSuccessText(remaining: readonly Measure[]): string {
@@ -58,7 +55,6 @@ export function endSuccessText(remaining: readonly Measure[]): string {
 		: LIFT_SUCCESS_TEXT;
 }
 
-/** 列表與詳情頁共用的生命週期徽章；營運中不另外顯示。 */
 export function lifecycleBadge(
 	status: StoreStatus | undefined,
 ): { label: string; variant: "gray" | "warning" } | undefined {
@@ -72,7 +68,6 @@ export function lifecycleBadge(
 	}
 }
 
-/** 關店的原因。closer 是 TERMINATION 時帶造成關店的終止合作措施 id（沒有 id 的 TERMINATION 不是有效資料，回 `-`）。 */
 export function closerLabel(closure: Closure | undefined): string {
 	if (!closure) return "-";
 	switch (closure.closer) {
@@ -87,7 +82,6 @@ export function closerLabel(closure: Closure | undefined): string {
 	}
 }
 
-/** 地址：縣市＋鄉鎮市區＋明細（不認得的代碼只回明細）；沒有地址回 `-`。 */
 export function addressText(address: PostalAddress | undefined): string {
 	if (!address) return "-";
 	return formatAddress(address.townCode, address.addressDetail) || "-";
@@ -95,7 +89,6 @@ export function addressText(address: PostalAddress | undefined): string {
 
 export const REASON_MAX_LENGTH = 1000;
 
-/** 刪帳號與顯示全文的理由：必填（去掉前後空白後非空），最多 1000 字。回傳錯誤文字，沒有錯誤回 undefined。 */
 export function validateReason(
 	raw: string,
 	emptyMessage: string,
@@ -108,20 +101,12 @@ export function validateReason(
 	return undefined;
 }
 
-/**
- * 登入信箱（IdentityAdminService.GetAccount）的讀取狀態。notFound 是帳號不存在或已刪除；ready 且 email 為空字串時，
- * 畫面不顯示該列（K6）。
- */
 export type AccountEmail =
 	| { state: "loading" }
 	| { state: "error" }
 	| { state: "notFound" }
 	| { state: "ready"; email: string };
 
-/**
- * 把 GetAccount 的讀取結果轉成信箱狀態。查不到帳號（不存在或已刪除）是 notFound；其他錯誤，以及成功卻沒有帳號，都是 error
- * （可重試），不當成空信箱。信箱本身是空字串時才是 ready 且 email 為空（畫面不顯示該列）。
- */
 export function accountEmailOf(result: {
 	error: unknown;
 	data: { account?: { email: string } } | undefined;

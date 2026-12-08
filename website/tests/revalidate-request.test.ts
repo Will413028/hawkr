@@ -225,15 +225,6 @@ test("routes every accepted tag through the shape-derived profile", () => {
 	}
 });
 
-/**
- * The profile split only exists where `revalidateTag` is actually called. Unit
- * tests on the helper cannot see a route that stops calling it, and an
- * independent review proved the point: swapping the route back to a bare
- * `revalidateTag(tag, "max")` loop — reinstating the exact stale-window bug
- * this split removes — left the whole suite green. Source-text assertions on
- * the single call site are the repo's existing answer to that (see
- * `tests/seller-profile-contract.test.ts`).
- */
 test("the revalidate route delegates to the shape-derived profile mapping", () => {
 	const route = readFileSync(join(projectRoot, ROUTE_PATH), "utf8");
 

@@ -24,20 +24,16 @@ export type ReportTabKey = "awaiting-triage" | "cases" | "all-reports";
 export interface ReportListTab {
 	key: ReportTabKey;
 	label: string;
-	/** 這個分頁的清單來自哪支 RPC。 */
+
 	source: "reports" | "cases";
-	/** 類別篩選的選項（第一個選項「所有類別」由畫面加）。 */
+
 	categories: readonly PolicyCategory[];
-	/** 沒有任何篩選時的空狀態。 */
+
 	emptyText: string;
-	/** 有篩選時的空狀態。 */
+
 	emptyFilteredText: string;
 }
 
-/**
- * 清單的分頁：待分案｜案件｜所有通報。類別篩選的選項依那一欄的意思不同：
- * 待分案只有檢舉人選的類別；案件是平台判定類別；所有通報的類別是生效的類別（在案件裡的是平台判定類別，其他是檢舉人選的），可以是全部 13 個。
- */
 export const REPORT_LIST_TABS: readonly ReportListTab[] = [
 	{
 		key: "awaiting-triage",
@@ -66,11 +62,10 @@ export const REPORT_LIST_TABS: readonly ReportListTab[] = [
 ];
 
 export interface ReportListFilters {
-	/** UNSPECIFIED 是所有類別。 */
 	category: PolicyCategory;
-	/** 只有案件分頁用；UNSPECIFIED 是全部。 */
+
 	caseState: CaseState;
-	/** 只有案件分頁用：只列有還沒結束的詢問的進行中案件（等賣家）；與已結案互斥。 */
+
 	awaitingSeller: boolean;
 }
 
@@ -80,7 +75,6 @@ export const NO_FILTERS: ReportListFilters = {
 	awaitingSeller: false,
 };
 
-/** 案件的狀態篩選：全部｜進行中｜等賣家｜已結案（3cd D′2 經 rb §3 改寫）。等賣家不是 CaseState 的值，和進行中同時成立。 */
 export const CASE_STATE_FILTERS: readonly {
 	key: string;
 	state: CaseState;
@@ -113,7 +107,6 @@ export const CASE_STATE_FILTERS: readonly {
 	},
 ];
 
-/** 目前篩選對應的選項鍵。 */
 export function caseStateFilterKey(filters: ReportListFilters): string {
 	return (
 		CASE_STATE_FILTERS.find(
@@ -124,7 +117,6 @@ export function caseStateFilterKey(filters: ReportListFilters): string {
 	);
 }
 
-/** 這個分頁此刻有沒有篩選（決定空狀態說「尚無」還是「沒有符合條件的」）。 */
 export function isFiltered(
 	tab: ReportListTab,
 	filters: ReportListFilters,
@@ -143,7 +135,6 @@ export function emptyTextOf(
 	return isFiltered(tab, filters) ? tab.emptyFilteredText : tab.emptyText;
 }
 
-/** `ListReports` 的請求：待分案分頁只列待分案，所有通報分頁不篩狀態。 */
 export function reportListRequest(
 	tab: ReportListTab,
 	filters: ReportListFilters,
@@ -161,7 +152,6 @@ export function reportListRequest(
 	};
 }
 
-/** `ListCases` 的請求。 */
 export function caseListRequest(
 	filters: ReportListFilters,
 	pageToken: string,
@@ -176,7 +166,6 @@ export function caseListRequest(
 	};
 }
 
-/** 店家欄：店名；個資清理之後沒有店名時是店家 ID。 */
 export function storeLabel(row: {
 	storeName: string;
 	storeId: string;
@@ -184,15 +173,10 @@ export function storeLabel(row: {
 	return row.storeName || row.storeId;
 }
 
-/** 通報所在的案件欄：「案件 {id}」，沒有案件是「-」。 */
 export function caseColumnText(report: Pick<Report, "caseId">): string {
 	return report.caseId ? `案件 ${report.caseId}` : "-";
 }
 
-/**
- * 分案期限（只在待分案時有；伺服器沒有輸出就是沒有期限或義務已結束，顯示「-」）。開始與期限都是伺服器給的
- * `triageDeadline`，剩下的時間不到整段期限的四分之一時轉 warning。
- */
 export function triageDeadline(
 	report: Pick<Report, "triageDeadline">,
 	now: Date,
@@ -200,12 +184,10 @@ export function triageDeadline(
 	return deadlineView(report.triageDeadline, now);
 }
 
-/** 案件列上的標記：有成員通報的補充還沒被看過（伺服器的 unseen_supplement_report_count 大於 0）。 */
 export const NEW_SUPPLEMENTS_MARK = "有新的補充";
 
 export type StatusVariant = "success" | "danger" | "warning" | "gray" | "info";
 
-/** 通報的狀態徽章：文字是 A15 的名稱，顏色只是輔助（待分案要注意，採取措施是成功，其他結果是灰色）。 */
 export function reportStatusBadge(report: Pick<Report, "state" | "outcome">): {
 	label: string;
 	variant: StatusVariant;
@@ -227,7 +209,6 @@ export function reportStatusBadge(report: Pick<Report, "state" | "outcome">): {
 	}
 }
 
-/** 案件的狀態徽章：進行中要處理，已結案是灰色（決定採取措施的是成功）。 */
 export function caseStatusBadge(
 	kase: Pick<Case, "state" | "closeReason" | "decision">,
 ): { label: string; variant: StatusVariant } {

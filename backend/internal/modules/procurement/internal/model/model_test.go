@@ -10,8 +10,6 @@ var buyerFacingStrings = map[string]bool{
 	"Candidate.UnverifiableFacts[].Reason": true,
 }
 
-// AD7（A9-D8）：買家回應的候選結構不含自由文字欄位。新增任何純 string 欄位（例如 ResearchSummary）都會讓它失敗，
-// 要加就得明確登記上面的白名單並說明它為什麼不是自由文字。
 func TestCandidateCarriesNoFreeText(t *testing.T) {
 	var found []string
 	var walk func(path string, typ reflect.Type)

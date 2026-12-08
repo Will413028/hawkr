@@ -1,8 +1,3 @@
-/**
- * Only the canonical public PDP href can open the seller-preview drawer.
- * Keeping this parser strict makes the capture boundary fail closed for every
- * other link/button on the buyer storefront.
- */
 export function productIdFromStorefrontPreviewHref(
 	href: string | null,
 ): string | null {

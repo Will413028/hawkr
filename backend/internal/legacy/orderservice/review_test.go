@@ -41,7 +41,6 @@ func validReviewResponse() *orderpb.GetOrderForReviewResponse {
 	}
 }
 
-// RD9：只有回應內 code 404 是「訂單不存在」；傳輸錯誤、其他 code、不合法的回應都不是，呼叫端才能分流成 Unavailable。
 func TestOrderForReviewSeparatesNotFoundFromEveryOtherFailure(t *testing.T) {
 	notFound := &orderpb.GetOrderForReviewResponse{Code: 404, Message: "資源不存在"}
 	other := &orderpb.GetOrderForReviewResponse{Code: 500}

@@ -9,11 +9,10 @@ import { kycStatusText } from "@/lib/kyc-status";
 export type BadgeVariant = "success" | "warning" | "danger" | "gray";
 
 export interface RowState {
-	/** 店家營運中（不是等待刪除或已關閉）：只用在按鈕與徽章的顏色（狀態的呈現），不是動作的可用性；代行能不能用看伺服器的 delegationUnavailabilities。 */
 	isActive: boolean;
-	/** 申請審核中，操作者要去看詳情處理。 */
+
 	isPending: boolean;
-	/** 申請被退回。 */
+
 	isRejected: boolean;
 }
 
@@ -25,7 +24,6 @@ export function rowState(item: StoreListItem): RowState {
 	};
 }
 
-/** 申請狀態的徽章顏色（admin 的呈現）；沒有列的值（沒有申請、UNSPECIFIED、不認得的值）是灰色。 */
 const KYC_VARIANT: Readonly<Partial<Record<KYCStatus, BadgeVariant>>> = {
 	[KYCStatus.KYC_STATUS_DRAFT]: "gray",
 	[KYCStatus.KYC_STATUS_SUBMITTED]: "warning",
@@ -34,10 +32,6 @@ const KYC_VARIANT: Readonly<Partial<Record<KYCStatus, BadgeVariant>>> = {
 	[KYCStatus.KYC_STATUS_CANCELLED]: "gray",
 };
 
-/**
- * 申請狀態的徽章：有值時文字取自共用文案目錄的後台員工受眾（UNSPECIFIED 與不認得的值是「未知」），沒有申請（欄位不帶值）
- * 是 admin 自己的「尚未申請」；顏色是 admin 的呈現。清單與商家詳情的頁首共用。
- */
 export function kycBadge(status: KYCStatus | undefined): {
 	label: string;
 	variant: BadgeVariant;
@@ -48,7 +42,6 @@ export function kycBadge(status: KYCStatus | undefined): {
 	};
 }
 
-/** 一列的狀態徽章：已關閉與停權優先於申請狀態。 */
 export function rowBadge(item: StoreListItem): {
 	label: string;
 	variant: BadgeVariant;
@@ -65,7 +58,6 @@ export function rowBadge(item: StoreListItem): {
 	return kycBadge(item.kycStatus);
 }
 
-/** 縣市＋鄉鎮市區；沒有地址或不認得的代碼回 `-`。 */
 export function rowLocation(item: StoreListItem): string {
 	const code = item.store?.address?.townCode ?? "";
 	const town = code ? townByCode(code) : undefined;

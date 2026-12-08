@@ -79,8 +79,6 @@ func likePatterns(terms []string) []string {
 	return out
 }
 
-// DelegationSessionSummary 回傳結束摘要（「結束本次代行？」的對話框；以 ID 查任意 session 與以 credential 查自己的
-// session 共用這一個）。
 func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.DelegationSummary, error) {
 	q := m.q(ctx)
 	s, err := delegationSessionRow(ctx, q, id)
@@ -126,7 +124,6 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.
 	}, nil
 }
 
-// DelegationSessions 列出代行（「這段期間誰代行了哪些店」）。整頁的狀態以同一個時刻推導。
 func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging) (model.DelegationSessionPage, error) {
 	switch {
 	case f.AdminID != nil && *f.AdminID <= 0:

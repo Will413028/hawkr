@@ -1,23 +1,10 @@
-/**
- * Cart wire types — match openapi `/public/carts` shapes (handler.CartListResponse).
- * Quantities/prices ship as strings; convert at the UI edge when rendering totals.
- *
- * Backend item fields (handler.CartItemResponse):
- *   skuId, productId, name, price, quantity, status, imageKey, imageUrl,
- *   specName, stockQty
- *
- * Backend group fields (handler.CartGroupResponse):
- *   storeId, sellerName, logo_url, sellerCity, sellerDistrict, items[]
- */
-
 export interface CartItemWire {
 	skuId: string;
 	name: string;
 	price: string;
 	quantity: string;
 	status?: string;
-	/** §231 flat pair: `imageKey` is the objectKey SSOT, `imageUrl` its
-	 *  Gateway-composed twin. Only the key is read. */
+
 	imageKey?: string;
 	imageUrl?: string;
 	specName?: string;
@@ -32,10 +19,10 @@ export interface CartItemWire {
 
 export interface CartGroupWire {
 	storeId?: string;
-	/** Canonical storefront path segment (backend `586ac3ea7`). */
+
 	storeCode?: string;
 	sellerName: string;
-	/** B-238 canonical seller-logo display URL. */
+
 	logoUrl?: string;
 	sellerCity?: string;
 	sellerDistrict?: string;
@@ -48,7 +35,6 @@ export interface CartSummary {
 	estimatedTotalAmount: string;
 }
 
-/** Normalized item used by the UI components (always has numeric quantity). */
 export interface CartItem {
 	id: string;
 	skuId: string;
@@ -63,8 +49,7 @@ export interface CartItem {
 	unit?: string;
 	sellerName?: string;
 	sellerStoreId?: string;
-	/** Seller's canonical path segment (`store_code`) — feeds `sellerPath` so
-	 *  the 逛店 link points at the canonical storefront URL (#365). */
+
 	sellerStoreCode?: string;
 	sellerLogoUrl?: string;
 	sellerCity?: string;
@@ -81,7 +66,6 @@ export function parsePriceValue(price?: string): number {
 	return Number(numeric || 0);
 }
 
-/** Flatten the wire `groups[]` into a single CartItem[] for legacy consumers. */
 export function flattenGroups(groups: CartGroupWire[]): CartItem[] {
 	const out: CartItem[] = [];
 	for (const g of groups) {
@@ -124,10 +108,6 @@ export function flattenGroups(groups: CartGroupWire[]): CartItem[] {
 	return out;
 }
 
-/**
- * Group a flat CartItem[] back into seller-keyed buckets — used when the
- * source is the legacy localStorage shape (which has no group structure).
- */
 export function groupBySeller(items: CartItem[]): CartGroupWire[] {
 	const map = new Map<string, CartGroupWire>();
 	for (const it of items) {

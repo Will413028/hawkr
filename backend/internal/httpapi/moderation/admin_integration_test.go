@@ -318,7 +318,6 @@ func wantCode(t *testing.T, what string, err error, want connect.Code) {
 	}
 }
 
-// 每支方法：認證過但沒有權限的管理員回 permission_denied，顧客回 permission_denied，沒登入回 unauthenticated；被擋的 DecideCase 什麼都不寫。
 func TestModerationAdminMethodsRequirePermissions(t *testing.T) {
 	t.Parallel()
 	s := startAdminStack(t)
@@ -404,7 +403,6 @@ func TestGetCaseAndNotFound(t *testing.T) {
 	wantCode(t, "不存在的案件", err, connect.CodeNotFound)
 }
 
-// DecideCase：成功結案（同 transaction 留後台動作紀錄）；已結案或過期的 etag 回 aborted 與 VERSION_CONFLICT；缺 etag 是 invalid_argument。
 func TestDecideCaseClosesAndRejectsStaleEtags(t *testing.T) {
 	t.Parallel()
 	s := startAdminStack(t)

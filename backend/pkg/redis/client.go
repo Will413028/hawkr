@@ -15,7 +15,6 @@ var (
 	once   sync.Once
 )
 
-// Config holds Redis configuration
 type Config struct {
 	Host     string
 	Port     string
@@ -23,7 +22,6 @@ type Config struct {
 	DB       int
 }
 
-// GetConfigFromEnv reads Redis configuration from environment variables
 func GetConfigFromEnv() Config {
 	host := os.Getenv("REDIS_HOST")
 	if host == "" {
@@ -50,16 +48,6 @@ func GetConfigFromEnv() Config {
 	}
 }
 
-// OptionsFromEnv builds redis.Options from REDIS_HOST/REDIS_PORT/REDIS_PASSWORD/
-// REDIS_DB — the single source of truth for where Redis lives.
-//
-// There is deliberately no REDIS_URL override. A URL that silently outranks
-// REDIS_HOST is invisible in the repo (it only ever exists inside a k8s Secret),
-// and that invisibility caused the 2026-07-29 dev outage: every service had been
-// talking to a managed provider for 12 days while the deploy config still read
-// "REDIS_HOST: redis", so nothing in git — and no test — could reveal the drift.
-// If a managed/TLS provider is ever needed again, add an explicit REDIS_TLS flag
-// rather than a URL that overrides the declared host.
 func OptionsFromEnv() *redis.Options {
 	cfg := GetConfigFromEnv()
 	return &redis.Options{
@@ -69,7 +57,6 @@ func OptionsFromEnv() *redis.Options {
 	}
 }
 
-// NewClient creates a new Redis client with the given configuration
 func NewClient(cfg Config) (*redis.Client, error) {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     fmt.Sprintf("%s:%s", cfg.Host, cfg.Port),
@@ -85,7 +72,6 @@ func NewClient(cfg Config) (*redis.Client, error) {
 	return rdb, nil
 }
 
-// GetClient returns a singleton Redis client
 func GetClient() (*redis.Client, error) {
 	var initErr error
 	once.Do(func() {
@@ -95,7 +81,6 @@ func GetClient() (*redis.Client, error) {
 	return client, initErr
 }
 
-// MustGetClient returns the singleton Redis client or panics on error
 func MustGetClient() *redis.Client {
 	rdb, err := GetClient()
 	if err != nil {

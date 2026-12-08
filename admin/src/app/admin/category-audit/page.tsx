@@ -8,7 +8,6 @@ import type { CategoryNode } from "@/types";
 import "@/styles/pages/CategoryAudit.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/** 狀態碼 */
 const STATUS_PENDING = "9002";
 const STATUS_INACTIVE = "9003";
 const STATUS_ACTIVE = "9004";
@@ -18,7 +17,6 @@ interface TreeResponse {
 	data: CategoryNode[];
 }
 
-/** 將三層樹狀結構扁平化為第三層分類列表，附上父路徑 */
 interface FlatCategory {
 	id: string;
 	name: string;

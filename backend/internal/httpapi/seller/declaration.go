@@ -101,7 +101,6 @@ func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDes
 	})
 }
 
-// Acting 是 interceptor 讀取呼叫者目前店家的介面（seller.Module.ActingStore）。handler 不使用它：店家只從 ctx 取。
 type Acting interface {
 	ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error)
 }
@@ -116,23 +115,16 @@ func storeFrom(ctx context.Context) (model.Store, error) {
 	return s, nil
 }
 
-// Limit 是一次計數：Key 在 Window 內最多 Quota 次。同一個 Key 每次要用同一個時間窗。
 type Limit struct {
 	Key    string
 	Quota  int
 	Window time.Duration
 }
 
-// Limiter 是每個帳號的額度計數：一個請求的一或多個 Limit 全部在額度內才一起記一次，任何一個超過就都不記，回傳最久的等待時間。
 type Limiter interface {
 	Allow(limits ...Limit) (ok bool, wait time.Duration)
 }
 
-// NewInterceptor 建立只掛在 SellerAppService 的 interceptor，要放在 rpc.NewInterceptor 之後（內層），錯誤才會被轉換並
-// 記 log。每個請求依宣告表處理：需要能力的方法以 acting.ActingStore 檢查呼叫者目前的店家（停權、等待刪除、沒有店家都
-// 在這裡被擋下，fail-closed）並把店家放進 ctx；豁免的方法不查。有額度的方法在能力檢查通過之後以 limiter 依帳號計數，
-// 超過回 resource_exhausted（帶 RetryInfo），handler 不會被呼叫。宣告表與 service 的方法對不上、或有額度的宣告卻沒有
-// limiter 時回錯誤。
 func NewInterceptor(acting Acting, limiter Limiter) (connect.Interceptor, error) {
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err

@@ -1,8 +1,3 @@
-// Package config 載入並驗證 invoice-service 的全部環境變數。
-//
-// 環境變數清單的 SSOT 是 58 號設計書 §12.1.2（A~F 六組）。這一層是「設定了但沒人讀」
-// 與「讀了但名字打錯」唯一會被抓到的地方（§12.1.1 第 5 列），所以每個變數都必須在
-// Load 內出現一次。
 package config
 
 import (
@@ -14,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/database"
 )
 
-// Config holds all configuration for invoice-service.
 type Config struct {
 	Env        string
 	Server     ServerConfig
@@ -30,31 +24,16 @@ type Config struct {
 	Receipt    ReceiptConfig
 }
 
-// ReceiptConfig 是平台代製收據（PLATFORM_RECEIPT，#3026）的產製設定。
-//
-// 🔴 FontPath 是 **fail-closed 的硬依賴**，不是選配：收據全篇中文，字型缺席時
-// go-pdf/fpdf 產出的是**一份合法但整頁空白的 PDF**——`%PDF-` magic bytes 對、
-// HTTP 200、下載得到，只有內容不見了。那種失敗沒有任何一道下游 gate 攔得住，
-// 所以要在 boot 期擋（Validate 會實際把檔案讀起來 parse 一次，不只檢查路徑存在）。
-//
-// ⚠️ **必須是 TTF，不能是 TTC**：alpine 的 CJK 套件全是 TTC，而 fpdf 對 TTC 回
-// "get metrics Error: not supported"。Dockerfile 的 font stage 抓的是釘住 SHA256 的
-// Noto Sans TC TTF，兩個 stage（dev／prod）都 COPY 一份。
 type ReceiptConfig struct {
 	FontPath string
 }
 
-// ServerConfig holds the three independent listening surfaces (§4.3.1).
-//
-// FilePort 是 PDF 授權下載通道，必須是獨立的 http.Server —— 不得掛在 HTTPPort 的
-// 共用運維 router 上，也不能併進 gRPC 面（gRPC 不承載 bytes）。
 type ServerConfig struct {
 	HTTPPort string
 	GRPCPort string
 	FilePort string
 }
 
-// DatabaseConfig holds PostgreSQL configuration.
 type DatabaseConfig struct {
 	Host     string
 	Port     string
@@ -64,7 +43,6 @@ type DatabaseConfig struct {
 	SSLMode  string
 }
 
-// DSN returns the PostgreSQL connection string.
 func (c *DatabaseConfig) DSN() string {
 	return database.BuildDSNKeyword(database.DBConfig{
 		Host:     c.Host,
@@ -76,26 +54,18 @@ func (c *DatabaseConfig) DSN() string {
 	})
 }
 
-// RedisConfig holds Redis connection settings.
-//
-// 冪等記錄不放 Redis（§12.1.2 E）；這裡只給快取類用途。
 type RedisConfig struct {
 	Host     string
 	Port     string
 	Password string
 }
 
-// MQConfig holds RabbitMQ settings.
 type MQConfig struct {
 	URL                  string
 	PassiveDeclare       bool
 	PublishTimeoutSecond int
 }
 
-// EncryptionConfig holds AppKey at-rest encryption material (§12.1.2 A).
-//
-// MasterKeyVersion 是整數不是字串標籤（credential_key_version 是 smallint）。
-// 沒有 INVOICE_ENCRYPTION_MASTER_KEY_ID 這個變數。
 type EncryptionConfig struct {
 	MasterKey          string
 	MasterKeyVersion   int
@@ -105,7 +75,6 @@ type EncryptionConfig struct {
 	prevVersionPresent bool
 }
 
-// AmegoConfig holds AMEGO (光貿) provider settings (§12.1.2 B).
 type AmegoConfig struct {
 	BaseURL            string
 	AllowRealInvoice   bool
@@ -121,7 +90,6 @@ type AmegoConfig struct {
 	CBMaxRequests      int
 }
 
-// ScheduleConfig holds scheduler / lease settings (§12.1.2 C).
 type ScheduleConfig struct {
 	IssuePollIntervalSeconds int
 	IssueBatchSize           int
@@ -137,7 +105,6 @@ type ScheduleConfig struct {
 	TrackBalanceWarnThresh   int
 }
 
-// GovernanceConfig holds business governance parameters (§12.1.2 D).
 type GovernanceConfig struct {
 	TaxReviewGraceDays        int
 	TaxReviewPendingMaxOrders int
@@ -154,20 +121,15 @@ type GovernanceConfig struct {
 	AllowanceB2CSplitTax      bool
 }
 
-// PeerConfig holds downstream gRPC addresses (§12.1.2 E).
 type PeerConfig struct {
 	OrderAddr string
-	// PaymentAddr 是 PAY peer client 的位址（§7.1.2 步驟 5 ②）。
-	// `PAYMENT_SERVICE_ADDR` 已登記在 k8s/values/invoice-service.yaml 與
-	// docker-compose-local.yml 的 invoice 區塊；`.env.template` 依既有慣例
-	// 不放任何 `*_SERVICE_ADDR`（全檔零命中），故不需補。
+
 	PaymentAddr string
 	SellerAddr  string
 	BuyerAddr   string
 	MediaAddr   string
 }
 
-// Load loads configuration from environment variables and validates it.
 func Load() (*Config, error) {
 	cfg := &Config{
 		Env: pkgconfig.GetEnvOrDefault("ENV", "development"),
@@ -264,17 +226,6 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-// Validate fails closed. 每一條的失敗形狀寫在該條註解裡；不要為了讓本地方便啟動而放寬。
-//
-// 已實作：設定自相矛盾類 ＋ **§4.5.8 環境 fail-closed 的第一層（啟動時，三條互斥斷言）**。
-//
-// 第二層不在這裡，但**已經實作**：§4.5.8 的 `guardEnvironment(cred)` 落在
-// internal/client/amego/client.go 的 do()，是所有 POST 的唯一入口。啟動時的斷言只涵蓋
-// 平台自身那一組憑證，而 per-seller 憑證是 runtime 從 DB 讀出來的、Validate 跑完時還不
-// 存在，所以那一層必須在 client。§8.1 的 KeyRing（①–⑫ 的其餘各條）仍待補。
-//
-// ⚠️ 這段註解曾經寫著「第二層尚未實作」，而它早已落地——**低報現有保護比高報更難發現**：
-// 高報會被事故戳破，低報只會讓人重複實作或誤開 issue，沒有任何事故來糾正它。
 func (c *Config) Validate() error {
 	var missing []string
 	var conflicts []string

@@ -1,5 +1,3 @@
-// Package discovery 是 discovery 模組的 Connect handler：前台的 hawkr.discovery.v1alpha1。這裡只做欄位的轉換與
-// 顯示資料的組裝（店名與 logo 來自 seller、粉絲數來自 buyer，評價與卡片一起批次讀取），排行與曝光資格在 internal/modules/discovery。
 package discovery
 
 import (
@@ -18,25 +16,20 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// DefaultMaxResults 是請求沒有指定 max_results 時回傳的店家數（契約：SuggestRecommendedSellersRequest.max_results）。
 const DefaultMaxResults = 10
 
-// Ranking 是排行的來源（*discovery.Module）。
 type Ranking interface {
 	RecommendedSellers(ctx context.Context, limit int) (discovery.Recommendation, error)
 }
 
-// Cards 是店家卡片的來源（*seller.Module）。
 type Cards interface {
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
-// FollowerCounts 是店家粉絲數的來源（*buyer.Module）：沒有粉絲的店家是 0。
 type FollowerCounts interface {
 	SubscriberCounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
 }
 
-// Public 實作 DiscoveryPublicService。
 type Public struct {
 	ranking   Ranking
 	cards     Cards
@@ -48,7 +41,6 @@ type Public struct {
 
 var _ discoveryv1alpha1connect.DiscoveryPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立前台的 handler；stats 是卡片評分的組裝（httpseller.NewStatsSource）；log 是 nil 時不記錄。
 func NewPublic(ranking Ranking, cards Cards, followers FollowerCounts, stats *httpseller.StatsSource, images rpc.Images, log *slog.Logger) (*Public, error) {
 	if stats == nil {
 		return nil, httpseller.ErrStatsSourceRequired

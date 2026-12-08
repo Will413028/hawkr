@@ -1,7 +1,3 @@
-/**
- * 送出訊息的 `request_id`：UUIDv4（AIP-155），同一次送出的重送用它去重。
- * `crypto.randomUUID` 只在 secure context 有，區網的 http 開發網址是 undefined，所以備援自己組出合法的 v4。
- */
 export function newRequestId(): string {
 	if (
 		typeof crypto !== "undefined" &&

@@ -7,19 +7,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// OriginSummaryItem 對應 GetPublicOriginsSummary 回應條目（02 §5.13）。
 type OriginSummaryItem struct {
-	Origin       string `json:"origin"`       // 產地字串（如「台灣」「日本」）
-	ProductCount string `json:"productCount"` // 該產地下 ACTIVE 商品數（對外數字一律 string，見 docs/dev-guidelines/java-microservices-development-guidelines.md §2）
+	Origin       string `json:"origin"`
+	ProductCount string `json:"productCount"`
 }
 
-// OriginsSummaryResponse /public/origins/summary 回應 data。
 type OriginsSummaryResponse struct {
 	Records []OriginSummaryItem `json:"records"`
 }
 
-// GetOriginsSummary 公開商品產地聚合（02 §5.13）。
-//
 // @Summary      公開商品產地聚合
 // @Description  依當前 ACTIVE 商品 group by origin，回傳產地與商品數列表；不含未填產地（origin IS NULL / 空字串）。
 // @Tags         商品 (Product)

@@ -6,11 +6,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/codemeta"
 )
 
-// decideCorrectionRoute 是 §7.3.5 R02／R03／R04 的分流。
-//
-// 這支之所以值得逐格窮舉：**每一個婉拒理由都是買家會直接讀到的字**（端點 12 的
-// rejectReasonCode），挑錯一個不會報錯、也不會有任何測試變紅——只會讓買家看到
-// 一句與他處境無關的解釋。
 func TestDecideCorrectionRoute(t *testing.T) {
 	issued := codemeta.InvoiceDocumentStatusIssued.Value
 	pending := codemeta.InvoiceDocumentStatusPending.Value
@@ -121,8 +116,6 @@ func TestDecideCorrectionRoute(t *testing.T) {
 	}
 }
 
-// 非婉拒的兩條邊不得帶理由碼——帶了會讓 chk_invcorr_reject_reason 的語意鬆掉
-// （REJECTED ⇒ 非空，但反向沒有約束，所以只能靠這裡守）。
 func TestDecideCorrectionRoute_NonRejectCarriesNoReason(t *testing.T) {
 	for _, f := range []CorrectionFacts{
 		{DocumentStatus: codemeta.InvoiceDocumentStatusPending.Value, OperationOpen: true},
@@ -138,12 +131,6 @@ func TestDecideCorrectionRoute_NonRejectCarriesNoReason(t *testing.T) {
 	}
 }
 
-// #3020：作廢／開立進行中再送一次修改，必須是「請稍後再試」而不是婉拒。
-//
-// 🔴 這支的鑑別力來自**陰性那一半**：只斷言 VOIDING 回 RouteOperationInProgress，
-// 修法寫成「非 ISSUED 一律回進行中」也會通過——而那會讓 VOIDED／SUPERSEDED
-// 這些真終態的憑證變成「請稍後再試」，買家永遠等一個不會來的結果。
-// 所以下表把真終態也一併列進來，它們必須仍然是婉拒。
 func TestDecideCorrectionRoute_InProgressIsNotReject(t *testing.T) {
 	inProgress := []string{
 		codemeta.InvoiceDocumentStatusVoiding.Value,

@@ -33,10 +33,6 @@ import {
 } from "@/lib/notifications/unread-context";
 import { notificationWorkspaceRole } from "@/lib/notifications/workspace";
 
-/**
- * Per-presentation icon. The server decides the presentation category of each
- * row (`InboxItem.presentation`); the client only picks the glyph.
- */
 const PRESENTATION_ICON: Record<InboxPresentation, AppIconName> = {
 	[InboxPresentation.UNSPECIFIED]: "notification",
 	[InboxPresentation.ORDER]: "box",
@@ -72,10 +68,6 @@ function formatTime(item: InboxItem): string {
 	return formatTaipeiShortDate(ms);
 }
 
-/** Collapse a run of consecutive same-source rows into one group. Source = the
- *  notification title (chat sender name / notification kind), matching the
- *  in-app toast's `groupKey`. Only consecutive items merge, so the time order
- *  is preserved and distant同類 rows don't fold together. */
 function groupNotifications(items: InboxItem[]): InboxItem[][] {
 	const groups: InboxItem[][] = [];
 	for (const item of items) {
@@ -93,14 +85,10 @@ function notificationGroupKey(items: InboxItem[]): string {
 }
 
 interface NotificationsClientProps {
-	/** Route-specific heading. Buyer keeps the shorter legacy label. */
 	title?: string;
-	/**
-	 * @deprecated Back-link removed from header per design. Kept on the
-	 * props so existing callers compile; the value is ignored.
-	 */
+
 	backHref?: string;
-	/** @deprecated See `backHref`. */
+
 	backLabel?: string;
 	preferencesHref?: string;
 }
@@ -378,8 +366,7 @@ function NotificationRow({
 	onDelete: () => void;
 	deletePending?: boolean;
 	deleteDisabled?: boolean;
-	/** Render as a non-interactive card (no link, no delete ✕) — used as the top
-	 *  of a collapsed stack, where the surrounding pile owns the tap-to-expand. */
+
 	asPreview?: boolean;
 }) {
 	const iconPath = iconForPresentation(item.presentation);
@@ -466,12 +453,6 @@ function NotificationRow({
 	);
 }
 
-/**
- * Same-source notifications collapsed into an iOS-notification-center pile: the
- * newest card on top with the older ones peeking out behind it and a count
- * badge. Tapping the pile fans them out into the full list (GSAP stagger);
- * a chevron collapses them back. Mirrors the in-app toast's stacking.
- */
 function NotificationGroup({
 	items,
 	baseIndex,
@@ -600,12 +581,6 @@ function NotificationGroup({
 	);
 }
 
-/**
- * Empty state uses the same `.sc-empty` pattern as /account/favorites,
- * /account/orders, /account/coupons, etc., for visual consistency
- * across the buyer workspace. Icon comes from the shared AccountEmpty
- * registry (notifications variant = bell).
- */
 function EmptyState({ filter }: { filter: NotificationCategory | 0 }) {
 	return (
 		<ScEmpty>

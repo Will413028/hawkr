@@ -25,31 +25,14 @@ import type { InvoiceProfile } from "@/lib/invoices/types";
 const T = INVOICE_PROFILE_TEXT;
 const E = INVOICE_PROFILE_ERROR_TEXT;
 
-/** 成功 banner 的存活時間。8 秒之後淡出，或被下一次操作取代。 */
 const BANNER_TTL_MS = 8000;
 
 type Banner = { tone: "status" | "alert"; text: string };
 
-/** 這一筆在 banner 與 aria-label 裡怎麼稱呼——有備註就用備註，否則用類型名稱。 */
 function profileName(profile: InvoiceProfile): string {
 	return profile.label || invoiceCarrierLabel(profile.carrierType);
 }
 
-/**
- * B08｜常用發票資料（58A §B08）。
- *
- * 三件事值得先讀：
- *
- *   1. **冪等鍵一次意圖一把**（§0.4 ②）。`keysRef` 以「意圖字串」為索引：同一次
- *      操作重試沿用同一把，成功之後才丟掉，只有拿到 9350 才換新的。每次送出重生
- *      一把等於告訴後端「這是第二次操作」。
- *   2. **刪除預設是「先設新預設、成功才刪」**（§B-1.0.9 B11t）。顛倒之後若第一步
- *      失敗就留下「零個預設」，下一次結帳靜默換成另一種載具，而發票開錯載具只能
- *      作廢重開。9304 是後端把這件事擋下來，不是幫你改指。
- *   3. **成功用就地 banner 而不是 toast**（需求書 B08，刻意偏離既有地址頁）。這一頁
- *      的操作結果改變的是清單本身；刪除的 toast 消失之後，使用者只能靠「那一列不見
- *      了」確認刪對了。失敗則 banner ＋ toast 兩者皆有——使用者可能已經捲到別處。
- */
 export default function InvoiceProfilesClient() {
 	const {
 		profiles,
@@ -123,10 +106,6 @@ export default function InvoiceProfilesClient() {
 		setEditingId(profile.profileId);
 	};
 
-	/**
-	 * 把後端業務碼折成畫面上的位置：9305 進欄位下方、9303／9306 進表單橫幅。
-	 * 9350 是唯一會換冪等鍵的碼。
-	 */
 	const applyFormError = (err: unknown, intent: string) => {
 		const code = invoiceBizCode(err);
 		setFieldError(null);

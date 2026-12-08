@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// keyset 的游標條件只能是單一列比較（Index Cond）；`NOT has_cursor OR (…)` 這種布林開關在 generic plan 下是 Filter，成本隨游標深度成正比
-// （step-1a-perf/README.md）。第一頁由 Go 給方向的極值游標（model.DescStart／AscStart）。這裡檢查還留在 sqlc 的 query；go-jet 建的 query
-// 由 internal/reads 的 TestKeysetQueriesCompareOneRowAndHaveNoBooleanSwitch 檢查渲染出來的 SQL。
 func TestKeysetSQLCQueriesHaveNoBooleanCursorSwitch(t *testing.T) {
 	files, err := filepath.Glob("db/queries/*.sql")
 	if err != nil || len(files) == 0 {

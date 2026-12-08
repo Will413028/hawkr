@@ -100,7 +100,6 @@ test("GIF preflight bounds extension-object allocation and truncated data", () =
 	);
 });
 
-/** Descriptor-only fixtures exercise preflight, never the actual LZW decoder. */
 function structuralAnimation(
 	width: number,
 	height: number,

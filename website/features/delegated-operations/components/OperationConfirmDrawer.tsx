@@ -11,27 +11,8 @@ import {
 	type SellerMutationRequest,
 } from "@/lib/seller-data/scope";
 
-/**
- * 代行寫入的確認抽屜（mockup §4.6.5，L1093 的三件必備樣板）。
- *
- * 每一個代行寫入表單都經過這裡，因為三件事缺一即不能用：
- * ① `修改原因`（trim 後 1–100 字必填，帶字數計數器）—— 缺了是 9260／400，表單完全
- *    不能用，而 mockup 的商店設定頁與新增貼文頁都沒有畫這一欄
- * ② `目前版本` 露出點（`expectedVersion`）—— 版本衝突是 9266／409，操作者要看得到
- *    自己正在覆蓋哪一版
- * ③ `通知賣家` 勾選框（**預設勾選**）—— 不畫它等於這個旗標永遠只有預設值
- *
- * 「變更摘要」三欄表在**送出前**由呼叫端本地自算（比較已載入的 DTO 與表單狀態），
- * 欄位名取表單自己的標籤；送出後要顯示的是後端 `changedFields[]`，那是另一件事，
- * 不由這個元件負責。
- */
-
 const REASON_MAX = OPERATION_REASON_MAX;
 
-/**
- * 沒給 `reasonPlaceholder` 時的退路。刻意**不描述任何動作**：這個元件同時服務上架與
- * 下架、儲存與發布，任何帶動作的範例句在其中一半的情境裡都是相反的。
- */
 const REASON_PLACEHOLDER_FALLBACK = "例：依賣家來信請求協助調整";
 
 export interface OperationConfirmDrawerProps {

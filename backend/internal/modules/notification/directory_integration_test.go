@@ -51,9 +51,6 @@ type dirNoOrders struct{}
 func (dirNoOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
 func (dirNoOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
-// 正式的 NewDirectory 把真的 buyer 與 seller 組成公告的名單：買家的排序鍵是 buyer_id、店家的是 store_id（不是帳號 ID），店家帶 store_id，
-// 分頁不足一頁就是最後一頁。
-// mutation：Buyers 的 Cursor 改成 AccountID，或 Stores 漏填 StoreID → 這個測試紅。
 func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(

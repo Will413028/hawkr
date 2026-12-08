@@ -2,11 +2,6 @@
 
 import { createLocalPrivateStore } from "@/lib/state/createLocalPrivateStore";
 
-/**
- * 可以送給列表端點的 `status`。`4003`（下架中）只有代行工作區的 KPI 卡會設定 ——
- * 賣家中心沒有那張卡，而這個 store 綁帳號身份、身份轉換時整包還原成預設值，
- * 所以賣家不會繼承到一個自己畫面上沒有對應控制項的篩選值。
- */
 export type ProductStatusFilter = "4001" | "4003" | "4004";
 export type ProductFilter = ProductStatusFilter | "low_stock" | undefined;
 

@@ -499,8 +499,8 @@
       "id": "deleg-pub-capability-wrong",
       "stack": "go",
       "file": "backend/internal/httpapi/media/delegated.go",
-      "old": "Capability: moddelegation.CapabilityMediaUpload,\n\tAction:     moddelegation.AuditMediaUpload,\n\tResource:   moddelegation.ResourceMedia,\n}\n\n// DelegatedDeclaration",
-      "new": "Capability: moddelegation.CapabilityPostsWrite,\n\tAction:     moddelegation.AuditMediaUpload,\n\tResource:   moddelegation.ResourceMedia,\n}\n\n// DelegatedDeclaration",
+      "old": "Capability: moddelegation.CapabilityMediaUpload,\n\tAction:     moddelegation.AuditMediaUpload,\n\tResource:   moddelegation.ResourceMedia,\n}\n\nvar DelegatedDeclaration",
+      "new": "Capability: moddelegation.CapabilityPostsWrite,\n\tAction:     moddelegation.AuditMediaUpload,\n\tResource:   moddelegation.ResourceMedia,\n}\n\nvar DelegatedDeclaration",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadWithoutTheCapabilityIsDenied$",
       "why": "公開上傳不要求 media.upload"
     },

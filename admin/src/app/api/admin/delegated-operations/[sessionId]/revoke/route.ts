@@ -38,14 +38,6 @@ function isValidIdempotencyKey(value: unknown): value is string {
 	);
 }
 
-/**
- * 撤銷是 ADM 治理動作：由主控台對任一工作階段執行，只要 ADM session，**不接受也
- * 不需要** operation credential。撤銷即時生效，工作區的下一次輪詢與任何代行寫入
- * 立即 fail-closed。
- *
- * 已到期的工作階段仍可撤銷（留下治理痕跡）；重複撤銷回同一組 `revokedAt` 與
- * `revision`，因此重試是安全的。
- */
 export async function POST(request: NextRequest, context: Context) {
 	const { sessionId } = await context.params;
 	if (!isDelegatedSessionId(sessionId)) return invalidSessionId();

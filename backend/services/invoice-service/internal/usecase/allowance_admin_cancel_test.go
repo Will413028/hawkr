@@ -33,13 +33,6 @@ func alwAdminCancelSetup(h *alwHarness) domain.Operation {
 	return snapshot
 }
 
-// TestAllowance_AdminCancelWithProviderQuery71ReachesCancelledByAdmin 守 J24。
-//
-// 🔴 三個斷言缺一都會讓 P0-2 復活：
-//   - operation 必須離開 PROVIDER_STATUS_RECHECK（不然就是熱迴圈本身）
-//   - cancel_evidence_kind 必須是 PROVIDER_QUERY_71（chk_invop_admin_cancel_needs_confirm
-//     放行 J24 的唯一依據，J24 沒有第二個人 ⇒ 不帶就是 23514）
-//   - cancel_confirmed_at 必須有值（不然「ADM 取消在途」判別式永遠成立）
 func TestAllowance_AdminCancelWithProviderQuery71ReachesCancelledByAdmin(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -88,11 +81,6 @@ func TestAllowance_AdminCancelWithProviderQuery71ReachesCancelledByAdmin(t *test
 	}
 }
 
-// TestAllowance_AdminCancelStillUnknownGoesCancelBlockedUnknown 守 J26。
-//
-// 71 以外的失敗（逾時、51、憑證解不開）**不是**「確定沒開」。把它們一起判成沒開，
-// 會在折讓其實已經成立時把 operation 收掉；正解是進 CANCEL_BLOCKED_UNKNOWN
-// 等 ADM 雙人確認（J28），而 J27 會把它推回重查。
 func TestAllowance_AdminCancelStillUnknownGoesCancelBlockedUnknown(t *testing.T) {
 	h := newAllowanceHarness(t)
 	ctx := context.Background()
@@ -124,10 +112,6 @@ func TestAllowance_AdminCancelStillUnknownGoesCancelBlockedUnknown(t *testing.T)
 	}
 }
 
-// TestAllowanceAdminCancelEdgesExistInM2 是「我走的邊真的在轉換表上」的機械證據。
-//
-// 🔴 字面值硬寫，**不從 codemeta 取**：那樣寫的話碼值被改掉測試照樣綠，
-// 而這支要驗的正是「§7.3.2 的 J24／J26 是不是這兩條」。
 func TestAllowanceAdminCancelEdgesExistInM2(t *testing.T) {
 	for _, tc := range []struct{ code, from, to string }{
 		{"J24", "PROVIDER_STATUS_RECHECK", "CANCELLED_BY_ADMIN"},
@@ -155,14 +139,6 @@ func TestAllowanceAdminCancelEdgesExistInM2(t *testing.T) {
 	}
 }
 
-// TestAllowance_GiveUpToleratesSettledAdjustment 守 G15 的第二個實例。
-//
-// 就算沒有 ADM 取消在途，同樣的 rollback 也會發生：G15 放棄過一次之後 operation 是
-// FAILED_UNKNOWN，J20（週期重查）把它推回 PROVIDER_STATUS_RECHECK 再走一次 G15，
-// 而 adjustment 早已是 FAILED_UNKNOWN ⇒ MarkFailedUnknown 的 allowed-from
-// （只有 WAITING_CONFIRMATION）對不上 ⇒ rows=0 ⇒ 同一個熱迴圈。
-//
-// 不變式是「**operation 必須終結**」：adjustment 那一半推不動時要放行。
 func TestAllowance_GiveUpToleratesSettledAdjustment(t *testing.T) {
 	for _, adjStatus := range []string{
 		"FAILED_UNKNOWN", "CANCELLED", "COMPLETED", "FAILED_PERMANENT",
@@ -206,11 +182,6 @@ func TestAllowance_GiveUpToleratesSettledAdjustment(t *testing.T) {
 	}
 }
 
-// TestAllowance_GiveUpStillFailsWhenAdjustmentDrifted 是上一支的**反面**：
-// adjustment 停在非終態、也不是目標狀態（PENDING／SENDING／BLOCKED_*）時，
-// 那是真的狀態漂移，fail-closed 必須保留。
-//
-// 少了這一支，「把 rows=0 一律放行」與「分辨後放行」在測試上長得一模一樣。
 func TestAllowance_GiveUpStillFailsWhenAdjustmentDrifted(t *testing.T) {
 	for _, adjStatus := range []string{"PENDING", "SENDING", "BLOCKED_PENDING_CORRECTION"} {
 		t.Run(adjStatus, func(t *testing.T) {

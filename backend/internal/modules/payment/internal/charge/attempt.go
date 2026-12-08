@@ -121,8 +121,6 @@ func (s *Service) applyLate(ctx context.Context, q *store.Queries, locked store.
 
 func ptr[T any](v T) *T { return &v }
 
-// CancelAttempt 是取消舊 PaymentIntent 的 job（payment.charge_cancel）的內容：只取消已被取代、還沒結案的嘗試（有效的那個不是這裡取消的對象），
-// 在 transaction 外呼叫 provider 取消，結果快照照一般路徑寫入（取消與入帳競態時 provider 回入帳，列記成重複入帳）。
 func (s *Service) CancelAttempt(ctx context.Context, attemptID uuid.UUID) error {
 	if err := s.requireProvider(); err != nil {
 		return err
@@ -156,7 +154,6 @@ func (s *Service) CancelAttempt(ctx context.Context, attemptID uuid.UUID) error 
 	})
 }
 
-// ExcessPaid 列出重複入帳的嘗試（後台查詢用）；afterID 是上一頁最後一筆的嘗試 ID。
 func (s *Service) ExcessPaid(ctx context.Context, afterID uuid.UUID, limit int32) ([]model.ExcessPaid, error) {
 	rows, err := store.New(s.d.DB.Conn(ctx)).ExcessPaidAttempts(ctx, store.ExcessPaidAttemptsParams{AfterID: afterID, Batch: limit})
 	if err != nil {

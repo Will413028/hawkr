@@ -14,23 +14,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// CloseEndedArgs 是措施的結案掃描：把已結束的措施上失去標的的待處理解除請求結案。
 type CloseEndedArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (CloseEndedArgs) Kind() string { return "seller.measure_close_ended_requests" }
 
-// InsertOpts 把同一個週期的排程與重啟合併。
 func (CloseEndedArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(closeEndedInterval)
 }
 
 const closeEndedInterval = 5 * time.Minute
 
-// CloseEndedRequests 把已結束的措施上儲存為 PENDING 的解除請求以 CLOSED（ENDED）結案，發 MeasureRequestClosed，並讓後台的版本加一；
-// 回傳結案的請求數；某個帳號失敗不影響其他帳號，錯誤合併回傳讓 river 重試。只掃已結束而仍有待處理解除請求的措施（「已結束」的定義只有 EffectiveMeasures，查詢用它的結果），每個帳號在自己的
-// transaction 內先鎖帳號再重讀，所以與措施的其他寫入互斥、重跑是冪等的。這只決定通知與儲存值收斂的時效：請求對外的狀態由
-// model.Measure.EffectiveRequest 推導，措施一結束輸出就是 CLOSED，SubmitAppeal 也自己先結案，job 遺失時正確性不受影響。
 func (s *Service) CloseEndedRequests(ctx context.Context) (int, error) {
 	accounts, err := s.accountsWithEndedRemediation(ctx)
 	if err != nil {
@@ -109,16 +102,13 @@ type closeEndedWorker struct {
 	service *Service
 }
 
-// Work 執行結案掃描。
 func (w *closeEndedWorker) Work(ctx context.Context, _ *river.Job[CloseEndedArgs]) error {
 	_, err := w.service.CloseEndedRequests(ctx)
 	return err
 }
 
-// Timeout 是一次掃描的時間上限。
 func (w *closeEndedWorker) Timeout(*river.Job[CloseEndedArgs]) time.Duration { return 5 * time.Minute }
 
-// AddWorkers 登記 River worker。
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &closeEndedWorker{service: s})
 }

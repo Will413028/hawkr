@@ -49,8 +49,6 @@ func entry(admin int64, action, targetID string) adminaudit.Entry {
 	return adminaudit.Entry{Actor: adminaudit.Actor{AdminID: admin, Action: action}, TargetType: "payment_account", TargetID: targetID, Detail: map[string]any{"requested": true}}
 }
 
-// Record 不在 transaction 內呼叫會失敗且沒有寫入：紀錄與領域變更必須同生同滅。
-// mutation：拿掉 TxFrom 檢查 → 在 transaction 外寫入成功，失敗。
 func TestRecordOutsideATransactionFailsAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -62,8 +60,6 @@ func TestRecordOutsideATransactionFailsAndWritesNothing(t *testing.T) {
 	}
 }
 
-// 領域變更 rollback 時紀錄跟著消失；commit 時一起留下。
-// mutation：Record 用自己的連線（不加入呼叫方的 transaction）→ rollback 之後紀錄仍在，失敗。
 func TestRecordRollsBackWithTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -87,8 +83,6 @@ func TestRecordRollsBackWithTheCallersTransaction(t *testing.T) {
 	}
 }
 
-// 欄位不合回 invalid_input，呼叫方的 transaction 隨之失敗；schema 的約束是第二道（直接 INSERT 也擋）。
-// mutation：validate 不檢查管理員 ID → 管理員 ID 0 的案例失敗（由 records_admin_id_check 擋下時錯誤不是 invalid_input）。
 func TestRecordRejectsInvalidEntriesAndTheSchemaChecksBackThemUp(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -118,9 +112,6 @@ func TestRecordRejectsInvalidEntriesAndTheSchemaChecksBackThemUp(t *testing.T) {
 	}
 }
 
-// detail 的大小只有一種量法：jsonb 的文字輸出（octet_length(detail::text)，records_detail_check）。{"x": "<n 個 a>"} 的文字輸出是 9+n 位元組，所以 MaxDetailBytes-9 個 a 剛好過、
-// 多一個被約束擋下，Record 把它對映成 invalid_input（不是原始的約束錯誤）；剛好過的那筆確實寫進去。
-// mutation：約束改回 pg_column_size(detail) → 邊界的行為不同（壓縮與標頭使位元組數不等於文字長度），邊界案例失敗；Record 不對映約束錯誤 → 超過的案例回的不是 invalid_input，失敗。
 func TestDetailSizeIsMeasuredByTheJSONBTextOutputAtTheBoundary(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -143,8 +134,6 @@ func TestDetailSizeIsMeasuredByTheJSONBTextOutputAtTheBoundary(t *testing.T) {
 	}
 }
 
-// List 依管理員、動作、對象與時間範圍（Since 含、Until 不含）篩選，新的在前。
-// mutation：Until 改成含 → 時間範圍案例多一筆，失敗；篩選條件互相 OR → 筆數不對，失敗。
 func TestListFiltersByAdminActionTargetAndTimeRangeNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

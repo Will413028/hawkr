@@ -1,25 +1,5 @@
 "use client";
 
-/**
- * next-view-transitions@0.3.5 的 in-repo fork（MIT, shuding/next-view-transitions）。
- *
- * Fork 原因：上游的 <ViewTransitions> provider 在 render 期呼叫 usePathname()，
- * 而它必須包在 root layout 最外層（所有 Suspense 之外）才能供應 context 給全站
- * 的 <Link>。Next 16 cacheComponents（#338 前）下，動態路由（/products/[id]、
- * /account/after-sales/[caseNo]…）prerender 時讀 pathname 屬於讀取 request
- * 資料 → 整條路由變 blocking route，`next build` 直接失敗。上游 0.3.5
- * （2025-12）尚無修正。
- *
- * 與上游的結構差異：
- * 1. useBrowserNativeTransitions()（popstate 返回/前進的原生 View Transition
- *    銜接）—— 已整組移除（設計決策 2026-07，見 <ViewTransitions> 內註解）：
- *    返回/前進一律瞬切。
- * 2. Link / useTransitionRouter / context 語意與上游 1:1（加上 data-vt 瞬切
- *    跳過與 TimeoutError 靜音，見 b5dffedd）。
- * 3. router 用 lib/intl/use-router.ts 的 `useRouter`、整頁導覽走 `commitDocumentNavigation`：
- *    出口加讀者的語系前綴（可重複套用），不直接碰 next/navigation 的 router 與 window.location。
- */
-
 import type {
 	AppRouterInstance,
 	NavigateOptions,
@@ -192,11 +172,6 @@ function shouldPreserveDefault(
 	}
 }
 
-/**
- * Resolve only same-document App Router destinations. The rendered anchor is
- * authoritative here (rather than the href prop) so UrlObject/as/basePath
- * callers keep NextLink's normal URL formatting.
- */
 function resolveIntentPrefetchTarget(anchor: HTMLAnchorElement): string | null {
 	if (
 		anchor.hasAttribute("download") ||
@@ -236,19 +211,9 @@ function resolveProductQuickViewTarget(target: string): string | null {
 }
 
 type LinkProps = React.ComponentProps<typeof NextLink> & {
-	/**
-	 * Leave the current document instead of asking the App Router for an RSC
-	 * payload. Use this at authentication boundaries: a login page must remain
-	 * reachable even when the current tab owns stale chunks after a deployment or
-	 * when a slow RSC request would otherwise hold a View Transition open.
-	 *
-	 * The rendered element is still a real anchor, so pre-hydration clicks and
-	 * modified clicks (new tab/window) keep their native browser behaviour.
-	 */
 	hardNavigation?: boolean;
 };
 
-/** next/link 包裝：點擊時改走 useTransitionRouter 觸發 View Transition。 */
 export function Link(props: LinkProps) {
 	const router = useTransitionRouter();
 	const {

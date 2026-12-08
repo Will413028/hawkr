@@ -1,37 +1,3 @@
-/**
- * SSE client wrapper used by the realtime hooks (留言 / 通知).
- *
- * Built on `fetch + ReadableStream` rather than the native EventSource
- * because:
- *   - EventSource cannot set custom headers, but the authed notification
- *     stream needs `X-Active-Role` + the session cookie, and
- *     reconnect needs `Last-Event-ID` set explicitly (the cached id may
- *     come from a previous in-memory state, not the browser's own).
- *   - We want fine-grained control over reconnect timing, heartbeat
- *     watchdog (30s — design book §3 / §13), and 429 connection-cap
- *     handling (per-account 3 concurrent streams; subsequent tabs degrade
- *     to "stale" rather than thrashing the gateway).
- *
- * Design-book mappings:
- *   - §10 Lifecycle: caller decides when to `open()` / `close()`.
- *   - §10 Failure: reconnect with exponential backoff; after the total
- *     downtime exceeds 30s OR we hit 429/503, we surface status
- *     "unavailable" and STOP retrying. The hook caller renders the
- *     "請重新整理頁面" copy in that state — we do not fall back to polling.
- *     A dead stream is revived (with a fresh downtime budget) when the tab
- *     becomes visible again or the network comes back, so backgrounding a
- *     tab past the budget doesn't freeze realtime for the rest of the session.
- *   - §13.1 Last-Event-ID: passed in via `lastEventId` on open() and
- *     refreshed on every event so reconnect resumes from the freshest id.
- *   - §13 Buffer-miss: `ready` events with `bufferMiss=true` are surfaced
- *     to the caller, which then triggers a one-shot REST refresh.
- *
- * Concurrency contract: one in-flight fetch at a time. `close()` aborts
- * it and marks the client closed so any pending reconnect timer is
- * dropped. Calling `open()` after `close()` is supported (new instance
- * is preferred; reuse only valid before close).
- */
-
 import { AUTH_EXPIRED_EVENT, apiClient } from "@/lib/api/client";
 import { getStoredActiveRole, roleToHeader } from "@/lib/auth/active-role";
 
@@ -50,21 +16,19 @@ export interface SseReadyInfo {
 }
 
 export interface SseClientHandlers {
-	/** Per-event dispatch. `id` is the SSE `id:` line (null if absent). */
 	onEvent: (eventName: string, data: unknown, id: string | null) => void;
-	/** Server sent its `ready` envelope after (re)connect. */
+
 	onReady: (info: SseReadyInfo) => void;
-	/** Status changed (mirrors design-book lifecycle states). */
+
 	onStatusChange?: (status: SseConnectionStatus) => void;
 }
 
 export interface SseClientOptions {
-	/** Path relative to the gateway base; `mode` decides /api/v1/public vs /api/v1/app. */
 	path: string;
 	mode: "public" | "authed";
-	/** Cached Last-Event-ID to send on the first connect (and refresh on every event). */
+
 	initialLastEventId?: string | null;
-	/** Override defaults (mainly for tests). */
+
 	heartbeatTimeoutMs?: number;
 	maxDowntimeMs?: number;
 	handlers: SseClientHandlers;
@@ -104,7 +68,7 @@ export class SseClient {
 
 	private firstDisconnectAt: number | null = null;
 	private reconnectAttempt = 0;
-	/** One Retry-After-honouring retry budget for 429 (reset on connect). */
+
 	private rateLimitRetried = false;
 
 	private closed = false;
@@ -119,7 +83,6 @@ export class SseClient {
 		this.lastEventId = options.initialLastEventId ?? null;
 	}
 
-	/** Current Last-Event-ID seen by this client (read for cache writes). */
 	getLastEventId(): string | null {
 		return this.lastEventId;
 	}

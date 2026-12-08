@@ -19,7 +19,6 @@ export default function AppOverlayHost() {
 	const closeOverlay = useAppUiStore((state) => state.closeOverlay);
 	const pathname = usePathname() ?? "";
 
-	// still needs this cleanup so a global overlay never outlives its source page.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: pathname is an intentional re-run trigger
 	React.useEffect(() => {
 		if (!useAppUiStore.getState().overlay) return;

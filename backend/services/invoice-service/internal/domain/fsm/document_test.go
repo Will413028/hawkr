@@ -81,7 +81,6 @@ func TestDocumentTransitions_MatchDesignDoc(t *testing.T) {
 	diffSets(t, "M1", documentEdges(), wantDocumentEdges)
 }
 
-// 每個狀態值都必須查得回生成的 enum；值域大小必須是 11。
 func TestDocumentTransitions_StatesAreCodeMetaValues(t *testing.T) {
 	seen := map[string]struct{}{}
 	for _, tr := range DocumentTransitions {
@@ -151,7 +150,6 @@ func TestCanTransitionDocument(t *testing.T) {
 	no(codemeta.InvoiceDocumentStatusPending.Value, codemeta.InvoiceDocumentStatusIssued.Value)
 }
 
-// ISSUED 是靜止態而非封閉終態——它隨時可以再走 VOIDING、SUPERSEDED。
 func TestDocumentTerminalStates(t *testing.T) {
 	want := []string{"CANCELLED_BEFORE_ISSUE", "NOT_APPLICABLE", "RESOLVED_EXTERNALLY", "SUPERSEDED", "VOIDED"}
 	diffSets(t, "M1 終態", DocumentTerminalStates, want)

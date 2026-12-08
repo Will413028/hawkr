@@ -8,12 +8,6 @@ import {
 	startDateOf,
 } from "../src/components/banner/schedule";
 
-/**
- * Banner 排程上下架的契約：start_time（含）／end_time（不含）是 Timestamp，沒有值＝該端不設限。編輯器只有
- * 日期，以台北時間解讀：開始日寫成當天 00:00、結束日寫成隔天 00:00（結束日整天有效），讀回時結束顯示成
- * 最後一個有效的日子。
- */
-
 const at = (iso: string) => timestampFromDate(new Date(iso));
 const iso = (ts: ReturnType<typeof at> | undefined) =>
 	ts && timestampDate(ts).toISOString();

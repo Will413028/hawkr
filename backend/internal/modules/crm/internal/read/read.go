@@ -1,6 +1,3 @@
-// Package read 是 crm 的讀取路徑：客戶列表與詳情、標籤、VIP 狀態。讀取方法不寫任何狀態。
-//
-// 暱稱與頭像不在 crm：呼叫端（httpapi）以 buyer.BatchDisplay 補；Customer 沒有電話、Email、地址欄位（A6-D8）。
 package read
 
 import (
@@ -20,21 +17,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Stores 是讀取的賣家能力來源（seller 公開 API）。
 type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-// Deps 是讀取路徑的依賴。
 type Deps struct {
 	DB     *db.DB
 	Stores Stores
 }
 
-// Service 是讀取路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立讀取路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -84,7 +77,6 @@ func toCustomer(r row) model.Customer {
 	}
 }
 
-// ListCustomers 是店家的客戶，依 (排序欄位, buyer_id) 做 keyset；不回總數。同值的列以 buyer_id 定序，所以跨頁不重複、不遺漏。
 func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput) (model.CustomerPage, error) {
 	if in.StoreID <= 0 {
 		return model.CustomerPage{}, fmt.Errorf("crm：店家 %d 不是正整數", in.StoreID)
@@ -195,7 +187,6 @@ func convert[R any](rs []R, err error, f func(R) row) ([]row, error) {
 	return out, nil
 }
 
-// GetCustomer 是一位客戶與他的標籤；店家沒有這位客戶回 NotFound。
 func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID int64) (model.Customer, error) {
 	if storeID <= 0 || buyerID <= 0 {
 		return model.Customer{}, fmt.Errorf("crm：店家 %d 或買家 %d 不是正整數", storeID, buyerID)
@@ -222,7 +213,6 @@ func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID int64) (mode
 	return c, nil
 }
 
-// CustomersAmong 回傳 buyerIDs 裡是店家客戶的集合：一次授權、一次 SQL。店家已關閉或不存在與 GetCustomer 一致回 NotFound。
 func (s *Service) CustomersAmong(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error) {
 	if storeID <= 0 {
 		return nil, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
@@ -252,7 +242,6 @@ func (s *Service) CustomersAmong(ctx context.Context, storeID int64, buyerIDs []
 	return out, nil
 }
 
-// ListTags 是店家全部的標籤（名稱升序）；數量受 MaxTagsPerStore 約束，所以不分頁。
 func (s *Service) ListTags(ctx context.Context, storeID int64) ([]model.Tag, error) {
 	if storeID <= 0 {
 		return nil, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
@@ -271,8 +260,6 @@ func (s *Service) ListTags(ctx context.Context, storeID int64) ([]model.Tag, err
 	return out, nil
 }
 
-// VIPStatuses 回傳買家在各店是否是 VIP：每個請求的店家都有一筆（沒有客戶列的店是 false）。空清單回空 map；
-// 超過 MaxStoreIDs 或含非正整數回 InvalidInput。會被別的模組的呼叫路徑使用，所以不開 InReadSnapshot。
 func (s *Service) VIPStatuses(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error) {
 	if len(storeIDs) == 0 {
 		return map[int64]bool{}, nil

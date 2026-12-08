@@ -8,11 +8,6 @@ import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { JSDOM } from "jsdom";
 import { errorMessage } from "../src/lib/error-text";
 
-/**
- * 公司補充文件實際掛進 DOM 後的行為：載入時不對任何 view_uri 發請求；點某一份才讀那一份（一次點擊一次請求），
- * 讀到後交給放大檢視；被拒或失敗時該列顯示目錄的錯誤文字，不交出影像。
- */
-
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,

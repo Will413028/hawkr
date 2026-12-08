@@ -111,7 +111,6 @@ var expectedDeniedNames = []string{
 	"dob", "id_number", "ssn_last_4", "tax_id", "ip", "user_agent",
 }
 
-// 每個遮罩名稱，在表單（巢狀路徑）與 JSON（巢狀物件）都要遮掉值；值刻意不符合任何值比對 pattern。
 func TestEveryDeniedFieldNameIsRedactedInFormAndJSON(t *testing.T) {
 	for _, k := range expectedDeniedNames {
 		t.Run(k, func(t *testing.T) {
@@ -125,7 +124,6 @@ func TestEveryDeniedFieldNameIsRedactedInFormAndJSON(t *testing.T) {
 	}
 }
 
-// production 的表新增名稱時，要同步補進 expectedDeniedNames。
 func TestTheDenyTablesAndTheExpectedNamesAgree(t *testing.T) {
 	want := map[string]bool{}
 	for _, k := range expectedDeniedNames {
@@ -193,7 +191,6 @@ func TestLongBodiesAreTruncated(t *testing.T) {
 	}
 }
 
-// 經完整 client：v2 JSON 請求的聯絡信箱、回應的 client_secret 與 Authorization 都不進記錄；冪等鍵與 Request-Id 在。
 func TestClientCallsLogRedactedSummariesEndToEnd(t *testing.T) {
 	clientSecret := "accss_secret__" + "AbCdEf123456"
 	lg, buf := capture()

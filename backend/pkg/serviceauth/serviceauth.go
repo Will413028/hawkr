@@ -1,6 +1,3 @@
-// Package serviceauth provides short-lived, purpose-bound credentials for
-// authenticated service-to-service calls. It is deliberately separate from
-// end-user JWTs and from the existing internal HMAC purpose.
 package serviceauth
 
 import (
@@ -18,9 +15,6 @@ const (
 	MaximumTTL      = 15 * time.Minute
 	MinimumKeyBytes = 32
 
-	// ChatStreamMethod is the only method authenticated by the first consumer
-	// of this package. Keeping the exact method name here prevents Gateway and
-	// IM from independently spelling the auth boundary.
 	ChatStreamMethod = "/hawkr.im.IMService/ChatStream"
 )
 
@@ -29,9 +23,6 @@ var (
 	ErrWeakKey           = errors.New("serviceauth: key is shorter than 32 bytes")
 )
 
-// Config controls one purpose-bound service credential. Issuer, Audience and
-// Purpose are required rather than defaulted so a new caller cannot silently
-// authenticate against the wrong service or purpose.
 type Config struct {
 	CurrentKey  string
 	PreviousKey string
@@ -75,13 +66,11 @@ func (c Config) normalized() (Config, error) {
 	return c, nil
 }
 
-// Claims are the claims accepted for a service credential.
 type Claims struct {
 	Purpose string `json:"purpose"`
 	jwt.RegisteredClaims
 }
 
-// Signer issues credentials with the current key.
 type Signer struct {
 	key      []byte
 	issuer   string
@@ -91,7 +80,6 @@ type Signer struct {
 	now      func() time.Time
 }
 
-// NewSigner validates and constructs a service credential signer.
 func NewSigner(cfg Config) (*Signer, error) {
 	cfg, err := cfg.normalized()
 	if err != nil {
@@ -107,7 +95,6 @@ func NewSigner(cfg Config) (*Signer, error) {
 	}, nil
 }
 
-// Sign creates a five-minute-or-less HS256 service JWT with a unique jti.
 func (s *Signer) Sign() (string, error) {
 	if s == nil || len(s.key) == 0 {
 		return "", ErrMissingCurrentKey
@@ -127,9 +114,6 @@ func (s *Signer) Sign() (string, error) {
 	return token.SignedString(s.key)
 }
 
-// Verifier validates current credentials and, during rotation, credentials
-// signed with the previous key. The previous key is accepted only for the
-// same issuer/audience/purpose and normal JWT time validation.
 type Verifier struct {
 	keys     [][]byte
 	issuer   string
@@ -138,7 +122,6 @@ type Verifier struct {
 	now      func() time.Time
 }
 
-// NewVerifier validates and constructs a service credential verifier.
 func NewVerifier(cfg Config) (*Verifier, error) {
 	cfg, err := cfg.normalized()
 	if err != nil {
@@ -157,9 +140,6 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 	}, nil
 }
 
-// Verify validates a raw service JWT and returns its claims. Callers should
-// expose only a generic authentication failure to remote peers; the detailed
-// error is for local tests/logging and is not a wire contract.
 func (v *Verifier) Verify(raw string) (*Claims, error) {
 	if v == nil || len(v.keys) == 0 {
 		return nil, ErrMissingCurrentKey

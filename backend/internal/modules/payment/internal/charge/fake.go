@@ -15,14 +15,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// FakeName 是 Fake 的 provider 代碼：與收款帳戶的 Fake（"fake"）不同，兩個 provider 在 inbox 各自登記。
 const FakeName = "fake_charge"
 
-// FakeEventHeader 是 Fake 的事件載體：header 帶事件 ID，body 是 PaymentIntent ID；body 可以寫成 "<ID>|<狀態>"，後面是事件「宣稱」的狀態（沒有簽章，也不被信任：
-// 處理者一律重讀，測試用它造出與 provider 實際狀態不符的事件）。
 const FakeEventHeader = "X-Fake-Charge-Event-Id"
 
-// FakeIgnoredEventHeader 讓 Fake 的 ParseEvent 把事件當成不處理的事件（回 ErrIgnoredEvent）。
 const FakeIgnoredEventHeader = "X-Fake-Charge-Event-Ignored"
 
 type fakeIntent struct {
@@ -44,16 +40,9 @@ type fakeTransfer struct {
 	created time.Time
 }
 
-// Fake 是記憶體內的 provider：測試與本機用。每個呼叫都檢查不在 DB transaction 內、有 deadline（規則 5），違規記在 Violations。
-// 同一把冪等鍵重送回同一個物件（內容不同是永久失敗，與 Stripe 的 idempotency_error 一致）。
-//
-// 建立呼叫的四種結果都能驅動：成功（不注入）、終局拒絕（FailX(ErrPermanent)）、可重試拒絕（FailX(ErrRetryableRefusal)，沒有建立物件）、不明
-// （FailX(一般錯誤) 是呼叫沒有到達 provider，FailXAfterCreate(一般錯誤) 是物件已建立、回應遺失）。查回（Find*）依嘗試 ID（建立時的冪等鍵）比對：
-// 物件存在就是「找到」，不存在是「查無」，FailLookup 注入查回本身的失敗。
 type Fake struct {
-	// OnCreate 在 CreatePayment 進行中（建立之前）執行一次，測試用來製造交錯。
 	OnCreate func()
-	// Clock 不是 nil 時，物件建立時記下 Clock() 當作它在 provider 的 created 時刻，Find* 的 createdAfter 會排除比它早建立的物件（與 provider 的 created 篩選相同）；nil 時不篩。
+
 	Clock func() time.Time
 
 	mu            sync.Mutex
@@ -96,7 +85,6 @@ type Fake struct {
 	violations    []string
 }
 
-// NewFake 建立 Fake。
 func NewFake() *Fake {
 	return &Fake{
 		intents: map[string]*fakeIntent{}, byKey: map[string]string{}, refunds: map[string]*fakeRefund{}, refundByKey: map[string]string{}, refundNext: RefundSucceeded,
@@ -106,56 +94,48 @@ func NewFake() *Fake {
 
 func push(dst *[]error, errs []error) { *dst = append(*dst, errs...) }
 
-// FailCreate 讓接下來的 CreatePayment 依序在建立之前回這些錯誤（排完就成功）。
 func (f *Fake) FailCreate(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.createErrs, errs)
 }
 
-// FailCreateAfterCreate 讓接下來的 CreatePayment 依序在 PaymentIntent 已建立之後回這些錯誤（回應遺失，呼叫方沒有拿到 ID；排完就成功）。
 func (f *Fake) FailCreateAfterCreate(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.lostErrs, errs)
 }
 
-// FailGet 讓接下來的 GetPayment 依序回這些錯誤（排完就成功）。
 func (f *Fake) FailGet(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.getErrs, errs)
 }
 
-// FailCancel 讓接下來的 CancelPayment 依序回這些錯誤（排完就成功）。
 func (f *Fake) FailCancel(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.cancelErrs, errs)
 }
 
-// FailRefund、FailTransfer 與 FailReversal 讓接下來對應的建立依序回這些錯誤（排完就成功）。
 func (f *Fake) FailRefund(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.refundErrs, errs)
 }
 
-// FailRefundAfterCreate 讓接下來的 CreateRefund 依序在退款已建立之後回這些錯誤（回應遺失，呼叫方沒有拿到 ID；排完就成功），用來造「呼叫過、結果不明」。
 func (f *Fake) FailRefundAfterCreate(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.refundLost, errs)
 }
 
-// NextRefundState 設定之後建立的退款的初始狀態（預設 RefundSucceeded；RefundPending 用來測 provider 還在處理）。
 func (f *Fake) NextRefundState(state RefundState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.refundNext = state
 }
 
-// SetRefundState 讓退款變成這個狀態（含不認得的）；failureReason 只在 RefundFailed 有意義。
 func (f *Fake) SetRefundState(externalID string, state RefundState, failureReason string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -167,7 +147,6 @@ func (f *Fake) SetRefundState(externalID string, state RefundState, failureReaso
 	return nil
 }
 
-// SetRefundAmount 改 provider 那邊退款的金額（測試查回或建立的結果與列對不起來）。
 func (f *Fake) SetRefundAmount(externalID string, amount int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -179,77 +158,66 @@ func (f *Fake) SetRefundAmount(externalID string, amount int64) error {
 	return nil
 }
 
-// RefundCalls 回傳 CreateRefund 的呼叫次數（失敗的呼叫也算）。
 func (f *Fake) RefundCalls() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.refundCalls
 }
 
-// RefundKeys 回傳每次 CreateRefund 收到的冪等鍵（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) RefundKeys() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.refundSeen...)
 }
 
-// RefundIDs 回傳 provider 那邊已建立的退款的外部 ID（依 ID 排序）。
 func (f *Fake) RefundIDs() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return sortedKeys(f.refunds)
 }
 
-// Refunds 回傳 provider 那邊已建立的退款數（同一把鍵只算一筆）。
 func (f *Fake) Refunds() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.refunds)
 }
 
-// FailTransfer 見 FailRefund。
 func (f *Fake) FailTransfer(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.transferErrs, errs)
 }
 
-// FailReversal 見 FailRefund。
 func (f *Fake) FailReversal(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.reversalErrs, errs)
 }
 
-// FailTransferAfterCreate 讓接下來的 CreateTransfer 依序在轉帳已建立之後回這些錯誤（回應遺失，呼叫方沒有拿到 ID；排完就成功），用來造「呼叫過、結果不明」。
 func (f *Fake) FailTransferAfterCreate(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.transferLost, errs)
 }
 
-// FailReversalAfterCreate 見 FailTransferAfterCreate，對象是 ReverseTransfer。
 func (f *Fake) FailReversalAfterCreate(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.reversalLost, errs)
 }
 
-// FailLookup 讓接下來的 Find*（不分種類）依序回這些錯誤（排完就正常查回）。
 func (f *Fake) FailLookup(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	push(&f.lookupErrs, errs)
 }
 
-// LookupCalls 回傳 Find* 的呼叫次數（失敗的也算）。
 func (f *Fake) LookupCalls() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.lookups
 }
 
-// SetTransferAmount 改 provider 那邊轉帳的金額（測試查回或建立的結果與列對不起來）。
 func (f *Fake) SetTransferAmount(externalID string, amount int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -261,7 +229,6 @@ func (f *Fake) SetTransferAmount(externalID string, amount int64) error {
 	return nil
 }
 
-// SetReversalAmount 改 provider 那邊撤回的金額（測試查回或建立的結果與列對不起來）。
 func (f *Fake) SetReversalAmount(externalID string, amount int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -274,49 +241,42 @@ func (f *Fake) SetReversalAmount(externalID string, amount int64) error {
 	return nil
 }
 
-// TransferCalls 回傳 CreateTransfer 的呼叫次數（失敗的呼叫也算）。
 func (f *Fake) TransferCalls() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.transferCalls
 }
 
-// ReversalCalls 回傳 ReverseTransfer 的呼叫次數（失敗的呼叫也算）。
 func (f *Fake) ReversalCalls() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.reversalCalls
 }
 
-// TransferKeys 回傳每次 CreateTransfer 收到的冪等鍵（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) TransferKeys() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.transferSeen...)
 }
 
-// TransferAmounts 回傳每次 CreateTransfer 收到的金額（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) TransferAmounts() []int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]int64(nil), f.transferSums...)
 }
 
-// ReversalKeys 回傳每次 ReverseTransfer 收到的冪等鍵（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) ReversalKeys() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.reversalSeen...)
 }
 
-// TransferIDs 回傳 provider 那邊已建立的轉帳的外部 ID（依 ID 排序）。
 func (f *Fake) TransferIDs() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return sortedKeys(f.transfers)
 }
 
-// ReversalIDs 回傳 provider 那邊已建立的撤回的外部 ID（依 ID 排序）。
 func (f *Fake) ReversalIDs() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -332,14 +292,12 @@ func sortedKeys[V any](m map[string]V) []string {
 	return out
 }
 
-// Transfers 回傳 provider 那邊已建立的轉帳數（同一把鍵只算一筆）。
 func (f *Fake) Transfers() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.transfers)
 }
 
-// Settle 讓 PaymentIntent 變成這個狀態（模擬買家付款、取消或需要驗證）；入帳時帶上 charge 與入帳時間。
 func (f *Fake) Settle(externalID string, state State, at time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -355,7 +313,6 @@ func (f *Fake) Settle(externalID string, state State, at time.Time) error {
 	return nil
 }
 
-// FailAttempt 讓 PaymentIntent 回到等待付款並帶上最近一次付款嘗試的失敗原因碼。
 func (f *Fake) FailAttempt(externalID, code string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -367,7 +324,6 @@ func (f *Fake) FailAttempt(externalID, code string) error {
 	return nil
 }
 
-// SetAmount 改 provider 那邊的金額（測試快照與列對不起來）。
 func (f *Fake) SetAmount(externalID string, amount int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -379,7 +335,6 @@ func (f *Fake) SetAmount(externalID string, amount int64) error {
 	return nil
 }
 
-// SetState 讓 PaymentIntent 回傳任意狀態值（含不認得的），測試 adapter 對應之外的路徑。
 func (f *Fake) SetState(externalID string, state State) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -391,14 +346,12 @@ func (f *Fake) SetState(externalID string, state State) error {
 	return nil
 }
 
-// Intents 回傳目前建立過的 PaymentIntent 數。
 func (f *Fake) Intents() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.intents)
 }
 
-// IntentFor 回傳這筆付款的 PaymentIntent ID 們：key 是 transfer_group（付款群組的 ID，見 TransferGroupOf）或付款底下的訂單編號（依建立順序不保證，測試只用在單一時）。
 func (f *Fake) IntentFor(key string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -411,28 +364,24 @@ func (f *Fake) IntentFor(key string) []string {
 	return out
 }
 
-// Calls 回傳建立、讀取、取消的呼叫次數（失敗的呼叫也算）。
 func (f *Fake) Calls() (creates, gets, cancels int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.creates, f.gets, f.cancels
 }
 
-// CreateKeys 回傳每次 CreatePayment 收到的冪等鍵（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) CreateKeys() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.createKeys...)
 }
 
-// CreateDescriptions 回傳每次 CreatePayment 收到的付款說明（依呼叫順序，失敗的呼叫也算）。
 func (f *Fake) CreateDescriptions() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.createDescs...)
 }
 
-// Violations 回傳違反呼叫規則的紀錄（在 transaction 內、沒有 deadline）。
 func (f *Fake) Violations() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -457,10 +406,8 @@ func pop(errs *[]error) error {
 	return err
 }
 
-// Name 實作 Provider。
 func (f *Fake) Name() string { return FakeName }
 
-// CreatePayment 實作 Provider：同一個冪等鍵回同一個 PaymentIntent；同一把鍵送了不同的金額或訂單是永久失敗。
 func (f *Fake) CreatePayment(ctx context.Context, in CreateInput) (Snapshot, error) {
 	f.mu.Lock()
 	hook := f.OnCreate
@@ -514,7 +461,6 @@ func (f *Fake) stamp() time.Time {
 	return f.Clock().UTC()
 }
 
-// CreatedAfterSeen 回傳歷次查回（FindPayment、FindRefund、FindTransfer）帶的 createdAfter，依呼叫順序。
 func (f *Fake) CreatedAfterSeen() []time.Time {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -525,7 +471,6 @@ func (f *Fake) visible(created, createdAfter time.Time) bool {
 	return f.Clock == nil || createdAfter.IsZero() || !created.Before(createdAfter)
 }
 
-// FindPayment 實作 Provider：依建立時的冪等鍵（嘗試 ID）查回；只列 created 不早於 createdAfter 的物件。
 func (f *Fake) FindPayment(ctx context.Context, attemptID string, createdAfter time.Time) (Snapshot, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -540,7 +485,6 @@ func (f *Fake) FindPayment(ctx context.Context, attemptID string, createdAfter t
 	return f.intents[id].snap, true, nil
 }
 
-// FindRefund 實作 Provider：依建立時的冪等鍵（嘗試 ID）查回。
 func (f *Fake) FindRefund(ctx context.Context, externalPaymentID, attemptID string, createdAfter time.Time) (RefundSnapshot, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -555,7 +499,6 @@ func (f *Fake) FindRefund(ctx context.Context, externalPaymentID, attemptID stri
 	return f.refunds[id].snap, true, nil
 }
 
-// FindTransfer 實作 Provider：依 transfer_group 與建立時的冪等鍵（嘗試 ID）查回。
 func (f *Fake) FindTransfer(ctx context.Context, transferGroup, attemptID string, createdAfter time.Time) (TransferSnapshot, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -570,7 +513,6 @@ func (f *Fake) FindTransfer(ctx context.Context, transferGroup, attemptID string
 	return f.transfers[id].snap, true, nil
 }
 
-// FindReversal 實作 Provider：依轉帳 ID 與建立時的冪等鍵（嘗試 ID）查回。
 func (f *Fake) FindReversal(ctx context.Context, externalTransferID, attemptID string) (ReversalSnapshot, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -584,7 +526,6 @@ func (f *Fake) FindReversal(ctx context.Context, externalTransferID, attemptID s
 	return f.reversals[id], true, nil
 }
 
-// GetPayment 實作 Provider：不存在是永久失敗。
 func (f *Fake) GetPayment(ctx context.Context, externalID string) (Snapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -600,7 +541,6 @@ func (f *Fake) GetPayment(ctx context.Context, externalID string) (Snapshot, err
 	return in.snap, nil
 }
 
-// CancelPayment 實作 Provider：冪等；已入帳的回入帳的快照。
 func (f *Fake) CancelPayment(ctx context.Context, externalID string) (Snapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -619,8 +559,6 @@ func (f *Fake) CancelPayment(ctx context.Context, externalID string) (Snapshot, 
 	return in.snap, nil
 }
 
-// CreateRefund 實作 Provider：同一個冪等鍵回同一筆退款；付款未入帳、金額不是正數或累計（非失敗的退款加總）超過付款金額是永久失敗；
-// FailRefund 注入可重試拒絕與一般錯誤，FailRefundAfterCreate 注入「已建立、回應遺失」。
 func (f *Fake) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -656,7 +594,6 @@ func (f *Fake) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot
 	return snap, nil
 }
 
-// GetRefund 實作 Provider。
 func (f *Fake) GetRefund(ctx context.Context, externalID string) (RefundSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -668,7 +605,6 @@ func (f *Fake) GetRefund(ctx context.Context, externalID string) (RefundSnapshot
 	return r.snap, nil
 }
 
-// CreateTransfer 實作 Provider：同一個冪等鍵回同一筆轉帳；轉帳金額超過付款是永久失敗；FailTransfer 可以注入「平台餘額不足」這類可重試拒絕（ErrRetryableRefusal）。
 func (f *Fake) CreateTransfer(ctx context.Context, in TransferInput) (TransferSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -698,7 +634,6 @@ func (f *Fake) CreateTransfer(ctx context.Context, in TransferInput) (TransferSn
 	return snap, nil
 }
 
-// ReverseTransfer 實作 Provider：同一個冪等鍵回同一次撤回；撤回超過轉帳的剩餘額度是永久失敗（Stripe 回 400）；賣家餘額不足不是錯誤。
 func (f *Fake) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -726,7 +661,6 @@ func (f *Fake) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalS
 	return snap, nil
 }
 
-// ParseEvent 實作 Provider：沒有簽章，header 帶事件 ID，body 是 PaymentIntent ID 或退款 ID（fake_re_ 開頭是退款事件；可帶 "|宣稱的狀態"，被忽略）。
 func (f *Fake) ParseEvent(header http.Header, body []byte) (Event, error) {
 	if header.Get(FakeIgnoredEventHeader) != "" {
 		return Event{}, ErrIgnoredEvent

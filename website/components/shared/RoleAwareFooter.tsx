@@ -10,35 +10,11 @@ import { isDelegatedWorkspacePath } from "@/lib/navigation/delegated-workspace";
 import { footerPerspectiveForPathname } from "@/lib/navigation/footer-perspective";
 import { isStandaloneFlowPath } from "@/lib/navigation/standalone-flow";
 
-/**
- * Reserved height for the not-yet-resolved footer. Returning null used to
- * remove several hundred px from the document at the very bottom, so the total
- * scroll height changed mid-session on long pages (and any bottom-anchored
- * scroll position jumped).
- *
- * 560px is the buyer footer's desktop stack computed from its own layout, not
- * a browser measurement (no browser in this environment): 60px top padding +
- * the tallest column (客戶服務 = heading 48px + 7 links × 44px + 6 gaps × 12px)
- * + the 48px column/bottom gap + the ~50px bottom bar. Override per surface
- * with `--footer-reserve` if a footer variant ever differs materially.
- */
 const FOOTER_RESERVE = "min-h-[var(--footer-reserve,560px)]";
 
-/**
- * Picks one canonical footer for the active workspace. The buyer-facing
- * storefront preview nested under /seller-center is the intentional exception.
- */
 export default function RoleAwareFooter({
 	categoryColumns,
 }: {
-	/**
-	 * The buyer footer's data columns, rendered on the server and passed
-	 * through this client boundary as an element. This component is client-only
-	 * (it picks a footer from pathname + auth), so the columns cannot fetch
-	 * their own data here without becoming a browser request — which is exactly
-	 * what site-stability forbids. Rendering them above and passing them down
-	 * keeps the read on the server.
-	 */
 	categoryColumns: React.ReactNode;
 }) {
 	const pathname = usePathname() ?? "";

@@ -1,10 +1,3 @@
-/**
- * The anonymous answers the e2e webServer's upstream gives for the server-rendered reads of the social lists:
- * ListPosts (the first page of /feed and of a store's posts tab) and the GetStore read that tab resolves its
- * store_id from. Browser-side reads are mocked per test with `page.route`; these are what SSR sees, so a spec can
- * tell a server seed from a browser read.
- */
-
 export interface FixtureStore {
 	id: string;
 	storeCode: string;
@@ -53,13 +46,11 @@ export const OTHER_POST = fixturePost(
 	OTHER_BODY,
 );
 
-/** The anonymous posts of one fixture store; null for any other request, which the upstream refuses like an unreachable one. */
 export function anonymousStorePosts(storeId: string | undefined) {
 	if (!FIXTURE_STORES.some((s) => s.id === storeId)) return null;
 	return [BLOCKED_POST, OTHER_POST].filter((p) => p.store.id === storeId);
 }
 
-/** The browser-side mock's view: every fixture post, or one store's. */
 export function allPosts(storeId: string | undefined) {
 	return [BLOCKED_POST, OTHER_POST].filter(
 		(p) => storeId === undefined || p.store.id === storeId,
@@ -72,10 +63,6 @@ export const LIST_POSTS_PATH =
 export const GET_STORE_PATH =
 	"/hawkr.seller.v1alpha1.SellerPublicService/GetStore";
 
-/**
- * The GetStore answer for a fixture store, keyed by the `store_code` of the storefront URL; null for any other request
- * or store, which the upstream refuses like an unreachable one, so no other spec's server-side reads change.
- */
 export function getStoreAnswer(
 	storeCode: string | undefined,
 ): { status: number; body: unknown } | null {

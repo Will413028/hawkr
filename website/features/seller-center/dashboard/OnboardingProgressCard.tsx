@@ -64,7 +64,7 @@ export default function OnboardingProgressCard({
 	productCount,
 }: {
 	self: MyStore | null;
-	/** 伺服器的開通摘要（必要任務）；還沒讀到或讀取失敗是 null。 */
+
 	onboarding: GetMyOnboardingResponse | null;
 	onboardingLoading: boolean;
 	productCount: number | null;

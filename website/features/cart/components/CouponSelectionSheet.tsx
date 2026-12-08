@@ -43,7 +43,6 @@ interface CouponRowModel {
 	reason: string | null;
 }
 
-/** Cart coupon dialog using backend `estimatedDiscount` as its source of truth. */
 export function CouponSelectionSheet({
 	open,
 	coupons,

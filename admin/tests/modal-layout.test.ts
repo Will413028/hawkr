@@ -3,18 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-/**
- * 對話框的版面（admin/src/styles/AdminVisualRefresh.css）：外層限高並排成直欄，頁首與頁尾不動，只有 .modal-body 捲動。
- * 共用的 Dialog 元件（src/components/UI/Dialog.tsx）吃這組結構；不能回到「外層 .modal-content 捲動」——
- * 外層也捲就會有兩層捲軸、頁首與送出鍵跟著內容捲走。
- */
-
 const css = readFileSync(
 	join(import.meta.dirname, "../src/styles/AdminVisualRefresh.css"),
 	"utf8",
 );
 
-/** 取出所有選擇器恰好是 selector 的規則的宣告（合併）。 */
 function declarations(selector: string): string {
 	const blocks: string[] = [];
 	const re = /([^{}]+)\{([^{}]*)\}/gu;

@@ -9,7 +9,6 @@ export interface StagedPhoto {
 	previewUrl: string;
 }
 
-/** 上傳一張照片並回傳可送出的 token 與縮圖網址；預設是公開上傳。 */
 export type PhotoUpload = (
 	file: File,
 	onProgress: (ratio: number) => void,
@@ -28,20 +27,14 @@ interface Props {
 	label?: React.ReactNode;
 	hint?: React.ReactNode;
 	upload?: PhotoUpload;
-	/** 伺服器指出某張照片有問題：以 staged token 為 key，標在該張照片上；照片被移除後自然不再顯示。 */
+
 	itemErrors?: Record<string, string>;
-	/** 整個佐證欄位的錯誤（不指向哪一張）。 */
+
 	error?: string;
-	/** 上傳開始與結束時通知；表單用它在上傳中擋送出，免得漏掉還沒回來的照片。 */
+
 	onUploadingChange?: (uploading: boolean) => void;
 }
 
-/**
- * Up-to-N photo uploader built on the project's staged-token flow
- * (`uploadImageFile` → 3-step signed upload). Renders a thumb grid plus one
- * empty slot until `max` is reached. Used by the buyer return form, the
- * seller inspection-deduction dialog and the seller appeal form.
- */
 export function AfterSalePhotoUploader({
 	value,
 	onChange,

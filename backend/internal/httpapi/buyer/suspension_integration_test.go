@@ -37,7 +37,6 @@ func (f *fixture) relogin(t *testing.T) {
 	f.identity = identityconnect.NewIdentityAppServiceClient(f.http, f.base, clientOptions(tok)...)
 }
 
-// 停權的帳號仍能登入：GetSession 成功並顯示停權中，讀取成功，公開方法成功，寫入回 ACCOUNT_SUSPENDED；解除之後恢復。
 func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -80,7 +79,6 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	}
 }
 
-// 停權的帳號可以刪除自己的帳號（自助）。
 func TestSuspendedAccountCanDeleteItself(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -1,24 +1,5 @@
 "use client";
 
-/**
- * S06｜發票與收據紀錄 ＋ S12｜賣家發票中心（58A §S06／§S12）。
- *
- * 本路由是**兩個分頁**：`?tab=issued`（銷項，端點 30，預設）／`?tab=received`
- * （進項，端點 72）。不新開路由——同一個心智概念分兩個資料集，用 tab 比兩條路由
- * 好找；為什麼不是「一個列表加篩選」見 `./invoiceDocumentsTabs.tsx` 的檔頭。
- * 進項分頁的實作在 `./SellerReceivedInvoicesPanel.tsx`。
- *
- * 以下說明只適用**銷項**分頁：端點 30 是它唯一的資料源，**沒有任何 mutation**。
- *
- * 權限：`CapInvoiceManage`／停權 **BLOCK**（不在白名單——「純唯讀查看也鎖」是
- * 58 §8.1.6 的明文裁決）。
- *
- * 🔴 **篩選狀態放 URL query 不放 React state**：讓 S01 與儀表板可深連結、瀏覽器上一頁
- * 回得到原篩選，也與 `SellerOrdersPage` 的 `?tab=` / `?focus=` 既有慣例一致。
- *
- * ⚠️ 2026-09-02 之前建立的文件 `paid_at` 是 NULL ⇒ 那些列的 `paidAt` 仍是 `—`。
- */
-
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import Link from "@/components/shared/Link";
@@ -68,8 +49,6 @@ const OVERVIEW_HREF = "/seller-center/invoices";
 const PAGE_SIZE = 20;
 const COLUMNS = 7;
 
-/** `YYYY-MM-DD` 嚴格驗證。後端對帶斜線／空字串的日期會回全部歷史 ⇒ 格式驗證要在
- *  最上游一次做對，不合法就**不發請求**。 */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidDate(raw: string): boolean {
@@ -110,8 +89,7 @@ export function SellerInvoiceDocumentsPage() {
 	const orderNo = searchParams?.get("order_no") ?? "";
 	const page = Math.max(1, Number(searchParams?.get("page") ?? "1") || 1);
 	const tab = normalizeInvoiceDocumentsTab(searchParams?.get("tab") ?? "");
-	/** 前端專用：捲到該列 ＋ 高亮。端點 30 沒有 `document_id` 精確查詢，
-	 *  **不得自行拼一個後端不認的 query 參數**。 */
+
 	const focusDocumentId = searchParams?.get("document") ?? "";
 
 	const datesValid = isValidDate(dateFrom) && isValidDate(dateTo);

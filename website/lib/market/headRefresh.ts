@@ -65,8 +65,6 @@ export function marketHeadRequiresReplacement(
 	});
 }
 
-/** Anonymous list refreshes may replace public fields, but never overwrite the
- * buyer-local favourite/restock state already held in the client cache. */
 export function preserveMarketBuyerState(
 	freshPages: MarketHeadPage[],
 	currentPages: MarketHeadPage[],
@@ -90,11 +88,6 @@ export function preserveMarketBuyerState(
 	}));
 }
 
-/**
- * Price/stock/sale fields reconcile immediately, but order is preserved.
- * Newly ranked products stay pending until the list is at the top or the buyer
- * accepts the "new products" pill; this avoids moving a product under a tap.
- */
 export function mergeMarketHeadPages(
 	pages: MarketHeadPage[],
 	freshProducts: MarketProductItem[],

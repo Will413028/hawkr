@@ -1,19 +1,3 @@
-/**
- * 通知訊號串流（`WatchNotifications`，server streaming）的 client。
- *
- * 串流的生命週期（見 notification.proto）：連線建立後第一個 frame 是 inbox 訊號，之後每有變化再送；訊號只表示「該重讀了」，
- * 不帶內容、沒有續傳游標、沒有心跳。所以：
- * - 每次重連後的第一個 frame 發 `reconnected`，`afterAbnormalEnd` 說明上一條怎麼結束的：斷線期間的訊號可能遺漏，上一條是錯誤結束的，訂閱者要整批重讀；
- *   上一條是壽命到期正常結束的（立刻重連，空窗是毫秒），不必重讀，重連後的第一則 inbox 訊號已涵蓋收件匣。第一次連線不發。
- * - 伺服器到了壽命正常結束（沒有錯誤）：立刻重連，不算失敗；沒收到任何 frame 就結束則當失敗走 backoff（避免熱迴圈）。
- * - 網路錯誤與 `unavailable`：full-jitter backoff 重連，連續失敗 `MAX_ATTEMPTS` 次後停下（`unavailable`），等 focus／online 的 `resume()`；
- *   瀏覽器離線時停在 `offline`，同樣等 `resume()`。
- * - `resource_exhausted`（同帳號串流太多，或開串流太頻繁）：可重試，伺服器帶 RetryInfo 就等那麼久，沒有就 full-jitter backoff；
- *   跟網路錯誤共用連續失敗上限，用盡後等 `resume()`，不會永久停住。
- * - `unauthenticated`、`permission_denied`、`not_found`（STORE 沒有店）、`failed_precondition`：
- *   不重連，狀態是 `unavailable`（登入失效由 transport 發 AUTH_EXPIRED_EVENT）。
- */
-
 import { Code, ConnectError } from "@connectrpc/connect";
 import { factsFromError } from "@hawkr/api/connect/errors";
 import {
@@ -24,9 +8,8 @@ import {
 import { notificationStreamClient } from "@/lib/connect/notification";
 import type { SseConnectionStatus } from "@/lib/sse/client";
 
-/** 重連前的最多連續失敗次數，超過後等 `resume()`。 */
 export const MAX_ATTEMPTS = 5;
-/** backoff 的上限（毫秒）：1、2、4、8、16 秒，full jitter。 */
+
 export const BACKOFF_CAP_MS = 16_000;
 
 export type NotificationSignal =
@@ -48,7 +31,7 @@ export type OpenWatch = (
 
 export interface WatchDeps {
 	open?: OpenWatch;
-	/** [0, 1)；測試注入。 */
+
 	random?: () => number;
 	setTimer?: (fn: () => void, ms: number) => unknown;
 	clearTimer?: (t: unknown) => void;
@@ -57,7 +40,7 @@ export interface WatchDeps {
 
 export interface WatchHandle {
 	stop(): void;
-	/** focus／online：停在 `offline` 或 `unavailable`（重試用盡）的串流立刻再試。 */
+
 	resume(): void;
 }
 

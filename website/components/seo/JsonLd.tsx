@@ -1,11 +1,5 @@
 import type { Thing, WithContext } from "schema-dts";
 
-/**
- * Server-render one or many schema.org graphs as a single
- * <script type="application/ld+json">. The `<` → < escape neutralizes a
- * "</script>" sequence in any string field (XSS hardening); JSON.stringify
- * already handles quotes/backslashes. Render inside a Server Component only.
- */
 export default function JsonLd({
 	data,
 }: {

@@ -13,7 +13,6 @@ const codecs = createRequire(import.meta.url)(
 	"gifenc",
 ) as typeof import("gifenc");
 
-/** Pixel-exact canvas subset for tiny unscaled fixtures; codecs remain real. */
 class TinyImageData {
 	constructor(
 		readonly data: Uint8ClampedArray,
@@ -177,7 +176,6 @@ function repeatedAnimation(
 	return new Uint8Array(encoder.bytes()).buffer;
 }
 
-/** A small first patch followed by valid, highly compressible large patches. */
 function largeDescriptorAnimation(frameCount: number): ArrayBuffer {
 	const encoder = codecs.GIFEncoder();
 	encoder.writeFrame(new Uint8Array(1600 * 1500), 1600, 1500, {

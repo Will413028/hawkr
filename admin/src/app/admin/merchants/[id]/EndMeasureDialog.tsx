@@ -12,14 +12,12 @@ import { measureBasisText } from "./measure";
 import { END_HINT_TEXT } from "./store-detail";
 
 interface EndMeasureDialogProps {
-	/** 要結束的措施（生效中、`can_end` 為真的那一筆）；結束帶它的 etag。 */
 	measure: Measure;
 	onClose: () => void;
-	/** 送出結束；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: () => Promise<void>;
 }
 
-/** 結束措施的確認框（只有風險依據的停權能結束）。版面沿用商家詳情既有的 modal 寫法。 */
 export default function EndMeasureDialog({
 	measure,
 	onClose,

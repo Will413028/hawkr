@@ -7,20 +7,15 @@ import { sellerPath } from "@/lib/seo/urls";
 interface ProductSellerIntroProps {
 	sellerId: string;
 	seller?: unknown;
-	/** 評價統計（avgRating/totalCount）— 不含訂閱數，別從這裡撈 followers。 */
+
 	sellerStats?: unknown;
-	/** `GetStore` 的 `StoreStats` — 訂閱數（followers）唯一來源。 */
+
 	followerStats?: SellerStats | null;
 	productSeller?: unknown;
 	fallbackSeller?: unknown;
-	/**
-	 * Render the rating / subscriber numbers as a skeleton. Used as the
-	 * <Suspense> fallback while the seller + stats fetches stream in — the
-	 * identity (avatar / name / location) still renders from the embedded
-	 * `productSeller`, so only the numbers shimmer (no zero-flash).
-	 */
+
 	pending?: boolean;
-	/** Read-only seller storefront preview: show identity without navigation/chat. */
+
 	previewMode?: boolean;
 }
 
@@ -71,7 +66,6 @@ function numberOrZero(value: unknown): number {
 	return Number.isFinite(n) ? n : 0;
 }
 
-/** 第一個有設定的數字；都沒設是 null（讀不到，不是 0）。 */
 function firstNumber(...values: unknown[]): number | null {
 	for (const value of values) {
 		if (typeof value === "number" && Number.isFinite(value)) return value;

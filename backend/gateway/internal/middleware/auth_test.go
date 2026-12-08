@@ -70,7 +70,6 @@ func decodeEcho(t *testing.T, w *httptest.ResponseRecorder) identityEcho {
 	return e
 }
 
-// 單體帶的身分 header 重建成與過去相同的 gin ctx、往下游的 header 與 gRPC 的 Go context。
 func TestJWTAuth_TrustsMonolithIdentityHeaders(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -110,7 +109,6 @@ func TestJWTAuth_TrustsMonolithIdentityHeaders(t *testing.T) {
 	}
 }
 
-// X-Active-Role 由單體解析成 X-Login-Role，不會傳到 gateway；即使出現也不影響視角。
 func TestJWTAuth_IgnoresActiveRoleHint(t *testing.T) {
 	e := decodeEcho(t, serveWithHeaders(identityEchoRouter(JWTAuth()), map[string]string{
 		"X-Account-Id": "101", "X-Account-Type": "3", "X-Login-Role": "1", "X-Active-Role": "2",
@@ -120,7 +118,6 @@ func TestJWTAuth_IgnoresActiveRoleHint(t *testing.T) {
 	}
 }
 
-// 沒有身分 header，或不合契約時一律 401；gateway 不再讀 Bearer、token 或 cookie。
 func TestJWTAuth_RejectsMissingOrMalformedIdentity(t *testing.T) {
 	cases := map[string]map[string]string{
 		"none":                    {},
@@ -151,7 +148,6 @@ func TestJWTAuth_RejectsMissingOrMalformedIdentity(t *testing.T) {
 	}
 }
 
-// OptionalJWTAuth：有身分時套用，沒有或不合契約時當成訪客，一律不中斷；不合契約的 header 不往下游傳。
 func TestOptionalJWTAuth(t *testing.T) {
 	r := identityEchoRouter(OptionalJWTAuth())
 

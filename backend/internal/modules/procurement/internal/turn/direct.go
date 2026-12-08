@@ -19,11 +19,9 @@ import (
 
 const sourceRewind = "REWIND"
 
-// Direct 是不經 run 的 SubmitAnswer 與 Rewind（A9-D31）：同步、不建 run、不扣額度；同一個 transaction 先鎖買家的送出、現行版本、需求列，
-// 再檢查守衛並寫新版本與輪次（含 turn_result）。分類樹讀取（ITEM 回答）在 transaction 外。重送回放第一次存下的 turn_result，不重算（A9-D33(2)）。
 type Direct struct {
 	DB *db.DB
-	// Resolver 是 ITEM 回答查分類樹用的；沒給時 ITEM 回答回錯誤（組裝錯誤）。
+
 	Resolver Resolver
 	Now      func() time.Time
 }
@@ -56,10 +54,6 @@ func errReplayMismatch() error {
 	return apperr.InvalidInputOn([]string{"client_request_id"}, "同一個 client_request_id 的內容不同")
 }
 
-// Answer 回答一個釐清問題（SubmitAnswer）。回傳 TurnResult 的 wire JSON。
-// 錯誤：形狀不合（planAnswer、品項文字沒有恰好對到一個末層分類，欄位 FreeText）INVALID_ARGUMENT；不是這位買家的需求或沒有對話 NOT_FOUND；
-// 有待回覆的中斷 FAILED_PRECONDITION／APPROVAL_PENDING；同需求有進行中的 run FAILED_PRECONDITION／PROCUREMENT_RUN_IN_PROGRESS；
-// 讀到的版本不是現行版本 ABORTED／VERSION_CONFLICT（conflictTarget 是 request_revision）。重送同一個 ClientRequestID 回第一次的結果，內容不同 INVALID_ARGUMENT。
 func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) {
 	plan, err := planAnswer(in)
 	if err != nil {
@@ -100,8 +94,6 @@ func (d Direct) resolveItem(ctx context.Context, text string) (*slots.Resolution
 	return cands[0].set.Resolution, nil
 }
 
-// Rewind 讓需求退回某個欄位重新回答（A9-D31、A9-D33(3)(4)）：新增一個內容同目標版的新版本（來源 REWIND，祖先是目標版），不重新啟用舊版本。
-// 錯誤同 Answer；這個欄位沒有可倒回的內容回 FAILED_PRECONDITION（沒有 reason）。回傳 TurnResult 的 wire JSON。
 func (d Direct) Rewind(ctx context.Context, in RewindInput) ([]byte, error) {
 	slot, err := rewindSlot(in.Slot)
 	if err != nil {

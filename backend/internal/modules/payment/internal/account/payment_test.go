@@ -30,7 +30,6 @@ func platform(reason string) StatusDetail {
 	return StatusDetail{Resolution: ResolutionPlatformAction, Reason: reason}
 }
 
-// StatusOf 逐列對應 D13 修訂的對應表；原因碼是導出狀態的那一筆細節的原因碼。
 func TestStatusOfFollowsTheDecisionTable(t *testing.T) {
 	for name, tc := range map[string]struct {
 		snap       Snapshot
@@ -67,7 +66,6 @@ func TestStatusOfFollowsTheDecisionTable(t *testing.T) {
 	}
 }
 
-// 每個狀態都被某個快照推導得到（NOT_CREATED 除外：沒有外部帳戶就沒有快照），狀態值域與 model 一致。
 func TestEveryStatusButNotCreatedIsReachableFromASnapshot(t *testing.T) {
 	reached := map[model.PaymentAccountStatus]bool{}
 	for _, s := range []Snapshot{
@@ -142,9 +140,6 @@ func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, err
 	return "owner@example.com", true, nil
 }
 
-// 設定了 provider 時，組裝缺 Owners 要在啟動就失敗，不能讓建立 job 不檢查擁有者是否營運中；沒有 provider（沒有設定收款開通）時不需要。設定了 provider 時
-// 把事件處理登記到 inbox（同一個 provider 登記兩次是組裝錯誤）。
-// mutation：New 不檢查 Owners → 第一段沒有 panic；New 不登記 inbox → 第二次 New 沒有 panic。
 func TestNewRequiresOwnersAndRegistersTheProviderWithTheInbox(t *testing.T) {
 	d := Deps{DB: &db.DB{}, Audit: adminaudit.New(&db.DB{}, time.Now), Events: events.NewBus(), Jobs: noopJobs{}, Now: time.Now, Logger: slog.Default()}
 	New(d)
@@ -170,9 +165,6 @@ func TestNewRequiresOwnersAndRegistersTheProviderWithTheInbox(t *testing.T) {
 	}()
 }
 
-// 清理一列的處理方式（D59）：從沒呼叫過 provider 的列（沒有「已呼叫」時刻）直接刪，不需要 provider；呼叫過的列問不到 provider（不同或沒有設定）時不動它；
-// 有外部 ID 且 provider 相同就關閉；沒有外部 ID 時 UnresolvedDeadline（7 天）內以同一把鍵重送，超過進終局（D63，不列出）。
-// mutation：不看「已呼叫」時刻、沒有外部 ID 一律直接刪 → 「呼叫過、沒有外部 ID」的案例失敗；超過 7 天仍重送 → 逾期案例失敗；provider 不符也走關閉 → defer 案例失敗。
 func TestPlanPurgeDeletesNeverCalledRowsAndOtherwiseClosesReplaysBlocksOrDefers(t *testing.T) {
 	external := "acct_1"
 	now := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
@@ -200,9 +192,6 @@ func TestPlanPurgeDeletesNeverCalledRowsAndOtherwiseClosesReplaysBlocksOrDefers(
 	}
 }
 
-// 刪列前在鎖住的列上再檢查：計畫是直接刪（沒有外部 ID）時，列上不能已經有外部 ID、「已呼叫」的時刻也不能變（並行的建立剛呼叫過 provider），否則回傳錯誤讓 job 重試並重新決定；
-// 計畫是關閉成功後刪時，列上的外部 ID 要還是關閉的那一個。
-// mutation：沒有外部 ID 的計畫不檢查鎖住的列 → 「並行寫入外部 ID」「並行呼叫過」案例失敗。
 func TestDeleteRowRecheckAfterLockRefusesARowThatChanged(t *testing.T) {
 	a, b := "acct_a", "acct_b"
 	t0 := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
@@ -229,8 +218,6 @@ func TestDeleteRowRecheckAfterLockRefusesARowThatChanged(t *testing.T) {
 	}
 }
 
-// 建立（Ensure 與 RequestAccount 排 job）只對還沒完成建立（第二步成功）、沒有建立失敗、沒有等待清理的列進行；有外部 ID 但第二步沒成功的半建立列照樣要建立。
-// mutation：改看外部 ID → 「半建立」案例失敗；不看 PurgePendingAt → 已標記的案例失敗。
 func TestCreateIsWantedUntilTheSecondStepSucceeds(t *testing.T) {
 	a := "acct_a"
 	now := time.Now()
@@ -251,8 +238,6 @@ func TestCreateIsWantedUntilTheSecondStepSucceeds(t *testing.T) {
 	}
 }
 
-// RequestAccount 讀到已標記等待清理的列回 FailedPrecondition 且不排建立 job；其餘列依 createWanted 決定。
-// mutation：已標記時回 nil → 已標記的案例失敗。
 func TestRequestOutcomeRejectsAMarkedRow(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -276,9 +261,6 @@ func TestRequestOutcomeRejectsAMarkedRow(t *testing.T) {
 	}
 }
 
-// 結果不明的列「呼叫過、沒有外部 ID、還沒完成建立」超過 UnresolvedDeadline 才算逾期（D63，自動的路徑不再重送）：恰在期限上不算；有外部 ID、已完成建立、從沒呼叫的列都不算。
-// 對外的 CreateUnresolved 看冪等鍵保存期（IdempotencyRetention）：必須已記建立失敗、沒有等待清理、而且超過保存期；7 天到 30 天之間為假（管理員重試以同一把鍵重送，不需要確認）。
-// mutation：把 > 改成 >= → 「恰在期限上」案例失敗；不看外部 ID → 「有外部 ID」案例失敗；CreateUnresolved 改看 UnresolvedDeadline → 「超過 7 天、保存期內」案例失敗；不看建立失敗 → 「還沒記失敗」案例失敗。
 func TestUnresolvedExpiredOnlyForCalledRowsWithoutAnIDPastTheDeadline(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)

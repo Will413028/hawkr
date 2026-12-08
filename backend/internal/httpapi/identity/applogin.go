@@ -18,10 +18,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AppVerifier 驗證一家 provider 的原生 SDK 簽發給 App 的 ID token；*identity.AppLogin 滿足它。
 type AppVerifier interface {
 	Provider() identity.Provider
-	// Verify 驗證 ID token，nonce claim 必須等於 wantNonce；無效的 token 與 nonce 不符回含 identity.ErrInvalidToken 的錯誤，其他錯誤是 provider 故障。
+
 	Verify(ctx context.Context, idToken, wantNonce string) (identity.ProviderIdentity, error)
 }
 
@@ -32,13 +31,11 @@ type appLoginModule interface {
 	LinkIdentity(ctx context.Context, accountID int64, id identity.ProviderIdentity) error
 }
 
-// AppLogin 是 App 原生登入的共用部分：IdentityPublicService（換 session）與 IdentityAppService.LinkIdentity 都經它驗證 ID token 與 nonce。
 type AppLogin struct {
 	m         appLoginModule
 	verifiers map[identity.Provider]AppVerifier
 }
 
-// NewAppLogin 建立 App 登入；沒有設定驗證器的 provider，ExchangeIdToken 與 LinkIdentity 回 unavailable。同一家設定兩次是錯誤。
 func NewAppLogin(m appLoginModule, verifiers ...AppVerifier) (*AppLogin, error) {
 	if m == nil {
 		return nil, errors.New("httpapi：App 登入需要 identity 模組")
@@ -87,15 +84,12 @@ func (a *AppLogin) identityOf(ctx context.Context, provider pb.LoginProvider, id
 	return id, nil
 }
 
-// Public 實作 IdentityPublicService。
 type Public struct{ login *AppLogin }
 
 var _ identityv1alpha1connect.IdentityPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立登入前的 handler。
 func NewPublic(login *AppLogin) *Public { return &Public{login: login} }
 
-// IssueAppLoginNonce 發一個單次使用的 nonce。
 func (h *Public) IssueAppLoginNonce(ctx context.Context, _ *connect.Request[pb.IssueAppLoginNonceRequest]) (*connect.Response[pb.IssueAppLoginNonceResponse], error) {
 	nonce, expires, err := h.login.m.IssueAppNonce(ctx)
 	if err != nil {
@@ -104,7 +98,6 @@ func (h *Public) IssueAppLoginNonce(ctx context.Context, _ *connect.Request[pb.I
 	return connect.NewResponse(&pb.IssueAppLoginNonceResponse{Nonce: nonce, ExpireTime: timestamppb.New(expires)}), nil
 }
 
-// ExchangeIdToken 以原生 SDK 的 ID token 登入，換發 App 種類的 session；請求帶 Bearer 的舊 session 時一併撤銷（登入一律換發新 session）。
 func (h *Public) ExchangeIdToken(ctx context.Context, req *connect.Request[pb.ExchangeIdTokenRequest]) (*connect.Response[pb.ExchangeIdTokenResponse], error) {
 	id, err := h.login.identityOf(ctx, req.Msg.GetProvider(), req.Msg.GetIdToken(), req.Msg.GetNonce())
 	if err != nil {

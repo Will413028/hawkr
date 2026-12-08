@@ -26,21 +26,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// PublishScheduledArgs 是排程到點的 job：只帶 schedule_id，唯一的真相是 post_schedules 的列。排程列一次一個、不重用，所以 schedule_id 是冪等鍵：
-// 唯一鍵涵蓋排隊中、執行中與重試中的狀態、不含已完成的；到點的執行讀排程列，已經不是 PENDING 就什麼都不做，所以重複的 job（重試）無害。
 type PublishScheduledArgs struct {
 	ScheduleID uuid.UUID `json:"schedule_id" river:"unique"`
 }
 
-// Kind 是 River 的 job 種類。
 func (PublishScheduledArgs) Kind() string { return "social.publish_scheduled" }
 
-// InsertOpts 見 PublishScheduledArgs。
 func (PublishScheduledArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-// ValidateAuthorizers 確認每一種發起者都有授權實作；缺一種就回錯誤（social.New 在啟動時 panic）。
 func ValidateAuthorizers(a map[model.ScheduleKind]model.ScheduleAuthorizer) error {
 	for _, k := range model.ScheduleKindValues() {
 		if a[k] == nil {
@@ -63,7 +58,6 @@ func (a ownerAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p model.
 	return err
 }
 
-// OwnerAuthorizer 回傳店主排程的授權實作；stores 是讀店家的 seller 公開 API（不鎖列）。
 func OwnerAuthorizer(stores readcache.Stores) model.ScheduleAuthorizer {
 	return ownerAuthorizer{stores: stores}
 }
@@ -92,8 +86,6 @@ func (s *Service) scheduledBy(st seller.Store, by model.ScheduledBy) (model.Sche
 	return model.ScheduledBy{}, fmt.Errorf("social：不認得的排程發起者種類 %q", by.Kind)
 }
 
-// Schedule 排程發布：DRAFT 或 UNPUBLISHED 的貼文，publish_at 距現在 5 分鐘到 90 天，仍要滿足公開要件；貼文已有待發布的排程時先把它轉 REPLACED。
-// OWNER 的 ref 由伺服器填店家的帳號 ID（呼叫方給的忽略），DELEGATION 的 ref 由呼叫方給（代行 session 的 ID）。店家要有 CapMarketing。
 func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.SchedulePostInput, actor *delegatedactor.Actor) (model.ScheduledPost, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.ScheduledPost{}, err
@@ -176,8 +168,6 @@ func (s *Service) bumpVersion(ctx context.Context, q *store.Queries, row store.S
 	return upd.Version, nil
 }
 
-// CancelSchedule 是店主取消貼文待發布的排程（OWNER_CANCELED），version 是讀取時的版本，回傳取消後貼文的新版本；沒有待發布的排程時什麼都不做
-// （冪等：先看有沒有排程、再比版本，所以不檢查版本），回傳貼文目前的版本。店家要有 CapMarketing。
 func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) (int64, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return 0, err
@@ -210,7 +200,6 @@ func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uu
 	return out, err
 }
 
-// PendingSchedule 讀貼文待發布的排程；貼文不是這家店的或沒有待發布的排程回 NotFound。
 func (s *Service) PendingSchedule(ctx context.Context, storeID int64, postID uuid.UUID) (model.Schedule, error) {
 	row, err := s.q(ctx).GetPendingScheduleOfPost(ctx, postID)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.StoreID != storeID {
@@ -222,7 +211,6 @@ func (s *Service) PendingSchedule(ctx context.Context, storeID int64, postID uui
 	return schedule.Of(row), nil
 }
 
-// ListPendingSchedules 列出店家待發布的排程：發布時間早的在前（keyset）。
 func (s *Service) ListPendingSchedules(ctx context.Context, storeID int64, after *model.ScheduleCursor, size int32) (model.SchedulePage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -245,7 +233,6 @@ func (s *Service) ListPendingSchedules(ctx context.Context, storeID int64, after
 	return out, nil
 }
 
-// PendingSchedulerRefs 回傳某種發起者目前有待發布排程的 ref（去重，筆數以待發布的排程為界）。
 func (s *Service) PendingSchedulerRefs(ctx context.Context, kind model.ScheduleKind) ([]string, error) {
 	refs, err := s.q(ctx).PendingSchedulerRefs(ctx, string(kind))
 	if err != nil {
@@ -263,11 +250,6 @@ func (s *Service) resolveCanceled(ctx context.Context, q *store.Queries, id uuid
 	return s.d.Cancel.After(ctx, []store.SocialPostSchedule{row}, now, bump)
 }
 
-// RunScheduled 是排程到點的 job 內容：同一個 transaction 先鎖貼文列、再鎖排程列（與手動發布、刪除、取消同一個順序，所以和它們序列化），不是 PENDING 就
-// 什麼都不做（重試、重複的 job 冪等）。先做 social 自己的檢查：貼文已刪或被下架就取消（DELETED、TAKEN_DOWN），貼文已是 PUBLISHED 取消為 REPLACED，
-// 到點已超過 model.ScheduleExpiry 取消為 EXPIRED；再問發起者種類的授權實作：ErrScheduleDenied 取消為 AUTHORITY_LOST，其他錯誤回傳讓 job 重試；
-// 然後在任何寫入之前檢查公開要件，不滿足（內文或圖片被拿掉）取消為 NOT_PUBLISHABLE（授權失效優先）。這些取消都不重試。通過才經 publishLocked 發布，
-// 排程轉 PUBLISHED；發布與訂閱者的任何錯誤都原樣回傳（整個 transaction 回滾、job 重試）。
 func (s *Service) RunScheduled(ctx context.Context, scheduleID uuid.UUID) error {
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -337,7 +319,6 @@ func (s *Service) RunScheduled(ctx context.Context, scheduleID uuid.UUID) error 
 	})
 }
 
-// RunScheduledAttempt 是 job 的一次嘗試：final 為真（最後一次）而且失敗時，在失敗的 transaction 回滾之後另開 transaction 呼叫 ExhaustSchedule，仍回傳原錯誤。
 func (s *Service) RunScheduledAttempt(ctx context.Context, scheduleID uuid.UUID, final bool) error {
 	err := s.RunScheduled(ctx, scheduleID)
 	if err == nil || !final {
@@ -348,8 +329,6 @@ func (s *Service) RunScheduledAttempt(ctx context.Context, scheduleID uuid.UUID,
 	return errors.Join(err, s.ExhaustSchedule(exhaust, scheduleID, err))
 }
 
-// ExhaustSchedule 在到點發布的 job 重試用盡後把排程寫成 CANCELED（RETRY_EXHAUSTED），在自己的 transaction（貼文列 → 排程列）內；排程已不是 PENDING 什麼都不做。
-// cause 是最後一次失敗，連同結果記 error 等級的 log。
 func (s *Service) ExhaustSchedule(ctx context.Context, scheduleID uuid.UUID, cause error) error {
 	now := s.d.Now().UTC()
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -400,7 +379,6 @@ func (w *publishScheduledWorker) Timeout(*river.Job[PublishScheduledArgs]) time.
 
 const exhaustTimeout = 30 * time.Second
 
-// AddWorkers 登記排程發布的 worker。
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &publishScheduledWorker{svc: s})
 }

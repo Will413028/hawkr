@@ -15,17 +15,16 @@ import {
 
 interface RevokeMeasureDialogProps {
 	measure: Measure;
-	/** 撤銷前要讓操作者看到的影響範圍（顯示在原因欄位上方）。 */
+
 	impact?: ReactNode;
 	onClose: () => void;
-	/** 送出撤銷；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		reason: AdminRevokeReason,
 		revokeFindings: boolean,
 	) => Promise<void>;
 }
 
-/** 撤銷措施：撤銷原因，以及（伺服器說可以，can_revoke_findings 時）是否一併撤銷認定。 */
 export default function RevokeMeasureDialog({
 	measure,
 	impact,

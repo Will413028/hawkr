@@ -8,11 +8,6 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-// TestCloseError 釘住 closeError 的兩件事：nil 的處置，以及「包指標」。
-//
-// 後者是本檔存在的主因：原本這段內聯在 connectAndConsume 的 select 裡，那條
-// 路徑要真的連上 broker 才走得到，於是包裝形狀完全沒有觀測點——把 %w 的運算元
-// 從指標改成值，整個 package 仍然全綠。
 func TestCloseError(t *testing.T) {
 	t.Run("nil 代表正常收掉，不帶原因", func(t *testing.T) {
 		err := closeError("connection", nil)

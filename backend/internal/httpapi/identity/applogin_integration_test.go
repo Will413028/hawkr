@@ -147,7 +147,6 @@ func (f *webFixture) nonceRows(t *testing.T) int {
 	return f.count(t, "SELECT count(*) FROM identity.app_login_nonces")
 }
 
-// 兩家各一條：nonce → 原生 ID token → session（App 種類）；token 可以 GetSession，nonce 用掉了。
 func TestAppExchangeSignsInWithEachProvider(t *testing.T) {
 	t.Parallel()
 	for i, p := range []identity.Provider{identity.ProviderGoogle, identity.ProviderLine} {
@@ -178,7 +177,6 @@ func TestAppExchangeSignsInWithEachProvider(t *testing.T) {
 	}
 }
 
-// 每一種不符都被拒絕、不留帳號、身分或 session；ID token 無效時 nonce 不被消耗（別人不能用垃圾請求作廢它）。
 func TestAppExchangeRefusesBadIDTokens(t *testing.T) {
 	t.Parallel()
 	type tc struct {
@@ -251,7 +249,6 @@ func TestAppExchangeRefusesBadIDTokens(t *testing.T) {
 	})
 }
 
-// nonce 單次使用：同一個 nonce 簽出的第二個（有效的）ID token 被拒絕。
 func TestAppExchangeNonceIsSingleUse(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -268,7 +265,6 @@ func TestAppExchangeNonceIsSingleUse(t *testing.T) {
 	}
 }
 
-// 過期的 nonce 被拒絕（注入時鐘）。
 func TestAppExchangeNonceExpiresAfterFiveMinutes(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -280,7 +276,6 @@ func TestAppExchangeNonceExpiresAfterFiveMinutes(t *testing.T) {
 	f.nothingCreated(t)
 }
 
-// 已刪帳號的身分（墓碑）從 App 登入也回 unauthenticated，不建新帳號、不發 session。
 func TestAppExchangeRefusesADeletedAccountsIdentity(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -300,7 +295,6 @@ func TestAppExchangeRefusesADeletedAccountsIdentity(t *testing.T) {
 	}
 }
 
-// 登入換發新 session：請求帶 Bearer 的舊 session 在同一個登入刪除；cookie 帶的不算。
 func TestAppExchangeReplacesTheBearerSession(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -331,7 +325,6 @@ func TestAppLoginProceduresAreRateLimitedPerIP(t *testing.T) {
 	f.issueNonce(t, "198.51.100.81")
 }
 
-// SignOut 刪目前的 session，之後同一個 token 是 unauthenticated；cookie 的回應清掉 cookie，Bearer 的不用；別的 session 不受影響。
 func TestSignOutRevokesTheCurrentSession(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -373,7 +366,6 @@ func TestSignOutRevokesTheCurrentSession(t *testing.T) {
 	wantCode(t, err, connect.CodeUnauthenticated)
 }
 
-// 登出用 GET 被拒（cookie 與 Bearer），session 還在。
 func TestSignOutByGETIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -405,7 +397,6 @@ func TestSignOutByGETIsRefused(t *testing.T) {
 	}
 }
 
-// 停權的帳號仍能登入、SignOut、ListSessions、RevokeSession、LinkIdentity（自助／讀取，A7-D18）；寫入回 ACCOUNT_SUSPENDED。
 func TestSuspendedAccountsCanStillManageTheirSessions(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -456,7 +447,6 @@ func (f *webFixture) linkOverApp(t *testing.T, client identityv1alpha1connect.Id
 	return err
 }
 
-// App 連結：成功之後用那個身分登入就是同一個帳號；已屬於別的帳號（含墓碑）回 AlreadyExists 與 IDENTITY_ALREADY_LINKED，什麼都不改。
 func TestLinkIdentityOverApp(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -527,7 +517,6 @@ func TestLinkIdentityOverAppNeedsASignedInAccountAndAValidToken(t *testing.T) {
 	}
 }
 
-// web 連結：start?link=1 把已登入的帳號寫進暫存列，callback 連結它，不換發 session。
 func TestWebLinkAddsTheIdentityToTheSignedInAccount(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -587,7 +576,6 @@ func TestWebLinkConflictComesBackOnTheReturnPath(t *testing.T) {
 	}
 }
 
-// 連結要有登入、callback 時的登入帳號要與發起的相同、登入前 cookie 與 state 照樣檢查。
 func TestWebLinkRefusals(t *testing.T) {
 	t.Parallel()
 	t.Run("沒有登入", func(t *testing.T) {
@@ -638,7 +626,6 @@ func TestWebLinkRefusals(t *testing.T) {
 	})
 }
 
-// ListSessions 標出目前的 session、只列有效的（閒置逾時的不列）、只列自己的。
 func TestListSessionsMarksTheCurrentSession(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -708,7 +695,6 @@ func (f *webFixture) sessionIDs(t *testing.T, token string) (current string, oth
 	return current, others
 }
 
-// RevokeSession 要求目前的 session 在 15 分鐘內以 provider 驗證過；重新登入（換發新 session）之後放行；只能終止自己的。
 func TestRevokeSessionNeedsRecentAuthentication(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -755,7 +741,6 @@ func TestRevokeSessionNeedsRecentAuthentication(t *testing.T) {
 	wantCode(t, revoke(fresh, "not-a-uuid"), connect.CodeInvalidArgument)
 }
 
-// 重新驗證也可以走 web 的登入：cookie 的 session 被換發，auth_time 重新計算。
 func TestRevokeSessionAfterWebReauthentication(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)

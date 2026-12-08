@@ -22,14 +22,6 @@ import ProspectMatchDialog from "../ProspectMatchDialog";
 import { useProspectMatchRetry } from "../use-prospect-match-retry";
 import "@/styles/pages/DelegatedOperations.css";
 
-/**
- * 封存／還原這筆站外業者的確認框。兩者互為逆動作，共用同一支對話框：骨架、送出狀態與錯誤顯示相同，差異只在後果說明
- * 與送出的呼叫。模式在開啟時由頁面固定；重讀後狀態不再符合該模式時只留「取消」。
- *
- * 封存帶讀到的 etag；還原不帶 etag（依據的是封存這個狀態），聯絡方式被其他進行中的業者佔走時（`PROSPECT_MATCH_FOUND`）
- * 開 `ProspectMatchDialog`，確認都不是同一家後帶全部 ID 重送。
- */
-
 const ARCHIVE_FAILED_TEXT =
 	"封存失敗，這筆站外業者的狀態沒有變動；請確認網路狀態後再試一次。";
 const RESTORE_FAILED_TEXT =

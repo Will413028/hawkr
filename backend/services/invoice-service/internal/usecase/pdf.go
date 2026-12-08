@@ -44,17 +44,14 @@ const pdfContentType = "application/pdf"
 
 const pdfDownloadTimeout = 20 * time.Second
 
-// PDFFileURLFetcher 取回 AMEGO 的下載連結（**僅 10 分鐘有效，取得後必須立即下載**）。
 type PDFFileURLFetcher interface {
 	FetchInvoiceFileURL(ctx context.Context, c amego.Credential, req amego.FileRequest) (string, error)
 }
 
-// PDFUploader 把抓回來的檔案落到自有儲存，回 objectKey。
 type PDFUploader interface {
 	UploadSecure(ctx context.Context, data []byte, filename, contentType, refID string) (string, error)
 }
 
-// PDFDocumentStore 是 INV.pdf 需要的 repository 面（outbox.Repository 的五方法對應）。
 type PDFDocumentStore interface {
 	FetchDuePdfFetches(ctx context.Context, now time.Time, limit int32) ([]domain.Document, error)
 	ClaimPdfFetch(ctx context.Context, id int64, now, leaseUntil time.Time) (bool, error)
@@ -63,13 +60,11 @@ type PDFDocumentStore interface {
 	UpdatePdfFetchAttempt(ctx context.Context, id int64, nextAttemptAt, now time.Time) error
 }
 
-// PDFCredentialSource 供解密憑證。
 type PDFCredentialSource interface {
 	GetByIssuer(ctx context.Context, issuerID int64, provider string) (domain.ProviderAccount, error)
 	WithDecryptedCredential(ctx context.Context, id int64, fn func(providerTaxID, appKey string) error) error
 }
 
-// PDF 是 INV.pdf 的 usecase。
 type PDF struct {
 	docs     PDFDocumentStore
 	accounts PDFCredentialSource
@@ -81,7 +76,6 @@ type PDF struct {
 	maxBytes int64
 }
 
-// NewPDF 建 INV.pdf usecase。
 func NewPDF(
 	docs PDFDocumentStore, accounts PDFCredentialSource,
 	fetcher PDFFileURLFetcher, uploader PDFUploader,
@@ -101,7 +95,6 @@ func looksLikePDF(contentType string, body []byte) bool {
 	return bytes.HasPrefix(body, pdfMagic)
 }
 
-// RunOnce 跑一輪 PDF 抓檔。
 func (u *PDF) RunOnce(ctx context.Context) error {
 	due, err := u.docs.FetchDuePdfFetches(ctx, u.now(), pdfBatch)
 	if err != nil {

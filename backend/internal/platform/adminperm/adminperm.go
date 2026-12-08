@@ -1,24 +1,13 @@
-// Package adminperm 是後台權限的目錄與角色對權限的對應（ADR 2026-10-04-admin-roles）。
-//
-// 權限的名稱是 <模組>.<資源>.<動詞>：模組是擁有資料的模組，資源是複數的 snake_case，標準方法的動詞是 get、list、
-// create、update、delete，自訂方法用該動作的 snake_case 動詞。一支 admin 方法或一條 /api/files/admin 路由對應一個權限。
-// 角色與權限的對應寫在這裡，資料庫只存「誰有哪個角色」。
-// 跨模組的讀取組裝（沒有自己的資料，讀各模組發布的 pub_*）以組裝的名稱為前綴（`legacy`、`reviewqueue`）；它的權限只決定能不能呼叫，
-// 看得到哪些內容由呼叫者對各來源的讀取權限決定。
 package adminperm
 
 import "slices"
 
-// Permission 是後台的一個權限。
 type Permission string
 
-// Role 是管理員的角色。值等於 identity.admin_roles.role 的 CHECK。
 type Role string
 
-// RoleOwner 擁有目錄裡的全部權限。
 const RoleOwner Role = "OWNER"
 
-// Roles 回傳所有角色。
 func Roles() []Role { return []Role{RoleOwner} }
 
 const (
@@ -146,7 +135,6 @@ const (
 	SocialPostsList                        Permission = "social.posts.list"
 )
 
-// Catalog 回傳目錄裡的全部權限。
 func Catalog() []Permission {
 	return []Permission{
 		BizcalendarHolidayCalendarsImport, BizcalendarHolidayCalendarsPreview, BizcalendarHolidayCalendarCoveragesGet,
@@ -189,10 +177,8 @@ func Catalog() []Permission {
 	}
 }
 
-// InCatalog 回傳 p 是不是目錄裡的權限。
 func InCatalog(p Permission) bool { return slices.Contains(Catalog(), p) }
 
-// Allows 回傳持有 roles 的管理員是否有權限 p。不在目錄裡的權限一律不允許；沒有角色的管理員什麼都不允許。
 func Allows(roles []Role, p Permission) bool {
 	if !InCatalog(p) {
 		return false

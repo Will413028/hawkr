@@ -12,20 +12,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 )
 
-// StripeName 是 Stripe adapter 的 provider 代碼。
 const StripeName = "stripe"
 
-// Stripe 是 Provider 的 Stripe 實作（Accounts v2）。收件方式決定外部帳戶的 dashboard：provider 收件用 express，平台收件
-// 用 none（收款開通 ADR D2、D7，sandbox 實測）；兩種都可以開託管的 Account Link，平台收件的帳戶在呼叫端宣告內嵌時另可開內嵌的 Account Session。建立外部帳戶的收件方式取自帳戶列保存的值（EnsureInput 的 Collection），
-// 開通 session 的形狀由 ChooseSession 決定（SessionInput 的 Kind），行程設定的 collection 只決定新列寫入的值（Capabilities）。
 type Stripe struct {
 	client         *stripe.Client
 	collection     model.RequirementCollection
 	publishableKey string
 }
 
-// NewStripe 建立 Stripe adapter；collection 只接受 CollectionProvider 與 CollectionPlatform。publishableKey 是內嵌元件初始化用的公開金鑰，
-// 一律必填：行程設定的收件方式可以和既有帳戶列保存的不同，既有的平台收件帳戶仍會開內嵌 session。
 func NewStripe(client *stripe.Client, collection model.RequirementCollection, publishableKey string) (*Stripe, error) {
 	if client == nil {
 		return nil, errors.New("payment：Stripe client 必填")
@@ -39,10 +33,8 @@ func NewStripe(client *stripe.Client, collection model.RequirementCollection, pu
 	return &Stripe{client: client, collection: collection, publishableKey: publishableKey}, nil
 }
 
-// Name 實作 Provider。
 func (s *Stripe) Name() string { return StripeName }
 
-// Capabilities 實作 Provider。
 func (s *Stripe) Capabilities() Capabilities {
 	embedded := []model.EmbeddedRuntime{model.RuntimeStripeConnectJS}
 	if s.collection == model.CollectionPlatform {
@@ -51,7 +43,6 @@ func (s *Stripe) Capabilities() Capabilities {
 	return Capabilities{RequirementCollection: model.CollectionProvider, EmbeddedRuntimes: embedded}
 }
 
-// AcquireAccount 實作 Provider：建立的第一步（本文固定，同一把鍵 30 天內回同一個帳戶）。
 func (s *Stripe) AcquireAccount(ctx context.Context, in AcquireInput) (string, error) {
 	if in.IdempotencyKey == "" {
 		return "", fmt.Errorf("%w：缺少冪等鍵", ErrPermanent)
@@ -60,7 +51,6 @@ func (s *Stripe) AcquireAccount(ctx context.Context, in AcquireInput) (string, e
 	return id, classify(err)
 }
 
-// ConfigureAccount 實作 Provider：建立的第二步，收件方式決定 dashboard。
 func (s *Stripe) ConfigureAccount(ctx context.Context, in ConfigureInput) error {
 	if in.ExternalID == "" {
 		return fmt.Errorf("%w：缺少外部帳戶 ID", ErrPermanent)
@@ -80,7 +70,6 @@ func (s *Stripe) ConfigureAccount(ctx context.Context, in ConfigureInput) error 
 	return classify(s.client.UpdateAccount(ctx, in.ExternalID, dashboard, in.ContactEmail))
 }
 
-// CreateOnboardingSession 實作 Provider。
 func (s *Stripe) CreateOnboardingSession(ctx context.Context, in SessionInput) (model.OnboardingSession, error) {
 	if in.ExternalAccountID == "" {
 		return nil, fmt.Errorf("%w：缺少外部帳戶 ID", ErrPermanent)
@@ -102,8 +91,6 @@ func (s *Stripe) CreateOnboardingSession(ctx context.Context, in SessionInput) (
 	return nil, fmt.Errorf("%w：不支援的 session 形狀 %d", ErrPermanent, in.Kind)
 }
 
-// FetchAccount 實作 Provider：帳戶已在 Stripe 關閉時回 Closed 的快照（不讀銀行帳號）；否則取轉帳能力（狀態與細節）、撥款能力是否 active、requirements 原始 JSON 與外部銀行帳號的 fingerprint，其餘欄位丟棄；
-// 讀 fingerprint 失敗整個呼叫失敗（job 重試）。
 func (s *Stripe) FetchAccount(ctx context.Context, externalID string) (Snapshot, error) {
 	if externalID == "" {
 		return Snapshot{}, fmt.Errorf("%w：缺少外部帳戶 ID", ErrPermanent)
@@ -133,7 +120,6 @@ func (s *Stripe) FetchAccount(ctx context.Context, externalID string) (Snapshot,
 	return snap, nil
 }
 
-// CloseAccount 實作 Provider。
 func (s *Stripe) CloseAccount(ctx context.Context, externalID string) error {
 	if externalID == "" {
 		return fmt.Errorf("%w：缺少外部帳戶 ID", ErrPermanent)
@@ -141,7 +127,6 @@ func (s *Stripe) CloseAccount(ctx context.Context, externalID string) error {
 	return classify(s.client.CloseAccount(ctx, externalID))
 }
 
-// ParseEvent 實作 Provider。
 func (s *Stripe) ParseEvent(header http.Header, body []byte) (Event, error) {
 	ev, err := s.client.ParseEvent(header, body)
 	switch {

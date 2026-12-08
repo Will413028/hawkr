@@ -21,24 +21,14 @@ import { useQueryIdentity } from "./useQueryIdentity";
 export interface UseInvoiceComplaintResult {
 	complaint: InvoiceComplaint | null;
 	loading: boolean;
-	/** 9309（Tier A：越權與不存在同碼）⇒ 呼叫端不得顯示「無權操作」。 */
+
 	notFound: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
-	/**
-	 * 三支動作端點回的是**轉移後的完整單筆** ⇒ 直接覆蓋這一格快取，不再打一次
-	 * 端點 15（§B07 三支動作端點共通規則第 2 條）。
-	 */
+
 	replace: (next: InvoiceComplaint) => void;
 }
 
-/**
- * 一件發票申訴案件（58A §B07，端點 15）。
- *
- * **零輪詢**（§0.4 ④）。刷新來源與 `useOrderInvoice` 相同：既有那條唯一的通知
- * 串流廣播到 window 上的收件匣訊號（提示含 `ORDER` 就重讀）＋ 使用者
- * 主動重整 ＋ `refetchOnWindowFocus`。
- */
 export function useInvoiceComplaint(
 	orderNo: string,
 	complaintId: string,

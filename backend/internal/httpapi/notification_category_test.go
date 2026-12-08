@@ -8,8 +8,6 @@ import (
 	notificationv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
 )
 
-// notification 模組不能 import 這裡的生成碼；它把註冊表的分類釘成 golden（model/testdata/categories.golden），
-// 這裡與 proto 的 NotificationCategory 雙向比對：多一個或少一個都會讓偏好 API 與收件匣篩選不一致。
 func TestNotificationCategoryGoldenMatchesProto(t *testing.T) {
 	b, err := os.ReadFile("../modules/notification/internal/model/testdata/categories.golden")
 	if err != nil {

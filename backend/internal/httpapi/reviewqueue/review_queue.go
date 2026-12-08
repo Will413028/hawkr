@@ -1,4 +1,3 @@
-// Package reviewqueue 是 ReviewQueueAdminService 的 handler（step10e-3d-design.md §3.2）：後台待辦的分頁讀取。
 package reviewqueue
 
 import (
@@ -44,17 +43,14 @@ var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.ContentMatch:               adminperm.SellerMeasuresList,
 }
 
-// Lister 是 handler 需要的模組方法（*reviewqueue.Module 實作它）。
 type Lister interface {
 	List(ctx context.Context, now time.Time, kinds []rq.Kind, after *rq.Cursor, limit int32) ([]rq.Item, error)
 }
 
-// StoreNames 是店名的來源（seller 的公開 API）：沒有店名的來源（payment 的收款帳戶待辦只有店家 ID）在這裡補上，店名已清理或店家不存在時是空字串。
 type StoreNames interface {
 	StoreNames(ctx context.Context, storeIDs []int64) (map[int64]string, error)
 }
 
-// Admin 實作 ReviewQueueAdminService。授權（reviewqueue.items.list）由 adminauth 的 interceptor 檢查；種類的權限在這裡與請求的 kinds 取交集。
 type Admin struct {
 	m      Lister
 	names  StoreNames
@@ -64,7 +60,6 @@ type Admin struct {
 
 var _ reviewqueuev1alpha1connect.ReviewQueueAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler；names 是店名的來源，now 是整個請求用的時鐘（nil 時用 time.Now）。
 func NewAdmin(m Lister, names StoreNames, now func() time.Time) *Admin {
 	if now == nil {
 		now = time.Now

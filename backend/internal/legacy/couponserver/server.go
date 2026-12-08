@@ -1,16 +1,3 @@
-// Package couponserver 在 Java order 與 aftersales 改寫成 Go 之前，以舊的 gRPC 契約把它們對 coupon 的呼叫轉給
-// coupon 模組：order 的驗券、核銷、釋放，aftersales 的補償券。其餘 CouponService 方法一律 Unimplemented：買家、賣家、admin 的
-// 入口已經是 Connect。本套件隨 Java 的呼叫端刪除。
-//
-// 契約與舊 coupon-service 相同（業務失敗用 code／message 的 envelope、gRPC 狀態是 OK），只有四處不同：
-//   - ReserveCoupon 多兩個必填欄位 store_id 與 order_amount（D10），讓模組的 Lock 照常重驗店家範圍與門檻（BD1、BD2）；
-//     缺值是 gRPC InvalidArgument，不略過檢查。
-//   - 補償券的 GrantSellerCompensationCoupon 多一個必填的 source_id（售後單 id，D4），與 AFTERSALES_CASE 組成冪等鍵。
-//   - Consume、Release 以 order_no 為鍵（D3），instance_id 不讀；Java 在鎖券回應遺失時沒有 instance_id 也能釋放。
-//   - GrantSellerCompensationCoupon 的 message 欄位不讀：補償券模組沒有對應欄位，標題由「售後補償券 」加 ref_case_no 組成。
-//
-// Java 送的 couponTemplateId 是活動 id；每位買家在同一個活動至多持有一張券，所以對應是 (活動, 買家) → 券（D1）。沒有領過的
-// 回「未領取」，不當場發券。
 package couponserver
 
 import (
@@ -40,7 +27,6 @@ const (
 
 var compensationEndAt = time.Date(2099, 12, 31, 23, 59, 59, 0, time.UTC)
 
-// Server 實作 legacy 的 CouponService 中 order 與 aftersales 呼叫的方法。
 type Server struct {
 	couponconnect.UnimplementedCouponServiceHandler
 	coupon *coupon.Module
@@ -49,7 +35,6 @@ type Server struct {
 
 var _ couponconnect.CouponServiceHandler = (*Server)(nil)
 
-// New 建立 server。
 func New(m *coupon.Module, log *slog.Logger) *Server {
 	if m == nil {
 		panic("couponserver: missing dependency")
@@ -76,13 +61,6 @@ func parsePositive(field, s string) (int64, error) {
 	return n, nil
 }
 
-// ValidateCoupon 驗券不鎖：與 Lock 同一組檢查（模組的 Quote）。回應形狀：
-//   - 通過：valid=true、discount_amount、template_id；discount_type 與 description 不填（Java 只讀 valid、discount_amount 與失敗時的 description）。
-//   - 活動不存在、不可用、不在時間窗、不符資格、店家範圍或門檻、券已被占用：code=0、valid=false、description 是原因（與舊契約同形）。
-//   - 沒領過：envelope code=7011，不當場發券（D1）。
-//   - 參數錯誤：envelope code=400。
-//
-// 其餘錯誤（資料庫、port 讀取失敗）是 gRPC 錯誤，不降級成 valid=false。
 func (s *Server) ValidateCoupon(ctx context.Context, req *connect.Request[pb.ValidateCouponRequest]) (*connect.Response[pb.ValidateCouponResponse], error) {
 	m := req.Msg
 	reply := func(code int32, msg string, data *pb.CouponValidateResult) (*connect.Response[pb.ValidateCouponResponse], error) {
@@ -132,13 +110,6 @@ func (s *Server) validateFailure(err error, reply func(int32, string, *pb.Coupon
 	}
 }
 
-// ReserveCoupon 把買家在這個活動持有的券鎖給 order_no：與 Validate 同一個 (活動, 買家) → 券的對應（D1），再以 store_id 與
-// order_amount 呼叫模組的 Lock，店家範圍與門檻每次重驗（D10）。同一筆訂單重送冪等，instance_id 是券 id。
-//   - template_id、store_id、order_amount、order_no 缺值或格式錯誤：gRPC InvalidArgument（不略過檢查、不降級成 envelope）。
-//   - 沒領過：success=false、code=7011（與 Validate 同）。
-//   - 不可用、不在時間窗、不符資格、店家範圍、門檻、被別單鎖住、這筆訂單已持有別張券：success=false、code=7008、message 是原因。
-//
-// 其餘錯誤（資料庫、port 讀取失敗）是 gRPC 錯誤，Java 當鎖券失敗補償。
 func (s *Server) ReserveCoupon(ctx context.Context, req *connect.Request[pb.ReserveCouponRequest]) (*connect.Response[pb.ReserveCouponResponse], error) {
 	m := req.Msg
 	invalid := func(err error) (*connect.Response[pb.ReserveCouponResponse], error) {
@@ -183,8 +154,6 @@ func (s *Server) ReserveCoupon(ctx context.Context, req *connect.Request[pb.Rese
 	}
 }
 
-// ConsumeCoupon 核銷持有這筆訂單的券，以 order_no 為鍵、冪等（重送回成功）；instance_id 與 buyer_id 不讀。
-// 這筆訂單沒有持有任何券時回 success=false、code=7009（與舊契約的「狀態不允許」相同）。
 func (s *Server) ConsumeCoupon(ctx context.Context, req *connect.Request[pb.ConsumeCouponRequest]) (*connect.Response[pb.ConsumeCouponResponse], error) {
 	_, err := s.coupon.Redeem(ctx, req.Msg.GetOrderNo())
 	switch {
@@ -199,8 +168,6 @@ func (s *Server) ConsumeCoupon(ctx context.Context, req *connect.Request[pb.Cons
 	}
 }
 
-// ReleaseCoupon 釋放持有這筆訂單的券，以 order_no 為鍵、冪等（D3）：重送、回應遺失後的重送、這筆訂單沒有持有任何券
-// （結帳鎖券失敗而沒記下 instance id、或本來就沒用券）都回成功。instance_id 可省略，有值也不讀。
 func (s *Server) ReleaseCoupon(ctx context.Context, req *connect.Request[pb.ReleaseCouponRequest]) (*connect.Response[pb.ReleaseCouponResponse], error) {
 	_, err := s.coupon.Release(ctx, req.Msg.GetOrderNo())
 	switch {
@@ -213,9 +180,6 @@ func (s *Server) ReleaseCoupon(ctx context.Context, req *connect.Request[pb.Rele
 	}
 }
 
-// GrantSellerCompensationCoupon 發賣家補償券：source_id（售後單 id，必填）與 AFTERSALES_CASE 是冪等鍵，重送回同一張券的資料，
-// 不重發。到期日是 compensationEndAt（舊契約沒有到期日欄位）；標題是「售後補償券 」加 ref_case_no。
-// 規則與參數錯誤都是 envelope code=400，其他錯誤是 gRPC 錯誤（aftersales 以重送處理）。
 func (s *Server) GrantSellerCompensationCoupon(ctx context.Context, req *connect.Request[pb.GrantSellerCompensationCouponRequest]) (*connect.Response[pb.GrantSellerCompensationCouponResponse], error) {
 	m := req.Msg
 	bad := func(msg string) (*connect.Response[pb.GrantSellerCompensationCouponResponse], error) {

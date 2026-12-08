@@ -24,18 +24,6 @@ const failedResolved = "admin_resolved"
 
 const evidenceMax = 255
 
-// ResolveAnomaly 是後台對 ANOMALY 的搬錢物件的人工結案：管理員核對 provider 之後，把它結案成 AnomalySucceeded（provider 確實執行了，evidence 是 provider 物件 ID，必填）
-// 或 AnomalyFailed（確認 provider 沒有執行，evidence 選填）。領域變更與一筆 adminaudit 在同一個 transaction，沒有紀錄的結案不成立（Connect 端點在後台入口接上）。
-//   - 付款：成功是把有效嘗試連上 evidence 這個 PaymentIntent、暫記 AWAITING_PAYMENT 並排同步 job（真正的狀態由重讀推導）；失敗進 CREATE_FAILED（買家可以再付，換新鍵）。
-//   - 轉帳：成功記 evidence 為外部轉帳 ID 並進 SUCCEEDED，累計已撤回額與等待中的撤回預留都以 provider 核實的轉帳為準（金額減 provider 上已撤回的額度，不用列上的數字，
-//     預留依建立順序重新分配、沒有額度的釋出，之後讓可開始的撤回開始）；失敗進 FAILED（讓出一張訂單應收一筆有效轉帳的位置、釋出等待中的撤回預留）。
-//   - 退款（ANOMALY 是退款呼叫的異常）：成功表示 provider 確實建立了退款，evidence 是退款 ID，暫記 REFUNDING 並排退款同步 job（真正的狀態由重讀推導，接受後才讓等待中的撤回開始）；失敗進 FAILED（不佔額度、釋出等待中的撤回預留）。
-//   - 補差額轉帳（AnomalyTopup，id 是退款 ID，補差額狀態是 ANOMALY）：成功表示 provider 確實補了差額，evidence 是轉帳 ID，進 DONE；失敗確認沒有補，進 RELEASED（人工另行處理）。
-//   - 撤回（AnomalyReversal，id 是撤回列 ID，撤回列狀態是 ANOMALY）：成功表示這次撤回確實成立，evidence 是撤回 ID，同一個 transaction 累加目標（原轉帳或補差額轉帳）的累計撤回額、撤回列進 REVERSED、重算退款的彙總（退款已 FAILED 時發 MoneyAnomaly）；失敗釋出這一列（RELEASED）並重算彙總。
-//
-// 結案成成功之前，先在 transaction 外向 provider 查回證據（依列上的冪等鍵／嘗試 ID 查，不信管理員貼的 ID；退款與撤回分別用 FindRefund 與 FindReversal）：查到的物件 ID、金額必須與證據和列相符，不符回 FailedPrecondition、
-// 列不動；transaction 內鎖列之後再確認列上的鍵沒變。付款的證據在目前設定的 provider 查得到才行（列屬於已無法查回的 provider 時不能結案成成功）。
-// 不在 ANOMALY 的物件回 FailedPrecondition，找不到回 NotFound。鎖順序：付款列、訂單應收列、轉帳列、退款列（依 ID 升序）、撤回列。呼叫方不能在 transaction 內呼叫。
 func (s *Service) ResolveAnomaly(ctx context.Context, actor adminaudit.Actor, kind model.AnomalyKind, id uuid.UUID, outcome model.AnomalyOutcome, reason model.AnomalyResolutionReason, note, evidence string) error {
 	if err := s.requireProvider(); err != nil {
 		return err

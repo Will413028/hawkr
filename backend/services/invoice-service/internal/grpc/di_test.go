@@ -11,14 +11,6 @@ import (
 
 const serviceFullName = "hawkr.invoice.InvoiceService"
 
-// TestModule_RegistersInvoiceService 驗 handler **真的被註冊進 server**。
-//
-// 🔴 為什麼 internal/app 的整圖測試不夠：fx.ValidateApp 只驗「每個依賴都有人提供」。
-// 把本 package 的 Module 整個掏空之後，**沒有任何東西依賴「已註冊」這件事** ⇒ 圖照樣解得開、
-// app_test 照樣綠，而服務起來之後每一支 RPC 都回 Unimplemented，gRPC health check
-// 仍然是 SERVING。實測確認過這個盲點：拿掉整個 Module 內容，app_test 不會轉紅。
-//
-// 這支測試把「註冊」變成可觀察的事實（GetServiceInfo），所以它抓得到那個形狀。
 func TestModule_RegistersInvoiceService(t *testing.T) {
 	server := grpclib.NewServer()
 

@@ -28,7 +28,6 @@ function textOf<E extends number>(
 	return table[value] ?? unknownText();
 }
 
-/** 篩選下拉的選項順序：enum 的順序，不含 UNSPECIFIED。 */
 export const TARGET_KIND_OPTIONS: readonly ReportTargetKind[] = [
 	ReportTargetKind.POST,
 	ReportTargetKind.COMMENT,
@@ -93,7 +92,6 @@ export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
 	);
 }
 
-/** 這種對象可以用的處置（與伺服器的 `Action.AllowedOn` 一致）；作者是買家或店家由伺服器向 social 核對。 */
 export function actionsFor(kind: ReportTargetKind): readonly CaseAction[] {
 	switch (kind) {
 		case ReportTargetKind.POST:
@@ -145,7 +143,6 @@ export function categoriesFor(
 		: categoriesForContentKinds([contentKind]);
 }
 
-/** 檢舉人：買家或店家（`CaseReport.reporter` 恰好設一個）；兩者都沒有（不認得的值）顯示「未知」。 */
 export function reporterText(report: CaseReport): string {
 	switch (report.reporter.case) {
 		case "reporterBuyerId":

@@ -33,10 +33,6 @@ func (s *Service) stale(ctx context.Context, after int64) ([]int64, error) {
 	})
 }
 
-// ReceiveEvent 接收 provider 的 webhook（HTTP 入口是 httpapi 的 POST /webhooks/stripe）：驗簽，在一個 transaction 內把事件（原始 payload，
-// 路由鍵是外部帳戶 ID）寫進 platform inbox 並排入派送 job（規則 5、D29）；呼叫方在這裡回傳之後才回 2xx。(provider, event_id) 已存在的重送事件
-// 不再寫入、不再派送。驗過簽章但不處理的事件直接回 nil（不寫 inbox）；簽章或格式不合回 InvalidInput，沒有設定 provider 回 FailedPrecondition。
-// payload 不寫 log。
 func (s *Service) ReceiveEvent(ctx context.Context, header http.Header, body []byte) error {
 	p := s.d.Provider
 	if p == nil {

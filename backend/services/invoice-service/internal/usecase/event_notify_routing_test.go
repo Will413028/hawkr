@@ -157,8 +157,6 @@ func eventProducers(t *testing.T, doc domain.Document) []producer {
 	}
 }
 
-// TestEveryOutgoingEventResolvesToTheSellerNotifyTarget 是六個事件型別各自的
-// 行為層第二道線（原本只有 issuedEvent 有）。
 func TestEveryOutgoingEventResolvesToTheSellerNotifyTarget(t *testing.T) {
 	doc := fxDoc(codemeta.InvoiceRecipientTypeBuyer.Value, ptrInt64(fxBuyerID))
 	producers := eventProducers(t, doc)
@@ -195,12 +193,6 @@ func TestEveryOutgoingEventResolvesToTheSellerNotifyTarget(t *testing.T) {
 	}
 }
 
-// TestBuyerIDNeverCarriesAStoreIDAcrossEveryProducer 是 P0-3 在 buyer_id 軸上的
-// 孿生缺陷的行為層證據。
-//
-// 🔴 這一支的價值全在**陰性**：只驗 BUYER 方向不會抓到任何東西，因為原缺陷在
-// BUYER 方向上的行為完全正確。要驗的是「recipient_type=SELLER 時，那個
-// recipient_ref_id（＝另一個賣家的 store_id）**不會**出現在 buyer_id 上」。
 func TestBuyerIDNeverCarriesAStoreIDAcrossEveryProducer(t *testing.T) {
 	cases := []struct {
 		name          string
@@ -299,8 +291,6 @@ func assertProducersCoverEveryPayloadType(t *testing.T, producers []producer) {
 	}
 }
 
-// TestEveryScannedPayloadTypeHasABehaviouralProducer 讓上面那條下界自己成為一支測試，
-// 這樣「新增事件型別忘了加生產點」不必等到別的測試碰巧跑到才浮現。
 func TestEveryScannedPayloadTypeHasABehaviouralProducer(t *testing.T) {
 	doc := fxDoc(codemeta.InvoiceRecipientTypeBuyer.Value, ptrInt64(fxBuyerID))
 	assertProducersCoverEveryPayloadType(t, eventProducers(t, doc))

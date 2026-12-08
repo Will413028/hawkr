@@ -12,14 +12,11 @@ import (
 
 const maxKEKIDLen = 255
 
-// Keyring 是 KEK 的金鑰環：第一把（primary）用來寫入，全部都能讀。
 type Keyring struct {
 	ids  []string
 	keys map[string][]byte
 }
 
-// ParseKeyring 讀出金鑰環。格式比照 internal/platform/seal：單一字串、逗號分隔的 `<kek_id>:<標準 base64 的 32 位元組>`，
-// 第一把是 primary。空字串、格式錯、長度不是 32、id 重複都回錯誤（組裝點啟動失敗）。錯誤不含金鑰內容。
 func ParseKeyring(s string) (*Keyring, error) {
 	if strings.TrimSpace(s) == "" {
 		return nil, errors.New("secure：KEK 設定是空的")
@@ -43,23 +40,18 @@ func ParseKeyring(s string) (*Keyring, error) {
 	return k, nil
 }
 
-// PrimaryID 回傳新寫入使用的 kek_id。
 func (k *Keyring) PrimaryID() string { return k.ids[0] }
 
-// IDs 回傳全部 kek_id，primary 在最前面。
 func (k *Keyring) IDs() []string { return append([]string(nil), k.ids...) }
 
 func wrapAAD(assetID uuid.UUID, kekID string) []byte {
 	return append(assetID[:], kekID...)
 }
 
-// Wrap 以 primary 包裹 DEK，回傳 kek_id 與 wrapped_dek（nonce＋密文＋tag）。AAD 是資產 ID 加 kek_id，
-// 防止把別列的 wrapped DEK 換過來。
 func (k *Keyring) Wrap(assetID uuid.UUID, dek []byte) (string, []byte, error) {
 	return k.WrapWith(k.PrimaryID(), assetID, dek)
 }
 
-// WrapWith 以指定的 kek_id 包裹。
 func (k *Keyring) WrapWith(kekID string, assetID uuid.UUID, dek []byte) (string, []byte, error) {
 	key, ok := k.keys[kekID]
 	if !ok {
@@ -76,7 +68,6 @@ func (k *Keyring) WrapWith(kekID string, assetID uuid.UUID, dek []byte) (string,
 	return kekID, aead.Seal(nonce, nonce, dek, wrapAAD(assetID, kekID)), nil
 }
 
-// Unwrap 依列上的 kek_id 找金鑰解包；找不到、AAD 不符或被竄改都回錯誤。
 func (k *Keyring) Unwrap(assetID uuid.UUID, kekID string, wrapped []byte) ([]byte, error) {
 	key, ok := k.keys[kekID]
 	if !ok {

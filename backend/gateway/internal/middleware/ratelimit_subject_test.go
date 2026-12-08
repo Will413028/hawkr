@@ -69,10 +69,6 @@ func subjectEngine(t *testing.T) *gin.Engine {
 	return rlEngine(limiter, subjectPolicy())
 }
 
-// The three kinds must count on three separate keys with three separate
-// quotas. Sharing a key is the whole bug: one website SSR worker (or one CI
-// runner) presents a single address for an unbounded number of people, so a
-// shared key means whoever arrives first spends everyone's budget.
 func TestRateLimitSubject_KindsGetSeparateQuotas(t *testing.T) {
 	r := subjectEngine(t)
 
@@ -87,10 +83,6 @@ func TestRateLimitSubject_KindsGetSeparateQuotas(t *testing.T) {
 	}
 }
 
-// A signed p=visitor claim charges the named visitor, not the worker relaying
-// for them: two different visitors behind one worker must not share a bucket.
-// And they must share the plain-ClientIP bucket's VALUE — same "v:" namespace,
-// one quota per human however they reached us.
 func TestRateLimitSubject_SignedVisitorIsPerVisitor(t *testing.T) {
 	r := subjectEngine(t)
 
@@ -102,10 +94,6 @@ func TestRateLimitSubject_SignedVisitorIsPerVisitor(t *testing.T) {
 	}
 }
 
-// An unsigned caller must never be able to name its own axis. gin does not
-// validate CF-Connecting-IP, so without the "v:" namespace prefix anyone
-// reaching the origin directly could send CF-Connecting-IP: s:ssr and help
-// themselves to the SSR quota (here 5 vs the visitor's 2).
 func TestRateLimitSubject_ForgedHeaderCannotReachSSRAxis(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	middleware.SetOriginAuthSecrets(testOriginSecret, "", testOriginCISecret, nil)
@@ -126,9 +114,6 @@ func TestRateLimitSubject_ForgedHeaderCannotReachSSRAxis(t *testing.T) {
 	}
 }
 
-// A signature that does not verify falls open to the visitor axis rather than
-// being rejected: a rotation window must not take the website down, and the
-// degraded behaviour is the pre-#2264 behaviour.
 func TestRateLimitSubject_InvalidSignatureFailsOpenToVisitor(t *testing.T) {
 	r := subjectEngine(t)
 
@@ -158,11 +143,6 @@ func TestRateLimitSubject_InvalidSignatureFailsOpenToVisitor(t *testing.T) {
 	}
 }
 
-// An unset secret DISABLES that key's verification: its signatures stop being
-// honoured and fall back to per-ClientIP. It must not verify against the empty
-// key (HMAC("", ·) is computable by anyone, so every claim would pass).
-// The two keys are independent switches — the likeliest human error is creating
-// only one of the two secrets.
 func TestRateLimitSubject_EmptySecretDisablesOnlyThatKey(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	middleware.SetOriginAuthSecrets("", "", testOriginCISecret, nil)
@@ -184,9 +164,6 @@ func TestRateLimitSubject_EmptySecretDisablesOnlyThatKey(t *testing.T) {
 	}
 }
 
-// SSR and CI never attempt authentication (SSR reads anonymously, CI asserts on
-// deliberate 401s), so they stay off the auth-failure axis. Visitors must stay
-// ON it — that axis is the 2026-07-29 fix and excluding visitors would retire it.
 func TestRateLimitSubject_AuthFailureAxisExcludesSSRAndCI(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	middleware.SetOriginAuthSecrets(testOriginSecret, "", testOriginCISecret, nil)
@@ -229,7 +206,6 @@ func TestRateLimitSubject_AuthFailureAxisExcludesSSRAndCI(t *testing.T) {
 	}
 }
 
-// A 429 must carry enough for a client to back off correctly.
 func TestRateLimit429CarriesRetryHeaders(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	policy := subjectPolicy()

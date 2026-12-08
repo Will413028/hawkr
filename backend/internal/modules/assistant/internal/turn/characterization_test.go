@@ -459,7 +459,6 @@ func TestCharacterizationReturnPolicyTextIsTheSharedCatalogText(t *testing.T) {
 	t.Fatal("找不到 return_policy_fixed_text")
 }
 
-// 每一筆偏離都要有理由與明確的替換，反之亦然。
 func TestEveryFedBackDeviationHasAReasonAndASubstitution(t *testing.T) {
 	for name, reason := range fedBackDeviations {
 		if reason == "" || fedBackSubstitutions[name] == nil {

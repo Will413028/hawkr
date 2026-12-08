@@ -64,12 +64,6 @@ const LINE_BOTTOM_RIGHT_MENU_GUIDE: InAppBrowserNativeMenuGuide = {
 	actionLabel: "在瀏覽器中開啟",
 };
 
-/**
- * Native in-app-browser chrome moves independently of the web page and differs
- * by host app. Keep this table data-driven so an app release can be corrected
- * without changing the guide layout. Unknown versions retain a safe top-right
- * fallback instead of guessing at a different edge.
- */
 const NATIVE_MENU_GUIDES: Readonly<
 	Partial<
 		Record<
@@ -108,12 +102,6 @@ function platformFromUserAgent(userAgent: string): MobileBrowserPlatform {
 	return "other";
 }
 
-/**
- * Detect the social-app browser that owns the current page.
- *
- * Passing a user agent keeps this safe for a Server Component. Omitting it
- * lets inapp-spy use its client-only checks as well (notably Telegram).
- */
 export function detectInAppBrowser(userAgent?: string): InAppBrowserInfo {
 	const result = userAgent
 		? InAppSpy({ ua: userAgent })
@@ -148,11 +136,6 @@ export function getInAppBrowserNativeMenuGuide(
 	);
 }
 
-/**
- * Preserve the requested destination while carrying the role selected on the
- * login page into the external browser. Preview-only guide controls are
- * removed so copied links remain canonical.
- */
 export function buildLoginBrowserHandoffUrl(
 	currentUrl: string,
 	role: LoginRoleHint,
@@ -170,10 +153,6 @@ export function buildLoginBrowserHandoffUrl(
 	return url.toString();
 }
 
-/**
- * Android in-app browsers can hand an intent URL to the OS browser chooser.
- * The call must still happen directly inside a trusted tap handler.
- */
 export function buildAndroidExternalBrowserIntent(urlValue: string): string {
 	const url = new URL(urlValue);
 	if (url.protocol !== "https:" && url.protocol !== "http:") {
@@ -187,11 +166,6 @@ export function buildAndroidExternalBrowserIntent(urlValue: string): string {
 	return `intent://${target}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
 }
 
-/**
- * Chrome for iOS registers googlechrome(s) URL schemes. Safari itself exposes
- * no equivalent public web URL scheme, so this is an installed-Chrome
- * best-effort handoff and the UI must retain a manual/copy fallback.
- */
 export function buildIosChromeExternalBrowserUrl(urlValue: string): string {
 	const url = new URL(urlValue);
 	if (url.protocol !== "https:" && url.protocol !== "http:") {

@@ -6,7 +6,6 @@ export interface DescriptionHsvColor {
 
 export type DescriptionRgbColor = [number, number, number];
 
-/** The product-description wire format stores opaque hex colors only. */
 export function normalizeDescriptionHex(input: string): string | null {
 	const match = input.trim().match(/^#?([\da-f]{3}|[\da-f]{6})$/i);
 	if (!match) return null;
@@ -94,7 +93,6 @@ export function descriptionHsvToHex({ h, s, v }: DescriptionHsvColor): string {
 	);
 }
 
-/** Pointer geometry is clamped so a captured drag may safely leave the area. */
 export function descriptionColorPoint(
 	x: number,
 	y: number,

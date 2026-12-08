@@ -18,7 +18,6 @@ import (
 
 const filesPrefix = "/api/files/admin/"
 
-// IsAdminFileRoute 回傳 ServeMux 樣式（可帶 method，例如 "GET /api/files/admin/…"）是不是後台的檔案路由。
 func IsAdminFileRoute(pattern string) bool {
 	path := pattern
 	if _, rest, ok := strings.Cut(pattern, " "); ok {
@@ -27,8 +26,6 @@ func IsAdminFileRoute(pattern string) bool {
 	return strings.HasPrefix(path, filesPrefix)
 }
 
-// GuardFile 為一條檔案路由套上授權宣告：後台路由（/api/files/admin/…）必須宣告目錄裡的權限，handler 在模組自己的授權
-// 之前先檢查呼叫者是管理員、而且角色允許這個權限；其他路由不得宣告權限。宣告不合法回錯誤，呼叫方因此不能啟動。
 func GuardFile(pattern string, perm adminperm.Permission, next http.Handler, log *slog.Logger) (http.Handler, error) {
 	if !IsAdminFileRoute(pattern) {
 		if perm != "" {
@@ -64,9 +61,6 @@ func deny(w http.ResponseWriter, status int, text string) {
 	http.Error(w, text, status)
 }
 
-// GuardLegacy 為轉給舊 gateway 的 handler 加上轉發閘（ADR 2026-10-04-admin-roles）：呼叫者是管理員、而角色不允許
-// adminperm.LegacyGatewayForward 時回 403，不轉發。沒有呼叫者與非管理員的呼叫者原樣放行（代行工作區只帶
-// X-HK-Operation-Session，到這裡沒有管理員 principal）。403 的 body 是舊 gateway 路徑的錯誤格式。
 func GuardLegacy(next http.Handler, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

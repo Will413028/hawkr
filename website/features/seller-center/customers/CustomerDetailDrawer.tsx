@@ -6,22 +6,13 @@ import CustomerDetailPanel from "./CustomerDetailPanel";
 
 interface Props {
 	open: boolean;
-	/** The list row that was clicked — seeds the header instantly while the
-	 * full detail loads. `null` renders nothing. */
+
 	customer: SellerCustomer | null;
 	onClose: () => void;
-	/** Fired the moment the seller mutates the customer from inside the drawer
-	 * (classification / tags) so the list re-syncs immediately — orthogonal to
-	 * onClose (#1247). Delivered to the inner panel via {@link useDrawerMutated}. */
+
 	onMutated?: () => void;
 }
 
-/**
- * Right-side drawer for a CRM customer — same primitive as the after-sales
- * decision drawer ({@link Drawer} `side="right"`). Lets a seller open a
- * customer from the list, act on them, and flick to the next without a page
- * navigation.
- */
 export default function CustomerDetailDrawer({
 	open,
 	customer,

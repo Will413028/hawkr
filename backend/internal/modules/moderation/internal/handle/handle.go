@@ -1,8 +1,3 @@
-// Package handle 是案件的處理：管理員對一個進行中的案件下決定（違規加處置，或不違規），處置與結案在同一個 transaction（A7-D14、A7-D7 第 10 項）。
-//
-// 順序（單體規則 4，由下往上鎖列）：先讀案件與作者（不鎖）、再呼叫擁有處分的模組（social 的隱藏或警告、accountsuspension 的停權、seller 的內容下架措施，
-// 每一次處理只走其中一條），moderation 自己的案件列最後才寫：結案 UPDATE 以 (id, version, closed_at IS NULL) 轉移，0 列就是已被結掉或版本過期，回
-// VersionConflict，整個 transaction（含處置）回滾。案件結案是終態，不重開也不改判；更正在擁有處分的模組做。
 package handle
 
 import (
@@ -40,24 +35,20 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// SourceRefPrefix 是寫進各處分紀錄的來源參照的前綴，後面接案件 ID；其他模組把它當不透明的字串。
 const SourceRefPrefix = "moderation:case:"
 
-// Reviews 是處理案件用到的 review 方法（*review.Module）。
 type Reviews interface {
 	Hide(ctx context.Context, in review.HideInput) (review.Hide, error)
 	Restore(ctx context.Context, in review.RestoreInput) (review.Hide, error)
 	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]review.EvidenceSnapshot, error)
 }
 
-// Chats 是處理案件用到的 im 方法（*im.Module）。
 type Chats interface {
 	Hide(ctx context.Context, in im.HideInput) (im.Hide, error)
 	Restore(ctx context.Context, in im.RestoreInput) (im.Hide, error)
 	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]im.EvidenceSnapshot, error)
 }
 
-// Deps 是處理案件的依賴，全部必填。
 type Deps struct {
 	DB         *db.DB
 	Events     *events.Bus
@@ -72,16 +63,13 @@ type Deps struct {
 	NewID      func() uuid.UUID
 }
 
-// Service 是案件處理的 use case。
 type Service struct {
 	d    Deps
 	pres *preservation.Registry
 }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
-// Validate 檢查輸入的形狀並正規化理由（去頭尾空白）；不查資料庫。
 func Validate(in model.DecideInput) (model.DecideInput, error) {
 	switch {
 	case in.CaseID == uuid.UUID{}:
@@ -128,8 +116,6 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 	return in, nil
 }
 
-// Decide 處理案件並結案。案件不存在回 NotFound；案件已結案或版本過期回 VersionConflict（處置整個回滾）；處置種類不適用於對象、作者種類
-// 不符、內容不屬於指定的店家回 InvalidInput 或 FailedPrecondition，什麼都不寫；帳號擁有店家時停權回 ACCOUNT_HAS_STORE。
 func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseDetail, error) {
 	in, err := Validate(in)
 	if err != nil {
@@ -401,7 +387,6 @@ func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, 
 	return err
 }
 
-// CheckTakedownStore 檢查內容的作者與歸屬都是快照凍結的店家（內容還在時 owner 是 social 現在的答案，已刪除時是快照本身）。
 func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
 	if frozenStoreID <= 0 || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
 		return apperr.FailedPrecondition("%s", text.DecideTakedownWrongStore())
@@ -470,7 +455,6 @@ func (s *Service) retainCaseEvidence(ctx context.Context, caseID uuid.UUID, at t
 	return nil
 }
 
-// ValidateReverse 檢查撤銷輸入的形狀並正規化原因（去頭尾空白）；不查資料庫。
 func ValidateReverse(in model.ReverseInput) (model.ReverseInput, error) {
 	switch {
 	case in.CaseID == uuid.UUID{}:
@@ -487,9 +471,6 @@ func ValidateReverse(in model.ReverseInput) (model.ReverseInput, error) {
 	return in, nil
 }
 
-// Reverse 撤銷一個已結案的 HIDE 決定：案件維持結案、決定不改，撤銷記在案件上（reversed_*）；同 transaction 呼叫擁有內容的模組還原這個案件造成的隱藏
-// （review、im、social 的 Restore，帶來源參照），並寫後台動作紀錄。順序同 Decide：先讀案件（不鎖）、再呼叫擁有內容的模組（鎖內容列）、最後寫 moderation 自己的列。
-// 案件不存在回 NotFound；案件還在進行中、處置不是 HIDE 或已撤銷過回 FailedPrecondition；擁有者模組沒有未還原的隱藏、或未還原的隱藏不是這個案件造成的（冪等隱藏沿用別案的那一筆）時回它的 FailedPrecondition，什麼都不寫；內容已被清除時照常記下撤銷（稽核 detail 的 restored 為 false，實際還原了才是 true）。
 func (s *Service) Reverse(ctx context.Context, in model.ReverseInput) (model.CaseDetail, error) {
 	in, err := ValidateReverse(in)
 	if err != nil {

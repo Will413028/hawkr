@@ -20,12 +20,6 @@ import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { measureInitialFromSuggestion } from "../src/app/admin/merchants/[id]/violation-measure";
 
-/**
- * 建立措施對話框（CreateMeasureDialog，違規依據的警告與停權）實際掛進 DOM 後的行為，用 router transport 回真的 protobuf 訊息：
- * 來源通報只列這家店、伺服器說可以當來源的（canCiteAsSource）；從通報詳情開啟時預先勾選；沒有第一則註記不送出；停權必填結束時間；
- * 送出的請求形狀；request_id 重送沿用、改內容換新、重開是新的。
- */
-
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,
@@ -91,10 +85,6 @@ type Violation = {
 
 const STORE_ID = "100";
 
-/**
- * 一筆通報。client 只看伺服器推導的 `canCiteAsSource`（能不能當認定的來源），不看結果；fixture 帶結果只是讓資料像真的，
- * 並且能造出「還沒有結果、但不能當來源」的通報（例如店家已關閉）來證明 client 不看結果。
- */
 function report(
 	id: string,
 	canCiteAsSource: boolean,
@@ -111,13 +101,12 @@ function report(
 	};
 }
 
-/** 還沒有結果，可以當來源。 */
 const NO_OUTCOME_ID = "0190a000-0000-7000-8000-000000000001";
-/** 已採取措施，可以當來源。 */
+
 const ACTION_TAKEN_ID = "0190a000-0000-7000-8000-000000000002";
-/** 未違規，不能當來源。 */
+
 const NO_VIOLATION_ID = "0190a000-0000-7000-8000-000000000003";
-/** 還沒有結果、但 canCiteAsSource = false（店家已關閉）：client 不看結果，所以也不列。 */
+
 const BLOCKED_ID = "0190a000-0000-7000-8000-000000000005";
 const FINDING_ID = "0190a000-0000-7000-8000-0000000000f1";
 
@@ -194,7 +183,6 @@ async function settle(m: { queryClient: QueryClient }) {
 	});
 }
 
-/** 反覆讓 React 與查詢跑一輪，直到條件成立（最多 5 秒）。 */
 async function until(done: () => boolean, what: string) {
 	const deadline = Date.now() + 5000;
 	while (!done()) {
@@ -207,23 +195,21 @@ async function until(done: () => boolean, what: string) {
 
 interface Seen {
 	listReports: Array<{ storeId: string }>;
-	/** 每次 ListReports 帶的 page_token（第一頁是空字串）。 */
+
 	listReportTokens: string[];
 	listViolations: Array<{ accountId: string; status: number }>;
-	/** GetStore 被呼叫的次數。 */
+
 	getStore: number;
 }
 
-/** 一頁通報；nextPageToken 沒給就是最後一頁。 */
 interface ReportPage {
 	reports: ReturnType<typeof report>[];
 	nextPageToken?: string;
 }
 
 interface Scenario {
-	/** 每次 GetStore 的結果：ok 回店家、empty 回沒有店家、fail 回 unavailable、hang 一直不回應；用完之後都是 ok。 */
 	store?: Array<"ok" | "empty" | "fail" | "hang">;
-	/** 依 page_token 回傳的通報頁；沒給是預設的四筆通報、沒有下一頁。 */
+
 	reportPages?: Record<string, ReportPage>;
 }
 
@@ -321,7 +307,7 @@ function openDialog(
 		seen,
 		queryClient,
 		unmount,
-		/** settle 為 false 時不等查詢完成（有查詢一直不回應的情境）。 */
+
 		mount: async ({ settle: wait = true }: { settle?: boolean } = {}) => {
 			await React.act(async () => {
 				root.render(

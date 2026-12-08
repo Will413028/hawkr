@@ -77,8 +77,6 @@ func TestInvoiceEnvelopeCodePreserveData_ExactSet(t *testing.T) {
 	}
 }
 
-// §C.8：兩張表的交集必須為空。`preserveData` 命中會 `return nil`，
-// 同碼在另一張表的那一列永遠不執行——重複登記不會報錯，只會讓其中一份成為死碼。
 func TestEnvelopeGuardTablesAreDisjoint(t *testing.T) {
 	for code := range envelopeCodeToGRPC {
 		if envelopeCodePreserveData[code] {
@@ -87,11 +85,6 @@ func TestEnvelopeGuardTablesAreDisjoint(t *testing.T) {
 	}
 }
 
-// §C.8 逐字：「`9332` 一個字都不寫進去」。
-//
-// 憑證測試端點的整個設計建立在「9331 憑證錯 → 改 AppKey」與「9332 暫時不可用 →
-// 不要改 AppKey」可區分之上。把 9332 登記成 codes.Unavailable 會讓業務碼被吃掉、
-// code 恆為 503，兩者再也分不出來。
 func TestInvoiceCode9332IsNotRegistered(t *testing.T) {
 	if _, ok := envelopeCodeToGRPC[9332]; ok {
 		t.Error("9332 不得登記進 envelopeCodeToGRPC（會讓它與 9331 無法區分）")

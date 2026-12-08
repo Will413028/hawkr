@@ -293,11 +293,6 @@ test("sessionId 與撤銷理由的值域與 gateway 一致", () => {
 	assert.equal(isDelegatedRevokeReason("含控制字元"), false);
 });
 
-/**
- * P1-b 回歸守門：preflight 頂層的 `caseReferenceRequired` 是「任一選項需要」的 OR，
- * 不是「這一次要填」。把它拿來當必填判準，會讓每一個「案件編號可選填」的原因都在
- * 送出時被擋在 CASE_REFERENCE_REQUIRED。
- */
 test("案件編號是否必填只由被選中的原因決定，不看 preflight 的 OR 欄位", async () => {
 	const [route, dialog] = await Promise.all([
 		readFile("src/app/api/admin/delegated-operations/route.ts", "utf8"),

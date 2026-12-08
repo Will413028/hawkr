@@ -8,15 +8,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
-// Effect 是顧客 procedure 的動作性質：停權的帳號能不能呼叫它（A7-D18）。零值不是合法的宣告。
 type Effect int
 
 const (
-	// EffectRead 不改變任何狀態：停權的帳號可以呼叫。
 	EffectRead Effect = iota + 1
-	// EffectWrite 改變狀態：停權的帳號呼叫時回 PermissionDenied 與 ErrorReason ACCOUNT_SUSPENDED。
+
 	EffectWrite
-	// EffectSelfService 是帳號對自己的處置，停權時也必須能做（例如刪除帳號）：停權的帳號可以呼叫。
+
 	EffectSelfService
 )
 

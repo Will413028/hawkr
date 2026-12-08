@@ -29,7 +29,6 @@ func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
 	return r
 }
 
-// 每一條關店的路徑都記下為什麼關的：賣家自己、隨帳號刪除（終止合作見 termination_integration_test.go）。
 func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -56,7 +55,6 @@ func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	}
 }
 
-// 個人資料清理（關店滿保留期）之後，關店的紀錄還在：它是稽核，不是申請人的欄位。
 func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -77,7 +75,6 @@ func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	}
 }
 
-// DB 保底：關店紀錄的欄位組合只有三種合法的形狀（終止合作一定指向造成關店的措施，其他沒有），一個 stint 同時最多一筆目前的紀錄。
 func TestClosureSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -105,7 +102,6 @@ func TestClosureSchemaConstraints(t *testing.T) {
 	}
 }
 
-// migration 對既有的已關閉 stint 回填 closed_by，再設「已關閉一定有紀錄」的 CHECK；沒有回填的話這支 migration 套不上去。
 func TestClosureMigrationBackfillsStoresClosedBeforeTheRecordExisted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -164,7 +160,6 @@ func storeIDs(items []StoreListItem) []int64 {
 	return out
 }
 
-// 翻頁不重不漏：同一個建立時間的店家以 store_id 決定順序，翻頁途中新開的店不會讓已經列過的店再出現或漏掉。
 func TestAdminStoresKeysetPagesHaveNoGapsOrDuplicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -348,7 +343,6 @@ func TestAdminStoresFilterByKYCStatusAndShowTheFlow(t *testing.T) {
 	}
 }
 
-// 統計：目前的店家總數、依 KYC 申請狀態的家數、台北本月新開的家數（邊界是台北的月初，不是 UTC 的）。
 func TestAdminStoreStats(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -441,8 +435,6 @@ func listIDs(t *testing.T, f *fixture, in StoreListInput) []int64 {
 	}
 }
 
-// 篩選的是目前那一筆還沒取消的申請：取消之後重新送出的店家，用 CANCELLED 篩選是 InvalidInput（不是比對到歷史上那一筆），
-// 取消後沒有重新送出的店家不在任何 KYC 狀態的結果裡。
 func TestAdminStoresKYCFilterOnlyMatchesTheCurrentApplication(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -483,7 +475,6 @@ func TestAdminStoresKYCFilterOnlyMatchesTheCurrentApplication(t *testing.T) {
 	}
 }
 
-// 帳號與停權的篩選。停權和能力檢查是同一個定義：結束、到期之後篩選與 CapabilitiesOf 一起變。
 func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

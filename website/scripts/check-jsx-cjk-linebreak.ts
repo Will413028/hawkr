@@ -1,27 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * JSX 中文換行 gate：JSX 文字節點裡的換行會被折成一個半形空白，中文段落因此
- * 憑空多出空格。中文沒有詞間空白，那個空格看得出來，嚴重時還會斷在詞中間
- * （「要等商品␣上架之後」）。編譯、型別、biome 都不會有任何反應——它是純粹的
- * 渲染瑕疵，只有把畫面看清楚的人才會發現，而 review 只看 diff。
- *
- * 判定完全照 Babel 的 `cleanJSXElementLiteralChild`：文字節點逐行 trim，空行
- * 丟掉，剩下的每一行（除了最後一個非空行）尾端補一個空白再串起來。所以只要
- * 節點內有「兩個相鄰的非空行」，兩行之間就一定會多一個空白。
- *
- * 只在「空白兩側都是中日韓字元」時才算違規：英文本來就要靠空白分詞，
- * `支援 Apple Pay` 這種跨行是正確寫法，誤報會讓整支 lint 恆紅。
- *
- * 修法是把整句放進字串表達式（`{"…"}`），不要用 `{" "}` 或 `&nbsp;`——那兩種
- * 是把多出來的空白「宣告成刻意的」，等於把 bug 固化。
- * 正例：features/delegated-operations/orders/RevealRecipientDialog.tsx。
- *
- * 用 TypeScript parser 而不是逐行 regex：只有真正的 JsxText 節點才判，註解、
- * 字串字面值、樣板字串裡的中文換行一律不看（它們的換行是真的換行，不會被折成
- * 空白）。regex 版本會把那些全部誤報，而誤報比漏報更糟。
- */
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript-compiler-api";
@@ -31,13 +9,6 @@ const failures: string[] = [];
 
 const CJK = /[、-〿ㄅ-ㄯ㐀-䶿一-鿿豈-﫿︰-﹏！-｠￠-￦]/;
 
-/**
- * 回傳這個 JSX 文字節點裡「會被折成多餘空白」的位置：每個元素是該空白左側那一
- * 行在節點內的相對行號（0-based）＋前後字元，供訊息指出斷在哪個詞。
- *
- * 依 Babel：`\t` 先當空白、非首行去掉行首空白、非末行去掉行尾空白，空行丟棄，
- * 相鄰的非空行之間補一個半形空白。
- */
 function foldedCjkGaps(
 	raw: string,
 ): Array<{ line: number; before: string; after: string }> {

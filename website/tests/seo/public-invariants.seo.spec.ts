@@ -10,7 +10,6 @@ import {
 	parseJsonLd,
 } from "./_helpers";
 
-/** Public, indexable, backend-independent routes (render 200 even if API is down). */
 const PUBLIC_ROUTES = [
 	"/",
 	"/market/products",

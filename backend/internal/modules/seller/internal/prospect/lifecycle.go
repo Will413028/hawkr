@@ -14,9 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// Archive 封存業者（只有 ACTIVE 的可以）：版本要與讀到的相符（不符回 VersionConflict，先於狀態檢查），讓出統編的唯一性與被比對（聯絡方式留著），
-// 圖片欄位清成 NULL，並在同一個 transaction 把清掉的圖記成退場、排入引用的同步。已經封存、而且帶目前版本的封存回傳目前的業者、不寫入；
-// 不推斷重送：封存生效後帶舊版本再封存回 VersionConflict。已轉成店家的回 FailedPrecondition。
 func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (model.Prospect, error) {
 	if err := model.Positive(in.ProspectID, in.AdminID); err != nil {
 		return model.Prospect{}, err
@@ -60,10 +57,6 @@ func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (m
 	return out, nil
 }
 
-// Restore 還原封存的業者（不帶版本：依據的是封存這個狀態，不是內容）：被合併的不可還原（FailedPrecondition）；封存期間統編被別的
-// 未封存業者拿走回 FailedPrecondition（reason PROSPECT_TAX_ID_HELD，是同一家的話不需要還原）；聯絡方式的比對鍵被其他未封存業者佔走、而且沒有標記為不是同一家時回
-// PROSPECT_MATCH_FOUND，ConfirmedDistinct 涵蓋全部相符的業者時才還原並記下配對。已經是 ACTIVE 的重送回傳目前的業者。圖片在
-// 封存時已釋放，還原後沒有圖片。
 func (s *Service) Restore(ctx context.Context, in model.RestoreProspectInput) (model.Prospect, error) {
 	if err := model.Positive(in.ProspectID, in.AdminID); err != nil {
 		return model.Prospect{}, err
@@ -116,10 +109,6 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreProspectInput) (m
 	return out, nil
 }
 
-// MarkDistinct 標記一對業者不是同一家（疑似重複清單的候選，ADR 2026-10-04-prospect-contact-points-and-matching D4 的修訂）：
-// 兩個 ID 不可相同；兩個都必須存在而且是進行中（ACTIVE，疑似重複清單的候選只在進行中的業者之間），否則找不到回 NotFound、
-// 狀態不對回 FailedPrecondition。不帶版本。兩列依 ID 順序鎖。已經標記的重送回傳成功、不改寫第一次的管理員與時間；標記之後這一對
-// 不再出現在清單，也不再擋建立、修改與還原。
 func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistinctInput) error {
 	if err := model.Positive(in.FirstID, in.SecondID, in.AdminID); err != nil {
 		return err
@@ -145,11 +134,6 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 	})
 }
 
-// Merge 把輸家併進贏家（兩個都必須是 ACTIVE，兩邊的版本都要與讀到的相符，不符回 VersionConflict，先於狀態檢查；不推斷重送：合併生效後帶舊版本再合併一樣回 VersionConflict）：輸家的聯絡方式併入贏家
-// （同一個比對鍵、或同類型同一個值的只留一列，贏家的主要聯絡方式不變；贏家在某個類型沒有聯絡方式時，輸家那個類型的主要的成為
-// 主要的）、輸家的「不是同一家」配對改掛贏家（變成自己對自己或重複的刪除；明確合併一對標記為不是同一家的業者就是撤銷那個標記）、
-// 分類補進贏家、已被輸家吸收的列改指贏家（merged_into 的鏈永遠只有一層）、統編只在贏家沒有時搬過去，輸家封存並記下 merged_into，
-// 輸家的圖片在同一個 transaction 排入釋放。贏家的版本加一。回傳贏家。
 func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (model.Prospect, error) {
 	if err := model.Positive(in.WinnerID, in.LoserID, in.AdminID); err != nil {
 		return model.Prospect{}, err
@@ -241,8 +225,6 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 	return out, nil
 }
 
-// Convert 把業者手動轉成店家（admin 指定 store_id）：店家必須是目前的 stint；只有 ACTIVE 的業者可以轉，轉過的（二次轉換）、
-// 封存的與被合併的回 FailedPrecondition；版本要與讀到的相符（不符回 VersionConflict，先於狀態檢查，不推斷重送）；同一個店家只能被一個業者認領（AlreadyExists）。
 func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (model.Prospect, error) {
 	if err := model.Positive(in.ProspectID, in.StoreID, in.AdminID); err != nil {
 		return model.Prospect{}, err

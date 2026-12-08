@@ -1,14 +1,3 @@
-#!/usr/bin/env node
-
-/**
- * Reproducible Lighthouse navigation baseline for PERF-00.
- *
- * Scope is deliberately narrow: public, cold, initial navigations. This tool
- * does not build/start/deploy the app, mutate page behaviour, authenticate a
- * user, or pretend that a navigation audit covers the separate 30-second
- * interaction journey required by the performance plan.
- */
-
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {

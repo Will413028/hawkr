@@ -3,15 +3,6 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import { CustomerSort } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
 
-/**
- * hawkr-website#382：稍後購買清單與結帳草稿存在瀏覽器本機、沒有帳號綁定、
- * 任何登出路徑都不清除，於是同一台裝置換人登入會看到上一位使用者的商品，以及
- * （購物車 SKU 有重疊時）他的收件人姓名 / 電話 / 地址。
- *
- * 這裡驗的是「換一個擁有者之後，前一位的資料讀不出來」這個不變式，涵蓋登出、
- * 未登出就換人登入兩條路徑，並反向確認同一個人不會被誤清（修隱私不能把功能弄壞）。
- */
-
 interface Store {
 	store: Record<string, string>;
 	getItem(k: string): string | null;
@@ -359,12 +350,6 @@ test("換帳號會清掉購物車 UI state 的備註 / 優惠券 / 收件地址�
 	);
 });
 
-/**
- * hawkr agent 搜尋 handoff 是 `clearOn: "leaving-a-signed-in-owner"` 的唯一
- * 實例，三條測試把它的三種轉換都釘住。少任何一條都會讓下一個人只看到半個需求：
- * 只驗「跨得過登入」會讓人以為它永不清除（那是 2026-08-07 第一版止血的錯誤），
- * 只驗「登出要清」則會再次打掉首頁帶入草稿的功能。
- */
 test("handoff 跨得過「訪客 → 登入」（沒有這條，首頁帶入草稿的功能會被清掉）", async () => {
 	const { syncLocalPrivateState } = await import(
 		"../lib/auth/local-private-state"

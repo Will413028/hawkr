@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 賣家端授權的唯一判斷：店家所屬的帳號等於呼叫的帳號；0 與負的帳號永遠不擁有。
 func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
 	for name, c := range map[string]struct {
 		storeAccount, caller int64
@@ -27,7 +26,6 @@ func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
 	}
 }
 
-// 賣家回覆被擋下的句子在兩個語系都有字，且 Availability 的每個原因都有對應的句子；沒有原因不是錯誤。
 func TestSellerReplyBlockTextCoversEveryBlockInBothLocales(t *testing.T) {
 	for _, b := range model.InquiryBlockValues() {
 		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
@@ -52,7 +50,6 @@ func TestSellerReplyBlockTextCoversEveryBlockInBothLocales(t *testing.T) {
 	}
 }
 
-// 逾期不擋回覆：Availability 沒有逾期這個原因，只看撤回與已回覆。
 func TestOverdueDoesNotBlockTheReply(t *testing.T) {
 	if blocks := (model.CaseInquiry{}).Availability().RecordReply; len(blocks) != 0 {
 		t.Fatalf("blocks=%v", blocks)

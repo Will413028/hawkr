@@ -12,15 +12,6 @@ import {
 	serializeDelegatedCookie,
 } from "../features/delegated-operations/server/session";
 
-/**
- * 由 `hawkr-admin` 的 `tests/delegated-operation-session.test.ts` 搬移
- * （56 號 L1078）。斷言的**性質**不變，只換 repo、cookie 名與 `Path=/adm`；
- * 終態證明那一條改以 gateway 的數字業務碼表述（admin 那份的字串碼是更早的形狀）。
- *
- * 這支測試鎖住的是「credential 只在證明對帳通過之後才被交出去、且只在證明終止
- * 之後才被清掉」—— 換 host 不改變它的必要性。
- */
-
 const now = Date.parse("2026-08-14T04:00:00.000Z");
 
 test("delegated cookie name is __Secure- in production and bare locally", () => {
@@ -48,17 +39,6 @@ test("delegated cookie is HttpOnly, Lax, /adm scoped, and capped at 30 minutes",
 	);
 });
 
-/**
- * **cookie 的到期時間必須 ≥ 工作階段的 `expiresAt`。**（P1-5）
- *
- * 早死一秒的後果不是「早一秒被踢出去」，是**換一種錯誤**：cookie 不在 ⇒ BFF 回
- * `401 CREDENTIAL_MISSING`（字串碼，對不上終態數字表）⇒ 工作區顯示「目前無法確認代行
- * 工作階段」而不是「代行工作階段已到期」。dev 實測早 3.3 秒，於是 expired 那段文案
- * 從來沒有出現過。
- *
- * 這一條刻意用「換算回絕對時間再比」而不是比對某個常數：改 grace 的值不會讓它變紅，
- * 改回 `Math.floor`／把 grace 拿掉才會 —— 守的是不變式，不是一個數字。
- */
 test("cookie expiry is never earlier than the session expiry", () => {
 	const cases = [
 		{
@@ -172,10 +152,6 @@ test("end clearing is permitted only when upstream proves the session is gone", 
 	assert.equal(isDelegatedEndProven(404, { code: 9999 }), false);
 });
 
-/**
- * 除了 `/adm/enter` 與 `/adm/api/session/end`，全 repo 不得有第二處寫這個 cookie
- * 名（L1009）。一份憑證有兩個寫入點，就必然有一個在結束時忘了清。
- */
 test("only the entry route and the end route may name the delegated cookie", () => {
 	const root = fileURLToPath(new URL("..", import.meta.url));
 	const allowed = new Set([

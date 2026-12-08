@@ -39,7 +39,6 @@ func listAll(t *testing.T, s *stack, account int64, audience pb.NotificationAudi
 	return nil, nil
 }
 
-// 收件匣：新到舊、cursor 分頁讀完不重複不遺漏、total_size 是篩選下的全部筆數；只有自己與該受眾的列，沒有註冊的型別不顯示也不計數。
 func TestListInboxItemsPaginatesNewestFirstAndTotalFollowsTheFilter(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -126,7 +125,6 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 	}
 }
 
-// 文字依請求語系由伺服器組好；已讀的列有 read 與 read_time，未讀沒有。
 func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -168,7 +166,6 @@ func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	}
 }
 
-// 未讀數：不分分類，只算自己、該受眾、未讀、已註冊型別的列。
 func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -188,7 +185,6 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 	}
 }
 
-// 已讀：已讀的再標成功且不改已讀時間；不存在與不是自己的回完全相同的 not_found，而且不會被標成已讀。
 func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -223,7 +219,6 @@ func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	}
 }
 
-// 全部已讀：只改該帳號、該受眾的未讀，回傳這次改的筆數；再呼叫是 0。
 func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -254,7 +249,6 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 	}
 }
 
-// 刪除：全有或全無；空、重複、超過 100 個是 invalid_argument；任何一個不存在或不是自己的整批 not_found、一則都不刪。
 func TestBatchDeleteInboxItemsIsAllOrNothing(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -294,7 +288,6 @@ func TestBatchDeleteInboxItemsIsAllOrNothing(t *testing.T) {
 	}
 }
 
-// 受眾：STORE 受眾要呼叫者此刻有店，沒有店每支帶 audience 的方法都回 not_found；有店時只看得到那間店的列。
 func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -344,8 +337,6 @@ func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 	}
 }
 
-// 偏好：entries 只有註冊表實際送達的組合（各受眾的型別所走的分類與渠道，公告是收件匣與推播）；
-// 沒有型別走的分類與渠道不列、也不能設定。
 func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -470,7 +461,6 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 	}
 }
 
-// 裝置 token：註冊 upsert 並更新最後註冊時間；換帳號登入時改綁給呼叫者；註銷只刪自己的，不存在或別人的也成功。
 func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -537,8 +527,6 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	}
 }
 
-// 這個 service 只給登入的顧客帳號：沒登入是 unauthenticated；管理員（含代行）是 permission_denied；只帶代行憑證（X-HK-Operation-Session）
-// 的請求不是登入，handler 不會被呼叫。
 func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
@@ -565,7 +553,6 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	}
 }
 
-// 輸入檢查的句子只有模組文字一個來源：依請求語系回，handler 不另寫句子。
 func TestValidationSentencesFollowTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	s := setup(t)

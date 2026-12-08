@@ -111,9 +111,6 @@ func storeIn(status seller.Status, effective ...seller.EffectiveMeasure) seller.
 	return st
 }
 
-// 每個帳號都是買家（W5）：轉發的帳號請求一律解析 buyer_id 並帶 X-Buyer-Id（gateway 以缺省表示沒有買家、不再查 RPC），
-// 管理員與訪客不查、不帶；存活的帳號查不到現任買家、有賣家角色卻沒有現任店家都是不變量被破壞（500，不轉發）。賣家的
-// Connect 方法不受 buyer 查詢失敗影響由 internal/httpapi 的測試保證（入口不解析 buyer_id）。
 func TestForwardBusinessIdentity(t *testing.T) {
 	seller2 := []identity.Role{identity.RoleSeller}
 	for _, tc := range []struct {

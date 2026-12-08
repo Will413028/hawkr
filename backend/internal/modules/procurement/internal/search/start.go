@@ -14,28 +14,22 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// StartInput 是開始一次候選搜尋的輸入。
 type StartInput struct {
 	BuyerID         int64
 	RequestID       uuid.UUID
 	ClientRequestID uuid.UUID
 }
 
-// Started 是開始搜尋的結果：run 與它的候選集（兩個不同的 ID）以及 run 當下的狀態。
 type Started struct {
 	RunID          uuid.UUID
 	CandidateSetID uuid.UUID
 	Status         string
 }
 
-// Starter 是 StartCandidateSearch 的 use case：經 run.Submitter 的送出路徑，在同一個 transaction 內驗證前置、建候選集與 run 並排入 job。
-// 不扣額度、不改需求狀態（成功時由 executor 轉 MATCHING）。
 type Starter struct {
 	Submitter run.Submitter
 }
 
-// Start 開始一次搜尋。需求不屬於買家或它的對話已刪除回 NOT_FOUND；需求不在 REQUIREMENT_READY 或 MATCHING 回 FAILED_PRECONDITION／REQUIREMENT_NOT_READY；
-// 同需求已有進行中的 run 或買家的上限，依 run.Submitter。同一個 client_request_id 重送回第一次的 run 與它的候選集。
 func (s Starter) Start(ctx context.Context, in StartInput) (Started, error) {
 	runID, err := s.Submitter.Submit(ctx, run.SubmitInput{
 		BuyerID: in.BuyerID, RequestID: in.RequestID, RunType: run.RunTypeCandidateSearch, ClientRequestID: in.ClientRequestID,

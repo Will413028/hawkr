@@ -1,4 +1,3 @@
-// Package querycheck 檢查「不是 sqlc 寫的 query」是否守住單體規則 2（模組只碰自己的 schema 與依賴表允許的 pub_*）。
 package querycheck
 
 import (
@@ -13,8 +12,6 @@ var builtinFuncs = []string{"count", "coalesce", "lower", "upper", "greatest", "
 
 var timeFuncs = []string{"now", "clock_timestamp", "statement_timestamp", "transaction_timestamp", "timeofday", "localtimestamp", "current_timestamp", "current_date", "current_time"}
 
-// Check 回傳 sql 違反邊界的地方；own 是模組自己的 schema，allowedOwners 是它可以呼叫 pub_* 的擁有者（依賴表允許且發布了 pub 的模組；
-// cmd/jetgen 只為依賴表（internal/arch 的 Dependencies）允許的擁有者生成 pub 包裝，模組的 pubsql 目錄就是這份清單）。
 func Check(sql, own string, allowedOwners []string) ([]string, error) {
 	tree, err := pgtree.Parse(sql)
 	if err != nil {

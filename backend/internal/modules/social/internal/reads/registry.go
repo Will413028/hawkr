@@ -9,15 +9,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
 )
 
-// Entry 登記一支 reads 的 query：用固定的樣本參數建出語句，給守門測試（邊界、形狀、golden、keyset）逐支檢查。
-// 新增的 query 沒有登記，TestEveryQueryIsRegistered 失敗。
 type Entry struct {
 	Name string
-	// Build 以樣本參數建出語句；viewer 不同的語句文字可能不同（個人封鎖）；不依觀看者的 query 忽略它。
+
 	Build func(v visibility.Viewer) Statement
-	// Row 是結果的 row struct 的零值；UPDATE … RETURNING 也有。
+
 	Row any
-	// Keyset 為真表示這是 keyset 分頁的列表：游標條件必須是單一列比較。
+
 	Keyset bool
 }
 
@@ -30,7 +28,6 @@ var (
 	sampleCmt  = CommentPage{AfterCreated: sampleNow, AfterID: sampleID, Limit: 51}
 )
 
-// Registry 是 reads 全部的 query。
 func Registry() []Entry {
 	return []Entry{
 		{Name: "GetPublicPost", Row: PostRow{}, Build: func(v visibility.Viewer) Statement { return GetPublicPost(sampleID, sampleNow, v) }},

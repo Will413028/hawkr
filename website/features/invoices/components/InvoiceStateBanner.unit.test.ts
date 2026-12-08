@@ -5,11 +5,6 @@ import { ORDER_INVOICE_STATE } from "@/lib/invoices/orderInvoiceState";
 import { DocumentTimeline } from "./DocumentTimeline";
 import { InvoiceStateBanner } from "./InvoiceStateBanner";
 
-/**
- * 折疊表本身已在 `lib/invoices/orderInvoiceState.unit.test.ts` 測過；這裡測的是
- * **元件真的把折疊結果接上去了**——兩者是不同的失敗：折疊表對、元件忘了讀
- * `role`，症狀是讀屏使用者永遠聽不到「發票開立異常」，而畫面看起來完全正常。
- */
 describe("InvoiceStateBanner", () => {
 	it("開立異常是 role=alert；處理中是 role=status", () => {
 		const failed = renderToStaticMarkup(

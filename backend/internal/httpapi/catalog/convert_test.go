@@ -112,8 +112,6 @@ func newPresenterForTest(t *testing.T) *Presenter {
 	return p
 }
 
-// 公開商品的欄位逐一對得上來源：公開訊息沒有 etag、狀態與資產 ID 是設計（D24 Q14），其餘每個欄位都要有值。
-// 店家評分（store.rating_average）由卡片組裝的評價來源提供，這裡的來源沒有資料，不檢查。
 func TestPublicProductMapsEveryField(t *testing.T) {
 	t.Parallel()
 	p := newPresenterForTest(t)
@@ -148,7 +146,6 @@ func TestPublicSummaryMapsEveryField(t *testing.T) {
 	requireAllSet(t, "ProductSummary", got[0], "store.review_count", "store.rating_average")
 }
 
-// 可購買性：只有 ACTIVE 而且有庫存才可購買；ARCHIVED、草稿與沒有庫存都不可購買。商品與 SKU 各自判斷。
 func TestAvailabilityFollowsStatusAndStock(t *testing.T) {
 	t.Parallel()
 	p := newPresenterForTest(t)
@@ -189,7 +186,6 @@ func TestAvailabilityFollowsStatusAndStock(t *testing.T) {
 	}
 }
 
-// 沒有評價不設平均評分（0 不是評分）。
 func TestRatingIsUnsetWithoutReviews(t *testing.T) {
 	t.Parallel()
 	if rating(0, 0) != nil || rating(4.5, 0) != nil {
@@ -200,7 +196,6 @@ func TestRatingIsUnsetWithoutReviews(t *testing.T) {
 	}
 }
 
-// 賣家讀自己的商品：含 etag、狀態、低庫存門檻、建立與修改時間與資產 ID，每個欄位都有對應。
 func TestSellerProductMapsEveryField(t *testing.T) {
 	t.Parallel()
 	images := characterize.Images(t)
@@ -225,7 +220,6 @@ func TestSellerProductMapsEveryField(t *testing.T) {
 	}
 }
 
-// 庫存調整後回的 SKU：availability 依模組算好的可購買性（已刪除的 SKU 也照實回報已生效的庫存）。
 func TestSellerSkuAfterStockChange(t *testing.T) {
 	t.Parallel()
 	sku := catalog.Sku{ID: uuid.UUID{3}, Option1: "S", Price: 120, StockQty: 4}
@@ -238,7 +232,6 @@ func TestSellerSkuAfterStockChange(t *testing.T) {
 	}
 }
 
-// 後台讀取：每個欄位都有對應；列表帶總數與 store_id。
 func TestAdminProductMapsEveryField(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -259,7 +252,6 @@ func TestAdminProductMapsEveryField(t *testing.T) {
 	requireAllSet(t, "admin ProductSummary", list.Msg.GetProducts()[0])
 }
 
-// 輸入轉換：每個欄位都帶進模組的輸入；沒有設的 oneof 轉成模組認得的空值（由模組回欄位錯誤），不在這裡猜。
 func TestToInputCarriesEveryField(t *testing.T) {
 	t.Parallel()
 	low, cmp := int32(7), int64(150)

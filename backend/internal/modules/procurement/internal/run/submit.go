@@ -18,9 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// RunArgs 是執行一個 run 的 job：每個 run 恰好一個 job，在建立 run 的同一個 transaction 排入，job id 存在 run 上。
-// 不重試（MaxAttempts 1）：LLM 呼叫不冪等，重驅會產生不同結果並重複扣額度（A9-D6）；job 死了沒收尾的由 reconciler 標失敗（A9-D22）。
-// 一個 run id 只會排入一次（重送走冪等回放、不排 job），所以不需要 job 層的唯一鍵。
 type RunArgs struct {
 	RunID uuid.UUID `json:"runId"`
 }
@@ -31,21 +28,17 @@ func (RunArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 1}
 }
 
-// JobQueue 是 run 需要的 River 操作：排入並取回 job id、取消 job 並回傳取消之後 job 的狀態（job 列已不存在時 found 為 false）。ctx 裡有 transaction 時都在該 transaction 內執行。
 type JobQueue interface {
 	EnqueueJob(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (jobID int64, err error)
 	CancelJob(ctx context.Context, jobID int64) (state rivertype.JobState, found bool, err error)
 }
 
-// 每位買家的上限（A9-D24(6)）。進行中指 QUEUED、RUNNING、CANCEL_REQUESTED：有 job 在跑或將要跑，佔 LLM 與 worker 的資源；
-// WAITING_FOR_INPUT 沒有 job、不佔資源，只是在等買家，所以不算（算進去，買家放著不答就被自己的等待擋住新的送出）。
 const (
 	DefaultMaxActiveRunsPerBuyer = 2
 	DefaultMaxSubmitsPerMinute   = 10
 	submitWindow                 = time.Minute
 )
 
-// Limits 是每位買家的送出上限；零值取預設。
 type Limits struct {
 	MaxActiveRuns       int32
 	MaxSubmitsPerMinute int32
@@ -65,7 +58,6 @@ func (l Limits) perMinute() int32 {
 	return l.MaxSubmitsPerMinute
 }
 
-// SubmitInput 是送出一個 run 的輸入。額度的上限與期間由呼叫端依買家的方案給；只有 TURN 扣額度，其餘類型忽略這三個欄位。
 type SubmitInput struct {
 	BuyerID         int64
 	RequestID       uuid.UUID
@@ -73,22 +65,19 @@ type SubmitInput struct {
 	RunType         string
 	ClientRequestID uuid.UUID
 	Message         string
-	// OptionID 只給 CLARIFICATION_RESUME 的選項回答：與 Message 恰一個非空（agent_run_inputs 的 CHECK）。
+
 	OptionID string
-	// Locale 是送出時的請求語系，存進 run 輸入，executor 用它渲染伺服器句子（背景 job 沒有請求 ctx）。
+
 	Locale uitext.Locale
-	// CheckRequest 只給 CANDIDATE_SEARCH：在買家的送出鎖與重送檢查之後、上限檢查（含同需求的進行中 run）之前呼叫，驗證需求屬於買家且狀態允許（NOT_FOUND、FAILED_PRECONDITION），
-	// 讓別人的需求不會因為對方有進行中的 run 而洩漏它的存在。重送回第一次的 run，不會呼叫它。
+
 	CheckRequest func(ctx context.Context, q *store.Queries) error
-	// PrepareCandidateSet 只給 CANDIDATE_SEARCH：在上限檢查之後呼叫，讀現行版本並在同一個 transaction 建候選集，回傳它的 ID，run 的 candidate_set_id 指向它。重送回第一次的 run，不會呼叫它。
+
 	PrepareCandidateSet func(ctx context.Context, q *store.Queries) (uuid.UUID, error)
 	QuotaLimit          int32
 	PeriodStart         time.Time
 	PeriodEnd           time.Time
 }
 
-// Submitter 是送出路徑：同一個 transaction 內冪等建 run、檢查買家上限、TURN 扣一次額度、寫輸入與第一個事件、排入 job 並記下 job id。
-// 只有 TURN 會取代同一個需求（request_id）裡等待輸入的 run（A9-D23(2)）：把它們與它們的 PENDING 中斷轉 CANCELLED，並要求取消進行中的回答 run；其餘類型不動它們。
 type Submitter struct {
 	DB     *db.DB
 	Ledger Ledger
@@ -96,9 +85,6 @@ type Submitter struct {
 	Limits Limits
 }
 
-// Submit 回傳 run ID；同一位買家以同一個 client_request_id 重送回第一次的 run（內容不同回 INVALID_ARGUMENT），不再扣額度也不受上限擋。
-// 上限與額度都在同一位買家的 advisory lock 之內檢查：買家進行中的 run 已滿、每分鐘送出已滿或額度用完回 RESOURCE_EXHAUSTED
-// （額度用完帶 AGENT_MONTHLY_QUOTA_EXCEEDED），同一個需求已有進行中的 run 回 FAILED_PRECONDITION／PROCUREMENT_RUN_IN_PROGRESS；run 與扣款一起回滾。
 func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error) {
 	id := uuid.NewV7()
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
@@ -226,7 +212,6 @@ const (
 	localeCodeEN   = "EN"
 )
 
-// LocaleCode 把語系轉成儲存的代碼；不支援的語系回錯誤，不往下傳空值。
 func LocaleCode(l uitext.Locale) (string, error) {
 	switch l {
 	case uitext.ZhTW:
@@ -237,7 +222,6 @@ func LocaleCode(l uitext.Locale) (string, error) {
 	return "", fmt.Errorf("run：不支援的語系 %q", l)
 }
 
-// LocaleOf 把儲存的語系代碼轉回語系；未知代碼回錯誤。
 func LocaleOf(code string) (uitext.Locale, error) {
 	switch code {
 	case localeCodeZhTW:
@@ -248,7 +232,6 @@ func LocaleOf(code string) (uitext.Locale, error) {
 	return "", fmt.Errorf("run：未知的語系代碼 %q", code)
 }
 
-// HasInput 回報這個類型的 run 是否有買家輸入列：CANDIDATE_SEARCH 沒有買家訊息，輸入只取自候選集所指的需求版本，不寫 agent_run_inputs。
 func HasInput(runType string) bool { return runType != RunTypeCandidateSearch }
 
 func (s Submitter) start(ctx context.Context, q *store.Queries, id uuid.UUID, in SubmitInput, now time.Time) error {

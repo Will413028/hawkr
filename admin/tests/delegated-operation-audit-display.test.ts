@@ -9,13 +9,6 @@ import {
 } from "../src/features/delegated-operations/format";
 import { delegatedAuditResourceDisplay } from "../src/features/delegated-operations/labels";
 
-/**
- * 稽核列的「目標資源」必須指得回一個對象。
- *
- * `resourceName` 不保證有值（建立類在 intent 之前沒有 pre-image；訂單面的
- * `resource_id` 存不下 `O` 開頭的訂單編號；遭拒的讀取列根本沒讀到名稱），而
- * 只畫一個「—」是在宣稱「這一列沒有目標」——即使 API 明明回了 `resourceId`。
- */
 test("有名稱時顯示名稱", () => {
 	assert.equal(
 		delegatedAuditResourceDisplay({
@@ -40,10 +33,6 @@ test("兩者都沒有才是「—」", () => {
 	);
 });
 
-/**
- * 列表列與稽核內容對話框顯示同一列稽核紀錄的同一格。兩處各寫一份必然漂移成兩種說法，
- * 而讀的人會以為那是兩筆不同的紀錄。
- */
 test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 fallback", async () => {
 	for (const file of [
 		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
@@ -54,11 +43,6 @@ test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 f
 		assert.doesNotMatch(source, /entry\.resourceName\s*\|\|/u, file);
 	}
 });
-
-/**
- * 工作階段摘要不得自我矛盾。以下兩組守的是**畫面上並陳的兩句話不能互相打架**，
- * 那是稽核頁最貴的失效模式：讀的人拿它當舉證，而它在騙人。
- */
 
 test("零筆紀錄不得宣稱「均已確認」——那是對空集合的全稱宣稱", () => {
 	assert.equal(
@@ -96,10 +80,6 @@ test("有未確認一律優先報幾筆，不被「有紀錄」蓋掉", () => {
 	);
 });
 
-/**
- * 這一列的措辭與表格「變更摘要」欄的「未寫入」主語不同（前者是稽核列的結果確認、
- * 後者是領域寫入）。兩個「寫入」並陳過一次，讀的人無從分辨哪個是哪個。
- */
 test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要欄的「未寫入」撞語意", () => {
 	const cases: Array<
 		[{ operationCount: number; pendingAuditCount: number }, number | null]
@@ -145,12 +125,6 @@ test("真的還在進行時才說「尚未結束」；有 endedAt 一律顯示�
 	);
 });
 
-/**
- * 「工作時長」與「結束時間」是同一個前提的兩半：後端的 duration 只有在右端接不到
- * 任何一個位於過去的候選時才會退回 `now`，而唯一會發生這件事的狀態組合是「已撤銷
- * 且沒有結束時刻」（撤銷不讓 `expires_at` 提前）。推導寫在 `sessionDurationText`。
- */
-
 test("已撤銷但沒有 endedAt 時，工作時長不得印出一個以「現在」為右端的秒數", () => {
 	assert.equal(
 		sessionDurationText(48, null, "revoked"),
@@ -178,10 +152,6 @@ test("同一組輸入下，兩列不得一列說時刻沒記、另一列照報�
 	);
 });
 
-/**
- * 上面四支只驗純函式。JSX 那一半要單獨守：把 `<strong>` 改回直接印
- * `durationSeconds`，純函式測試照樣全綠，而畫面回到修前。
- */
 test("摘要卡的工作時長走 sessionDurationText，且三個參數都傳", async () => {
 	const source = await readFile(
 		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
@@ -199,16 +169,6 @@ test("摘要卡的工作時長走 sessionDurationText，且三個參數都傳", 
 	assert.doesNotMatch(code, /function formatDuration\b/u);
 });
 
-/**
- * 授權變更歷程的「範圍變更」欄。
- *
- * 修前印的是兩份完整清單（`before.join("、") → after.join("、")`）：九項全開的列光
- * after 就約 50 字，連同 before 超過 110 字折成四五行，而同列其餘欄位只有一兩行
- * （`vertical-align: top` ⇒ 列高取最高者），整張表高度參差；更要命的是集合減法丟給
- * 讀的人自己做，而這張表存在的理由正是「誰在什麼時候把範圍改成什麼樣」。
- *
- * 鑑別力優先：五種輸入必須給出五種不同結果，全部壓成同一句與什麼都不算沒有差別。
- */
 test("範圍差異：新增／移除／同時增減／未變／首次開通各自算得出來", () => {
 	assert.deepEqual(
 		delegationScopeDelta(
@@ -253,9 +213,6 @@ test("順序沿用來源陣列，不另行排序", () => {
 	);
 });
 
-/**
- * 純函式綠不代表畫面用了它：把 `<td>` 改回兩份完整清單，上面幾支照樣全過。
- */
 test("歷程表的範圍欄走差異呈現，且完整清單有地方可看", async () => {
 	const source = await readFile(
 		"src/features/delegated-operations/components/MerchantDelegationAuthorizationPanel.tsx",
@@ -277,15 +234,6 @@ test("歷程表的範圍欄走差異呈現，且完整清單有地方可看", as
 	assert.match(code, /範圍未變更/u);
 });
 
-/**
- * 兩張稽核表的「理由」欄。兩邊的病相反，同一個 class 一起治：
- *   稽核台（第 4 欄）沒有任何寬度保護 ⇒ 被 `.adm-audit-col-summary` 的 width:100%
- *   擠成一字一行；授權歷程表（td:last-child）反而吃到 nowrap ⇒ 200 字的理由被拉成
- *   一整行、把整張表推進橫捲。
- *
- * ⚠️ 選擇器必須帶 `td`：`.adm-audit-table td:last-child` 是 (0,2,1)，只寫
- * `.adm-audit-col-reason`（0,1,0）會輸給它，`white-space` 那半靜默失效。
- */
 test("理由欄有自己的下限與換行規則，且兩張表都掛上了", async () => {
 	const [css, console_, panel] = await Promise.all([
 		readFile("src/styles/pages/DelegatedOperations.css", "utf8"),

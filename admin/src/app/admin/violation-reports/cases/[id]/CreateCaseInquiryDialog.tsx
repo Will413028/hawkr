@@ -23,16 +23,12 @@ import { INQUIRY_KIND_OPTIONS, inquiryKindText } from "../../inquiry-text";
 interface CreateCaseInquiryDialogProps {
 	caseId: string;
 	onClose: () => void;
-	/** 送出詢問；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof CreateCaseInquiryRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 詢問賣家（J1–J6）：只記下詢問，系統不會通知賣家。request_id（AIP-155）在對話框開啟時才產生，同一份內容重送沿用同一個
- * （網路失敗後再按一次不會建立第二筆詢問），內容改過換新的。
- */
 export default function CreateCaseInquiryDialog({
 	caseId,
 	onClose,

@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 )
 
-// Admin 實作 CatalogAdminService：後台的唯讀查詢（全站、任何狀態、沒刪除）。權限宣告在 httpapi/adminauth（catalog.products.list、catalog.products.get）；
-// 唯讀，沒有稽核紀錄。
 type Admin struct {
 	m      AdminModule
 	images rpc.Images
@@ -24,7 +22,6 @@ type Admin struct {
 
 var _ catalogv1alpha1connect.CatalogAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(m AdminModule, images rpc.Images) (*Admin, error) {
 	if m == nil {
 		return nil, fmt.Errorf("httpapi/catalog：需要 catalog 模組")

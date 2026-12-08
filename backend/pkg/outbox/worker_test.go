@@ -187,10 +187,6 @@ func TestWorker_ClaimError_SkipsProcessButFiresOnAttemptFailed(t *testing.T) {
 	}
 }
 
-// TestWorker_ProcessFails_FiresOnAttemptFailedWithCause verifies the
-// non-terminal Process-failure path reports cause="process" with the
-// underlying error (not just the stringified lastErr MarkFailed/UpdateAttempt
-// receive).
 func TestWorker_ProcessFails_FiresOnAttemptFailedWithCause(t *testing.T) {
 	processErr := errors.New("upstream 503")
 	repo := &fakeRepo{pending: []*fakeRow{{id: 1, attempt: 0}}}
@@ -219,10 +215,6 @@ func TestWorker_ProcessFails_FiresOnAttemptFailedWithCause(t *testing.T) {
 	}
 }
 
-// TestWorker_MarkDoneFails_FiresOnAttemptFailedWithCause verifies a
-// successful Process whose MarkDone write then fails is reported as
-// cause="mark_done" (and still bumps the attempt, same as before this hook
-// carried cause information).
 func TestWorker_MarkDoneFails_FiresOnAttemptFailedWithCause(t *testing.T) {
 	markDoneErr := errors.New("db unavailable")
 	repo := &fakeRepo{pending: []*fakeRow{{id: 1, attempt: 0}}, markDoneErr: markDoneErr}
@@ -254,11 +246,6 @@ func TestWorker_MarkDoneFails_FiresOnAttemptFailedWithCause(t *testing.T) {
 	}
 }
 
-// TestWorker_UpdateAttemptFails_FiresSecondOnAttemptFailedForUpdateAttempt
-// verifies the previously-silently-discarded UpdateAttempt error (the row's
-// own retry-bookkeeping write) now gets its own OnAttemptFailed fire, in
-// ADDITION to the original cause's fire — both failures are real and
-// independent, so both must be observable.
 func TestWorker_UpdateAttemptFails_FiresSecondOnAttemptFailedForUpdateAttempt(t *testing.T) {
 	processErr := errors.New("upstream 503")
 	updateErr := errors.New("db write timeout")

@@ -18,52 +18,16 @@ process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";
 
-/**
- * Source-level guard for the rule that decides whether a page has a share
- * picture at all: a page that declares `openGraph` must name its `images`, and
- * must name them through `socialImages()`.
- *
- * Next merges metadata segment by segment. A segment that declares `openGraph`
- * REPLACES the parent's resolved one wholesale — it does not merge into it —
- * and the `app/opengraph-image.tsx` file convention is folded in only at the
- * segment whose own directory holds the file, i.e. `app/`. The root LAYOUTS
- * (`app/[locale]/layout.tsx`, `app/(delegated)/layout.tsx`) are one segment
- * below it, so they declare `openGraph` too and have to name the card
- * themselves (`buildRootMetadata`): a root layout that does not leaves every
- * page that declares no `openGraph` of its own — the account, checkout, search,
- * login, seller-center and vendor pages and the route-level 404s — without
- * og:image, its four `og:image:*` description tags and the twitter mirror of them.
- * And every page that declares an `openGraph` (which is every page wanting a
- * page-specific og:url) drops the picture on the way past unless it names it.
- * Writing `images: []`, or the `x ? [{url:x}] : []` shape that collapses to it,
- * is the same thing: the key exists, so the parent's images are gone and
- * nothing takes their place.
- *
- * Measured on a built server before the fix: 11 of 96 metadata-bearing routes
- * served no og:image and no twitter:image — `/`, `/about`, `/contact`, `/faq`,
- * `/feed`, `/market/products`, `/seller`, `/seller-guide`, the seller messages
- * tab, and the two product templates whenever the product had no photo. The
- * home page, the most-shared URL on the site, was one of them.
- *
- * Nothing about that is visible from the page: the tab title, the description
- * and every other tag render perfectly. It only shows up in someone else's chat
- * window, which is why this is a test and not a review checklist item.
- *
- * Parsed with the TypeScript AST rather than grepped, for the same reason as
- * tests/seo-title-brand-suffix.test.ts: `images` is a common property name and
- * only the one nested directly under `openGraph` is the one Next reads.
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCAN_DIRS = ["app", "features"];
 const SOURCE_FILE = /\.[jt]sx?$/;
-/** Test files talk ABOUT metadata; they do not declare any. */
+
 const TEST_FILE = /\.(test|spec|unit\.test)\.[jt]sx?$/;
 
 interface FoundOpenGraph {
 	file: string;
 	line: number;
-	/** The `socialImages(...)` callee name, or a description of what was found. */
+
 	images: string;
 }
 
@@ -84,12 +48,6 @@ function propertyKey(name: ts.PropertyName): string | null {
 	return null;
 }
 
-/**
- * How this `openGraph` block spells its images, as a short label:
- *   "socialImages()"  — the only accepted answer
- *   "<missing>"       — no `images` property; the site card is silently lost
- *   anything else     — an array/conditional written by hand, which can be empty
- */
 function describeImages(og: ts.ObjectLiteralExpression): string {
 	for (const prop of og.properties) {
 		if (ts.isPropertyAssignment(prop) && propertyKey(prop.name) === "images") {
@@ -187,11 +145,6 @@ test("buildPageMetadata gives a page a share image without being asked", () => {
 	__setFlavorForTest(null);
 });
 
-/**
- * What the share-card route publishes about itself: the `alt`, `size` and
- * `contentType` exports of app/opengraph-image.tsx, read from the source so the
- * root layouts cannot drift away from the picture they describe.
- */
 function opengraphImageRoute(): {
 	alt: string;
 	width: number;
@@ -289,7 +242,6 @@ test("the root names no twitter images: a card follows the og:image of its own p
 });
 
 test("the one root in the file's own segment leaves the picture to the file convention", () => {
-	// app/global-not-found.tsx sits next to app/opengraph-image.tsx: Next folds
 	__setFlavorForTest("prod");
 	__setEnvForTest(null);
 	const og = buildRootMetadata("zh-TW", { shareImage: false })

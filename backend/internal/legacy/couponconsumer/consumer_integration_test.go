@@ -30,8 +30,6 @@ func (openFacts) StoreFacts(_ context.Context, storeID int64) (coupon.StoreFact,
 
 var now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
-// 重放冪等（端到端）：同一筆 order.completed 送兩次，投影只有一列；另一家店的事件各自一列；
-// MEMBER 活動的領取在該店的事件抵達後才成立，別家店的消費不算。
 func TestReplayedOrderCompletedProjectsOnceAndDrivesMemberEligibility(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(

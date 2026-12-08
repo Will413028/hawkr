@@ -77,7 +77,6 @@ func inquiryFixture(state model.InquiryState) model.AdminInquiry {
 	return model.AdminInquiry{CaseInquiry: i, Availability: i.Availability()}
 }
 
-// 詢問的列舉與模組的值一一對應。
 func TestInquiryEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
 		"CaseInquiryKind":          rpc.EnumMismatches[adminpb.CaseInquiryKind](model.InquiryKindValues()),
@@ -91,7 +90,6 @@ func TestInquiryEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// 欄位對應表指向請求真的有的欄位。
 func TestInquiryFieldPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
@@ -106,7 +104,6 @@ func TestInquiryFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 詢問只輸出契約的欄位：期限只在還沒結束時有；回覆與附件的檢視網址（不帶 asset ID 與 object key）；撤回的原因；can_* 取自 Availability，不輸出原因。
 func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	open := toCaseInquiry(inquiryFixture(model.InquiryStateOpen))
 	if open.GetState() != adminpb.CaseInquiryState_CASE_INQUIRY_STATE_OPEN ||
@@ -142,7 +139,6 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	}
 }
 
-// 案件帶「等賣家」、進行中詢問的 ID 與 can_create_inquiry；沒有詢問的案件不帶 ID。
 func TestCaseCarriesTheAwaitingSellerFacts(t *testing.T) {
 	id := uuid.NewV7()
 	waiting := caseFixture(model.CaseFacts{Case: model.Case{OpenInquiryID: &id}})
@@ -166,7 +162,6 @@ func TestCaseCarriesTheAwaitingSellerFacts(t *testing.T) {
 	}
 }
 
-// 發詢問：以呼叫的管理員、解析 request_id（UUIDv4）與選填的期限交給模組；case_id 不是 UUID、request_id 不是 UUIDv4 不呼叫模組；模組回的欄位錯誤對應到請求的路徑。
 func TestCreateCaseInquiryUsesTheCallingAdminAndMapsTheInput(t *testing.T) {
 	inquiry := inquiryFixture(model.InquiryStateOpen)
 	m := &inquiryModule{createRes: model.CreateCaseInquiryResult{Inquiry: inquiry, Case: caseFixture(model.CaseFacts{})}}
@@ -219,7 +214,6 @@ func TestCreateCaseInquiryUsesTheCallingAdminAndMapsTheInput(t *testing.T) {
 	}
 }
 
-// 詢問清單的 page token 綁案件：換一個案件從第一頁開始；每頁筆數交給模組。
 func TestListCaseInquiriesBindsThePageTokenToTheCase(t *testing.T) {
 	cursor := &model.InquiryCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
 	m := &inquiryModule{page: model.AdminInquiryPage{Items: []model.AdminInquiry{inquiryFixture(model.InquiryStateOpen)}, Next: cursor}}
@@ -245,7 +239,6 @@ func TestListCaseInquiriesBindsThePageTokenToTheCase(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 記下回覆與撤回：以呼叫的管理員、解析 id；沒帶收到的時間交給模組判斷（零值）；詢問不存在回 Connect code 的預設文字（不帶伺服器句子），案件不存在仍是自己的句子。
 func TestRecordAndWithdrawInquiryUseTheCallingAdmin(t *testing.T) {
 	inquiry := inquiryFixture(model.InquiryStateReplied)
 	m := &inquiryModule{replyRes: model.RecordCaseInquiryReplyResult{Inquiry: inquiry, Case: caseFixture(model.CaseFacts{}), AlreadyRecorded: true}, withRes: model.WithdrawCaseInquiryResult{Inquiry: inquiry, Case: caseFixture(model.CaseFacts{}), AlreadyWithdrawn: true}}
@@ -310,7 +303,6 @@ func TestRecordAndWithdrawInquiryUseTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// ListCases 的 awaiting_seller 交給模組，並綁定 page token；和已結案的組合由模組拒絕。
 func TestListCasesAwaitingSellerReachesTheModuleAndBindsThePageToken(t *testing.T) {
 	cursor := &model.CaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
 	c := caseFixture(model.CaseFacts{})
@@ -331,7 +323,6 @@ func TestListCasesAwaitingSellerReachesTheModuleAndBindsThePageToken(t *testing.
 	wantInvalidArgument(t, err)
 }
 
-// 詢問附件的端點：以詢問 ID 與位置定址，交給模組的是 EvidenceInquiry。
 func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 	inquiry := uuid.NewV7()
 	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}

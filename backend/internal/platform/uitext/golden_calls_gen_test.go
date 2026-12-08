@@ -5,7 +5,6 @@ package uitext
 
 import "strings"
 
-// goldenCase 是 testdata/golden.gen.json 的一筆。
 type goldenCase struct {
 	Key      string         `json:"key"`
 	Fn       string         `json:"fn"`
@@ -26,7 +25,6 @@ func goldenInt(c goldenCase, name string) int {
 	return int(n)
 }
 
-// goldenEnum 把 golden 的值名轉成模組的值：UNSPECIFIED 是空字串，其餘去掉前綴。
 func goldenEnum(name, prefix string) string {
 	if strings.HasSuffix(name, "UNSPECIFIED") {
 		return ""
@@ -34,7 +32,6 @@ func goldenEnum(name, prefix string) string {
 	return strings.TrimPrefix(name, prefix)
 }
 
-// goldenCall 呼叫 c.Fn 對應的生成函式；ok 是 false 表示「沒有文字」。
 func goldenCall(t Text, c goldenCase) (string, bool) {
 	switch c.Fn {
 	case "admin.moderation.CaseReport.outcome_unset":

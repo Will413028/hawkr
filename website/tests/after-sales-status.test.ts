@@ -1,17 +1,3 @@
-/**
- * lib/after-sales/status.ts — status→label/tone mapping, action gating
- * (who acts next / terminal), grouping, 4-step progress and the seller
- * order-list lookup.
- *
- * Domain rules covered (docs/planning/AFTER_SALES_UI_PLAN.md):
- *   - 26/27/28 are the return-logistics after-sale states (超商待取 /
- *     退貨已送達 / 退貨失敗).
- *   - Seller-action gate: 0/27/30 — only these statuses ask the seller
- *     to resolve / confirm receipt.
- *   - refundTaskStatus "5" is the only state where the buyer must fill in
- *     ATM refund details.
- */
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

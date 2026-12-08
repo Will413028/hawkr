@@ -10,25 +10,21 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// DocumentRoute 是補充文件端點的 ServeMux 樣式。
 const DocumentRoute = "GET /api/files/admin/seller/kyc_applications/{application_id}/documents/{position}"
 
 func documentURI(applicationID uuid.UUID, position int) string {
 	return "/api/files/admin/seller/kyc_applications/" + applicationID.String() + "/documents/" + strconv.Itoa(position)
 }
 
-// DocumentModule 是端點需要的模組方法。
 type DocumentModule interface {
 	ReadKYCDocument(context.Context, model.ReadKYCDocumentInput) (model.FileContent, error)
 }
 
-// AdminDocuments 是證件圖片端點的 handler。
 type AdminDocuments struct {
 	m   DocumentModule
 	log *slog.Logger
 }
 
-// NewAdminDocuments 建立端點的 handler。
 func NewAdminDocuments(m DocumentModule, log *slog.Logger) *AdminDocuments {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

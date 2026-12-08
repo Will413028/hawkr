@@ -28,10 +28,6 @@ import {
 } from "../src/app/admin/violation-reports/report-actions";
 import { kase, outcome, report, target } from "./fixtures/report-fixtures";
 
-/**
- * 通報與案件的對話框：輸入的驗證與請求組裝。能不能做、有哪些選項都來自伺服器（這裡的函式只拿伺服器給的選項比對）。
- */
-
 const FOOD = PolicyCategory.FOOD_SAFETY;
 const FRAUD = PolicyCategory.FRAUD;
 

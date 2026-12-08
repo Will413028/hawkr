@@ -289,7 +289,6 @@ func TestUpdateAiStyleWithoutAMaskOnlyWritesTheFieldsThatAreSet(t *testing.T) {
 	}
 }
 
-// default_style 是 OUTPUT_ONLY：Create 帶 true 也被忽略（輸入型別沒有這個欄位）。
 func TestCreateAiStyleMapsEveryField(t *testing.T) {
 	m := newFakeAdmin()
 	c := setupAdmin(t, m)

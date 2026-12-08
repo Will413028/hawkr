@@ -7,17 +7,6 @@ import {
 	FEATURE_CARD_WELL,
 } from "./featureCard";
 
-/**
- * Loading placeholder for the megamenu's right-slot banner. Shown while
- * `ListLiveBanners` is still in flight so the card area never flashes
- * empty: the delivery truck (the same mark used by `TruckOverlay`)
- * drives over a dashed road inside the same title, media and indicator chrome
- * as the loaded banner. The initial media well is 16:9; a banner with another
- * natural aspect ratio can still change height once its image metadata loads.
- *
- * The truck is coloured through the shared truck-loading tokens, so it stays
- * aligned with the light/dark design spec.
- */
 export default function BannerLoadingCard({
 	heading = "最新消息",
 }: {

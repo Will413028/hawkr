@@ -39,7 +39,6 @@ func TestWithoutTempKeysCopiesInsteadOfMutating(t *testing.T) {
 	}
 }
 
-// 寫進資料庫的 event JSON 不得含 temp: key，delta 也只能分流到對應的層（本機可跑，補 RunServiceTests 在 CI 才跑的缺口）。
 func TestEncodeAppendStripsTempKeysFromPersistedBytes(t *testing.T) {
 	ev := &session.Event{ID: "e", Actions: session.EventActions{StateDelta: map[string]any{"temp:secret": "x", "k": "v", "app:a": 1, "user:u": 2}}}
 	enc, err := encodeAppend(ev)

@@ -1,4 +1,3 @@
--- Create "apple_tokens" table
 CREATE TABLE "identity"."apple_tokens" (
   "account_id" bigint NOT NULL,
   "client_id" text NOT NULL,

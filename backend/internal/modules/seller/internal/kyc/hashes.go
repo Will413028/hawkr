@@ -57,8 +57,6 @@ func (p protector) syncHashes(ctx context.Context, q *store.Queries, before *sto
 
 const rehashBatch = 100
 
-// RehashIdentities 補算金鑰環每一把金鑰的統編比對 hash（輪替之後新增的金鑰，既有申請還沒有它的列）：只讀缺列的店家的申請（統編取自申請的明文欄位，同一店家的申請在同一個 transaction 內補完），鎖住申請列（與草稿寫入互斥，
-// 不會把剛被改掉的欄位的舊值寫回去）。已經齊全的申請不會被讀到，所以沒有輪替時什麼都不做。回傳補算的申請數；啟動時呼叫，可重複執行。
 func (s *Service) RehashIdentities(ctx context.Context) (int, error) {
 	total := 0
 	for _, keyID := range s.p.mac.IDs() {

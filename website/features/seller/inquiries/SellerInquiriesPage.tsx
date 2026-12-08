@@ -17,10 +17,6 @@ import {
 	inquiryFilterState,
 } from "./inquiryDisplay";
 
-/**
- * 平台詢問列表（`/seller/inquiries`）：依狀態篩選，每張卡連到詳情頁回覆。詢問以帳號為範圍，不在賣家中心外框裡：
- * 店家已關閉的帳號一樣讀得到、回得了。
- */
 export default function SellerInquiriesPage() {
 	const t = useTranslations("seller.inquiries");
 	const ut = useUiText();

@@ -4,21 +4,6 @@ import test from "node:test";
 import { sessionRevokedByText } from "../src/features/delegated-operations/format";
 import { parseDelegatedSessionReport } from "../src/features/delegated-operations/governance";
 
-/**
- * 工作階段摘要的撤銷四件套（`revokedAt` / `revokedByAdminId` /
- * `revokedByAdminDisplayName` / `revokeReason`，backend#2483 A9）。
- *
- * 修前這四欄後端一路填到 gateway，ADM 這一側**型別上根本不存在** —— parser 不解析、
- * 畫面不渲染。撤銷理由在 `SessionRevokeDialog` 是必填的，於是變成「強制收集一個永遠
- * 不會被讀回來的欄位」：操作者被訓練成亂填，而它正是爭議時唯一能舉證「為什麼中止」的
- * 字串。這種缺口不會 crash、不會報錯、不會讓任何測試轉紅，只是那段文字從不出現。
- *
- * 三件事各要能單獨被打紅：
- *   ① 四欄解析得出（型別上拿得到）
- *   ② 已撤銷時 markup 真的含撤銷理由與撤銷者
- *   ③ 未撤銷時整塊不渲染（不得多出一塊空白區）
- */
-
 const SESSION_ID = "7494008076136087552";
 
 const SESSION_SUMMARY = {
@@ -78,10 +63,6 @@ test("未撤銷時四欄是 null，不是 undefined 或空字串", () => {
 	assert.equal(parsed.revokeReason, null);
 });
 
-/**
- * ADM 與 gateway 各自 promote。要求這四欄存在，會讓兩者之間那段窗口整份摘要 fail
- * closed —— 為了三個補充欄位把整張稽核頁擋掉，代價不對等。**型別錯仍舊整份失敗**。
- */
 test("缺欄視同沒有；型別錯仍整份 fail closed", () => {
 	const withoutRevocation = { ...SESSION_SUMMARY } as Record<string, unknown>;
 	for (const key of [
@@ -194,14 +175,6 @@ const ROUTER_STUB = {
 	prefetch: () => {},
 };
 
-/**
- * 把摘要放進 cache，元件 render 時直接讀到它。
- *
- * 走的是**元件自己那條鏈**（`getDelegatedSessionReport` → parser），只把 `fetch`
- * 換掉：這樣一來 service 或 parser 少收一欄時這支也會紅，而不是只守住 JSX。
- * 另外兩支查詢（稽核列表、失敗筆數）不 seed —— `renderToStaticMarkup` 不跑 effect，
- * 它們維持 pending，不影響摘要區。
- */
 async function seedSummary(summary: unknown): Promise<unknown> {
 	const original = globalThis.fetch;
 	globalThis.fetch = (async () =>
@@ -263,13 +236,6 @@ test("③ 未撤銷的工作階段不得多出一塊空白區", async () => {
 	assert.doesNotMatch(html, /未記錄撤銷理由|未記錄操作者/u);
 });
 
-/**
- * gateway 還沒帶這四欄的那段窗口（ADM 與 gateway 各自 promote）。
- *
- * 判準若寫成 `status === "revoked"`，這一態會印出「未記錄撤銷理由」—— 那是假的，
- * 理由一直都在 DB 裡，只是這一版的 gateway 還沒下發。宣稱「沒有紀錄」比不說更糟：
- * 它會讓看的人停止追查。
- */
 test("gateway 尚未下發四欄時整塊不渲染，不得宣稱「未記錄」", async () => {
 	const legacy = { ...REVOKED_SUMMARY } as Record<string, unknown>;
 	for (const key of [

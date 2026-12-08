@@ -1,6 +1,3 @@
-// Package stream 是 WatchNotifications 的訊號 hub：依 (帳號, 受眾) 訂閱，每個帳號同時開著的串流有上限（上限是每個 serve 行程各自的）。
-// 寫入端（worker、其他模組）在自己的 transaction 內 pg_notify，每個 serve 行程以一條 LISTEN 連線（Hub.Run）收到後扇出給本行程的訂閱者；
-// 內容（未讀數、最新一則）由訂閱者的 Next 在 serve 端讀取。hub 只傳「該重讀了」的訊號，不存內容、沒有續傳：訊號可以合併，client 以列表為準。
 package stream
 
 import (
@@ -17,53 +14,44 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// MaxPerAccount 是每個帳號同時開著的串流上限（估計值：同一個瀏覽器的幾個分頁加兩支 App，不是量測值）。
 const MaxPerAccount = 8
 
 const retryAfter = 5 * time.Second
 
-// MaxNewItemIDs 是一個訂閱者在兩則訊號之間累積的新通知 ID 上限（估計值：夠一次 toast 一批，不是量測值）；超過就標 truncated、不再帶 ID。
 const MaxNewItemIDs = 20
 
-// SellerChange 是賣家工作區哪一類資料變了。
 type SellerChange int
 
 const (
-	// SellerOrder 是訂單（含物流與付款狀態）。
 	SellerOrder SellerChange = iota + 1
-	// SellerAfterSale 是售後。
+
 	SellerAfterSale
 )
 
 func (c SellerChange) valid() bool { return c == SellerOrder || c == SellerAfterSale }
 
-// Key 是訂閱的身分：帳號與受眾缺一不可，兩個受眾的收件匣互不可見。
 type Key struct {
 	AccountID int64
 	Audience  model.Audience
 }
 
-// Inbox 是收件匣有變化的訊號內容。
 type Inbox struct {
 	UnreadCount int32
-	// LatestItemID 是最新一則通知的 ID；收件匣是空的為 nil。
+
 	LatestItemID *uuid.UUID
-	// Hints 是這次訊號合併的通知所帶的狀態重讀提示的聯集（不重複、不含空值）；連線建立時的第一則為空。
+
 	Hints []model.StateHint
-	// NewItemIDs 是上一則訊號之後新建或聚合更新的收件匣列 ID（依到達順序、不重複）；連線建立的第一則、只有已讀或刪除變化時為空。
-	// 每個 ID 在一條串流上至多送達一次，斷線期間的缺口不補送。
+
 	NewItemIDs []uuid.UUID
-	// NewItemsTruncated 為 true 表示累積的新通知超過 MaxNewItemIDs：NewItemIDs 為空，client 重讀列表、不 toast。
+
 	NewItemsTruncated bool
 }
 
-// Event 是串流的一則訊號：Inbox 與 Workspace 恰有一個有值（Workspace 為零表示是 Inbox）。
 type Event struct {
 	Inbox     *Inbox
 	Workspace SellerChange
 }
 
-// Hub 是訊號 hub。
 type Hub struct {
 	read  func(ctx context.Context, key Key, storeID int64) (Inbox, error)
 	limit int
@@ -83,7 +71,6 @@ type Hub struct {
 	byAccount map[int64]int
 }
 
-// NewHub 建立 hub；read 讀訊號的內容（未讀數與最新一則，由模組根以 app 用例提供）；now 是模組注入的時鐘（LISTEN 連線穩定多久的判斷用）。
 func NewHub(read func(ctx context.Context, key Key, storeID int64) (Inbox, error), log *slog.Logger, now func() time.Time) *Hub {
 	h := newHub(read, MaxPerAccount)
 	h.log = log
@@ -98,8 +85,6 @@ func newHub(read func(context.Context, Key, int64) (Inbox, error), limit int) *H
 	}
 }
 
-// Subscribe 登記一條串流。STORE 受眾必須帶 storeID（賣家工作區事件與收件匣都以店為單位），BUYER 受眾 storeID 為 0；
-// 帳號同時開著的串流（不分受眾）達到上限回 resource_exhausted。第一次 Next 回連線建立時的 inbox 訊號。
 func (h *Hub) Subscribe(key Key, storeID int64) (*Subscription, error) {
 	switch {
 	case key.AccountID <= 0:
@@ -145,9 +130,6 @@ func remove[K comparable](m map[K]map[*Subscription]struct{}, k K, s *Subscripti
 	}
 }
 
-// InboxChanged 把收件匣通知扇出給本行程 (帳號, 受眾) 的訂閱者（由 LISTEN 收到的通知觸發，不直接由寫入端呼叫）。
-// hint 是這則通知的狀態重讀提示，空值不加提示。STORE 受眾只送給訂閱同一家店的串流。
-// itemID 是新建或聚合更新的收件匣列 ID，uuid.Nil() 表示沒有新通知（已讀、刪除）。
 func (h *Hub) InboxChanged(key Key, storeID int64, hint model.StateHint, itemID uuid.UUID) {
 	h.mu.Lock()
 	subs := make([]*Subscription, 0, len(h.byKey[key]))
@@ -184,7 +166,6 @@ func (h *Hub) workspaceChanged(storeID int64, change SellerChange) {
 	}
 }
 
-// Subscription 是一條串流的訂閱；Next 只能由一個 goroutine 呼叫。
 type Subscription struct {
 	hub     *Hub
 	key     Key
@@ -213,7 +194,6 @@ func (s *Subscription) addItem(id uuid.UUID) {
 	s.newItems = append(s.newItems, id)
 }
 
-// ErrClosed 是訂閱已關閉。
 var ErrClosed = errors.New("notification/stream：訂閱已關閉")
 
 func (s *Subscription) mark(update func()) {
@@ -230,7 +210,6 @@ func (s *Subscription) mark(update func()) {
 	}
 }
 
-// Next 阻塞到下一則訊號：第一次立刻回 inbox 訊號（無提示），之後 inbox 訊號先於賣家工作區訊號；同類訊號合併。ctx 取消或訂閱關閉時返回錯誤。
 func (s *Subscription) Next(ctx context.Context) (Event, error) {
 	for {
 		s.mu.Lock()
@@ -286,7 +265,6 @@ func (s *Subscription) restoreInbox(hints []model.StateHint, items []uuid.UUID, 
 	}
 }
 
-// Close 釋出訂閱（可重複呼叫）；之後的 Next 回 ErrClosed。
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.closed {

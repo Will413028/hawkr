@@ -4,7 +4,6 @@ import { formatTaipeiDate } from "@/lib/date/taipei";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 import type { IdentitySuspension } from "./storage";
 
-/** 停權的政策分類文字；UNSPECIFIED（讀不到停權紀錄）與目錄沒有的值回 undefined，不顯示。 */
 export function suspensionCategoryText(
 	ut: UiText,
 	suspension: IdentitySuspension,
@@ -13,7 +12,6 @@ export function suspensionCategoryText(
 	return optionalText(ut, commonPolicyCategory(suspension.category));
 }
 
-/** 給帳號擁有者看的理由；空白字串視為沒有。 */
 export function suspensionReasonText(
 	suspension: IdentitySuspension,
 ): string | undefined {
@@ -21,7 +19,6 @@ export function suspensionReasonText(
 	return reason === "" ? undefined : reason;
 }
 
-/** 停權日期（台北時區 YYYY/MM/DD）；伺服器沒帶或解不出來時回 undefined。 */
 export function suspensionDateText(
 	suspension: IdentitySuspension,
 ): string | undefined {

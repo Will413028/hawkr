@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 
-/** `?state=expired` 是連結過期；沒有或不認得的值當成完成。 */
 export function returnStateOf(value: string | null): "done" | "expired" {
 	return value === "expired" ? "expired" : "done";
 }

@@ -3,7 +3,6 @@ import { discoveryPublicClient } from "@/lib/connect/discovery";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
 
-/** SuggestRecommendedSellers 回傳的一家營業中的店，已轉成可以序列化進 bootstrap 的純物件。 */
 export interface RecommendedStore {
 	id: string;
 	storeCode: string;
@@ -20,10 +19,6 @@ export interface FetchRecommendedStoresOptions extends PublicTransportOptions {
 	signal?: AbortSignal;
 }
 
-/**
- * 推薦店家的排行（伺服器已依分數排序，這裡不重排）。清單上的店都應該是營業中且有店名與店網址；
- * 不是的項目略過，不顯示成沒有連結的卡片。
- */
 export async function fetchRecommendedStores(
 	limit: number,
 	opts: FetchRecommendedStoresOptions = {},
