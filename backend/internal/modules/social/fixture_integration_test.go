@@ -317,7 +317,7 @@ func setup(t *testing.T) *fixture {
 	f.posts = &autoMedia{Module: f.media, tokens: map[string]string{}}
 	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Media: f.media, Now: f.clock, Logger: logger})
 	f.sellers = seller.NewReader(database, f.clock)
-	f.sellerMod, err = sellerfixture.NewModuleWithEvents(database, f.bus, f.clock)
+	f.sellerMod, err = sellerfixture.NewModuleWithContentMatch(database, f.bus, f.clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,6 +325,14 @@ func setup(t *testing.T) *fixture {
 	f.module = social.New(social.Deps{
 		DB: database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
 		Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
+		MatchCandidates: f.contentmatch, AssessRepost: f.sellerMod.AssessRepostInTx,
+		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
+			return f.sellerMod.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+		},
+		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := f.sellerMod.Store(ctx, storeID)
+			return st.AccountID, err
+		},
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: f.deleg},
 		NewID:               uuid.NewV7, Now: f.clock, Logger: logger,
 	})

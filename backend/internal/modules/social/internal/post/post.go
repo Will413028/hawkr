@@ -59,10 +59,12 @@ type Deps struct {
 	// Cancel 取消貼文的待發布排程（發布、刪除時；同一個 transaction，貼文列已鎖）。
 	Cancel schedule.Canceler
 	// Authorizers 是排程到點時依發起者種類重驗授權的實作；每一種都要有（social.New 檢查）。
-	Authorizers map[model.ScheduleKind]model.ScheduleAuthorizer
-	NewID       func() uuid.UUID
-	Now         func() time.Time
-	Logger      *slog.Logger
+	Authorizers   map[model.ScheduleKind]model.ScheduleAuthorizer
+	HasOpenReview func(context.Context, uuid.UUID) (bool, error)
+	Screen        func(context.Context, uuid.UUID) error
+	NewID         func() uuid.UUID
+	Now           func() time.Time
+	Logger        *slog.Logger
 }
 
 // Service 是貼文的 use case。
@@ -176,7 +178,24 @@ func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store
 	if err := s.publishedEvent(ctx, upd, now, origin, sc, actor); err != nil {
 		return err
 	}
+	if err := s.d.Screen(ctx, row.ID); err != nil {
+		return err
+	}
 	return s.d.Cache.BustPost(ctx, row.ID, row.StoreID)
+}
+
+func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) error {
+	if s.d.HasOpenReview == nil {
+		return errors.New("social：沒有設定重刊比對待審的查詢，不能發布或排程")
+	}
+	pending, err := s.d.HasOpenReview(ctx, postID)
+	if err != nil {
+		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
+	}
+	if pending {
+		return apperr.FailedPrecondition("%s", text.PostMatchReviewPending(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonContentMatchReviewPending)
+	}
+	return nil
 }
 
 // Create 新增貼文。Publish 為真時同一個動作發布（公開要件在這裡驗證），草稿不發 PostPublished（SD8）。
@@ -255,6 +274,9 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		}
 		if in.Publish {
 			if err := s.publishedEvent(ctx, row, now, model.OriginDirect, store.SocialPostSchedule{}, nil); err != nil {
+				return err
+			}
+			if err := s.d.Screen(ctx, id); err != nil {
 				return err
 			}
 			if err := s.d.Cache.BustPost(ctx, id, st.StoreID); err != nil {
@@ -445,6 +467,11 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 			}
 		}
 		if upd.Status == string(model.StatusPublished) {
+			if (newBody != nil && *newBody != row.Body) || (in.ClearImage && row.ImageAssetID != nil) || asset != nil {
+				if err := s.d.Screen(ctx, in.PostID); err != nil {
+					return err
+				}
+			}
 			if err := s.d.Cache.BustPost(ctx, in.PostID, st.StoreID); err != nil {
 				return err
 			}
@@ -479,6 +506,9 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 			return err
 		}
 		if err := rejectIfTakenDown(ctx, q, row.ID, text.PostPublishTakenDown(uitext.LocaleFrom(ctx))); err != nil {
+			return err
+		}
+		if err := s.rejectIfUnderReview(ctx, row.ID); err != nil {
 			return err
 		}
 		if row.Status == string(model.StatusPublished) {

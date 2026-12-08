@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"io"
 	"log/slog"
 	"strings"
@@ -66,11 +68,21 @@ func NewModuleWithEvents(d *db.DB, bus *events.Bus, now func() time.Time) (*sell
 	})
 }
 
+func NewModuleWithContentMatch(d *db.DB, bus *events.Bus, now func() time.Time) (*seller.Module, error) {
+	return newModule(d, bus, now, func(at time.Time) (int64, error) {
+		return int64(at.UTC().Year()%100)*100_000_000 + 99_999_999 - storeCodeSequence.Add(1), nil
+	}, func(deps *seller.Deps) {
+		deps.Audit = adminaudit.New(d, now)
+		deps.Calendar = bizcalendar.New(d, deps.Audit, bus)
+		deps.ContentMatch = contentmatch.New(d, now, uuid.NewV7)
+	})
+}
+
 func NewModuleWithStoreCode(d *db.DB, now func() time.Time, storeCode func(time.Time) (int64, error)) (*seller.Module, error) {
 	return newModule(d, events.NewBus(), now, storeCode)
 }
 
-func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(time.Time) (int64, error)) (*seller.Module, error) {
+func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(time.Time) (int64, error), configure ...func(*seller.Deps)) (*seller.Module, error) {
 	if d == nil || now == nil {
 		return nil, fmt.Errorf("sellerfixture: database and clock are required")
 	}
@@ -87,11 +99,15 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 	if err != nil {
 		return nil, err
 	}
-	return seller.New(seller.Deps{
+	deps := seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: media.NewFake(), Orders: orders{},
 		KYCMAC: mac, Payment: payments, ProductStores: products{}, Registry: registry{}, Now: now,
 		StoreCode: storeCode,
-	}), nil
+	}
+	for _, c := range configure {
+		c(&deps)
+	}
+	return seller.New(deps), nil
 }
 
 func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time) (int64, error) {

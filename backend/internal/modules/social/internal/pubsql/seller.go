@@ -12,3 +12,30 @@ func SellerExposableStoresHasStoreID(at TimestampzExpression, storeID IntegerExp
 	parts = append(parts, Token(")"))
 	return BoolExp(CustomExpression(parts...))
 }
+
+func SellerOpenMatchReviewsHasReviewID(reviewID StringExpression, and ...BoolExpression) BoolExpression {
+	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_open_match_reviews("), Token(") AS pub WHERE pub.review_id ="), reviewID}
+	for _, a := range and {
+		parts = append(parts, Token("AND ("), a, Token(")"))
+	}
+	parts = append(parts, Token(")"))
+	return BoolExp(CustomExpression(parts...))
+}
+
+func SellerOpenMatchReviewsHasContentKind(contentKind StringExpression, and ...BoolExpression) BoolExpression {
+	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_open_match_reviews("), Token(") AS pub WHERE pub.content_kind ="), contentKind}
+	for _, a := range and {
+		parts = append(parts, Token("AND ("), a, Token(")"))
+	}
+	parts = append(parts, Token(")"))
+	return BoolExp(CustomExpression(parts...))
+}
+
+func SellerOpenMatchReviewsHasContentID(contentID StringExpression, and ...BoolExpression) BoolExpression {
+	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_open_match_reviews("), Token(") AS pub WHERE pub.content_id ="), contentID}
+	for _, a := range and {
+		parts = append(parts, Token("AND ("), a, Token(")"))
+	}
+	parts = append(parts, Token(")"))
+	return BoolExp(CustomExpression(parts...))
+}

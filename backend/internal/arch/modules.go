@@ -179,6 +179,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"readcache":  {},
 		"sanction":   {"model", "reads", "readcache", "store", "text"},
 		"schedule":   {"model", "readcache", "store"},
+		"screen":     {"model", "store"},
 		"stats":      {"model", "readcache", "reads", "schedule", "store"},
 		"store":      {},
 		"text":       {},

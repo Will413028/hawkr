@@ -71,12 +71,25 @@ type socialSellers interface {
 	social.Stores
 	social.StoreBlocks
 	MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+	HasOpenMatchReview(context.Context, seller.ContentRef) (bool, error)
+	AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	Store(context.Context, int64) (seller.Store, error)
 }
 
-func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers socialSellers, med mediaPort, matcher social.ContentMatcher, products socialProducts, delegationAuthorizer social.ScheduleAuthorizer, log *slog.Logger) *social.Module {
+func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers socialSellers, med mediaPort, matcher interface {
+	social.ContentMatcher
+	social.MatchCandidates
+}, products socialProducts, delegationAuthorizer social.ScheduleAuthorizer, log *slog.Logger) *social.Module {
 	m := social.New(social.Deps{
 		DB: d, Events: bus, Media: med, Fingerprints: med, ContentMatch: matcher, MeasureLinkedAccountIDs: sellers.MeasureLinkedAccountIDs,
-		Jobs: jc, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, Products: products,
+		Jobs: jc, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, Products: products, MatchCandidates: matcher, AssessRepost: sellers.AssessRepostInTx,
+		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
+			return sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+		},
+		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := sellers.Store(ctx, storeID)
+			return st.AccountID, err
+		},
 		ScheduleAuthorizers: scheduleAuthorizers(delegationAuthorizer),
 		NewID:               uuid.NewV7, Now: time.Now, Logger: log,
 	})
@@ -89,6 +102,8 @@ func subscribeSocial(bus *events.Bus, m *social.Module) {
 	events.Subscribe(bus, m.OnStoreRetired)
 	events.Subscribe(bus, m.OnMeasureCreated)
 	events.Subscribe(bus, m.OnMeasureRevoked)
+	events.Subscribe(bus, m.OnMatchReviewOpened)
+	events.Subscribe(bus, m.OnMatchReviewClosed)
 }
 
 func runSocialRecount(ctx context.Context, out io.Writer) error {

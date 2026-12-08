@@ -36,7 +36,6 @@ var rowCondIndex = regexp.MustCompile(`Index Cond: .*ROW\(`)
 
 var errPlanDone = errors.New("plan done")
 
-// 公開讀取加上內容下架的 NOT EXISTS 之後，各個貼文讀取在 generic plan 下仍然沒有 Function Scan、不對 posts 做 Seq Scan，keyset 的列比較仍是 Index Cond。
 // 資料量夠大（planner 才會選索引），其中一部分貼文被下架。
 func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 	t.Parallel()
@@ -61,13 +60,19 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 		refs = append(refs, ref(seller.ContentPost, id))
 	}
 	rows.Close()
+	var source uuid.UUID
 	for i := 0; i < len(refs); i += 10 {
-		td.create(t, storeID, refs[i:i+10]...)
+		source = td.create(t, storeID, refs[i:i+10]...)
 	}
+	f.exec(t, `INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
+		SELECT uuidv7(), uuidv7(), p.store_id, s.account_id, $1, 'POST', p.id, $2::timestamptz, $2::timestamptz + interval '2 days', $2::timestamptz, $2::timestamptz
+		FROM social.posts p JOIN seller.stores s ON s.store_id = p.store_id
+		WHERE NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.post_id = p.id) ORDER BY p.published_at DESC LIMIT 500`, source, f.clock())
 	f.exec(t, "ANALYZE social.posts")
 	f.exec(t, "ANALYZE social.post_hashtags")
 	f.exec(t, "ANALYZE social.post_stats")
 	f.exec(t, "ANALYZE social.content_takedowns")
+	f.exec(t, "ANALYZE seller.match_reviews")
 
 	now := f.clock()
 	page := reads.PostPage{AfterPublished: now, AfterID: uuid.UUID{0xff}, Limit: 51}
@@ -120,6 +125,9 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 		p := plan.String()
 		if strings.Contains(p, "Function Scan") {
 			t.Errorf("%s：計畫有 Function Scan\n%s", sc.name, p)
+		}
+		if strings.Contains(p, "Seq Scan on match_reviews") {
+			t.Errorf("%s：計畫對 seller.match_reviews 做 Seq Scan\n%s", sc.name, p)
 		}
 		if strings.Contains(p, "Seq Scan on posts") {
 			t.Errorf("%s：計畫對 posts 做 Seq Scan\n%s", sc.name, p)
