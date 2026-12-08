@@ -104,7 +104,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
    "old": "\tfrom := model.ProductStatus(cur.Status)\n\tif to == model.StatusActive {\n\t\tpending",
-   "new": "\tfrom := model.ProductStatus(cur.Status)\n\tif cur.ContentVersion != version {\n\t\treturn model.ErrVersionConflict\n\t}\n\tif to == model.StatusActive {\n\t\tpending",
+   "new": "\tfrom := model.ProductStatus(cur.Status)\n\tif cur.ContentVersion != version {\n\t\treturn model.Product{}, model.ErrVersionConflict\n\t}\n\tif to == model.StatusActive {\n\t\tpending",
    "test": "internal/modules/catalog ^TestStaleEtagIsRejectedAndStockChangesDoNotMoveIt$",
    "why": "同狀態 no-op 不再先於 etag 比對：用切換前的舊 etag 重送同一個目標狀態回 VERSION_CONFLICT，不是成功，測試要紅。"
   },
