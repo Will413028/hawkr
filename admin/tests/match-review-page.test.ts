@@ -78,6 +78,7 @@ async function openPage(transport: Transport) {
 	const m = mount(h(ToastProvider, null, h(Page)), transport);
 	current = m;
 	await m.render();
+	return m;
 }
 
 async function typeNote(text: string) {
@@ -88,7 +89,7 @@ async function typeNote(text: string) {
 
 test("放行：送出 RELEASE 與註記，成功後關閉對話框並提示", async () => {
 	const sent: Req[] = [];
-	await openPage(
+	const m = await openPage(
 		transportWith({
 			reviews: [OPEN, { ...OPEN, status: MatchReviewStatus.RELEASED }],
 			resolve: (req) => {
@@ -97,6 +98,7 @@ test("放行：送出 RELEASE 與註記，成功後關閉對話框並提示", as
 			},
 		}),
 	);
+	m.queryClient.setQueryData(["products", "detail", "p1"], { id: "p1" });
 	await click("放行");
 	await typeNote("不同商品");
 	await click("確認放行");
@@ -105,6 +107,11 @@ test("放行：送出 RELEASE 與註記，成功後關閉對話框並提示", as
 	assert.equal(sent[0]?.decision, MatchReviewDecision.RELEASE);
 	assert.equal(sent[0]?.note, "不同商品");
 	assert.equal(maybeById("match-review-note"), null, "對話框已關閉");
+	assert.equal(
+		m.queryClient.getQueryState(["products", "detail", "p1"])?.isInvalidated,
+		true,
+		"商品詳情要重讀",
+	);
 });
 
 test("版本衝突而重讀後仍可判定：對話框留著、保留輸入並顯示衝突句", async () => {

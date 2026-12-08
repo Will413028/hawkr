@@ -1052,6 +1052,15 @@
       "new": "return err instanceof Error",
       "test": "lib/connect/__tests__/error-text.unit.test.ts 非 Connect 錯誤沿用原本的訊息",
       "why": "沒有訊息的錯誤要顯示預設文字，不顯示空白。"
+    },
+    {
+      "id": "b4-5g2-resolve-skips-product-invalidation",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/[id]/page.tsx",
+      "old": "queryClient.invalidateQueries({ queryKey: [\"products\", \"detail\"] });",
+      "new": "",
+      "test": "tests/match-review-page.test.ts ^放行：",
+      "why": "判定會建立或撤銷下架措施，商品詳情要重讀。"
     }
   ]
 }

@@ -73,6 +73,7 @@ export default function MatchReviewDetailPage() {
 				];
 				for (const queryKey of keys)
 					queryClient.invalidateQueries({ queryKey });
+				queryClient.invalidateQueries({ queryKey: ["products", "detail"] });
 			},
 		},
 	);
