@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 	fetchProducts: vi.fn(),
 	fetchRecommendedStores: vi.fn(),
 	fetchPostsPage: vi.fn(),
-	fetchCategoryTree: vi.fn(),
+	listCategories: vi.fn(),
 	getCachedHotProducts: vi.fn(),
 	getCachedProductsFirstPage: vi.fn(),
 	getCachedPublicPosts: vi.fn(),
@@ -32,7 +32,10 @@ vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/lib/api", () => ({
 	fetchHotProducts: mocks.fetchHotProducts,
 	fetchProducts: mocks.fetchProducts,
-	fetchCategoryTree: mocks.fetchCategoryTree,
+}));
+
+vi.mock("@/lib/catalog/public", () => ({
+	listCategories: mocks.listCategories,
 }));
 
 vi.mock("@/lib/discovery/recommended", () => ({
@@ -59,7 +62,11 @@ const PRODUCTS = { data: { records: [{ id: "9001" }] } };
 const POSTS = { pageSize: 8, nextPageToken: "", records: [{ id: "8001" }] };
 const SELLERS = [{ id: "7001", storeCode: "shop7001", name: "店" }];
 const CATEGORY_TREE = [
-	{ id: "5", name: "海鮮", children: [{ id: "206", name: "魚類" }] },
+	{
+		id: "5",
+		name: "海鮮",
+		children: [{ id: "206", name: "魚類", children: [] }],
+	},
 ];
 const CATEGORY_GROUPS = [{ id: "5", name: "海鮮", descendantIds: ["206"] }];
 
@@ -72,7 +79,7 @@ function primaryResolves(): void {
 	mocks.fetchProducts.mockResolvedValue(PRODUCTS);
 	mocks.fetchPostsPage.mockResolvedValue(POSTS);
 	mocks.fetchRecommendedStores.mockResolvedValue(SELLERS);
-	mocks.fetchCategoryTree.mockResolvedValue(CATEGORY_TREE);
+	mocks.listCategories.mockResolvedValue(CATEGORY_TREE);
 }
 
 function cacheResolves(): void {
@@ -127,7 +134,7 @@ describe("home bootstrap request budget", () => {
 			mocks.fetchProducts,
 			mocks.fetchPostsPage,
 			mocks.fetchRecommendedStores,
-			mocks.fetchCategoryTree,
+			mocks.listCategories,
 		]);
 		cacheResolves();
 		const startedAt = Date.now();
@@ -153,7 +160,7 @@ describe("home bootstrap request budget", () => {
 			mocks.fetchProducts,
 			mocks.fetchPostsPage,
 			mocks.fetchRecommendedStores,
-			mocks.fetchCategoryTree,
+			mocks.listCategories,
 			mocks.getCachedHotProducts,
 			mocks.getCachedProductsFirstPage,
 			mocks.getCachedPublicPosts,

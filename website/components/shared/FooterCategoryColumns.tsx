@@ -81,14 +81,8 @@ export default async function FooterCategoryColumns() {
 		getCachedTrendingPostTags(FOOTER_COLUMN_ITEM_CAP).catch(() => []),
 	]);
 
-	const categoryLinks: FooterColumnLink[] = (
-		Array.isArray(categoryTree) ? categoryTree : []
-	)
-		.flatMap((node) => {
-			const name = String((node as { name?: unknown })?.name ?? "").trim();
-			if (!name) return [];
-			return [{ label: name, href: footerCategoryHref(name) }];
-		})
+	const categoryLinks: FooterColumnLink[] = categoryTree
+		.map((node) => ({ label: node.name, href: footerCategoryHref(node.name) }))
 		.slice(0, FOOTER_COLUMN_ITEM_CAP);
 
 	const hashtagLinks: FooterColumnLink[] = (trendingTags ?? [])

@@ -1,3 +1,5 @@
+import type { CatalogCategory } from "@/lib/catalog/public";
+
 export interface CategoryGroup {
 	id: string;
 	name: string;
@@ -5,64 +7,14 @@ export interface CategoryGroup {
 	descendantIds: string[];
 }
 
-interface TreeNodeLike {
-	id?: unknown;
-	name?: unknown;
-	children?: unknown;
-}
-
-function asNode(value: unknown): TreeNodeLike | null {
-	return value && typeof value === "object" ? (value as TreeNodeLike) : null;
-}
-
-function idOf(node: TreeNodeLike): string {
-	if (typeof node.id === "number" && Number.isFinite(node.id)) {
-		return String(node.id);
-	}
-	return typeof node.id === "string" ? node.id.trim() : "";
-}
-
-function nameOf(node: TreeNodeLike): string {
-	return typeof node.name === "string" ? node.name.trim() : "";
-}
-
-function collectDescendantIds(
-	children: unknown,
-	into: string[],
-	seen: Set<string>,
-): void {
-	if (!Array.isArray(children)) return;
-	for (const raw of children) {
-		const node = asNode(raw);
-		if (!node) continue;
-		const id = idOf(node);
-		if (id && !seen.has(id)) {
-			seen.add(id);
-			into.push(id);
-		}
-		collectDescendantIds(node.children, into, seen);
-	}
-}
-
-function rootsOf(tree: unknown): unknown[] {
-	if (Array.isArray(tree)) return tree;
-	const list = (tree as { list?: unknown } | null)?.list;
-	return Array.isArray(list) ? list : [];
-}
-
-export function categoryGroupsFromTree(tree: unknown): CategoryGroup[] {
-	const groups: CategoryGroup[] = [];
-	for (const raw of rootsOf(tree)) {
-		const node = asNode(raw);
-		if (!node) continue;
-		const id = idOf(node);
-		const name = nameOf(node);
-		if (!id || !name) continue;
-		const descendantIds: string[] = [];
-		collectDescendantIds(node.children, descendantIds, new Set([id]));
-		groups.push({ id, name, descendantIds });
-	}
-	return groups;
+export function categoryGroupsFromTree(
+	tree: readonly CatalogCategory[],
+): CategoryGroup[] {
+	return tree.map((top) => ({
+		id: top.id,
+		name: top.name,
+		descendantIds: top.children.map((leaf) => leaf.id),
+	}));
 }
 
 export function categoryGroupMemberIds(group: CategoryGroup): Set<string> {

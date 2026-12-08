@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import * as Sentry from "@sentry/nextjs";
 import { cacheLife, cacheTag } from "next/cache";
+import { listCategories } from "@/lib/catalog/public";
 import { getEnv } from "@/lib/config/env";
 import { fetchRecommendedStores } from "@/lib/discovery/recommended";
 import { defaultLocale } from "@/lib/intl/locales";
@@ -23,7 +24,6 @@ import { fetchAllStoresForSitemap } from "@/lib/seller/list-stores";
 import { fetchPublicStore } from "@/lib/seller/public-store";
 import { PUBLIC_CACHE_TAGS, productTag, sellerTag } from "@/lib/seo/tags";
 import {
-	fetchCategoryTree,
 	fetchHotProducts,
 	fetchProducts,
 	fetchPublicProduct,
@@ -417,10 +417,14 @@ async function readCategoryTree() {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.categories);
 	applyCacheTier("TAXONOMY");
-	return fillFetch("category-tree", () => fetchCategoryTree(true), {
-		key: ["category-tree"],
-		endpoint: "/public/categories/tree",
-	});
+	return fillFetch(
+		"category-tree",
+		() => listCategories({ locale: defaultLocale, signal: upstreamSignal() }),
+		{
+			key: ["category-tree"],
+			endpoint: "CatalogPublicService/ListCategories",
+		},
+	);
 }
 
 export async function getCachedCategoryTree() {

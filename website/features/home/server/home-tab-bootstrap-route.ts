@@ -3,7 +3,7 @@ import "server-only";
 import { cacheTag } from "next/cache";
 import { connection } from "next/server";
 import type { MarketplaceProduct } from "@/lib/api";
-import { fetchCategoryTree, fetchHotProducts, fetchProducts } from "@/lib/api";
+import { fetchHotProducts, fetchProducts } from "@/lib/api";
 import {
 	applyCacheTier,
 	fillFetch,
@@ -15,6 +15,7 @@ import {
 	settled,
 } from "@/lib/api/cached";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
+import { listCategories } from "@/lib/catalog/public";
 import { homeBootstrapBudget } from "@/lib/config/env";
 import {
 	fetchRecommendedStores,
@@ -125,7 +126,7 @@ async function readHomeDiscoveryBootstrap() {
 			const [recommendedSellers, posts, categoryTree] = await Promise.all([
 				fetchRecommendedStores(24, { locale: defaultLocale }),
 				fetchPostsPage({ pageSize: 8, strict: true }),
-				fetchCategoryTree(true),
+				listCategories({ locale: defaultLocale }),
 			]);
 			return {
 				recommendedSellers,

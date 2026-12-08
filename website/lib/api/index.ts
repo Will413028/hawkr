@@ -192,12 +192,3 @@ export interface SellerStats {
 	totalProducts?: number;
 	totalSales?: number;
 }
-
-export async function fetchCategoryTree(strict = false) {
-	const { data } = await apiClient.public.get<unknown>("/categories/tree", {
-		credentials: "omit",
-		softFail: !strict,
-	});
-	if (strict && data == null) throw new Error("category tree payload missing");
-	return data ?? [];
-}
