@@ -1,0 +1,37 @@
+# cart 模組
+
+## 職責
+
+登入買家的購物車：記錄買家要買哪些規格（SKU）、各幾件。價格、名稱、店家、庫存與能不能買每次讀取時向 catalog 即時查，不存快照、不鎖定。行為規格的唯一來源是 `backend/docs/modules/cart.md`。
+
+## 擁有的資料
+
+schema `cart`（`db/schema.sql`）：`cart_lines`（主鍵 `(buyer_id, sku_id)`，數量 1–99）。讀取模型：無。
+
+## 發布的讀取介面
+
+無。
+
+## 模組內部結構
+
+- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與常數。
+- `internal/line` 是唯一的子領域（購物車的列與讀取組裝）；`internal/model` 放對外型別；`internal/text` 是伺服器句子；`internal/store` 是 sqlc 的查詢套件。
+- 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
+
+## 不變量
+
+- 能不能買只有 catalog 一份定義：寫入用 `SkuSnapshot.Purchase`，模組不自己判斷可見性或庫存（`cart.md` §3）。
+- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；加入新列前在 transaction 內以 `pg_advisory_xact_lock` 鎖該買家再計數（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`，`cart.md` §2）。
+- 單列數量 1–`MaxLineQuantity`（99）：Go 常數檢查加 DB `cart_lines_quantity_check`（`TestAddItemSumsQuantityAndCapsALineAt99`）。
+- 不存價格、名稱、店家、狀態或運費（`cart.md` §4）。
+- 已買的列只在呼叫方（ordering）的 transaction 內刪除：`RemovePurchasedLines` 不在 transaction 內就拒絕（`TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction`，`cart.md` §5）。
+
+## 不負責
+
+- 扣庫存、建單、結帳前的價格與運費確定：ordering（B8）。
+- 店家卡片、圖片網址與原因句子的對外組裝：httpapi 的 cart handler（B6-3b）。
+- 訪客購物車與合併：不存在（ADR `docs/adr/2026-12-08-cart-b6-design.md` D1）。
+
+## 決策紀錄
+
+從 cart-service 沿用的每個機制、當時的決定與理由，以及與 cart-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。ADR：`docs/adr/2026-12-08-cart-b6-design.md`。

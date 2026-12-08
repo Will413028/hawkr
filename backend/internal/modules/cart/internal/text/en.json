@@ -1,0 +1,34 @@
+{
+  "default": {
+    "cart.insufficient_stock": {
+      "message": "Only {available} of this item are left"
+    },
+    "cart.line_limit_reached": {
+      "message": "Your cart can hold at most {max} items. Remove some before adding more."
+    },
+    "cart.line_not_found": {
+      "message": "This item isn't in your cart"
+    },
+    "cart.not_purchasable": {
+      "message": "This product isn't available to buy right now"
+    },
+    "cart.out_of_stock": {
+      "message": "This item is sold out"
+    },
+    "cart.own_store_item": {
+      "message": "You can't buy products from your own store"
+    },
+    "cart.quantity_invalid": {
+      "message": "Each item quantity must be between 1 and {max}"
+    },
+    "cart.quantity_limit_exceeded": {
+      "message": "You can have at most {max} of the same item in your cart"
+    },
+    "cart.sku_ids_invalid": {
+      "message": "Specify between 1 and {max} items"
+    },
+    "cart.sku_not_found": {
+      "message": "This product option couldn't be found"
+    }
+  }
+}

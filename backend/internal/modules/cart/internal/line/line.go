@@ -1,0 +1,220 @@
+package line
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type Catalog interface {
+	SkuCartInfo(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error)
+}
+
+type Stores interface {
+	StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error)
+	ShippingFee(ctx context.Context, storeID int64) (*seller.ShippingFeeSettings, error)
+}
+
+type Deps struct {
+	DB      *db.DB
+	Catalog Catalog
+	Stores  Stores
+	Now     func() time.Time
+}
+
+type Service struct {
+	d Deps
+}
+
+func New(d Deps) *Service {
+	return &Service{d: d}
+}
+
+func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+func (s *Service) Get(ctx context.Context, buyerID int64, selected []uuid.UUID) (model.Cart, error) {
+	if len(selected) > model.MaxLines {
+		return model.Cart{}, apperr.InvalidInputOn([]string{"selected_sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxLines}))
+	}
+	rows, err := s.q(ctx).ListLines(ctx, buyerID)
+	if err != nil {
+		return model.Cart{}, err
+	}
+	lines := make([]model.Line, len(rows))
+	for i, r := range rows {
+		lines[i] = model.Line{SkuID: r.SkuID, Quantity: r.Quantity, AddedAt: r.CreatedAt}
+	}
+	return s.assemble(ctx, lines, selected)
+}
+
+func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, quantity int32) error {
+	if err := checkQuantity(ctx, quantity); err != nil {
+		return err
+	}
+	snap, err := s.sku(ctx, skuID)
+	if err != nil {
+		return err
+	}
+	if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
+		return err
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {
+			return err
+		}
+		existing, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID})
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			count, err := q.CountLines(ctx, owner.BuyerID)
+			if err != nil {
+				return err
+			}
+			if count >= model.MaxLines {
+				return apperr.FailedPrecondition("%s", text.CartLineLimitReached(uitext.LocaleFrom(ctx), text.CartLineLimitReachedArgs{Max: model.MaxLines})).WithReason(apperr.ReasonCartLineLimitReached)
+			}
+		case err != nil:
+			return err
+		}
+		total := existing + quantity
+		if total > model.MaxLineQuantity {
+			return apperr.FailedPrecondition("%s", text.CartQuantityLimitExceeded(uitext.LocaleFrom(ctx), text.CartQuantityLimitExceededArgs{Max: model.MaxLineQuantity}))
+		}
+		if err := purchaseError(ctx, snap.Purchase(total)); err != nil {
+			return err
+		}
+		return q.UpsertLine(ctx, store.UpsertLineParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: total, Now: s.d.Now().UTC()})
+	})
+}
+
+func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid.UUID, quantity int32) error {
+	if err := checkQuantity(ctx, quantity); err != nil {
+		return err
+	}
+	if _, err := s.q(ctx).LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return lineNotFound(ctx)
+		}
+		return err
+	}
+	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
+	if err != nil {
+		return err
+	}
+	snap := snaps[skuID]
+	if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
+		return err
+	}
+	if err := purchaseError(ctx, snap.Purchase(quantity)); err != nil {
+		return err
+	}
+	n, err := s.q(ctx).UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity, Now: s.d.Now().UTC()})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return lineNotFound(ctx)
+	}
+	return nil
+}
+
+func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+	if len(skuIDs) == 0 || len(skuIDs) > model.MaxLines {
+		return apperr.InvalidInputOn([]string{"sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxLines}))
+	}
+	_, err := s.q(ctx).DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
+	return err
+}
+
+func (s *Service) Selected(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) ([]model.Line, error) {
+	rows, err := s.q(ctx).ListSelectedLines(ctx, store.ListSelectedLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.Line, len(rows))
+	for i, r := range rows {
+		out[i] = model.Line{SkuID: r.SkuID, Quantity: r.Quantity, AddedAt: r.CreatedAt}
+	}
+	return out, nil
+}
+
+func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errNoCallerTx
+	}
+	_, err := s.q(ctx).DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
+	return err
+}
+
+func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
+	_, err := s.q(ctx).DeleteBuyerLines(ctx, buyerID)
+	return err
+}
+
+var errNoCallerTx = errors.New("cart：刪除已購買的列要在呼叫方的 transaction 內")
+
+func (s *Service) sku(ctx context.Context, skuID uuid.UUID) (catalog.SkuSnapshot, error) {
+	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
+	if err != nil {
+		return catalog.SkuSnapshot{}, err
+	}
+	snap, ok := snaps[skuID]
+	if !ok {
+		return catalog.SkuSnapshot{}, apperr.NotFound("%s", text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
+	}
+	return snap, nil
+}
+
+func (s *Service) checkNotOwnStore(ctx context.Context, accountID, storeID int64) error {
+	if storeID == 0 {
+		return nil
+	}
+	own, err := s.d.Stores.StoreIDsByAccount(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	if slices.Contains(own, storeID) {
+		return apperr.FailedPrecondition("%s", text.CartOwnStoreItem(uitext.LocaleFrom(ctx)))
+	}
+	return nil
+}
+
+func checkQuantity(ctx context.Context, quantity int32) error {
+	if quantity < 1 || quantity > model.MaxLineQuantity {
+		return apperr.InvalidInputOn([]string{"quantity"}, "%s", text.CartQuantityInvalid(uitext.LocaleFrom(ctx), text.CartQuantityInvalidArgs{Max: model.MaxLineQuantity}))
+	}
+	return nil
+}
+
+func lineNotFound(ctx context.Context) error {
+	return apperr.NotFound("%s", text.CartLineNotFound(uitext.LocaleFrom(ctx)))
+}
+
+func purchaseError(ctx context.Context, p catalog.Purchase) error {
+	l := uitext.LocaleFrom(ctx)
+	switch p.Status {
+	case catalog.PurchaseOK:
+		return nil
+	case catalog.PurchaseOutOfStock:
+		return apperr.FailedPrecondition("%s", text.CartOutOfStock(l)).WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "0")
+	case catalog.PurchaseInsufficientStock:
+		return apperr.FailedPrecondition("%s", text.CartInsufficientStock(l, text.CartInsufficientStockArgs{Available: int(p.Available)})).WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
+	case catalog.PurchaseNotPurchasable:
+		return apperr.FailedPrecondition("%s", text.CartNotPurchasable(l)).WithReason(apperr.ReasonProductNotPurchasable)
+	}
+	return apperr.FailedPrecondition("%s", text.CartNotPurchasable(l)).WithReason(apperr.ReasonProductNotPurchasable)
+}

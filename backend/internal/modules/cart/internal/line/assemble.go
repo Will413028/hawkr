@@ -1,0 +1,78 @@
+package line
+
+import (
+	"context"
+	"errors"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []uuid.UUID) (model.Cart, error) {
+	ids := make([]uuid.UUID, len(lines))
+	for i, l := range lines {
+		ids[i] = l.SkuID
+	}
+	snaps, err := s.d.Catalog.SkuCartInfo(ctx, ids)
+	if err != nil {
+		return model.Cart{}, err
+	}
+	chosen := make(map[uuid.UUID]bool, len(selected))
+	for _, id := range selected {
+		chosen[id] = true
+	}
+	var out model.Cart
+	index := map[int64]int{}
+	for _, l := range lines {
+		v := model.LineView{Line: l}
+		snap, ok := snaps[l.SkuID]
+		if ok {
+			v.Sku = &snap
+		}
+		v.Purchase = snap.Purchase(l.Quantity)
+		i, seen := index[snap.StoreID]
+		if !seen {
+			i = len(out.Groups)
+			index[snap.StoreID] = i
+			out.Groups = append(out.Groups, model.StoreGroup{StoreID: snap.StoreID})
+		}
+		g := &out.Groups[i]
+		g.Lines = append(g.Lines, v)
+		out.TotalQuantity += l.Quantity
+		if chosen[l.SkuID] && v.Purchase.Status == catalog.PurchaseOK {
+			g.SelectedSubtotal += snap.Price * int64(l.Quantity)
+			g.ShippingFee = &model.ShippingFeePreview{}
+		}
+	}
+	for i := range out.Groups {
+		g := &out.Groups[i]
+		if g.ShippingFee == nil {
+			continue
+		}
+		preview, err := s.preview(ctx, g.StoreID, g.SelectedSubtotal)
+		if err != nil {
+			return model.Cart{}, err
+		}
+		g.ShippingFee = &preview
+	}
+	return out, nil
+}
+
+func (s *Service) preview(ctx context.Context, storeID, subtotal int64) (model.ShippingFeePreview, error) {
+	settings, err := s.d.Stores.ShippingFee(ctx, storeID)
+	if e := (*apperr.Error)(nil); errors.As(err, &e) && e.Reason == apperr.ReasonShippingFeeNotConfigured {
+		return model.ShippingFeePreview{}, nil
+	}
+	if err != nil {
+		return model.ShippingFeePreview{}, err
+	}
+	quote, err := seller.QuoteShippingFee(uitext.LocaleFrom(ctx), settings.Rule, subtotal)
+	if err != nil {
+		return model.ShippingFeePreview{}, err
+	}
+	return model.ShippingFeePreview{Configured: true, Fee: quote.Fee}, nil
+}
