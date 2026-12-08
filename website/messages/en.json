@@ -45,6 +45,11 @@
 			"title": "Product reviews",
 			"body": "Reviews could not be loaded right now. Please try again later.",
 			"reload": "Reload"
+		},
+		"detail": {
+			"skuDefault": "Default",
+			"skuIndexed": "Option {n}",
+			"uncategorized": "Uncategorized"
 		}
 	},
 	"seller": {

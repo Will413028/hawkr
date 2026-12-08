@@ -11,7 +11,9 @@ import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutP
 import { normalizeDetail } from "../lib/after-sales/normalize";
 import { flattenGroups } from "../lib/cart/types";
 import { conversationFromProto } from "../lib/chat/map";
+import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { mapProduct } from "../lib/market/listFilters";
+import { buildImageUrl } from "../lib/media/cdn";
 import { imageUri } from "../lib/media/image";
 import { normalizeMemberCard } from "../lib/member-cards/repo";
 import { normalizeOrder } from "../lib/orders/repo";
@@ -346,14 +348,25 @@ test("home snapshot yields no image when only the retired names are present", ()
 });
 
 test("PDP thumbnails read imageKeys, not the composed URL arrays", () => {
+	__setEnvForTest({
+		...getEnv(),
+		mediaBaseUrl: "https://test-media.example.com",
+	});
 	const derived = deriveDetailLayoutProps({
 		product: { ...LIVE_PRODUCT_CARD },
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
-	assert.deepEqual(derived.thumbnails, LIVE_PRODUCT_CARD.imageKeys);
+	assert.deepEqual(
+		derived.view.images.map((image) => imageUri(image, "card")),
+		LIVE_PRODUCT_CARD.imageKeys.map((key) => buildImageUrl(key, "card")),
+	);
+	assert.equal(
+		imageUri(derived.view.images[0], "card"),
+		`https://test-media.example.com/i/card/${LIVE_PRODUCT_CARD.imageKeys[0]}`,
+	);
+	__setEnvForTest(null);
 });
 
 test("PDP thumbnails stay empty when only the retired names are present", () => {
@@ -362,9 +375,8 @@ test("PDP thumbnails stay empty when only the retired names are present", () => 
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
-	assert.deepEqual(derived.thumbnails, []);
+	assert.deepEqual(derived.view.images, []);
 });
 
 test("PDP treats reviewCount as authoritative even when embedded reviews disagree", () => {
@@ -376,20 +388,21 @@ test("PDP treats reviewCount as authoritative even when embedded reviews disagre
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
 	assert.equal(derived.reviewTotal, 0);
 });
 
 test("PDP exposes backend purchasable as the purchase-box authority", () => {
 	const derived = deriveDetailLayoutProps({
-		product: { purchasable: false },
+		product: {
+			purchasable: false,
+			skus: [{ id: "1", price: 10, stockQty: 5 }],
+		},
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
-	assert.equal(derived.purchasable, false);
+	assert.equal(derived.view.skus[0]?.available, false);
 });
 
 test("PDP review photos come from the normalized imageUrls", () => {
@@ -413,7 +426,6 @@ test("PDP review photos come from the normalized imageUrls", () => {
 				},
 			],
 		},
-		descriptionImageDimEntries: [],
 	});
 	assert.deepEqual(derived.reviews[0].photos, [
 		"https://test-media.example.com/i/card/x.png",

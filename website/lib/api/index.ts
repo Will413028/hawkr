@@ -171,19 +171,6 @@ export async function fetchSellerProducts(
 	};
 }
 
-export async function fetchProduct(sellerId: string, productId: string) {
-	void sellerId;
-	return fetchPublicProduct(productId);
-}
-
-export async function fetchPublicProduct(id: string) {
-	const { data } = await apiClient.public.get<LooseJson>(`/products/${id}`, {
-		credentials: "omit",
-		softFailNotFound: true,
-	});
-	return data ?? null;
-}
-
 export interface SellerStats {
 	storeId?: number | string;
 	followers?: number;

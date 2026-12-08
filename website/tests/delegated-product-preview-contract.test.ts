@@ -3,6 +3,8 @@ import { mock, test } from "node:test";
 import { delegatedPreviewProduct } from "../features/delegated-operations/products/preview-props";
 import type { DelegatedProductDetail } from "../features/delegated-operations/products/repo";
 import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutProps";
+import { __setEnvForTest, getEnv } from "../lib/config/env";
+import { imageUri } from "../lib/media/image";
 
 const DETAIL: DelegatedProductDetail = {
 	productId: "7495464541774413824",
@@ -78,20 +80,24 @@ function derive(detail: DelegatedProductDetail = DETAIL) {
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
 }
 
 test("預覽映射：images[].imageKey → imageKeys（漏掉＝圖庫整片空白）", () => {
-	assert.deepEqual(derive().thumbnails, [
-		"public/product/one.jpg",
-		"public/product/two.jpg",
-	]);
+	__setEnvForTest({ ...getEnv(), mediaBaseUrl: "https://m.example.com" });
+	assert.deepEqual(
+		derive().view.images.map((image) => imageUri(image, "card")),
+		[
+			"https://m.example.com/i/card/public/product/one.jpg",
+			"https://m.example.com/i/card/public/product/two.jpg",
+		],
+	);
+	__setEnvForTest(null);
 });
 
 test("預覽映射：skus[].skuId → id（漏掉＝規格鍵退成索引字串）", () => {
 	assert.deepEqual(
-		derive().skus.map((sku) => sku.id),
+		derive().view.skus.map((sku) => sku.id),
 		["9001", "9002"],
 	);
 	const unmapped = deriveDetailLayoutProps({
@@ -99,10 +105,9 @@ test("預覽映射：skus[].skuId → id（漏掉＝規格鍵退成索引字串�
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
 	assert.deepEqual(
-		unmapped.skus.map((sku) => sku.id),
+		unmapped.view.skus.map((sku) => sku.id),
 		["0", "1"],
 		"derive 的 id fallback 已改變，這條反向斷言失去鑑別力",
 	);
@@ -110,7 +115,7 @@ test("預覽映射：skus[].skuId → id（漏掉＝規格鍵退成索引字串�
 
 test("預覽映射：skus[].spec → skuName（漏掉＝規格名變成「規格 N」）", () => {
 	assert.deepEqual(
-		derive().skus.map((sku) => sku.name),
+		derive().view.skus.map((sku) => sku.name),
 		["四兩裝", "一斤裝"],
 	);
 	const unmapped = deriveDetailLayoutProps({
@@ -118,25 +123,11 @@ test("預覽映射：skus[].spec → skuName（漏掉＝規格名變成「規格
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
 	assert.deepEqual(
-		unmapped.skus.map((sku) => sku.name),
+		unmapped.view.skus.map((sku) => sku.name),
 		["規格 1", "規格 2"],
 		"derive 的規格名 fallback 已改變，這條反向斷言失去鑑別力",
-	);
-});
-
-test("預覽聚合：商品層 shippingMethods 取聯集並去重，配送業者 icon 因此畫得出來", () => {
-	assert.deepEqual(
-		derive().enabledCarriers.map((carrier) => carrier.method),
-		["3001", "3002"],
-	);
-	const product = delegatedPreviewProduct(DETAIL, "2685914682");
-	assert.equal(
-		(product.shippingMethods as unknown[]).length,
-		2,
-		"逐欄相同的兩筆沒有去重",
 	);
 });
 
@@ -157,7 +148,6 @@ test("預覽注入 storeId，否則整張賣家卡不畫", () => {
 		seller: null,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
 	assert.equal(withoutStore.sellerStoreId, "");
 });
@@ -185,12 +175,17 @@ test("預覽真的渲染得出來，且畫面上沒有通往買家公開面的�
 		await import("../features/product/ProductDetailLayout")
 	).default;
 
+	const { IntlTestWrapper } = await import("./mocks/intl-test-wrapper");
 	const withProviders = (node: React.ReactElement) =>
 		withAppRouter(
 			React.createElement(
-				QueryClientProvider,
-				{ client: new QueryClient() },
-				node,
+				IntlTestWrapper,
+				null,
+				React.createElement(
+					QueryClientProvider,
+					{ client: new QueryClient() },
+					node,
+				),
 			),
 		);
 
@@ -211,7 +206,6 @@ test("預覽真的渲染得出來，且畫面上沒有通往買家公開面的�
 		html.includes("四兩裝"),
 		"規格名沒有渲染出來（映射在渲染路徑上失效）",
 	);
-	assert.ok(html.includes("台中市和平區"), "產地沒有渲染出來");
 	assert.ok(html.includes("梨山盛花園"), "自繪賣家卡沒有掛上去");
 
 	assert.ok(
@@ -274,10 +268,9 @@ test("預覽映射：purchasable=false 必須傳到 derive 之後（漏掉＝草
 		false,
 		"mapper 必須帶出 purchasable",
 	);
-	assert.equal(
-		derive().purchasable,
-		false,
-		"derive 之後仍必須是 false —— 這是畫面真正吃到的值",
+	assert.ok(
+		derive().view.skus.every((sku) => !sku.available),
+		"derive 之後每個規格仍必須不可購買 —— 這是畫面真正吃到的值",
 	);
 
 	assert.equal(
@@ -287,7 +280,8 @@ test("預覽映射：purchasable=false 必須傳到 derive 之後（漏掉＝草
 			statusLabel: "已啟用",
 			purchasable: true,
 			publicationState: "published",
-		}).purchasable,
+			skus: DETAIL.skus.map((sku) => ({ ...sku, stockQty: "10" })),
+		}).view.skus.every((sku) => sku.available),
 		true,
 	);
 });

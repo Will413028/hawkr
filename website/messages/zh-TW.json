@@ -45,6 +45,11 @@
 			"title": "商品評價",
 			"body": "評價暫時無法載入，請稍後再試。",
 			"reload": "重新載入"
+		},
+		"detail": {
+			"skuDefault": "預設",
+			"skuIndexed": "規格 {n}",
+			"uncategorized": "未分類"
 		}
 	},
 	"seller": {

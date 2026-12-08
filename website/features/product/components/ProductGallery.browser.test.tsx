@@ -1,15 +1,21 @@
+import { create } from "@bufbuild/protobuf";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { __setEnvForTest, getEnv } from "@/lib/config/env";
+import { __setEnvForTest } from "@/lib/config/env";
 import { renderWithIntl } from "@/tests/browser/render";
 import ProductGallery from "./ProductGallery";
 
 const thumbnails = ["#b8441f", "#e4572e", "#1f2933", "#1e5fab"].map(
 	(color, index) =>
-		`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="525"><rect width="700" height="525" fill="${color}"/><text x="350" y="285" text-anchor="middle" font-size="64" fill="white">${index + 1}</text></svg>`)}`,
+		create(ImageSchema, {
+			uriTemplate: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="525"><rect width="700" height="525" fill="${color}"/><text x="350" y="285" text-anchor="middle" font-size="64" fill="white">${index + 1}</text></svg>`)}`,
+		}),
 );
-const fixtureThumbnails = [1, 2, 3, 4].map(
-	(index) => `public/product/gallery-fixture/${index}.svg`,
+const fixtureThumbnails = [1, 2, 3, 4].map((index) =>
+	create(ImageSchema, {
+		uriTemplate: `${window.location.origin}/i/{preset}/public/product/gallery-fixture/${index}.svg`,
+	}),
 );
 
 function thumbnailButton(index: number) {
@@ -36,7 +42,7 @@ describe("ProductGallery", () => {
 	it("marks the clicked thumbnail as pressed", async () => {
 		renderWithIntl(
 			<ProductGallery
-				thumbnails={thumbnails}
+				images={thumbnails}
 				productName="商品圖片測試"
 				tags={[]}
 			/>,
@@ -46,14 +52,9 @@ describe("ProductGallery", () => {
 	});
 
 	it("marks the clicked thumbnail as pressed with local gateway fixtures", async () => {
-		__setEnvForTest({
-			...getEnv(),
-			flavor: "dev",
-			mediaBaseUrl: window.location.origin,
-		});
 		renderWithIntl(
 			<ProductGallery
-				thumbnails={fixtureThumbnails}
+				images={fixtureThumbnails}
 				productName="商品圖片測試"
 				tags={[]}
 			/>,
@@ -65,7 +66,7 @@ describe("ProductGallery", () => {
 	it("moves between cards with arrow, End and Home keys", async () => {
 		renderWithIntl(
 			<ProductGallery
-				thumbnails={thumbnails}
+				images={thumbnails}
 				productName="商品圖片測試"
 				tags={["當季"]}
 			/>,

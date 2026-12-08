@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import * as Sentry from "@sentry/nextjs";
 import { cacheLife, cacheTag } from "next/cache";
-import { listCategories } from "@/lib/catalog/public";
+import { getProduct, listCategories } from "@/lib/catalog/public";
 import { getEnv } from "@/lib/config/env";
 import { fetchRecommendedStores } from "@/lib/discovery/recommended";
 import { defaultLocale } from "@/lib/intl/locales";
@@ -23,12 +23,7 @@ import { fetchPopularHashtags } from "@/lib/search/repo";
 import { fetchAllStoresForSitemap } from "@/lib/seller/list-stores";
 import { fetchPublicStore } from "@/lib/seller/public-store";
 import { PUBLIC_CACHE_TAGS, productTag, sellerTag } from "@/lib/seo/tags";
-import {
-	fetchHotProducts,
-	fetchProducts,
-	fetchPublicProduct,
-	fetchSellerProducts,
-} from "./index";
+import { fetchHotProducts, fetchProducts, fetchSellerProducts } from "./index";
 import { prerenderSafe } from "./prerender";
 
 export const CACHE_TTL = {
@@ -125,10 +120,14 @@ async function readProduct(id: string) {
 	"use cache";
 	cacheTag(productTag(id));
 	applyCacheTier("COMMERCE_LIVE");
-	return fillFetch("product", () => fetchPublicProduct(id), {
-		key: ["product", id],
-		endpoint: "/public/products/{id}",
-	});
+	return fillFetch(
+		"product",
+		() => getProduct(id, { locale: defaultLocale, signal: upstreamSignal() }),
+		{
+			key: ["product", id],
+			endpoint: "CatalogPublicService/GetProduct",
+		},
+	);
 }
 
 async function readStore(storeCode: string) {

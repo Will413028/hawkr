@@ -80,16 +80,13 @@ test("seller and product metadata never emit raw backend image URLs", () => {
 		/images:[\s\S]{0,100}\{ url: s\.(?:coverImage|bannerUrl|avatar|logo_url)/,
 	);
 
-	for (const route of [product]) {
-		assert.match(
-			route,
-			/const imgUrl = buildImageUrl\(product\.imageKey, "detail"\);/,
-		);
-		assert.doesNotMatch(route, /product\.images\?\.\[0\]/);
-		assert.doesNotMatch(route, /const imgUrl = product\.imageKey/);
-	}
 	assert.match(
 		product,
-		/const image = buildImageUrl\(product\.imageKey, "detail"\);[\s\S]*?productSchema\(\{[\s\S]*?image,/,
+		/images: socialImages\(imageUri\(view\.images\[0\], "detail"\) \?\? ""\)/,
 	);
+	assert.match(
+		product,
+		/productSchema\(\{[\s\S]*?image: imageUri\(view\.images\[0\], "detail"\) \?\? "",/,
+	);
+	assert.doesNotMatch(product, /imageKey|buildImageUrl/);
 });

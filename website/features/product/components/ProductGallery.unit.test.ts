@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { create } from "@bufbuild/protobuf";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import {
 	act,
 	cleanup,
@@ -94,10 +96,20 @@ function detailAt(index: number): HTMLImageElement {
 	return image;
 }
 
+function apiImages(values: string[]) {
+	return values.map((value) =>
+		create(ImageSchema, {
+			uriTemplate: /^https?:/.test(value)
+				? value
+				: value.trim() && `${MEDIA_BASE}/i/{preset}/${value}`,
+		}),
+	);
+}
+
 function renderGallery(thumbnails = images) {
 	return render(
 		createElement(ProductGallery, {
-			thumbnails,
+			images: apiImages(thumbnails),
 			productName: "在地番茄",
 		}),
 	);
@@ -153,7 +165,7 @@ describe("ProductGallery measured media", () => {
 	it("renders only reusable previews before the browser measures the box", () => {
 		const html = renderToString(
 			createElement(ProductGallery, {
-				thumbnails: [images[0]],
+				images: apiImages([images[0]]),
 				productName: "在地番茄",
 			}),
 		);
@@ -354,7 +366,13 @@ describe("ProductGallery measured media", () => {
 	it("keeps controls available before loading, deduplicates and caps the gallery", () => {
 		render(
 			createElement(ProductGallery, {
-				thumbnails: ["", " ", images[0], ...images, "public/product/extra.jpg"],
+				images: apiImages([
+					"",
+					" ",
+					images[0],
+					...images,
+					"public/product/extra.jpg",
+				]),
 				productName: "在地番茄",
 				tags: ["在地", "當季"],
 			}),

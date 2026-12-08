@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import ProductUnavailableView from "@/features/product/ProductUnavailableView";
-import { getCachedProduct } from "@/lib/api/cached";
+import { getCachedCategoryTree, getCachedProduct } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
 import ProductReviewsSkeleton from "./components/ProductReviewsSkeleton";
 import ProductSellerIntro from "./components/ProductSellerIntro";
-import {
-	deriveDetailLayoutProps,
-	getProductSellerStoreId,
-} from "./deriveDetailLayoutProps";
-import ProductDetailLayout from "./ProductDetailLayout";
+import { productDetailView } from "./detailView";
+import ProductDetailLayout, {
+	productSellerRecord,
+} from "./ProductDetailLayout";
 import ReviewsAsync from "./ReviewsAsync";
 import SellerIntroAsync from "./SellerIntroAsync";
 
@@ -17,14 +16,18 @@ interface Props {
 }
 
 export default async function ProductDetailPage({ productId: id }: Props) {
-	const product = await getCachedProduct(id).catch(prerenderSafe(null));
+	const [product, categories] = await Promise.all([
+		getCachedProduct(id).catch(prerenderSafe(null)),
+		getCachedCategoryTree().catch(prerenderSafe([])),
+	]);
 
 	if (!product) {
 		return <ProductUnavailableView productId={id} />;
 	}
 
-	const sellerStoreId = getProductSellerStoreId(product);
-	const productSeller = (product as Record<string, unknown>).seller;
+	const view = productDetailView(product, categories);
+	const sellerStoreId = view.store?.id ?? "";
+	const productSeller = productSellerRecord(view);
 	const sellerIntroSlot = sellerStoreId ? (
 		<Suspense
 			key="seller-intro"
@@ -48,18 +51,12 @@ export default async function ProductDetailPage({ productId: id }: Props) {
 		</Suspense>
 	);
 
-	const derived = deriveDetailLayoutProps({
-		product: product as Record<string, unknown>,
-		seller: null,
-		sellerStats: null,
-		reviewsResult: null,
-		descriptionImageDimEntries: [],
-	});
-
 	return (
 		<ProductDetailLayout
+			view={view}
 			productId={id}
-			{...derived}
+			reviews={[]}
+			reviewTotal={view.reviewCount}
 			sellerIntroSlot={sellerIntroSlot}
 			reviewsSlot={reviewsSlot}
 		/>

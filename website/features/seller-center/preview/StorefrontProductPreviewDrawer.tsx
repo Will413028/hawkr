@@ -53,7 +53,6 @@ function ProductPreviewDetail({ data }: { data: ProductPreviewView }) {
 		seller: product.seller,
 		sellerStats,
 		reviewsResult: data.reviewsResult,
-		descriptionImageDimEntries: [],
 	});
 
 	return (

@@ -1,49 +1,27 @@
 "use client";
 
+import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
-import SellerSidebarIcon from "@/components/shared/SellerSidebarIcon";
 import { Stars } from "@/components/ui/Stars";
 import ProductBackButton from "@/features/product/components/ProductBackButton";
 import ProductGallery from "@/features/product/components/ProductGallery";
-import ProductPurchaseBox, {
-	type PurchaseBoxSku,
-} from "@/features/product/components/ProductPurchaseBox";
+import ProductPurchaseBox from "@/features/product/components/ProductPurchaseBox";
 import ProductReviewsSection from "@/features/product/components/ProductReviewsSection";
 import ProductSellerIntro from "@/features/product/components/ProductSellerIntro";
 import { ProductViewTracker } from "@/features/product/ProductViewTracker";
 import ReportMenu from "@/features/report/ReportMenu";
-import { ossImageUrl, resolveCdnUrl } from "@/lib/media/cdn";
-import { parseRating } from "@/lib/products/rating";
-import { sanitizeBlockStyle } from "@/lib/products/seller-repo";
+import { imageUri } from "@/lib/media/image";
+import type { ProductDetailView } from "./detailView";
 
 export interface ProductDetailLayoutProps {
-	product: Record<string, unknown>;
-	seller: unknown;
-	sellerStats: unknown;
-	productSeller: unknown;
+	view: ProductDetailView;
+	productId: string;
+	seller?: unknown;
+	sellerStats?: unknown;
 	reviews: ProductReview[];
 	reviewTotal: number;
-	purchasable: boolean;
-
-	descriptionImageDims: Map<
-		Record<string, unknown>,
-		{ width: number; height: number } | null
-	>;
-	thumbnails: string[];
-	skus: PurchaseBoxSku[];
-	enabledCarriers: ReadonlyArray<{
-		method: string;
-		label: string;
-	}>;
-	shippingNote: string;
-	categoryName: string;
-	categoryTrail: string[];
-	sellerStoreId: string;
-	purchaseUnit: string;
-	productId: string;
-	descriptionBlocks: Array<Record<string, unknown>>;
 	previewMode?: boolean;
 
 	sellerIntroSlot?: ReactNode;
@@ -67,223 +45,125 @@ export interface ProductReview {
 	isMine?: boolean;
 }
 
-function textOrEmpty(value: unknown): string {
-	return typeof value === "string" ? value.trim() : "";
+export function productSellerRecord(view: ProductDetailView) {
+	const store = view.store;
+	if (!store) return null;
+	return {
+		storeId: store.id,
+		storeCode: store.storeCode,
+		name: store.name,
+		logoUrl: imageUri(store.logo, "avatar") ?? "",
+		address: store.location,
+	};
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-	return value && typeof value === "object"
-		? (value as Record<string, unknown>)
-		: {};
-}
-
-function descriptionImageRaw(block: Record<string, unknown>): string {
-	return textOrEmpty(block.imageUrl) || textOrEmpty(block.imageKey);
-}
-
-const HEX6 = /^#[0-9a-fA-F]{6}$/;
-const HTTP_URL = /^https?:\/\//i;
-
-function renderDescRuns(runsRaw: unknown, keyBase: string): React.ReactNode {
-	if (!Array.isArray(runsRaw)) return null;
-	return runsRaw.map((r, i) => {
-		const run = asRecord(r);
-		const text = typeof run.text === "string" ? run.text : "";
-		if (!text) return null;
-		const style: React.CSSProperties = {};
-		if (run.bold === true) style.fontWeight = 700;
-		if (run.italic === true) style.fontStyle = "italic";
-		if (run.underline === true) style.textDecoration = "underline";
-		if (typeof run.color === "string" && HEX6.test(run.color)) {
-			style.color = run.color;
-		}
-		const key = `${keyBase}-r${i}`;
-		if (typeof run.href === "string" && HTTP_URL.test(run.href)) {
+function DescriptionBlock({
+	block,
+	keyBase,
+	productName,
+}: {
+	block: ProductDescriptionBlock["block"];
+	keyBase: string;
+	productName: string;
+}) {
+	switch (block.case) {
+		case "paragraph":
 			return (
-				<a
-					key={key}
-					href={run.href}
-					target="_blank"
-					rel="noopener noreferrer nofollow"
-					className="text-hk-primary underline"
-					style={style}
-				>
-					{text}
-				</a>
+				<p className="whitespace-pre-wrap break-words m-0">{block.value}</p>
+			);
+		case "bulletList":
+			return (
+				<ul className="list-disc pl-6 space-y-1 break-words m-0">
+					{block.value.items.map((item, i) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: list items are positional
+						<li key={`${keyBase}-li${i}`}>{item}</li>
+					))}
+				</ul>
+			);
+		case "table":
+			return (
+				<div className="overflow-x-auto">
+					<table className="w-full border-collapse text-[0.95rem]">
+						<tbody>
+							{block.value.rows.map((row, ri) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: table rows are positional
+								<tr key={`${keyBase}-row${ri}`}>
+									{row.cells.map((cell, ci) => (
+										<td
+											// biome-ignore lint/suspicious/noArrayIndexKey: table cells are positional
+											key={`${keyBase}-c${ri}-${ci}`}
+											className="border px-3 py-2 align-top break-words"
+										>
+											{cell}
+										</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			);
+		case "image": {
+			const src = imageUri(block.value.image, "detail");
+			if (!src) return null;
+			return (
+				// biome-ignore lint/performance/noImgElement: description images carry no dimensions
+				<img
+					src={src}
+					alt={block.value.alt.trim() || productName}
+					width={800}
+					height={600}
+					loading="eager"
+					className="product-detail-layout__description-image block h-auto w-full max-w-full"
+					style={{
+						display: "block",
+						width: "100%",
+						maxWidth: "100%",
+						height: "auto",
+						aspectRatio: "auto 4 / 3",
+					}}
+				/>
 			);
 		}
-		return (
-			<span key={key} style={style}>
-				{text}
-			</span>
-		);
-	});
-}
-
-function DescriptionTable({
-	tableJson,
-	keyBase,
-}: {
-	tableJson: unknown;
-	keyBase: string;
-}) {
-	if (typeof tableJson !== "string") return null;
-	let model: { withHeadings?: boolean; rows?: unknown } | null = null;
-	try {
-		model = JSON.parse(tableJson);
-	} catch {
-		return null;
+		default:
+			return null;
 	}
-	const rows = Array.isArray(model?.rows) ? (model.rows as unknown[]) : [];
-	if (rows.length === 0) return null;
-	const withHeadings = model?.withHeadings === true;
-	return (
-		<div className="overflow-x-auto">
-			<table className="w-full border-collapse text-[0.95rem]">
-				<tbody>
-					{rows.map((row, ri) => {
-						const cells = Array.isArray(row) ? (row as unknown[]) : [];
-						const isHead = withHeadings && ri === 0;
-						return (
-							// biome-ignore lint/suspicious/noArrayIndexKey: table rows are positional
-							<tr key={`${keyBase}-row${ri}`}>
-								{cells.map((cell, ci) => {
-									const cellRecord = asRecord(cell);
-									const cellRuns = cellRecord.runs;
-									const textAlign =
-										cellRecord.textAlign === "center" ||
-										cellRecord.textAlign === "right"
-											? cellRecord.textAlign
-											: undefined;
-									const cls = `border px-3 py-2 align-top break-words ${
-										isHead ? "font-bold text-hk-heading" : ""
-									}`;
-									const cellKey = `${keyBase}-c${ri}-${ci}`;
-									return isHead ? (
-										<th
-											key={cellKey}
-											className={cls}
-											scope="col"
-											style={textAlign ? { textAlign } : undefined}
-										>
-											{renderDescRuns(cellRuns, cellKey)}
-										</th>
-									) : (
-										<td
-											key={cellKey}
-											className={cls}
-											style={textAlign ? { textAlign } : undefined}
-										>
-											{renderDescRuns(cellRuns, cellKey)}
-										</td>
-									);
-								})}
-							</tr>
-						);
-					})}
-				</tbody>
-			</table>
-		</div>
-	);
-}
-
-function DescriptionList({
-	listJson,
-	keyBase,
-}: {
-	listJson: unknown;
-	keyBase: string;
-}) {
-	if (typeof listJson !== "string") return null;
-	let model: {
-		ordered?: boolean;
-		items?: unknown;
-		textAlign?: unknown;
-	} | null = null;
-	try {
-		model = JSON.parse(listJson);
-	} catch {
-		return null;
-	}
-	const items = Array.isArray(model?.items) ? (model.items as unknown[]) : [];
-	if (items.length === 0) return null;
-	const ordered = model?.ordered === true;
-	const textAlign =
-		model?.textAlign === "center" || model?.textAlign === "right"
-			? model.textAlign
-			: undefined;
-	const cls = `${ordered ? "list-decimal" : "list-disc"} ${
-		textAlign ? "list-inside pl-0" : "pl-6"
-	} space-y-1 break-words`;
-	const lis = items.map((item, ii) => {
-		const itemRuns = asRecord(item).runs;
-		const itemKey = `${keyBase}-li${ii}`;
-		return <li key={itemKey}>{renderDescRuns(itemRuns, itemKey)}</li>;
-	});
-	return ordered ? (
-		<ol className={cls} style={textAlign ? { textAlign } : undefined}>
-			{lis}
-		</ol>
-	) : (
-		<ul className={cls} style={textAlign ? { textAlign } : undefined}>
-			{lis}
-		</ul>
-	);
-}
-
-function extractGalleryTags(product: Record<string, unknown>): string[] {
-	const candidates: unknown[] = [product.hashtags, product.tags];
-	for (const raw of candidates) {
-		if (!Array.isArray(raw)) continue;
-		const tags = raw
-			.map((t) => {
-				if (typeof t === "string") return t;
-				if (t && typeof t === "object") {
-					const rec = t as Record<string, unknown>;
-					return textOrEmpty(rec.name ?? rec.label ?? rec.tag ?? rec.value);
-				}
-				return "";
-			})
-			.map((s) => s.trim())
-			.filter(Boolean);
-		if (tags.length > 0) return tags;
-	}
-	return [];
 }
 
 export default function ProductDetailLayout({
-	product,
+	view,
+	productId,
 	seller,
 	sellerStats,
-	productSeller,
 	reviews,
 	reviewTotal,
-	purchasable,
-	descriptionImageDims,
-	thumbnails,
-	skus,
-	enabledCarriers,
-	shippingNote,
-	categoryName,
-	categoryTrail,
-	sellerStoreId,
-	purchaseUnit,
-	productId,
-	descriptionBlocks,
 	previewMode = false,
 	sellerIntroSlot,
 	reviewsSlot,
 }: ProductDetailLayoutProps) {
-	const productName = textOrEmpty(product.name) || "—";
-	const productOrigin =
-		textOrEmpty(product.origin) ||
-		textOrEmpty(asRecord(product.seller).address) ||
-		"台灣";
-	const sellerAddress = textOrEmpty(asRecord(product.seller).address) || "台灣";
-	const sellerNameForCart =
-		textOrEmpty(asRecord(product.seller).name) || "Hawkr 選品";
-	const firstDescContent = textOrEmpty(descriptionBlocks[0]?.content);
-	const productImage = thumbnails[0];
+	const productName = view.title.trim() || "—";
+	const sellerStoreId = view.store?.id ?? "";
+	const sellerLocation = view.store?.location ?? "";
+	const sellerNameForCart = view.store?.name || "Hawkr 選品";
+	const categoryTrail = view.categoryTrail.map((c) => c.name);
+	const t = useTranslations("product.detail");
+	const categoryName = categoryTrail.at(-1) ?? t("uncategorized");
+	const skus = view.skus.map((sku, i) =>
+		sku.name
+			? sku
+			: {
+					...sku,
+					name:
+						view.skus.length === 1
+							? t("skuDefault")
+							: t("skuIndexed", { n: i + 1 }),
+				},
+	);
+	const firstParagraph = view.description.find(
+		(d) => d.block.case === "paragraph",
+	)?.block.value;
+	const summary = typeof firstParagraph === "string" ? firstParagraph : "";
+	const rating = view.ratingAverage;
 
 	return (
 		<section
@@ -345,9 +225,9 @@ export default function ProductDetailLayout({
 			<div className="product-detail-layout__card public-section-surface rounded-[36px] p-10 border-[3px] border-hk-border-soft mb-8 max-lg:p-7 max-lg:rounded-[28px] max-md:p-5 max-md:rounded-hk-xl max-md:border-2 glass-card">
 				<div className="product-detail-layout__hero grid grid-cols-2 gap-12 items-start max-lg:grid-cols-1 max-lg:gap-8">
 					<ProductGallery
-						thumbnails={thumbnails}
+						images={view.images}
 						productName={productName}
-						tags={extractGalleryTags(product)}
+						tags={view.tags}
 					/>
 
 					<div className="flex flex-col gap-3">
@@ -377,17 +257,13 @@ export default function ProductDetailLayout({
 											sellerId={sellerStoreId}
 											seller={seller}
 											sellerStats={sellerStats}
-											productSeller={productSeller}
+											productSeller={productSellerRecord(view)}
 										/>
 									))
 								: null}
 						</div>
-						<div className="text-sm text-hk-body font-medium">
-							產地：{productOrigin}
-						</div>
-
-						<div className="flex flex-col gap-2 my-1">
-							<div className="flex items-center gap-2 text-sm text-hk-body">
+						{sellerLocation ? (
+							<div className="flex items-center gap-2 text-sm text-hk-body my-1">
 								<svg
 									width="16"
 									height="16"
@@ -401,48 +277,13 @@ export default function ProductDetailLayout({
 									<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
 									<circle cx="12" cy="10" r="3" />
 								</svg>
-								<span>{sellerAddress}</span>
+								<span>{sellerLocation}</span>
 							</div>
-							<div className="flex items-center flex-wrap gap-2 text-sm text-hk-body">
-								<SellerSidebarIcon
-									name="truck"
-									size={16}
-									className="shrink-0 text-[var(--action-primary)]"
-									focusable="false"
-								/>
-								{enabledCarriers.map((c) => (
-									<span
-										key={c.method}
-										className="inline-flex items-center justify-center h-6 px-1.5 flex-shrink-0 bg-white border border-divider rounded-[6px] overflow-hidden text-xs font-semibold leading-none text-hk-ink-950 dark:bg-white dark:border-[#f5dea5]/32"
-										title={c.label}
-									>
-										{c.label}
-									</span>
-								))}
-							</div>
-							{shippingNote ? (
-								<div className="flex items-center gap-2 text-sm text-hk-body">
-									<svg
-										width="16"
-										height="16"
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="var(--action-primary)"
-										strokeWidth="2"
-										aria-hidden="true"
-										focusable="false"
-									>
-										<rect x="1" y="3" width="15" height="13" />
-										<polygon points="23 7 16 12 16 4 23 7" />
-									</svg>
-									<span>{shippingNote}</span>
-								</div>
-							) : null}
-						</div>
+						) : null}
 
 						<div className="flex items-center gap-2.5">
 							{(() => {
-								const r = parseRating(product.rating);
+								const r = rating;
 								if (r == null) {
 									return (
 										<span className="text-sm text-hk-muted">尚無評價</span>
@@ -473,126 +314,42 @@ export default function ProductDetailLayout({
 							})()}
 						</div>
 
-						<p className="text-sm text-hk-body leading-[1.6] m-0">
-							{firstDescContent || textOrEmpty(product.origin) || ""}
-						</p>
+						<p className="text-sm text-hk-body leading-[1.6] m-0">{summary}</p>
 
 						<ProductPurchaseBox
 							item={{
 								id: productId,
 								name: productName,
-								image: productImage,
+								image: imageUri(view.images[0], "card"),
 								sellerName: sellerNameForCart,
 								href: previewMode
 									? `#preview-${productId}`
 									: `/products/${productId}`,
 							}}
 							skus={skus}
-							unit={purchaseUnit}
-							purchasable={purchasable}
-							publicationState={textOrEmpty(product.publicationState)}
-							initialRestockSubscribed={Boolean(
-								(product as { isRestockSubscribed?: boolean })
-									.isRestockSubscribed,
-							)}
 							previewMode={previewMode}
 						/>
 					</div>
 				</div>
 			</div>
 
-			{descriptionBlocks.length ? (
+			{view.description.length ? (
 				<div className="mb-8">
 					<h2 className="text-[1.375rem] font-bold text-hk-heading m-0 mb-4">
 						詳細說明
 					</h2>
 					<div className="public-section-surface bg-white/85 backdrop-blur-[12px] border-[1.5px] border-white/60 rounded-hk-xl py-7 px-8 max-md:p-5 max-md:rounded-2xl dark:bg-white/4 dark:backdrop-blur-[12px] dark:backdrop-saturate-[120%] dark:border-[#f5dea5]/14">
-						{descriptionBlocks.map((block, index) => {
-							const blockKey = [
-								"desc",
-								block.type || "block",
-								block.id ||
-									block.imageUrl ||
-									block.imageKey ||
-									String(block.content || "").slice(0, 24) ||
-									"item",
-								index,
-							].join("-");
-							if (block.type === "table") {
-								return (
-									<div key={blockKey} className={index > 0 ? "mt-[14px]" : ""}>
-										<DescriptionTable
-											tableJson={block.tableJson}
-											keyBase={blockKey}
-										/>
-									</div>
-								);
-							}
-							if (block.type === "list") {
-								return (
-									<div key={blockKey} className={index > 0 ? "mt-[14px]" : ""}>
-										<DescriptionList
-											listJson={block.listJson}
-											keyBase={blockKey}
-										/>
-									</div>
-								);
-							}
-							if (block.type === "text") {
-								const blockStyle = sanitizeBlockStyle(block.style);
-								const runs = block.runs;
-								return (
-									<p
-										key={blockKey}
-										className={`whitespace-pre-wrap break-words ${index > 0 ? "mt-[14px]" : ""}`}
-										style={blockStyle}
-									>
-										{Array.isArray(runs) && runs.length > 0
-											? renderDescRuns(runs, blockKey)
-											: textOrEmpty(block.content)}
-									</p>
-								);
-							}
-							if (block.type === "image") {
-								const rawSrc = descriptionImageRaw(block);
-								if (!rawSrc) return null;
-								const alt = textOrEmpty(block.alt) || productName;
-								const dims = descriptionImageDims.get(block);
-								if (dims) {
-									return (
-										<AppImage
-											key={blockKey}
-											src={resolveCdnUrl(rawSrc)}
-											alt={alt}
-											width={dims.width}
-											height={dims.height}
-											sizes="(max-width: 768px) 100vw, 700px"
-											loading="eager"
-											className="product-detail-layout__description-image block h-auto w-full max-w-full"
-										/>
-									);
-								}
-								return (
-									// biome-ignore lint/performance/noImgElement: description image without resolvable dimensions
-									<img
-										key={blockKey}
-										src={ossImageUrl(rawSrc, "productDetail")}
-										alt={alt}
-										width={800}
-										height={600}
-										loading="eager"
-										className="product-detail-layout__description-image block h-auto w-full max-w-full"
-										style={{
-											display: "block",
-											width: "100%",
-											maxWidth: "100%",
-											height: "auto",
-											aspectRatio: "auto 4 / 3",
-										}}
+						{view.description.map((d, index) => {
+							const blockKey = `desc-${d.block.case ?? "block"}-${index}`;
+							return (
+								<div key={blockKey} className={index > 0 ? "mt-[14px]" : ""}>
+									<DescriptionBlock
+										block={d.block}
+										keyBase={blockKey}
+										productName={productName}
 									/>
-								);
-							}
-							return null;
+								</div>
+							);
 						})}
 					</div>
 				</div>

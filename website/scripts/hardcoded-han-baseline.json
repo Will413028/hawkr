@@ -3658,12 +3658,10 @@
 	"features/product/ProductDetailLayout.tsx": {
 		"Hawkr 選品": 1,
 		"則評價)": 1,
-		"台灣": 2,
 		"商品分類 /": 1,
 		"商品路徑": 1,
 		"尚無評價": 1,
 		"查看 ${} 則商品評價": 1,
-		"產地：": 1,
 		"詳細說明": 1
 	},
 	"features/product/ProductUnavailableView.tsx": {
@@ -3744,13 +3742,7 @@
 		"查看 ${} 的店家頁": 1
 	},
 	"features/product/deriveDetailLayoutProps.ts": {
-		"件": 1,
-		"宅配": 1,
-		"店到店": 1,
-		"未分類": 1,
-		"滿 NT$ ${} 免運": 1,
 		"規格 ${}": 1,
-		"賣家負擔運費": 1,
 		"預設": 1
 	},
 	"features/search/SearchClient.tsx": {
@@ -8714,7 +8706,6 @@
 	},
 	"lib/seo/product-summary.ts": {
 		"分類 ${}": 1,
-		"產地 ${}": 1,
 		"由 ${} 供應": 1
 	},
 	"lib/seo/store-summary.ts": {

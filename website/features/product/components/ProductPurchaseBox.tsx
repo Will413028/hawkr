@@ -6,6 +6,7 @@ import AppIcon from "@/components/shared/AppIcon";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import { emitCartToast } from "@/components/shared/CartSnackbar";
 import Button from "@/components/ui/Button";
+import type { DetailSku } from "@/features/product/detailView";
 import { useAuth } from "@/lib/auth/context";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
 import { addToCart, CartError, type CartInput } from "@/lib/cart";
@@ -20,18 +21,7 @@ import {
 } from "@/lib/restock-subscriptions/repo";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
-export interface PurchaseBoxSku {
-	id: string;
-	name: string;
-
-	price: number;
-
-	listPrice?: number;
-
-	unit?: string;
-
-	stock?: number;
-}
+export type PurchaseBoxSku = DetailSku;
 
 function buyNowErrorMessage(err: unknown): string {
 	if (err instanceof CartError) {
@@ -56,9 +46,6 @@ interface ProductPurchaseBoxProps {
 
 	initialRestockSubscribed?: boolean;
 
-	purchasable?: boolean;
-	publicationState?: string;
-
 	previewMode?: boolean;
 }
 
@@ -79,8 +66,7 @@ export default function ProductPurchaseBox({
 	promoText,
 	freeShippingNote,
 	initialRestockSubscribed = false,
-	purchasable = true,
-	publicationState,
+
 	previewMode = false,
 }: ProductPurchaseBoxProps) {
 	const router = useObservedRouter("product_purchase_box");
@@ -120,8 +106,7 @@ export default function ProductPurchaseBox({
 	const restockPendingRef = React.useRef(false);
 	const selectedStock = selected?.stock;
 	const purchaseAvailability = derivePurchaseAvailability({
-		publicationState,
-		purchasable,
+		available: selected?.available ?? false,
 		stock: selectedStock,
 	});
 	const outOfStock = purchaseAvailability.unavailable;
@@ -211,7 +196,7 @@ export default function ProductPurchaseBox({
 		productId: item.id,
 		skuId: selected.id,
 		price: String(unitPrice),
-		unit: formatUnitLabel(selected.unit || unit),
+		unit: formatUnitLabel(unit),
 		quantity,
 	};
 

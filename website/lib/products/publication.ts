@@ -1,8 +1,3 @@
-export const PUBLICATION_STATE = {
-	PUBLIC: "4012",
-	TEMPORARILY_UNAVAILABLE: "4013",
-} as const;
-
 export interface PurchaseAvailability {
 	unavailable: boolean;
 	canSubscribeRestock: boolean;
@@ -10,21 +5,16 @@ export interface PurchaseAvailability {
 }
 
 export function derivePurchaseAvailability({
-	publicationState,
-	purchasable,
+	available,
 	stock,
 }: {
-	publicationState?: string;
-	purchasable?: boolean;
+	available: boolean;
 	stock?: number;
 }): PurchaseAvailability {
-	const temporarilyUnavailable =
-		publicationState === PUBLICATION_STATE.TEMPORARILY_UNAVAILABLE &&
-		purchasable === false;
 	const soldOut = typeof stock === "number" && stock <= 0;
 	return {
-		unavailable: purchasable === false || soldOut,
-		canSubscribeRestock: soldOut && !temporarilyUnavailable,
-		label: temporarilyUnavailable ? "暫不可購買" : "已售完",
+		unavailable: !available,
+		canSubscribeRestock: !available && soldOut,
+		label: !available && !soldOut ? "暫不可購買" : "已售完",
 	};
 }
