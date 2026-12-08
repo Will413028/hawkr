@@ -577,7 +577,10 @@ func TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges(t *testing.T) {
 	str := func(v string) *string { return &v }
 	start := updateTime()
 	f.now = f.now.Add(time.Hour)
-	save(UpdateProfileInput{ContactName: str("王小明"), ContactMobile: str("0912345678"), SupportEmail: str("owner@example.com")})
+	save(UpdateProfileInput{ContactName: str("李大華"), ContactMobile: str("0987654321"), SupportEmail: str("other@example.com")})
+	if row := f.storeRow(t, a.StoreID); !row.UpdatedAt.Equal(f.now) {
+		t.Fatalf("測試前提：聯絡資料要真的寫入，updated_at=%v want %v", row.UpdatedAt, f.now)
+	}
 	if got := updateTime(); !got.Equal(start) {
 		t.Fatalf("非公開欄位改變不動 update_time：%v -> %v", start, got)
 	}
