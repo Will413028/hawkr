@@ -468,37 +468,35 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminsocialconnect.NewSocialAdminServiceHandler(socialAdmin, opts...))
 	blocking := blocks.Sources{Authors: deps.Social, Reviews: deps.Review, Messages: deps.IM, Identities: blocks.Identities{Buyers: deps.Buyer, Stores: deps.Seller}}
 	buyerPorts := deps.BuyerPorts
-	if deps.Catalog != nil {
-		catalogPresenter, err := httpcatalog.NewPresenter(deps.Seller, stats, deps.Images)
-		if err != nil {
-			return nil, err
-		}
-		buyerPorts.Followed = httpbuyer.FollowedProducts{Follows: deps.Buyer, Catalog: deps.Catalog, Cards: catalogPresenter, Now: now}
-		catalogPublic, err := httpcatalog.NewPublic(deps.Catalog, catalogPresenter, now)
-		if err != nil {
-			return nil, err
-		}
-		add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
-		catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Images, deps.Logger)
-		if err != nil {
-			return nil, err
-		}
-		add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, opts...))
-		catalogDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpcatalog.DelegatedDeclaration)
-		if err != nil {
-			return nil, err
-		}
-		delegatedCatalog, err := httpcatalog.NewDelegated(deps.Delegation, deps.Catalog, deps.Images, deps.Logger)
-		if err != nil {
-			return nil, err
-		}
-		add(catalogv1alpha1connect.NewCatalogDelegatedServiceHandler(delegatedCatalog, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
-		catalogAdmin, err := httpcatalog.NewAdmin(deps.Catalog, deps.Images)
-		if err != nil {
-			return nil, err
-		}
-		add(admincatalogconnect.NewCatalogAdminServiceHandler(catalogAdmin, opts...))
+	catalogPresenter, err := httpcatalog.NewPresenter(deps.Seller, stats, deps.Images)
+	if err != nil {
+		return nil, err
 	}
+	buyerPorts.Followed = httpbuyer.FollowedProducts{Follows: deps.Buyer, Catalog: deps.Catalog, Cards: catalogPresenter, Now: now}
+	catalogPublic, err := httpcatalog.NewPublic(deps.Catalog, catalogPresenter, now)
+	if err != nil {
+		return nil, err
+	}
+	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
+	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Images, deps.Logger)
+	if err != nil {
+		return nil, err
+	}
+	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, opts...))
+	catalogDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpcatalog.DelegatedDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	delegatedCatalog, err := httpcatalog.NewDelegated(deps.Delegation, deps.Catalog, deps.Images, deps.Logger)
+	if err != nil {
+		return nil, err
+	}
+	add(catalogv1alpha1connect.NewCatalogDelegatedServiceHandler(delegatedCatalog, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
+	catalogAdmin, err := httpcatalog.NewAdmin(deps.Catalog, deps.Images)
+	if err != nil {
+		return nil, err
+	}
+	add(admincatalogconnect.NewCatalogAdminServiceHandler(catalogAdmin, opts...))
 	buyerApp, err := httpbuyer.NewApp(deps.Buyer, deps.Images, buyerPorts, stats, blocking)
 	if err != nil {
 		return nil, err

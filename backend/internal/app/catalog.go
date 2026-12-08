@@ -132,6 +132,10 @@ func subscribeCatalogFavorites(bus *events.Bus, module *catalog.Module) {
 	})
 }
 
+func subscribeCatalogStoreRetired(bus *events.Bus, module *catalog.Module) {
+	events.SubscribeNamed(bus, "catalog.store_retired", module.OnStoreRetired)
+}
+
 func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {
 	events.Subscribe(bus, func(ctx context.Context, event seller.MeasureCreated) error {
 		return module.OnMeasureCreated(ctx, event)

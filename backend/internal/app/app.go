@@ -450,6 +450,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		ImageAI:      imageAIModule,
 		Ready:        d.Ping,
 		Social:       socialModule,
+		Catalog:      catalogModule,
 		Review:       reviewModule,
 		IM:           imModule,
 		CRM:          crmModule,
@@ -764,6 +765,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	river.AddWorker(registry.workers, deps.Revalidate)
 	registry.addWorkers(deps.Media.AddWorkers)
 	registry.addWorkers(deps.ContentMatch.AddWorkers)
+	registry.addWorkers(deps.Catalog.AddWorkers)
 	registry.addWorkers(deps.Catalog.AddEvidenceWorkers)
 	registry.addWorkers(deps.Catalog.AddScreenWorkers)
 	registry.addWorkers(deps.Social.AddScreenWorkers)
@@ -801,6 +803,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Notification.PeriodicJobs())
 	registry.addPeriodic(deps.Discovery.PeriodicJobs())
 	registry.addPeriodic(deps.Media.PeriodicJobs())
+	registry.addPeriodic(deps.Catalog.PeriodicJobs())
 	registry.addPeriodic(deps.Catalog.EvidencePeriodicJobs())
 	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{

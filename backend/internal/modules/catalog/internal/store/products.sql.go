@@ -595,6 +595,54 @@ func (q *Queries) ListAdminProducts(ctx context.Context, arg ListAdminProductsPa
 	return items, nil
 }
 
+const listImageAssetsOfProducts = `-- name: ListImageAssetsOfProducts :many
+SELECT DISTINCT asset_id FROM catalog.product_images WHERE product_id = ANY($1::uuid[]) ORDER BY asset_id
+`
+
+func (q *Queries) ListImageAssetsOfProducts(ctx context.Context, productIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listImageAssetsOfProducts, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var asset_id uuid.UUID
+		if err := rows.Scan(&asset_id); err != nil {
+			return nil, err
+		}
+		items = append(items, asset_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveSkuIDsOfProducts = `-- name: ListLiveSkuIDsOfProducts :many
+SELECT id FROM catalog.product_skus WHERE product_id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id
+`
+
+func (q *Queries) ListLiveSkuIDsOfProducts(ctx context.Context, productIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listLiveSkuIDsOfProducts, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProductImages = `-- name: ListProductImages :many
 SELECT product_id, kind, position, asset_id, object_key, alt FROM catalog.product_images WHERE product_id = $1 ORDER BY kind, position
 `
@@ -1423,6 +1471,39 @@ func (q *Queries) LockLiveSkus(ctx context.Context, productID uuid.UUID) ([]Lock
 	return items, nil
 }
 
+const lockLiveStoreProductBatch = `-- name: LockLiveStoreProductBatch :many
+SELECT id FROM catalog.products
+WHERE store_id = $1 AND deleted_at IS NULL
+ORDER BY id
+LIMIT $2
+FOR UPDATE
+`
+
+type LockLiveStoreProductBatchParams struct {
+	StoreID int64
+	MaxRows int32
+}
+
+func (q *Queries) LockLiveStoreProductBatch(ctx context.Context, arg LockLiveStoreProductBatchParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockLiveStoreProductBatch, arg.StoreID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOwnProduct = `-- name: LockOwnProduct :one
 SELECT id, title, status, first_published_at, content_version FROM catalog.products
 WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL
@@ -1542,6 +1623,20 @@ func (q *Queries) SoftDeleteLiveSkus(ctx context.Context, arg SoftDeleteLiveSkus
 	return err
 }
 
+const softDeleteLiveSkusOfProducts = `-- name: SoftDeleteLiveSkusOfProducts :exec
+UPDATE catalog.product_skus SET deleted_at = $1, updated_at = $1 WHERE product_id = ANY($2::uuid[]) AND deleted_at IS NULL
+`
+
+type SoftDeleteLiveSkusOfProductsParams struct {
+	Now        *time.Time
+	ProductIds []uuid.UUID
+}
+
+func (q *Queries) SoftDeleteLiveSkusOfProducts(ctx context.Context, arg SoftDeleteLiveSkusOfProductsParams) error {
+	_, err := q.db.Exec(ctx, softDeleteLiveSkusOfProducts, arg.Now, arg.ProductIds)
+	return err
+}
+
 const softDeleteProduct = `-- name: SoftDeleteProduct :exec
 UPDATE catalog.products SET deleted_at = $1, updated_at = $1 WHERE id = $2
 `
@@ -1553,6 +1648,20 @@ type SoftDeleteProductParams struct {
 
 func (q *Queries) SoftDeleteProduct(ctx context.Context, arg SoftDeleteProductParams) error {
 	_, err := q.db.Exec(ctx, softDeleteProduct, arg.Now, arg.ID)
+	return err
+}
+
+const softDeleteProducts = `-- name: SoftDeleteProducts :exec
+UPDATE catalog.products SET deleted_at = $1, updated_at = $1 WHERE id = ANY($2::uuid[])
+`
+
+type SoftDeleteProductsParams struct {
+	Now        *time.Time
+	ProductIds []uuid.UUID
+}
+
+func (q *Queries) SoftDeleteProducts(ctx context.Context, arg SoftDeleteProductsParams) error {
+	_, err := q.db.Exec(ctx, softDeleteProducts, arg.Now, arg.ProductIds)
 	return err
 }
 

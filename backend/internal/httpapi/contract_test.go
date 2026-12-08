@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
 var (
@@ -47,8 +46,6 @@ func contractServices(t *testing.T) []string {
 	return out
 }
 
-var declaredNotYetMounted = rpc.DeferredServices
-
 func TestEveryServiceInTheContractIsMounted(t *testing.T) {
 	var mounted []string
 	services, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
@@ -60,12 +57,6 @@ func TestEveryServiceInTheContractIsMounted(t *testing.T) {
 	}
 	slices.Sort(mounted)
 	want := contractServices(t)
-	for name, step := range declaredNotYetMounted {
-		if slices.Contains(mounted, name) {
-			t.Errorf("%s 已經掛上，從 declaredNotYetMounted（%s）刪除它", name, step)
-		}
-		want = slices.DeleteFunc(want, func(s string) bool { return s == name })
-	}
 	if !slices.Equal(mounted, want) {
 		t.Fatalf("單體掛的 service = %v，api/ 宣告的 = %v", mounted, want)
 	}

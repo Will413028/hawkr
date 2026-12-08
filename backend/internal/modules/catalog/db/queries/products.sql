@@ -351,3 +351,22 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
 GROUP BY h.name
 ORDER BY count(*) DESC, h.name
 LIMIT sqlc.arg(row_limit);
+
+-- name: LockLiveStoreProductBatch :many
+SELECT id FROM catalog.products
+WHERE store_id = sqlc.arg(store_id) AND deleted_at IS NULL
+ORDER BY id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE;
+
+-- name: ListLiveSkuIDsOfProducts :many
+SELECT id FROM catalog.product_skus WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) AND deleted_at IS NULL ORDER BY id;
+
+-- name: SoftDeleteLiveSkusOfProducts :exec
+UPDATE catalog.product_skus SET deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now) WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) AND deleted_at IS NULL;
+
+-- name: SoftDeleteProducts :exec
+UPDATE catalog.products SET deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now) WHERE id = ANY(sqlc.arg(product_ids)::uuid[]);
+
+-- name: ListImageAssetsOfProducts :many
+SELECT DISTINCT asset_id FROM catalog.product_images WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) ORDER BY asset_id;
