@@ -557,12 +557,17 @@ SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at,
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
     FROM catalog.products p
+    CROSS JOIN LATERAL (
+        SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+               COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+               COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+        FROM catalog.product_skus k
+        WHERE k.product_id = p.id AND k.deleted_at IS NULL
+    ) AS s
     WHERE p.deleted_at IS NULL
       AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
       AND ($2::text = '' OR p.searchable_text ILIKE $2::text)
@@ -734,12 +739,17 @@ func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([
 const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
        (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key
 FROM catalog.products AS p
+CROSS JOIN LATERAL (
+    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+    FROM catalog.product_skus k
+    WHERE k.product_id = p.id AND k.deleted_at IS NULL
+) AS s
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
   AND (cardinality($2::uuid[]) = 0
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
@@ -850,12 +860,17 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 const listPublicProductsPriceAsc = `-- name: ListPublicProductsPriceAsc :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
        (-p.min_price)::bigint AS sort_key
 FROM catalog.products AS p
+CROSS JOIN LATERAL (
+    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+    FROM catalog.product_skus k
+    WHERE k.product_id = p.id AND k.deleted_at IS NULL
+) AS s
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
   AND (cardinality($2::uuid[]) = 0
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
@@ -966,12 +981,17 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 const listPublicProductsPriceDesc = `-- name: ListPublicProductsPriceDesc :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
        p.max_price AS sort_key
 FROM catalog.products AS p
+CROSS JOIN LATERAL (
+    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+    FROM catalog.product_skus k
+    WHERE k.product_id = p.id AND k.deleted_at IS NULL
+) AS s
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
   AND (cardinality($2::uuid[]) = 0
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
@@ -1082,12 +1102,17 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 const listPublicProductsRating = `-- name: ListPublicProductsRating :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
        round(p.rating_average * 1000)::bigint AS sort_key
 FROM catalog.products AS p
+CROSS JOIN LATERAL (
+    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+    FROM catalog.product_skus k
+    WHERE k.product_id = p.id AND k.deleted_at IS NULL
+) AS s
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
   AND (cardinality($2::uuid[]) = 0
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
@@ -1201,11 +1226,16 @@ FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
            round(word_similarity($1::text, p.searchable_text) * 1000000)::bigint AS sort_key,
            COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-           COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-           COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-           COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-           COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id
     FROM catalog.products AS p
+    CROSS JOIN LATERAL (
+        SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+               COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+               COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+        FROM catalog.product_skus k
+        WHERE k.product_id = p.id AND k.deleted_at IS NULL
+    ) AS s
     WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
       AND (cardinality($3::uuid[]) = 0
            OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($3::uuid[]) OR c.parent_id = ANY($3::uuid[])))
@@ -1319,12 +1349,17 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 const listPublicProductsSales = `-- name: ListPublicProductsSales :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
        p.sales_count::bigint AS sort_key
 FROM catalog.products AS p
+CROSS JOIN LATERAL (
+    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+    FROM catalog.product_skus k
+    WHERE k.product_id = p.id AND k.deleted_at IS NULL
+) AS s
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
   AND (cardinality($2::uuid[]) = 0
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
@@ -1437,12 +1472,17 @@ SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at,
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       COALESCE((SELECT min(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_min_price,
-       COALESCE((SELECT max(k.compare_at_price) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::bigint AS compare_at_max_price,
-       COALESCE((SELECT CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
     FROM catalog.products p
+    CROSS JOIN LATERAL (
+        SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+               COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+               COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+        FROM catalog.product_skus k
+        WHERE k.product_id = p.id AND k.deleted_at IS NULL
+    ) AS s
     WHERE p.store_id = $1 AND p.deleted_at IS NULL
       AND ($2::text = '' OR p.status = $2::text)
   AND ($3::text = ''
