@@ -8,23 +8,20 @@ import {
 } from "@connectrpc/connect-query";
 import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
 import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { sellerContentKind } from "@hawkr/ui-text/keys";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { Button, StatusBadge } from "@/components/UI";
+import { Button, StatusBadge, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { measureActorText } from "@/lib/measure-actor";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Field, Section } from "../../governance/DetailBits";
-import {
-	type GovernanceNotice,
-	GovernanceNoticeBanner,
-} from "../../merchants/[id]/GovernanceNotice";
 import {
 	buildConfirm,
 	buildRelease,
@@ -42,7 +39,7 @@ export default function MatchReviewDetailPage() {
 	const params = useParams<{ id: string }>();
 	const queryClient = useQueryClient();
 	const [dialog, setDialog] = useState<"release" | "confirm" | null>(null);
-	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
+	const { showToast } = useToast();
 
 	const detail = useQuery(SellerGovernanceAdminService.method.getMatchReview, {
 		id: params.id,
@@ -55,6 +52,18 @@ export default function MatchReviewDetailPage() {
 				const keys = [
 					createConnectQueryKey({
 						schema: SellerGovernanceAdminService.method.getMatchReview,
+						cardinality: undefined,
+					}),
+					createConnectQueryKey({
+						schema: SellerGovernanceAdminService.method.getMeasure,
+						cardinality: undefined,
+					}),
+					createConnectQueryKey({
+						schema: SellerGovernanceAdminService.method.listMeasures,
+						cardinality: undefined,
+					}),
+					createConnectQueryKey({
+						schema: SellerAdminService.method.getStore,
 						cardinality: undefined,
 					}),
 					createConnectQueryKey({
@@ -104,21 +113,26 @@ export default function MatchReviewDetailPage() {
 	}
 
 	const run = async (call: () => Promise<unknown>, fallback: string) => {
+		let stillResolvable = true;
 		const result = await runAction(call, {
-			reload: () => detail.refetch(),
+			reload: async () => {
+				const reloaded = await detail.refetch({ throwOnError: true });
+				const latest = reloaded.data?.review;
+				stillResolvable = latest !== undefined && canResolve(latest);
+			},
 			fallback,
 			conflictText: MATCH_REVIEW_CONFLICT_TEXT,
 		});
 		if (!result.ok) {
-			if (result.kind === "conflict") {
+			if (result.kind === "conflict" && !stillResolvable) {
 				setDialog(null);
-				setNotice({ tone: "error", text: result.text });
+				showToast(result.text, "warning");
 				return;
 			}
 			throw new Error(result.text);
 		}
 		setDialog(null);
-		setNotice({ tone: "success", text: "已送出判定" });
+		showToast("已送出判定", "success");
 	};
 
 	const status = matchReviewStatusBadge(review.status);
@@ -141,7 +155,7 @@ export default function MatchReviewDetailPage() {
 		["開啟時間", time(review.openTime)],
 		["審查期限", time(review.dueTime)],
 		["結案時間", time(review.closeTime)],
-		["結案者", measureActorText(review.closedBy)],
+		["結案者", measureActorText(review.closedBy, "table")],
 	];
 
 	return (
@@ -162,8 +176,6 @@ export default function MatchReviewDetailPage() {
 					</div>
 				</div>
 			</div>
-
-			<GovernanceNoticeBanner notice={notice} />
 
 			{canResolve(review) && (
 				<div

@@ -607,7 +607,7 @@ func TestMatchReviewPendingUsesRequestLocale(t *testing.T) {
 		{uitext.EN, "This product is under review and can't be listed until the review is complete"},
 	} {
 		var ae *apperr.Error
-		if err := failure(uitext.WithLocale(context.Background(), c.locale), catalog.ErrMatchReviewPending, noPaths); !errors.As(err, &ae) || ae.Message != c.want {
+		if err := failure(uitext.WithLocale(context.Background(), c.locale), catalog.ErrMatchReviewPending, noPaths); !errors.As(err, &ae) || ae.Message != c.want || ae.Locale() != c.locale {
 			t.Errorf("%v：err=%v，預期訊息 %q", c.locale, err, c.want)
 		}
 	}

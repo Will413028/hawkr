@@ -19,22 +19,19 @@ describe("actionErrorText", () => {
 				message: "這則貼文正在審核中，審核完成前暫時無法發布或排程",
 			}),
 		});
-		expect(actionErrorText(err, defaults, "fallback")).toBe(
+		expect(actionErrorText(err, defaults)).toBe(
 			"這則貼文正在審核中，審核完成前暫時無法發布或排程",
 		);
 	});
 
 	it("Connect 錯誤沒有在地化訊息時用代碼的預設文字", () => {
 		const err = new ConnectError("raw", Code.FailedPrecondition);
-		expect(actionErrorText(err, defaults, "fallback")).toBe(
-			"default-FailedPrecondition",
-		);
+		expect(actionErrorText(err, defaults)).toBe("default-FailedPrecondition");
 	});
 
-	it("非 Connect 錯誤沿用原本的訊息與後備文字", () => {
-		expect(actionErrorText(new Error("rest"), defaults, "fallback")).toBe(
-			"rest",
-		);
-		expect(actionErrorText("x", defaults, "fallback")).toBe("fallback");
+	it("非 Connect 錯誤沿用原本的訊息，沒有訊息時用預設文字", () => {
+		expect(actionErrorText(new Error("rest"), defaults)).toBe("rest");
+		expect(actionErrorText("x", defaults)).toBe("default-Unknown");
+		expect(actionErrorText(new Error(""), defaults)).toBe("default-Unknown");
 	});
 });

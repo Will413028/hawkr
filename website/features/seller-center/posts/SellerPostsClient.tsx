@@ -265,10 +265,7 @@ export default function SellerPostsClient() {
 			scope.repos.posts.setSellerPostPublishStatus(id, target, undefined, etag),
 		onMutate: () => setPublishError(null),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: postsKey }),
-		onError: (e) =>
-			setPublishError(
-				actionErrorText(e, errorDefaults, "操作失敗，請稍後再試"),
-			),
+		onError: (e) => setPublishError(actionErrorText(e, errorDefaults)),
 	});
 
 	const handleTogglePublish = (

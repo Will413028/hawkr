@@ -393,9 +393,7 @@ export default function PostComposeClient({
 			router.push(postsHref);
 			router.refresh();
 		} catch (e) {
-			setError(
-				actionErrorText(e, errorDefaults, isEdit ? "更新失敗" : "儲存失敗"),
-			);
+			setError(actionErrorText(e, errorDefaults));
 			setSubmittingIntent(null);
 		}
 	};

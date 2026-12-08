@@ -1030,10 +1030,28 @@
       "id": "b4-5g2-catalog-match-review-text-locale",
       "stack": "go",
       "file": "backend/internal/modules/catalog/catalog.go",
-      "old": "return text.ProductMatchReviewPending(uitext.LocaleFrom(ctx)).Text",
-      "new": "return text.ProductMatchReviewPending(uitext.ZhTW).Text",
+      "old": "return text.ProductMatchReviewPending(uitext.LocaleFrom(ctx))",
+      "new": "return text.ProductMatchReviewPending(uitext.ZhTW)",
       "test": "internal/httpapi/catalog ^TestMatchReviewPendingUsesRequestLocale$",
       "why": "商品待審訊息依請求語系。"
+    },
+    {
+      "id": "b4-5g2-conflict-closes-resolvable-dialog",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/[id]/page.tsx",
+      "old": "if (result.kind === \"conflict\" && !stillResolvable) {",
+      "new": "if (result.kind === \"conflict\") {",
+      "test": "tests/match-review-page.test.ts ^版本衝突而重讀後仍可判定",
+      "why": "版本衝突但待審仍可判定時，對話框與輸入要留著。"
+    },
+    {
+      "id": "b4-5g2-website-empty-message-default",
+      "stack": "website",
+      "file": "website/lib/connect/error-text.ts",
+      "old": "return err instanceof Error && err.message",
+      "new": "return err instanceof Error",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts 非 Connect 錯誤沿用原本的訊息",
+      "why": "沒有訊息的錯誤要顯示預設文字，不顯示空白。"
     }
   ]
 }
