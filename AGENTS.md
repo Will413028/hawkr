@@ -55,7 +55,7 @@
 - **驗證**：完成前跑與 CI 相同的檢查並看結果；看 CI 時看每個 job 自己的結論，不只看 run 的整體狀態。沒有驗證到的部分明確說出來。mutation 驗收寫進 `mutation/`，由 `mutation` CI job 跑。
 
 - **推之前**：累積多個 commit 才推時，依各 workflow 的 `paths` 把觸發到的檢查全跑，不只跑單體。根目錄 pre-commit 會 stash 未暫存的改動、commit 後還原：背景測試還在讀工作區時不要 commit。
-- **註解**：不寫任何註解；理由放 commit、PR 或設計文件。例外只有工具讀的指令、vendored 檔（msw worker、`mvnw`）與生成檔（檔頭標明生成，生成器本身也不產生說明註解；`scripts/atlas-diff.sh` 會刪掉 atlas 寫進 migration 的註解）。
+- **註解**：不寫任何註解；理由放 commit、PR 或設計文件。`api/` 的 proto 也不寫說明：對外行為（語意、單位、空值、預設與上限、伺服器負責的規則）寫在 `backend/docs/modules/` 的模組規格，理由寫在 ADR（ADR `docs/adr/2026-12-09-api-semantics-in-module-specs.md`）。例外只有工具讀的指令、vendored 檔（msw worker、`mvnw`）與生成檔（檔頭標明生成，生成器本身也不產生說明註解；`scripts/atlas-diff.sh` 會刪掉 atlas 寫進 migration 的註解）。
   - 指令：Go 的 `//go:`、`//nolint`、gateway 的 swag `// @`；SQL 的 sqlc `-- name:`；TS 的 `@ts-expect-error`、`biome-ignore`、`eslint-`、`@vitest-environment`、JSX pragma、shebang；`#` 語言的 `# vX` 版本註記、`REMOVE-WHEN`、`EXCEEDS-UPSTREAM`、`shellcheck`、`gitleaks`、`zizmor`、Dockerfile 的 `syntax=`、Python 的 `noqa`、`type:`。
   - 守門：Go 與 SQL 由 `backend/internal/arch` 的 `TestHandWrittenCodeHasNoComments`，TS／JS 由根目錄 `pnpm run check:comments`（`no-comments` workflow），其餘語言與設定檔由 `scripts/check-no-comments.py`（`repo-hygiene` workflow）。
 - **外部整合**：改 PayUni、7-ELEVEN、AMEGO 等整合前先讀 `backend/docs/third-party-integrations/` 的 API 總覽。
