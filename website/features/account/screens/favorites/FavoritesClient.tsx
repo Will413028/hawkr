@@ -19,7 +19,10 @@ import {
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
-import { browsableFavorites } from "@/lib/favorites/visible";
+import {
+	browsableFavorites,
+	isUnreachableFavorite,
+} from "@/lib/favorites/visible";
 import { useFavorites, useFollowing } from "@/lib/hooks/useAccount";
 import { useUiText } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
@@ -125,7 +128,7 @@ export default function FavoritesClient() {
 									const store = product?.store;
 									const sellerName = store?.name;
 									const sellerLogo = imageUri(store?.logo, "avatar");
-									const gone = Boolean(product?.deleted);
+									const gone = isUnreachableFavorite(product);
 									const availabilityMessage = gone
 										? undefined
 										: catalogProductAvailability(

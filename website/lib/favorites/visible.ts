@@ -23,3 +23,9 @@ export function isBrowsableFavorite(favorite: Favorite): boolean {
 export function browsableFavorites(items: Favorite[]): Favorite[] {
 	return items.filter(isBrowsableFavorite);
 }
+
+export function isUnreachableFavorite(
+	product: Favorite["product"] | undefined,
+): boolean {
+	return Boolean(!product || product.deleted || !product.visible);
+}

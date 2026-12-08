@@ -143,9 +143,6 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 		card.Name, card.Image, card.StoreId, card.Store = p.Name, h.images.Image(p.ImageKey), rpc.FormatID(p.StoreID), store
 		card.MinPrice, card.MaxPrice, card.Rating = p.MinPrice, p.MaxPrice, p.Rating
 		card.Availability = rpc.EnumToProto[catalogpb.ProductAvailability](p.Availability)
-		if store.GetStatus() != commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN {
-			card.Availability = catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED
-		}
 		card.RestockSubscribed = restock[id]
 		out[id] = card
 	}

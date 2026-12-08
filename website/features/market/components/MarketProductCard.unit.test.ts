@@ -180,4 +180,18 @@ describe("MarketProductCard", () => {
 		expect(view.container.textContent).toContain("已停售");
 		expect(view.container.textContent).not.toContain("已售完");
 	});
+
+	it("treats a card without availability as having no status label", () => {
+		const view = render(
+			React.createElement(MarketProductCard, {
+				product: {
+					...product,
+					availability: ProductAvailability.UNSPECIFIED,
+					salesCount: 12,
+				},
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(view.container.textContent).not.toContain("｜");
+	});
 });

@@ -44,7 +44,7 @@
 
 ## 5. 收藏與追蹤
 
-- 收藏與瀏覽清單的商品卡片 `availability` 取 catalog 的供貨狀態（D70）；店家卡片不是營業中時一律 `DISCONTINUED`。
+- 收藏與瀏覽清單的商品卡片 `availability` 取 catalog 的供貨狀態（D70），不另加規則；買家看不到的商品（`visible` 為假）不帶 `availability`。
 - 收藏與追蹤是複合鍵。事件只在真正插入或刪除時發布，重送不重複發。pending 的買家不可新增。
 - 追蹤的粉絲清單由模組提供 keyset `Subscribers` 與 `SubscriberCounts`。
 - 粉絲統計 `SubscriberStats(storeID, windows)` 一句查詢回總數與每個時間窗 [start, end) 的新增追蹤數：1 到 4 個窗，同一個 snapshot。期間的界線由呼叫者決定，百分比由呈現層計算。

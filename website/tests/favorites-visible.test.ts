@@ -6,6 +6,7 @@ import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catal
 import {
 	displayableFavorites,
 	isDisplayableFavorite,
+	isUnreachableFavorite,
 } from "../lib/favorites/visible";
 
 function favorite(id: string, product: Record<string, unknown> = {}) {
@@ -45,5 +46,31 @@ test("the overview count matches its rendered list", () => {
 	assert.deepEqual(
 		displayableFavorites(items).map((item) => item.product?.id),
 		["1", "3"],
+	);
+});
+
+test("a favorite the buyer can no longer open is unreachable, sold-out or discontinued ones stay reachable", () => {
+	assert.equal(
+		isUnreachableFavorite(favorite("1", { visible: true }).product),
+		false,
+	);
+	assert.equal(
+		isUnreachableFavorite(
+			favorite("2", {
+				visible: true,
+				availability: ProductAvailability.DISCONTINUED,
+			}).product,
+		),
+		false,
+	);
+	assert.equal(
+		isUnreachableFavorite(favorite("3", { visible: false }).product),
+		true,
+	);
+	assert.equal(
+		isUnreachableFavorite(
+			favorite("4", { visible: true, deleted: true }).product,
+		),
+		true,
 	);
 });

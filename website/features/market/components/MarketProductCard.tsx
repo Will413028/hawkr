@@ -60,11 +60,13 @@ function MarketProductCard({
 			: null;
 	const sellerHref = sellerPath(product.sellerStoreCode);
 	const ut = useUiText();
-	const soldOut = product.availability !== ProductAvailability.IN_STOCK;
 	const restockable = product.availability === ProductAvailability.OUT_OF_STOCK;
-	const availabilityMessage = catalogProductAvailability(product.availability);
-	const availabilityLabel =
-		soldOut && availabilityMessage ? ut(availabilityMessage) : "";
+	const availabilityMessage =
+		product.availability === ProductAvailability.IN_STOCK
+			? undefined
+			: catalogProductAvailability(product.availability);
+	const availabilityLabel = availabilityMessage ? ut(availabilityMessage) : "";
+	const soldOut = availabilityLabel !== "";
 	const cartItem = {
 		id: product.id,
 		productId: product.id,

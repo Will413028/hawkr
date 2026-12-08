@@ -543,7 +543,7 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 		t.Fatalf("members=%v err=%v", members, err)
 	}
 	favorites, err := f.app.ListFavorites(ctx, connect.NewRequest(&pb.ListFavoritesRequest{}))
-	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailability() != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
+	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailability() != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("favorites=%v err=%v", favorites, err)
 	}
 	if _, err := f.app.UnfollowStore(ctx, connect.NewRequest(&pb.UnfollowStoreRequest{StoreId: "3"})); err != nil {
