@@ -1049,6 +1049,7 @@ main() {
         mkdir -p "$GO_OUTPUT_DIR"
         echo "🔵 生成 Go 常數定義..."
         generate_go_file "$parsed_file" "$GO_OUTPUT_DIR/code_meta.go"
+        gofmt -w "$GO_OUTPUT_DIR/code_meta.go"
         echo "   ✓ internal/platform/codemeta/code_meta.go"
         echo ""
     fi
@@ -1083,6 +1084,7 @@ main() {
     if [[ $do_go_registry -eq 1 ]]; then
         echo "🔵 生成 Go CodeMeta registry..."
         generate_go_file "$parsed_file" "$GO_REGISTRY_OUTPUT_FILE" "${GO_REGISTRY_ENUMS[*]}" "--go-registry"
+        gofmt -w "$GO_REGISTRY_OUTPUT_FILE"
         echo "   ✓ pkg/codemeta/registry.go"
         echo ""
     fi

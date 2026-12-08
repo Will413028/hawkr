@@ -2,7 +2,6 @@
 
 package codemeta
 
-
 type OrderStatus struct {
 	Code        string
 	Value       string
@@ -58,7 +57,6 @@ func OrderStatusFromValue(value string) (OrderStatus, bool) {
 	return OrderStatus{}, false
 }
 
-
 type OrderItemStatus struct {
 	Code        string
 	Value       string
@@ -97,7 +95,6 @@ func OrderItemStatusFromValue(value string) (OrderItemStatus, bool) {
 	}
 	return OrderItemStatus{}, false
 }
-
 
 type PaymentStatus struct {
 	Code        string
@@ -139,7 +136,6 @@ func PaymentStatusFromValue(value string) (PaymentStatus, bool) {
 	}
 	return PaymentStatus{}, false
 }
-
 
 type PaymentTransactionStatus struct {
 	Code        string
@@ -186,7 +182,6 @@ func PaymentTransactionStatusFromValue(value string) (PaymentTransactionStatus, 
 	return PaymentTransactionStatus{}, false
 }
 
-
 type ProductStatus struct {
 	Code        string
 	Value       string
@@ -225,7 +220,6 @@ func ProductStatusFromValue(value string) (ProductStatus, bool) {
 	}
 	return ProductStatus{}, false
 }
-
 
 type ProductPublicationState struct {
 	Code        string
@@ -266,7 +260,6 @@ func ProductPublicationStateFromValue(value string) (ProductPublicationState, bo
 	return ProductPublicationState{}, false
 }
 
-
 type CommonStatus struct {
 	Code        string
 	Value       string
@@ -301,7 +294,6 @@ func CommonStatusFromValue(value string) (CommonStatus, bool) {
 	}
 	return CommonStatus{}, false
 }
-
 
 type MediaUploadSessionStatus struct {
 	Code        string
@@ -341,7 +333,6 @@ func MediaUploadSessionStatusFromValue(value string) (MediaUploadSessionStatus, 
 	}
 	return MediaUploadSessionStatus{}, false
 }
-
 
 type RefundRequestStatus struct {
 	Code        string
@@ -383,7 +374,6 @@ func RefundRequestStatusFromValue(value string) (RefundRequestStatus, bool) {
 	}
 	return RefundRequestStatus{}, false
 }
-
 
 type RefundStatus struct {
 	Code        string
@@ -427,7 +417,6 @@ func RefundStatusFromValue(value string) (RefundStatus, bool) {
 	}
 	return RefundStatus{}, false
 }
-
 
 type ShippingStatus struct {
 	Code        string
@@ -516,7 +505,6 @@ func ShippingStatusFromValue(value string) (ShippingStatus, bool) {
 	return ShippingStatus{}, false
 }
 
-
 type AfterSaleCaseStatus struct {
 	Code        string
 	Value       string
@@ -578,7 +566,6 @@ func AfterSaleCaseStatusFromValue(value string) (AfterSaleCaseStatus, bool) {
 	return AfterSaleCaseStatus{}, false
 }
 
-
 type AfterSaleAppealState struct {
 	Code        string
 	Value       string
@@ -617,7 +604,6 @@ func AfterSaleAppealStateFromValue(value string) (AfterSaleAppealState, bool) {
 	}
 	return AfterSaleAppealState{}, false
 }
-
 
 type WorkerTaskStatus struct {
 	Code        string
@@ -660,7 +646,6 @@ func WorkerTaskStatusFromValue(value string) (WorkerTaskStatus, bool) {
 	return WorkerTaskStatus{}, false
 }
 
-
 type SellerCancelStatus struct {
 	Code        string
 	Value       string
@@ -700,7 +685,6 @@ func SellerCancelStatusFromValue(value string) (SellerCancelStatus, bool) {
 	return SellerCancelStatus{}, false
 }
 
-
 type CartItemStatus struct {
 	Code        string
 	Value       string
@@ -735,7 +719,6 @@ func CartItemStatusFromValue(value string) (CartItemStatus, bool) {
 	}
 	return CartItemStatus{}, false
 }
-
 
 type PostPublishStatus struct {
 	Code        string
@@ -774,7 +757,6 @@ func PostPublishStatusFromValue(value string) (PostPublishStatus, bool) {
 	return PostPublishStatus{}, false
 }
 
-
 type SellerSuspensionReason struct {
 	Code        string
 	Value       string
@@ -811,7 +793,6 @@ func SellerSuspensionReasonFromValue(value string) (SellerSuspensionReason, bool
 	}
 	return SellerSuspensionReason{}, false
 }
-
 
 type ProcurementRunStatus struct {
 	Code        string
@@ -862,7 +843,6 @@ func ProcurementRunStatusFromValue(value string) (ProcurementRunStatus, bool) {
 	return ProcurementRunStatus{}, false
 }
 
-
 type ProcurementStepStatus struct {
 	Code        string
 	Value       string
@@ -908,7 +888,6 @@ func ProcurementStepStatusFromValue(value string) (ProcurementStepStatus, bool) 
 	return ProcurementStepStatus{}, false
 }
 
-
 type ProcurementLaneStatus struct {
 	Code        string
 	Value       string
@@ -952,7 +931,6 @@ func ProcurementLaneStatusFromValue(value string) (ProcurementLaneStatus, bool) 
 	return ProcurementLaneStatus{}, false
 }
 
-
 type ProcurementArtifactStatus struct {
 	Code        string
 	Value       string
@@ -993,7 +971,6 @@ func ProcurementArtifactStatusFromValue(value string) (ProcurementArtifactStatus
 	}
 	return ProcurementArtifactStatus{}, false
 }
-
 
 type ProcurementConfirmationStatus struct {
 	Code        string
@@ -1042,7 +1019,6 @@ func ProcurementConfirmationStatusFromValue(value string) (ProcurementConfirmati
 	return ProcurementConfirmationStatus{}, false
 }
 
-
 type ProcurementRfqPublicationApprovalState struct {
 	Code        string
 	Value       string
@@ -1088,7 +1064,6 @@ func ProcurementRfqPublicationApprovalStateFromValue(value string) (ProcurementR
 	return ProcurementRfqPublicationApprovalState{}, false
 }
 
-
 type ProcurementRunFailureReason struct {
 	Code        string
 	Value       string
@@ -1125,7 +1100,6 @@ func ProcurementRunFailureReasonFromValue(value string) (ProcurementRunFailureRe
 	}
 	return ProcurementRunFailureReason{}, false
 }
-
 
 type ProcurementErrorReason struct {
 	Code        string
@@ -1240,7 +1214,6 @@ func ProcurementErrorReasonFromValue(value string) (ProcurementErrorReason, bool
 	return ProcurementErrorReason{}, false
 }
 
-
 type ProcurementLedgerEventType struct {
 	Code        string
 	Value       string
@@ -1310,7 +1283,6 @@ func ProcurementLedgerEventTypeFromValue(value string) (ProcurementLedgerEventTy
 	return ProcurementLedgerEventType{}, false
 }
 
-
 type ReportStatus struct {
 	Code        string
 	Value       string
@@ -1353,7 +1325,6 @@ func ReportStatusFromValue(value string) (ReportStatus, bool) {
 	}
 	return ReportStatus{}, false
 }
-
 
 type InvoiceDocumentStatus struct {
 	Code        string
@@ -1407,7 +1378,6 @@ func InvoiceDocumentStatusFromValue(value string) (InvoiceDocumentStatus, bool) 
 	}
 	return InvoiceDocumentStatus{}, false
 }
-
 
 type InvoiceOperationStatus struct {
 	Code        string
@@ -1480,7 +1450,6 @@ func InvoiceOperationStatusFromValue(value string) (InvoiceOperationStatus, bool
 	return InvoiceOperationStatus{}, false
 }
 
-
 type InvoiceCorrectionStatus struct {
 	Code        string
 	Value       string
@@ -1523,7 +1492,6 @@ func InvoiceCorrectionStatusFromValue(value string) (InvoiceCorrectionStatus, bo
 	}
 	return InvoiceCorrectionStatus{}, false
 }
-
 
 type InvoiceComplaintStatus struct {
 	Code        string
@@ -1569,7 +1537,6 @@ func InvoiceComplaintStatusFromValue(value string) (InvoiceComplaintStatus, bool
 	}
 	return InvoiceComplaintStatus{}, false
 }
-
 
 type SellerTaxReviewStatus struct {
 	Code        string
@@ -1623,7 +1590,6 @@ func SellerTaxReviewStatusFromValue(value string) (SellerTaxReviewStatus, bool) 
 	}
 	return SellerTaxReviewStatus{}, false
 }
-
 
 type InvoiceProviderAccountStatus struct {
 	Code        string
@@ -1682,7 +1648,6 @@ func InvoiceProviderAccountStatusFromValue(value string) (InvoiceProviderAccount
 	return InvoiceProviderAccountStatus{}, false
 }
 
-
 type ProductCertificationStatus struct {
 	Code        string
 	Value       string
@@ -1725,7 +1690,6 @@ func ProductCertificationStatusFromValue(value string) (ProductCertificationStat
 	}
 	return ProductCertificationStatus{}, false
 }
-
 
 type ReceiptStatus struct {
 	Code        string
@@ -1772,7 +1736,6 @@ func ReceiptStatusFromValue(value string) (ReceiptStatus, bool) {
 	return ReceiptStatus{}, false
 }
 
-
 type ProcurementSellerResponseStatus struct {
 	Code        string
 	Value       string
@@ -1811,7 +1774,6 @@ func ProcurementSellerResponseStatusFromValue(value string) (ProcurementSellerRe
 	}
 	return ProcurementSellerResponseStatus{}, false
 }
-
 
 type ProcurementQuoteAcceptability struct {
 	Code        string
@@ -1854,7 +1816,6 @@ func ProcurementQuoteAcceptabilityFromValue(value string) (ProcurementQuoteAccep
 	return ProcurementQuoteAcceptability{}, false
 }
 
-
 type ProcurementOrderProvisioningState struct {
 	Code        string
 	Value       string
@@ -1891,7 +1852,6 @@ func ProcurementOrderProvisioningStateFromValue(value string) (ProcurementOrderP
 	}
 	return ProcurementOrderProvisioningState{}, false
 }
-
 
 type AccountType struct {
 	Code        string
@@ -1932,7 +1892,6 @@ func AccountTypeFromValue(value string) (AccountType, bool) {
 	return AccountType{}, false
 }
 
-
 type AppType struct {
 	Code        string
 	Value       string
@@ -1967,7 +1926,6 @@ func AppTypeFromValue(value string) (AppType, bool) {
 	}
 	return AppType{}, false
 }
-
 
 type PaymentMethod struct {
 	Code        string
@@ -2008,7 +1966,6 @@ func PaymentMethodFromValue(value string) (PaymentMethod, bool) {
 	return PaymentMethod{}, false
 }
 
-
 type ShippingMethod struct {
 	Code        string
 	Value       string
@@ -2046,7 +2003,6 @@ func ShippingMethodFromValue(value string) (ShippingMethod, bool) {
 	return ShippingMethod{}, false
 }
 
-
 type ShippingType struct {
 	Code        string
 	Value       string
@@ -2081,7 +2037,6 @@ func ShippingTypeFromValue(value string) (ShippingType, bool) {
 	}
 	return ShippingType{}, false
 }
-
 
 type ShippingTemperature struct {
 	Code        string
@@ -2120,7 +2075,6 @@ func ShippingTemperatureFromValue(value string) (ShippingTemperature, bool) {
 	return ShippingTemperature{}, false
 }
 
-
 type ShippingFeePayer struct {
 	Code        string
 	Value       string
@@ -2156,7 +2110,6 @@ func ShippingFeePayerFromValue(value string) (ShippingFeePayer, bool) {
 	return ShippingFeePayer{}, false
 }
 
-
 type ShippingArea struct {
 	Code        string
 	Value       string
@@ -2191,7 +2144,6 @@ func ShippingAreaFromValue(value string) (ShippingArea, bool) {
 	}
 	return ShippingArea{}, false
 }
-
 
 type WeightUnit struct {
 	Code        string
@@ -2230,7 +2182,6 @@ func WeightUnitFromValue(value string) (WeightUnit, bool) {
 	return WeightUnit{}, false
 }
 
-
 type IssuerType struct {
 	Code        string
 	Value       string
@@ -2265,7 +2216,6 @@ func IssuerTypeFromValue(value string) (IssuerType, bool) {
 	}
 	return IssuerType{}, false
 }
-
 
 type RefundReason struct {
 	Code        string
@@ -2308,7 +2258,6 @@ func RefundReasonFromValue(value string) (RefundReason, bool) {
 	return RefundReason{}, false
 }
 
-
 type FinancialLogType struct {
 	Code        string
 	Value       string
@@ -2345,7 +2294,6 @@ func FinancialLogTypeFromValue(value string) (FinancialLogType, bool) {
 	}
 	return FinancialLogType{}, false
 }
-
 
 type CertificationType struct {
 	Code        string
@@ -2390,7 +2338,6 @@ func CertificationTypeFromValue(value string) (CertificationType, bool) {
 	return CertificationType{}, false
 }
 
-
 type StagedTokenScope struct {
 	Code        string
 	Value       string
@@ -2425,7 +2372,6 @@ func StagedTokenScopeFromValue(value string) (StagedTokenScope, bool) {
 	}
 	return StagedTokenScope{}, false
 }
-
 
 type AfterSaleResolutionType struct {
 	Code        string
@@ -2470,7 +2416,6 @@ func AfterSaleResolutionTypeFromValue(value string) (AfterSaleResolutionType, bo
 	return AfterSaleResolutionType{}, false
 }
 
-
 type AfterSaleRejectReason struct {
 	Code        string
 	Value       string
@@ -2514,7 +2459,6 @@ func AfterSaleRejectReasonFromValue(value string) (AfterSaleRejectReason, bool) 
 	return AfterSaleRejectReason{}, false
 }
 
-
 type AfterSalePlatformDecisionOutcome struct {
 	Code        string
 	Value       string
@@ -2552,7 +2496,6 @@ func AfterSalePlatformDecisionOutcomeFromValue(value string) (AfterSalePlatformD
 	return AfterSalePlatformDecisionOutcome{}, false
 }
 
-
 type AfterSaleAppealEventType struct {
 	Code        string
 	Value       string
@@ -2589,7 +2532,6 @@ func AfterSaleAppealEventTypeFromValue(value string) (AfterSaleAppealEventType, 
 	}
 	return AfterSaleAppealEventType{}, false
 }
-
 
 type OrderCancelReason struct {
 	Code        string
@@ -2640,7 +2582,6 @@ func OrderCancelReasonFromValue(value string) (OrderCancelReason, bool) {
 	return OrderCancelReason{}, false
 }
 
-
 type OrderCancelByRole struct {
 	Code        string
 	Value       string
@@ -2677,7 +2618,6 @@ func OrderCancelByRoleFromValue(value string) (OrderCancelByRole, bool) {
 	}
 	return OrderCancelByRole{}, false
 }
-
 
 type ProductSort struct {
 	Code        string
@@ -2720,7 +2660,6 @@ func ProductSortFromValue(value string) (ProductSort, bool) {
 	return ProductSort{}, false
 }
 
-
 type ProviderSource struct {
 	Code        string
 	Value       string
@@ -2757,7 +2696,6 @@ func ProviderSourceFromValue(value string) (ProviderSource, bool) {
 	}
 	return ProviderSource{}, false
 }
-
 
 type CartItemUnavailableReason struct {
 	Code        string
@@ -2797,7 +2735,6 @@ func CartItemUnavailableReasonFromValue(value string) (CartItemUnavailableReason
 	}
 	return CartItemUnavailableReason{}, false
 }
-
 
 type ProcurementArtifactType struct {
 	Code        string
@@ -2854,7 +2791,6 @@ func ProcurementArtifactTypeFromValue(value string) (ProcurementArtifactType, bo
 	return ProcurementArtifactType{}, false
 }
 
-
 type ProcurementPublicationAudienceMode struct {
 	Code        string
 	Value       string
@@ -2889,7 +2825,6 @@ func ProcurementPublicationAudienceModeFromValue(value string) (ProcurementPubli
 	}
 	return ProcurementPublicationAudienceMode{}, false
 }
-
 
 type ProcurementPublicationState struct {
 	Code        string
@@ -2928,7 +2863,6 @@ func ProcurementPublicationStateFromValue(value string) (ProcurementPublicationS
 	return ProcurementPublicationState{}, false
 }
 
-
 type ProcurementWishPoolPolicy struct {
 	Code        string
 	Value       string
@@ -2961,7 +2895,6 @@ func ProcurementWishPoolPolicyFromValue(value string) (ProcurementWishPoolPolicy
 	}
 	return ProcurementWishPoolPolicy{}, false
 }
-
 
 type ProcurementSellerResponseType struct {
 	Code        string
@@ -2998,7 +2931,6 @@ func ProcurementSellerResponseTypeFromValue(value string) (ProcurementSellerResp
 	return ProcurementSellerResponseType{}, false
 }
 
-
 type ProcurementTaxInclusionBasis struct {
 	Code        string
 	Value       string
@@ -3034,7 +2966,6 @@ func ProcurementTaxInclusionBasisFromValue(value string) (ProcurementTaxInclusio
 	return ProcurementTaxInclusionBasis{}, false
 }
 
-
 type ProcurementSellerPartyType struct {
 	Code        string
 	Value       string
@@ -3069,7 +3000,6 @@ func ProcurementSellerPartyTypeFromValue(value string) (ProcurementSellerPartyTy
 	}
 	return ProcurementSellerPartyType{}, false
 }
-
 
 type ReportTargetType struct {
 	Code        string
@@ -3113,7 +3043,6 @@ func ReportTargetTypeFromValue(value string) (ReportTargetType, bool) {
 	}
 	return ReportTargetType{}, false
 }
-
 
 type ReportReasonCode struct {
 	Code        string
@@ -3162,7 +3091,6 @@ func ReportReasonCodeFromValue(value string) (ReportReasonCode, bool) {
 	return ReportReasonCode{}, false
 }
 
-
 type ReportResolveAction struct {
 	Code        string
 	Value       string
@@ -3202,7 +3130,6 @@ func ReportResolveActionFromValue(value string) (ReportResolveAction, bool) {
 	return ReportResolveAction{}, false
 }
 
-
 type InvoiceIssuerType struct {
 	Code        string
 	Value       string
@@ -3237,7 +3164,6 @@ func InvoiceIssuerTypeFromValue(value string) (InvoiceIssuerType, bool) {
 	}
 	return InvoiceIssuerType{}, false
 }
-
 
 type InvoiceRecipientType struct {
 	Code        string
@@ -3276,7 +3202,6 @@ func InvoiceRecipientTypeFromValue(value string) (InvoiceRecipientType, bool) {
 	return InvoiceRecipientType{}, false
 }
 
-
 type InvoiceDocumentKind struct {
 	Code        string
 	Value       string
@@ -3313,7 +3238,6 @@ func InvoiceDocumentKindFromValue(value string) (InvoiceDocumentKind, bool) {
 	}
 	return InvoiceDocumentKind{}, false
 }
-
 
 type InvoiceFulfillmentMode struct {
 	Code        string
@@ -3354,7 +3278,6 @@ func InvoiceFulfillmentModeFromValue(value string) (InvoiceFulfillmentMode, bool
 	return InvoiceFulfillmentMode{}, false
 }
 
-
 type InvoiceLineType struct {
 	Code        string
 	Value       string
@@ -3392,7 +3315,6 @@ func InvoiceLineTypeFromValue(value string) (InvoiceLineType, bool) {
 	return InvoiceLineType{}, false
 }
 
-
 type InvoiceTaxCategory struct {
 	Code        string
 	Value       string
@@ -3429,7 +3351,6 @@ func InvoiceTaxCategoryFromValue(value string) (InvoiceTaxCategory, bool) {
 	}
 	return InvoiceTaxCategory{}, false
 }
-
 
 type InvoiceCarrierType struct {
 	Code        string
@@ -3469,7 +3390,6 @@ func InvoiceCarrierTypeFromValue(value string) (InvoiceCarrierType, bool) {
 	}
 	return InvoiceCarrierType{}, false
 }
-
 
 type InvoiceOperationType struct {
 	Code        string
@@ -3513,7 +3433,6 @@ func InvoiceOperationTypeFromValue(value string) (InvoiceOperationType, bool) {
 	}
 	return InvoiceOperationType{}, false
 }
-
 
 type InvoiceCorrectionRejectReason struct {
 	Code        string
@@ -3560,7 +3479,6 @@ func InvoiceCorrectionRejectReasonFromValue(value string) (InvoiceCorrectionReje
 	return InvoiceCorrectionRejectReason{}, false
 }
 
-
 type SellerTaxObligation struct {
 	Code        string
 	Value       string
@@ -3597,7 +3515,6 @@ func SellerTaxObligationFromValue(value string) (SellerTaxObligation, bool) {
 	}
 	return SellerTaxObligation{}, false
 }
-
 
 type SellerTaxEntityType struct {
 	Code        string
@@ -3639,7 +3556,6 @@ func SellerTaxEntityTypeFromValue(value string) (SellerTaxEntityType, bool) {
 	}
 	return SellerTaxEntityType{}, false
 }
-
 
 type ProductCertificationGovVerifyState struct {
 	Code        string
@@ -3684,7 +3600,6 @@ func ProductCertificationGovVerifyStateFromValue(value string) (ProductCertifica
 	return ProductCertificationGovVerifyState{}, false
 }
 
-
 type ProductCertificationRejectReason struct {
 	Code        string
 	Value       string
@@ -3728,7 +3643,6 @@ func ProductCertificationRejectReasonFromValue(value string) (ProductCertificati
 	return ProductCertificationRejectReason{}, false
 }
 
-
 type CommerceModel struct {
 	Code        string
 	Value       string
@@ -3763,7 +3677,6 @@ func CommerceModelFromValue(value string) (CommerceModel, bool) {
 	}
 	return CommerceModel{}, false
 }
-
 
 type CollectionModel struct {
 	Code        string
@@ -3804,7 +3717,6 @@ func CollectionModelFromValue(value string) (CollectionModel, bool) {
 	return CollectionModel{}, false
 }
 
-
 type FulfillmentMode struct {
 	Code        string
 	Value       string
@@ -3837,7 +3749,6 @@ func FulfillmentModeFromValue(value string) (FulfillmentMode, bool) {
 	}
 	return FulfillmentMode{}, false
 }
-
 
 type InvoiceModel struct {
 	Code        string
@@ -3874,7 +3785,6 @@ func InvoiceModelFromValue(value string) (InvoiceModel, bool) {
 	return InvoiceModel{}, false
 }
 
-
 type AfterSaleEvidenceType struct {
 	Code        string
 	Value       string
@@ -3909,7 +3819,6 @@ func AfterSaleEvidenceTypeFromValue(value string) (AfterSaleEvidenceType, bool) 
 	}
 	return AfterSaleEvidenceType{}, false
 }
-
 
 type InvoiceManualReason struct {
 	Code        string
@@ -4022,7 +3931,6 @@ func InvoiceManualReasonFromValue(value string) (InvoiceManualReason, bool) {
 	return InvoiceManualReason{}, false
 }
 
-
 type InvoiceNotApplicableReason struct {
 	Code        string
 	Value       string
@@ -4063,7 +3971,6 @@ func InvoiceNotApplicableReasonFromValue(value string) (InvoiceNotApplicableReas
 	}
 	return InvoiceNotApplicableReason{}, false
 }
-
 
 type InvoiceComplaintEventType struct {
 	Code        string
@@ -4110,7 +4017,6 @@ func InvoiceComplaintEventTypeFromValue(value string) (InvoiceComplaintEventType
 	return InvoiceComplaintEventType{}, false
 }
 
-
 type InvoiceComplaintAction struct {
 	Code        string
 	Value       string
@@ -4153,7 +4059,6 @@ func InvoiceComplaintActionFromValue(value string) (InvoiceComplaintAction, bool
 	}
 	return InvoiceComplaintAction{}, false
 }
-
 
 type InvoiceDocumentTimelineEvent struct {
 	Code        string
