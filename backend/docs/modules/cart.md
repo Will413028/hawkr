@@ -43,6 +43,24 @@
 - 在呼叫方的 transaction 內先拿買家鎖，再對每個規格扣掉買走的件數：剩下的件數小於等於 0 就刪列，否則留下差額；不在購物車的規格略過。買家在結帳時另外加的件數因此保留。
 - ordering 在扣完 catalog 庫存之後呼叫（`lockorder`：catalog 在 cart 之前）；鎖持有到 ordering commit，transaction 內不呼叫外部服務（單體規則 5），所以時間短。建單失敗回滾時購物車不變。
 
-## 6. 已知限制
+## 6. 對外契約（`hawkr.cart.v1alpha1.CartAppService`）
+
+handler 在 `internal/httpapi/cart`，只做身分、ID 解析與畫面組裝；規則都在模組。呼叫者必須是登入的顧客帳號，買家由帳號解析（不收 client 傳的買家）。ID 是不透明字串；SKU ID 不是 UUID 時回 invalid_argument，`BadRequest` 指向該欄（清單帶索引，例如 `sku_ids[1]`）。金額是新台幣元的整數。
+
+| 方法 | 冪等性 | 停權帳號 | 對應 |
+|---|---|---|---|
+| `GetCart` | `NO_SIDE_EFFECTS`（client 以 GET 呼叫；100 個 SKU ID 的請求約 4.4 KB，在網址長度內） | 可讀 | `Cart`，`selected_sku_ids` 最多 100 個 |
+| `AddCartItem` | 不標：加總不是冪等，client 不自動重送 | 拒絕 | `AddItem` |
+| `UpdateCartItemQuantity` | `IDEMPOTENT` | 拒絕 | `SetItemQuantity` |
+| `RemoveCartItems` | `IDEMPOTENT` | 拒絕 | `RemoveItems`，`sku_ids` 1–100 個 |
+
+清單上限以去重後的個數計（重複的 ID 視為一個）；請求清單上限不小於列數上限，滿車時能全選、一次清空（`limits_test.go`）。
+
+- 錯誤 code 與 reason 照 §2、§3；每個錯誤都帶伺服器的 `LocalizedMessage`。寫入方法回傳寫入後的整台購物車（勾選為空）。
+- `Cart.groups` 的順序與內容照 §4。`CartStoreGroup.store` 是店家卡片（與其他畫面同一個 `StoreCard`），店家 ID 0 的組（規格已不存在）與讀不到卡片的店不設。`selected_subtotal` 照 §4；`shipping_fee_preview` 在組內沒有勾選能買的列時不設，`not_configured` 表示店家還沒設定運費（不是免運），`amount` 是預覽金額（達免運門檻是 0），實際運費在結帳時決定。
+- `CartLine`：`product_id`、`title`、`sku_name`（選項值以「 / 」相接，單一規格是空字串，與 catalog 匯出的 `SkuName` 同一份）在規格已不存在時是空字串；`image` 是商品主圖，沒有圖不設；`price` 在規格已不存在時不設，`compare_at_price` 只在有原價時設。`available_quantity` 是現在能買的件數（庫存），不能買或已不存在時是 0。
+- `CartLine.unavailability` 在這一列不能以目前數量結帳時設，能買時不設。`reason`：`NOT_PURCHASABLE`（買家看不到或不能買，含規格已不存在）、`OUT_OF_STOCK`（庫存 0）、`INSUFFICIENT_STOCK`（有庫存但少於這一列的數量，能買的件數看 `available_quantity`）；伺服器一律設，不會是 `UNSPECIFIED`。`message` 是給使用者看的完整一句話（`internal/text`），client 直接顯示，不另建對照表。
+
+## 7. 已知限制
 
 - 讀取時運費預覽每個有勾選的店家查一次 seller 設定（最多 100 家）。量到延遲超出預算時改成批次讀。

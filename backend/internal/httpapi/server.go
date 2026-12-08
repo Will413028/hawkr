@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	httpbuyerprocurement "github.com/Will413028/hawkr/backend/internal/httpapi/buyerprocurement"
+	httpcart "github.com/Will413028/hawkr/backend/internal/httpapi/cart"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
 	httpchat "github.com/Will413028/hawkr/backend/internal/httpapi/chat"
 	httpcontent "github.com/Will413028/hawkr/backend/internal/httpapi/content"
@@ -46,6 +47,7 @@ import (
 	adminsocialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1/assistantv1alpha1connect"
 	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1/cartv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1/chatv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
@@ -77,6 +79,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -131,6 +134,8 @@ type Deps struct {
 	IM *im.Module
 
 	Coupon *coupon.Module
+
+	Cart *cart.Module
 
 	Catalog *modcatalog.Module
 
@@ -223,6 +228,9 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 	if deps.Coupon == nil {
 		return nil, fmt.Errorf("httpapi：CouponAppService 需要 Coupon")
+	}
+	if deps.Cart == nil {
+		return nil, fmt.Errorf("httpapi：CartAppService 需要 Cart")
 	}
 	if deps.CRM == nil {
 		return nil, fmt.Errorf("httpapi：CrmAppService 需要 CRM")
@@ -446,6 +454,11 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponAppServiceHandler(couponApp, opts...))
+	cartApp, err := httpcart.NewApp(deps.Cart, deps.Buyer, deps.Seller, deps.Images)
+	if err != nil {
+		return nil, err
+	}
+	add(cartv1alpha1connect.NewCartAppServiceHandler(cartApp, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM, deps.Logger)
 	if err != nil {

@@ -48,8 +48,8 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 
 func (s *Service) Get(ctx context.Context, buyerID int64, selected []uuid.UUID) (model.Cart, error) {
 	selected = distinct(selected)
-	if len(selected) > model.MaxLines {
-		return model.Cart{}, apperr.InvalidInputOn([]string{"selected_sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxLines}))
+	if len(selected) > model.MaxGetCartRequestSelectedSkuIds {
+		return model.Cart{}, apperr.InvalidInputOn([]string{"selected_sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds}))
 	}
 	rows, err := s.q(ctx).ListLines(ctx, buyerID)
 	if err != nil {
@@ -135,8 +135,8 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 
 func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
 	skuIDs = distinct(skuIDs)
-	if len(skuIDs) == 0 || len(skuIDs) > model.MaxLines {
-		return apperr.InvalidInputOn([]string{"sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxLines}))
+	if len(skuIDs) == 0 || len(skuIDs) > model.MaxRemoveCartItemsRequestSkuIds {
+		return apperr.InvalidInputOn([]string{"sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds}))
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.deleteLocked(ctx, buyerID, skuIDs)

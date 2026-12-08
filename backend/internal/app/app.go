@@ -456,6 +456,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		IM:           imModule,
 		CRM:          crmModule,
 		Coupon:       couponModule,
+		Cart:         cartModule,
 		Moderation:   moderationModule,
 		Notification: notificationModule,
 		Procurement:  nil,

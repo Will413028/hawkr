@@ -10,7 +10,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/line"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -90,4 +92,12 @@ func (m *Module) RemovePurchased(ctx context.Context, buyerID int64, purchased [
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
 	return m.line.EraseBuyer(ctx, e.BuyerID)
+}
+
+func TextNotPurchasable(l uitext.Locale) uitext.Message { return text.CartNotPurchasable(l) }
+
+func TextOutOfStock(l uitext.Locale) uitext.Message { return text.CartOutOfStock(l) }
+
+func TextInsufficientStock(l uitext.Locale, available int32) uitext.Message {
+	return text.CartInsufficientStock(l, text.CartInsufficientStockArgs{Available: int(available)})
 }

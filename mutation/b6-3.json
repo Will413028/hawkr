@@ -125,6 +125,51 @@
    "new": "\t\tsnaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn lineNotFound(ctx)\n\t\t\t}\n\t\t\treturn err\n\t\t}\n",
    "test": "internal/modules/cart ^TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck$",
    "why": "列不存在時先查 catalog：catalog 故障時回內部錯誤而不是 not_found。"
+  },
+  {
+   "id": "handler-owner-drops-account",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "return cart.Owner{BuyerID: id, AccountID: p.ID}, nil",
+   "new": "return cart.Owner{BuyerID: id}, nil",
+   "test": "internal/httpapi/cart ^TestWritesPassTheCallersAccountAndBuyer$",
+   "why": "不帶帳號時模組的自己店檢查查不到呼叫者的店。"
+  },
+  {
+   "id": "handler-insufficient-as-not-purchasable",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tcase catalog.PurchaseInsufficientStock:\n",
+   "new": "\tcase catalog.Purchase{}.Status:\n",
+   "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
+   "why": "庫存不足被說成不能買，client 無法提示調整數量。"
+  },
+  {
+   "id": "handler-ok-line-gets-unavailability",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tcase catalog.PurchaseOK:\n\t\treturn nil\n",
+   "new": "",
+   "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
+   "why": "能買的列也帶不能買的原因。"
+  },
+  {
+   "id": "handler-store-zero-card-lookup",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\t\tif g.StoreID > 0 {\n",
+   "new": "\t\tif g.StoreID >= 0 {\n",
+   "test": "internal/httpapi/cart ^TestGetCartUsesTheCallersBuyerAndPassesTheSelection$",
+   "why": "已不存在的規格的組拿店家 ID 0 去查卡片。"
+  },
+  {
+   "id": "handler-not-configured-as-zero",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tif !p.Configured {\n",
+   "new": "\tif false {\n",
+   "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
+   "why": "未設定運費顯示成免運 0（D10）。"
   }
  ]
 }
