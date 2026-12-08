@@ -371,7 +371,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 非 B2 造成的 ADR 殘句與漏標狀態列（`adr-review.md`）：`membership-billing-payuni-period` 改 superseded by scope cut；`logistics-amount-semantics-separation`、`logistics-cost-true-up`、`responsibility-based-cost-attribution` 補 superseded by 11-15；`seller-governance-consolidated` 的保留期引用改指 `2026-11-13-seller-platform-review-and-identity-matching`；`public-store-identity-and-visibility` 的 PayUni 曝光條件與 MerID 句、`optimistic-concurrency-etag` :60 的 `RebindPayUni` 例子改寫。觸發：下一次動到該 ADR，最晚 B3 收尾。
     - `2026-09-18-webhook-two-phase-transaction` 標 superseded。觸發：B3 刪 `payuni-webhook-service`（Uber 切片仍用兩段交易）。
 - [x] **B3 fulfillment**（不建 `fulfillment` 模組）：2026-12-08 完成（子計畫步驟 0–8；PR #571、#575、#576、#577、#591、#603、#605）。
-  - 子計畫與進度：`2026-11-24-b3-fulfillment.md`（前提重審 P1–P6 已決 2026-11-24：出貨歸 B8 ordering、運費設定歸 seller、物流 port 延後；R1–R6 已決；本段以下的條目若與子計畫衝突，以子計畫為準）。
+  - 決定見 ADR `docs/adr/2026-12-08-fulfillment-b3-execution-decisions.md`（P1–P6、R1–R10）；計畫已壓縮刪除，取回：`git show 762bad82d:./backend/docs/plans/2026-11-24-b3-fulfillment.md`（附件同目錄）。本段以下的條目若與該 ADR 衝突，以 ADR 為準。
   - 範圍（ADR `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 與其 2026-11-24 修訂）：出貨只做賣家自寄；`internal/modules/seller` 擁有賣家的運費設定（固定運費、免運門檻可空、處理天數 1–7、預設 3 個工作日）與純函式報價，經 Connect 對外，賣家設定畫面在本步做；出貨記錄與含出貨的訂單狀態機歸 B8 ordering，不在本步。`internal/arch/modules.go` 刪除 `fulfillment` 模組與指向它的邊。
     - 理由：台灣在地物流商的多賣家模式都要簽約（綠界的平台商 PlatformID 要專案合作開通、物流沒有平台商測試編號；PayUni 代理商 API 要簽約，2026-10-29 決定不簽）；國外的 Shippo Platform Account 要人工開通，EasyPost 開子帳號只能用正式金鑰，兩家都不支援台灣超商。業界做法（Etsy、eBay、Amazon、Shopee）把賣家自寄的出貨記在訂單底下，獨立出貨模組的必要條件隨物流商退場消失。
     - 物流 port 與模擬 adapter 延後到決定上線並簽物流合約時（ADR 修訂 D3）；webhook inbox 去重的示範由 B2 payment 承擔。
