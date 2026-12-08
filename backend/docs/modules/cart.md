@@ -15,9 +15,9 @@
 - 一列是 `(buyer_id, sku_id)`，數量 1–99（`MaxLineQuantity`，DB CHECK 同值）。
 - 每位買家最多 100 列（`MaxLines`）。上限 ≤ catalog `MaxBatchIDs`（200），讀取時一次批次查得完。
 - `AddItem` 是加總：已在購物車就把數量加上去，不是冪等。加總超過 99 回 failed_precondition（不帶 reason）。購物車已有 100 列而且是新的規格回 failed_precondition 與 `CART_LINE_LIMIT_REACHED`；已有的規格加量不受列數限制。
-- 並發：`AddItem` 在 transaction 內先 `pg_advisory_xact_lock(hashtextextended('cart.lines:' || buyer_id, 0))`，再讀現有數量、計數、upsert。同一位買家的加入因此序列化，列數與加總都正確。
+- 並發：每條寫入（加入、改數量、移除、ordering 刪列、刪買家）都在 transaction 內先 `pg_advisory_xact_lock(hashtextextended('cart.lines:' || buyer_id, 0))`再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
 - `SetItemQuantity` 是絕對值、冪等；列不存在回 not_found；不受列數上限影響。數量不在 1–99 回 invalid_argument（0 不代表刪除）。
-- `RemoveItems` 收 1–100 個規格，不在購物車裡的忽略。
+- `RemoveItems` 收 1–100 個規格（重複的視為一個），不在購物車裡的忽略。
 
 ## 3. 能不能買
 
@@ -25,7 +25,7 @@
   - 規格不存在（快照沒有這個 SKU）：加入回 not_found；改數量回 failed_precondition 與 `PRODUCT_NOT_PURCHASABLE`。
   - 買家看不到或不能買：failed_precondition 與 `PRODUCT_NOT_PURCHASABLE`。
   - 庫存 0：failed_precondition 與 `INSUFFICIENT_STOCK`，metadata `availableQuantity` = `0`。
-  - 庫存不足：同上，`availableQuantity` 是現有庫存。
+  - 庫存不足：同上，`availableQuantity` 是現有庫存，也就是這一列最多能放的件數（加入時已在購物車的數量也算在內，句子寫「只剩 N 件」）。
 - 自己店的商品：商品店家在呼叫者帳號的店家清單裡，回 failed_precondition 與伺服器的句子，不帶 reason。seller 讀取失敗時整個請求失敗（不放行）。
 - 錯誤的句子在 `internal/text`（zh-TW、en）。
 

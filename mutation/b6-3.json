@@ -22,8 +22,8 @@
    "id": "advisory-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n",
-   "new": "",
+   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\texisting, err :=",
+   "new": "\t\texisting, err :=",
    "test": "internal/modules/cart ^TestConcurrentAddsOf",
    "why": "拿掉買家鎖：並發加入會超過列數上限、同規格加總遺失。"
   },
@@ -31,8 +31,8 @@
    "id": "remove-purchased-outside-caller-tx",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tif _, ok := db.TxFrom(ctx); !ok {\n\t\treturn errNoCallerTx\n\t}\n\t_, err := s.q(ctx).DeleteLines(",
-   "new": "\t_ = errNoCallerTx\n\t_, err := store.New(s.d.DB.Pool()).DeleteLines(",
+   "old": "\t\treturn errNoCallerTx\n\t}\n\treturn s.deleteLocked(ctx, buyerID, skuIDs)\n",
+   "new": "\t\treturn errNoCallerTx\n\t}\n\t_, err := store.New(s.d.DB.Pool()).DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})\n\treturn err\n",
    "test": "internal/modules/cart ^TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction$",
    "why": "刪已買列不用呼叫方 transaction：建單回滾後購物車的列已被刪。"
   },
@@ -62,6 +62,24 @@
    "new": "\t\treturn model.ShippingFeePreview{Configured: true}, nil\n",
    "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
    "why": "未設定運費顯示成 0 元運費（D10）。"
+  },
+  {
+   "id": "set-quantity-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LineQuantity(",
+   "new": "\t\tif _, err := q.LineQuantity(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "改數量不拿買家鎖：並發的加入會以舊數量覆寫改數量的結果。"
+  },
+  {
+   "id": "delete-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\t_, err := q.DeleteLines(",
+   "new": "\tq := s.q(ctx)\n\t_, err := q.DeleteLines(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "刪列不拿買家鎖：剛結帳刪掉的列會被並發的加入以舊數量寫回。"
   }
  ]
 }

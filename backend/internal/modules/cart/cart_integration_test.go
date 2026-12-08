@@ -498,3 +498,70 @@ func TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction(t *testing
 		t.Fatalf("lines after commit = %v, want only b", got)
 	}
 }
+
+func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	writes := map[string]func(context.Context) error{
+		"add": func(ctx context.Context) error { _, err := f.m.AddItem(ctx, ownerA, id, 1); return err },
+		"set": func(ctx context.Context) error { _, err := f.m.SetItemQuantity(ctx, ownerA, id, 2); return err },
+		"remove": func(ctx context.Context) error {
+			_, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{id})
+			return err
+		},
+		"purchased": func(ctx context.Context) error {
+			return f.db.InTx(ctx, func(ctx context.Context) error { return f.m.RemovePurchasedLines(ctx, buyerA, []uuid.UUID{id}) })
+		},
+		"erase": func(ctx context.Context) error {
+			return f.db.InTx(ctx, func(ctx context.Context) error {
+				return f.m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerA, AccountID: accountA})
+			})
+		},
+	}
+	for name, write := range writes {
+		f.add(ownerA, id, 1)
+		ctx := context.Background()
+		holder, err := f.db.Pool().Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := holder.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('cart.lines:' || $1::bigint, 0))", buyerA); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- write(ctx) }()
+		waited, early := false, false
+		for range 200 {
+			var n int
+			if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n > 0 {
+				waited = true
+				break
+			}
+			select {
+			case err := <-done:
+				early = true
+				done <- err
+			case <-time.After(10 * time.Millisecond):
+			}
+			if early {
+				break
+			}
+		}
+		if err := holder.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if early {
+			t.Fatalf("%s finished while the buyer lock was held", name)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !waited {
+			t.Fatalf("%s never waited for the buyer lock", name)
+		}
+	}
+}

@@ -47,6 +47,7 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func (s *Service) Get(ctx context.Context, buyerID int64, selected []uuid.UUID) (model.Cart, error) {
+	selected = distinct(selected)
 	if len(selected) > model.MaxLines {
 		return model.Cart{}, apperr.InvalidInputOn([]string{"selected_sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxLines}))
 	}
@@ -105,12 +106,6 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	if err := checkQuantity(ctx, quantity); err != nil {
 		return err
 	}
-	if _, err := s.q(ctx).LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return lineNotFound(ctx)
-		}
-		return err
-	}
 	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
 	if err != nil {
 		return err
@@ -119,25 +114,54 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
 		return err
 	}
-	if err := purchaseError(ctx, snap.Purchase(quantity)); err != nil {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {
+			return err
+		}
+		if _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return lineNotFound(ctx)
+			}
+			return err
+		}
+		if err := purchaseError(ctx, snap.Purchase(quantity)); err != nil {
+			return err
+		}
+		_, err := q.UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity, Now: s.d.Now().UTC()})
 		return err
-	}
-	n, err := s.q(ctx).UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity, Now: s.d.Now().UTC()})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return lineNotFound(ctx)
-	}
-	return nil
+	})
 }
 
 func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+	skuIDs = distinct(skuIDs)
 	if len(skuIDs) == 0 || len(skuIDs) > model.MaxLines {
 		return apperr.InvalidInputOn([]string{"sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxLines}))
 	}
-	_, err := s.q(ctx).DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		return s.deleteLocked(ctx, buyerID, skuIDs)
+	})
+}
+
+func (s *Service) deleteLocked(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+	q := s.q(ctx)
+	if err := q.LockBuyerCart(ctx, buyerID); err != nil {
+		return err
+	}
+	_, err := q.DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
 	return err
+}
+
+func distinct(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool, len(ids))
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func (s *Service) Selected(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) ([]model.Line, error) {
@@ -156,13 +180,18 @@ func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, skuIDs []u
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errNoCallerTx
 	}
-	_, err := s.q(ctx).DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
-	return err
+	return s.deleteLocked(ctx, buyerID, skuIDs)
 }
 
 func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
-	_, err := s.q(ctx).DeleteBuyerLines(ctx, buyerID)
-	return err
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockBuyerCart(ctx, buyerID); err != nil {
+			return err
+		}
+		_, err := q.DeleteBuyerLines(ctx, buyerID)
+		return err
+	})
 }
 
 var errNoCallerTx = errors.New("cart：刪除已購買的列要在呼叫方的 transaction 內")

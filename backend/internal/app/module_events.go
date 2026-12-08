@@ -133,8 +133,8 @@ func subscribeServeEvents(w appEventWiring) error {
 }
 
 func subscribeModuleEvents(w moduleEventWiring) {
-	subscribeCouponEvents(w.Bus, w.Coupon)
 	subscribeCartEvents(w.Bus, w.Cart)
+	subscribeCouponEvents(w.Bus, w.Coupon)
 	subscribeReview(w.Bus, w.Review, w.Jobs)
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)

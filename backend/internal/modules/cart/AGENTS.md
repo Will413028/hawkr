@@ -21,7 +21,7 @@ schema `cart`（`db/schema.sql`）：`cart_lines`（主鍵 `(buyer_id, sku_id)`�
 ## 不變量
 
 - 能不能買只有 catalog 一份定義：寫入用 `SkuSnapshot.Purchase`，模組不自己判斷可見性或庫存（`cart.md` §3）。
-- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；加入新列前在 transaction 內以 `pg_advisory_xact_lock` 鎖該買家再計數（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`，`cart.md` §2）。
+- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入都在 transaction 內先以 `pg_advisory_xact_lock` 鎖該買家（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。
 - 單列數量 1–`MaxLineQuantity`（99）：Go 常數檢查加 DB `cart_lines_quantity_check`（`TestAddItemSumsQuantityAndCapsALineAt99`）。
 - 不存價格、名稱、店家、狀態或運費（`cart.md` §4）。
 - 已買的列只在呼叫方（ordering）的 transaction 內刪除：`RemovePurchasedLines` 不在 transaction 內就拒絕（`TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction`，`cart.md` §5）。
