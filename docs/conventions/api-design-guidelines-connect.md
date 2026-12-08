@@ -67,7 +67,7 @@
   - 資料庫存的值＝模組 Go 常數的值＝proto 值名去掉型別前綴（UPPER_SNAKE），轉換由傳輸層做。新契約不引用 CodeMeta。
 - 圖片（ADR `2026-09-25-api-image-uri-template.md`）：回共用的 `hawkr.common.<版本>.Image`，欄位用語意名（`preview_image`），沒有圖時不設；`uri_template` 由伺服器組，client 只把 `{preset}` 換成 preset 名稱，不解析、不改寫其他部分。object key 不在對外契約。上傳後的新圖以 `<語意>_staged_token` 傳入；沿用目前的圖時不把該欄位列進 `update_mask`。換圖與文字欄位在同一個 `Update`：模組先在 transaction 外轉正 staged token，再於同一個版本條件的 transaction 寫入文字與圖片的 key，版本衝突時整筆不寫入，轉正之後沒有被引用的新圖與被換掉的舊圖由收斂 job 釋放。圖片要附帶隨圖一起換的業務資料（例如商家名單的來源網址）時，新圖改以 `INPUT_ONLY` 的子訊息 `<語意>_upload` 傳入（`staged_token` 加那些欄位），回應另以 `OUTPUT_ONLY` 欄位呈現；業務資料存在引用方，不在 media（ADR `2026-10-03-media-references-owner-side.md`）。
 - 欄位的行為用 AIP-203 的 `google.api.field_behavior` 標在 proto 上，不寫在註解（Will 2026-09-26 決定）：
-  - `IDENTIFIER`：資源的 `id`。`OUTPUT_ONLY`：只出現在回應（圖片、`create_time`、`update_time`）。`INPUT_ONLY`：只用在請求（`*_staged_token`）。`IMMUTABLE`：建立後不能修改（版本門檻的 `app_type`）。`REQUIRED`：建立時必填（依方法才必填的，例如 `Update` 的 `etag`，寫在請求訊息的註解）。
+  - `IDENTIFIER`：資源的 `id`。`OUTPUT_ONLY`：只出現在回應（圖片、`create_time`、`update_time`）。`INPUT_ONLY`：只用在請求（`*_staged_token`）。`IMMUTABLE`：建立後不能修改（版本門檻的 `app_type`）。`REQUIRED`：建立時必填（依方法才必填的，例如 `Update` 的 `etag`，寫在模組規格）。
   - 傳輸層依標註處理 `update_mask`（`rpc.ApplyUpdateMask`）：`OUTPUT_ONLY`、`IDENTIFIER` 的欄位列在 mask 裡也不複製、不回錯；`IMMUTABLE` 的欄位與目前的值不同時回 `INVALID_ARGUMENT`。
   - 驗證只在模組一處：`REQUIRED` 是契約的宣告，由各消費端的測試確認模組真的會擋（content 的 `TestRequiredFieldsAreEnforced` 從 descriptor 找出每個 `REQUIRED` 欄位，清掉之後錯誤要指出它的路徑）。不用 protovalidate：規則會分成 proto 與模組兩處（模組在單體內也會被直接呼叫），Dart 也沒有官方的執行環境。
 
@@ -79,7 +79,7 @@
 ## 六、分頁（AIP-158）
 
 - 請求：`int32 page_size`、`string page_token`；回應：`string next_page_token`，空字串表示最後一頁。
-- `page_size` 為 0 時用預設值；超過上限時以上限計；負數回 `INVALID_ARGUMENT`。預設值與上限寫在欄位註解。
+- `page_size` 為 0 時用預設值；超過上限時以上限計；負數回 `INVALID_ARGUMENT`。預設值與上限寫在模組規格（`backend/docs/modules/`）。
 - `page_token` 是不透明的字串：內容是上一頁最後一筆的排序鍵（keyset，不是 offset，翻頁途中有新增或刪除也不會重複或漏掉）與請求其他參數的指紋。其他參數與取得 token 時不同，或 token 無法解讀，回 `INVALID_ARGUMENT`。
 - 需要總數時才加 `int32 total_size`；目前沒有畫面需要。
 
@@ -163,7 +163,7 @@
 
 - web 用 JSON（除錯方便）。App 也用 JSON，並接受 gzip：gzip 之後 binary 只再小 15–20%，解碼的差距以微秒計（試點 6.7 的量測）。出現大量或頻繁的回應（清單分頁、串流），或裝置上的解碼成為可見的延遲時，重新評估 binary。
 - 串流只用 server streaming。AI 助理的 AG-UI 事件格式是否改成 proto 串流另外決定。
-- 要保存的檔案上傳：公開圖片用 presigned URL 直接上傳到儲存空間，API 只處理 metadata；機敏檔分段經單體（第十三節）。只做運算、不保存的暫態圖片（例如 AI 修圖的原圖與結果）可以 inline 在 `bytes` 欄位，圖片本身不超過 2 MiB（請求上限見 §十 的例外），proto 註解寫明上限，client 先縮圖；超過回 invalid_argument 並帶 field。媒體的 Range／206 由儲存空間或 CDN 直接提供。
+- 要保存的檔案上傳：公開圖片用 presigned URL 直接上傳到儲存空間，API 只處理 metadata；機敏檔分段經單體（第十三節）。只做運算、不保存的暫態圖片（例如 AI 修圖的原圖與結果）可以 inline 在 `bytes` 欄位，圖片本身不超過 2 MiB（請求上限見 §十 的例外），模組規格寫明上限，client 先縮圖；超過回 invalid_argument 並帶 field。媒體的 Range／206 由儲存空間或 CDN 直接提供。
 
 ## 十二、生成
 
@@ -182,7 +182,7 @@
 
 ## 與〈API 設計規範〉的關係
 
-- 本規範取代〈API 設計規範〉的：§3 namespace（改成第二節的 service）、§7–§11 路徑與方法（第三、四、六節）、§12 envelope（第八節）、§14 錯誤轉換（第八節）、§15 版本（第一節）、§16 Swagger（proto 的註解）、§17 AI 條款、§18 快取（第九節）。這些條文只適用舊 gateway 的 REST，模組搬進單體時隨它的路由退場。
+- 本規範取代〈API 設計規範〉的：§3 namespace（改成第二節的 service）、§7–§11 路徑與方法（第三、四、六節）、§12 envelope（第八節）、§14 錯誤轉換（第八節）、§15 版本（第一節）、§16 Swagger（改由模組規格描述對外行為，proto 不寫說明）、§17 AI 條款、§18 快取（第九節）。這些條文只適用舊 gateway 的 REST，模組搬進單體時隨它的路由退場。
 - §3.1 的 deny-by-default 與 §14.1 的防枚舉，原則已寫進本規範（第五節、第二節），不再引用該規範。
 - §2.4 gateway 的職責邊界、§4 的角色模型（gateway 的 JWT）由第二節取代（identity 搬進單體，遷移計畫 A2）；只在還沒搬的 REST 經 gateway 時適用。
 - 〈多媒體與圖片 URL 規範〉：已依 ADR `2026-09-25-api-image-uri-template.md` 改寫 §2、§4（組裝點是單體的傳輸層，對外回 `Image.uri_template`）。
