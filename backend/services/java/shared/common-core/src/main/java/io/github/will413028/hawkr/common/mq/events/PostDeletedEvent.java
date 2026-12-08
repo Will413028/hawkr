@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a post is deleted.
- * Consumers: media-service (cleanup images).
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class PostDeletedEvent extends BaseEvent {
-
     private Long postId;
     private Long authorId;
     private String reason;

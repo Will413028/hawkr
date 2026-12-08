@@ -34,12 +34,10 @@ PAT = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)([^\x00-\x7F])")
 # Makefile 的 recipe 裡，shell 變數是 $$name（$(name) 是 make 的變數，不在範圍內）。
 PAT_MAKE = re.compile(r"\$\$([A-Za-z_][A-Za-z0-9_]*)([^\x00-\x7F])")
 
-
 def is_makefile(path: pathlib.Path) -> bool:
     return path.name == "Makefile" or path.suffix == ".mk"
 
 EXEMPT = "fullwidth-var-ok"
-
 
 def candidates():
     listing = subprocess.run(
@@ -60,7 +58,6 @@ def candidates():
                     yield path
         except OSError:
             continue
-
 
 def expandable_spans(line: str, heredoc: dict):
     """回傳本行「會被 shell 展開」的 (start, end) 區間清單。
@@ -108,7 +105,6 @@ def expandable_spans(line: str, heredoc: dict):
     spans.append((start, n))
     return spans
 
-
 def is_escaped(line: str, pos: int) -> bool:
     """line[pos] 的 `$` 是否被反斜線轉義（前面連續反斜線為奇數個）。
 
@@ -122,7 +118,6 @@ def is_escaped(line: str, pos: int) -> bool:
         j -= 1
     return count % 2 == 1
 
-
 def track_heredoc(line: str, heredoc: dict):
     """更新 heredoc 狀態（在判定完本行之後呼叫）。"""
     tag = heredoc.get("tag")
@@ -134,7 +129,6 @@ def track_heredoc(line: str, heredoc: dict):
     if m:
         heredoc["tag"] = m.group(2)
         heredoc["expand"] = m.group(1) == ""  # 有引號 → 不展開
-
 
 violations = []
 scanned = 0

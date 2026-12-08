@@ -29,16 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
-/**
- * 代行在 ProductService 這一層的兩道守門（56 §7.1.2 Q4、§6.6.3 樂觀鎖）。
- *
- * <p>兩者共同點：漏掉都不會有錯誤訊號——Q4 漏掉是「跨店讀取成功且不落稽核」，
- * 樂觀鎖 rows=0 漏判是「回 200 但資料沒寫」。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductServiceDelegationGuardTest {
-
     @Mock ProductRepository productRepository;
     @Mock io.github.will413028.hawkr.product.repository.StoreExposureRepository storeExposureRepository;
     @Mock ProductSkuRepository productSkuRepository;

@@ -4,7 +4,6 @@ title = "hawkr gitleaks"
 [extend]
 useDefault = true
 
-# 新增放行前先確認那一筆真的不是機敏資料，並寫明理由。
 [[allowlists]]
 description = "依賴與遷移的雜湊／摘要檔：內容是 checksum，不是金鑰"
 paths = [

@@ -51,27 +51,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
-/**
- * 商品認證申請與審核的收斂點（19 號設計書《農業認證驗證》§6／§7）。
- *
- * <p>🔴 <b>必須是獨立 {@code @Service} bean</b>（§6.7）。寫成 {@code ProductService} 的私有方法
- * 並標 {@code @Transactional}，Spring proxy 不攔截、<b>事務完全失效</b>，而編譯與測試都不會報錯。
- * 本 repo 已有前例——四處帶 {@code InTx} 之名卻從未有事務（#1370），命名讓人誤信。
- *
- * <p><b>本類別承擔的三件事</b>：
- * <ol>
- *   <li>{@link #syncFromProductWrite}：五條商品寫入路徑（賣家建立／更新、ADM 代行建立／更新、匯入 commit）
- *       的<b>唯一</b>認證收斂點。收斂後任何路徑都不得再直寫 {@code product.certifications} 投影。</li>
- *   <li>{@link #rebuildProjection}：由當前所有 {@code APPROVED} 申請重算公開投影。
- *       <b>四個改變 approved 集合的觸發點一個都不能漏</b>（APPROVE／SUPERSEDE／WITHDRAW／REVOKE）
- *       ——漏了，已撤銷的標章會繼續公開，而 §13 的清快取只是讓它重讀同一份 stale JSONB。</li>
- *   <li>核准 transaction（§6.6）：人工（ADM）與系統（同步快取命中／背景查驗補課）
- *       <b>共用同一段實作</b>，差別只在 CAS 來源與失敗處置。</li>
- * </ol>
- */
 @Service
 public class ProductCertificationApplicationService {
-
     private static final ObsLogger log = ObsLogger.forClass(ProductCertificationApplicationService.class);
 
     private final ProductCertificationApplicationRepository applicationRepository;
@@ -111,19 +92,9 @@ public class ProductCertificationApplicationService {
         this.redisTemplate = redisTemplate;
     }
 
-
-    /** 一筆認證輸入（賣家送來的原始值，可能非法）。 */
     public record CertificationInput(String certificationType, String certificateNo) {
     }
 
-    /**
-     * §6.3 收斂點的輸入。
-     *
-     * @param updateCertifications proto {@code UpdateProductRequest.update_certifications} 旗標原值。
-     *                             🔴 Step 0 的條件是<b>「旗標 OR 認證非空」</b>，不是只看旗標，見
-     *                             {@link #syncFromProductWrite}
-     * @param certifications       本次送出的認證清單；{@code null} 與空清單在 Step 0 的意義不同
-     */
     public record CertificationSyncCommand(Long productId,
                                            Long storeId,
                                            Long submittedByAccountId,
@@ -132,33 +103,9 @@ public class ProductCertificationApplicationService {
                                            List<CertificationInput> certifications) {
     }
 
-    /** 分頁查詢結果。 */
     public record Paged<T>(List<T> records, long total) {
     }
 
-
-    /**
-     * 五條商品寫入路徑的唯一認證收斂點（§6.3 Step 0–6 ＋ §6.4 全量取代）。
-     *
-     * <p>🔴 <b>Step 0（前置閘門，先於一切）</b>：
-     * <pre>effectiveUpdate = update_certifications || !certifications.isEmpty()</pre>
-     * 兩個方向都是零訊號失效，缺一不可：
-     * <ul>
-     *   <li><b>漏掉整個閘門</b> ⇒ 任何部分更新（舊 App 只改名稱、代行 PATCH 單一欄位）都會讓
-     *       「本次送出的 type 集合」變成空集合 ⇒ §6.4 把該商品<b>全部 APPROVED 一次轉 WITHDRAWN</b>
-     *       ⇒ 法規標章消失。而 HTTP 200、稽核表有列（且記成語意完全正確的「賣家停止宣稱」）、
-     *       {@code WITHDRAWN} 不發推播 ⇒ 賣家不會收到任何通知。</li>
-     *   <li><b>條件寫成只看旗標</b>（{@code if (!updateCertifications) return;}）⇒ 舊 App 送了
-     *       認證但沒設旗標的請求直接 return ⇒ <b>賣家送出的認證靜默蒸發</b>。
-     *       {@code api/proto/product/product.proto} 該欄註解明訂「相容期：未設但 certifications
-     *       非空仍視為要更新」，而 {@code api/proto/} 的契約優先序<b>高於</b>詳細設計書。</li>
-     * </ul>
-     *
-     * <p><b>交易傳播</b>：{@code REQUIRED} —— 投影重建必須與商品寫入原子。跳過某筆認證不拋例外，
-     * 故不會拖垮外層交易（§16.2）。
-     *
-     * @return 本次未被採用的認證（§6.3.1 {@code certificationWarnings[]}）；無警告時為空清單
-     */
     @Transactional(propagation = Propagation.REQUIRED)
     public List<CertificationWarningDTO> syncFromProductWrite(CertificationSyncCommand cmd) {
         List<CertificationInput> raw = cmd.certifications() == null ? List.of() : cmd.certifications();
@@ -238,11 +185,6 @@ public class ProductCertificationApplicationService {
         return warnings;
     }
 
-    /**
-     * 單一 (type, certNo) 的 Step 1–6。
-     *
-     * @return 該筆的警告；{@code null} = 沒有警告。投影重建由 Step 6 的核准實作自行負責。
-     */
     private CertificationWarningDTO syncOne(CertificationSyncCommand cmd, NormalizedCertification cert) {
         Long productId = cmd.productId();
         Integer typeValue = Integer.valueOf(cert.type().value());
@@ -295,14 +237,6 @@ public class ProductCertificationApplicationService {
         return null;
     }
 
-    /**
-     * §6.3 Step 4：把同 (product, type) 但號碼不同的待審申請轉成 {@code SUPERSEDED}。
-     *
-     * <p>🔴 <b>每一列都要寫 review_event</b>：若 T1 已 commit {@code (3701, B, SUBMITTED)}，
-     * T2 隨後執行本步驟（謂詞 {@code certificate_no <> C}）會把<b>併發贏家 T1 剛建立的申請 B</b>
-     * 轉成 SUPERSEDED。這不是換號、是競態的副產物，但對 B 而言後果一樣（退場）
-     * ——沒有事件，賣家的申請就是憑空消失且查不到是誰動的。
-     */
     private void supersedeOtherPendingOfSameType(Long productId, Integer typeValue, String certNo) {
         List<ProductCertificationApplicationEntity> others =
                 applicationRepository.lockSubmittedByProductAndTypeExceptCertNo(productId, typeValue, certNo);
@@ -326,21 +260,6 @@ public class ProductCertificationApplicationService {
         }
     }
 
-
-    /**
-     * 由該商品當前所有 {@code APPROVED} 申請重算 {@code product.certifications} 公開投影（§7.2）。
-     *
-     * <p>🔴 <b>四個改變 approved 集合的觸發點都必須在同一 transaction 內呼叫它</b>：
-     * {@code APPROVE}（人工＋系統）／{@code SUPERSEDE}／{@code WITHDRAW}（由 APPROVED 轉出時）／
-     * {@code REVOKE}。漏了任一個 ⇒ 已撤銷／已盜用的標章繼續公開，而 §13 的清快取只是讓它重讀
-     * <b>同一份未更新的 JSONB</b>（清了等於沒清）。{@code REJECT} 不改 approved 集合，
-     * 但為統一亦呼叫（本方法對「集合沒變」是 no-op，冪等）。
-     *
-     * <p>投影沒變就不寫 —— 避免每次商品編輯都白白 bump 一次 {@code product.version}
-     * （那會讓代行者手上的 {@code expectedVersion} 平白失效）。
-     *
-     * @return true = 實際覆寫了投影
-     */
     public boolean rebuildProjection(Long productId) {
         List<ProductCertificationApplicationEntity> approved =
                 applicationRepository.findApprovedByProductId(productId);
@@ -388,33 +307,11 @@ public class ProductCertificationApplicationService {
         return true;
     }
 
-
-    /**
-     * 系統自動核准入口（§6.3 Step 6 同步快取命中／§8.3 背景查驗補課共用）。
-     *
-     * <p>資格三條缺一不可：{@code gov_verify_state = VERIFIED}、{@code requires_manual_review = false}、
-     * 該 type 允許自動核准（§8.5，實測只有 3701／3702）。
-     *
-     * <p>CAS 用<b>讀取當下的 version</b>；失敗（期間已被人工裁決）⇒ <b>放棄，不重試、不報錯</b>
-     * ——人工裁決優先，而且系統路徑拋例外會分別造成「MQ 無限重投」與「商品儲存整批失敗」。
-     *
-     * @return true = 已核准
-     */
     @Transactional(propagation = Propagation.REQUIRED)
     public boolean approveBySystem(Long applicationId) {
         return approveBySystemInternal(applicationId, true);
     }
 
-    /**
-     * 政府查驗回的業者名稱是否屬於這個賣家（§8.5.1）。
-     *
-     * <p><b>不通過時把這一筆標成 {@code requires_manual_review}</b>，而不是只回 false：
-     * 只回 false 會讓它維持 SUBMITTED，下一次背景查驗或賣家重送時**又會走一次自動核准**，
-     * 同一個判斷反覆做、同一個漏洞反覆有機會被撞開。標記之後這筆永久只能由人裁決（§6.3 Step 3 同語意）。
-     *
-     * <p>⚠️ 四種不通過的成因（確定不符／賣家無已通過 KYC／RPC 失敗／payload 無業者名稱）
-     * <b>一律導向人工審核，不得導向拒絕</b>——拒絕會退回本設計書要取代的舊行為（§0.2）。
-     */
     private boolean holderBelongsToSeller(ProductCertificationApplicationEntity app) {
         String holderName = app.getGovVerifyPayload() == null
                 ? null
@@ -436,7 +333,6 @@ public class ProductCertificationApplicationService {
         return false;
     }
 
-    /** 標記這筆只能人工裁決，並留下原因（不記名稱本身——那是 PII）。 */
     private void markRequiresManualReview(ProductCertificationApplicationEntity app, String reason) {
         int rows = applicationRepository.markRequiresManualReview(app.getId());
         log.info("certification.autoApprove.blockedByHolderMismatch",
@@ -445,13 +341,6 @@ public class ProductCertificationApplicationService {
                 "application_id", String.valueOf(app.getId()));
     }
 
-    /**
-     * {@link #approveBySystem} 的實作；同 bean 內的呼叫端一律走這支，避免 self-invocation 假交易。
-     *
-     * @param notifySeller 是否發 {@code product.certification.approved}。
-     *                     🔴 這個旗標就是 §12.3「同步快取命中的即刻核准<b>不發</b>、背景補課核准<b>要發</b>」
-     *                     的唯一實作點：兩條路徑共用同一段核准實作，差別只在這裡。
-     */
     private boolean approveBySystemInternal(Long applicationId, boolean notifySeller) {
         Optional<ProductCertificationApplicationEntity> locked =
                 applicationRepository.findByIdForUpdate(applicationId);
@@ -487,13 +376,6 @@ public class ProductCertificationApplicationService {
         return true;
     }
 
-    /**
-     * ADM 人工核准（§9.2）。
-     *
-     * <p>CAS 用<b>使用者帶的 {@code expectedVersion}</b>；失敗 ⇒ <b>拋 {@code 3026} 讓交易 rollback</b>。
-     * 🔴 這裡不得照本服務「business error 走 onNext + code 不拋例外」的既有慣例：
-     * Step 4 已做的 SUPERSEDE 會被 commit ⇒ 賣家原本的待審申請被吞掉而沒有新申請。
-     */
     @Transactional
     public ProductCertificationApplicationEntity approveForAdmin(Long applicationId,
                                                                  Long expectedVersion,
@@ -528,19 +410,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-    /**
-     * 核准的共用實作（人工／系統兩個入口，§6.6）。呼叫端必須已持有該列的 {@code FOR UPDATE} 鎖。
-     *
-     * <p>🔴 <b>①② 的順序不可交換</b>：{@code uk_pca_active} 是 partial unique <b>index</b>，
-     * PostgreSQL 無法 deferrable、<b>逐句即時檢查</b>。先做 ② 再做 ①，那一瞬間同
-     * {@code (product_id, type)} 有兩列 APPROVED ⇒ <b>23505 ⇒ 整個交易 abort</b>。
-     * 而 §6.4 的 type 粒度就是為了讓舊 APPROVED 與新 SUBMITTED 並存
-     * ⇒ <b>換號核准是主路徑，不是邊角情境</b>。
-     *
-     * <p>⚠️ ① 在 ② 之前執行，所以 ② 失敗會留下「舊的被撤了、新的沒核准」。呼叫端必須先
-     * 持有 {@code FOR UPDATE} 並確認 status／version 相符（{@link #lockForReview}）——
-     * 鎖住之後沒有第三方能改這一列，② 的 CAS 結構上不會失敗。系統路徑不拋例外，靠的就是這個保證。
-     */
     private boolean approveInternal(ProductCertificationApplicationEntity app,
                                     Long expectedVersion,
                                     String action,
@@ -588,7 +457,6 @@ public class ProductCertificationApplicationService {
         return true;
     }
 
-    /** ADM 駁回（§9.2）：{@code SUBMITTED → REJECTED}，{@code reasonCode} 必填。 */
     @Transactional
     public ProductCertificationApplicationEntity rejectForAdmin(Long applicationId,
                                                                 Long expectedVersion,
@@ -634,12 +502,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-    /**
-     * ADM 撤銷（§9.2）：{@code APPROVED → REVOKED}，{@code reasonCode} 必填。
-     *
-     * <p><b>唯一的治理手段</b>——政府 API 只驗「號碼存在」不驗「歸屬」⇒ 盜用他人證號會自動
-     * 通過查驗；缺了 REVOKED 平台對已公開的假標章毫無辦法。
-     */
     @Transactional
     public ProductCertificationApplicationEntity revokeForAdmin(Long applicationId,
                                                                 Long expectedVersion,
@@ -685,17 +547,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-
-    /**
-     * 賣家專用申請端點（§9.1 {@code POST .../certification_applications}）。
-     *
-     * <p>與商品寫入路徑的差別：<b>單筆明確動作 ⇒ 一律回 typed 業務碼</b>（賣家看得懂該重試什麼），
-     * 而不是靜默跳過落進 warnings。併發衝突回 {@code 3029}、值域不合法回 {@code 3002}／{@code 3001}。
-     *
-     * <p>🔴 <b>Gateway 對這支端點刻意不套剔除</b>（§6.2.9 末段），值域交給這裡以業務碼回答：
-     * 單筆申請被靜默剔掉，賣家看到的是「送出成功但列表沒有這筆」——比回一個 typed 錯誤更糟。
-     * 剔除只適用於批次路徑（商品 create／update 內嵌的認證）。
-     */
     @Transactional
     public ProductCertificationApplicationEntity submitForSeller(Long productId,
                                                                  Long storeId,
@@ -770,13 +621,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-    /**
-     * 賣家撤回（§9.1 {@code POST .../{application_id}/withdraw}）。
-     *
-     * <p>{@code SUBMITTED}（停止一個進行中的請求）與 {@code APPROVED}（取消勾選、停止宣稱）
-     * 都可撤回，兩者都是「賣家自己停止宣稱」而非平台駁回——歸到 REJECTED 會誣指平台駁回，
-     * audit 與事實不符（§5.2）。
-     */
     @Transactional
     public ProductCertificationApplicationEntity withdrawForSeller(Long productId,
                                                                    Long applicationId,
@@ -829,7 +673,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-    /** 賣家查自己商品的申請（§9.1）。非本人商品一律 404（防 IDOR 枚舉）。 */
     public Paged<ProductCertificationApplicationEntity> listForSeller(Long productId, Long storeId,
                                                                       String status, int page, int pageSize) {
         requireOwnedProduct(productId, storeId);
@@ -838,7 +681,6 @@ public class ProductCertificationApplicationService {
                 applicationRepository.findByProductAndStore(productId, storeId, status, pageSize, offset),
                 applicationRepository.countByProductAndStore(productId, storeId, status));
     }
-
 
     public Paged<ProductCertificationApplicationEntity> listForAdmin(String status,
                                                                      Integer certificationType,
@@ -859,12 +701,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-    /**
-     * 同 type 現行有效那筆（§9.2 的 {@code currentApproved}）。
-     *
-     * <p>🔴 不是裝飾：核准這一筆會讓它被 SUPERSEDE（§6.6 ①），ADM 必須先看得到
-     * 「我核准之後，哪一張標章會被換掉」。
-     */
     public Optional<ProductCertificationApplicationEntity> findCurrentApproved(
             ProductCertificationApplicationEntity app) {
         Optional<ProductCertificationApplicationEntity> approved = applicationRepository
@@ -880,29 +716,6 @@ public class ProductCertificationApplicationService {
                 reviewEventRepository.countByApplicationId(applicationId));
     }
 
-
-    /**
-     * ADM「重新查驗」（§9.3）：同步跑一次背景查驗邏輯（90 秒 timeout、繞過同步用斷路器），
-     * 回寫 {@code gov_verify_state} / {@code gov_verify_payload} / {@code gov_verified_at}。
-     *
-     * <p>⚠️ <b>本方法刻意不標 {@code @Transactional}</b>：它會發出一個最長 90 秒的外部 HTTP 呼叫，
-     * 包在交易裡等於讓連線池的一條連線被外部服務綁住 90 秒。回寫是<b>單一 CAS 語句</b>，
-     * 本身即為原子操作，不需要交易邊界。
-     *
-     * <p>⚠️ <b>只重新查驗、不改 {@code status}</b>：即使結果變成 {@code VERIFIED} 也不自動核准
-     * ——ADM 已經在看這一筆了，自動放行會讓人工裁決與系統裁決在同一秒打架。要核准仍走 approve。
-     *
-     * <p>它也是 §15.3 migration 產生的 legacy 列<b>唯一的查驗觸發方式</b>（那些列沒有 MQ 事件，
-     * 而 §8.3 明令禁止掃 {@code PENDING} 的排程）。
-     *
-     * <p>🔴 <b>繞過結果快取</b>（{@link GovCertificationService#verifyDetailedForceRefresh}）。
-     * 讀快取的話這顆按鈕在最需要它的情境下會靜默失效：結果快取對 {@code VALID} 的 TTL 是
-     * <b>7 天</b>，而它存在的第一個理由正是「證書可能在申請<b>之後</b>才登記上政府資料庫」
-     * ⇒ 賣家補登完，ADM 七天內按幾次都拿到同一個舊答案，
-     * 而 {@code version} 照樣 bump、{@code updated_at} 照樣動、{@code gov_verified_at}
-     * 卻紋風不動——<b>畫面上沒有任何線索說那是快取</b>。
-     * 代價是每按一次都真的消耗政府 API 每日配額，ADM 端已在按鈕旁常駐說明。
-     */
     public ProductCertificationApplicationEntity reverifyForAdmin(Long applicationId,
                                                                   Long adminAccountId,
                                                                   String idempotencyKey) {
@@ -911,19 +724,8 @@ public class ProductCertificationApplicationService {
                 () -> doReverifyForAdmin(applicationId));
     }
 
-    /**
-     * 冷卻窗（§9.3）：同一筆申請在這段時間內只會真的向農業部查詢一次。
-     *
-     * <p>60 秒的取捨：它要擋的是「連點」與「兩個管理員同時看同一筆」，不是要限制
-     * 一天能查幾次——證書可能在申請之後才登記，同一筆本來就會被查很多次（§9.3 理由 1）。
-     */
     static final long REVERIFY_COOLDOWN_SECONDS = 60;
 
-    /**
-     * 查驗租約的 TTL。**必須 &gt; 單次查驗的最壞耗時**，否則呼叫還在飛租約就先過期，
-     * 剛好在最慢的那些請求上失去保護（3702 實測 33–82 秒、背景 read-timeout 90 秒）。
-     * 它只是崩潰時的安全網——正常路徑在 finally 主動釋放。
-     */
     private static final long REVERIFY_LEASE_TTL_SECONDS = 120;
 
     private static final String REVERIFY_LEASE_PREFIX = "cert:reverify:lease:";
@@ -942,13 +744,6 @@ public class ProductCertificationApplicationService {
         }
     }
 
-    /**
-     * 上次查驗未滿冷卻窗 ⇒ 拒絕，<b>不打外部</b>。
-     *
-     * <p>⚠️ <b>{@code gov_verified_at IS NULL} 一律放行</b>：§15.3 migration 產生的 legacy 列
-     * 從未查驗過，而「重新查驗」是它們<b>唯一</b>的查驗觸發方式（§8.3 明令禁止掃
-     * {@code PENDING} 的排程）。把首次查驗擋掉等於讓那批列永遠停在待查驗。
-     */
     private void requireCooldownElapsed(ProductCertificationApplicationEntity app) {
         LocalDateTime lastVerifiedAt = app.getGovVerifiedAt();
         if (lastVerifiedAt == null) {
@@ -971,13 +766,6 @@ public class ProductCertificationApplicationService {
                         reason, REVERIFY_COOLDOWN_SECONDS));
     }
 
-    /**
-     * {@code SET key value NX EX ttl}——跨 pod 原子。
-     *
-     * <p>⚠️ <b>Redis 失聯時 fail-open</b>（沿用 02 §2.7.3 的既有降級契約）：這是配額護欄，
-     * 不是正確性不變式。Redis 掛掉時讓管理員完全按不了「重新查驗」，代價比多打幾次
-     * 政府 API 大得多——而 {@code gov_verified_at} 的時間差那一關不依賴 Redis，仍然有效。
-     */
     private boolean tryAcquireReverifyLease(String leaseKey) {
         try {
             return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(
@@ -997,32 +785,10 @@ public class ProductCertificationApplicationService {
         }
     }
 
-    /**
-     * 背景查驗回寫（§8.3）——{@code CertificationVerifyConsumer} 與 ADM「重新查驗」（§9.3）
-     * <b>共用同一段實作</b>：跑一次政府查驗（90 秒 timeout、不讀不寫斷路器），
-     * 以「讀取當下的 version」CAS 回寫 {@code gov_verify_state} / {@code gov_verify_payload} /
-     * {@code gov_verified_at}。
-     *
-     * <p>⚠️ <b>刻意不標 {@code @Transactional}</b>：內含一個最長 90 秒的外部 HTTP 呼叫，
-     * 包進交易等於讓連線池的一條連線被政府 API 綁住 90 秒；回寫本身是單一 CAS 語句，原子性已足。
-     *
-     * <p>⚠️ <b>只回寫查驗欄位、不改 {@code status}</b>。是否自動核准由呼叫端決定
-     * （consumer 接著呼叫 {@link #approveBySystem}；ADM 路徑則刻意不自動核准——
-     * ADM 已經在看這一筆了，自動放行會讓人工與系統裁決在同一秒打架）。
-     *
-     * <p>{@code rowsAffected = 0} ⇒ 期間已被人工裁決 ⇒ <b>放棄回寫、不重試、不報錯</b>（人工裁決優先）。
-     *
-     * @return 回寫後（或放棄回寫後）的最新申請列
-     */
     public ProductCertificationApplicationEntity runBackgroundVerify(Long applicationId) {
         return runVerify(applicationId, false);
     }
 
-    /**
-     * 共用實作。{@code forceRefresh} 是<b>兩條路徑唯一的差異</b>：
-     * ADM 手動「重新查驗」繞過結果快取（§9.3），MQ 背景查驗照常讀快取
-     * （它是「第一次補課」，命中快取正是我們要的省呼叫）。
-     */
     private ProductCertificationApplicationEntity runVerify(Long applicationId, boolean forceRefresh) {
         ProductCertificationApplicationEntity app = requireFresh(applicationId);
         CertificationType certType = CertificationType.fromValue(String.valueOf(app.getCertificationType()));
@@ -1044,7 +810,6 @@ public class ProductCertificationApplicationService {
         return requireFresh(applicationId);
     }
 
-    /** 實際發出政府查驗呼叫並把三種失敗全部收斂成 {@code UNAVAILABLE}。 */
     private GovSnapshot runGovVerify(CertificationType certType, String certNo, boolean forceRefresh) {
         LocalDateTime now = DateTimeUtils.nowUtc();
         try {
@@ -1062,15 +827,6 @@ public class ProductCertificationApplicationService {
         }
     }
 
-
-    /**
-     * §8.2 同步階段：<b>只查結構化快取，一律不發外部呼叫</b>。
-     *
-     * <p>🔴 同步打政府 API 有致命副作用：{@code GovCertificationService.openCircuit} 在任何
-     * timeout／IO 例外時就寫 {@code gov:cert:circuit:{type}}（TTL 60s、per-type、Redis 全域共享）
-     * ⇒ 緊接著觸發的背景查驗落在 60 秒窗口內被短路成失敗、根本沒打政府 API
-     * ⇒ §8.3 整套機制被同步階段自己封死。零外部呼叫是<b>結構保證</b>，不是約定。
-     */
     private GovSnapshot resolveGovSnapshotFromCache(NormalizedCertification cert) {
         LocalDateTime now = DateTimeUtils.nowUtc();
         if (!CertificationTypeRules.isVerifiable(cert.type())) {
@@ -1084,7 +840,6 @@ public class ProductCertificationApplicationService {
         return toSnapshot(cached);
     }
 
-    /** {@code GovVerifyResult}（服務層 record）→ 申請列的三個查驗欄位。 */
     private GovSnapshot toSnapshot(GovCertificationService.GovVerifyResult result) {
         String state = switch (result.validity()) {
             case VALID -> ProductCertificationGovVerifyState.VERIFIED.value();
@@ -1128,35 +883,6 @@ public class ProductCertificationApplicationService {
         return payload;
     }
 
-    /**
-     * 冪等外殼（§16.3）：ADM 裁決重送 ＋ 賣家重複送出共用。
-     *
-     * <p><b>為什麼六支端點都要</b>：{@code idempotency_key} 在 Gateway 是
-     * {@code binding:"required"}，收了卻不消費就是「欄位存在但沒人用」——
-     * 契約說會冪等，實際不會，而失效只在使用者連點兩次時才現形。
-     *
-     * <p>各自防的東西不同：
-     * <ul>
-     *   <li><b>reverify</b>：每一次執行都真的打政府 API 並消耗每日配額——它<b>繞過結果快取</b>
-     *       （§9.3），所以第二次不會被快取默默吸收掉。它也<b>沒有</b> {@code expectedVersion}
-     *       可以擋，冪等鍵是它唯一的保護。
-     *       <br>⚠️ 但要看清楚那把鍵擋的是什麼：ADM 端刻意<b>每次點擊都換一把新鍵</b>
-     *       （{@code newIdempotencyKey("cert-reverify")}），因為「證書可能在申請之後才登記」
-     *       ⇒ 同一筆本來就會被查很多次。所以冪等鍵收斂的是<b>同一個請求被重送</b>
-     *       （連線重試、瀏覽器重送），<b>不是</b>使用者刻意按第二次；後者由 UI 的
-     *       {@code disabled={reverifyMutation.isPending}} 擋住送出中的重複點擊。</li>
-     *   <li><b>approve／reject／revoke</b>：{@code expectedVersion} CAS 已讓第二次拿到 3026，
-     *       冪等鍵讓它改拿到「與第一次相同的成功結果」，這才是使用者按兩次時該有的行為。</li>
-     *   <li><b>submit／withdraw</b>：Step 1／2 的 no-op 已提供業務層冪等，冪等鍵補上
-     *       「同一把 key 但內容不同」的偵測（{@code requestHash} 比對）。</li>
-     * </ul>
-     *
-     * <p>⚠️ <b>重放時重讀當前狀態</b>而不是回放快照：冪等記錄存的是申請 ID
-     * （{@link CertificationApplicationRefDTO}），申請在那之後可能已被裁決／被換號取代。
-     *
-     * <p>⚠️ {@code idempotencyKey} 為空時直接執行：Gateway 已強制必填，這裡不再多立一道
-     * 會讓 gRPC 直呼（縱深防禦路徑）整個不可用的門檻。
-     */
     private ProductCertificationApplicationEntity runIdempotent(
             String idempotencyKey, Long subjectId, String endpoint, Object requestSignature,
             Supplier<ProductCertificationApplicationEntity> action) {
@@ -1182,7 +908,6 @@ public class ProductCertificationApplicationService {
         }
     }
 
-    /** 鎖定申請列並套狀態機守門 ＋ 版本檢查；三種失敗各有自己的業務碼。 */
     private ProductCertificationApplicationEntity lockForReview(Long applicationId,
                                                                 Long expectedVersion,
                                                                 String toStatus) {
@@ -1216,45 +941,6 @@ public class ProductCertificationApplicationService {
                 .orElseThrow(() -> new ProductBusinessException(GrpcResponseCode.CERT_APPLICATION_NOT_FOUND));
     }
 
-    /**
-     * 寫一筆 append-only 稽核事件（§4.2）。
-     *
-     * <p>🔴 <b>自動核准也必須寫</b>（{@code actorRole = SYSTEM}、{@code action = AUTO_APPROVE}）。
-     * 缺了它，事後查不出「這張標章是誰放行的」，而自動核准正是最需要事後可稽核的路徑。
-     */
-    /**
-     * 商品軟刪時，把該商品**全部** {@code SUBMITTED} 的認證申請轉成 {@code WITHDRAWN}（#2820）。
-     *
-     * <p><b>為什麼是 WITHDRAWN 而不是新狀態</b>：碼表把四個終態的差別寫得很清楚——
-     * {@code WITHDRAWN} ＝「賣家自己停止宣稱」，且已涵蓋「該 type 在全量取代中完全沒送」
-     * 這種**隱性**停止。賣家刪掉商品是更強的隱性停止，語意完全落在既有值域內。
-     * 發明新狀態要動 CodeMeta ＋ {@code ck_pca_status} 的 migration ＋ FSM 三處，是純技術債。
-     *
-     * <p><b>為什麼不動 APPROVED</b>：{@code REVOKED} 是平台對假標章的**唯一治理手段**
-     * （政府 API 只驗號碼存在、不驗歸屬，盜用他人證號會自動通過查驗）。自動清掉已核准的
-     * 申請等於給賣家一條「刪商品即抹除治理紀錄」的路。已軟刪商品沒有公開投影，標章不會
-     * 顯示給任何人，留著只影響 ADM 的稽核視圖 —— 那正是要留的。
-     *
-     * <p>不重建投影：已軟刪商品的 {@code product.certifications} 不會被任何公開路徑讀到，
-     * 而 {@code SUBMITTED} 本來就不在投影內（投影的唯一輸入是 {@code APPROVED}）⇒ 投影未變。
-     *
-     * <p>呼叫端必須在**同一個事務**內（{@code ProductService.softDeleteProduct} 是
-     * {@code @Transactional}，跨 bean 呼叫故 proxy 生效）。
-     *
-     * <p><b>為什麼 actor_role 是 SYSTEM 而不是 SELLER</b>：賣家刪的是**商品**，不是撤回申請——
-     * 撤回是平台施加的**連帶結果**，與 {@code SUPERSEDE}（核准新號碼時連帶退場舊號碼）同構，
-     * 那一支也是 {@code SYSTEM}。稽核問「賣家撤回了這個宣稱嗎」時答 SELLER 是誤導。
-     * 且 {@code DeleteProductRequest} 只帶 {@code store_id}，而 {@code SELLER} 的契約要求
-     * {@code actor_account_id} 是登入 principal、{@code SYSTEM} 的契約明寫「**不得拿
-     * store_id 頂替**」⇒ 記成 SELLER 無論填什麼都違約。
-     *
-     * <p>⚠️ 與 §6.4「SUBMITTED 刻意不在撤回範圍內（待審是進行中的請求，只能由明確 withdraw
-     * 撤銷）」不衝突：那裡的觸發是「賣家送了新的認證清單、剛好沒含這個 type」，語意曖昧所以
-     * 保留待審；這裡的觸發是商品本身消失，待審的宣稱已無標的可依附。
-     *
-     * @param productId 被軟刪的商品
-     * @return 實際轉成 WITHDRAWN 的筆數
-     */
     public int withdrawSubmittedOnProductDeleted(Long productId) {
         List<ProductCertificationApplicationEntity> pending =
                 applicationRepository.lockSubmittedByProductId(productId);
@@ -1311,18 +997,6 @@ public class ProductCertificationApplicationService {
         return traceId == null || traceId.isBlank() ? null : traceId;
     }
 
-
-    /**
-     * §12.1：新建的 {@code SUBMITTED} 申請若停在 {@code PENDING}（同步快取未命中），
-     * 於 afterCommit 發 {@code product.certification.verify.requested} 排背景查驗。
-     *
-     * <p>只有 {@code PENDING} 才發：{@code VERIFIED} 已在同一交易內即刻核准、
-     * {@code UNSUPPORTED}（3704–3706）沒有政府開放資料介面可查，兩者發出去只會讓 consumer 空跑。
-     *
-     * <p>⚠️ {@code requiresManualReview = true} 的列<b>仍然要發</b>（§6.3 Step 3）：
-     * 不得讓重送繞過 ADM 裁決是「不自動核准」，不是「不查驗」——ADM 重審需要政府資料當依據。
-     * 那個旗標帶在 payload 裡讓 consumer 自己判斷要不要自動核准。
-     */
     private void publishVerifyRequestedIfPending(ProductCertificationApplicationEntity app,
                                                  String govVerifyState) {
         if (!ProductCertificationGovVerifyState.PENDING.value().equals(govVerifyState)) {
@@ -1340,25 +1014,6 @@ public class ProductCertificationApplicationService {
                 DateTimeUtils.formatIso8601(DateTimeUtils.nowUtc())));
     }
 
-    /**
-     * §12.3／§12.4：核准／駁回／撤銷後通知賣家（於 afterCommit 送出）。
-     *
-     * <p>🔴 <b>{@code sellerAccountId} 走 fail-closed 解析</b>（{@link SellerGrpcClient#getSellerMetaOrThrow}），
-     * 而且<b>刻意在交易 commit 之前</b>解析：
-     * <ul>
-     *   <li>用失敗回空 Map 的 {@code batchGetSellerMetas} ⇒ 發出<b>缺收件人</b>的 payload ⇒
-     *       通知靜默蒸發，而事件已「成功」發出，重送救不回來。</li>
-     *   <li>把解析放進 afterCommit ⇒ 解析失敗時裁決已 commit、事件卻永遠不會發出，
-     *       同樣是無聲失敗。放在 commit 前，解析失敗 ⇒ 整個裁決交易 rollback ⇒
-     *       ADM 收到錯誤（或 consumer 進 MQ retry）⇒ 重試整個動作，沒有東西被靜默吞掉。</li>
-     * </ul>
-     *
-     * <p>⚠️ 收件人是<b>登入 principal</b> {@code account_id}，不是 {@code store_id}。
-     * 首任店家兩者恰好相等 ⇒ 拿 storeId 頂替在 dev 與 fixture 全綠，
-     * 只有 re-key 過的店家收不到通知，而且沒有任何告警（CLAUDE.md §6）。
-     *
-     * <p>🔴 {@code internalNote} 絕不進 payload（僅 ADM 可見，§4.1）——本方法連參數都不收。
-     */
     private void publishDecidedAfterCommit(ProductCertificationApplicationEntity app,
                                            ProductEventType eventType,
                                            String decidedBy,
@@ -1395,18 +1050,6 @@ public class ProductCertificationApplicationService {
         }
     }
 
-    /**
-     * §13 快取失效：核准／撤銷／撤回<b>不經</b> {@code ProductService.updateProduct}，
-     * evict 不會自動觸發，必須顯式清，而且要<b>在 commit 之後</b>（避免 rollback 後清了個寂寞、
-     * 或清完又被舊值填回）。
-     *
-     * <p>🔴 商品列表必須走 {@code evictProductListForWrite(storeId)} 而不是
-     * {@code evictProductList(storeId)}：公開列表 cache key 的 ownerId <b>恆為 0</b>，
-     * 與賣家桶不同桶；只清賣家桶會讓
-     * {@code GET /public/products?certification_types=3702} stale 到 TTL 到期。
-     *
-     * <p>前提是 §7.2 的投影已重建 —— 否則清快取只是讓它重讀<b>同一份 stale JSONB</b>。
-     */
     private void evictAfterCommit(Long productId, Long storeId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             doEvict(productId, storeId);
@@ -1439,12 +1082,9 @@ public class ProductCertificationApplicationService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-
-    /** 通過第二道防線的一筆認證（type 已解析成 enum、certNo 已 trim）。 */
     private record NormalizedCertification(CertificationType type, String certNo) {
     }
 
-    /** 申請列的三個查驗欄位（{@code gov_verify_state} / {@code gov_verify_payload} / {@code gov_verified_at}）。 */
     private record GovSnapshot(String state, GovVerifyPayload payload, LocalDateTime verifiedAt) {
     }
 

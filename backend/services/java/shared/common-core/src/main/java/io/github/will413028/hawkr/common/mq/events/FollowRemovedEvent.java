@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a user unfollows another user/seller
- * Consumers: (internal analytics)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class FollowRemovedEvent extends BaseEvent {
-
     private Long followId;
     private Long followerId;
     private Long followeeId;

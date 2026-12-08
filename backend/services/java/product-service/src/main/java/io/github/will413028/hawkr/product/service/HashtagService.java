@@ -22,27 +22,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Hashtag 業務 Service（33-商品 Hashtag 模組詳細設計書 §3、§4、§5.1）。
- *
- * <p>本 Service 提供：
- * <ul>
- *   <li>{@link #upsertHashtags(List)} — 規範化 + UPSERT hashtag 主表，回傳輸入序對應的 hashtag id 與 display</li>
- *   <li>{@link #applyProductHashtags(Long, List)} — 對 product 寫入 product_hashtag（含 diff）</li>
- *   <li>{@link #findHashtagsByProductId(Long)} — 取詳情頁 hashtag list（含讀取時計算的公開商品數）</li>
- *   <li>{@link #searchHashtags(String, io.github.will413028.hawkr.product.service.HashtagService.SearchMode, int)} — auto-complete</li>
- * </ul>
- *
- * <p>hashtag 的公開商品數不儲存，讀取時依商品狀態與店家可曝光計算（{@link HashtagRepository#findWithPublicCountByIds}）。
- */
 @Service
 public class HashtagService {
-
     private static final ObsLogger log = ObsLogger.forClass(HashtagService.class);
 
-    /** auto-complete 預設 limit。 */
     public static final int DEFAULT_SUGGEST_LIMIT = 10;
-    /** auto-complete max limit。 */
     public static final int MAX_SUGGEST_LIMIT = 50;
 
     private final HashtagRepository hashtagRepository;
@@ -55,23 +39,14 @@ public class HashtagService {
 
     public enum SearchMode { PREFIX, CONTAIN }
 
-    /** Hashtag 集合 diff 結果（供主流程後續 reflow 與 counter delta 使用）。 */
     public record HashtagApplyResult(
-            /** 規範化後最終綁定的 hashtag（依 position 升序）。 */
             List<UpsertedHashtag> finalBindings,
-            /** 本次新增的 hashtag id（按 id ASC）。 */
             List<Long> addedHashtagIds,
-            /** 本次移除的 hashtag id（按 id ASC）。 */
             List<Long> removedHashtagIds
     ) {}
 
-    /** UPSERT 後的 hashtag 條目（id + canonical + display）。 */
     public record UpsertedHashtag(Long id, String canonical, String display) {}
 
-    /**
-     * 規範化 raw 輸入 + UPSERT hashtag 主表，回傳依輸入序的 UpsertedHashtag list。
-     * 不寫 product_hashtag。
-     */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<UpsertedHashtag> upsertHashtags(List<String> rawHashtags) {
         List<NormalizedHashtag> normalized = HashtagInputValidator.requireHashtagSet(rawHashtags);
@@ -86,12 +61,6 @@ public class HashtagService {
         return out;
     }
 
-    /**
-     * 套用 product 與 hashtag 的綁定關係：
-     * <ul>
-     *   <li>計算與當前綁定的 diff，刪除 removed、新增 added、更新 kept 的 display/position</li>
-     * </ul>
-     */
     @Transactional(propagation = Propagation.MANDATORY)
     public HashtagApplyResult applyProductHashtags(
             Long productId,
@@ -146,9 +115,6 @@ public class HashtagService {
         return new HashtagApplyResult(new ArrayList<>(targetMap.values()), addedSortedFinal, removedSortedFinal);
     }
 
-    /**
-     * 取某 product 的 hashtag list（依 position 升序）併入公開商品數（讀取時計算）。
-     */
     public List<HashtagDisplayItem> findHashtagsByProductId(Long productId) {
         List<ProductHashtagEntity> rows = productHashtagRepository.findByProductId(productId);
         if (rows.isEmpty()) return List.of();
@@ -165,15 +131,8 @@ public class HashtagService {
         return out;
     }
 
-    /**
-     * 詳情/列表用 hashtag 條目（name + display + 公開商品數）。
-     * <p>{@code productCount} 為字串型別，遵守 docs/dev-guidelines/java-microservices-development-guidelines.md §2.1（對外數字一律 string）。
-     */
     public record HashtagDisplayItem(String canonicalName, String displayName, String productCount) {}
 
-    /**
-     * 批次取多個 product 的 hashtag list（給商品列表填充用），回傳 productId → list。
-     */
     public Map<Long, List<HashtagDisplayItem>> findHashtagsByProductIds(List<Long> productIds) {
         if (productIds == null || productIds.isEmpty()) return Map.of();
         Map<Long, List<HashtagDisplayItem>> out = new HashMap<>();
@@ -183,14 +142,6 @@ public class HashtagService {
         return out;
     }
 
-    /**
-     * Auto-complete 查詢（§5.12）。
-     *
-     * @param prefix 用戶輸入（任意大小寫，server normalize）
-     * @param mode   PREFIX / CONTAIN
-     * @param limit  上限（< 1 視為 default 10，> 50 視為 50）
-     * @return 候選列表（依熱門度排序）
-     */
     public List<HashtagDisplayItem> searchHashtags(String prefix, SearchMode mode, int limit) {
         if (prefix == null) return List.of();
         NormalizedHashtag norm = io.github.will413028.hawkr.product.domain.hashtag.HashtagNormalizer.normalize(prefix);
@@ -209,10 +160,6 @@ public class HashtagService {
         return out;
     }
 
-    /**
-     * 取多個 raw hashtag 字串對應的 canonical name list（用於 GetProductList 篩選；
-     * 接受任意大小寫輸入，輸出 canonical 排序後 list）。
-     */
     public List<String> normalizeForFilter(List<String> rawHashtags) {
         if (rawHashtags == null || rawHashtags.isEmpty()) return Collections.emptyList();
         Set<String> dedup = new HashSet<>();

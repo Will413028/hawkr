@@ -15,21 +15,8 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 支付事件 MQ 消費者
- *
- * 監聽 Queue: order.payment.result
- * 綁定 Routing Key: payment.success / payment.failed / payment.expired
- *
- * 手動 ACK，at-least-once
- * DLQ 機制：超過 MAX_REDELIVERY_ATTEMPTS 次重試後拒絕，訊息進入死信佇列
- *
- * 交易性邏輯委託 PaymentEventHandler（獨立 @Service），
- * 確保 Spring @Transactional proxy 正常運作。
- */
 @Component
 public class PaymentEventConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(PaymentEventConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private final PaymentEventHandler paymentEventHandler;
@@ -75,11 +62,6 @@ public class PaymentEventConsumer {
         }
     }
 
-    /**
-     * 支付過期處理
-     * PayUni 回報的逾期，不取消訂單，
-     * 統一由 PaymentDeadlineScheduler 排程處理超時取消
-     */
     private void handlePaymentExpired(JsonNode payload) {
         String orderId = payload.path("order_id").asText("");
         if (orderId.isEmpty()) {

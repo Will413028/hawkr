@@ -23,24 +23,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * 消費 order.sales.accumulated 事件，累計商品銷量（sales_count）。
- *
- * <p>依 35 設計書 §五、§七：
- * <ul>
- *   <li>同事務先以 order_no claim 去重表（INSERT ON CONFLICT DO NOTHING），rowsAffected=1 才累計；
- *       redelivery（MaxRetries requeue / 連線中斷重投 / 手動重放）造成的重複累加由此擋下（比照 FavoriteCountService）</li>
- *   <li>同事務內逐筆 UPDATE，by productId ASC 排序避免死鎖（docs/dev-guidelines/backend-service-responsibility-boundaries.md §三）</li>
- *   <li>UPDATE 是 DB-side atomic increment（{@code sales_count = sales_count + ?}），無需 SELECT FOR UPDATE</li>
- *   <li>publisher 端已 group by productId，consumer 不需重複合併</li>
- * </ul>
- *
- * <p>失敗策略：order_no 缺失 → 無去重鍵不可累計，直接 reject 進 DLQ（不重試）；
- * parse / UPDATE 異常 → rollback + 進 DLQ（沿用 OrderCancelledConsumer pattern）。
- */
 @Component
 public class SalesAccumulatedConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(SalesAccumulatedConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -114,10 +98,6 @@ public class SalesAccumulatedConsumer {
         }
     }
 
-    /**
-     * 銷量更新後清除受影響商品的 detail + list 快取（best-effort，失敗不阻斷 ack）。
-     * <p>detail 逐 product 清；list 反查 owner（store_id）後批次清 owner bucket + 公開聚合 bucket 0。
-     */
     private void evictProductCache(List<SalesItem> items) {
         try {
             List<Long> productIds = items.stream()
@@ -136,13 +116,6 @@ public class SalesAccumulatedConsumer {
         }
     }
 
-    /**
-     * 同事務去重 claim + 逐筆 UPDATE。
-     *
-     * <p>抽到獨立 Component 以利 Spring `@Transactional` proxy 攔截（自呼叫無 proxy）。
-     * dedup claim 與累計必須同生共死：UPDATE 拋例外 → 整個 transaction rollback → dedup 也回滾 →
-     * 下次同事件可重試（比照 {@code FavoriteCountService}）。
-     */
     @Component
     public static class SalesAccumulator {
         private final ProductRepository productRepository;
@@ -154,9 +127,6 @@ public class SalesAccumulatedConsumer {
             this.dedupRepository = dedupRepository;
         }
 
-        /**
-         * @return true = 本次首次處理、已實際累計；false = 重複事件（已被去重表擋下，未累計）
-         */
         @Transactional
         public boolean applyAll(String orderNo, List<SalesItem> sortedItems) {
             if (dedupRepository.insertIfAbsent(orderNo) == 0) {

@@ -17,13 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * #1871 OBS-08：驗證 {@link MqErrorHandler#handleFailure} 在 retry / dlq 兩個分支
- * 都正確記錄 {@code mq_java_consume_failure_total}——這是全 repo 唯一集中的
- * Java 側 consumer 失敗計數點（32 個 {@code @RabbitListener} 各自呼叫本方法）。
- */
 class MqErrorHandlerTest {
-
     @AfterEach
     void resetMeterRegistry() {
         MqErrorHandler.setMeterRegistry(null);

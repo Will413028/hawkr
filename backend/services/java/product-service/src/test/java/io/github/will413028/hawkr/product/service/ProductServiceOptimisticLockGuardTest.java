@@ -37,18 +37,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code ProductEntity} 加上 {@code @Version} 之後，{@code updateById} 由 last-write-wins
- * 變成 CAS：版本不符只回 0 列、<b>不拋例外</b>。丟棄回傳值的呼叫端會回 200 而資料沒寫進去
- * （56 §6.6.3 (c) 明列的反面寫法）。
- *
- * <p>每個測試都以「讀出 entity 到 updateById 之間有第三方改同一列」為模型——mock 讓
- * {@code updateById} 回 0，這正是併發寫入者已 commit 時 CAS 的實際回傳。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductServiceOptimisticLockGuardTest {
-
     @Mock ProductRepository productRepository;
     @Mock io.github.will413028.hawkr.product.repository.StoreExposureRepository storeExposureRepository;
     @Mock ProductSkuRepository productSkuRepository;
@@ -80,7 +71,6 @@ class ProductServiceOptimisticLockGuardTest {
         return e;
     }
 
-
     @Test
     @DisplayName("ProductEntity.version 必須帶 @Version —— 少了它，本檔每一測都只是在驗 mock 自己的回傳值")
     void productVersionFieldCarriesVersionAnnotation() throws Exception {
@@ -93,7 +83,6 @@ class ProductServiceOptimisticLockGuardTest {
                         + "本檔其餘測試的 rows=0 全部由 mock 直接 thenReturn(0)，"
                         + "分辨不出真實述詞在不在 ⇒ 拿掉註解後那些測試照樣全綠。");
     }
-
 
     @Test
     @DisplayName("admin 改狀態：CAS 回 0 列 ⇒ 拋 9266，不回成功")
@@ -132,7 +121,6 @@ class ProductServiceOptimisticLockGuardTest {
 
         assertEquals(8L, result.getVersion());
     }
-
 
     @Test
     @DisplayName("reflow：第一次 CAS 未命中 ⇒ 重讀重算後再寫一次，成功即計入")
@@ -176,7 +164,6 @@ class ProductServiceOptimisticLockGuardTest {
         assertEquals(0, productService.reflowSearchableForProductIds(List.of(PID)));
         verify(productRepository, never()).updateById(any());
     }
-
 
     @Test
     @DisplayName("建立商品：補寫影響 0 列 ⇒ 拋 IllegalStateException 並標冪等 FAILED，不回 CREATED")

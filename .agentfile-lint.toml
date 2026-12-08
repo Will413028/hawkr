@@ -1,8 +1,3 @@
-# AGENTS.md 的規則與上限（ADR docs/adr/2026-10-31-agents-md-layering-consolidated.md）。
-# 本機 hook（.pre-commit-config.yaml）與 CI（.github/workflows/repo-hygiene.yml）跑同一份。
-# 模組 AGENTS.md 的七節以 R2 shape 為唯一來源；CI 用 new-module 產生一個模組再跑檢查（repo-hygiene）。
-# preset:strict 開啟所有規則（全部只有 error / off 兩級）；
-# 涵蓋指令檔大小與重複、docs_globs（模組規格、沿用盤點、conventions 與 website/DESIGN.md）、SKILL.md（S）、hooks（H/G）、MCP（M/G）、Codex（X）。
 extends = ["preset:strict"]
 
 [discover]
@@ -15,7 +10,6 @@ docs_globs = [
   "website/DESIGN.md",
 ]
 
-# `next dev` 會寫回這個區塊，不算進大小。
 [shared.size]
 excluded_blocks = [
   { begin = "<!-- BEGIN:nextjs-agent-rules -->", end = "<!-- END:nextjs-agent-rules -->" },

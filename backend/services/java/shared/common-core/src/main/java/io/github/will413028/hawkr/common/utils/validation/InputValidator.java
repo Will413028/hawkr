@@ -4,37 +4,9 @@ import com.ibm.icu.text.Transliterator;
 
 import java.util.regex.Pattern;
 
-/**
- * 通用輸入驗證工具類
- *
- * 集中管理各種格式驗證與錯誤訊息，供所有微服務在 gRPC 邊界或 Service 層使用。
- * 驗證失敗統一拋出 IllegalArgumentException，由上層 catch 轉為 gRPC INVALID_ARGUMENT。
- *
- * 使用範例：
- * <pre>
- * // 尺寸（支援小數，四捨五入為整數 cm，必須 > 0）
- * int lengthCm = InputValidator.requirePositiveCm("15.50", "包裝長度");
- *
- * // 正整數
- * int qty = InputValidator.requirePositiveInt("3", "quantity");
- *
- * // 正整數金額
- * long amount = InputValidator.requirePositiveAmount("500", "price");
- * </pre>
- */
 public final class InputValidator {
-
     private InputValidator() {}
 
-
-    /**
-     * 解析尺寸字串為正整數 cm（支援小數，四捨五入）
-     *
-     * @param value     尺寸字串（如 "15.50"、"30"）
-     * @param fieldName 欄位名稱（用於錯誤訊息）
-     * @return 四捨五入後的整數 cm（> 0）
-     * @throws IllegalArgumentException 空值、非數字、或 <= 0
-     */
     public static int requirePositiveCm(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         double parsed;
@@ -53,14 +25,6 @@ public final class InputValidator {
         return result;
     }
 
-
-    /**
-     * 解析字串為正整數（必須 > 0）
-     *
-     * @param value     整數字串（如 "3"、"10"）
-     * @param fieldName 欄位名稱
-     * @return 正整數（> 0）
-     */
     public static int requirePositiveInt(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         int parsed;
@@ -75,13 +39,6 @@ public final class InputValidator {
         return parsed;
     }
 
-    /**
-     * 解析字串為非負整數（>= 0）
-     *
-     * @param value     整數字串
-     * @param fieldName 欄位名稱
-     * @return 非負整數（>= 0）
-     */
     public static int requireNonNegativeInt(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         int parsed;
@@ -96,14 +53,6 @@ public final class InputValidator {
         return parsed;
     }
 
-
-    /**
-     * 解析金額字串為正整數 Long（必須 > 0）
-     *
-     * @param value     金額字串（如 "500"、"1200"）
-     * @param fieldName 欄位名稱
-     * @return 正整數金額（> 0）
-     */
     public static long requirePositiveAmount(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         long parsed;
@@ -118,13 +67,6 @@ public final class InputValidator {
         return parsed;
     }
 
-    /**
-     * 解析金額字串為非負整數 Long（>= 0）
-     *
-     * @param value     金額字串
-     * @param fieldName 欄位名稱
-     * @return 非負金額（>= 0）
-     */
     public static long requireNonNegativeAmount(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         long parsed;
@@ -139,17 +81,9 @@ public final class InputValidator {
         return parsed;
     }
 
-
     private static final java.util.regex.Pattern MOBILE_PATTERN =
             java.util.regex.Pattern.compile("^09\\d{8}$");
 
-    /**
-     * 驗證台灣手機號碼（09 開頭，10 碼純數字）
-     *
-     * @param value     手機號碼字串（如 "0912345678"）
-     * @param fieldName 欄位名稱
-     * @return 通過驗證的手機號碼（原值回傳）
-     */
     public static String requireMobile(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         if (!MOBILE_PATTERN.matcher(value).matches()) {
@@ -158,32 +92,12 @@ public final class InputValidator {
         return value;
     }
 
-
-    /**
-     * 僅允許繁體中文 + 阿拉伯數字 + 地址常用符號（-/之）
-     */
     private static final Pattern ADDRESS_ALLOWED_CHARS =
             Pattern.compile("^[\\u4e00-\\u9fff0-9\\-之]+$");
 
-    /**
-     * ICU4J 簡體→繁體轉換器（用於偵測簡體中文）
-     * 若輸入經轉換後與原文不同，代表含有簡體字
-     */
     private static final Transliterator SIMPLIFIED_TO_TRADITIONAL =
             Transliterator.getInstance("Simplified-Traditional");
 
-    /**
-     * 驗證地址格式（PayUni 物流規範）
-     *
-     * 規則：
-     * - 僅允許繁體中文、阿拉伯數字、地址符號（-、之）
-     * - 禁止英文字母、簡體中文、特殊符號
-     * - 必須包含門牌號碼（號）
-     *
-     * @param value     地址字串
-     * @param fieldName 欄位名稱
-     * @return 通過驗證的地址（原值回傳）
-     */
     public static String requireAddress(String value, String fieldName) {
         requireNotEmpty(value, fieldName);
         if (!ADDRESS_ALLOWED_CHARS.matcher(value).matches()) {
@@ -205,16 +119,6 @@ public final class InputValidator {
         return value;
     }
 
-
-    /**
-     * 計算字串的顯示長度，對齊 PayUni 物流欄位計長規則。
-     *
-     * <p>規則：ASCII（code point {@code <= 0x7F}，含英文字母、數字、半形符號）算 1 位，
-     * 其餘（中文、全形字符）算 2 位。以 code point 逐字累加，正確處理 surrogate pair。
-     *
-     * @param value 待計算字串（null 視為 0）
-     * @return 顯示長度
-     */
     public static int displayLength(String value) {
         if (value == null || value.isEmpty()) {
             return 0;
@@ -229,19 +133,6 @@ public final class InputValidator {
         return len;
     }
 
-    /**
-     * 驗證字串顯示長度（半形 1、全形 2）落在 {@code [min, max]} 區間，否則拒絕。
-     *
-     * <p>用於 PayUni 物流「前端可控」欄位（收件人姓名 / 地址）的源頭驗證，
-     * 從結帳路徑攔截不符合 provider 約束的輸入，避免建單階段才失敗。
-     *
-     * @param value     待驗證字串
-     * @param min       顯示長度下限（含）
-     * @param max       顯示長度上限（含）
-     * @param fieldName 欄位名稱
-     * @return 通過驗證的原字串
-     * @throws IllegalArgumentException 空值、顯示長度 &lt; min、顯示長度 &gt; max
-     */
     public static String requireDisplayLengthBetween(String value, int min, int max, String fieldName) {
         requireNotEmpty(value, fieldName);
         int len = displayLength(value);
@@ -255,16 +146,6 @@ public final class InputValidator {
         return value;
     }
 
-    /**
-     * 依顯示長度（半形 1、全形 2）截斷字串至上限 {@code max}，不切半個全形字。
-     *
-     * <p>用於 PayUni 物流「系統背景填寫」欄位（商品名稱）：來源非前端可控、無法回頭要使用者修正，
-     * 故送 PayUni 前截斷適配而非拒絕。截斷屬資料適配，不拋例外。
-     *
-     * @param value 待截斷字串（null / 空字串原樣回傳）
-     * @param max   顯示長度上限
-     * @return 截斷後字串（未超長則原值回傳）
-     */
     public static String truncateByDisplayLength(String value, int max) {
         if (value == null || value.isEmpty() || max <= 0) {
             return value;
@@ -283,13 +164,6 @@ public final class InputValidator {
         return value;
     }
 
-
-    /**
-     * 驗證字串非空（null 或空字串皆拒絕）
-     *
-     * @param value     待驗證字串
-     * @param fieldName 欄位名稱
-     */
     public static void requireNotEmpty(String value, String fieldName) {
         if (value == null || value.isEmpty()) {
             throw new IllegalArgumentException(fieldName + " 為必填欄位");
@@ -299,16 +173,6 @@ public final class InputValidator {
     private static final java.util.regex.Pattern HTML_TAG_PATTERN =
             java.util.regex.Pattern.compile("<\\w[^>]*>|</\\w+\\s*>");
 
-    /**
-     * 拒絕含 HTML tag 的字串（純文字檢驗）。
-     *
-     * <p>用途：商品描述 text block content 寫入前驗證，保證 pure_description 萃取結果為純文字。
-     * 偵測規則：任何子序列匹配 {@code <\w[^>]*>}（startTag）或 {@code </\w+\s*>}（endTag）即拒絕。
-     *
-     * @param value     待驗證字串（null 或空字串視為通過）
-     * @param fieldName 欄位名稱
-     * @return 驗證通過的原字串
-     */
     public static String requireNoHtmlTags(String value, String fieldName) {
         if (value == null || value.isEmpty()) {
             return value;

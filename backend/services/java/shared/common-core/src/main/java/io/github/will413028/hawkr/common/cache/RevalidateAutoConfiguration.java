@@ -8,21 +8,10 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.PropertySource;
 
-/**
- * Frontend cache invalidation 共用自動設定（後端服務責任邊界規範 §9）。
- *
- * <p>提供 {@link WebRevalidateProperties} + {@link RevalidateClient} bean。微服務只需
- * 注入 {@code RevalidateClient} 即可在 mutation tx 完成後呼叫
- * {@link RevalidateClient#bustAfterCommit}。
- *
- * <p>{@link RevalidateClient} 自建私有的 HTTP/1.1 client，不從 context 取 {@code HttpClient}，
- * 服務自己的 {@code HttpClient} bean 不會取代它。
- */
 @AutoConfiguration
 @EnableConfigurationProperties(WebRevalidateProperties.class)
 @PropertySource("classpath:common-core-defaults.properties")
 public class RevalidateAutoConfiguration {
-
     private static final Logger log = LoggerFactory.getLogger(RevalidateAutoConfiguration.class);
 
     @Bean

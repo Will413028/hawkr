@@ -18,14 +18,9 @@ import java.util.Optional;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * #1489：商品軟刪除必須釋放 PRODUCT / PRODUCT_DESC 的 Media 引用，
- * 否則 asset_reference row 永久殘留 → media-service GC 永不回收 → 孤兒媒體累積。
- */
 @ExtendWith(MockitoExtension.class)
 @org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class ProductServiceMediaReleaseTest {
-
     @Mock ProductRepository productRepository;
     @Mock MediaGrpcClient mediaGrpcClient;
     @Mock ProductCacheService cacheService;

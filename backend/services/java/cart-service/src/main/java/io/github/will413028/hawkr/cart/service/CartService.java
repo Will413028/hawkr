@@ -31,12 +31,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 購物車核心業務邏輯（設計書 §5）
- */
 @Service
 public class CartService {
-
     private static final ObsLogger log = ObsLogger.forClass(CartService.class);
 
     private static final int LOCK_TTL_MINUTES = 2;
@@ -58,10 +54,6 @@ public class CartService {
         this.buyerGrpcClient = buyerGrpcClient;
     }
 
-    /**
-     * 解析賣家側 id → principal（Plan 2b）。硬依賴：Seller Service 失敗即拋
-     * SERVICE_UNAVAILABLE，不 fail-open — 自買防護是防詐骨科。
-     */
     private PrincipalResolution resolveSellerPrincipals(List<Long> storeIds, Long buyerId, String guestId) {
         try {
             return sellerGrpcClient.resolvePrincipals(storeIds);
@@ -72,10 +64,6 @@ public class CartService {
         }
     }
 
-    /**
-     * 解析呼叫者身份（自 gateway PR#1585 起可能已是 buyer_id）→ 登入 principal account_id，
-     * 用於自買防護跟 sellerPrincipal 比較（鏡像 0b0d3d0bd 的 seller 軸修復）。硬依賴，fail-closed。
-     */
     private PrincipalResolution resolveBuyerPrincipals(Long buyerId, String guestId) {
         try {
             return buyerGrpcClient.resolvePrincipals(List.of(buyerId));
@@ -86,18 +74,6 @@ public class CartService {
         }
     }
 
-    /**
-     * 自買防護的兩側身分都<b>必須是真正解析出來的</b> account_id。
-     *
-     * <p>seller-service / buyer-service 對查無在架列的 id（軟刪除或不存在）會把輸入原樣
-     * 回吐成一個合法非零值，舊寫法 {@code getOrDefault(id, id)} 完全分辨不出來——於是
-     * 「無法確認是不是同一個人」被當成「不是同一個人」，防護靜默失效（issue #2789）。
-     * 未解析一律 fail-closed：拒絕該操作、記 log，不拿未驗證的 echo-back 做身分比對。
-     *
-     * <p>對外回 {@link GrpcResponseCode#INVALID_SKU}（「商品不存在或已下架」）：
-     * store_id 查無在架賣家時商品本來就不該被購買，這是使用者看得懂、也是真實的原因；
-     * 這一條和同方法 SKU 已下架走的是同一個碼。
-     */
     private CartBusinessException rejectUnresolvedPrincipal(String event, String action,
                                                             UnresolvedPrincipalException e,
                                                             Long buyerId, String guestId) {
@@ -107,12 +83,6 @@ public class CartService {
         return new CartBusinessException(GrpcResponseCode.INVALID_SKU);
     }
 
-
-    /**
-     * 加入購物車
-     *
-     * @return AddItemResult 包含 code, message, totalItems
-     */
     public AddItemResult addItem(Long buyerId, String guestId, UUID skuId, int quantity) {
         GetProductSimpleResponse productResp;
         try {
@@ -228,7 +198,6 @@ public class CartService {
         return new AddItemResult(GrpcResponseCode.SUCCESS.code(), "", totalItems);
     }
 
-
     public GetCartResult getCart(Long buyerId, String guestId) {
         List<CartItemEntity> normalItems = cartCacheService.getCartCache(buyerId, guestId);
         if (normalItems == null) {
@@ -318,7 +287,6 @@ public class CartService {
         return new GetCartResult(groups, skuCartInfoMap, estimatedTotal, totalItems);
     }
 
-
     public record MergeCartResult(int removedSelfOwnedCount) {}
 
     @Transactional
@@ -389,7 +357,6 @@ public class CartService {
         return new MergeCartResult(removedSelfOwnedCount);
     }
 
-
     public SetItemResult setItemQuantity(Long buyerId, String guestId, UUID skuId, int quantity) {
         CartItemEntity item = (buyerId != null)
                 ? cartItemRepository.findByBuyerIdAndSkuId(buyerId, skuId)
@@ -435,7 +402,6 @@ public class CartService {
         return new SetItemResult(GrpcResponseCode.SUCCESS.code(), "", totalItems);
     }
 
-
     public int checkoutLock(Long buyerId, String checkoutId, List<UUID> skuIds) {
         if (skuIds == null || skuIds.isEmpty()) {
             throw new CartBusinessException(GrpcResponseCode.CART_SKU_IDS_REQUIRED);
@@ -463,7 +429,6 @@ public class CartService {
         return GrpcResponseCode.SUCCESS.code();
     }
 
-
     public int checkoutUnlock(Long buyerId, String checkoutId, List<UUID> skuIds) {
         if (skuIds != null && !skuIds.isEmpty()) {
             long distinct = skuIds.stream().distinct().count();
@@ -480,7 +445,6 @@ public class CartService {
                 "解除鎖定完成 buyerId=" + buyerId, "checkoutId", checkoutId);
         return GrpcResponseCode.SUCCESS.code();
     }
-
 
     public int removeItemsByCheckoutId(Long buyerId, String checkoutId, List<UUID> skuIds) {
         if (skuIds != null && !skuIds.isEmpty()) {
@@ -499,24 +463,10 @@ public class CartService {
         return GrpcResponseCode.SUCCESS.code();
     }
 
-
-    /** 產生身分標記（用於日誌追蹤） */
     private String ownerTag(Long buyerId, String guestId) {
         return buyerId != null ? "buyerId=" + buyerId : "guest=" + guestFingerprint(guestId);
     }
 
-    /**
-     * 把訪客識別碼壓成不可逆的短指紋再進 log。
-     *
-     * <p>guestId 不是 PII，但它<b>是憑證</b>：後端對匿名購物車的讀 / 改 / 刪 / merge
-     * 全部只認這一個值，沒有簽章也沒有擁有者檢查（#2295 ③）。原樣寫進 log 等於把
-     * 「誰能接管那台裝置的購物車」交給任何有 log 讀取權的人——而 buyerId 沒有這個
-     * 問題，它要配上 JWT 才有意義，所以兩者不該同樣處理。
-     *
-     * <p>取 SHA-256 前 8 個 hex：同一裝置的多行 log 仍然串得起來（除錯價值保留），
-     * 但值本身推不回去。雜湊失敗時回 <code>"?"</code> 而非原值——log 輔助功能不該
-     * 成為洩漏路徑，寧可少一行線索。
-     */
     private static String guestFingerprint(String guestId) {
         if (guestId == null || guestId.isEmpty()) {
             return "-";
@@ -539,7 +489,6 @@ public class CartService {
                 ? cartItemRepository.countByBuyerId(buyerId)
                 : cartItemRepository.countByGuestId(guestId);
     }
-
 
     public record AddItemResult(int code, String message, int totalItems) {}
 

@@ -1,14 +1,5 @@
 name: backend monolith
 
-# Go modular monolith（backend/ 根 module）的檢查：gofmt、vet、race test（含 internal/arch
-# 的依賴方向檢查）、帶 integration tag 的測試（testcontainers 起真的 Postgres，
-# 含每個模組的 schema 隔離與 schema.sql 和 migration 的一致性）、Connect、sqlc、jet、CodeMeta 生成物
-# drift（sqlc 另外確認 query 參照別的模組時生成會失敗）、go mod tidy drift。
-# 遷移計畫：backend/docs/plans/2026-09-24-go-modular-monolith.md。
-#
-# GOWORK=off：單體必須能獨立建置，不能靠 go.work 借用舊服務的 module。
-# 每一步都 if: always()，前面失敗也照跑，一次看到全部問題。
-
 on:
   pull_request:
     paths: &monolith_paths
@@ -119,13 +110,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: git -c core.quotepath=false diff --name-only --no-renames "origin/$BASE_REF"...HEAD > "$RUNNER_TEMP/changed-files"
-      # 只跑加上 integration tag 後測試執行檔會改變的 package（自己或連結進來的依賴有 tag 檔，
-      # 見 scripts/integration-packages.py）；其餘 package 的測試執行檔和 check job 的 go test 相同，不重跑。
-      # 壓力測試（testdb.RequireStress）只在上線前跑：要合併進 main 的 PR、main 的 push，與手動觸發。
       - name: integration test（testcontainers）
         env:
-          # 各 package 行程之間在 -race 編譯大型 package 時可能空窗超過 10 秒；Ryuk 預設 10 秒沒人連線
-          # 就會刪掉共用的 container。設成比下面 go test 的 -timeout 長，讓 Ryuk 撐到整輪結束。
           TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
           HAWKR_STRESS_TESTS: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: |
@@ -232,9 +218,7 @@ jobs:
             echo "::error::模組的 sqlc 生成物與 db/ 不一致，請在本機跑 make sqlc 後 commit"
             exit 1
           fi
-          # 故意違規的 fixture：query 參照別的模組的 schema，生成必須失敗（ADR D3 的機械檢查）。
           image=$(sed -n 's/^IMAGE="\(.*\)"$/\1/p' scripts/gen-sqlc.sh)
-          # 比對錯誤訊息，不只看 exit code：別的原因（例如 image 拉不到）失敗不算數。
           out=$(docker run --rm -v "$PWD/internal/arch/testdata/sqlc-foreign-schema:/work" -w /work "$image" generate 2>&1 || true)
           echo "$out"
           if ! grep -q 'schema "seller" does not exist' <<<"$out"; then

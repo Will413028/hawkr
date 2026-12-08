@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Hawkr Agent typed artifact 的種類（doc 57 §4.5）。每個值對應一份獨立、versioned 的 `data` payload 形狀；Track A／Track B **不得共用一個 generic schema**（例如 `RFQ_PUBLICATION_APPROVAL` 與 `CART_APPROVAL` 概念上都是「核准」，但欄位形狀必須各自獨立定義，不得抽出共用 `ApprovalData`）。對應的 Go 型別定義見 `services/ai-service/internal/procurement/domain/artifact.go`。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementArtifactType implements CodeMeta {
 
     REQUEST_SNAPSHOT("REQUEST_SNAPSHOT", "REQUEST_SNAPSHOT", "需求快照", "Track A。某一版 `procurement_request_revisions` 的公開投影（`slots`／`slotsHash`／`revisionNo`），`data` 形狀已可從既有 `domain.Slots` 推導"),

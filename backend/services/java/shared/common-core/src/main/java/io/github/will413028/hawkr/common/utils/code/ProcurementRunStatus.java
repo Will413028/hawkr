@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Hawkr Agent（採購助手）**一次 agent run 的生命週期狀態**。issue #2446 對外契約凍結的一部分。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementRunStatus implements CodeMeta {
 
     QUEUED("QUEUED", "QUEUED", "排隊中", "命令已接受並落地，尚未取得執行資源。與 Step/Lane 的 PENDING 區分：QUEUED 代表背後有真實 work queue"),

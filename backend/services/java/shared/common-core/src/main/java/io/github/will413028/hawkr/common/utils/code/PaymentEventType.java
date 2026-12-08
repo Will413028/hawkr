@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 支付事件 MQ 類型（Value 同時作為 routing key）
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum PaymentEventType implements CodeMeta {
 
     PAYMENT_SUCCESS("PAYMENT_SUCCESS", "payment.success", "付款成功", "交易付款成功"),

@@ -24,17 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * 建單的交易性處理（03 §5.1 階段「DB Transaction 建單」）。
- *
- * 從 OrderService 獨立出來，確保 Spring @Transactional proxy 正常運作
- * （原 OrderService.createOrder → this.createOrderInTx / createOrderInTxExtended 為
- * self-invocation，不經 proxy，@Transactional 實際失效——orders / order_items /
- * stock_tx_records 三寫入曾非原子）。⚠️ 結帳 hot path：僅改事務載體，邏輯原封搬移。
- */
 @Service
 public class OrderCreationTxHandler {
-
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final StockTxRecordRepository stockTxRecordRepository;
@@ -145,22 +136,6 @@ public class OrderCreationTxHandler {
         return orderNo;
     }
 
-    /**
-     * EXTERNAL lane RFQ 成交建單（64 號 §6.4）。
-     *
-     * <p><b>為什麼是另一支而不是給 {@code createOrderInTx} 加參數</b>：兩者的差別不是
-     * 欄位多寡，是<b>有沒有庫存協調這件事</b>。既有兩支的結尾都必然
-     * {@code stockTxRecordRepository.updateStatusAndOrderNo(stockTxId, …)}——那不是可選
-     * 的一步，是「這張訂單扣過庫存」這個事實的落點。RFQ 沒有那個事實（貨在站外業者
-     * 手上，平台不持有可售數量），塞一個 null 進去只會讓那一行變成一個要靠讀者記得
-     * 的例外。三個私有 helper（{@code applyPolicySnapshot}／{@code insertOrderItems}／
-     * {@code insertInvoiceSnapshot}）照樣共用，重複的只有欄位賦值。
-     *
-     * <p>⛔ {@code checkoutId} 恆為 null：RFQ 沒有購物車批次，而那一欄非空會在上游
-     * 觸發購物車鎖。冪等鍵是 {@code acceptanceId}（{@code uk_orders_acceptance_id}）。
-     *
-     * @return 建好的訂單（呼叫端需要 {@code orderNo} 與 {@code paymentDeadline}）
-     */
     @Transactional
     public OrderEntity createRfqOrderInTx(
             long buyerId, long storeId, long acceptanceId,
@@ -196,15 +171,6 @@ public class OrderCreationTxHandler {
         return order;
     }
 
-    /**
-     * 寫入 {@code order_invoice_snapshots}（{@code snapshot_version = 1}）。
-     *
-     * <p>{@code invoiceSnapshot} 恆非 null（{@link InvoiceIntakeResolver#resolve} 對「未帶
-     * invoice 區塊」回 {@code defaultSnapshot()}）⇒ <b>每一張經結帳建立的訂單都有一列快照</b>。
-     * 這是刻意的：沒有快照與「買家選了無載具」在 invoice-service 端分不開，而
-     * {@code GetOrderInvoiceSnapshotInternal} 對查無快照必須回非 0 讓事件進 DLQ
-     * ——若舊 App 的訂單都沒有快照，那條 fail-loud 就會對每一張訂單誤觸發。
-     */
     private void insertInvoiceSnapshot(String orderNo, InvoiceIntakeResolver.Snapshot snapshot) {
         CodeMetaValidator.requireValidValue(InvoiceDocumentKind.class, snapshot.invoiceKind(), "invoiceKind");
         CodeMetaValidator.requireValidValue(InvoiceCarrierSelectionMode.class,
@@ -224,7 +190,6 @@ public class OrderCreationTxHandler {
         orderInvoiceSnapshotRepository.insert(entity);
     }
 
-    /** 兩條建單路徑共用的 order_items 寫入（邏輯與原 OrderService 逐行一致）。 */
     private void insertOrderItems(String orderNo, List<CreateOrderItemParam> items) {
         for (CreateOrderItemParam item : items) {
             OrderItemEntity itemEntity = new OrderItemEntity();
@@ -245,16 +210,6 @@ public class OrderCreationTxHandler {
         }
     }
 
-    /**
-     * 訂單政策五欄的<b>唯一寫入點</b>——兩條建單路徑都經過這裡。
-     *
-     * <p>🔴 <b>為什麼要抽成一支</b>：兩條路徑各自 setter 一次，等於兩份會漂移的清單；
-     * 而漏掉其中一欄是完全無聲的（MyBatis-Plus 的 {@code insertStrategy=NOT_NULL}
-     * 讓 null 欄位根本不進 INSERT ⇒ 直接吃 DB DEFAULT，沒有錯誤、沒有 CHECK 會擋）。
-     * 新增第六個政策欄時，改這一支就是全部。
-     *
-     * <p>五欄恆非 null——來源是 {@code OrderPolicyResolver}，它對算不出來的輸入直接拋。
-     */
     private static void applyPolicySnapshot(OrderEntity order, OrderPolicySnapshot policy) {
         order.setCommerceModel(policy.commerceModel());
         order.setCollectionModel(policy.collectionModel());

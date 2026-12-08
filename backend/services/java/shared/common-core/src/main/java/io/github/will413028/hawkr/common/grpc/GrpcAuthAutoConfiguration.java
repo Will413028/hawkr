@@ -9,20 +9,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * gRPC 授權攔截器自動配置
- *
- * 當 classpath 中存在 gRPC ServerInterceptor 時自動註冊 GrpcAuthServerInterceptor。
- * 使用 @GrpcGlobalServerInterceptor 確保 net.devh starter 正確套用至所有 gRPC services。
- *
- * 測試環境可透過設定 hawkr.auth.skip-account-type-check=true
- * 或環境變數 SKIP_ACCOUNT_TYPE_CHECK=true 跳過 account-type 檢查，
- * JWT 驗證仍然有效。
- */
 @Configuration
 @ConditionalOnClass(ServerInterceptor.class)
 public class GrpcAuthAutoConfiguration {
-
     private static final Logger log = LoggerFactory.getLogger(GrpcAuthAutoConfiguration.class);
 
     @Value("${hawkr.auth.skip-account-type-check:${SKIP_ACCOUNT_TYPE_CHECK:false}}")

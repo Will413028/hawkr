@@ -20,36 +20,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-/**
- * {@code io.github.will413028.hawkr.order.repository} 全 package 取多列 SQL 的**排序決定性**名冊（issue #2547）。
- *
- * <p>PostgreSQL 對沒有全序的 {@code SELECT} 不保證回傳順序：任何一次 {@code UPDATE} 讓 MVCC 換掉
- * tuple 位置，heap 掃描順序就跟著變。三種傷害各不相同，但根因是同一個：
- * <ul>
- *   <li><b>{@code LIMIT/OFFSET} 分頁</b>——相鄰兩頁是兩次獨立執行，各自對同鍵值的列挑一種順序
- *       ⇒ <b>同一筆資料在兩頁重複出現、或一頁都不出現</b>。賣家訂單列表少一筆不會報錯、
- *       不會轉紅，只是那張單從此沒人看見。</li>
- *   <li><b>{@code LIMIT N}（取前 N）</b>——邊界上的同分列誰進榜任意，榜單自己換人。</li>
- *   <li><b>整段渲染的列表</b>——退款歷程、資金流水這種時序資料，重新整理就換順序。</li>
- * </ul>
- *
- * <p>ORDER BY 在非唯一欄上一樣不決定性：{@code created_at} 取 {@code NOW()}＝<b>交易開始時刻</b>，
- * 同一交易內寫入的多列時間戳完全相同。所以判準是「<b>排序鍵必須以唯一鍵收尾</b>」，
- * 而不是「有沒有 ORDER BY」。
- *
- * <p>本測試從 <b>code source 目錄</b>走訪整個 package（不是逐支列舉 mapper），新增的 mapper 檔
- * 會自動納管——沒有登記收尾鍵就紅。逐支的語意錨（哪個欄該當首鍵、兩支查詢的排序鍵要不要一致）
- * 留在各自的 {@code *OrderingSqlTest}，本檔只管全序這一件事。
- *
- * <p>⚠️ 覆蓋範圍限於 mapper 上的 {@code @Select} 字面 SQL。MyBatis-Plus {@code BaseMapper}
- * 繼承來的 {@code selectList} 系列不在此列（沒有 repo 內的 SQL 可讀），它們的排序責任在呼叫端。
- */
 class RepositoryOrderingSqlTest {
-
-    /**
-     * 每個 mapper 的「收尾鍵」＝該表的主鍵欄（{@code V1__init_order_tables.sql} 逐表確認過，
-     * 各表不同，不能假設都叫 {@code id}）。
-     */
     private static final Map<Class<?>, String> DETERMINISM_KEY = new LinkedHashMap<>();
 
     static {
@@ -67,22 +38,11 @@ class RepositoryOrderingSqlTest {
         DETERMINISM_KEY.put(OrderInvoiceSnapshotRepository.class, "snapshot_version");
     }
 
-    /**
-     * {@code GROUP BY} 的查詢取不到主鍵（分組後主鍵已不存在），改以<b>分組鍵</b>收尾——
-     * 分組鍵在結果集內天然唯一，全序一樣成立。
-     */
     private static final Map<String, String> KEY_OVERRIDE = Map.of(
             "OrderRepository#findBuyerMerchantSummaryByStatuses", "store_id",
             "OrderRepository#findTopSellersByRevenue", "store_id",
             "OrderRepository#findStoreOrderStats", "store_id");
 
-    /**
-     * 判定為「順序無語意」而不加排序的查詢。<b>兩個條件必須同時成立</b>才可以列在這裡：
-     * ① 沒有 {@code LIMIT}（不會有列因為排序而被排除在結果之外）
-     * ② 消費端把結果當<b>集合</b>用，不依賴任何一列的位置。
-     *
-     * <p>只滿足其中一個不夠：有 {@code LIMIT} 就會漏列；被當序列用就會顯示錯的順序。
-     */
     private static final Map<String, String> EXEMPT = Map.of(
             "OrderRepository#countMyOrdersGroupByStatus",
             "GROUP BY status 的筆數表，無 LIMIT；消費端（OrderGrpcService.getMyOrderStatusCounts）"
@@ -91,7 +51,6 @@ class RepositoryOrderingSqlTest {
             "OrderRepository#findPendingPaymentOrderNosBySeller",
             "賣家停權批次取消的候選全集，無 LIMIT；SellerSuspendedConsumer 逐筆走 CAS 取消整個集合，"
                     + "每一筆都會被處理，先後不影響結果");
-
 
     @Test
     @DisplayName("錨 1：package 內每個 mapper 都登記了收尾鍵（新增 mapper 不得靜默逃過）")
@@ -175,13 +134,6 @@ class RepositoryOrderingSqlTest {
                 .isNull();
     }
 
-
-    /**
-     * 走訪 {@link OrderRepository} 所在的 code source 目錄，取出本 package 下所有 mapper 介面。
-     * <p>
-     * 刻意不逐支列舉：列舉式的名冊會在有人新增 mapper 時安靜地漏掉那一支，而漏掉的那支正是
-     * 沒有人想過排序問題的那支。
-     */
     private static List<Class<?>> mapperInterfacesInPackage() {
         String packageName = OrderRepository.class.getPackageName();
         Path root;
@@ -218,11 +170,6 @@ class RepositoryOrderingSqlTest {
         }
     }
 
-    /**
-     * 取所有「可能回傳多列」的 {@code @Select}：回傳 {@link List} 者，或 SQL 帶 {@code LIMIT} 者
-     * （{@code LIMIT} 沒有全序同樣是從不確定的順序裡挑一列）。
-     * 依主鍵／唯一鍵取單列者與回 {@code int}/{@code long} 的 count 系列不在此列。
-     */
     private static Map<String, String> multiRowSelects() {
         Map<String, String> result = new TreeMap<>();
         for (Class<?> mapper : mapperInterfacesInPackage()) {

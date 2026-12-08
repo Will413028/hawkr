@@ -49,13 +49,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 結帳鎖券失敗的補償（D3）：reserve 在 coupon 端可能已成功而訂單沒記下 instance id，補償要以 order_no 釋券。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CheckoutConfirmCouponCompensationTest {
-
     private static final long STORE_ID = 2685914682L;
     private static final long BUYER_ID = 2623900520L;
     private static final String SKU_ID = TestIds.id(5001L).toString();
@@ -128,7 +124,6 @@ class CheckoutConfirmCouponCompensationTest {
                 .setShippingAddress("台北市信義區測試路1號")
                 .setCouponTemplateId("TPL-1");
     }
-
 
     @Test
     @DisplayName("鎖券失敗（含回應遺失、回寫 instance id 失敗）→ 取消訂單後必須以 order_no 釋券（D3），訂單沒記 instance id 也要釋")

@@ -2,11 +2,7 @@ package io.github.will413028.hawkr.order.exception;
 
 import java.util.List;
 
-/**
- * 結帳金額變動（Preview → Confirm 間商品價格/運費/優惠券發生變化）
- */
 public class CheckoutPriceChangedException extends RuntimeException {
-
     private final long oldTotalAmount;
     private final long newTotalAmount;
     private final long newSubtotal;

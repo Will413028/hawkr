@@ -4,13 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * InputValidator 顯示長度（PayUni 計長）相關方法測試。
- * 對齊 bug #1187：超商收件人姓名「Ca」（2 英文字）過短被 PayUni 拒（SHIP02114）。
- */
 class InputValidatorDisplayLengthTest {
-
-
     @Test
     void displayLength_ascii_countsOne() {
         assertEquals(2, InputValidator.displayLength("Ca"));
@@ -32,7 +26,6 @@ class InputValidatorDisplayLengthTest {
         assertEquals(3, InputValidator.displayLength("陳A"));
         assertEquals(5, InputValidator.displayLength("陳A2B"));
     }
-
 
     @Test
     void cvsRecipientName_tooShort_rejected() {
@@ -71,7 +64,6 @@ class InputValidatorDisplayLengthTest {
         assertThrows(IllegalArgumentException.class, () ->
                 InputValidator.requireDisplayLengthBetween(null, 4, 10, "收件人姓名"));
     }
-
 
     @Test
     void truncate_underLimit_unchanged() {

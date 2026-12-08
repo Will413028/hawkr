@@ -13,27 +13,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 守「application.yml 的 aftersales.* 每個 key 都真的綁得上 {@link AfterSalesProperties} 的欄位」。
- *
- * <p>🔴 為什麼需要這支：Spring 的 relaxed binding 對綁不上的 key <b>完全沉默</b>——
- * 不警告、不失敗，該設定就靜靜地走 Java 欄位預設。2026-09-08 實查發現兩個實例：
- * <ul>
- *   <li>{@code case:} 綁不上 {@code caseConfig}（只接受 case-config／caseConfig／case_config）</li>
- *   <li>{@code return:} 綁不上 {@code returnConfig}</li>
- * </ul>
- * 兩者自 {@code b2695b1c4} 寫下起從未生效。dev 實證：11 筆自動駁回的間隔正好 72.00 小時
- * （Java 預設），而 yml／k8s values／.env.template 三處都寫著 24。
- *
- * <p>⚠️ <b>只比對第一層是不夠的</b>：真正被讀的值在第二層，只守一半等於沒守。
- * 本測試遞迴到第二層（inner class 的欄位）。
- *
- * <p>⚠️ 它守不住什麼（誠實標明）：<b>值</b>對不對它一概不管，只管「這個 key 有沒有接收者」。
- * 值的正確性由各自的業務測試與設計書負責。
- */
 class AfterSalesPropertiesBindingTest {
-
-    /** relaxed binding 的正規化：忽略連字號、底線與大小寫。 */
     private static String norm(String s) {
         return s.replace("-", "").replace("_", "").toLowerCase();
     }

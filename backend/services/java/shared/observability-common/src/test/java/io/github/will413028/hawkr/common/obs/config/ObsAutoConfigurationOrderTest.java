@@ -14,12 +14,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-/**
- * 自動設定的處理順序由 {@code @AutoConfiguration} 的 before 決定，不是 runner 列出的順序；
- * 本測試確認 obsTextMapPropagator 先於 Spring Boot 的 OTel 傳遞設定註冊，不被 noop 版本取代。
- */
 class ObsAutoConfigurationOrderTest {
-
     @Test
     void obsPropagatorIsRegisteredBeforeSpringBootOpenTelemetryConfig() {
         new ApplicationContextRunner()

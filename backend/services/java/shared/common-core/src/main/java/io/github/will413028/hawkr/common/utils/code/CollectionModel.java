@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 收款模式——**款項實際經過誰的手**。訂單快照六欄之一。🔴 與 `commerce_model` 由 `chk_orders_policy_matrix` 綁成雙條件式（兩者必須同時是平台側或同時是賣家側），與 `invoice_model` 由 `chk_orders_invoice_collection` 綁死（收款主體與開票 issuer 必須一致）。**這是通用維度，不得把 provider 名稱寫進值域**——下一個 provider 代收會需要第四個值，而 provider 已由 `ShippingMethod` 承載。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum CollectionModel implements CodeMeta {
 
     SELLER_MERCHANT("SELLER_MERCHANT", "SELLER_MERCHANT", "賣家子商店收款", "款項直接進賣家的收款帳戶，收款走 payment 模組。**現況全部訂單皆為本值**"),

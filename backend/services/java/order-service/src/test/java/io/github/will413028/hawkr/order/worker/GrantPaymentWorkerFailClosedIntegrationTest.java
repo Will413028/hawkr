@@ -42,20 +42,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 P1-a：aftersales 反查失敗時，<b>整條 worker 路徑</b>的資金安全不變式。
- *
- * <p>與 {@link GrantPaymentWorkerPayoutHoldTest} 的差別，也是這支存在的唯一理由：
- * 那一支把 {@link AfterSalesGrpcClient} 整個 mock 掉、直接餵 {@code LOOKUP_FAILED} 進 worker，
- * 於是 client 的 fail-closed 實作被<b>假設</b>而非被<b>執行</b>——獨立 QA 把 catch 分支改成
- * fail-open，order-service 243 支測試全綠。
- *
- * <p>本檔用<b>真的</b> {@link AfterSalesGrpcClient}（mock 下移到 gRPC blocking stub），
- * 於是「client 判定 fail-closed」與「worker 據此不撥款」被綁在同一條斷言鏈上：
- * 任一端被改成 fail-open，這裡就轉紅。
- */
 class GrantPaymentWorkerFailClosedIntegrationTest {
-
     private static final String ORDER_NO = "O3262FCW";
     private static final long TASK_ID = 4242L;
 
@@ -100,10 +87,6 @@ class GrantPaymentWorkerFailClosedIntegrationTest {
         when(repo.deferForPayoutHold(anyLong(), any(), anyString())).thenReturn(1);
     }
 
-    /**
-     * §7 的完整不變式組：撥款 0 次、任務不成功、不消耗業務重試額度、
-     * next_retry_time 正確推遲，且下一次仍會重新查資格。
-     */
     private void assertNoGrantAndProperlyDeferred(String situation) {
         verify(paymentGrpcClient, never()).grantPayment(anyString());
 

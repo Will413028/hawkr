@@ -34,19 +34,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * #2820：商品軟刪時連帶撤回待審的認證申請 —— 三個裁決各自釘住。
- *
- * <p>1. **只收 SUBMITTED，不動 APPROVED**：{@code REVOKED} 是平台對假標章的唯一治理手段，
- *    自動清掉已核准的申請等於給賣家一條「刪商品即抹除盜用證號紀錄」的路。
- * <p>2. **終態是 WITHDRAWN 不是新狀態**：碼表的 WITHDRAWN 已涵蓋隱性停止宣稱。
- * <p>3. **actor_role 是 SYSTEM 不是 SELLER**：賣家刪的是商品、不是撤回申請；
- *    且 SELLER 的契約要求 actor_account_id 是登入 principal，而該路徑拿不到。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductCertificationWithdrawOnDeleteTest {
-
     private static final Long PRODUCT_ID = 876667630441496665L;
     private static final Long APP_ID = 843900000000000011L;
 

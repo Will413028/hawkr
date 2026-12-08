@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a review is posted
- * Consumers: product-service (update rating), notification-service (notify seller)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class ReviewPostedEvent extends BaseEvent {
-
     private Long reviewId;
     private Long productId;
     private Long orderId;

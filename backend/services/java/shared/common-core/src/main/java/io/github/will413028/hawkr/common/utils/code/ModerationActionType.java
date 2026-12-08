@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 內容審核稽核 log（`moderation_actions`，append-only）的動作類型。本表記錄「發生過什麼」，含沒有檢舉單的系統自動處置與把單子打回申訴的動作，因此值域是 `ReportResolveAction`（業務類型碼，四個終態裁決）的**嚴格超集**。兩者刻意分開：`reports.resolved_action` 只能是終態裁決，若共用同一個 enum，`AUTO_REJECT`／`REOPEN` 就有機會被寫進那一欄，而它們不對應任何 `ReportStatus` 終態。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ModerationActionType implements CodeMeta {
 
     AUTO_REJECT("AUTO_REJECT", "AUTO_REJECT", "系統自動下架", "沒有檢舉單的系統處置（路徑 D），`report_id` 為 NULL。**本期無 emitter**，見上方說明"),

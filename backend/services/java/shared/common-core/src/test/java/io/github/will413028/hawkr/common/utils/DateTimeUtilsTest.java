@@ -7,14 +7,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * DateTimeUtils 單元測試。
- *
- * 覆蓋：PayUni 時區處理、UTC+8 ↔ UTC 轉換、占位符、null/blank、跨日邊界。
- */
 class DateTimeUtilsTest {
-
-
     @Test
     void nowUtc_shouldReturnNonNull() {
         assertNotNull(DateTimeUtils.nowUtc());
@@ -30,7 +23,6 @@ class DateTimeUtilsTest {
     void formatIso8601_null_shouldReturnEmpty() {
         assertEquals("", DateTimeUtils.formatIso8601(null));
     }
-
 
     @Test
     void todayInTaipei_shouldNotBeNull() {
@@ -52,7 +44,6 @@ class DateTimeUtilsTest {
     void formatShippingDate_shouldUseCompactFormat() {
         assertEquals("20260331", DateTimeUtils.formatShippingDate(LocalDate.of(2026, 3, 31)));
     }
-
 
     @Test
     void parsePayUniDateTimeToUtc_shouldConvertTaipeiToUtc() {
@@ -81,7 +72,6 @@ class DateTimeUtilsTest {
         assertNull(DateTimeUtils.parsePayUniDateTimeToUtc("   "));
     }
 
-
     @Test
     void parsePayUniDateTimeToUtc_dashSentinel_shouldReturnNull() {
         assertNull(DateTimeUtils.parsePayUniDateTimeToUtc("-"));
@@ -105,7 +95,6 @@ class DateTimeUtilsTest {
         assertEquals(LocalDateTime.of(2026, 9, 10, 8, 30, 0), utc);
     }
 
-
     @Test
     void parsePayUniAuthDayTimeToUtc_shouldConvertTaipeiToUtc() {
         LocalDateTime utc = DateTimeUtils.parsePayUniAuthDayTimeToUtc("20260331", "083000");
@@ -127,7 +116,6 @@ class DateTimeUtilsTest {
     void parsePayUniAuthDayTimeToUtc_blankAuthTime_shouldReturnNull() {
         assertNull(DateTimeUtils.parsePayUniAuthDayTimeToUtc("20260331", ""));
     }
-
 
     @Test
     void payUniDateEndOfDayToUtc_shouldReturn235959Taipei_asUtc() {

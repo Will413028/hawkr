@@ -28,18 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * issue #2294 C3 / C5：{@code CartCleanupRetryWorker} 與 {@code CouponConsumptionWorker}
- * 的 claim 由「{@code SET status=PROCESSING} 永久旗標」改為
- * 「<b>lease on {@code next_retry_time}</b>」。
- *
- * <p>兩支原本<b>零測試</b>。C5 更曾被 #2294 §1-4 的「不納入」清單明文判為「已正確」——
- * 理由是「閘門在副作用之前」＋「副作用是 gRPC 不是 publish」，兩者都不成立
- * （閘門位置正確 ≠ 搶佔語意正確；C2/C3 的副作用同樣是 gRPC 卻被納入）。
- */
 class TaskWorkerClaimLeaseTest {
-
-
     private static CartCleanupRetryTaskEntity cartTask() {
         CartCleanupRetryTaskEntity t = new CartCleanupRetryTaskEntity();
         t.setTaskId(1001L);
@@ -50,11 +39,6 @@ class TaskWorkerClaimLeaseTest {
         return t;
     }
 
-    /**
-     * ⚠️ 鑑別點：Mockito 對 {@code int} 預設回 <b>0</b>，
-     * 「忘記 stub claim」與「claim 真的回 0」長得一樣。沒有本測試，
-     * 把 claim 閘門整個拿掉不會有任何測試轉紅。
-     */
     @Test
     @DisplayName("C3 claim 回 0 → 不打 cart gRPC、不寫任何狀態")
     void cart_claimLost_doesNothing() {
@@ -89,7 +73,6 @@ class TaskWorkerClaimLeaseTest {
                 "claim 必須寫 now + CLAIM_LEASE_SEC 的未來時間（lease），不是永久旗標");
         verify(repo).markDone(1001L);
     }
-
 
     private static CouponConsumptionTaskEntity couponTask() {
         CouponConsumptionTaskEntity t = new CouponConsumptionTaskEntity();

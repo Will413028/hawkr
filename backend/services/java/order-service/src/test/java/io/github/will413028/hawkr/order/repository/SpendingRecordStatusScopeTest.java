@@ -18,18 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.withSettings;
 
-/**
- * 鎖住「消費紀錄納入哪些訂單狀態」這個產品決策（2026-08-05 使用者裁決：
- * 退款訂單要納入並顯示退款金額）。
- * <p>
- * 三支查詢（明細 / 筆數 / 賣家彙總）必須用<b>同一組</b>狀態：明細與筆數不一致會讓分頁
- * total 對不上 records，明細與彙總不一致會讓畫面上「逐列相加 ≠ 總額」。
- * <p>
- * 用 CALLS_REAL_METHODS 讓 default 方法真的跑，捕捉它實際傳下去的狀態集合——
- * 純 mock 只會驗到「我呼叫了我自己 stub 的東西」，對這個不變式沒有鑑別力。
- */
 class SpendingRecordStatusScopeTest {
-
     private static final List<String> EXPECTED =
             List.of(OrderStatus.COMPLETED.value(), OrderStatus.PARTIALLY_REFUNDED.value());
 
@@ -77,12 +66,6 @@ class SpendingRecordStatusScopeTest {
         assertEquals(EXPECTED, captor.getValue());
     }
 
-    /**
-     * FULLY_REFUNDED(70) 刻意排除：AfterSalesRefundEventHandler.applyFullRefund 只做狀態
-     * CAS、<b>不累加</b> refund_total_amount，納入只會顯示「金額 X／退回 0」的錯誤資訊
-     * （dev 實測 4 筆 status=70 的 refund_total_amount 全為 0）。crm-service 的
-     * RecordRefund 也是同一個判斷。
-     */
     @Test
     @DisplayName("FULLY_REFUNDED(70) / CANCELLED(80) 不納入消費紀錄")
     void spendingRecordStatuses_excludeFullyRefundedAndCancelled() {
@@ -103,7 +86,6 @@ class SpendingRecordStatusScopeTest {
                 "60 是「已完成訂單事後退部分款」，漏掉它就是本次要修的 bug");
     }
 
-    /** 沒有任何一支查詢應該再有寫死單一狀態的 '50'（那正是漏掉 60 的成因）。 */
     @Test
     @DisplayName("三支查詢都走 statuses 集合，不再寫死單一狀態")
     void allThreeQueriesTakeStatusList() {

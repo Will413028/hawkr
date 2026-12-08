@@ -37,28 +37,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 農業部認證查詢：cert_no 字元白名單，以及例外處理不得外洩帶 api_key 的 URL。
- *
- * <p>{@code buildGovApiUrl} 把 {@code certNo} 原字未編碼串進查詢字串，後面再接
- * {@code &api_key=<真實金鑰>}。只要 {@code certNo} 含 URI 保留字元（空白、{@code < > { } | ^}
- * 或裸 {@code %}），{@code URI.create(url)} 就會丟 {@code IllegalArgumentException}，而該例外的
- * 訊息內嵌整條 URL——金鑰在內。這條路徑不需要任何外部服務先壞掉，呼叫端自己挑一個 cert_no
- * 就能重複觸發。
- *
- * <p>兩道防線各自對應一組測試：
- * <ul>
- *   <li>入口白名單：非法字元在打政府 API 之前就被擋掉，連 circuit breaker 都不該被誤觸。</li>
- *   <li>catch-all 分支：即使日後有別種例外落進同一個 catch，也只記例外類別名稱，不把整個
- *       例外物件交給 logger。</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("GovCertificationService: cert_no 白名單與例外不外洩 api_key")
 class GovCertificationServiceTest {
-
-    /** 假金鑰，只用來斷言「這串字不得出現在 log 裡」。 */
     private static final String API_KEY = "TESTAPIKEYFAKEVALUE7Q4W8E2R6T0Y5";
 
     @Mock
@@ -98,7 +80,6 @@ class GovCertificationServiceTest {
         appender.stop();
     }
 
-    /** 把 log 事件的訊息與整條 throwable chain 攤平，模擬 log 檔實際會落地的內容。 */
     private String capturedLogText() {
         StringBuilder sb = new StringBuilder();
         for (ILoggingEvent event : appender.list) {
@@ -111,7 +92,6 @@ class GovCertificationServiceTest {
         }
         return sb.toString();
     }
-
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -178,7 +158,6 @@ class GovCertificationServiceTest {
                 "log 外洩 api_key：" + capturedLogText());
     }
 
-
     @Test
     @DisplayName("catch-all 分支：底層例外訊息含 api_key 時，不得把整個例外物件交給 logger")
     void catchAllMustNotLeakApiKey() throws Exception {
@@ -206,13 +185,6 @@ class GovCertificationServiceTest {
         verify(valueOps).set(anyString(), anyString(), anyLong(), any());
     }
 
-
-    /**
-     * ⚠️ fixture 必須帶 {@code Status} 與 {@code EffectiveDate}：查驗語意已收窄成
-     * 「只有有效狀態才算 VERIFIED」（設計書 19 §8.6），只有編號回聲的 body 會落成
-     * {@code UNKNOWN}。三支的推導規則、已失效證書、以及三道防線都在
-     * {@code GovCertificationServiceDetailedTest}；這裡只確認白名單沒有把正常路徑擋掉。
-     */
     @Test
     @DisplayName("合法 cert_no 正常查到有效資料時仍回傳 true")
     @SuppressWarnings("unchecked")
@@ -226,12 +198,6 @@ class GovCertificationServiceTest {
         assertTrue(service.verify("1-008-131005", CertificationType.ORGANIC));
     }
 
-    /**
-     * 同一組 fixture 只差 {@code Status}：這一支證明上面那支不是「隨便給什麼都會過」。
-     *
-     * <p>實測 {@code 1-014-123911} 的狀態就是「結束」，而舊版 {@code parseResponse} 只判資料陣列
-     * 非空，照樣回 {@code exists=true} ——已失效的證書被顯示成「已驗證」（§8.6 要修的既有缺陷）。
-     */
     @Test
     @DisplayName("Status=結束（已失效）→ 不算 VERIFIED，即使查得到資料")
     @SuppressWarnings("unchecked")

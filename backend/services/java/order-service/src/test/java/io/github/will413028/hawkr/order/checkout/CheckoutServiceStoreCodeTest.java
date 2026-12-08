@@ -33,19 +33,9 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
-/**
- * #2137 — 結帳預覽的 orderGroups 是買家「下單前最後一眼」看到的賣家區塊，先前只有
- * store_id（內部代理鍵），前端連 /sellers/{store_id} 每次都要多吃一次 middleware 308。
- * 賣家頁 canonical 網址走 store_code，而這個值本來就在同一份 SellerMeta 裡
- * （sellerName 與 payuni_mer_id 就是從那裡抄的），只是組 proto 時被丟掉——補齊零額外 RPC。
- *
- * <p>store_code 刻意設成與 store_id 不同：兩者相等的賣家（由已綁定的 PayUni
- * merchant_code 回填）驗不出有沒有真的讀對欄位。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CheckoutServiceStoreCodeTest {
-
     private static final long STORE_ID = 2636840881L;
     private static final String STORE_CODE = "2649605557";
     private static final long BUYER_ID = 100L;
@@ -76,9 +66,6 @@ class CheckoutServiceStoreCodeTest {
         assertThat(group.getStoreId()).isEqualTo(String.valueOf(STORE_ID));
     }
 
-    /**
-     * 賣家 store_code 尚未回填時留空，前端據此不渲染連結（而不是退回 store_id 連結）。
-     */
     @Test
     void previewLeavesStoreCodeBlankWhenSellerHasNone() {
         CheckoutService service = newServiceWithSellerMeta(SellerMeta.newBuilder()

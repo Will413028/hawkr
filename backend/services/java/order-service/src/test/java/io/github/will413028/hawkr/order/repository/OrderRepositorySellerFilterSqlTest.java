@@ -15,21 +15,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 賣家訂單列表／筆數兩句 SQL 的**渲染結果**契約（backend#2478）。
- *
- * <p>分頁是手寫 LIMIT/OFFSET ＋ 獨立 COUNT，兩句的 WHERE 一旦分岔，total 會與 records 對不上，
- * 而且不會拋任何例外——前端只會看到「第 3 頁是空的」。這支測試把 {@code @Select} 註解裡的
- * 動態 SQL 真的用 MyBatis 渲染出來，逐字比對兩者的 WHERE，讓
- * {@link OrderRepository#SELLER_ORDER_FILTER} 的共用不只是「現在剛好共用」——就算之後有人把
- * 片段就地展開回其中一句，只要條件不同這裡就紅。
- *
- * <p>另一半責任是釘住 keyword 的比對範圍：{@code recipient_phone} 與完整 {@code shipping_address}
- * 一旦被「順手」加進來，就是一支不觸發 ORDER_PII_REVEAL 稽核的存在性 oracle（56 號設計書
- * §8.1.5／A16）。理由寫在 {@link OrderRepository#SELLER_ORDER_FILTER} 的註解，這裡是機械保證。
- */
 class OrderRepositorySellerFilterSqlTest {
-
     private static final long STORE_ID = 2685914682L;
 
     @Test
@@ -87,7 +73,6 @@ class OrderRepositorySellerFilterSqlTest {
         assertThat(onlyFrom).contains("created_at >= ?").doesNotContain("created_at <=");
     }
 
-
     private static SellerOrderQuery query(long buyerId, List<String> statusList, String keywordPattern,
                                           LocalDateTime dateFrom, LocalDateTime dateTo) {
         return new SellerOrderQuery(STORE_ID, buyerId, statusList, keywordPattern, dateFrom, dateTo);
@@ -115,7 +100,6 @@ class OrderRepositorySellerFilterSqlTest {
         return render(scriptOf("countSellerOrders", SellerOrderQuery.class), params);
     }
 
-    /** 直接讀 mapper 上的 {@code @Select} 字面值，避免測試自己抄一份 SQL 而與正式碼各自演化。 */
     private static String scriptOf(String method, Class<?>... paramTypes) {
         try {
             String[] value = OrderRepository.class.getMethod(method, paramTypes)
@@ -132,7 +116,6 @@ class OrderRepositorySellerFilterSqlTest {
         return sqlSource.getBoundSql(params).getSql();
     }
 
-    /** 取 WHERE 起至 ORDER BY 前（count 無 ORDER BY 則取到結尾），並壓平空白後比對。 */
     private static String whereOf(String sql) {
         String normalized = sql.replaceAll("\\s+", " ").trim();
         int where = normalized.indexOf("WHERE ");

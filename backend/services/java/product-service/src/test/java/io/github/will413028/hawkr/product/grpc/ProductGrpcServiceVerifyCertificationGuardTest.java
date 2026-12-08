@@ -34,26 +34,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code verifyCertification} 的 cert_no 字元守衛。
- *
- * <p><b>它守的是什麼</b>：certNo 一路從 HTTP query 傳到
- * {@code GovCertificationService.buildGovApiUrl}，在那裡<b>原字未編碼</b>串進政府 API 的查詢
- * 字串，後面緊接著 {@code &api_key=<真實金鑰>}。修這條之前，入口只擋空字串，因此只要送一個含
- * URI 保留字元的 cert_no，{@code URI.create} 就會丟出訊息內嵌整條 URL（金鑰在內）的例外。
- * 這是唯一一條不需要任何外部服務先壞掉、呼叫端自己就能反覆觸發的外洩路徑。
- *
- * <p><b>為什麼斷言「沒有呼叫 govCertificationService」</b>：只看回應碼的話，「先送出去再擋」
- * 的實作照樣會通過——而外洩發生在送出去的那一刻，回應碼是什麼已經無關。
- *
- * <p>白名單規則本身（字元集與長度）在 {@code GovCertificationServiceTest}，gateway 側的同一組
- * 規則在 {@code gateway/internal/handler/product_test.go}；三處必須一致。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("ProductGrpcService.verifyCertification: cert_no 字元守衛")
 class ProductGrpcServiceVerifyCertificationGuardTest {
-
     private static final long STORE_ID = 2685914682L;
 
     @Mock private ProductService productService;

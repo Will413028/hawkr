@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""govulncheck 的門檻：只在「程式碼實際呼叫到」的漏洞不在允許清單時失敗。
-
-govulncheck 本身沒有忽略檔，所以這裡讀 `govulncheck -format json ./...` 的輸出，
-用 scripts/govulncheck-allowlist.json 當已審查的基準：
-
-  - 呼叫到（symbol 層級）而且不在清單 → 失敗（新的漏洞，要升級或補一筆有期限的允許）
-  - 清單項目的 deadline 已過 → 失敗（期限規則在根目錄 AGENTS.md 的「共通規則」）
-  - 只 import 到套件或只 require 到 module（沒有呼叫）→ 列出但不失敗，govulncheck 預設也是這樣
-  - 清單項目這次沒有出現 → 提醒可以刪（不失敗）
-
-模式：必須在 GOWORK=off 下產生報告（與上線的建置相同）；清單也用同一模式產生。
-
-用法：
-  govulncheck-gate.py --module <路徑，與 go.work 內相同> --report <govulncheck json 檔> [--today YYYY-MM-DD]
-"""
 import argparse
 import datetime
 import json
@@ -24,7 +9,6 @@ ALLOWLIST = Path(__file__).with_name("govulncheck-allowlist.json")
 
 
 def load_messages(path: str) -> list[dict]:
-    """govulncheck 的 json 是多個連續的 JSON 物件，不是陣列。"""
     text = Path(path).read_text()
     dec = json.JSONDecoder()
     i, out = 0, []
@@ -38,7 +22,6 @@ def load_messages(path: str) -> list[dict]:
 
 
 def classify(messages: list[dict]) -> dict[str, dict]:
-    """回傳 {osv id: {level, module, fixed}}，level 取最深的一層：symbol > package > module。"""
     rank = {"module": 0, "package": 1, "symbol": 2}
     found: dict[str, dict] = {}
     for m in messages:

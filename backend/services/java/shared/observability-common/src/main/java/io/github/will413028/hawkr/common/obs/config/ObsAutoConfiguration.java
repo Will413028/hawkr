@@ -30,21 +30,15 @@ import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import jakarta.annotation.PostConstruct;
 
-/**
- * Auto-configuration for observability library. Automatically registers all
- * required beans based on classpath availability.
- */
 @AutoConfiguration(before = OpenTelemetryAutoConfiguration.class)
 @EnableConfigurationProperties(ObsProperties.class)
 @PropertySource("classpath:observability-defaults.properties")
 public class ObsAutoConfiguration {
-
     @Bean
     @ConditionalOnMissingBean
     public ObsContext obsContext() {
         return new ObsContext();
     }
-
 
     @Bean
     @ConditionalOnMissingBean
@@ -88,14 +82,9 @@ public class ObsAutoConfiguration {
         return new GrpcStubFactory(registry);
     }
 
-    /**
-     * RabbitMQ-specific configuration. Only loaded if RabbitTemplate is on the
-     * classpath.
-     */
     @Configuration
     @ConditionalOnClass(RabbitTemplate.class)
     static class RabbitMqConfiguration {
-
         @Bean
         @ConditionalOnMissingBean
         public ObsRabbitPublisher obsRabbitPublisher(
@@ -122,12 +111,7 @@ public class ObsAutoConfiguration {
         }
     }
 
-    /**
-     * Customizer that adds ObsRabbitListenerAdvice to all
-     * RabbitListenerContainerFactories.
-     */
     static class RabbitListenerContainerFactoryCustomizer {
-
         private final ObsRabbitListenerAdvice advice;
         private final ObjectProvider<AbstractRabbitListenerContainerFactory<?>> containerFactories;
 

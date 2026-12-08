@@ -28,17 +28,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * §10 平台裁決服務。
- * 處理 Admin 對申訴案件做出的三種 outcome：FULL_REFUND / PARTIAL_REFUND / REJECT_APPEAL。
- *
- * 退款觸發：FULL/PARTIAL_REFUND 時自行建立 refund_tasks，
- * 退款後續沿用既有 §8.3 管線。REJECT_APPEAL 不觸發退款，case 終態。
- */
 @Service
 @RequiredArgsConstructor
 public class PlatformDecisionService {
-
     private static final ObsLogger log = ObsLogger.forClass(PlatformDecisionService.class);
 
     private final AfterSaleCaseMapper caseMapper;
@@ -49,15 +41,6 @@ public class PlatformDecisionService {
     private final AfterSalesProperties properties;
     private final AfterSalesEventPublisher eventPublisher;
 
-    /**
-     * Admin 裁決入口（§10.8.2）。
-     *
-     * @param adminAccountId Admin ID（存 decided_by_admin_id）
-     * @param caseNo         案件編號
-     * @param outcome        FULL_REFUND / PARTIAL_REFUND / REJECT_APPEAL
-     * @param refundAmount   PARTIAL_REFUND 必填；FULL_REFUND / REJECT_APPEAL 不得傳或 = 0
-     * @param reason         裁決理由（必填）
-     */
     @Transactional
     public void decide(Long adminAccountId, String caseNo, String outcome,
                        Long refundAmount, String reason) {
@@ -132,9 +115,6 @@ public class PlatformDecisionService {
                 "平台裁決完成, outcome=" + outcome + ", amount=" + finalAmount, "caseNo", caseNo);
     }
 
-    /**
-     * 計算最終退款金額；同時驗證 outcome × refund_amount 組合。
-     */
     private Long computeFinalAmount(AfterSalePlatformDecisionOutcome outcome,
                                      Long refundAmount, AfterSaleCaseEntity caseEntity) {
         switch (outcome) {
@@ -180,11 +160,6 @@ public class PlatformDecisionService {
         };
     }
 
-    /**
-     * 建立退款任務（與 AfterSaleResolutionService 同樣邏輯）。
-     * outcome 由 caller 從 AfterSalePlatformDecisionOutcome（FULL_REFUND / PARTIAL_REFUND）直接傳入；
-     * REJECT_APPEAL 不會走到此 method。
-     */
     private void createRefundTask(AfterSaleCaseEntity caseEntity, Long refundAmount,
                                                 AfterSalePlatformDecisionOutcome outcome) {
         RefundTaskEntity task = new RefundTaskEntity();

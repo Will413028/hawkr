@@ -1,14 +1,5 @@
 name: backend characterization
 
-# 特性測試：scripts/characterize.sh <模組> 在 runner 上起單體、gateway 與搬遷中模組的舊服務，
-# 同一份情境以 REST 打舊服務、以 Connect 打單體。
-# 每個有 internal/httpapi/<模組>/characterization/legacy.sh 的模組一個 matrix 項，清單由第一個 job 掃檔案得出，
-# 不手抄。舊服務是 Java 時，legacy.sh 的 `MAVEN_PL=<模組名>` 變數告訴這支 workflow 建哪個 jar（Go 服務不設）。
-# 腳本只用 Docker 的 Postgres、Redis、RabbitMQ 與本機服務，不連外（服務以 env -i 啟動）。
-# 終點：最後一個 legacy.sh 刪除時，連同本 workflow 一起刪除。
-#
-# 這裡不設 GOWORK：characterize.sh 自己決定哪一步用 go.work（gateway、舊服務）、哪一步 GOWORK=off（單體）。
-
 on:
   pull_request:
     paths: &characterization_paths
@@ -52,7 +43,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # 沒有任何 legacy.sh 是合法的空結果（matrix 項為空，下一個 job 略過），不讓 step 變紅。
       - name: 掃描 legacy.sh
         id: modules
         run: |
@@ -71,7 +61,6 @@ jobs:
   characterize:
     name: ${{ matrix.module }} 特性測試
     needs: modules
-    # 開往 dev 的 PR 不跑，merge 進 dev 的 push 與 dev→main PR 才跑。
     if: needs.modules.outputs.modules != '[]' && (github.event_name != 'pull_request' || github.base_ref == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -105,10 +94,8 @@ jobs:
         env:
           MAVEN_PL: ${{ matrix.maven_pl }}
         run: ./mvnw package -B -q -pl ":$MAVEN_PL" -am -DskipTests
-      # characterize.sh 用 lsof 檢查 port；runner image 沒有時才裝。
       - name: 確認 lsof
         run: command -v lsof >/dev/null || { sudo apt-get update && sudo apt-get install -y lsof; }
-      # 只起腳本與舊服務要的 Postgres、Redis、RabbitMQ 與 Garage（單體的 media 模組接 S3 相容儲存，B1-D15；容器名 hawkr-postgres 是腳本 docker exec 的目標）。
       - name: 起 Postgres、Redis、RabbitMQ 與 Garage
         run: |
           docker compose -f docker-compose-infra.yml up -d --wait postgres redis rabbitmq garage

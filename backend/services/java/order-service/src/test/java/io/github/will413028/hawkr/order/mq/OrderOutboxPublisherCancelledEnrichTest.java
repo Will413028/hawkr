@@ -24,16 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * #1368：order.cancelled 改走 outbox 後，notification 用的 seller/buyer 反解析移到派送時 enrich。
- * 本測試坐實 {@link OrderOutboxPublisher} 派送 ORDER_CANCELLED 時，把 core payload 自帶的 store_id
- * 反解析成登入 account_id 填入 notifySellerAccountId、buyer_id 反解析成 notifyBuyerAccountId，
- * 且保留 core 的 eventId（冪等鍵穩定）。2026-08-06 Phase C 移除 sellerAccountId 舊欄位與其對應的
- * legacy-row fallback（storeId 缺失時退回讀 sellerAccountId）——見下面 fails-closed 測試記錄拆除後
- * 的降級行為。
- */
 class OrderOutboxPublisherCancelledEnrichTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test

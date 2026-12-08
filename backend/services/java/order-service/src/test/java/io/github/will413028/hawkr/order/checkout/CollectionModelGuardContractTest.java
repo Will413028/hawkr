@@ -18,23 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 收款模式守門的契約守護：只有賣家收款（SELLER_MERCHANT）放行，其餘 fail-closed。
- *
- * <p>沒有它，下面這個失效在資料上完全看不出來：{@code orders.collection_model} 被寫成
- * 一個沒有收款路徑的值，訂單、付款、帳本三邊卻都正常。本測試守的是決策點
- * （{@code CheckoutService.requireSupportedCollectionModel}）。
- */
 @DisplayName("收款模式守門的政策契約")
 class CollectionModelGuardContractTest {
-
-    /**
-     * 直接呼叫 private 的守門方法。
-     *
-     * <p>用反射而不是把方法改成 package-private：可見性是 production 的設計決定，
-     * 不該為了測試而放寬。找不到方法時<b>丟 AssertionError 不是 skip</b>——
-     * 方法被改名的那天，skip 會讓這道守護靜默消失。
-     */
     private static void invokeGuard(OrderPolicySnapshot policy) throws Exception {
         CheckoutService service = newServiceWithoutDependencies();
 
@@ -59,7 +44,6 @@ class CollectionModelGuardContractTest {
         }
     }
 
-    /** 只為了呼叫一個純決策方法，不需要任何依賴——全部給 null。 */
     private static CheckoutService newServiceWithoutDependencies() throws Exception {
         var ctor = CheckoutService.class.getDeclaredConstructors()[0];
         ctor.setAccessible(true);
@@ -77,7 +61,6 @@ class CollectionModelGuardContractTest {
     @Nested
     @DisplayName("collection_model → 是否放行")
     class CollectionModelGuard {
-
         @Test
         @DisplayName("賣家收款 → 放行（可否接單由 can_accept_orders 擋）")
         void sellerMerchantPasses() {
@@ -96,11 +79,6 @@ class CollectionModelGuardContractTest {
                             .isEqualTo(GrpcResponseCode.PLATFORM_COLLECTION_NOT_CONFIGURED.code()));
         }
 
-        /**
-         * {@code PROVIDER_COLLECTED} 與 {@code EXTERNAL_PREPAID} 是
-         * {@code chk_orders_collection_model} 的合法值，但尚無寫入路徑；
-         * 它們出現時守門不得 fall-through 成放行。
-         */
         @Test
         @DisplayName("未知／未啟用／空白的 collection_model 一律 fail-closed")
         void unknownCollectionModelFailsClosed() {
@@ -125,7 +103,6 @@ class CollectionModelGuardContractTest {
                             .isEqualTo(GrpcResponseCode.FULFILLMENT_COMMERCE_MODEL_UNKNOWN.code()));
         }
 
-        /** 收款主體不能由呼叫端指定：守門方法不得吃 boolean（consolidated 透傳的形狀）。 */
         @Test
         @DisplayName("守門方法的簽章不得吃 boolean")
         void guardDoesNotTakeBooleanFromRequest() {
@@ -149,7 +126,6 @@ class CollectionModelGuardContractTest {
     @Nested
     @DisplayName("政策推導：結帳固定採賣家履約")
     class PolicyResolution {
-
         private final OrderPolicyResolver resolver = new OrderPolicyResolver();
 
         @Test

@@ -40,18 +40,9 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code ProductService} → {@code ProductCertificationApplicationService} 的<b>接線</b>契約
- * （19 號設計書 §6.1 W1–W4）。
- *
- * <p>收斂點自己的行為由 {@code ProductCertificationApplicationServiceTest} 守；本檔只守
- * 「{@code ProductService} 到底把什麼餵給了它」——這一段沒有測試的話，
- * 收斂點做得再對也可能收到錯的 {@code source} 或被頂替的送出者，而且兩者都是零訊號。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductServiceCertificationWiringTest {
-
     private static final long PID = 1001L;
     private static final long STORE = 2685914682L;
 
@@ -111,10 +102,6 @@ class ProductServiceCertificationWiringTest {
         return captor.getValue();
     }
 
-    /**
-     * 賣家自助與 ADM 代行是<b>不同的人</b>做同一件事。都記成 {@code SELLER}，
-     * 稽核就永遠分不出「這張標章是店主自己掛的，還是平台代行掛上去的」。
-     */
     @Test
     @DisplayName("代行更新 ⇒ source = DELEGATED_ADMIN")
     void delegatedUpdateUsesDelegatedAdminSource() {
@@ -133,12 +120,6 @@ class ProductServiceCertificationWiringTest {
         assertEquals(ProductCertificationSource.SELLER.value(), captureCommand().source());
     }
 
-    /**
-     * 🔴 {@code store_id} 是營運鍵、{@code account_id} 是登入 principal，兩者只在首任
-     * grandfather 時恰好相等 ⇒ 頂替會讓 dev 與所有 fixture 全綠，<b>只有 re-key 過的店家錯
-     * 而且沒有任何告警</b>（CLAUDE.md §6）。UpdateProductRequest 沒有 account_id 欄位，
-     * 正解是留 NULL，不是編一個假的 principal 出來。
-     */
     @Test
     @DisplayName("submittedByAccountId 必須是 null，不得被 storeId 頂替")
     void submitterIsNullNotStoreId() {
@@ -151,10 +132,6 @@ class ProductServiceCertificationWiringTest {
         assertEquals(STORE, cmd.storeId(), "storeId 本身仍要正確帶入（它是擁有權欄位）");
     }
 
-    /**
-     * 🔴 Step 0 閘門的兩個輸入都必須<b>原樣</b>往下傳，由收斂點判定。
-     * {@code ProductService} 若自行提前 return，收斂點那一整套判定就形同虛設。
-     */
     @Test
     @DisplayName("旗標與清單原樣傳給收斂點，ProductService 不得自行提前 return")
     void gateInputsArePassedThroughUntouched() {
@@ -166,7 +143,6 @@ class ProductServiceCertificationWiringTest {
                 "null 與空清單在 Step 0 的意義不同，不得在這一層被抹平成空清單");
     }
 
-    /** 收斂點回的警告必須原樣出現在寫入結果裡，否則欄位存在卻恆空（§9.5）。 */
     @Test
     @DisplayName("收斂點的 certificationWarnings 要出現在 ProductWriteOutcome")
     void warningsAreSurfacedInOutcome() {

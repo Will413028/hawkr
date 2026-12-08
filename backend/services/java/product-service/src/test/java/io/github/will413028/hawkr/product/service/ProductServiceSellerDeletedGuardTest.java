@@ -18,13 +18,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
-/**
- * 賣家 PDP / admin 狀態變更 對 seller_deleted flagged 商品的 guard（Part A / doc 44 §11）。
- * guard 皆在 findById 之後即拋，故只需 mock ProductRepository。
- */
 @ExtendWith(MockitoExtension.class)
 class ProductServiceSellerDeletedGuardTest {
-
     @Mock ProductRepository productRepository;
     @InjectMocks ProductService productService;
 

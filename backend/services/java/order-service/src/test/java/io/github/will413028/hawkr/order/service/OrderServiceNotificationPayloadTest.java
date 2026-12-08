@@ -30,7 +30,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OrderServiceNotificationPayloadTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @org.junit.jupiter.api.BeforeAll
@@ -95,14 +94,6 @@ class OrderServiceNotificationPayloadTest {
         assertEquals("SELLER_SUSPENDED", core.cancelReason());
     }
 
-    /**
-     * issue #2294 B8：{@code order.completed} 從「tx 外 best-effort 直發」改成「tx 內落 order_outbox」。
-     *
-     * <p>本測試取代原本兩支對 {@code OrderService.completeOrder} 的
-     * {@code verify(eventPublisher).publishOrderCompleted(...)} 斷言——那條路徑已經不存在。
-     * 這裡改驗 tx 內寫出的 <b>core payload</b>：{@code storeId} / {@code buyerId} 維持原始業務鍵，
-     * notify 欄位留 null 交給派送時 enrich（與 {@code order.cancelled} 同形）。
-     */
     @Test
     @DisplayName("completeOrderInTx writes order.completed core payload to outbox in-tx: storeId/buyerId "
             + "stay raw, notify fields deferred to dispatch-time enrich (#2294 B8)")
@@ -158,12 +149,6 @@ class OrderServiceNotificationPayloadTest {
         assertEquals("ORD1", receiptRow.getAggregateId());
     }
 
-    /**
-     * issue #2294 B8 鑑別力測試：CAS 回 0（另一個 pod 已完成該訂單）⇒ <b>一筆 outbox 都不寫</b>。
-     *
-     * <p>沒有這一支，把 {@code if (rows == 0) return false;} 拿掉也不會有測試轉紅
-     * —— 那會讓兩個 pod 各發一次 {@code order.completed}／{@code order.receipt_confirmed}。
-     */
     @Test
     @DisplayName("completeOrderInTx: CAS returns 0 (another pod won) → no outbox row at all (#2294 B8)")
     void completeOrderInTx_casLost_writesNoOutbox() {
@@ -183,14 +168,6 @@ class OrderServiceNotificationPayloadTest {
         verify(orderRepository, org.mockito.Mockito.never()).findByOrderNo(any());
     }
 
-    /**
-     * issue #2294 B8：{@code order.completed} 的身分反解析改在<b>派送時</b>做（tx 內零 gRPC）。
-     *
-     * <p>對照組是 {@code OrderOutboxPublisherCancelledEnrichTest}——這裡驗
-     * {@code OrderOutboxPublisher} 對 ORDER_COMPLETED 也做同樣的 enrich：
-     * {@code storeId(7001) → notifySellerAccountId(42)}、{@code buyerId(3001) → notifyBuyerAccountId(55)}，
-     * 而 {@code storeId} / {@code buyerId} 原值不動、{@code eventId} 保留。
-     */
     @Test
     @DisplayName("dispatch enrich for order.completed: store_id(7001)->login(42), buyer_id(3001)->login(55), "
             + "raw keys unchanged, eventId preserved (#2294 B8)")

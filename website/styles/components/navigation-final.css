@@ -1,5 +1,4 @@
 
-
 [data-theme="dark"] body .auto-nav {
 	background: transparent;
 	background-image: none;
@@ -121,15 +120,6 @@ body .site-nav-action .site-nav-action__icon svg {
 	white-space: normal;
 }
 
-/* Awkward in-between range — center nav is still shown (only hides at
- * ≤840 per the prd-v2-commerce legacy rule), but the full set of right
- * icons + label text + user name + chevron overflows the pill at
- * ~1024–1280px viewports and the avatar gets clipped at the rounded
- * edge. The label spans get force-hidden because the base rule in this
- * file (line ~144) renders them as `position: static; display: inline`
- * (the 購物車/訊息/通知 text next to each icon), making every action
- * button ~80–100px wide. Lives here, not navigation-shell.css, because
- * that file loads first and its rules are overridden by this one. */
 @media (max-width: 1280px) {
 	body .site-nav-action
 		> span:not(.site-nav-action__icon):not(.notif-bell__inner):not(

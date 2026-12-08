@@ -6,21 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
-/**
- * 從 description JSONB 萃取純文字（02 設計書 §3.6 / §3.2 pure_description）。
- *
- * <p>萃取規則（inline-run 模型）：
- * <ul>
- *   <li>按 {@code blocks} 陣列順序遍歷</li>
- *   <li>{@code type=text} → 串接每個 run 的 {@code text}（含連結文字）；runs 缺時 fallback legacy {@code content}</li>
- *   <li>{@code type=table} → 依 row / cell 順序串接每個 cell 每個 run 的 {@code text}</li>
- *   <li>{@code type=list} → 依 item 順序串接每個 item 每個 run 的 {@code text}</li>
- *   <li>{@code type=image} → 若 {@code alt} 非空字串，取 {@code alt} 納入</li>
- *   <li>各片段以單一空格串接，最終整體 trim</li>
- * </ul>
- */
 public final class DescriptionTextExtractor {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private DescriptionTextExtractor() {}
@@ -43,7 +29,6 @@ public final class DescriptionTextExtractor {
         return sb.toString().trim();
     }
 
-    /** text block：串接每個 run 的 text；runs 缺時 fallback legacy content。 */
     private static void appendRunsOrContent(StringBuilder sb, List<ProductEntity.InlineRun> runs, String content) {
         if (runs != null && !runs.isEmpty()) {
             for (ProductEntity.InlineRun run : runs) {
@@ -54,7 +39,6 @@ public final class DescriptionTextExtractor {
         }
     }
 
-    /** table block：解析 table_json，依 row / cell 順序串接每個 cell 每個 run 的 text。 */
     private static void appendTable(StringBuilder sb, String tableJson) {
         if (tableJson == null || tableJson.isBlank()) return;
         try {
@@ -75,7 +59,6 @@ public final class DescriptionTextExtractor {
         }
     }
 
-    /** list block：解析 list_json，依 item 順序串接每個 item 每個 run 的 text。 */
     private static void appendList(StringBuilder sb, String listJson) {
         if (listJson == null || listJson.isBlank()) return;
         try {
@@ -93,7 +76,6 @@ public final class DescriptionTextExtractor {
         }
     }
 
-    /** 單一片段 trim 後非空則以單一空格串接。 */
     private static void appendFragment(StringBuilder sb, String raw) {
         if (raw == null) return;
         String t = raw.trim();

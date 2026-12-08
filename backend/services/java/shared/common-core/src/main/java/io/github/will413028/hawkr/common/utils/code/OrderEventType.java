@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 訂單事件 MQ 類型，由 `OrderEventPublisher` 發布到 `hawkr.order` exchange。🔴 **本 enum 的 `Value` 欄是點分式 routing key**（`order.paid`），`Code` 才是 UPPER_SNAKE（`ORDER_PAID`）——`OrderCompletionTxHandler` 傳給 publisher 的正是 `.value()`，也就是點分式。⚠️ **repo 內兩種 `Value` 慣例並存**：本 enum（Java 領域）的 `Value` 是 routing key；Go 領域的 `InvoiceEventType`／`BuyerEventType`／`SocialEventType` 的 `Value` 是 UPPER_SNAKE 的 event_type，routing key 另寫在 `pkg/mq/exchanges.go`。新增列一律跟**該 enum 自己的**慣例，不要跨領域套用。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum OrderEventType implements CodeMeta {
 
     ORDER_PAID("ORDER_PAID", "order.paid", "訂單已付款", "付款成功，觸發 Shipping Service 自動建單"),

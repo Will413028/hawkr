@@ -30,12 +30,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 買家讀取面依 {@code store_exposure} 過濾（真實 PostgreSQL）：
- * 店 A 可曝光、店 B 不可曝光、店 C 沒有 store_exposure 列（等同不可曝光）。
- */
 class StoreExposureVisibilityIT extends AbstractProductPostgresIT {
-
     private static final long STORE_A = 1001L;
     private static final long STORE_B = 1002L;
     private static final long STORE_C = 1003L;

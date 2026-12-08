@@ -18,23 +18,12 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Optional;
 
-/**
- * 商品快取服務
- * 使用 Cache-Aside 模式
- */
 @Service
 public class ProductCacheService {
-
     private static final ObsLogger log = ObsLogger.forClass(ProductCacheService.class);
 
-    /**
-     * 商品詳情快取過期時間（1 小時）
-     */
     private static final Duration DETAIL_TTL = Duration.ofHours(1);
 
-    /**
-     * 商品列表快取過期時間（5 分鐘）
-     */
     private static final Duration LIST_TTL = Duration.ofMinutes(5);
 
     private final StringRedisTemplate redisTemplate;
@@ -44,7 +33,6 @@ public class ProductCacheService {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
     }
-
 
     public Optional<ProductDetailDTO> getProductDetail(String productId) {
         String key = CacheKeyConstants.detailKey(productId);
@@ -99,10 +87,6 @@ public class ProductCacheService {
         }
     }
 
-
-    /**
-     * 取得商品列表快取
-     */
     public Optional<ProductListResultDTO> getProductList(String cacheKey) {
         String json;
         try {
@@ -126,9 +110,6 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 寫入商品列表快取
-     */
     public void cacheProductList(String cacheKey, ProductListResultDTO dto) {
         try {
             String json = objectMapper.writeValueAsString(dto);
@@ -141,9 +122,6 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 清除特定擁有者的所有列表快取
-     */
     public void evictProductList(Long storeId) {
         String pattern = CacheKeyConstants.productListPattern(storeId);
         try {
@@ -156,15 +134,6 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 商品寫入路徑統一列表失效入口：同時清除 owner bucket 與公開聚合 bucket 0。
-     *
-     * <p>公開主列表 {@code /public/products?store_ids=...} 的 cache key ownerId 恆為 0
-     * （Gateway 帶複數 store_ids → query.storeId 為 null → ownerId 落到 0），
-     * 與賣家自身 bucket（{@code prod:list:{ownerId}:*}）分屬不同分桶。任何改變商品「公開可見集合」
-     * 的寫入都必須同時清這兩桶，否則公開列表會陳舊至 LIST_TTL，並被 frontend 回灌進 24h SSR 快取。
-     * 寫入路徑一律走本方法，禁止各自手拼 evictProductList(owner) + evictProductList(0L)。
-     */
     public void evictProductListForWrite(Long ownerId) {
         evictProductList(ownerId);
         if (ownerId != null && ownerId != 0L) {
@@ -172,13 +141,6 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 批次列表失效：多商品可能橫跨多賣家 owner bucket（庫存 / 銷量 cascade 一次波及多 product）。
-     *
-     * <p>語意等同對每個 distinct owner 呼叫 {@link #evictProductListForWrite(Long)}，但去重 owner、
-     * 且公開聚合 bucket 0 僅清一次——避免 N 個 owner 各觸發一次 bucket-0 pattern delete。
-     * 寫入路徑同樣禁止各自手拼 owner + bucket 0，多 owner 場景一律走本方法。
-     */
     public void evictProductListForWriteBatch(java.util.Collection<Long> ownerIds) {
         if (ownerIds == null || ownerIds.isEmpty()) {
             return;
@@ -198,9 +160,6 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 清除所有商品列表快取
-     */
     public void evictAllProductLists() {
         String pattern = CacheKeyConstants.PRODUCT_LIST_PREFIX + "*";
         try {
@@ -212,7 +171,6 @@ public class ProductCacheService {
             log.warn("unavailable", "Redis 失聯，清除所有列表快取略過: " + e.getMessage());
         }
     }
-
 
     private static final Duration ORIGINS_SUMMARY_TTL = Duration.ofMinutes(5);
 
@@ -263,9 +221,6 @@ public class ProductCacheService {
         }
     }
 
-    /**
-     * 產地聚合快取項目（直接是 POJO，Jackson 與 MyBatis 共用）。
-     */
     public static class OriginSummaryCacheEntry
             extends io.github.will413028.hawkr.product.repository.ProductRepository.OriginSummaryRow {
         public OriginSummaryCacheEntry() { super(); }
@@ -275,11 +230,6 @@ public class ProductCacheService {
         }
     }
 
-
-    /**
-     * best-effort 刪除壞快取：Redis 失聯時 log.warn 不拋（02 §2.7.3）。
-     * 用於解析失敗（JsonProcessingException）後清除無效 key，避免與 redis 失聯疊加二次拋。
-     */
     private void safeDelete(String key) {
         try {
             redisTemplate.delete(key);
@@ -295,9 +245,6 @@ public class ProductCacheService {
         return CacheKeyConstants.productListKey(ownerId, queryHash);
     }
 
-    /**
-     * 計算查詢條件的雜湊值
-     */
     private String hashQuery(ProductQueryDTO query) {
         StringBuilder sb = new StringBuilder();
         sb.append("cat:");

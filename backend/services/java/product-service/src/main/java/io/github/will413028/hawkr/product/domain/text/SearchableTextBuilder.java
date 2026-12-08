@@ -5,22 +5,7 @@ import io.github.will413028.hawkr.common.obs.log.ObsLogger;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Searchable_text 拼接器（02 設計書 §3.9）。
- *
- * <p>拼接優先序（總長超過 8 KB 時僅可截 (5) {@code pure_description} 尾段）：
- * <ol>
- *   <li>name（必保）</li>
- *   <li>所有 hashtag canonical name（依 position 升序，必保）</li>
- *   <li>所有 product_sku.sku_name（必保）</li>
- *   <li>cat_l1_name + cat_l2_name + cat_l3_name（必保）</li>
- *   <li>pure_description（可截斷尾段）</li>
- * </ol>
- *
- * <p>單空格分隔，UTF-8 編碼後總長 ≤ 8 KB；截斷時記 INFO log。
- */
 public final class SearchableTextBuilder {
-
     public static final int MAX_BYTES = 8192;
 
     private static final ObsLogger log = ObsLogger.forClass(SearchableTextBuilder.class);
@@ -36,7 +21,6 @@ public final class SearchableTextBuilder {
             String catL2Name,
             String catL3Name,
             String pureDescription) {
-
         StringBuilder mandatory = new StringBuilder();
         appendIfNotEmpty(mandatory, name);
         if (hashtagCanonicalNames != null) {
@@ -86,7 +70,6 @@ public final class SearchableTextBuilder {
         sb.append(t);
     }
 
-    /** 將字串截到 UTF-8 byte 預算內，並對齊 char 邊界以避免切壞多 byte 字元。 */
     private static String truncateToByteBudget(String s, int byteBudget) {
         if (byteBudget <= 0) return "";
         byte[] bytes = s.getBytes(StandardCharsets.UTF_8);

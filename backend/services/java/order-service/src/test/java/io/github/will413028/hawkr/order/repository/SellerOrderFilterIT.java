@@ -30,21 +30,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 賣家訂單 keyword ／日期範圍篩選在**真實 PostgreSQL** 上的行為（backend#2478，56 號設計書 §6.1.10）。
- *
- * <p>為什麼要真 DB：ILIKE 的大小寫與萬用字元語意、EXISTS 半連接會不會讓一單多品的訂單重複、
- * LIKE 跳脫有沒有真的擋住使用者輸入的 {@code %}、以及 {@code LocalDateTime} 綁進 timestamptz
- * 欄位的日界邊界——這四件事 Mockito 一件也驗不到，SQL 渲染測試（
- * {@link OrderRepositorySellerFilterSqlTest}）也只看得到條件的形狀而非結果。
- *
- * <p>每個案例都同時斷言 list 與 count：兩句是獨立 SQL，只驗其中一句等於放掉一半。
- */
 @SpringBootTest(classes = SellerOrderFilterIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class SellerOrderFilterIT {
-
     private static final long STORE_ID = 2685914682L;
     private static final long OTHER_STORE_ID = 2632049831L;
 
@@ -90,10 +79,6 @@ class SellerOrderFilterIT {
     @Autowired
     private JdbcTemplate jdbc;
 
-    /**
-     * 固定資料：同店四筆一般訂單 ＋ 一筆自購（buyer_id = store_id，列表本來就排除）
-     * ＋ 一筆他店訂單（跨店隔離）。
-     */
     @BeforeEach
     void seed() {
         jdbc.update("DELETE FROM order_items");
@@ -187,12 +172,10 @@ class SellerOrderFilterIT {
         assertMatches(query("%不存在的商品%", null, null));
     }
 
-
     private SellerOrderQuery query(String keywordPattern, LocalDateTime dateFrom, LocalDateTime dateTo) {
         return new SellerOrderQuery(STORE_ID, 0L, List.of(), keywordPattern, dateFrom, dateTo);
     }
 
-    /** 同時斷言 list 的內容順序與 count 的數字——兩句是獨立 SQL，只驗一句等於放掉一半。 */
     private void assertMatches(SellerOrderQuery query, String... expectedOrderNosNewestFirst) {
         List<OrderEntity> rows = orderRepository.findSellerOrders(query, 50, 0);
         assertThat(rows).extracting(OrderEntity::getOrderNo)

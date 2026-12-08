@@ -7,9 +7,6 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/**
- * 圖片項目 DTO（gallery 內的結構）
- */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,13 +14,7 @@ import java.io.Serializable;
 public class GalleryItemDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    /**
-     * 資產 ID
-     */
     private String assetId;
 
-    /**
-     * 儲存路徑
-     */
     private String objectKey;
 }

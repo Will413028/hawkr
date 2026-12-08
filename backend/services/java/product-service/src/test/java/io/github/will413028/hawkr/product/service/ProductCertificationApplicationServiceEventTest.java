@@ -47,35 +47,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link ProductCertificationApplicationService} 的 <b>MQ 事件契約</b>
- * （19 號設計書《農業認證驗證》§12、36 §3.6h.1，#2755）。
- *
- * <p>本檔只管四件事，每一件都是「零訊號失效」——不發／發錯收件人／多發，
- * 系統其他部分全部正常，只有賣家收不到（或收到不該收的）通知：
- * <ol>
- *   <li><b>推播策略三情境</b>（§12.3）：同步快取命中的即刻核准<b>不發</b>、
- *       背景補課核准<b>要發</b>、人工裁決<b>要發</b>。</li>
- *   <li><b>{@code sellerAccountId} fail-closed</b>：解析失敗時<b>絕不發出缺收件人的 payload</b>。</li>
- *   <li><b>收件人是 account_id 不是 store_id</b>：首任店家兩者相等，頂替在 fixture 全綠。</li>
- *   <li><b>{@code internalNote} 絕不進 payload</b>（僅 ADM 可見）。</li>
- * </ol>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductCertificationApplicationServiceEventTest {
-
     private static final Long PRODUCT_ID = 843856384063471755L;
     private static final String PRODUCT_NAME = "有機小松菜";
     private static final Long STORE_ID = 2685914682L;
-    /** 賣家登入 principal，<b>刻意與 {@link #STORE_ID} 不同</b>（re-key 過的店家）：拿 storeId 頂替會被抓到。 */
     private static final Long SELLER_ACCOUNT_ID = 9002685914682L;
     private static final Long ADMIN_ACCOUNT_ID = 7001L;
     private static final Long APPLICATION_ID = 843900000000000001L;
     private static final int ORGANIC = 3701;
     private static final int TRACEABLE = 3704;
     private static final String CERT_A = "1-009-300022";
-    /** 政府查驗回的業者名稱；fixture 一律讓它匹配本賣家（§8.5.1 的第五個資格條件）。 */
     private static final String HOLDER_NAME = "測試農場";
     private static final String IDEM_KEY = "idem-key-1";
 
@@ -135,15 +118,9 @@ class ProductCertificationApplicationServiceEventTest {
                 .thenReturn(new SellerGrpcClient.HolderMatch(true, true, "REAL_NAME", true));
     }
 
-
     @Nested
     @DisplayName("§12.3 推播策略：即刻核准不發／背景補課發／人工裁決發")
     class PushPolicy {
-
-        /**
-         * 同步快取命中「有效」⇒ 在同一交易內即刻核准。賣家當下畫面就看到標章，
-         * <b>不得</b>再推一則「已核准」。多發不會壞資料，所以沒有任何 gate 抓得到。
-         */
         @Test
         @DisplayName("同步快取命中的即刻核准 → 不發 approved、不發 verify.requested")
         void syncCacheHitApproval_publishesNothing() {
@@ -157,10 +134,6 @@ class ProductCertificationApplicationServiceEventTest {
             verify(eventPublisher, never()).publishCertificationVerifyRequested(any());
         }
 
-        /**
-         * 背景補課核准（consumer 走 {@code approveBySystem} 這個 bean 外入口）⇒ <b>要發</b>。
-         * 賣家的畫面停在「審核中」，不通知他永遠不會知道已經通過了。
-         */
         @Test
         @DisplayName("背景補課核准（approveBySystem）→ 發 approved，decidedBy=SYSTEM")
         void backgroundApproval_publishesApprovedAsSystem() {
@@ -179,7 +152,6 @@ class ProductCertificationApplicationServiceEventTest {
             assertEquals(CERT_A, payload.certificateNo());
         }
 
-        /** 自動核准資格不符（CAS 前的三條件之一不成立）⇒ 沒核准就<b>不得</b>發通知。 */
         @Test
         @DisplayName("背景補課但資格不符（requiresManualReview）→ 不發任何事件")
         void backgroundApprovalIneligible_publishesNothing() {
@@ -237,7 +209,6 @@ class ProductCertificationApplicationServiceEventTest {
                     captor.getValue().eventType());
         }
 
-        /** 賣家撤回是「自己停止宣稱」不是平台裁決，§12.3 的表沒有這一列 ⇒ 不推播。 */
         @Test
         @DisplayName("賣家撤回 → 不發任何裁決事件")
         void sellerWithdraw_publishesNothing() {
@@ -253,11 +224,9 @@ class ProductCertificationApplicationServiceEventTest {
         }
     }
 
-
     @Nested
     @DisplayName("§12.1 verify.requested：只有 PENDING 才排背景查驗")
     class VerifyRequested {
-
         @Test
         @DisplayName("同步快取未命中（PENDING）→ 發 verify.requested，id 欄位全為 string")
         void cacheMiss_publishesVerifyRequested() {
@@ -277,10 +246,6 @@ class ProductCertificationApplicationServiceEventTest {
             verify(eventPublisher, never()).publishCertificationApproved(any());
         }
 
-        /**
-         * §6.3 Step 3：曾被 REJECTED／REVOKED 的號碼重送 ⇒ 永不自動核准，
-         * <b>但查驗照排</b>——ADM 重審需要政府資料當依據。旗標帶在 payload 裡給 consumer 判斷。
-         */
         @Test
         @DisplayName("requiresManualReview=true 仍要發 verify.requested，且旗標帶進 payload")
         void manualReviewRequired_stillPublishesVerifyRequested() {
@@ -292,7 +257,6 @@ class ProductCertificationApplicationServiceEventTest {
             assertTrue(captureVerifyRequested().requiresManualReview());
         }
 
-        /** 3704–3706 沒有政府開放資料介面 ⇒ 落 UNSUPPORTED，發出去只會讓 consumer 空跑。 */
         @Test
         @DisplayName("不支援線上查驗的類型（UNSUPPORTED）→ 不發 verify.requested")
         void unsupportedType_publishesNothing() {
@@ -318,16 +282,9 @@ class ProductCertificationApplicationServiceEventTest {
         }
     }
 
-
     @Nested
     @DisplayName("§12.4 sellerAccountId：fail-closed，且必須是 account_id")
     class RecipientResolution {
-
-        /**
-         * 🔴 這一格擋的是「發出缺收件人的 payload」：事件已「成功」發出、通知靜默蒸發、
-         * 重送救不回來。fail-closed 的表現＝<b>整個裁決交易 rollback</b>，
-         * ADM 收到錯誤可以重試，沒有東西被靜默吞掉。
-         */
         @Test
         @DisplayName("收件人解析失敗 → 不得發出任何 payload，且例外向外傳播讓交易 rollback")
         void recipientResolutionFails_publishesNothingAndPropagates() {
@@ -342,10 +299,6 @@ class ProductCertificationApplicationServiceEventTest {
             verifyNoInteractions(eventPublisher);
         }
 
-        /**
-         * 首任店家 {@code store_id == account_id}，拿 storeId 頂替在 dev 與 fixture 全綠，
-         * 只有 re-key 過的店家收不到通知而且沒有任何告警。本測試的兩個常數刻意不相等。
-         */
         @Test
         @DisplayName("收件人是登入 principal（account_id），不是 store_id")
         void recipientIsAccountIdNotStoreId() {
@@ -361,12 +314,9 @@ class ProductCertificationApplicationServiceEventTest {
         }
     }
 
-
     @Nested
     @DisplayName("§12.4 wire 形狀：snake_case、id 為字串、internalNote 不外洩")
     class WireShape {
-
-        /** 🔴 {@code internalNote} 僅 ADM 可見，絕不進 payload——序列化後也不能有任何殘影。 */
         @Test
         @DisplayName("駁回 payload 不含 internalNote，且 wire key 為 snake_case、id 為 JSON 字串")
         void rejectedPayloadWireShape() throws Exception {
@@ -395,7 +345,6 @@ class ProductCertificationApplicationServiceEventTest {
             assertEquals(String.class, wire.get("seller_account_id").getClass());
         }
 
-        /** approved 沒有駁回原因可帶 ⇒ 那兩個 key 直接不出現（NON_NULL），不是 {@code null}。 */
         @Test
         @DisplayName("核准 payload 不帶 reason_code／public_reason")
         void approvedPayloadOmitsReasonKeys() throws Exception {
@@ -427,7 +376,6 @@ class ProductCertificationApplicationServiceEventTest {
         }
     }
 
-
     private ProductCertificationDecidedPayload captureApproved() {
         ArgumentCaptor<ProductCertificationDecidedPayload> captor =
                 ArgumentCaptor.forClass(ProductCertificationDecidedPayload.class);
@@ -442,7 +390,6 @@ class ProductCertificationApplicationServiceEventTest {
         return captor.getValue();
     }
 
-    /** 收斂點插入後會 {@code findById} 讀回來；同時餵給 {@code approveBySystemInternal} 的 FOR UPDATE。 */
     private void stubFreshApplication(String status, String govState, boolean manualReview, long version) {
         ProductCertificationApplicationEntity app = application(status, govState, manualReview, version);
         when(applicationRepository.findById(anyLong())).thenReturn(Optional.of(app));

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 「這張票確實沒有開出去」的證據來源（**4 值**，值域逐字取自 58 §6.4）。🔴 **它不是 InvoiceCancelReason 的細分**：後者答「為什麼不做了」，本值域答「憑什麼相信沒開出去」。兩者同時存在才構成 §6.4 要求的四樣紀律（門檻／證據／出口／回頭路）中的「證據」。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceCancelEvidenceKind implements CodeMeta {
 
     PROVIDER_QUERY_71("PROVIDER_QUERY_71", "PROVIDER_QUERY_71", "AMEGO 查無此筆", "invoice_query 回 code=71。**唯一可由系統自動採信的證據**（58 §7.5.4 J24 由 INV.rc 自動落地，無第二人）"),

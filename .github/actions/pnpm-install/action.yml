@@ -12,9 +12,6 @@ runs:
         node-version-file: .nvmrc
         cache: pnpm
         cache-dependency-path: pnpm-lock.yaml
-    # pnpm 11 的 minimumReleaseAge 每次安裝都要向 registry 查發布時間，
-    # 查詢有自己的短重試預算，registry 抖動就會失敗，所以外層再包重試。
-    # composite 的步驟不繼承 workflow 的 defaults.run，工作目錄明寫成 repo 根目錄。
     - name: Install dependencies
       shell: bash
       working-directory: ${{ github.workspace }}

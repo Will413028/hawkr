@@ -8,13 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * pure_description 純文字萃取測試（02 §3.6）。
- *
- * 聚焦 list block（issue #1257）萃取，並保留 text / table 既有行為的回歸基線。
- */
 class DescriptionTextExtractorTest {
-
     private static ProductEntity.InlineRun run(String text) {
         ProductEntity.InlineRun r = new ProductEntity.InlineRun();
         r.setText(text);

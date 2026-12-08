@@ -19,11 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * 釋券（D3）：任務在取消的 transaction 內寫入；提交後當場嘗試，成功才標完成，失敗不拋出、留給 worker 重試。
- */
 class CouponReleaseServiceTest {
-
     private final CouponConsumptionTaskRepository repo = mock(CouponConsumptionTaskRepository.class);
     private final CheckoutCouponGrpcClient coupon = mock(CheckoutCouponGrpcClient.class);
     private final CouponReleaseService service = new CouponReleaseService(repo, coupon);

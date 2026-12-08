@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""List the packages whose test binary builds differently under the integration tag.
-
-A package needs an integration run when its own files, or the files of any package
-linked into its test binary, change under `-tags integration`. Every other package
-builds the same test binary with and without the tag, so the plain `go test` run
-already covers it.
-
-Run from backend/ with GOWORK=off. Prints one import path per line.
-"""
 
 import argparse
 import fnmatch

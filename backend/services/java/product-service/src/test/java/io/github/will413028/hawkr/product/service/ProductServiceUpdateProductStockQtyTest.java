@@ -31,38 +31,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 
-/**
- * UpdateProduct 對 {@code product.stock_qty} 的寫入條件。
- *
- * <p>{@code product.stock_qty} 是 SKU 的反正規化加總，真實來源在 {@code product_sku}。它有兩條
- * 寫入者，而兩條看不見彼此：
- * <ul>
- *   <li>庫存異動（deductStock / restoreStock）走 {@code reaggregateStockFromSku}，該 SQL
- *       <b>刻意不 bump {@code product.version}</b>（56 §5.4 F41 第 11 列，登記在
- *       {@code scripts/check-version-bump-coverage.py} 的豁免清單裡）——反正規化計數欄若參與
- *       樂觀鎖，代行編輯在高流量商品上幾乎必然 409。</li>
- *   <li>UpdateProduct 走 {@code updateById}，version CAS 由攔截器加述詞。</li>
- * </ul>
- * 於是 UpdateProduct 的 CAS 對「表單送出期間發生的庫存異動」<b>完全失明</b>：交易開頭讀到的
- * SKU 快照加總會在步驟 6 原樣蓋回去，而 CAS 照樣 rows=1。
- *
- * <p>差別在請求有沒有帶 skus：
- * <ul>
- *   <li><b>帶了</b> ⇒ 賣家正在改 SKU，{@code updateSkus} 逐筆 CAS（#2545）過，加總是本次意圖的
- *       一部分，必須寫。</li>
- *   <li><b>沒帶</b>（改名稱 / 描述 / 分類的純商品編輯）⇒ {@code updateSkus} 是 no-op，這條路根本
- *       不打算改庫存，卻會把舊快照寫回去。正解是讓該欄不進 UPDATE。</li>
- * </ul>
- *
- * <p>危害不是超賣——結帳的 {@code deductStock} 帶 {@code stock_qty >= quantity} 述詞，SKU 才是
- * 真實來源。壞的是 {@code ProductPublicationPolicy.isPurchasable} 的判準之一被寫回舊值：商品
- * 必須是 DRAFT / INACTIVE 才編輯得動（§2.8.5），所以被覆寫的通常是編輯期間的退款歸還庫存，
- * 賣家重新上架後商品有貨卻顯示售完，直到下一次任何庫存異動把它重算回來。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductServiceUpdateProductStockQtyTest {
-
     @Mock ProductRepository productRepository;
     @Mock io.github.will413028.hawkr.product.repository.StoreExposureRepository storeExposureRepository;
     @Mock ProductSkuRepository productSkuRepository;
@@ -79,18 +50,9 @@ class ProductServiceUpdateProductStockQtyTest {
 
     private static final long PID = 1001L;
     private static final long STORE = 2685914682L;
-    /** 交易開頭 findByProductId 讀到的 SKU 庫存（＝可能已經過期的那個快照）。 */
     private static final int STOCK_IN_DB = 30;
-    /** 賣家在請求裡送來的 SKU 庫存（只有「有帶 skus」的路徑才會用到）。 */
     private static final int STOCK_IN_REQUEST = 7;
 
-    /**
-     * updateById 當下 entity 帶的 stock_qty。
-     *
-     * <p>不能用 {@code ArgumentCaptor}：它捕捉的是<b>參考</b>，而 updateProduct 在落盤之後會把
-     * 同一個 entity 的 stockQty 補回去供回應 DTO 使用 ⇒ 事後讀 captor 只會讀到補回後的值，
-     * 「有沒有進 UPDATE」這件事就分辨不出來了。要驗送去 DB 的是什麼，只能在 stub 內當場記下來。
-     */
     private final List<Long> stockSeenByUpdate = new ArrayList<>();
 
     private ProductEntity persistedProduct() {
@@ -151,7 +113,6 @@ class ProductServiceUpdateProductStockQtyTest {
         return dto;
     }
 
-    /** 帶完整必填欄位的 SKU（重量與三個材積是必填且必須 > 0，見 requirePositive）。 */
     private ProductSkuDTO requestSku() {
         return ProductSkuDTO.builder()
                 .id("101")

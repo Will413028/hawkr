@@ -5,15 +5,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 購物車清理重試任務表 Entity
- *
- * 用途：付款成功後非同步清理購物車，失敗時自動重試
- */
 @Data
 @TableName("cart_cleanup_retry_tasks")
 public class CartCleanupRetryTaskEntity {
-
     @TableId(type = IdType.INPUT, value = "task_id")
     private Long taskId;
 

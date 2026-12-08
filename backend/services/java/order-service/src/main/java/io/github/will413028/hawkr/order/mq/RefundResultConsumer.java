@@ -14,17 +14,8 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 退款結果 MQ 消費者
- *
- * 監聽 Queue: order.refund.result
- * 綁定 Routing Key: refund.succeeded / refund.failed
- *
- * DLQ 機制：超過 MAX_REDELIVERY_ATTEMPTS 次重試後拒絕，訊息進入死信佇列
- */
 @Component
 public class RefundResultConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(RefundResultConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     @RabbitListener(queues = MqConstants.QUEUE_ORDER_REFUND_RESULT, containerFactory = "manualAckContainerFactory")

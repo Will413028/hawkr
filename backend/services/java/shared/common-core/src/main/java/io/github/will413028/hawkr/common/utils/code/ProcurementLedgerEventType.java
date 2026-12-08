@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * run ledger 單筆事件的類型（doc 57 §2.2「三層分離」的 **Ledger event type** 層），是 browser replay 與 public audit projection 的 SSOT，比 wire carrier（AG-UI frame）豐富。**不等同**於 browser 實際收到的 frame type——原生 AG-UI 型別與 `CUSTOM name=<slug>` 的對應關係、以及本值域與 wire carrier 的完整對照見 doc 57 §4.2。Event ledger 是 browser replay 與 public audit projection，**不是** order／payment／RFQ 或財務 ledger（doc 57 §1.1-6）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementLedgerEventType implements CodeMeta {
 
     RUN_ACCEPTED("RUN_ACCEPTED", "RUN_ACCEPTED", "Run 已接受", "command／buyer message／private run input／run row／首筆 event 已同一 transaction commit，worker 尚未 claim；`CUSTOM` 承載"),

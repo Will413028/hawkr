@@ -13,16 +13,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
-/**
- * Entity <-> Proto 轉換器
- */
 public final class OrderProtoConverter {
-
     private OrderProtoConverter() {}
 
-    /** 評論期限天數（與 review-service domain.ReviewWindowDays 保持一致） */
     private static final int REVIEW_WINDOW_DAYS = 30;
-
 
     public static OrderSummaryView toSummaryView(OrderEntity order, List<OrderItemEntity> items,
                                                    SellerMeta sellerMeta, BuyerDisplay buyerDisplay,
@@ -110,7 +104,6 @@ public final class OrderProtoConverter {
         }
         return builder.build();
     }
-
 
     public static OrderDetailView toDetailView(OrderEntity order, List<OrderItemEntity> items,
                                                 List<RefundRequestEntity> refunds,
@@ -236,14 +229,6 @@ public final class OrderProtoConverter {
         return builder.build();
     }
 
-
-    /**
-     * 訂單售後查詢視圖（AfterSales Service 用）
-     *
-     * buyer_name/buyer_phone 等欄位映射自 orders 表的 recipient 欄位。
-     * shipping_address 是完整地址字串，city/district/postal_code 在 orders 表中未拆分儲存，
-     * 故 buyer_city/buyer_district/buyer_postal_code 回傳空字串，由 AfterSales 端自行判斷。
-     */
     public static OrderAfterSalesView toAfterSalesView(OrderEntity order, List<OrderItemEntity> items,
                                                         String cdnBaseUrl) {
         OrderAfterSalesView.Builder builder = OrderAfterSalesView.newBuilder()
@@ -285,7 +270,6 @@ public final class OrderProtoConverter {
         return builder.build();
     }
 
-
     public static List<FinancialLogView> toFinancialLogViews(List<FinancialLogEntity> logs) {
         return logs.stream()
                 .map(l -> FinancialLogView.newBuilder()
@@ -297,7 +281,6 @@ public final class OrderProtoConverter {
                 .toList();
     }
 
-
     public static PageMeta toPageMeta(int page, int size, long total) {
         int totalPages = size > 0 ? (int) Math.ceil((double) total / size) : 0;
         return PageMeta.newBuilder()
@@ -306,7 +289,6 @@ public final class OrderProtoConverter {
                 .setTotalItems(ProtoConversionUtils.formatLong(total))
                 .build();
     }
-
 
     public static OrderForReviewData toOrderForReviewData(OrderEntity order) {
         return OrderForReviewData.newBuilder()
@@ -357,7 +339,6 @@ public final class OrderProtoConverter {
                 .toList();
     }
 
-    /** 將 orders.review JSONB 快照映射為 proto OrderReviewView（訂單層級單一；未評論時不設定，前端見 null）。 */
     private static void applyOrderReview(OrderDetailView.Builder b, ReviewSnapshot review) {
         if (review == null || review.getRating() == null) {
             return;
@@ -372,13 +353,8 @@ public final class OrderProtoConverter {
         b.setReview(rb.build());
     }
 
-
-    /** 付款截止時間顯示格式：yyyy/MM/dd HH:mm */
     private static final DateTimeFormatter DEADLINE_FMT = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm");
 
-    /**
-     * 依 OrderStatus 自動選取對應的關鍵時間點
-     */
     private static String resolveStatusTime(OrderEntity order) {
         String status = order.getStatus();
         if (status == null) return "";
@@ -423,20 +399,10 @@ public final class OrderProtoConverter {
         };
     }
 
-
-    /**
-     * 將 LocalDateTime(UTC) 轉為 ISO 8601 UTC 格式字串
-     * 例：2024-02-14T08:00:00Z
-     * 時區策略：DB 已統一儲存 UTC，直接格式化
-     */
     private static String formatIso8601(LocalDateTime time) {
         return DateTimeUtils.formatIso8601(time);
     }
 
-    /**
-     * 組裝 CDN URL（cdnBaseUrl + objectKey）
-     * objectKey 為 null 或空時回傳空字串
-     */
     private static String buildCdnUrl(String cdnBaseUrl, String objectKey) {
         if (objectKey == null || objectKey.isEmpty()) {
             return "";

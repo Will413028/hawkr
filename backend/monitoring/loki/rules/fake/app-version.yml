@@ -1,25 +1,3 @@
-# Loki ruler 告警：App 版本 header 出現非法值（見 backend/docs/runbooks/app-version-gate.md）
-#
-# X-App-Version 是**匿名可控輸入**（Gateway 只截斷不驗證，logger.go truncateHeaderValue
-# 限 32 字元），任何人 curl 一個亂數就會在 Loki 多出一條 app_version series，
-# 進而污染「各版本請求佔比」的分母（monitoring/grafana/.../app-versions.json）。
-# 非 semver 的值恆應為 0；持續非 0 代表下列其中之一：
-#   ① 有人在持續灌 header
-#   ② 截斷邏輯壞掉（症狀：出現剛好 32 字元的值）
-#   ③ App 端送錯格式，最典型是把顯示字串 "1.0.3(7)" 當版本送出（§6.5 陷阱）
-#      —— 這一種最嚴重：整個版本會從佔比統計中消失，放行判準會據此誤判。
-#
-# ⚠️ 為什麼 count 窗口是 5m 而 for 是 15m（不是兩個都 15m）：
-#   要區分「一次性亂打」與「持續發生」。單筆 curl 只會讓 [5m] 窗口非 0 五分鐘，
-#   撐不滿 for: 15m → 不告警（dev 上就有 3 筆這種歷史殘留：AAAA…／9999…／DIRECT…）。
-#   反之 ①②③ 都是每個請求都中，窗口持續非 0 → 15 分鐘後告警。
-#   兩個都設 15m 的話，一筆 curl 就會 page 人。
-#
-# ⚠️ 刻意不依 app_type 過濾：灌進來的垃圾請求連 app_type 都可能是亂的，
-#   依 app_type 過濾等於把要抓的東西藏起來。
-#
-# ⚠️ LogQL 反引號是 raw string，正則的跳脫點必須是單一 `\.`；寫成 `\\.` 會被解讀成
-#   「反斜線 ＋ 任意字元」而全不匹配 —— 那會讓本規則永遠不觸發（靜默失效）。
 groups:
   - name: app-version
     interval: 1m

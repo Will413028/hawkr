@@ -13,17 +13,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Registry for managing gRPC channels.
- * Channels are cached and reused per target name.
- * Ensures all channels are properly configured with client interceptors.
- *
- * 攔截器堆疊（出站順序）：
- * 1. ObsGrpcClientInterceptor - 注入 traceparent、correlation_id
- * 2. GrpcAuthClientInterceptor - 標記內部呼叫 + 傳播 auth context
- */
 public final class GrpcChannelRegistry {
-
     private final Map<String, ManagedChannel> channels = new ConcurrentHashMap<>();
     private final ObsProperties obsProperties;
     private final List<ClientInterceptor> interceptors;
@@ -40,13 +30,6 @@ public final class GrpcChannelRegistry {
         }
     }
 
-    /**
-     * Gets or creates a managed channel for the specified target.
-     *
-     * @param targetName the target name as configured in application.yml
-     * @return the managed channel
-     * @throws IllegalArgumentException if target is not configured
-     */
     public ManagedChannel getOrCreate(String targetName) {
         GrpcTarget config = obsProperties.getGrpc().getTargets().get(targetName);
         if (config == null) {
@@ -74,10 +57,6 @@ public final class GrpcChannelRegistry {
         return builder.build();
     }
 
-    /**
-     * Shuts down all managed channels.
-     * Called automatically on Spring context close.
-     */
     @PreDestroy
     public void shutdownAll() {
         channels.values().forEach(channel -> {

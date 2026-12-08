@@ -1,11 +1,3 @@
-"""產生 brand/hawkr 的 SVG。
-
-字標是 Nunito（SIL OFL 1.1）ExtraBold（wght 800）以 HarfBuzz 排字（含 kerning）後轉成外框，不依賴字型。
-需要 fonttools 與 uharfbuzz，以及 Nunito 的 variable font（google/fonts 的 ofl/nunito/Nunito[wght].ttf）：
-
-    python3 build.py <Nunito[wght].ttf>
-"""
-
 import io
 import os
 import sys

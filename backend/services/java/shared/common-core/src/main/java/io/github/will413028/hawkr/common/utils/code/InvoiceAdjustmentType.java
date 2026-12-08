@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 一次稅務調整事件的種類。VOID 不產生新文件（把原文件打成 VOIDED）；ALLOWANCE 產生一張獨立的法定憑證，**但那張憑證落在 `invoice_adjustments` 不是 `invoice_documents`**（58 §5 T-B04③；`chk_invdoc_kind` 沒有 `ALLOWANCE`）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceAdjustmentType implements CodeMeta {
 
     VOID("VOID", "VOID", "作廢", "不產生新文件；AMEGO f0501，非同步"),

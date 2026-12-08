@@ -11,11 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * {@code store_exposure} 的版本條件 upsert 在真實 PostgreSQL 上的行為。
- */
 class StoreExposureUpsertIT extends AbstractProductPostgresIT {
-
     private static final long STORE_ID = 2685914682L;
     private static final long OTHER_STORE_ID = 2632049831L;
 

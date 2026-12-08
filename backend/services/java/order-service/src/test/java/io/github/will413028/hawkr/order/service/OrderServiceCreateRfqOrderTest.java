@@ -31,34 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * EXTERNAL lane RFQ 建單（64 號 §6.4）。
- *
- * <h2>這支測試真正守的是什麼</h2>
- * 不是「方法會不會跑完」，是三件<b>錯了不會有人發現</b>的事：
- * <ol>
- *   <li><b>政策五欄的值</b>。用 {@code OrderPolicyResolver} 的預設值寫 RFQ 訂單
- *       <b>不會被任何 CHECK 擋下</b>——V14 的四條扣掉 V16 退場的那條、剩三條只驗五欄彼此一致，不驗它對不對這張
- *       訂單。錯的代價是撥款與開票的法源整組錯掉，而訂單、付款、帳本全部正常。</li>
- *   <li><b>不碰庫存</b>。這條 lane 的貨在站外業者手上；只要它退化成走
- *       {@code DeductStock}，平台會憑空扣掉一筆不存在的可售量。</li>
- *   <li><b>冪等</b>。命令由 outbox worker 投遞，重試是常態不是例外。</li>
- * </ol>
- *
- * <h2>🔴 2026-09-21：EXTERNAL lane 的受託代銷形狀退場</h2>
- * 本檔原本斷言 EXTERNAL lane 寫 {@code PLATFORM_CONSIGNMENT}／{@code PLATFORM_AGENT_MERCHANT}／
- * {@code PLATFORM_TO_BUYER}。那組值已退場：{@code OrderPolicyResolver} 的 javadoc 逐字寫著
- * 受託代銷「刻意尚未啟用，這不是還沒寫而是 fail-closed」（撥款費率未經契約確認、賣家→平台
- * 的進項發票軸未落地），而本方法曾是全系統唯一繞過那道閘門的地方。
- * ⇒ 兩條 lane 現在寫同一組賣家直營政策，差別只剩 {@code storeId}。
- *
- * <h2>M1 變異</h2>
- * 把政策五欄改成 {@code orderPolicyResolver.resolve(...)} ⇒ <b>不會</b>轉紅（現在同值），
- * 所以第一支改守「不得退回平台側四值」；拿掉冪等回查 ⇒ 冪等那支轉紅；
- * 拿掉 can_accept_orders 的 fail-closed ⇒ {@code failsClosedWhenStoreCannotAcceptOrders} 轉紅。
- */
 class OrderServiceCreateRfqOrderTest {
-
     private OrderRepository orderRepository;
     private OrderCreationTxHandler txHandler;
     private ProductGrpcClient productGrpcClient;
@@ -298,7 +271,6 @@ class OrderServiceCreateRfqOrderTest {
         verify(txHandler, never()).createRfqOrderInTx(anyLong(), anyLong(), anyLong(), any(),
                 anyLong(), anyLong(), anyString(), anyString(), any());
     }
-
 
     @SuppressWarnings("unchecked")
     private List<OrderService.CreateOrderItemParam> capturedItems() {

@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a member changes their password
- * Consumers: notification-service (send security alert)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class MemberPasswordChangedEvent extends BaseEvent {
-
     private Long memberId;
     private String email;
     private String mobile;

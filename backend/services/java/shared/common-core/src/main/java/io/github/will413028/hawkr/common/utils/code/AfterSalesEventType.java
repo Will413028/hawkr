@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 售後事件 MQ 類型（Value 同時作為 routing key），由 `AfterSalesEventPublisherImpl` 發布到 `aftersales.events` exchange。Order Service `AfterSalesCountdownConsumer` 依不同 routing key 暫停或恢復訂單 60h 自動完成倒數。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum AfterSalesEventType implements CodeMeta {
 
     REFUND_COMPLETED("REFUND_COMPLETED", "aftersales.refund.completed", "退款完成", "售後退款任務完成"),

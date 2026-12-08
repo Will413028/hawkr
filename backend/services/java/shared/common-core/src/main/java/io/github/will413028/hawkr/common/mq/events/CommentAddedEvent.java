@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a comment is added to a post
- * Consumers: notification-service (notify post author), im-service
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class CommentAddedEvent extends BaseEvent {
-
     private Long commentId;
     private Long postId;
     private Long postAuthorId;

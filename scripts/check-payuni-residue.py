@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""單體與對外契約裡 PayUni 殘留的上限（ratchet）。
-
-PayUni 已由 payment port 與 Stripe adapter 取代；單體裡剩下的提及是舊契約、legacy 接縫與
-CodeMeta 這類隨模組搬遷才退場的東西。這支檢查讓殘留只減不增：
-
-  - 範圍內有檔案提及 payuni（不分大小寫）卻不在基準 → 失敗（新增的殘留）
-  - 某檔的筆數超過基準 → 失敗
-  - 某檔的筆數低於基準或已歸零 → 失敗，要求執行 --update 把基準調低（上限只往下收）
-
-基準在 scripts/payuni-residue-baseline.json（檔案路徑 → 筆數）。
-
-用法：
-  check-payuni-residue.py            # 檢查
-  check-payuni-residue.py --update   # 依目前狀態重寫基準（只在殘留減少時用）
-"""
 import argparse
 import json
 import subprocess

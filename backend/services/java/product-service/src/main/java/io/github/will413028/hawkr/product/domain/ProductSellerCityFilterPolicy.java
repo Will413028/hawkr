@@ -4,9 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-/** Complete city membership filter shared by public list queries. */
 public final class ProductSellerCityFilterPolicy {
-
     private ProductSellerCityFilterPolicy() {}
 
     public static List<Long> intersect(List<Long> requestedStoreIds, List<Long> cityStoreIds) {

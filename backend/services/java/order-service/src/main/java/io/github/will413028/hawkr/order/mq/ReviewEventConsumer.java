@@ -18,20 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 評論事件 MQ 消費者
- *
- * 監聽 Queue：order.review.created（payload 為 review-service ReviewCreatedEvent）
- * 處理：
- *   1. 將訂單 is_reviewed 標記為 TRUE（冪等，任一商品已評即 true）
- *   2. 反正規化訂單層級評論快照至 orders.review（JSONB），most-recent-wins
- *      （取該訂單最近一筆商品評論，供訂單詳情單一評論顯示）
- *
- * 手動 ACK，at-least-once。評論不可改/刪 → 重送覆寫同值，無副作用（03 設計書 §6.1 / §8.9）。
- */
 @Component
 public class ReviewEventConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(ReviewEventConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

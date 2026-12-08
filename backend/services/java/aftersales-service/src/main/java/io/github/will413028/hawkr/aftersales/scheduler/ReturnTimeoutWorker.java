@@ -16,25 +16,8 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * §5.3.8 退貨待寄回逾時自動關案 Worker（2026-06-15 重寫）。
- *
- * <p>政策：進入 RETURN_PENDING(20) 後買家逾 ship_back_deadline_at 未寄回 →
- * CAS 自動推進 status 20→33（AUTO_COMPLETED_RETURN_PENDING_TIMEOUT），退款資格解除，
- * 訂單款項照常撥付賣家。買家不服可走 §10 申訴。
- *
- * <p>對齊既有 StorePickupTimeoutScheduler / AutoConfirmReceiptScheduler 的「scheduler + deadline + CAS」pattern。
- *
- * <p>取代舊「每小時掃 created_at 寫 RETURN_TIMEOUT_ESCALATED audit log」邏輯（缺陷：同 case 每小時重複寫 log）。
- *
- * <p><b>搶佔語意（issue #2294 B1，出路 4）</b>：本 worker 只負責「撈候選 ＋ 逐筆委派」，
- * CAS ＋ audit ＋ publish 三件事收在 {@link ReturnPendingTimeoutCloseService#closeExpiredCase}
- * 的同一個 {@code @Transactional} 短 tx 內（<b>跨 bean</b> 呼叫，否則 self-invocation 不經 proxy）。
- * publish 失敗 ⇒ tx rollback ⇒ 該列仍是 status='20' ⇒ 下一 tick 重撈重發，事件不再永久遺失。
- */
 @Component
 public class ReturnTimeoutWorker {
-
     private static final ObsLogger log = ObsLogger.forClass(ReturnTimeoutWorker.class);
 
     private final AfterSaleCaseMapper caseMapper;

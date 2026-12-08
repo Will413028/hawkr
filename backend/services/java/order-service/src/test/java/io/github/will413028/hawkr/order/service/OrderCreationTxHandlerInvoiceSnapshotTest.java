@@ -29,27 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 發票快照必須與 {@code orders} / {@code order_items} <b>同一個建單交易</b>寫入
- * （58 號 §6.2.4 order-service ③⑤、§7.1.2 步驟 1）。
- *
- * <p><b>為什麼「同一交易」是靠 {@code @Transactional} 的載體位置守的</b>：
- * {@link OrderCreationTxHandler#createOrderInTxExtended} 是那個載體
- * （{@code OrderService.createOrder} 走 bean 呼叫，不是 self-invocation，§11.1）。
- * 只要 insert 發生在這個方法內，它就與 orders 同生共死；插到方法外、或搬到付款成功之後，
- * 就變成兩件可以各自成立／失敗的事。
- *
- * <p><b>鑑別力</b>（本檔要抓的兩個變異）：
- * <ul>
- *   <li>把 {@code insertInvoiceSnapshot} 從 {@code createOrderInTxExtended} 拿掉、搬到
- *       {@code PaymentEventHandler}（＝付款之後）⇒ {@link #snapshotIsWrittenInsideTheOrderCreationTransaction}
- *       與 {@link #legacyCreateOrderPathAlsoWritesADefaultSnapshot} 一起轉紅</li>
- *   <li>把 {@code @Transactional} 從 {@code createOrderInTxExtended} 拿掉 ⇒
- *       {@link #bothCreationPathsCarryTheTransactionalAnnotation} 轉紅（那會讓三張表的寫入非原子）</li>
- * </ul>
- */
 class OrderCreationTxHandlerInvoiceSnapshotTest {
-
     private OrderRepository orderRepository;
     private OrderItemRepository orderItemRepository;
     private StockTxRecordRepository stockTxRecordRepository;

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 一次稅務調整事件的**觸發來源**。它同時是冪等鍵的一段（58 §5.3.2），且與兩個配對 CHECK 綁死：`chk_invadj_refund_pair`（`ORDER_REFUND` ⇔ `refund_no` 非空）與 `chk_invadj_correction_pair`（`BUYER_CORRECTION` ⇔ `correction_request_id` 非空）。⇒ **加值必須同批改那兩條 CHECK**，否則新來源的配對欄位無人守。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceAdjustmentTrigger implements CodeMeta {
 
     ORDER_REFUND("ORDER_REFUND", "ORDER_REFUND", "訂單退款", "由 `order.refund.finalized` 觸發；`refund_no` 必填（＝權威退款單號）"),

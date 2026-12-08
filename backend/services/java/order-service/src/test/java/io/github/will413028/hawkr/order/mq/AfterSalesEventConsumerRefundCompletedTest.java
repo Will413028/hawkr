@@ -22,14 +22,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * refund.completed consumer 行為（03 §5.7.1）：
- * fail-loud 守門（金額非數字 / PARTIAL 金額<=0 不得進交易段）與
- * 「交易段（handler）→ post-commit 倒數恢復（tryResume）」順序。
- */
 @ExtendWith(MockitoExtension.class)
 class AfterSalesEventConsumerRefundCompletedTest {
-
     @Mock private AfterSalesRefundEventHandler refundEventHandler;
     @Mock private SellerCancelRefundTxHandler sellerCancelRefundTxHandler;
     @Mock private OrderCountdownService countdownService;

@@ -39,36 +39,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code ReviseOrderInvoiceSnapshotInternal}（58 號 §6.2.5、§7.3.5 R03）。
- *
- * <p>四件事在守，每一件漏掉都<b>不會報錯</b>：
- * <ol>
- *   <li><b>append-only</b>：成功時 INSERT v(n+1)，絕不 UPDATE 既有列。原地改會讓
- *       「下單當下宣告了什麼」這個事實消失，而那是爭議時唯一的憑據。</li>
- *   <li><b>冪等</b>：同 {@code idempotency_key} 重送回同一個版本、不新增列。沒有它，
- *       invoice-service 的 gRPC 重試會每次遞增版本，而版本號是開票冪等鍵的組成之一
- *       ⇒ 重複開票的風險從這裡進來。</li>
- *   <li><b>樂觀鎖</b>：兩筆並行更正時後寫的靜默覆蓋前者，而兩筆都會顯示成功。</li>
- *   <li><b>{@code notify_email} 不是可更正欄位</b>（§6.2.5 定版 7）：它不在發票上，
- *       讓它遞增內容軸會使「同內容重開」與「內容真的變了」在冪等鍵上無法區分。</li>
- * </ol>
- */
 class OrderInvoiceSnapshotReviseTest {
-
     private static final String ORDER_NO = "O20260831001";
     private static final String IDEM_KEY = "correction-7788";
     private static final String CARRIED_EMAIL = "buyer@example.com";
 
     private OrderInvoiceSnapshotRepository invoiceSnapshotRepository;
 
-    /**
-     * handler 內用 {@code TsidUtil.generate()} 產新列的主鍵；沒有 Spring context 就得自己 init
-     * （node-id base 300 ＝ order-service，見 {@code 10-engineering-contracts.md} §7.2）。
-     *
-     * <p>{@code init} 是一次性的，而同一個 JVM 會跑多個測試類 ⇒ 已初始化就當成成功。
-     * 這裡只吞「已經初始化」這一種，其餘照拋——吞掉全部會讓真的設定錯誤變成無聲。
-     */
     @BeforeAll
     static void initTsid() {
         try {

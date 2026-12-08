@@ -21,19 +21,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * 測試專用工廠：建構一個窄範圍可用的 {@link OrderService} 實例。
- *
- * {@code OrderService} 建構子參數多達 18 個；本類別只暴露呼叫方真正需要控制的
- * {@code orderRepository}，其餘 collaborator 一律 mock（本測試範圍不會用到，
- * 對 getOrderForShipping 這類窄方法而言是 null-safe 的 no-op stub）。
- */
 final class OrderServiceTestHarness {
-
     private OrderServiceTestHarness() {
     }
 
-    /** 測試專用工廠：額外開放 {@code couponReleaseService} 可控（取消事務內的釋券任務測試）。 */
     static OrderService withCouponRelease(OrderRepository orderRepository, CouponReleaseService couponReleaseService) {
         return new OrderService(
                 orderRepository,
@@ -64,11 +55,6 @@ final class OrderServiceTestHarness {
         return withOrderRepository(orderRepository, mock(AfterSalesGrpcClient.class));
     }
 
-    /**
-     * 測試專用工廠：額外開放 {@code afterSalesGrpcClient} 可控。
-     * {@code getSellerOrderStatusCounts} 必須先取得售後分類才會往下打 repository，
-     * 未 stub 的 mock 回 null 會在 {@code cls.activeOrderNos()} NPE。
-     */
     static OrderService withOrderRepository(OrderRepository orderRepository,
                                             AfterSalesGrpcClient afterSalesGrpcClient) {
         return new OrderService(
@@ -96,12 +82,6 @@ final class OrderServiceTestHarness {
         );
     }
 
-    /**
-     * 測試專用工廠：額外開放 {@code orderRepository} / {@code stockTxRecordRepository} /
-     * {@code sellerGrpcClient} / {@code eventPublisher} 四個 collaborator 可控（Plan C Phase 2
-     * notification-service reverse-resolve 測試需要），其餘一律 mock（{@code buyerGrpcClient}
-     * 為預設 no-op mock）。
-     */
     static OrderService withCollaborators(
             OrderRepository orderRepository,
             StockTxRecordRepository stockTxRecordRepository,
@@ -112,12 +92,6 @@ final class OrderServiceTestHarness {
                 mock(BuyerGrpcClient.class), eventPublisher);
     }
 
-    /**
-     * 測試專用工廠：額外開放 {@code orderRepository} / {@code stockTxRecordRepository} /
-     * {@code sellerGrpcClient} / {@code buyerGrpcClient} / {@code eventPublisher} 五個
-     * collaborator 可控（buyer_id 8-service rekey Phase 1 notify_buyer_account_id 測試需要），
-     * 其餘一律 mock。
-     */
     static OrderService withCollaborators(
             OrderRepository orderRepository,
             StockTxRecordRepository stockTxRecordRepository,
@@ -129,10 +103,6 @@ final class OrderServiceTestHarness {
                 buyerGrpcClient, eventPublisher, mock(OrderOutboxMapper.class));
     }
 
-    /**
-     * 測試專用工廠：額外開放 {@code orderOutboxMapper} 可控（#1368 order.cancelled 改走 outbox，
-     * insertCancelledOutbox 測試需驗 core payload 寫入 outbox）。
-     */
     static OrderService withCollaborators(
             OrderRepository orderRepository,
             StockTxRecordRepository stockTxRecordRepository,

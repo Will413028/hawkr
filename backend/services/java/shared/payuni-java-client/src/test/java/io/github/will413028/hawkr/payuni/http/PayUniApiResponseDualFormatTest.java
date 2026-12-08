@@ -8,20 +8,10 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * PayUniApiResponse v1.x / v2.0 雙格式相容測試
- *
- * 對應審計報告 §5 F4 與 P0-A1：
- * PayUni 查詢 API v2.0 把所有欄位包在 Result[0][...] 陣列中，
- * 而 v1.x 建單 / Apple Pay / Google Pay / refund 等回應使用頂層欄位。
- * 同一個 PayUniApiResponse 類別必須能解兩種格式，並保證向後相容。
- */
 class PayUniApiResponseDualFormatTest {
-
     private PayUniApiResponse make(Map<String, String> data) {
         return new PayUniApiResponse("SUCCESS", "ok", data);
     }
-
 
     @Test
     @DisplayName("v2.0 Result[0][TradeStatus] 應被讀到")
@@ -47,7 +37,6 @@ class PayUniApiResponseDualFormatTest {
         assertEquals("1", r.getTradeStatus());
     }
 
-
     @Test
     @DisplayName("getTradeNo / getProviderTradeNo 雙格式")
     void tradeNo_dualFormat() {
@@ -63,7 +52,6 @@ class PayUniApiResponseDualFormatTest {
         assertEquals("UNI_001", v1.getProviderTradeNo());
     }
 
-
     @Test
     @DisplayName("getTradeAmount 雙格式 + Long parse")
     void tradeAmount_parsedToLong() {
@@ -77,14 +65,12 @@ class PayUniApiResponseDualFormatTest {
         assertNull(make(Map.of("TradeAmt", "abc")).getTradeAmount());
     }
 
-
     @Test
     @DisplayName("getCloseStatus v2.0 / v1.x 雙格式")
     void closeStatus_dualFormat() {
         assertEquals("2", make(Map.of("Result[0][CloseStatus]", "2")).getCloseStatus());
         assertEquals("2", make(Map.of("CloseStatus", "2")).getCloseStatus());
     }
-
 
     @Test
     @DisplayName("ATM 三欄位雙格式")
@@ -98,7 +84,6 @@ class PayUniApiResponseDualFormatTest {
         assertEquals("8220100000182918", v1.getAtmVirtualAccount());
         assertEquals("2026-04-09", v1.getAtmExpireDate());
     }
-
 
     @Test
     @DisplayName("decryptedData 為 null 時所有 getter 安全回 null")
@@ -124,7 +109,6 @@ class PayUniApiResponseDualFormatTest {
         assertNull(r.getTradeStatus());
     }
 
-
     @Test
     @DisplayName("getErrorMessage 優先讀解密 data Message")
     void errorMessage_dataPrecedence() {
@@ -140,7 +124,6 @@ class PayUniApiResponseDualFormatTest {
         var r = new PayUniApiResponse("FAIL", "外層訊息", Map.of());
         assertEquals("外層訊息", r.getErrorMessage());
     }
-
 
     @Test
     @DisplayName("getData 是純取值，不做雙格式 fallback")

@@ -24,18 +24,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * CategoryService → ProductRevalidationService 接線測試（#1919）。
- *
- * <p>釘的是「producer 有沒有真的被呼叫」，而不是 tag 怎麼組（那在
- * {@link ProductRevalidationServiceTest}）。這一層值得單獨釘，是因為缺 producer 的
- * under-invalidation <b>沒有任何失敗訊號</b>：分類樹的 web 快取 TTL 是 21600 秒，
- * 漏發只表現為「改名後最久 6 小時才反映」，不會有 error、不會有告警。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CategoryServiceRevalidateTest {
-
     @Mock CategoryRepository categoryRepository;
     @Mock CategoryCacheService cacheService;
     @Mock ProductCascadeService productCascadeService;
@@ -58,7 +49,6 @@ class CategoryServiceRevalidateTest {
         return e;
     }
 
-
     @Test
     @DisplayName("新增分類：發 category:<新 id>（新分類進入分類樹）")
     void createCategoryRevalidatesNewCategory() {
@@ -73,10 +63,6 @@ class CategoryServiceRevalidateTest {
         verify(productRevalidationService).revalidateCategory(9001L);
     }
 
-    /**
-     * 同名同父已有 ACTIVE 分類時是「透明回傳既有分類」，一個位元組都沒改——
-     * 此時 bust 就是純粹的 over-invalidation。
-     */
     @Test
     @DisplayName("自動套用既有 ACTIVE 分類：什麼都沒改，不得 bust")
     void createCategoryAutoApplyDoesNotRevalidate() {
@@ -88,7 +74,6 @@ class CategoryServiceRevalidateTest {
         verifyNoInteractions(productRevalidationService);
         verify(categoryRepository, never()).insert(any(CategoryEntity.class));
     }
-
 
     @Test
     @DisplayName("分類改名：category + cascade 受影響 product 走單次合併 POST")
@@ -122,9 +107,6 @@ class CategoryServiceRevalidateTest {
         verify(productRevalidationService).revalidateCategoryWithProducts(9001L, List.of());
     }
 
-    /**
-     * 名稱沒變時方法提早 return，分類樹的內容一模一樣。
-     */
     @Test
     @DisplayName("改名成相同名稱：no-op，不得 bust")
     void updateCategoryNameToSameNameDoesNotRevalidate() {
@@ -134,7 +116,6 @@ class CategoryServiceRevalidateTest {
 
         verifyNoInteractions(productRevalidationService);
     }
-
 
     @Test
     @DisplayName("批次軟刪除：發被刪的每個 category（分類離開分類樹）")

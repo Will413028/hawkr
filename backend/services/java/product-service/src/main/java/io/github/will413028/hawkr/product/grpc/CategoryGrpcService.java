@@ -16,15 +16,8 @@ import net.devh.boot.grpc.server.service.GrpcService;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Category Service gRPC Handler（2026-04-25 政策大改造）
- *
- * <p>取消審核機制；新增 4 個 admin RPC（CreateForAdmin / Update / BatchSoftDelete / Restore）；
- * 移除 BatchUpdateCategoryStatus。
- */
 @GrpcService
 public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImplBase {
-
     private static final ObsLogger log = ObsLogger.forClass(CategoryGrpcService.class);
 
     private final CategoryService categoryService;
@@ -34,7 +27,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         this.categoryService = categoryService;
         this.productService = productService;
     }
-
 
     @Override
     public void getCategoryTree(GetCategoryTreeRequest request, StreamObserver<GetCategoryTreeResponse> responseObserver) {
@@ -90,7 +82,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         responseObserver.onCompleted();
     }
 
-
     @Override
     public void createCategory(CreateCategoryRequest request, StreamObserver<CreateCategoryResponse> responseObserver) {
         try {
@@ -112,7 +103,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         responseObserver.onCompleted();
     }
 
-
     @Override
     public void createCategoryForAdmin(CreateCategoryForAdminRequest request, StreamObserver<CreateCategoryForAdminResponse> responseObserver) {
         try {
@@ -133,7 +123,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         }
         responseObserver.onCompleted();
     }
-
 
     @Override
     public void updateCategoryForAdmin(UpdateCategoryForAdminRequest request, StreamObserver<UpdateCategoryForAdminResponse> responseObserver) {
@@ -166,7 +155,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         responseObserver.onCompleted();
     }
 
-
     @Override
     public void batchSoftDeleteCategoryForAdmin(BatchSoftDeleteCategoryForAdminRequest request, StreamObserver<BatchSoftDeleteCategoryForAdminResponse> responseObserver) {
         try {
@@ -193,7 +181,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         }
         responseObserver.onCompleted();
     }
-
 
     @Override
     public void restoreCategoryForAdmin(RestoreCategoryForAdminRequest request, StreamObserver<RestoreCategoryForAdminResponse> responseObserver) {
@@ -224,7 +211,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         }
         responseObserver.onCompleted();
     }
-
 
     private CategoryNode convertToNode(CategoryEntity entity) {
         CategoryNode.Builder builder = CategoryNode.newBuilder()
@@ -258,7 +244,6 @@ public class CategoryGrpcService extends CategoryServiceGrpc.CategoryServiceImpl
         return builder.build();
     }
 
-    /** 解析 parent_id：空字串或 "0" → null（表示新增 L1）；其他值 → Long。 */
     private Long parseParentIdOrNull(String parentIdStr) {
         if (parentIdStr == null || parentIdStr.isEmpty() || "0".equals(parentIdStr)) {
             return null;

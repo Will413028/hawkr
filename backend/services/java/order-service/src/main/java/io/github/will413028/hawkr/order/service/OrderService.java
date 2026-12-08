@@ -52,12 +52,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 訂單核心業務邏輯
- */
 @Service
 public class OrderService {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -131,11 +127,6 @@ public class OrderService {
                 .register(meterRegistry);
     }
 
-    /**
-     * 建立訂單：購物車鎖定 → 落地 INIT → 扣庫存 → 建單 → 失敗補償
-     *
-     * @param checkoutId 購物車結帳批次 ID（非購物車下單時為 null 或空字串）
-     */
     public String createOrder(
             long buyerId,
             long storeId,
@@ -238,16 +229,9 @@ public class OrderService {
         }
     }
 
-
-
-    /** 賣方身分 lane：平台賣家自己就是訂單賣方。 */
     private static final String RFQ_LANE_PLATFORM = "PLATFORM";
-    /** 賣方身分 lane：站外業者，賣方記為平台結算 store。 */
     private static final String RFQ_LANE_EXTERNAL = "EXTERNAL";
 
-    /**
-     * RFQ 建單結果。{@code replayed} 為真＝冪等命中，本次沒有建立新訂單。
-     */
     public record RfqOrderResult(String orderNo, java.time.LocalDateTime paymentDeadline, boolean replayed) {
     }
 
@@ -360,16 +344,6 @@ public class OrderService {
                 OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value());
     }
 
-    /**
-     * 售後內部取消訂單的狀態變更 + 庫存歸還事件同事務落地（#1368）。
-     *
-     * <p>從 {@link io.github.will413028.hawkr.order.grpc.OrderGrpcService#cancelOrderInternal} 抽出——原 CAS 為
-     * 單語句 auto-commit + TX 外 best-effort 發庫存歸還事件，事件遺失時庫存永久少計。改為 @Transactional
-     * 使「狀態 CAS + order.cancelled outbox 寫入」原子；gRPC handler（非 proxy bean）跨 bean 呼叫本方法，
-     * 避免 §11.1 self-invocation 事務失效。
-     *
-     * @return CAS 實際更新的列數（0 表示狀態已變更，呼叫端據此回 INVALID_STATUS）
-     */
     @Transactional
     public int cancelOrderInternalInTx(String orderNo, String cancelReason, String cancelRemark, String cancelByRole) {
         int updated = orderRepository.cancelOrderInternalCas(
@@ -386,10 +360,6 @@ public class OrderService {
         return updated;
     }
 
-    /**
-     * 訂單持有優惠券時，在取消的 transaction 內寫入釋券任務（與狀態變更、order.cancelled outbox 同時提交或回滾）。
-     * 取消提交後呼叫端的當場釋放只是加速，漏了也由任務補上。沒有記下券 id 的訂單由各自的補償路徑處理。
-     */
     public void enqueueCouponReleaseIfHeld(OrderEntity order) {
         if (order == null) {
             return;
@@ -400,23 +370,6 @@ public class OrderService {
         }
     }
 
-    /**
-     * 取消事務內落 order.cancelled 至發件匣（#1368，取代原 TX 外 best-effort 直發）。
-     *
-     * <p>由三個取消入口（買家取消 / 售後內部取消 / 逾時・停權取消）在各自取消事務內呼叫，與狀態變更
-     * 原子落地，再由 {@link io.github.will413028.hawkr.order.scheduler.OrderOutboxPublisherScheduler} 保證至少一次投遞，
-     * 完全鏡像 {@code order.paid} 的可靠投遞（03 §8.10）。
-     *
-     * <p>本方法只讀本地扣減快照組「核心 payload」（orderNo / stockTxId / items / 買賣家業務鍵 / cancelReason），
-     * notification 用的 seller/buyer 反解析與 sellerName / avatar 補值延到派送時由
-     * {@link io.github.will413028.hawkr.order.mq.OrderOutboxPublisher} enrich（鏡像 order.paid），避免在取消事務內做 gRPC。
-     * core payload 寫 {@code storeId}（本地事實），{@code notifySellerAccountId} / {@code notifyBuyerAccountId}
-     * 留 null 由派送時 enrich 反解析成登入 account_id
-     * （2026-08-05 之前 storeId 曾暫存在已於 Phase C 移除的 sellerAccountId 欄位裡，那個雙義已拆除）。
-     *
-     * <p>無成功扣減紀錄 → 不落 outbox（無庫存可歸還，與原 early-return 行為一致）。序列化失敗拋例外
-     * rollback，避免取消已記但事件遺失。
-     */
     public void insertCancelledOutbox(String orderNo) {
         StockTxRecordEntity deductRecord = stockTxRecordRepository.findDeductByOrderNo(orderNo);
         if (deductRecord == null || !OrderConstants.STOCK_TX_STATUS_SUCCESS.equals(deductRecord.getStatus())) {
@@ -463,9 +416,6 @@ public class OrderService {
         orderOutboxMapper.insert(outbox);
     }
 
-    /**
-     * @deprecated 取消歸還改走 {@link #insertCancelledOutbox(String)} 事務內落 outbox，此方法僅供 StockCompensationWorker fallback
-     */
     @Deprecated
     public void releaseStockAfterCancel(String orderNo) {
         StockTxRecordEntity deductRecord = stockTxRecordRepository.findDeductByOrderNo(orderNo);
@@ -493,10 +443,6 @@ public class OrderService {
         return refundRequestRepository.findByOrderNo(orderNo);
     }
 
-    /**
-     * 更新訂單的 coupon_instance_id（reserve 成功後寫入 Instance ID）。
-     * 03 §2.1 INV-3：走 updateCouponInstanceIdIfAbsent CAS（WHERE coupon_instance_id IS NULL），冪等。
-     */
     @Transactional
     public void updateCouponInstanceId(String orderNo, String instanceId) {
         int updated = orderRepository.updateCouponInstanceIdIfAbsent(orderNo, instanceId);
@@ -527,20 +473,10 @@ public class OrderService {
         return orderRepository.countByUserIdAndStatus(buyerId, statusList);
     }
 
-    /**
-     * 買家訂單各 OrderStatus 原始筆數，規則見 03 設計書 §2.1「買家訂單 Tab 筆數 Rollup（SSOT）」。
-     */
     public List<OrderStatusCountResult> getMyOrderStatusCounts(long buyerId) {
         return orderRepository.countMyOrdersGroupByStatus(buyerId);
     }
 
-    /**
-     * 組裝賣家訂單列表的查詢條件（56 號設計書 §6.1.10 的 Query 契約）。
-     * <p>
-     * 列表與筆數必須用同一個回傳實例，條件才不會分岔（見 {@link SellerOrderQuery}）。
-     *
-     * @throws IllegalArgumentException 日期非空但格式不合法（GrpcErrorHandler 映射為 INVALID_PARAM）
-     */
     public SellerOrderQuery sellerOrderQuery(long storeId, long buyerId, String statusFilter,
                                              String keyword, String dateFrom, String dateTo) {
         return new SellerOrderQuery(storeId, buyerId, parseStatusFilter(statusFilter),
@@ -557,13 +493,6 @@ public class OrderService {
         return orderRepository.countSellerOrders(query);
     }
 
-    /**
-     * keyword → ILIKE pattern；null／空白代表不篩選（回 null）。
-     * <p>
-     * LIKE 的萬用字元（{@code %}、{@code _}）與跳脫字元本身（{@code \}）先跳脫，否則使用者搜
-     * 「100%」會變成「任意字串」而撈出整個店的訂單。PostgreSQL 的 LIKE 預設跳脫字元就是反斜線，
-     * 故不另寫 ESCAPE 子句（寫 {@code ESCAPE '\'} 反而在 standard_conforming_strings 關閉時炸掉）。
-     */
     private static String toKeywordPattern(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return null;
@@ -575,17 +504,6 @@ public class OrderService {
         return "%" + escaped + "%";
     }
 
-    /**
-     * ISO 8601 UTC 字串 → created_at 篩選邊界；null／空白代表不篩選（回 null）。
-     * <p>
-     * 兩個邊界都用閉區間（SQL 為 {@code >=} / {@code <=}），差別只在純日期形的補值：
-     * {@code upperBound=true} 且輸入是 {@code "2026-08-13"} 這種純日期時，代表「整個 8/13 都要」，
-     * 補到當日最後一微秒（PostgreSQL timestamptz 的精度上限；不用 {@link java.time.LocalTime#MAX}
-     * 的 999999999ns，那會被 JDBC 四捨五入進位到隔天 00:00:00）。帶時間的形式逐字採用。
-     * <p>
-     * 格式不合法時明確拋錯而不是靜默忽略：靜默忽略會讓使用者設了日期卻拿到全部訂單，
-     * 而且畫面上看不出篩選沒生效。
-     */
     private static LocalDateTime parseDateBound(String iso, String fieldName, boolean upperBound) {
         if (iso == null || iso.isBlank()) {
             return null;
@@ -600,9 +518,6 @@ public class OrderService {
                 : parsed;
     }
 
-    /**
-     * 解析狀態篩選參數：支援逗號分隔多值（如 "15,25"），空字串表示不篩選（全部）
-     */
     private List<String> parseStatusFilter(String statusFilter) {
         if (statusFilter == null || statusFilter.isBlank()) {
             return List.of();
@@ -613,23 +528,6 @@ public class OrderService {
                 .toList();
     }
 
-    /**
-     * 賣家工作台 Dashboard 四桶 count（03 §2.1 SSOT）。
-     * <p>
-     * 回 {@code long[4]}：{pending, inProgress, closed, aftersaleCaseCount}。
-     * 三桶（pending/inProgress/closed）以 order.status 分類並疊加售後覆蓋：
-     * <ul>
-     *   <li>有 active 售後的訂單從生命週期三桶排除、計入 aftersale queue；</li>
-     *   <li>terminal-override（case status∈{33,50} 無申訴）售後的訂單若 order.status 未達終態則補入第三桶；</li>
-     *   <li>三桶互斥、PENDING_PAYMENT(0) 不計入。</li>
-     * </ul>
-     * <p>
-     * ⚠️ <b>第三桶是「已結束」不是「已完成」</b>：它的語意是「賣家無需再動作」，成員含
-     * CANCELLED(80) 與 FULLY_REFUNDED(70)，因此<b>不是成交數</b>。賣家面（web 狀態卡 / App tab 與
-     * 儀表板）一律顯示「已結束」；「已完成」是 CodeMeta {@code OrderStatus} 50 單一狀態的 Label，
-     * 只在代行面按狀態逐一計數時才成立。proto 欄名 {@code completed_count} 與 Gateway 對外 JSON key
-     * {@code completedCount} 是既有 wire 契約（已被 App 消費）故保留，語意以本段為準。
-     */
     public long[] getSellerOrderStatusCounts(long storeId) {
         SellerCaseClassification cls = afterSalesGrpcClient.getSellerCaseClassification(storeId);
         List<String> excludeOrderNos = new ArrayList<>(cls.activeOrderNos());
@@ -664,10 +562,6 @@ public class OrderService {
         return new long[]{pending, inProgress, closed, cls.activeCaseCount()};
     }
 
-    /**
-     * 成立訂單（qualifying order）的狀態集合：已付款、未取消、未全額退款（已付款到完成，加部分退款；部分退款仍是成立的購買）。
-     * 營收排名、各店訂單統計與單店分時間窗的訂單統計共用這一份，口徑只有一處。
-     */
     public static final List<String> QUALIFYING_ORDER_STATUSES = List.of(
             OrderStatus.PAID.value(),
             OrderStatus.PENDING_SHIPMENT.value(),
@@ -685,13 +579,8 @@ public class OrderService {
         return orderRepository.findTopSellersByRevenue(days, limit, QUALIFYING_ORDER_STATUSES);
     }
 
-    /** ListStoreOrderStats 的一頁：rows 至多 pageSize 筆；nextAfterStoreId 0＝已是最後一頁。 */
     public record StoreOrderStatsPage(List<StoreOrderStatsResult> rows, long nextAfterStoreId) {}
 
-    /**
-     * 近 N 天各店的成交買家數、成交訂單數與賣家取消訂單數（keyset 分頁，store_id 升冪）。
-     * 成交狀態與 {@link #getTopSellersByRevenue} 同一組；呼叫端（gRPC）已驗證 days 與 pageSize 的範圍。
-     */
     public StoreOrderStatsPage listStoreOrderStats(int days, long afterStoreId, int pageSize) {
         List<StoreOrderStatsResult> fetched = orderRepository.findStoreOrderStats(
                 days, afterStoreId, pageSize + 1, QUALIFYING_ORDER_STATUSES,
@@ -703,10 +592,6 @@ public class OrderService {
         return new StoreOrderStatsPage(rows, rows.get(pageSize - 1).getStoreId());
     }
 
-    /**
-     * 單店在多個時間窗 [startMs, endMs)（Unix ms，以付款時間計）內的成立訂單統計，依輸入順序回傳，窗內沒有訂單時各值為 0。
-     * 口徑與 {@link #listStoreOrderStats} 相同（{@link #QUALIFYING_ORDER_STATUSES}，不排除自買單）；呼叫端（gRPC）已驗證參數。
-     */
     public List<StorePeriodOrderStatsResult> getStorePeriodOrderStats(long storeId, List<long[]> windows) {
         List<StorePeriodOrderStatsResult> out = new ArrayList<>(windows.size());
         for (long[] w : windows) {
@@ -724,14 +609,6 @@ public class OrderService {
         return orderRepository.countSearchOrders(orderNo != null ? orderNo : "", buyerId, storeId, status);
     }
 
-
-    /**
-     * 取得物流建單所需訂單資訊（純內部呼叫）
-     *
-     * 授權由 HMAC internal-auth（server interceptor 驗簽 → INTERNAL_CALL）＋ netpol 保證，
-     * 不再依賴 storeId==0 哨兵繞歸屬（#1366：魔數繞歸屬移除）。此 RPC 無 Gateway 入口、
-     * 無帶真實 storeId 的活躍 caller，屬純內部讀。
-     */
     public OrderEntity getOrderForShipping(String orderNo) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);
         if (order == null) {
@@ -740,44 +617,18 @@ public class OrderService {
         return order;
     }
 
-
-    /**
-     * 完成訂單（共用邏輯：買家確認收貨 / 自動完成共用）
-     *
-     * TX 內：DELIVERED(40) → COMPLETED(50) + 建立撥款任務
-     *        + order.completed / order.receipt.confirmed 落 order_outbox（issue #2294 B8）
-     * 冪等：僅 DELIVERED(40) 可轉 COMPLETED(50)
-     *
-     * @param orderNo     訂單編號
-     * @param confirmType MANUAL（買家主動）或 AUTO（排程自動）
-     * @return true=成功完成, false=冪等跳過
-     */
     public boolean completeOrder(String orderNo, String confirmType) {
         return completeOrder(orderNo, confirmType, null);
     }
 
-    /**
-     * 完成訂單（含買家收貨照片快照）
-     *
-     * @param receiptPhotoKeysJson buyer 上傳照片 objectKey 轉為 JSON 字串（null 表示無）
-     */
     public boolean completeOrder(String orderNo, String confirmType, String receiptPhotoKeysJson) {
         return orderCompletionTxHandler.completeOrderInTx(orderNo, confirmType, receiptPhotoKeysJson);
     }
 
-    /**
-     * 買家確認收貨
-     * 驗證買家身分 + 訂單狀態為 DELIVERED(25) 後呼叫共用完成邏輯
-     */
     public void confirmReceipt(long buyerId, String orderNo) {
         confirmReceipt(buyerId, orderNo, null);
     }
 
-    /**
-     * 買家確認收貨（含選填收貨照片）
-     *
-     * @param receiptPhotoKeysJson 收貨照片 objectKey 的 JSON 陣列字串（null 表示未附照片）
-     */
     public void confirmReceipt(long buyerId, String orderNo, String receiptPhotoKeysJson) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);
         if (order == null) {
@@ -807,10 +658,6 @@ public class OrderService {
         completeOrder(orderNo, OrderConstants.CONFIRM_TYPE_MANUAL, receiptPhotoKeysJson);
     }
 
-
-    /**
-     * 建單即清購物車（best-effort + 重試任務補償）
-     */
     private void cleanupCartAfterOrderCreation(long buyerId, String checkoutId, String orderNo) {
         cartGrpcClient.removeItemsByCheckoutId(buyerId, checkoutId);
 
@@ -830,9 +677,6 @@ public class OrderService {
         }
     }
 
-    /**
-     * 根據訂單號解鎖購物車（建單前失敗補償） 降級：失敗不阻擋主流程
-     */
     public void unlockCartForOrder(String orderNo) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);
         if (order == null) {
@@ -844,9 +688,6 @@ public class OrderService {
         }
     }
 
-    /**
-     * 根據訂單號清理購物車（付款成功後呼叫） 降級：失敗不影響訂單
-     */
     public void removeCartItemsForOrder(String orderNo) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);
         if (order == null) {
@@ -858,14 +699,6 @@ public class OrderService {
         }
     }
 
-
-    /**
-     * 03 §5.1.2：CartService.CheckoutLock 失敗時的分流。
-     * <p>反查 buyer 是否已有 PENDING_PAYMENT 訂單包含當前任一 sku：
-     * 有 → 拋 ORDER_ALREADY_CREATED(4092) 帶 orderNo，前端引導使用者前往付款；
-     * 沒有 → 拋 CHECKOUT_LOCK_FAILED(6005)（真併發或殘留 LOCKED）。
-     * <p>嚴禁將 lock 失敗一律壓成通用 CONFLICT(409)。
-     */
     private void throwLockFailureWithOrderAlreadyCreatedCheck(long buyerId, List<CreateOrderItemParam> items) {
         List<UUID> skuIds = items.stream()
                 .map(CreateOrderItemParam::skuId)
@@ -904,11 +737,6 @@ public class OrderService {
         }
     }
 
-
-    /**
-     * 結帳模組專用建單入口
-     * 支援 checkout_id 冪等檢查 + 收件人/配送區域/優惠券等新欄位
-     */
     public String createOrderFromCheckout(CreateOrderParams params) {
         if (params.checkoutId() != null && !params.checkoutId().isEmpty()) {
             OrderEntity existing = orderRepository.findByCheckoutId(params.checkoutId());
@@ -932,9 +760,6 @@ public class OrderService {
         );
     }
 
-    /**
-     * 建立訂單（擴展版，含收件人/配送區域/優惠券欄位）
-     */
     public String createOrder(
             long buyerId, long storeId,
             List<CreateOrderItemParam> items,
@@ -1054,17 +879,6 @@ public class OrderService {
         }
     }
 
-
-    /**
-     * 建單明細參數。{@code skuId} 為 {@code null} 代表 <b>non-catalog line</b>——
-     * RFQ 成交的明細不指向任何 {@code product_sku}（64 號 §6.4.9、§6.4.15）。
-     *
-     * <p>🔴 <b>{@code skuId} 放寬成可為 {@code null} 之後，「忘記帶 sku_id」不再是編譯錯誤</b>。
-     * 改由 {@link #catalog} 承接：catalog 的兩個呼叫端一律走它，工廠方法在執行時拒絕
-     * {@code null}。canonical constructor 只保留給 RFQ 這條
-     * non-catalog 路徑（Java 不允許 record 的 canonical constructor 比 record 本身更
-     * 封閉，所以擋不住，但 catalog 呼叫端沒有理由繞過工廠方法）。
-     */
     public record CreateOrderItemParam(
             UUID skuId,
             String skuName,
@@ -1076,10 +890,6 @@ public class OrderService {
             UUID productId,
             String productName
     ) {
-        /**
-         * catalog 明細：{@code skuId} 必填，這裡拒絕 null（UUID 是物件型別，編譯器不再擋，改在工廠方法擋）。
-         * ⛔ catalog 的呼叫端不得改走 canonical constructor——那等於自己拆掉這道守門。
-         */
         public static CreateOrderItemParam catalog(
                 UUID skuId, String skuName, int quantity, long unitPrice, long listPrice,
                 long shareDiscount, String imageObjectKey, UUID productId, String productName) {
@@ -1089,9 +899,6 @@ public class OrderService {
         }
     }
 
-    /**
-     * 結帳模組建單參數（含收件人/配送區域/優惠券等）
-     */
     public record CreateOrderParams(
             long buyerId,
             long storeId,
@@ -1108,15 +915,7 @@ public class OrderService {
             String orderRemark,
             String merId,
             long discountAmount,
-            /**
-             * 買家發票選擇快照（58 號 §5.4.3）。恆非 null——{@link io.github.will413028.hawkr.order.checkout.InvoiceIntakeResolver}
-             * 對「未帶 invoice 區塊」回 {@code defaultSnapshot()}，不回 null。
-             */
             io.github.will413028.hawkr.order.checkout.InvoiceIntakeResolver.Snapshot invoiceSnapshot,
-            /**
-             * 訂單政策快照五欄（65）。<b>恆非 null</b>——preview 決定、confirm 讀回，
-             * 缺欄位在 {@code CheckoutService.extractPolicySnapshot} 就已 fail-closed。
-             */
             io.github.will413028.hawkr.order.checkout.OrderPolicySnapshot policySnapshot
     ) {}
 

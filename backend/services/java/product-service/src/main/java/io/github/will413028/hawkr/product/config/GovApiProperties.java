@@ -3,13 +3,9 @@ package io.github.will413028.hawkr.product.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * 農業部開放資料 API 配置
- */
 @Configuration
 @ConfigurationProperties(prefix = "hawkr.gov-api")
 public class GovApiProperties {
-
     private String organicUrl = "https://data.moa.gov.tw/api/v1/TWOrganicAgricultureVerificationInformationType/";
     private String tapUrl = "https://data.moa.gov.tw/api/v1/TraceabilityType/";
     private String casUrl = "https://data.moa.gov.tw/api/v1/CASProductInquiryType/";
@@ -17,16 +13,6 @@ public class GovApiProperties {
     private int connectTimeout = 5000;
     private int readTimeout = 10000;
 
-    /**
-     * 背景查驗專用 read-timeout（毫秒，設計書 19 §8.7）。
-     *
-     * <p>3702 產銷履歷實測 11 次取樣落在 33–82 秒。設 70 秒會讓其中至少 4 筆逾時
-     * ⇒ 背景查驗多半照樣拿不到結果、整套「背景補課」機制形同虛設。
-     * 90 秒涵蓋實測最大值 81.9 秒 ＋ 約 10% 餘裕。
-     *
-     * <p>⚠️ 只給背景 consumer 用；同步 advisory 端點維持 {@link #readTimeout} 10 秒
-     * （使用者在等畫面回應，不能讓他等 90 秒）。
-     */
     private int backgroundReadTimeout = 90000;
 
     private long cacheTtlExists = 604800;

@@ -30,21 +30,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * ADM 認證審核補商品名時，**必須**用不濾可見性的查詢（#2818）。
- *
- * <p>為什麼需要這一支而不是只有 converter 的測試：converter 測的是「拿到 brief 之後
- * 映射對不對」，把 {@code loadProductBriefsForAdmin} 改成帶 {@code deleted_at IS NULL} 的查詢
- * 那些測試**照樣全綠**——而那正是這個 bug 的本體。這裡守的是「呼叫了哪一支查詢」。
- *
- * <p>認證申請結構上會指向已軟刪商品（§15.3 migration 不濾 deleted_at、賣家送件後可刪商品、
- * {@code updateCertificationProjection} 刻意不濾以便 ADM 對已下架商品撤銷標章），
- * 用帶 {@code deleted_at IS NULL} 的查詢會讓六支 ADM 端點回空商品名。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductGrpcServiceAdminCertificationProductLookupTest {
-
     @Mock private ProductService productService;
     @Mock private ProductProtoConverter protoConverter;
     @Mock private io.github.will413028.hawkr.product.service.ProductCacheService cacheService;

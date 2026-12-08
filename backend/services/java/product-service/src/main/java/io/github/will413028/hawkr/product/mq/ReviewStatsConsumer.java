@@ -14,27 +14,8 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/**
- * 評論聚合同步消費者（02 §5.14a，#1156）。
- *
- * 消費 review-service 發布的 {@code review.created} / {@code review.hidden} 事件，
- * 透過 {@link ReviewStatsService#applyReviewStats} 將 event 攜帶的商品層級權威統計
- * full-recompute 覆寫到 {@code product.rating} / {@code product.review_count}。
- *
- * <p>單一 {@code onReviewStatsChanged} 同時綁定兩個 routing key（兩事件 payload 皆含
- * {@code productId} / {@code productAvgRating} / {@code productReviewCount}）。覆寫天然冪等，
- * 無需 dedup 表。</p>
- *
- * <h3>異常處理</h3>
- * <ul>
- *   <li>Payload JSON parse 失敗 / 缺 productId → 記 WARN + ACK（不可恢復，不重試）</li>
- *   <li>商品不存在 / 已軟刪除 → Service 端 return false，consumer 端 ACK 不重試</li>
- *   <li>DB 例外 → NACK 進 DLQ（{@code product.review.stats.dlq}）</li>
- * </ul>
- */
 @Component
 public class ReviewStatsConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(ReviewStatsConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

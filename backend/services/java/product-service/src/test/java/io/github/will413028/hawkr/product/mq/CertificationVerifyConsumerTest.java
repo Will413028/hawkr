@@ -29,21 +29,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link CertificationVerifyConsumer} 的行為契約（19 §8.3 / §12，36 §3.6h.1，#2755）。
- *
- * <p>斷言集中在三件「零訊號失效」上：
- * <ol>
- *   <li><b>冪等</b>：重複訊息不得重複核准、不得重複發通知，也不得重複打 90 秒的政府 API。</li>
- *   <li><b>自動核准條件</b>：{@code VERIFIED} ＋ {@code requiresManualReview = false} 才核准；
- *       {@code UNAVAILABLE}（我方／上游故障）<b>不是</b>查驗結論，一律不得當成「查無」放行或駁回。</li>
- *   <li><b>失敗處置</b>：走 {@code MqErrorHandler}（retry → DLQ），不得靜默 ack 吞掉。</li>
- * </ol>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CertificationVerifyConsumerTest {
-
     private static final long APPLICATION_ID = 843900000000000001L;
     private static final long DELIVERY_TAG = 42L;
     private static final String QUEUE = "product.certification.verify";
@@ -76,11 +64,6 @@ class CertificationVerifyConsumerTest {
         verify(channel).basicAck(DELIVERY_TAG, false);
     }
 
-    /**
-     * 🔴 冪等的守門員：第一則訊息已把申請核准掉，重送的第二則看到 {@code status != SUBMITTED}
-     * ⇒ <b>不再打政府 API、不再核准、不再發第二則通知</b>。
-     * 少了這一格，重送會多推一則「已核准」給賣家，而且沒有任何資料會壞掉 ⇒ 沒有 gate 抓得到。
-     */
     @Test
     @DisplayName("重複訊息（申請已核准）→ 不查驗、不核准、直接 ack")
     void duplicateMessageAfterApproval_isNoOp() throws Exception {
@@ -94,7 +77,6 @@ class CertificationVerifyConsumerTest {
         verify(channel).basicAck(DELIVERY_TAG, false);
     }
 
-    /** 同一則訊息投兩次：第二次時申請已離開 SUBMITTED ⇒ 全鏈路只核准一次、只通知一次。 */
     @Test
     @DisplayName("同一則訊息連投兩次 → 只核准一次")
     void sameMessageTwice_approvesOnce() throws Exception {
@@ -121,10 +103,6 @@ class CertificationVerifyConsumerTest {
         verify(channel, times(2)).basicAck(DELIVERY_TAG, false);
     }
 
-    /**
-     * §6.3 Step 3：曾被駁回／撤銷的號碼重送 ⇒ 查驗照跑（ADM 重審需要政府資料），
-     * 但<b>永不自動核准</b>——不得讓查驗剛好通過就繞過 ADM 的裁決。
-     */
     @Test
     @DisplayName("requiresManualReview=true ＋ 查驗有效 → 只回寫，不自動核准")
     void manualReviewRequired_doesNotApprove() throws Exception {
@@ -141,7 +119,6 @@ class CertificationVerifyConsumerTest {
         verify(channel).basicAck(DELIVERY_TAG, false);
     }
 
-    /** {@code UNAVAILABLE} 是我方／上游故障，不是查驗結論——當成「查無」會讓全站認證靜默變假。 */
     @Test
     @DisplayName("查驗結果 UNAVAILABLE → 不自動核准")
     void govUnavailable_doesNotApprove() throws Exception {
@@ -183,7 +160,6 @@ class CertificationVerifyConsumerTest {
         verify(channel).basicAck(DELIVERY_TAG, false);
     }
 
-    /** 缺 applicationId 的訊息重試幾次也不會變好 ⇒ 直接丟棄，不佔 DLQ。 */
     @Test
     @DisplayName("payload 缺 application_id → 丟棄（ack），不進 retry")
     void missingApplicationId_acksAndSkips() throws Exception {
@@ -194,11 +170,6 @@ class CertificationVerifyConsumerTest {
         verify(channel, never()).basicPublish(any(), any(), any(), any());
     }
 
-    /**
-     * 政府 API 拋例外 ⇒ 交給 {@code MqErrorHandler}：retry 次數未達上限時
-     * 「ack 原訊息 ＋ 帶 {@code x-retry-count} 重投同一 queue」。
-     * 🔴 這一格擋的是「catch 完就靜默 ack」——那會讓查驗失敗的申請永遠停在 PENDING 而無人知曉。
-     */
     @Test
     @DisplayName("查驗拋例外 → 走 MqErrorHandler 重投，不靜默吞掉")
     void verifyThrows_goesToRetry() throws Exception {
@@ -213,7 +184,6 @@ class CertificationVerifyConsumerTest {
         verify(channel).basicPublish(eq(""), eq(QUEUE), any(), any());
     }
 
-    /** 已達重試上限 ⇒ 直接 reject 進 DLQ，不再重投（訊息不會無限打轉）。 */
     @Test
     @DisplayName("重試已達上限時查驗再失敗 → reject 進 DLQ")
     void verifyThrowsAtMaxRetry_goesToDlq() throws Exception {
@@ -231,7 +201,6 @@ class CertificationVerifyConsumerTest {
         verify(channel, never()).basicPublish(any(), any(), any(), any());
         verify(channel, never()).basicAck(anyLong(), anyBoolean());
     }
-
 
     private void givenApplication(String status, String govState, boolean manualReview) {
         when(applicationRepository.findById(APPLICATION_ID))
@@ -253,7 +222,6 @@ class CertificationVerifyConsumerTest {
         return app;
     }
 
-    /** wire 是 snake_case（publisher 端帶 {@code @JsonNaming(SnakeCaseStrategy)}）。 */
     private String payload(long applicationId) {
         return "{\"event_id\":\"3f2b1c00-0000-4000-8000-000000000000\","
                 + "\"event_type\":\"PRODUCT_CERTIFICATION_VERIFY_REQUESTED\","

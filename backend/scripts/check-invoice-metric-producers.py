@@ -1,51 +1,4 @@
 #!/usr/bin/env python3
-"""每一個被 invoice 告警／recording rule 引用的 series，都必須有生產者。
-
-**為什麼需要它**（2026-09-05 第 6 輪稽核實測）：`business-alerts.yml` 的
-`InvoicePiiRevealSpike`／`InvoicePdfMissing`／`InvoiceRefundExceedsInvoiced` 三條
-引用的 `invoice_admin_pii_reveal_total`（M13）、`invoice_documents_pdf_missing_total`
-（M15）、`invoice_refund_exceeds_invoiced_total`（M16）**全 repo 零生產者**——
-只活在設計書、告警檔與程式碼註解裡。Prometheus 對不存在的序列不會 fire，而
-`increase(X[1h]) > 0` 在 no data 與「一切正常」上輸出**完全一樣** ⇒ 三條告警是
-永久靜默的擺設，而且看起來與健康無異。
-
-**為什麼既有的兩道檢查抓不到**（兩者都是對的，只是觀測窗不同）：
-  - `internal/worker/metrics_test.go` 的窗 ＝ **手寫的 8 個名字**。窗外的 metric
-    不存在檢查，而「新增一條告警卻忘了加進那份清單」正是本 class 的成因。
-  - `internal/repository/postgres/exporter_contract_test.go` 的窗 ＝ **已經寫進
-    `sql_exporter.yml` 的 metric**。從未落地的 metric 同樣在窗外。
-  兩者都是「從生產者那一側」看，沒有任何東西**從告警那一側反查**。
-
-本檔有**兩層**檢查，第二層是第一層漏掉的那一半：
-
-  第一層「有沒有註冊」：被規則引用的 series 必須有生產者。
-  第二層「有沒有人觀測」：Go 側註冊的 series 必須至少有一處真正的觀測
-      （`.Inc()` / `.Observe(...)` / `.Set(...)` / `.Add(非 0)`）。
-      🔴 這一層存在的理由：M3／M4／M14 **通過第一層**——它們宣告完整、被 preRegister
-      預先展開、/metrics 上看得到三行值為 0 的序列，而全服務沒有任何一處遞增它們。
-      只有第一層的話這道 gate 會對那三支發綠燈，而它們正是本輪要抓的東西。
-      預先展開（`.Add(0)` 與裸 `WithLabelValues(...)`）刻意**不算觀測**：它造出來的
-      恆 0 序列在 `> 0` 與比率型告警上與「一切正常」完全一樣。
-
-**觀測窗（誠實標明，見 .claude/rules/06-no-small-tails.md §3.10）**：
-  - 只管 `invoice_*` 與 recording rule 的 `invoice:*`。其他前綴（`notification_email_*`
-    是設計書明列的 Phase 2、`node_*`／`mq_*`／`outbox_*` 是共用或第三方）不在窗內。
-  - 第二層做**一層**間接：觀測寫在 `observe*` helper 裡時，會再要求那個 helper
-    有呼叫端（2026-09-05 實測：只做零層的版本，對「helper 還在、呼叫端被刪掉」
-    完全無感——而那正是同一個失效形狀的下一個版本）。
-    **兩層以上的間接、以及「呼叫端自己走不到」它看不出來**：helper 的呼叫端若寫在
-    一條永遠不成立的 if 裡，這道 gate 仍會放行（那需要真正的可達性分析）。
-  - helper 的判定錨在**命名慣例** `observe*`。用別的名字包一層就會退回零層檢查
-    ——本 repo 目前全部走這個字首，新增時請沿用。
-  - Go 側的生產者判定錨在 `Name:` 欄位（prometheus.*Opts 的唯一寫法），
-    不是任何出現該字串的地方 —— 註解與 log event 名不算生產者，那正是 M13／M16
-    當初看起來「有人在用」的原因。
-  - sql_exporter 的 metric 不進第二層：它們的「觀測」是那句 SQL 本身，
-    由 exporter_contract_test.go 從另一個方向守。
-
-exit 0 = 每個被引用的 series 都有生產者；exit 1 = 有孤兒，或任一側解析結果為空
-（空集合視為失敗不是通過：檔案被搬走時 SKIP 會讓這道檢查靜默消失）。
-"""
 
 from __future__ import annotations
 
@@ -70,7 +23,6 @@ GO_NAME_RE = re.compile(r"""Name:\s*"(invoice_[a-z0-9_]+)"|Name:\s+"(invoice_[a-
 
 
 def collect_consumed() -> dict[str, set[str]]:
-    """回傳 {series: {出處}}，只掃 rules 的 expr（不掃 annotations）。"""
     out: dict[str, set[str]] = {}
     files = sorted(RULES_DIR.glob("*.yml")) + sorted(RULES_DIR.glob("*.yaml"))
     if not files:
@@ -97,12 +49,6 @@ BIND_RE = re.compile(
 
 
 def go_metric_bindings() -> dict[str, tuple[str, Path]]:
-    """回傳 {series: (綁定它的識別字, 宣告檔)}。
-
-    只認 `<ident> = promauto.NewXxx(` 與 `<ident>: promauto.NewXxx(` 兩種寫法
-    ——本 repo 註冊 metric 只有這兩種，第三種寫法出現時這裡會漏掉它，
-    而漏掉的症狀是「第二層檢查對它靜默放行」⇒ `unbound` 會被列出來當作失敗。
-    """
     out: dict[str, tuple[str, Path]] = {}
     for root in GO_ROOTS:
         if not root.is_dir():
@@ -128,7 +74,6 @@ HELPER_RE = re.compile(r"^[Oo]bserve")
 
 
 def _funcs(text: str) -> list[tuple[int, int, str]]:
-    """回傳 [(start, end, name)]，top-level 函式的粗略邊界（下一個 `^func ` 為界）。"""
     marks = [(m.start(), m.group(1)) for m in FUNC_RE.finditer(text)]
     out = []
     for i, (start, name) in enumerate(marks):
@@ -145,14 +90,6 @@ def _enclosing(funcs: list[tuple[int, int, str]], off: int) -> str:
 
 
 def unobserved_go_metrics() -> dict[str, str]:
-    """回傳 {series: 診斷句}，列出「有註冊、零觀測」的 Go 指標。
-
-    兩層都要過才算被觀測：
-      ① 有一句 `.Inc()`／`.Observe()`／`.Set()`／`.Add(非 0)` 打在那個識別字上
-      ② 若那一句寫在 `observe*` helper 裡，那個 helper **要有呼叫端**
-         —— 少了 ②，「helper 還在、呼叫端被刪掉」會靜默通過，而那是同一個失效形狀
-         的下一個版本（2026-09-05 實測：拿掉 do() 裡的 observeCall，只有 ① 的版本全綠）。
-    """
     bindings = go_metric_bindings()
     if not bindings:
         die("一個 Go 側 invoice metric 綁定都沒解析到 —— 解析壞了，不是「真的沒有」")
@@ -167,7 +104,6 @@ def unobserved_go_metrics() -> dict[str, str]:
             sources.append((go, go.read_text(encoding="utf-8", errors="replace")))
 
     def helper_has_caller(helper: str, decl_text: str) -> bool:
-        """helper 在**自己的函式體以外**有沒有被呼叫（非測試）。"""
         call_re = re.compile(r"\b" + re.escape(helper) + r"\s*\(")
         for _, text in sources:
             funcs = _funcs(text)

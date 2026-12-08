@@ -15,21 +15,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 分類業務服務（2026-04-25 政策大改造後）
- *
- * <p>政策摘要：
- * <ul>
- *   <li>取消審核機制，新增即生效（status 預設 9004 ACTIVE）</li>
- *   <li>同名同父自動套用既有 ACTIVE 分類（透明回傳）</li>
- *   <li>撞到 INACTIVE（軟刪除）同名同父：拋 CATEGORY_NAME_RESERVED</li>
- *   <li>軟刪除：status=9003 + deleted_at；前置驗證底下無商品+無 ACTIVE 子分類</li>
- *   <li>還原：父分類存活 + 同名同父無 ACTIVE 才允許</li>
- * </ul>
- */
 @Service
 public class CategoryService {
-
     private static final ObsLogger log = ObsLogger.forClass(CategoryService.class);
 
     private final CategoryRepository categoryRepository;
@@ -48,13 +35,6 @@ public class CategoryService {
         this.productRevalidationService = productRevalidationService;
     }
 
-
-    /**
-     * 取得分類樹（三層結構）
-     *
-     * @param activeOnly true=僅 ACTIVE；false=含 INACTIVE 軟刪除（admin 用）
-     * @return 排序後的分類樹（根分類列表，每節點含 children）
-     */
     public List<CategoryEntity> getCategoryTree(boolean activeOnly) {
         List<CategoryEntity> all = activeOnly
                 ? cacheService.findByStatus(CommonStatus.ACTIVE.value())
@@ -92,9 +72,6 @@ public class CategoryService {
         return roots;
     }
 
-    /**
-     * 根據 parent_id 取得 ACTIVE 子分類
-     */
     public List<CategoryEntity> getChildCategories(Long parentId) {
         if (parentId == null || parentId < 0) {
             return new ArrayList<>();
@@ -120,19 +97,6 @@ public class CategoryService {
         return children;
     }
 
-
-    /**
-     * 新增分類，遵守自動套用規則：
-     * <ol>
-     *   <li>同 parentId + name 已存在 ACTIVE → 直接回該 ID（透明）</li>
-     *   <li>同 parentId + name 已存在 INACTIVE → 拋 CATEGORY_NAME_RESERVED</li>
-     *   <li>不存在 → INSERT (status=ACTIVE)</li>
-     * </ol>
-     *
-     * @param parentId 父分類 ID（null=新增 L1）
-     * @param name 分類名稱
-     * @param createdBy 建立者 ID（從 JWT，可為 null = system）
-     */
     @Transactional
     public CategoryEntity createCategory(Long parentId, String name, Long createdBy) {
         if (name == null || name.trim().isEmpty()) {
@@ -185,10 +149,6 @@ public class CategoryService {
         return newCat;
     }
 
-
-    /**
-     * 修改分類名稱（admin 專屬，僅可改 name，不可改 parent_id）
-     */
     @Transactional
     public CategoryEntity updateCategoryName(Long categoryId, String newName, Long updatedBy) {
         if (categoryId == null) {
@@ -235,9 +195,6 @@ public class CategoryService {
         return entity;
     }
 
-    /**
-     * 同事務內把所有掛此 category 的 product 之 {@code cat_*_name} 與 {@code searchable_text} 重算（02 §5.11.5）。
-     */
     private List<Long> cascadeReflowAfterCategoryRename(Long categoryId) {
         int level = detectCategoryLevel(categoryId);
         if (level == -1) return List.of();
@@ -247,12 +204,6 @@ public class CategoryService {
         return affectedIds;
     }
 
-
-    /**
-     * 批次軟刪除（按拓樸排序執行：L3 → L2 → L1）。
-     * <p>每筆前置驗證：底下無商品 + 無 ACTIVE 子分類；任一筆失敗整批 rollback。
-     * <p>呼叫端必須提供 productExistsChecker，由 ProductService 注入用以查 product 表。
-     */
     @Transactional
     public List<Long> softDelete(
             List<Long> categoryIds,
@@ -319,25 +270,11 @@ public class CategoryService {
         return deletedIds;
     }
 
-    /** 提供 ProductService 查商品存在性的 functional interface（避免雙向依賴）。 */
     @FunctionalInterface
     public interface ProductExistsChecker {
-        /**
-         * @param categoryId 分類 ID
-         * @param level 該分類層級（1/2/3），決定查 category_lv1 / category_lv2 / category 哪個欄位
-         */
         boolean hasProducts(Long categoryId, int level);
     }
 
-
-    /**
-     * 還原已軟刪除分類。
-     * <ul>
-     *   <li>非 INACTIVE → CATEGORY_NOT_DELETED</li>
-     *   <li>父分類已被軟刪除 → CATEGORY_PARENT_DELETED</li>
-     *   <li>同 parentId + name 已存在 ACTIVE → CATEGORY_NAME_TAKEN</li>
-     * </ul>
-     */
     @Transactional
     public CategoryEntity restore(Long categoryId, Long updatedBy) {
         if (categoryId == null) {
@@ -383,8 +320,6 @@ public class CategoryService {
         return refreshed;
     }
 
-
-    /** 不限狀態取分類名稱（用於商品列表/詳情顯示，含軟刪除分類，修破口）。 */
     public String getCategoryName(Long categoryId) {
         if (categoryId == null) {
             return null;
@@ -394,7 +329,6 @@ public class CategoryService {
                 .orElse(null);
     }
 
-    /** 限 ACTIVE 取分類名稱（用於分類自身查詢，例如賣家分類樹）。 */
     public String getActiveCategoryName(Long categoryId) {
         if (categoryId == null) {
             return null;
@@ -405,7 +339,6 @@ public class CategoryService {
                 .orElse(null);
     }
 
-    /** 不限狀態批次取分類名稱（商品列表填充）。 */
     public Map<Long, String> getCategoryNames(Set<Long> categoryIds) {
         if (categoryIds == null || categoryIds.isEmpty()) {
             return new HashMap<>();
@@ -416,7 +349,6 @@ public class CategoryService {
                 .collect(Collectors.toMap(id -> id, id -> map.get(id).getName()));
     }
 
-    /** 取分類三層層級資訊，不限狀態（商品詳情/列表用）。 */
     public CategoryHierarchyDTO getCategoryHierarchy(Long lv3Id, Long lv2Id) {
         if (lv3Id == null) {
             return null;
@@ -446,8 +378,6 @@ public class CategoryService {
         return dto;
     }
 
-
-    /** 檢查分類是否存在且為 ACTIVE 狀態（軟刪除回 false）。 */
     public boolean isActive(Long categoryId) {
         if (categoryId == null) {
             return false;
@@ -457,7 +387,6 @@ public class CategoryService {
                 .orElse(false);
     }
 
-    /** 取分類 parent_id（給 ProductService 自動填入 category_lv2）。 */
     public Long getParentId(Long categoryId) {
         if (categoryId == null) {
             return null;
@@ -467,7 +396,6 @@ public class CategoryService {
                 .orElse(null);
     }
 
-    /** 取第一層分類 ID（給 ProductService 自動填入 category_lv1）。 */
     public Long getLv1Id(Long categoryLv2Id) {
         if (categoryLv2Id == null) {
             return null;
@@ -477,7 +405,6 @@ public class CategoryService {
                 .orElse(null);
     }
 
-    /** 偵測分類層級（1/2/3，-1 表示分類不存在）。 */
     public int detectCategoryLevel(Long categoryId) {
         if (categoryId == null) {
             return -1;
@@ -498,7 +425,6 @@ public class CategoryService {
         }
         return 3;
     }
-
 
     private void fillParentName(CategoryEntity entity) {
         if (entity.getParentId() != null) {

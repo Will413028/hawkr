@@ -27,14 +27,9 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 售後決議服務。
- * 處理賣家對售後案件的 5 種決策：退貨退款、部分退款、全額退款（免退貨）、補償優惠券、拒絕。
- */
 @Service
 @RequiredArgsConstructor
 public class AfterSaleResolutionService {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSaleResolutionService.class);
 
     private final AfterSaleCaseMapper caseMapper;
@@ -46,24 +41,10 @@ public class AfterSaleResolutionService {
     private final AfterSalesEventPublisher afterSalesEventPublisher;
     private final AfterSaleCaseService caseService;
 
-    /** 允許決議的案件狀態：僅待處理(0)（reopen 已於 #1228 淘汰，65 不再可達） */
     private static final Set<String> RESOLVABLE_STATUSES = Set.of(
             AfterSaleCaseStatus.PENDING.value()
     );
 
-    /**
-     * 賣家決議處理。
-     *
-     * @param storeId               賣家 store_id（Gateway sellerid resolver 解析後注入）
-     * @param caseNo                售後單編號
-     * @param resolutionType        決議類型（AfterSaleResolutionType code）
-     * @param refundAmount          退款金額（部分退款用）
-     * @param rejectReason          拒絕原因 code（拒絕用）
-     * @param rejectMessage         拒絕說明（拒絕用，可選）
-     * @param couponAmount          優惠券面額（優惠券補償用）
-     * @param couponMinSpend        優惠券最低消費（優惠券補償用）
-     * @param couponMessage         優惠券附言（優惠券補償用，可選）
-     */
     @Transactional
     public void resolve(Long storeId, String caseNo, String resolutionType,
                         Long refundAmount,
@@ -109,10 +90,6 @@ public class AfterSaleResolutionService {
         }
     }
 
-
-    /**
-     * 部分退款：驗證金額 → 建立退款任務 → 更新狀態。
-     */
     private void handlePartialRefund(AfterSaleCaseEntity caseEntity, Long storeId, Long refundAmount) {
         String caseNo = caseEntity.getCaseNo();
 
@@ -153,9 +130,6 @@ public class AfterSaleResolutionService {
                 "seller");
     }
 
-    /**
-     * 全額退款（免退貨）：退全額 → 建立退款任務 → 更新狀態。
-     */
     private void handleFullRefundNoReturn(AfterSaleCaseEntity caseEntity, Long storeId) {
         String caseNo = caseEntity.getCaseNo();
         Long refundAmount = caseEntity.getRefundableAmount();
@@ -190,9 +164,6 @@ public class AfterSaleResolutionService {
                 "seller");
     }
 
-    /**
-     * 補償優惠券：驗證規則 → 呼叫 Coupon 發放 → 更新狀態為已結案。
-     */
     private void handleCouponCompensation(AfterSaleCaseEntity caseEntity, Long storeId,
                                            Long couponAmount, Long couponMinSpend, String couponMessage) {
         String caseNo = caseEntity.getCaseNo();
@@ -249,9 +220,6 @@ public class AfterSaleResolutionService {
                 "seller");
     }
 
-    /**
-     * 拒絕售後：驗證拒絕原因 → 更新狀態為已拒絕。
-     */
     private void handleReject(AfterSaleCaseEntity caseEntity, Long storeId,
                                String rejectReason, String rejectMessage) {
         String caseNo = caseEntity.getCaseNo();
@@ -286,8 +254,6 @@ public class AfterSaleResolutionService {
                 "seller");
     }
 
-
-    /** 建立退款任務（PENDING，由 {@code RefundTaskWorker} 呼叫 payment 的 CreateRefund）。 */
     private void createRefundTask(AfterSaleCaseEntity caseEntity, Long refundAmount,
                                   AfterSalePlatformDecisionOutcome outcome) {
         RefundTaskEntity task = new RefundTaskEntity();

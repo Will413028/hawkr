@@ -19,27 +19,9 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * 2026-05-22 §5.3.10.3 ReturnTwentyFourHourWarnScheduler 測試。
- *
- * <p>2026-08-08 issue #2294 A1–A3 改寫：本排程改走《多副本排程搶佔規範》<b>例外 B</b>，
- * 順序由「stamp → publish」翻轉為 <b>publish → 成功後才 stamp</b>，
- * {@code warned_*_24h_at} 降為事後記錄、不再是冪等閘門。
- *
- * <p>覆蓋：
- * <ul>
- *   <li>store_pickup 候選命中 → publish RETURN_AT_STORE_24H → 成功後才 stamp（{@code InOrder} 驗序）</li>
- *   <li>confirm_receipt 候選命中 → publish RETURN_DELIVERED_24H → 成功後才 stamp</li>
- *   <li><b>publish 失敗（回 false）→ 不 stamp</b>（下一輪重發；這是 A1–A3 的整個修復目的）</li>
- *   <li>空候選 → 不 publish、不 stamp</li>
- * </ul>
- * <p>⚠️ 順序斷言（{@code InOrder}）是換順序後唯一還擋得住回歸的東西：沒有它，
- * 有人把順序改回 stamp→publish 時測試照樣綠。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReturnTwentyFourHourWarnSchedulerTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSalesEventPublisher eventPublisher;
 

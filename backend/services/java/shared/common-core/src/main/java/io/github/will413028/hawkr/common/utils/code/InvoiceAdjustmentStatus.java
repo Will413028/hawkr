@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 一次稅務調整事件（作廢／折讓）的狀態。兩個 BLOCKED_* 是「凍結」語意——調整已受理但尚不可送出，喚醒發生在閘門釋放的**同一個事務**內，不是掃描器（58 §7.3.7）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceAdjustmentStatus implements CodeMeta {
 
     PENDING("PENDING", "PENDING", "待送出", "已建立調整與明細，等待 operation claim"),

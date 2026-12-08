@@ -13,24 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * 售後退款完成事件的交易性處理（03 §5.7.1，ORD-02 雙 queue 收斂）。
- *
- * 從 AfterSalesEventConsumer 獨立出來，確保 Spring @Transactional proxy 正常運作。
- *
- * 同一事務內依序：
- * 1. financial_log 冪等寫入（36 號策略 1：txnId 冪等 = 本 handler 的重複投遞守門，
- *    衝突時不得重複累加 refund_total_amount）
- * 2. 依 refundOutcome 分流：FULL → CAS 轉 FULLY_REFUNDED(70)；
- *    PARTIAL → 單一原子 UPDATE 累加 refund_total_amount（僅 COMPLETED(50) 轉 60，
- *    進行中訂單 10~40 不改狀態，物流/完成路徑照走）
- *
- * 倒數恢復（tryResume）刻意<b>不在</b>本事務內：其內含 AfterSales gRPC 反查（不應被 DB 事務
- * 包住），由 consumer 於本方法返回（= 事務 commit）後呼叫，見 AfterSalesEventConsumer。
- */
 @Service
 public class AfterSalesRefundEventHandler {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesRefundEventHandler.class);
 
     private final OrderRepository orderRepository;
@@ -48,9 +32,6 @@ public class AfterSalesRefundEventHandler {
         this.refundFinalizedOutboxWriter = refundFinalizedOutboxWriter;
     }
 
-    /**
-     * @param outcome 已由 consumer 驗證過的 FULL_REFUND / PARTIAL_REFUND（fail-loud 在 consumer 層）
-     */
     @Transactional
     public void handleRefundCompleted(String orderNo, AfterSalePlatformDecisionOutcome outcome,
                                       long refundAmount, String externalRefId, String caseNo) {
@@ -90,7 +71,6 @@ public class AfterSalesRefundEventHandler {
         }
     }
 
-    /** FULL outcome：多前置 CAS → FULLY_REFUNDED(70)（沿用既有 updateStatusIfMatchAny）。 */
     private void applyFullRefund(String orderNo) {
         List<String> allowedStatuses = List.of(
                 OrderStatus.PAID.value(),
@@ -115,10 +95,6 @@ public class AfterSalesRefundEventHandler {
         }
     }
 
-    /**
-     * PARTIAL outcome：單一原子 UPDATE（03 §5.7.1 強制）——累加 refund_total_amount，
-     * 僅 COMPLETED(50) 同步轉 PARTIALLY_REFUNDED(60)，進行中訂單（10~40）狀態不變。
-     */
     private void applyPartialRefund(String orderNo, long refundAmount) {
         int affected = orderRepository.applyPartialRefund(orderNo, refundAmount);
         if (affected == 0) {

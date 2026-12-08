@@ -27,25 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * issue #2294 <b>P1-C</b>：身分反解的兩支 gRPC 必須有 deadline。
- *
- * <p><b>這一支測試在防什麼</b>：P1-2 把身分反解從 tx 內搬到 tx 外，解掉了「無界呼叫持有 row lock」，
- * 但沒有解掉「無界呼叫」本身——它換成了「無界呼叫佔住排程執行緒」。aftersales <b>沒有設定</b>
- * {@code spring.task.scheduling.pool.size} ⇒ Spring Boot 預設單一排程執行緒 ⇒ seller／buyer service
- * 若是「掛住」而非「失敗」，整個 aftersales 的<b>所有</b>排程一起停擺且永不恢復。
- * P1-1 用來論證 {@code createRefund} 需要 deadline 的理由逐字適用於這兩支。
- *
- * <p><b>三組斷言</b>：
- * <ol>
- *   <li><b>結構</b>（真正的鑑別點）：RPC 是發在<b>帶 deadline 的 stub</b> 上。
- *       把 {@code withDeadlineAfter} 拿掉 ⇒ RPC 落在原始 stub ⇒ 本組轉紅。</li>
- *   <li><b>數值邊界</b>：deadline 落在推導出的區間內。任一端被單獨調整即轉紅。</li>
- *   <li><b>失敗語意</b>：{@code DEADLINE_EXCEEDED} 觸發後，strict 路徑拋、best-effort 路徑降級。</li>
- * </ol>
- */
 class PrincipalResolveDeadlineTest {
-
     private static final long STORE_ID = 7001L;
     private static final long BUYER_ID = 9001L;
 
@@ -53,7 +35,6 @@ class PrincipalResolveDeadlineTest {
     private SellerServiceGrpc.SellerServiceBlockingStub deadlineSellerStub;
     private BuyerServiceGrpc.BuyerServiceBlockingStub rawBuyerStub;
     private BuyerServiceGrpc.BuyerServiceBlockingStub deadlineBuyerStub;
-    /** issue #3332：{@code getSellerBatch} 走的是另一個常數（{@code INTERNAL_READ_DEADLINE_SEC}）。 */
     private SellerServiceGrpc.SellerServiceBlockingStub readDeadlineSellerStub;
 
     private SellerGrpcClient sellerGrpcClient;
@@ -86,7 +67,6 @@ class PrincipalResolveDeadlineTest {
         sellerGrpcClient = new SellerGrpcClient(sellerFactory);
         buyerGrpcClient = new BuyerGrpcClient(buyerFactory);
     }
-
 
     @Test
     @DisplayName("SellerGrpcClient.getSellerProfiles：結果以 store_id 建索引，不以 account_id 建索引")
@@ -170,16 +150,8 @@ class PrincipalResolveDeadlineTest {
                 SellerGrpcClient.PRINCIPAL_RESOLVE_DEADLINE_SEC, TimeUnit.SECONDS);
     }
 
-
-    /** 那兩支排程（AutoConfirmReceiptScheduler／StorePickupTimeoutScheduler）的 BATCH_LIMIT。 */
     private static final int SCHEDULER_BATCH_LIMIT = 200;
-    /** 一筆 case 的一次身分反解 = seller + buyer 兩支 RPC。 */
     private static final int RPCS_PER_CASE = 2;
-    /**
-     * 單一排程執行緒可接受的最壞單 tick 佔用（秒）。
-     * 取 2000 秒＝本服務目前已被接受的同量級上限（{@code RefundTaskWorker} 的
-     * {@code LIMIT 10 × CREATE_REFUND_DEADLINE_SEC 100s} = 1000 秒的兩倍）。
-     */
     private static final long MAX_TICK_OCCUPANCY_SEC = 2000L;
 
     @Test
@@ -213,7 +185,6 @@ class PrincipalResolveDeadlineTest {
         assertTrue(SellerGrpcClient.PRINCIPAL_RESOLVE_DEADLINE_SEC >= 2L,
                 "反解 deadline 不得低於 2 秒");
     }
-
 
     @Test
     @DisplayName("seller 逾時：client 內部吸收回 null（不拋），永遠只有這一種 failure mode")

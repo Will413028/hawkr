@@ -8,16 +8,8 @@ import org.springframework.stereotype.Component;
 
 import io.github.will413028.hawkr.common.utils.DateTimeUtils;
 
-/**
- * 訪客購物車資料清理 Job（設計書 §7.2）
- *
- * - 每日離峰（凌晨 03:00）執行
- * - 清理 30 天前的訪客購物車資料
- * - 控制 DB 容量，避免訪客資料永久堆積
- */
 @Component
 public class GuestCartCleanupJob {
-
     private static final ObsLogger log = ObsLogger.forClass(GuestCartCleanupJob.class);
     private final CartItemRepository cartItemRepository;
 

@@ -35,17 +35,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Discriminating regression test for the getMyOrders/getOrder buyer_id-vs-account_id
- * bug (buyer_id 8-service rekey, Phase 1). Login account_id (GrpcAuthContext) and the
- * gateway-resolved buyer_id (request.getBuyerId()) are deliberately different values
- * in every test below — a same-value test cannot distinguish the bug (reads
- * GrpcAuthContext) from the fix (reads request.getBuyerId()).
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OrderGrpcServiceBuyerIdentityTest {
-
     @Mock private OrderService orderService;
     @Mock private CheckoutService checkoutService;
     @Mock private CouponReleaseService couponReleaseService;

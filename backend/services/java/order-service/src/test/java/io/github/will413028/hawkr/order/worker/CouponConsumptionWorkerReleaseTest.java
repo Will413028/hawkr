@@ -25,11 +25,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 釋券任務（D3）：RELEASE 任務由 worker 以 order_no 呼叫 coupon，失敗時依既有的退避重試，不吞例外、不標完成。
- */
 class CouponConsumptionWorkerReleaseTest {
-
     private static CouponConsumptionTaskEntity task(String type) {
         CouponConsumptionTaskEntity t = new CouponConsumptionTaskEntity();
         t.setTaskId(3003L);

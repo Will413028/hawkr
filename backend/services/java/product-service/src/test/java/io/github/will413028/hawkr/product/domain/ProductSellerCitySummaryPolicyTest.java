@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProductSellerCitySummaryPolicyTest {
-
     @Test
     void countsOnlyStoresWithPublicProductsAndKeepsPreviewBounded() {
         var taipei = PublicCityStores.newBuilder()
@@ -33,17 +32,6 @@ class ProductSellerCitySummaryPolicyTest {
                 .containsExactly("101", "102", "103", "104", "105", "108");
     }
 
-    /**
-     * The discriminating case, kept deliberately small: three sellers, one of them
-     * empty. Every assertion below flips if the product filter is removed —
-     * sellerCount becomes 3 and the preview carries the empty store — so this test
-     * cannot pass on the pre-fix behaviour.
-     *
-     * <p>Why it matters: the website renders previewStoreIds as merchant cards and
-     * sellerCount as the city's merchant tally. An empty storefront has no avatar
-     * and no usable name, so it degrades into a placeholder card — which is what
-     * 台北市 looked like on dev (sellerCount 6, zero public products between them).
-     */
     @Test
     @DisplayName("有 0 件在架商品的店不計入 sellerCount，也不進 preview")
     void emptyStorefrontIsNeitherCountedNorPreviewed() {
@@ -63,11 +51,6 @@ class ProductSellerCitySummaryPolicyTest {
         assertThat(result.getFirst().productCount()).isEqualTo(7L);
     }
 
-    /**
-     * A store present in the count map with an explicit zero is the same answer as
-     * one that is absent. Guards a {@code containsKey}-style rewrite, which would
-     * read as "has products" for a row that says the opposite.
-     */
     @Test
     void explicitZeroCountsAsNoPublicProduct() {
         var city = PublicCityStores.newBuilder()
@@ -81,10 +64,6 @@ class ProductSellerCitySummaryPolicyTest {
         assertThat(result.getFirst().previewStoreIds()).containsExactly("302");
     }
 
-    /**
-     * The endpoint's contract is a fixed 22-county list, so a city whose sellers
-     * are all empty must still appear — with zeros, not omitted.
-     */
     @Test
     void cityWhoseSellersAreAllEmptyStaysInSummaryWithZeroCounts() {
         var city = PublicCityStores.newBuilder()

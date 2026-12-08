@@ -1,20 +1,5 @@
-# Business Alert Rules
-# issue #1369：以下業務 metric 已由各服務 export（actuator /actuator/prometheus 或 sql_exporter），
-# 對應告警已啟用（皆 channel=business → dev-警報/prod-警報）：
-#
-# | Metric                                        | 來源                                   | 告警 |
-# |-----------------------------------------------|----------------------------------------|------|
-# | hawkr_orders_created_total               | order-service（Micrometer Counter）    | ZeroOrders |
-#
-# 尚未 export（未來需求，暫不告警）：hawkr_payuni_errors_total / hawkr_cart_created_total /
-# hawkr_checkout_completed_total / hawkr_inventory_lock_total / hawkr_inventory_lock_failed_total。
 
 groups:
-  # ── 訂單歸零（issue #1369）─────────────────────────────────────
-  # order-service 建單成功收斂點 export hawkr_orders_created_total（Micrometer Counter
-  # hawkr_orders_created，Prometheus 自動補 _total）。30 分鐘無任何建單 → 業務鏈路疑異常
-  # （結帳/庫存/建單卡死）。metric 於首筆訂單後才存在 → 服務剛啟動、真的零訂單時不誤報。
-  # channel=business → dev-警報/prod-警報；env label 由 scrape target relabel 提供。
   - name: order-alerts
     interval: 60s
     rules:
@@ -28,22 +13,9 @@ groups:
           summary: "env={{ $labels.env }}：過去 30 分鐘無任何訂單建立"
           description: "env={{ $labels.env }}：hawkr_orders_created_total 30 分鐘增量為 0，結帳/庫存/建單鏈路疑異常，請查 order-service 與上游。"
 
-  # ── 撥款資格閘門（backend#3262）─────────────────────────────────────
-  # order-service GrantPaymentWorker 在撥款前反查 aftersales「這張訂單還會不會再生出退款」，
-  # 被擋住時發 hawkr_grant_payout_held_total{reason=...}（每次推遲 +1）。
-  #
-  # ⚠️ 本組告警的邊界（誠實標明，別把它當成「撥款一定不會卡住」的保證）：
-  #   - counter 分不出「1 筆訂單被 hold 很久」與「很多筆各被 hold 一次」——兩者都值得看，
-  #     但要判斷是哪一種必須查 grant_payment_tasks（status='0' 且 next_retry_time 在未來、
-  #     last_error LIKE 'payout hold%'）。
-  #   - reason=APPEAL_WINDOW_OPEN 是**正常且預期**的（有時間界，最長 72h+grace 後自動放行），
-  #     刻意不告警——對它告警等於對正確行為告警。
-  #   - reason=APPEAL_IN_FLIGHT 相反：它應該**幾乎不出現**（見下方 GrantPayoutBlockedByInFlightAppeal）。
-  #   - 這裡看得到的是「有沒有在 hold」，看不到「hold 是不是正確的」。後者由單元測試守。
   - name: payout-hold-alerts
     interval: 300s
     rules:
-      # aftersales 反查失敗 ⇒ fail-closed 擋住所有撥款。這是依賴故障，不是業務等待。
       - alert: GrantPayoutHoldLookupFailing
         expr: sum by (env) (increase(hawkr_grant_payout_held_total{reason="LOOKUP_FAILED"}[15m])) > 0
         for: 10m
@@ -54,9 +26,6 @@ groups:
           summary: "env={{ $labels.env }}：撥款資格反查持續失敗，撥款全面停擺"
           description: "env={{ $labels.env }}：近 15 分鐘 GrantPaymentWorker 有 {{ $value }} 次因 aftersales GetOrderPayoutHold 反查失敗而 fail-closed 推遲撥款。這不是業務等待而是依賴故障——撥款會一直延後直到 aftersales 恢復。請查 aftersales-service 健康與 order→aftersales(9923) 連通性。"
 
-      # 申訴審理中／退款處理中的無時間界 hold 長期不散 ⇒ 多半是某張 case 卡在等 Admin 裁決。
-      # 以 recheck 間隔 600s 推算：一筆訂單被 hold 滿 6 小時約產生 36 次。門檻取 60 次，
-      # 避開「幾筆訂單各 hold 一兩輪」的正常波動。
       - alert: GrantPayoutHeldIndefinitely
         expr: sum by (env) (increase(hawkr_grant_payout_held_total{reason="ACTIVE_CASE"}[6h])) > 60
         for: 30m
@@ -67,15 +36,6 @@ groups:
           summary: "env={{ $labels.env }}：有撥款被無時間界 hold 長時間未解除"
           description: "env={{ $labels.env }}：近 6 小時有 {{ $value }} 次撥款因售後案件未終結（申訴審理中 / 退款處理中）而推遲。無時間界的 hold 只有 Admin 裁決或退款完成才會解除。請查 aftersale_cases 是否有 appeal_state='10' 長期未裁決者；SQL：SELECT case_no, order_no, status, appeal_state, appeal_submitted_at FROM aftersale_cases WHERE appeal_state = '10' ORDER BY appeal_submitted_at。"
 
-      # backend#3262 P0 修復（2026-09-09）新增的 reason：撥款窗看似已過，但該 case 正被別的交易
-      # 持鎖（可能是一筆已通過 A3、尚未 commit 的申訴），或持鎖重讀發現快照已過期 ⇒ fail-closed。
-      #
-      # ⚠️ 這一條與上面兩條的性質不同：偶發 1~2 次是**修復正在正確運作**（真的攔到了競態），
-      # 但它代表的窗口只有「一個交易的執行時間」，正常應是秒級 ⇒ **持續出現＝有東西卡著**：
-      # 多半是 submitAppeal 的交易掛在 media gRPC / DB 上把 case row lock 抓著不放
-      # （aftersales MediaGrpcClient.MEDIA_DEADLINE_SEC=20 是該鎖持有時間的主要上界），
-      # 或有別的長交易在寫同一張 case。門檻取「近 1 小時 > 12 次」（recheck 600s ⇒ 約等於
-      # 兩筆訂單各被連續 hold 一小時），低於上面兩條是因為它本來就該罕見。
       - alert: GrantPayoutBlockedByInFlightAppeal
         expr: sum by (env) (increase(hawkr_grant_payout_held_total{reason="APPEAL_IN_FLIGHT"}[1h])) > 12
         for: 15m
@@ -86,30 +46,9 @@ groups:
           summary: "env={{ $labels.env }}：撥款被『在途申訴』持續擋住，可能有交易抓著 case row lock 不放"
           description: "env={{ $labels.env }}：近 1 小時有 {{ $value }} 次撥款因偵測到在途申訴（case row 被持鎖或持鎖重讀發現快照過期）而 fail-closed 推遲。偶發表示 backend#3262 的競態防護正常運作；持續出現代表有交易長時間持有 aftersale_cases 的 row lock。請查 aftersales-service 的 pg_stat_activity（state='idle in transaction' 或長時間 active 的 UPDATE/SELECT FOR UPDATE on aftersale_cases），以及 media-service 是否可達（submitAppeal 的 finalizeImages/linkImages 走在該鎖之內）。"
 
-  # ── 電子發票（58 號設計書 §8.2.4 ①–⑯ ＋ ⑳㉑㉒、§9.3.3 ⑰⑱⑲）──────────────
-  # 本 group 共 34 條（2026-09-05 實數；本行原本寫 24，那是條目長大之後沒有回灌的舊值）。
-  # metric 來源三類：invoice-service 自己 promauto、pkg/outbox.NewMetrics（M11）與 pkg/mq（M12）、
-  # sql_exporter 的 invoice job（M6/M7/M8/M17 等）。
-  # ⚠️ **promauto 那一類的指標放在它唯一的觀測點所在的 package**（AMEGO 往返的 M2/M3/M4/M14 在
-  #    internal/client/amego、M13/M15/M16 在 internal/usecase、M1/M5/M22/M25/M26 在 internal/worker）。
-  #    2026-09-05 實測：M3/M4/M14 曾放在 internal/worker 而觀測點在 client 那一側，結果是
-  #    **有註冊、零觀測** —— /metrics 上看得到三行值為 0 的序列，而 ①②⑧ 三條告警永不觸發。
-  # ⚠️ sql_exporter 的 invoice job 漏建 ⇒ ③③④⑥⑨ 五條的 PromQL 回 no data ⇒ 永不觸發，
-  #    而 no data 與「一切正常」在 `> 0` 的表達式上完全一樣（驗收判準是「series 存在」不是「值為 0」）。
-  # 🔴 上面兩種失效（沒有生產者／有生產者但零觀測）由
-  #    `backend/scripts/check-invoice-metric-producers.py` 兩層檢查守住（本機手動執行，沒有 CI gate）。
-  #    新增告警時**不必**手動維護任何清單：它從本檔的 expr 反查生產者。
-  # ⚠️ 聚合一律 sum by (env) / max by (env)，禁裸 sum/max：同一台 Prometheus 同時抓 dev 與 prod，
-  #    丟掉 env 會把兩環境加成一個數字，且 annotation 的 {{ $labels.env }} 渲染成空字串。
-  #    本檔既有告警多為裸 sum（pre-existing 形態），本 group 刻意不複製它。
-  # ⚠️ 比率型告警的分母一律 clamp_min(..., 1e-9)：0/0 回 NaN、NaN > 0.1 為 false
-  #    ⇒ 零流量時完全不響，與一切正常長得一樣。
   - name: invoice-alerts
     interval: 300s
     rules:
-      # ① AMEGO 觸頂。只看 source="amego"（收到 code 21）；local 是我方 limiter 的正常行為，
-      #    混在一起會讓這條在尖峰長期紅著而被忽略。AMEGO 未公開 QPS 上限、回應無 Retry-After
-      #    ⇒ code 21 是我方唯一能觀測到的觸頂訊號。
       - alert: InvoiceAmegoRateLimited
         expr: increase(invoice_amego_rate_limited_total{source="amego"}[10m]) > 0
         for: 10m
@@ -120,9 +59,6 @@ groups:
           summary: "env={{ $labels.env }}：AMEGO 回了 code 21（已觸對方速率上限）"
           description: "env={{ $labels.env }}：invoice_amego_rate_limited_total{source=\"amego\"} 近 10 分鐘有增量，代表我方自訂上限訂得比對方真實上限高。處置：比對 invoice_amego_client_rate_limit_qps（M5）與實際 rate(invoice_amego_response_code_total[1m])，調降 AMEGO_CLIENT_RATE_LIMIT_QPS 到觸發時實測 QPS 的一半（走 PR 改 values，不要 SSH 改 configmap），並向光貿書面確認上限。我方與其他串接者共用對方配額，無限重試會連累同 IP 的其他請求。"
 
-      # ② 逼近上限＝用量／上限，兩個 series 缺一算不出來（《硬上限依賴接入治理規範》三件套）。
-      #    這是容量問題不是故障。⚠️ limiter 是行程內的 ⇒ AMEGO_CLIENT_RATE_LIMIT_QPS 是每副本上限；
-      #    replicas 調成 N 時本式的 max by (env) 必須改成 sum by (env)（58 號 §4.3.3 擴容前置清單第 4 條）。
       - alert: InvoiceAmegoRateNearLimit
         expr: |
           sum by (env) (rate(invoice_amego_response_code_total[1m]))
@@ -136,9 +72,6 @@ groups:
           summary: "env={{ $labels.env }}：AMEGO 呼叫速率已達自訂上限的 {{ $value | humanizePercentage }}"
           description: "env={{ $labels.env }}：用量／上限 > 0.8。先看 invoice_pending_operations 是否同時上升（積壓被限速壓住），再決定調高上限（需先向光貿確認）或分散批次。不得以「調大額度」當唯一修法。"
 
-      # ③ 之下是兩條（逼近／已逾期），刻意分開：門檻與處置完全不同。
-      #    本組唯一與罰款直接相關——逾期是行為罰 2%／2.5%／3%（一年內第 1／2／3 次），
-      #    上限 100 萬，罰的是賣家。門檻取「還剩不到 6 小時」而不是「已逾期」：逾期之後才響就只剩通報功能。
       - alert: InvoiceStatutoryDeadlineApproaching
         expr: invoice_statutory_deadline_pending{bucket=~"lt6h|lt2h"} > 0
         for: 30m
@@ -159,8 +92,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 張發票已逾法定上傳期限"
           description: "env={{ $labels.env }}：已經逾期，不會自己好——補開仍屬違章。處置：① 立即把票開出來（少開一天少一天）② 保留完整 invoice_provider_audit_logs 作為佐證（唯一可舉證的來源，保存 5 年）③ 主動通知該賣家——罰的是他，他有權知道。🔴 2026-09-08 起這條的角色變了：INV.dl 每 5 分鐘會把逾期的 PENDING／ISSUE_FAILED 自動標成 AWAITING_MANUAL ＋ DEADLINE_MISSED（Issuance.SweepOverdueStatutoryDeadlines），而本規則是 for: 5m ⇒ **正常情況下它來不及 firing 就被清空了**，訊號由 invoice_awaiting_manual_pending 的 M32（for: 15m，同樣 critical）接手，代價是通知延遲從 5 分鐘變成最多約 20 分鐘。⚠️ **所以它響了代表自動分類沒作用**，那才是現在要看的東西：① status=ISSUING 的逾期件（掃描刻意不碰，等 AMEGO 回應）② INV.dl 掛了或 DI 沒接上 sweeper ③ MarkAwaitingManual 一直失敗。先 kubectl logs 查 invoice.deadline.statutory_sweep 的 log 與 invoice_worker_tick_total{worker=\"deadline\"}，再談逐筆處置。排空路徑：開出來（好結果）／掃描自動推走／ADM 端點 52／53 手動推。"
 
-      # ④ 守「MQ 這一整條鏈沒接上」。passive declare 下查不到 queue 是靜默跳過，不會產生任何錯誤 log。
-      #    排除 lt15m 桶：剛付款還沒被 handler 處理是正常的。
       - alert: InvoicePaidOrdersWithoutOperation
         expr: sum by (env) (invoice_paid_orders_without_operation{age_bucket!="lt15m"}) > 0
         for: 30m
@@ -171,10 +102,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 筆已付款訂單收過 order.paid 卻沒有發票文件"
           description: "env={{ $labels.env }}：處置見 58 號 §12.5 R6，照順序每一步都能單獨定案：① rabbitmqctl list_queues 確認 invoice.order.paid 的 consumers >= 1 ② list_bindings 確認 binding key 是 order.paid（不是 order.paid.v1）③ kubectl logs 查有無 'skipping queue'（唯一的線索）④ 看 mq_consume_total{queue=~\"invoice\\\\..*\"} 有沒有進來 ⑤ 收到了但沒產生文件 ⇒ 查 invoice_inbox_events 的 disposition／disposition_reason。補救已漏掉的那些不寫 backfill CLI。"
 
-      # ⑤ 開票失敗率。分子分母都用 rate 避免剛啟動時分母為 0；分母另包 clamp_min（0/0 回 NaN、
-      #    NaN > 0.1 為 false ⇒ 零流量時靜默不響）。
-      #    ⚠️ selector 必須逐字照抄 M1 的值域：沒有 unknown（是 unknown_terminal），
-      #       漏 retry_exhausted 則對兩個主要失敗類別永遠 match 不到，且不會有任何錯誤。
       - alert: InvoiceIssueFailureRateHigh
         expr: |
           sum by (env) (rate(invoice_issue_total{result=~"permanent_failed|retry_exhausted|unknown_terminal"}[10m]))
@@ -188,10 +115,6 @@ groups:
           summary: "env={{ $labels.env }}：開票終態失敗率 {{ $value | humanizePercentage }}（> 10%）"
           description: "env={{ $labels.env }}：處置見 58 號 §12.5 R1／R3——看 invoice_amego_response_code_total 的 code 分佈：3040111（字軌不足 ⇒ 重試無效，通知賣家配號）與 3040174／3040177（稅額計算錯誤 ⇒ 我方 bug，停止重試、開 issue）是兩種完全不同的處置。全面故障時不要手動重試整批：逐筆重試只會把 attempt_count 燒到上限，讓本來會自己成功的那些永久失敗。"
 
-      # ⑥ 待開票積壓。門檻取 gt6h 而非 gt1h：INV.op 的完整退避序列（MaxAttempts=13、封頂 30 min）
-      #    覆蓋 ≈4.02 小時，gt6h 才能確保「本來會自己成功」的列已走完全程才亮燈。
-      #    ⚠️ 這兩個數字綁在一起：調大 INVOICE_ISSUE_MAX_RETRY 或 INVOICE_BACKOFF_MAX_SECONDS
-      #       而不動門檻，這條就開始誤報。
       - alert: InvoicePendingBacklog
         expr: invoice_pending_operations{age_bucket="gt6h"} > 0
         for: 1h
@@ -202,8 +125,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 筆開票工作積壓超過 6 小時"
           description: "env={{ $labels.env }}：先判「卡住」還是「來不及」（處置相反，見 58 號 §12.5 R3）。卡住＝invoice_amego_request_duration_seconds_count 完全不增加（最常見成因是 Scheduler.Start 傳錯 ctx：服務健康、/metrics 正常、一張發票都不會開、log 也沒有錯誤）⇒ rollout restart，重啟後仍不增加就是 code bug。來不及＝rate(M3)/max(M5) 佔比高 ⇒ 容量問題。租約被長期持有且持有者已死 ⇒ 什麼都不用做（120 秒到期自動回到候選集合）；禁止手動把 SENDING 改回 READY，那個副本可能還在打 AMEGO，改了就是重複開票。⚠️ **第三種成因與上面兩種的處置完全不同**：桶裡也含 `CANCEL_BLOCKED_UNKNOWN` 與 `CANCELLED_BY_ADMIN`（2026-09-04 補後者），這兩個狀態**沒有自動執行者也不該有**——它們在等兩位管理員。前者的唯一出邊是 ADM 端點 54 發起解鎖（要附取消證據）＋ 端點 55 由另一位覆核（J28→J29 同一交易）；後者是解鎖已發起、等第二個人。先用 `SELECT status FROM invoice_operations WHERE id=...` 分流：是這兩個狀態就去 ADM 做人，**不要查 AMEGO、不要 rollout restart**。"
 
-      # ⑦ 字軌本期快用完。expr 只用 M10（家數）不用 M9（最小值）：
-      #    「剛配到號段但本期尚未取用」的新賣家會把最小值拉低 ⇒ 告警長期紅著 ⇒ 被忽略。
       - alert: InvoiceTrackBalanceLow
         expr: invoice_track_low_sellers > 0
         for: 1h
@@ -214,7 +135,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 家賣家的字軌餘量低於警戒門檻"
           description: "env={{ $labels.env }}：字軌不足重試多久都不會好（AMEGO 回 3040111），且失敗高峰落在期初。處置：ADM 工作台查名單（刻意不在 metric label 裡——store_id 是無界基數）→ 通知賣家到財政部平台配號並匯入光貿。這是賣家的法定前置作業，平台無法代辦。"
 
-      # ⑧ §8.2.1「defer 例外必吞」設計的唯一可見形式：沒有 M14，「例外必吞」就等於「例外消失」。
       - alert: InvoiceAuditWriteFailing
         expr: increase(invoice_audit_write_failed_total[15m]) > 0
         for: 15m
@@ -225,8 +145,6 @@ groups:
           summary: "env={{ $labels.env }}：provider 稽核寫入失敗 {{ $value }} 次"
           description: "env={{ $labels.env }}：呼叫本身照常進行（刻意的：稽核寫入失敗永遠不可以讓一次開票失敗），但那些呼叫沒有留下可舉證的紀錄 ⇒ 若其中有爭議案件，我方無法證明送出了什麼。查 DB 可用性與 invoice_provider_audit_logs 的寫入權限。"
 
-      # ⑨ 保留期清理是維運 SQL、沒有任何程式會自動執行它 ⇒ 這條就是「有沒有人記得跑」的唯一機械檢查。
-      #    ⚠️ 閾值 1826 必須與 INVOICE_AUDIT_RETENTION_DAYS 同值；改了 env 沒改這裡＝保留期變成兩個數字。
       - alert: InvoiceRetentionOverdue
         expr: invoice_audit_oldest_row_age_days > 1826
         for: 6h
@@ -237,24 +155,6 @@ groups:
           summary: "env={{ $labels.env }}：最舊發票稽核列已 {{ $value }} 天，逾保留期 1826 天"
           description: "env={{ $labels.env }}：invoice_provider_audit_logs 最舊列年齡超過 INVOICE_AUDIT_RETENTION_DAYS（1826）。清理是維運 SQL，沒有任何程式會自動執行它。清理前先確認 58 號 §8.1.7 的未決項已由會計師確認起算點。"
 
-      # ⑮ inbox 裡沒有任何執行者會處理的列（58 §7.2.5 與 §14 C-1 早就載明、但一直沒有實作
-      #    的那條告警）。它同時是 §7.2.2（作廢／折讓 usecase）落地與否的**執行期訊號**：
-      #    在它落地之前，ORDER_REFUND_FINALIZED 的 DEFERRED／FAILED 列沒有自動執行者，
-      #    會在這裡逐日累積並指名 event_type。
-      #    ⚠️ 寫 backfill CLI／reconciliation job 來清它是明令禁止的（CLAUDE.md §22）：
-      #       歷史積壓走一次性維運 SQL（把它們標成 SKIPPED ＋ disposition），
-      #       新增的則靠把 §7.2.2 做完來排空。
-      # 折讓／作廢卡住（#3073）。
-      #
-      # 🔴 這條在 #3073 之前不需要存在：invoice_adjustments 全表零列。折讓執行軸落地
-      #    之後它開始有列，而 ADM 對 invoice_adjustments **零可見性**
-      #    ⇒ 一筆折讓卡住是完全無聲的：錢退了、憑證沒開、沒有人會知道。
-      #
-      # 判準 B「什麼會讓它變回 resolved」：人到 AMEGO 後台對帳之後把該列標掉
-      # ⇒ 需要人工介入，但**不是永久紅候選**（正常情況下這個數字是 0）。
-      #
-      # for: 1h 而非 6h：折讓是法定憑證且對應真實退款，買家的錢已經退了而稅務憑證沒開。
-      # 但也不是 30m —— FAILED_PERMANENT 的處置一定需要人判斷，太吵會讓人關掉它。
       - alert: InvoiceAdjustmentStuck
         expr: sum by (env, adjustment_type, status) (invoice_adjustment_stuck_rows) > 0
         for: 1h
@@ -275,15 +175,6 @@ groups:
           summary: "env={{ $labels.env }}：{{ $value }} 筆付款後修改請求卡在 REISSUE_FAILED"
           description: "env={{ $labels.env }}：**買家原本持有的合法發票已經作廢、新發票不存在，而那是平台的操作造成的**——58 §7.3.6 稱它為最嚴重的單一狀態，SLA 15 分鐘。處置：① 查 invoice_correction_requests 該列的 document_id，找它的替代票（invoice_documents.original_document_id = 該 document_id）與對應 operation ② 替代票的 operation 若在 FAILED_*，走 ADM 端點 52「安全重試」——那會在同一事務內把 correction 推回 VOID_REISSUE_IN_PROGRESS（R09），重開成功後自動落 COMPLETED ③ 替代票**已經 ISSUED** 而 correction 仍是 REISSUE_FAILED ⇒ 那是收尾漏了，走一次性維運 SQL 補 status／reissued_document_id／completed_at，**同一交易補一列 invoice_status_history**（裸 UPDATE 不留痕會讓下一個人看到假的軌跡）④ 無論哪一支，買家都要收到人話通知，不得沿用「處理中」通用文案。🔴 禁止寫 reconciliation job／backfill CLI 清它（CLAUDE.md §22）。⚠️ 既有的 InvoiceVoidWithoutReissue 守不到這一格：它看文件側，重試成功那一刻就熄滅，而 correction 那一列還卡著。"
 
-      # 行事曆鏡像過期（58 §5.1.14）。鏡像由單體推送。
-      #
-      # 🔴 兩個門檻是**兩個不同的失效模式**，不能只設一個：
-      #   -1 ＝ 從未收到推送（`invoice_business_day_coverage` 沒有列）。這是 critical。
-      #   > 48h ＝ 單體在推但連兩天失敗（invoice-service 連不到／單體今年沒有匯入）。
-      #
-      # 為什麼要告警而不是靠它自己恢復：鏡像過期的後果是**申訴 SLA 悄悄從 3 工作天
-      # 退成 14 自然日**，方向偏晚 ⇒ 不會有賣家來抱怨（對他們是好事），
-      # 也不會有任何錯誤。沒有這條規則，它可以壞上一整年沒人知道。
       - alert: InvoiceBusinessDayMirrorEmpty
         expr: min by (env) (invoice_business_day_mirror_age_seconds) < 0
         for: 30m
@@ -314,18 +205,6 @@ groups:
           summary: "env={{ $labels.env }}：invoice inbox 有 {{ $value }} 列 {{ $labels.event_type }}／{{ $labels.status }} 超過 7 天沒有推進"
           description: "env={{ $labels.env }}：這些列**沒有任何自動執行者**——不是「還在重試」。先看 event_type：① ORDER_PAID ⇒ INV.dl 兜底掃描應該要在動，查 invoice_inbox_events 的 next_attempt_at 與 last_error，以及該 pod 的 invoice.dl.* log ② ORDER_REFUND_FINALIZED ⇒ 58 §7.2.2 的作廢／折讓 usecase 尚未落地，INV.dl 刻意不掃它（AdjustmentApplier 是 Unimplemented），這些列要等該 usecase 上線後重放；cutover 之前的歷史積壓（對應訂單的 ORDER_PAID 從未進過本服務 inbox）走一次性維運 SQL 標 SKIPPED，禁止寫 backfill CLI ③ ORDER_CANCELLED ⇒ **這一格結構上不該出現任何列**：該 handler 全程單交易（58 §6.3.2.4），失敗時 inbox 列與業務寫入一起 rollback ⇒ 它只會是 PROCESSED 或根本不存在。看到它代表那個不變式破了（有人把 handler 拆成兩個交易，或有人手動插了列），先讀 code 再處置，**不要當成一般積壓去重放**。處置全文見 backend/docs/runbooks/invoice-inbox-stranded-runbook.md。"
 
-      # I8｜作廢後沒有重開後繼（58 §7 不變式表 I8，2026-08-31 補）。
-      #
-      # 設計書把 I8 的機制寫成「INV.dl 每 5 分鐘掃描告警（唯讀，不自動補償）」，
-      # 但先前**沒有任何指標也沒有任何告警**——不變式列在表上、卻沒有東西在看。
-      # 見 #2959（那一批「metric 只存在於 alert rule 裡」的反面：這一條是連 rule 都沒有）。
-      #
-      # 判準 B「什麼會讓它變回 resolved」：重開成功時後繼件出現、述詞當場不成立
-      # ⇒ 是會自動發生的事件，**不是永久紅候選**。
-      #
-      # for: 30m 而非 6h：作廢後沒有重開，買家手上那張發票已經失效而沒有替代品，
-      # 這是對外可見的錯誤狀態，不該讓它靜置半天。指標本身已含 15 分鐘寬限期
-      # （REISSUE 是「先作廢再開新件」兩步，中間那段是正常過程），所以這裡不必再加。
       - alert: InvoiceVoidWithoutReissue
         expr: invoice_void_without_reissue > 0
         for: 30m
@@ -336,16 +215,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 張發票已作廢但沒有重開後繼（58 I8）"
           description: "env={{ $labels.env }}：`status='VOIDED'` 且作廢超過 15 分鐘、correction chain 上沒有任何 `ISSUED` 後繼件。買家手上那張發票已經失效而沒有替代品。處置：① 查 `invoice_operations` 該 document 有沒有卡住的 REISSUE（`status` 非終態 ⇒ 看 `last_error` 與 `provider_code`）② 沒有 REISSUE operation ⇒ 作廢當下就沒開後續，讀 `invoice_status_history` 找是誰作廢的、為什麼 ③ 若是跨期（發票日期屬上一期且已過關帳日）⇒ 作廢會被 3050126 擋掉，正解是折讓不是重開，看 InvoiceCrossPeriodWindowClosed。**不要寫 backfill 自動補開**——重開會產生新的發票號碼與法定上傳期限，必須逐筆確認。"
 
-      # #2959 ⑧：document 停在 VOIDING 而沒有任何 worker 會推它。
-      #
-      # 與上面 InvoiceVoidWithoutReissue 的分工（兩支都要，涵蓋的是不同的失效）：
-      #   VoidWithoutReissue   作廢**完成了**（VOIDED），但沒有重開後繼 —— 買家手上沒有憑證
-      #   VoidingOrphaned      作廢**卡在半途**（VOIDING），沒有東西會讓它走完 —— 買家看到「處理中」
-      # 前者買家已經知道出事，後者買家還在等一句永遠不會變的話。
-      #
-      # for: 10m 比姊妹規則的 30m 短：VOIDING 的孤兒判定是**不變式**不是時間門檻
-      # （指標本身已排除所有仍在候選集合內的 operation），所以不需要再用等待時間
-      # 去過濾正常過程 —— 只需要濾掉「指標剛好在轉移瞬間被抓到」的抖動。
       - alert: InvoiceVoidingOrphaned
         expr: invoice_documents_voiding_orphaned > 0
         for: 10m
@@ -356,7 +225,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 張發票卡在 VOIDING 而沒有任何排程會推它"
           description: "env={{ $labels.env }}：`invoice_documents.status='VOIDING'` 但該文件沒有任何 VOID operation 還落在 INV.op 或 INV.rc 的候選集合裡 ⇒ 兩條出邊（→VOIDED、→ISSUED）都不會發生，買家面永遠顯示「處理中」。處置：① 查該 document 的 VOID operation 落在哪個終態 ② 若是 FAILED_PERMANENT／FAILED_RETRY_EXHAUSTED，人工判定該張發票在 AMEGO 端的真實狀態（invoice_query 的 invoice_type）③ 依實況把 document 推回 ISSUED 或推到 VOIDED，**不要**猜。"
 
-      # ⑩ ADM 查看買家個資的頻率。閾值上線首月以實測 P99 校準，校準前不得因為它吵而關掉。
       - alert: InvoicePiiRevealSpike
         expr: increase(invoice_admin_pii_reveal_total[15m]) > 20
         for: 15m
@@ -367,8 +235,6 @@ groups:
           summary: "env={{ $labels.env }}：ADM 於 15 分鐘內揭露發票個資 {{ $value }} 次"
           description: "env={{ $labels.env }}：撈同一時窗的 invoice_admin_audit_logs（action='INVOICE_PII_REVEAL'），依 actor_account_id 分組，逐列核對 reason_code／reason_detail 是否對得上一個真實的申訴／查證情境。⚠️ 它偵測不到走既有訂單端點看同一份資料的旁路 ⇒ 不得據此宣稱「沒有人大量看過買家資料」。"
 
-      # ⑪ 守 §8.1.5(e) 的 asset_reference 是否真的建立了。
-      #    ⚠️ AMEGO 的 invoice_file 只能查 180 天內，超過就再也抓不回來 ⇒ 時效性很硬。
       - alert: InvoicePdfMissing
         expr: increase(invoice_documents_pdf_missing_total[1h]) > 0
         for: 1h
@@ -379,8 +245,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 次讀取發票 PDF 時發現物件不存在"
           description: "env={{ $labels.env }}：最可能的成因是上傳時沒建 asset_reference、7 天後被 media GC 連同 R2 物件刪除。處置：立即確認上傳路徑有無建立 reference，並對近 180 天內的缺件重新抓檔（超過 180 天 AMEGO 也查不到了）。"
 
-      # ⑫ 真實業務異常，不是技術故障。折讓累計已被 clamp 到 invoiced_total（法定不變式），
-      #    折讓本身沒有被擋。哪一筆在同時刻的 Error log 裡（M16 無 label），不在 metric label 裡。
       - alert: InvoiceRefundExceedsInvoiced
         expr: increase(invoice_refund_exceeds_invoiced_total[1h]) > 0
         for: 1h
@@ -391,16 +255,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 筆累計退款超過已開票金額"
           description: "env={{ $labels.env }}：成因通常是同一張訂單開了兩張售後單而 refundable_amount 沒有互扣。處置：查該訂單的 after_sale_cases 與 financial_logs；哪一筆看同時刻的 Error log（event invoice.allowance.refund_exceeds_invoiced，帶 order_no／store_id／operation_id／correlation_id ＋ cumulative_refund_amount／invoiced_total／clamped_to）。"
 
-      # ⑬ 發票事件發不出去 ⇒ 下游通知不會送達。
-      #    本服務只有一張 outbox 表（invoice_outbox_events），expr 仍保留 by (outbox_name)
-      #    因為 pkg/outbox 的該 label 是 worker 名不是表名（本服務共九個名字）。
-      #
-      # 🔴 這條的鑑別力依賴一個**程式面的不變式**：耗盡重試的列走「停泊」而不是
-      #    `SET status='failed'`（internal/worker/outbox_worker.go 的 outboxRepo.MarkFailed
-      #    → domain.OutboxRepository.Park）。outbox_oldest_pending_age_seconds 的來源查詢
-      #    述詞是 status='pending'，所以一旦有人把終態旗標改回去，那一列會在**真正卡死的
-      #    那一刻**退出這個 gauge ⇒ 本告警由 firing 轉 resolved，方向完全相反。
-      #    守它的是 TestOutboxWorker_RetryExhaustionParksInsteadOfFlaggingTerminal。
       - alert: InvoiceOutboxLag
         expr: max by (env, outbox_name) (outbox_oldest_pending_age_seconds{outbox_name=~"invoice_.*"}) > 600
         for: 15m
@@ -411,11 +265,6 @@ groups:
           summary: "env={{ $labels.env }}：發票 outbox（{{ $labels.outbox_name }}）最舊未派送列已 {{ $value }} 秒"
           description: "env={{ $labels.env }}：先分兩種。① 還在正常退避（outbox_failed_total 沒有增量）⇒ 一般不需人工解鎖，lease 到期即回到候選集合。② 已耗盡重試而停泊（outbox_failed_total 同步上升）⇒ 那一列每小時重試一次、**修好成因之後會自己排空**，所以要做的是修成因不是動資料：看該列的 last_error（publish 失敗 ⇒ 查 broker 與 infra/mq/topology 有沒有這個 exchange／routing key；notifyrouting unmarshal 失敗 ⇒ payload 落庫時就壞了，走 58 號 §12 的重置 SQL）。⚠️ 這個 gauge 只看得到 status='pending' 的列：若它降下來而問題沒解決，先確認不是有人把耗盡重試改回終態旗標（見本規則上方紅字）。久留不去的列另有 InvoiceOutboxStranded。"
 
-      # ㉔ outbox 裡「沒有任何執行者會完成它」的列（M31）。與 ⑬ 的分工：
-      #    ⑬ 是**時效**告警（積壓多久），15 分鐘就響、成因多半可自癒；
-      #    ㉓ 是**存量**告警（有幾列已經沒救），它不會因為停泊重試而自己消失。
-      #    兩者缺一：只有 ⑬ 的話，一列被維運 SQL 隔離成 'failed' 之後會完全無聲
-      #    （它同時退出 pending 述詞）；只有 ㉓ 的話，broker 短暫不可用要等 7 天才看得到。
       - alert: InvoiceOutboxStranded
         expr: sum by (env, event_type, status) (invoice_outbox_stranded_rows) > 0
         for: 6h
@@ -426,7 +275,6 @@ groups:
           summary: "env={{ $labels.env }}：invoice outbox 有 {{ $value }} 列 {{ $labels.event_type }}／{{ $labels.status }} 不會再被派送"
           description: "env={{ $labels.env }}：這些列**沒有任何自動執行者**，不是「還在重試」。先看 status：① failed ⇒ 只可能是維運 SQL 隔離出來的（程式已不再寫這個值），查當初隔離的理由是否已排除，排除了就把它改回 'pending' 並把 next_attempt_at 設成 now，下一輪 5 秒內就會重發 ② pending 且超過 7 天 ⇒ 停泊了一整週還沒好，看 last_error：publish 失敗查 broker 與 infra/mq/topology 的 exchange／routing key 是否存在；notifyrouting 解不開 payload 代表落庫時就壞了，走 58 號 §12 的重置 SQL。⚠️ 禁止寫 backfill CLI／reconciliation job 來清它（CLAUDE.md §22）：能自動化的部分已經是停泊重試本身。"
 
-      # ⑭ 一則訂單付款或退款事件耗盡重試後進 DLQ ＝ 那張訂單沒有開票（或那筆退款沒有折讓）。
       - alert: InvoiceEventDeadLettered
         expr: increase(mq_consume_total{queue=~"invoice\\..*",result="dlq"}[5m]) > 0
         for: 5m
@@ -437,8 +285,6 @@ groups:
           summary: "env={{ $labels.env }}：發票 queue {{ $labels.queue }} 有 {{ $value }} 則訊息進入 DLQ"
           description: "env={{ $labels.env }}：處置見 58 號 §12.5 R7：① 先判定失敗原因，修好之後才重放（直接重放一個必然失敗的訊息只會再進一次 DLQ）② 取 payload 用 management API 且 ackmode=reject_requeue_true 才不會消耗掉 ③ 重放前必須確認去重鍵沒有被清掉——安全性由 invoice_inbox_events 的 uq_invinbox_business_key 保證，有人把整列刪了就會對同一筆退款開出第二張折讓單。"
 
-      # ⑰ 人工處理量超出負荷。門檻必須與 INVOICE_MANUAL_CAPACITY_PER_DAY 同值。
-      #    selector 與 ⑤ 及 recording rule invoice:issue_bad:increase5m 逐字相同。
       - alert: InvoiceManualBacklogExceedsCapacity
         expr: |
           sum by (env) (increase(invoice_issue_total{
@@ -451,12 +297,6 @@ groups:
           summary: "env={{ $labels.env }}：24 小時內有 {{ $value }} 張發票進入需人工處理的終態"
           description: "env={{ $labels.env }}：超過 INVOICE_MANUAL_CAPACITY_PER_DAY（20）。每一筆都是一張沒開出去的稅務憑證，B2C 法定期限最保守只有 48 小時。處置見 58 號 §12.5 R3／R4：先看 invoice_amego_response_code_total 的 code 分佈判斷是不是單一成因（3040111 ⇒ 通知賣家；3040174/3040177 ⇒ 我方稅額映射 bug，修完可批次重試）。不得以調高門檻作為處置。"
 
-      # ⑱ 下期字軌配額不足。只在雙月的 16 日成立（財政部 18 號開始配號、依本期已取用本數決定，
-      #    調整須在 18 號前申請 ⇒ 留兩天給 ADM 通知賣家）。PromQL 時間函式以 UTC 計，+28800 校正為 UTC+8。
-      # (a) 指標放最左邊：and 保留左手邊的 label 與值，$value 才會是賣家家數
-      # (b) 用 == 不用 == bool：== bool 回 0/1 而樣本仍存在 ⇒ and 只看「有沒有樣本」⇒ 條件永遠成立
-      # (c) 日曆判定寫成 `and on() (<expr>)`：on() 的參數是 label 名清單不是述詞，
-      #     寫成 `and on (<expr>)` 是語法錯（設計書 §9.3.3 的片段即此形，已回報）
       - alert: InvoiceTrackNextPeriodInsufficient
         expr: |
           invoice_track_next_period_insufficient_sellers > 0
@@ -470,10 +310,6 @@ groups:
           summary: "env={{ $labels.env }}：{{ $value }} 家賣家的下期字軌配額不足以支撐目前開票量"
           description: "env={{ $labels.env }}：下期配到的本數 × 50 < 本期實際開立張數 × (1 + INVOICE_TRACK_GROWTH_HEADROOM)。處置：ADM 工作台取出名單（不在 metric label 內），通知賣家在雙月 18 號前向財政部申請調整配號。過了 18 號只能等下下期，中間那一期會在期中撞 3040111 而重試無效。"
 
-      # ⑲ 排程 worker 飽和。pkg/outbox.Worker 是嚴格序列的，真正的吞吐上界是
-      #    min(FetchBatch/interval, 1/單筆耗時)，遠低於 AMEGO_CLIENT_RATE_LIMIT_QPS
-      #    ⇒ ② 的「速率逼近上限」在單副本時幾乎不可能觸發，先撞到的是這一條。
-      #    比對標籤必須含 env：只 on(worker) 會讓 dev 的耗時去除以 prod 的 interval ⇒ many-to-many 查詢失敗。
       - alert: InvoiceWorkerTickSaturated
         expr: |
           (
@@ -490,10 +326,6 @@ groups:
           summary: "env={{ $labels.env }}：worker={{ $labels.worker }} 的 tick 耗時已達 interval 的 {{ $value | humanizePercentage }}"
           description: "env={{ $labels.env }}：tick 耗時逼近 interval 代表已接近吞吐上界，due 的列開始排隊（症狀是延遲不是錯誤，沒有 error log）。處置見 58 號 §9.2.2：先調 FetchBatch，再考慮併發，最後才是 replicas；調 replicas 前必須先處理 limiter 是 per-pod 的問題（② 的 max 要改成 sum）。"
 
-      # ⑳ 跨期關帳窗口將關（關帳日是台北時間跨期後單月 5 日 23:59:59）。
-      #    窗口判定在 M20 產生端依台北時間的日決定，PromQL 不做日曆運算
-      #    （PromQL 沒有時區安全的日曆函式，用 UTC 算會在每兩個月的邊界日剛好錯 8 小時，
-      #     而那正是本指標唯一有意義的那幾天）。
       - alert: InvoiceCrossPeriodWindowClosing
         expr: invoice_cross_period_pending{window="closing"} > 0
         for: 1h
@@ -504,8 +336,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 筆跨期調整卡在關帳窗口內（剩不到 3 天）"
           description: "env={{ $labels.env }}：發票日期屬上一期、且仍有非終態 VOID／ALLOWANCE／VOID_ALLOWANCE operation。過了就只能走折讓或聯繫光貿人工開權限，作廢會被 3050126 擋掉。處置：逐筆看是卡在我方（查 invoice_pending_operations 與 InvoiceIssueFailureRateHigh）還是卡在賣家（字軌不足）。"
 
-      # ㉑ 窗口已關（台北時間單月 6 日起），不會自己好。
-      #    ⚠️ 長期紅著代表「有人一直沒去處理」，不是誤報。
       - alert: InvoiceCrossPeriodWindowClosed
         expr: invoice_cross_period_pending{window="closed"} > 0
         for: 1h
@@ -516,8 +346,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 筆跨期調整已錯過關帳窗口"
           description: "env={{ $labels.env }}：作廢已不可行，出路是全額折讓 g0401 或聯繫光貿人工開權限。處置：ADM 逐筆改走折讓；改完 operation 進終態本 series 才歸零。若判定該批確實無法處理，正確做法是把那些 operation 推進終態並在 invoice_admin_audit_logs 留理由，不是把告警靜音。"
 
-      # ㉒ 字軌已用盡。與 ⑦ 是兩件事：⑦ 是「快用完了，去配號」，㉒ 是「已經完全開不出票了」。
-      #    expr 用 M21（家數）不用 M9（最小值），理由同 ⑦。
       - alert: InvoiceTrackExhausted
         expr: invoice_track_exhausted_sellers > 0
         for: 15m
@@ -528,17 +356,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 家賣家的字軌已完全用盡，一張票都開不出來"
           description: "env={{ $labels.env }}：remaining == 0 或當期字軌 status ∈ {3 過期, 9 用畢}。AMEGO 回的 3040111 重試多久都不會好 ⇒ operation 轉 SELLER_ACTION_REQUIRED。處置同 ⑦（ADM 查名單 → 通知賣家配號 → 匯入光貿）。⚠️ 同時看 InvoiceStatutoryDeadlineApproaching／Overdue——字軌用盡期間累積的未開立發票，法定期限照樣在倒數。"
 
-      # ㉕ 停在 AWAITING_MANUAL 而**法定上傳期限已到或將到**的文件（M32）。
-      #    與 ③ 的分工是**交棒**不是重疊：ISSUE_FAILED → AWAITING_MANUAL 是合法轉換，
-      #    該列在翻過去的那一刻退出 invoice_statutory_deadline_pending ⇒ 若沒有這一條，
-      #    InvoiceStatutoryDeadlineOverdue 會在票還沒開出去的情況下由 firing 轉 resolved
-      #    （2026-08-31 於真 DB 上以 exporter 查詢原文坐實，見
-      #     internal/repository/postgres/awaiting_manual_blindspot_integration_test.go）。
-      #    ⚠️ 它同時是這一整類的**唯一**訊號：AWAITING_MANUAL 不建 operation ⇒ M6／⑥ 看不到，
-      #       invoice_issue_total 一次都不會加 ⇒ ⑤ 與 ⑰ 也看不到。
-      #    ⚠️ 長期紅著代表「有人一直沒去做判定」，不是誤報（同 ㉑）。排空路徑是三個真實的 ADM
-      #       動作：ResumeFromManual（回自動線）／MarkResolvedExternally（賣家自行開立）／
-      #       CancelBeforeIssue（確認不需開立）。把它靜音等於把一張沒開的稅務憑證藏起來。
       - alert: InvoiceAwaitingManualDeadlineAtRisk
         expr: invoice_documents_awaiting_manual{bucket=~"overdue|lt2h|lt6h"} > 0
         for: 15m
@@ -549,11 +366,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 張待人工判定的發票已逾或逼近法定上傳期限（bucket={{ $labels.bucket }}）"
           description: "env={{ $labels.env }}：這些文件**不在自動線上**——沒有 operation、沒有重試、沒有任何程式會推進它們，只有 ADM 做判定才會動。逐筆走 ADM 工作台端點 50 的 NEEDS_MANUAL 分頁——⚠️ **但那一頁看不到零 operation 的那些**（端點 50 是 invoice_operations INNER JOIN invoice_documents，job-first；而自動線落 AWAITING_MANUAL 時 operation 根本不建）。那一類走 A12 文件查詢（端點 47）→ A13 詳情（端點 48）→「送回自動線」（端點 73 `POST /admin/invoices/documents/{id}/manual_resolutions`，它會補建那件缺席的 ISSUE operation）。下面那支名單 SQL 兩類都查得到。依 manual_reason_code 分流：TAX_SPLIT_MISMATCH／B2B_TAX_MISCALC／NEGATIVE_* 這類是**我方 code bug**（修完可批次 ResumeFromManual 回自動線）；CONSOLIDATED_ORDER／PLATFORM_FUNDED_DISCOUNT 是業務規則未定，需要裁決；ISSUER_RETIRED 只能走賣家自行開立回報。名單 SQL：SELECT id, source_ref, manual_reason_code, statutory_deadline_at FROM invoice_documents WHERE status='AWAITING_MANUAL' ORDER BY statutory_deadline_at。⚠️ 逾期是行為罰 2%／2.5%／3%（一年內第 1／2／3 次，上限 100 萬），罰的是賣家，處置同 ③ 的第 ③ 點：主動通知他。"
 
-      # ㉖ 待人工判定的存量（不分期限）。與 ㉕ 的分工同 ㉔／⑬：
-      #    ㉕ 是**時效**（快來不及了），㉖ 是**存量**（積了多少沒人處理）。
-      #    門檻與 ⑰ 的 INVOICE_MANUAL_CAPACITY_PER_DAY（20）同值：兩者一起看才分得出
-      #    「今天進來太多」（⑰，counter）與「一直沒人清」（㉖，gauge）——⑰ 的 24h increase
-      #    會隨時間衰減回 0，而積壓不會。
       - alert: InvoiceAwaitingManualBacklog
         expr: sum by (env) (invoice_documents_awaiting_manual) > 20
         for: 6h
@@ -564,27 +376,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 張發票積在待人工判定佇列"
           description: "env={{ $labels.env }}：超過 INVOICE_MANUAL_CAPACITY_PER_DAY（20）且已持續 6 小時 ⇒ 清的速度追不上進的速度。先看 manual_reason_code 的分佈（名單 SQL 見 ㉕）：集中在單一理由碼代表是一個可批次修的成因，分散代表是容量問題。⚠️ 不得以調高門檻作為處置（同 ⑰）；也不得把它們推進終態來讓數字降下來——CancelBeforeIssue 是「確認本單不需開立」不是「清佇列」，用錯會變成漏開發票。"
 
-      # ㉗ 未結案的買家申訴（M33）。與 ㉕／㉖ 是**同一個 root cause 的第二張表**：
-      #    「在等某個人」的狀態沒有任何指標數得到。2026-08-31 盤點時 `invoice_complaints`
-      #    整張表在 sql_exporter 與本檔的命中數皆為 0。
-      #    ⚠️ 門檻取「建案超過 7 天」而不是各狀態自己的到期欄：SLA 是 3 個工作天
-      #       （sla_due_at），7 天已涵蓋連假；更重要的是 ESCALATED_TO_ADM **連一個時間欄
-      #       都沒有**，用到期欄當判準會讓最需要看見的那一格落進空隙。
-      #    ⚠️ 一則申訴卡住 ＝ 一位買家始終沒拿到法定憑證，而賣家那邊的違規計數
-      #       （90 天 3 次停權）也停在未定 —— 對雙方都不公平，兩邊都要靠這條才看得見。
-      # 賣家稅務資格屆期待複審（#3261 ③ 的告警面，2026-09-09 補）。
-      #
-      # 🔴 為什麼一定要有這條：`approval_valid_until` 屆滿**刻意不改狀態**
-      # （CountApprovalRecheckDue 的 SQL 註解逐字：「DB 就是 SSOT，不需要 worker 改狀態、
-      # 不需要事件、更不需要『已通知』旗標」）⇒ 除了這支指標之外**沒有第二個訊號來源**。
-      # 指標本身在 #3261 才接上（在那之前那支查詢零呼叫端、metric 名全 repo 零命中）。
-      #
-      # 門檻取 > 0 而不是某個家數：資格過期的賣家繼續開票是稅務資格問題，一家也不該放著。
-      # for: 24h 而不是分鐘級——它是「該安排複審了」不是「現在出事了」，而 A03 分頁是
-      # 人每天看的工作台，不需要把人從床上叫起來。
-      #
-      # 判準 B「什麼會讓它變回 resolved」：ADM 完成複審並更新 approval_valid_until
-      # ⇒ 需要人工介入，但**不是永久紅候選**（正常情況下這個數字是 0，dev 實測即 0）。
       - alert: InvoiceSellerApprovalRecheckDue
         expr: invoice_seller_approval_recheck_due > 0
         for: 24h
@@ -595,10 +386,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 家賣家的發票稅務資格已屆期待複審"
           description: "env={{ $labels.env }}：`seller_tax_profiles.approval_valid_until` 已過期而尚未複審。**該欄屆滿不改狀態**（刻意設計），所以除了本告警之外沒有任何東西看得到它——沒有這條規則，資格過期可以無聲地持續一整年。處置：ADM A03「屆期待複審」分頁逐家複審 → 通過就更新 `approval_valid_until`、不通過走既有的資格撤銷流程。⚠️ **不要用「把 approval_valid_until 往後推」來讓數字降下來**：那等於替賣家做了複審，而複審要看的是他的稅籍與字軌現況。名單 SQL：`SELECT issuer_id, review_status, approval_valid_until FROM seller_tax_profiles WHERE approval_valid_until <= now() ORDER BY approval_valid_until`。"
 
-      # 平台 AMEGO 憑證只設了一半（#3269）。severity=warning 而非 critical：它不會讓
-      # 任何一張發票開錯，只是把「載具打錯」的發現時點從輸入當下推遲到付款之後。
-      # for: 15m 而非更短——這是配置狀態，服務重啟後才會變，短視窗只會在每次 rollout
-      # 時抖一下。
       - alert: InvoicePlatformCredentialIncomplete
         expr: invoice_platform_credential_incomplete > 0
         for: 15m
@@ -609,36 +396,12 @@ groups:
           summary: "env={{ $labels.env }}：平台 AMEGO 憑證只設了一半，手機條碼驗證已靜默停用"
           description: "env={{ $labels.env }}：`AMEGO_PLATFORM_INVOICE` 有值但 `AMEGO_PLATFORM_APP_KEY` 沒有（後者是 optional secret ⇒ 缺它是**合法啟動狀態**）。後果：買家在常用發票資料送出一個無效的手機條碼時，入口層驗證整段跳過 ⇒ HTTP 200 建立成功、零錯誤、零 log（2026-09-08 dev 實測）。⚠️ **這不是「發票會開錯」**——開票前那一層（PR #3258）仍然有效，錯的載具不會真的開出去；差別是買家要到**付款之後**才知道打錯，而那時只剩「轉人工」。處置：backend#3269——向光貿取得正式 App Key、放進該環境 env 來源後重新部署該環境。⚠️ 憑證**填錯字**這一支看不出來（gauge 只驗配對缺一半），那要看 M3 `invoice_amego_response_code_total`。⚠️ 也**不要**把 AppKey 改成必填來讓它消失：prod 現在就缺，改必填會讓 prod 一部署就 boot 失敗——那是把靜默失效換成全服務中斷。"
 
-      # ㉙ M34 的告警面，也是 §4.5.8 把 AMEGO_PLATFORM_INVOICE 放寬成選填的**配套條件**。
-      # 沒有它，放寬的淨效果只是把一個吵鬧的失敗（boot 起不來）換成一個安靜的失敗
-      # ——那正是 06-no-small-tails.md §3.9 第 6 種外殼。
-      #
-      # 🔴 `and ... == 0` 那一段是刻意的：M34＝0 有兩個成因，而「只有一半」已由上面的
-      # InvoicePlatformCredentialIncomplete 以更精確的處置接走 ⇒ 兩條**互斥**，同一個配置
-      # 錯誤不會同時點亮兩條（兩條都響時人只會看其中一條，而那一條不一定是對的）。
-      # 剩給本條的就是「兩半都沒設」那一格 —— #3230 放寬必填後 prod 正好落在這裡。
-      #
-      # ⚠️ 它說的是「買家送的手機條碼沒有被驗過存在性」，**不是**「平台開票停了」：
-      # 平台開票的 AppKey 來自 DB（usecase/submit.go 的 accounts.GetByIssuer +
-      # WithDecryptedCredential），不是這兩個 env。
-      # ⚠️ 憑證補齊之前它會持續紅著，**那是正確的**（同 ㉑／㉕／㉖）：它說的是「有一件事
-      # 一直沒做」而不是誤報 ⇒ 不得靜音。
-      # ⚠️ 它偵測不到「AppKey 填錯字」（兩支指標都會是綠的）⇒ 不得據此宣稱平台憑證是對的，
-      # 那要看 M3 invoice_amego_response_code_total。
       - alert: InvoiceMobileBarcodeVerifierDisabled
         expr: max by (env) (invoice_mobile_barcode_verifier_enabled) == 0 and max by (env) (invoice_platform_credential_incomplete) == 0
         for: 1h
         labels:
           severity: warning
           channel: business
-          # 🔴 投遞節奏，不是嚴重度（#3269）。本條在憑證補齊之前**恆為 firing**，
-          # 而 channel=business + env=prod 的預設 repeat_interval 是 30m ⇒ 48 則/天。
-          # 那不是「提醒」是「洗版」——同一個頻道還要承載 InvoiceEventDeadLettered
-          # 這類 critical，讓一條永遠紅的 warning 以 48 次/天 蓋過它們，比本條沒掛更危險
-          # （02-judgment.md §2.1.2：假的保證排擠掉真的警覺）。
-          # ⚠️ 這**不是**靜音：告警照樣 firing、Grafana 照樣看得到、resolved 照樣即時通知，
-          # 只有「重複提醒」的間隔從 30m 變成 24h。description 的「不得靜音」仍然成立。
-          # ⚠️ 貼這個 label 的門檻見 scripts/check-alert-cadence.py（必須有 open issue 追蹤）。
           cadence: daily
         annotations:
           summary: "env={{ $labels.env }}：手機條碼載具的存在性驗證沒有掛上"
@@ -654,22 +417,6 @@ groups:
           summary: "env={{ $labels.env }}：有 {{ $value }} 則買家發票申訴超過 7 天未結案（status={{ $labels.status }}）"
           description: "env={{ $labels.env }}：先看 status —— ① OPEN 超過 7 天代表賣家沒回覆而 K04／K05 的 SLA 掃描器尚未落地（internal/worker/deadline_worker.go 檔頭列了這件事），需人工把它推進 OVERDUE 並計違規 ② SELLER_RESPONDED 代表買家異議期（72h）早已屆滿而 K06 的自動 RESOLVED 尚未落地 ③ OVERDUE 代表已逾期但沒人升級 ④ ESCALATED_TO_ADM 代表**在等 ADM 裁決**，而這個狀態連一個到期時間欄都沒有，除了本告警之外沒有任何東西看得到它。名單 SQL：SELECT id, document_id, issuer_id, status, created_at, sla_due_at FROM invoice_complaints WHERE status IN ('OPEN','SELLER_RESPONDED','OVERDUE','ESCALATED_TO_ADM') ORDER BY created_at。⚠️ 不得以「把它們推進終態」來讓數字降下來——但**理由不是違規計數**：`CountConfirmedViolationOrders` 的述詞是 `status = 'VIOLATION_CONFIRMED'` 單值，**RESOLVED 不計入**（2026-09-08 實查 SQL＋端點 60 回應的 `violationCountIn90Days` 均證實；本行原本寫「兩者都會寫進違規計數」是錯的，而那個錯會讓人在裁決時高估 DECIDE_RESOLVED 的代價）。真正的理由是：判 RESOLVED 或 VIOLATION_CONFIRMED 都是**替買賣雙方做出實質裁決**（前者等於認定賣家已盡責、買家的申訴到此為止），那是人的判斷，不是為了讓指標歸零。"
 
-  # ── Gateway 業務碼吞碼／逃逸（bizcarrier，2026-08-31）──────────────────
-  #
-  # 背景：EnvelopeGuardInterceptor 對 preserveData 碼（結帳 4001/4091/4092、
-  # 發票 9310/9324/9326/9331/9342/9344/9347）刻意不轉成 gRPC error —— 因為
-  # status.Error 只帶得動一個字串，data 會蒸發。代價是 handler 若不自己檢查
-  # resp.GetCode()，非零業務碼會被寫成 code:0 的成功回應。端點 44 就是這樣讓
-  # AMEGO 憑證驗證失敗（9331）變成「檢測成功」的。
-  #
-  # gateway/internal/bizcarrier 讓 response 層自動改寫，把 71 個「記得寫 if」
-  # 的義務變成 1 個機制。這兩支計數器是它的兩個出口：
-  #   swallowed = 攔下來了（correctness 已保住，但那支 handler 該補守門）
-  #   escaped   = 攔不到（回應根本沒經過 internal/response）
-  #
-  # ⚠️ 兩支都**不預先展開 label**：label 含 c.FullPath()（數百個路由值），
-  # 預展開會 cardinality 爆炸。它們是「不該發生」的計數器，序列出現本身即訊號。
-  # ⚠️ 因此本組偵測不到「gateway 停止被抓取」——那由 up{job=~".*gateway"} 承擔。
   - name: gateway-bizcode-alerts
     rules:
       - alert: GatewayBizCodeEscaped

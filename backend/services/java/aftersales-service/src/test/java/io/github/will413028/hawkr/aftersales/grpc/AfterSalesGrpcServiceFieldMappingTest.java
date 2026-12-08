@@ -35,21 +35,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-/**
- * 2026-05-22 逆物流退貨政策修訂 — AfterSalesGrpcService 欄位映射測試。
- *
- * <p>覆蓋 case detail proto 的逆物流時間戳欄位映射：
- * <ul>
- *   <li>storeArrivedAt / storePickupDeadlineAt / sellerPickedUpAt</li>
- * </ul>
- * （autoCompleteReason / autoCompleteReasonLabel / canConfirmReceipt 已於 549889c1 status 拆分重構移除）
- *
- * <p>用 reflection 呼叫 private {@code buildDetailView}，避免拉 SpringBoot context（gRPC server / Nacos）。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSalesGrpcServiceFieldMappingTest {
-
     @Mock private AfterSaleCaseService caseService;
     @Mock private AfterSaleResolutionService resolutionService;
     @Mock private ReturnReceiptService returnReceiptService;
@@ -98,7 +86,6 @@ class AfterSalesGrpcServiceFieldMappingTest {
         buildDetailView.setAccessible(true);
     }
 
-
     @Test
     @DisplayName("detail 寫入 storeArrivedAt / storePickupDeadlineAt / sellerPickedUpAt 三個 timestamp")
     void detail_writesNewTimestampFields() throws Exception {
@@ -114,7 +101,6 @@ class AfterSalesGrpcServiceFieldMappingTest {
         assertNotEquals("", invokeGetter(detail, "getSellerPickedUpAt"));
     }
 
-
     private AfterSaleCaseEntity baseEntity(String caseNo, String status) {
         AfterSaleCaseEntity e = new AfterSaleCaseEntity();
         e.setCaseNo(caseNo);
@@ -129,7 +115,6 @@ class AfterSalesGrpcServiceFieldMappingTest {
         return e;
     }
 
-    /** 透過 reflection 取 proto getter（避免顯式 import proto class 增加耦合） */
     private Object invokeGetter(Object detail, String getterName) throws Exception {
         Method m = detail.getClass().getDeclaredMethod(getterName);
         m.setAccessible(true);

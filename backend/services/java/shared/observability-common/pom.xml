@@ -45,14 +45,12 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- 共用核心模組（GrpcAuthContext、GrpcAuthClientInterceptor） -->
         <dependency>
             <groupId>io.github.will413028.hawkr</groupId>
             <artifactId>common-core</artifactId>
             <version>1.0.0</version>
         </dependency>
 
-        <!-- Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
@@ -63,21 +61,18 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Spring AMQP (RabbitMQ) - optional -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
             <optional>true</optional>
         </dependency>
 
-        <!-- Spring Boot Actuator (供 ComponentReadinessHealthIndicator 使用，scope=provided 由各服務自行帶) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
             <scope>provided</scope>
         </dependency>
 
-        <!-- gRPC -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-api</artifactId>
@@ -95,7 +90,6 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- gRPC Spring Boot Starter - for global interceptor registration -->
         <dependency>
             <groupId>net.devh</groupId>
             <artifactId>grpc-spring-boot-starter</artifactId>
@@ -103,7 +97,6 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- OpenTelemetry -->
         <dependency>
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-api</artifactId>
@@ -117,52 +110,44 @@
             <artifactId>opentelemetry-sdk</artifactId>
         </dependency>
 
-        <!-- Micrometer Tracing → OTel 橋接 -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-otel</artifactId>
             <version>${micrometer-tracing.version}</version>
         </dependency>
 
-        <!-- Micrometer Prometheus Registry（搭配 observability-defaults.properties 的 actuator 設定） -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
-        <!-- OpenTelemetry OTLP Exporter -->
         <dependency>
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- OpenTelemetry SDK 自動配置 -->
         <dependency>
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-sdk-extension-autoconfigure</artifactId>
         </dependency>
 
-        <!-- SLF4J for MDC -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
         </dependency>
 
-        <!-- Logstash Logback Encoder for JSON logging -->
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
             <version>7.4</version>
         </dependency>
 
-        <!-- AOP Alliance for MethodInterceptor -->
         <dependency>
             <groupId>aopalliance</groupId>
             <artifactId>aopalliance</artifactId>
             <version>1.0</version>
         </dependency>
 
-        <!-- Jakarta Annotation -->
         <dependency>
             <groupId>jakarta.annotation</groupId>
             <artifactId>jakarta.annotation-api</artifactId>

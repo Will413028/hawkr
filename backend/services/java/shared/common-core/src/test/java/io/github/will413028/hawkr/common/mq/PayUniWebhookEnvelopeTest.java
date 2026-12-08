@@ -6,13 +6,7 @@ import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * PayUniWebhookEnvelope 單元測試
- *
- * 覆蓋：標準 envelope、裸 payload、欄位缺失、空 body、payloadField 便利方法
- */
 class PayUniWebhookEnvelopeTest {
-
     @Test
     void parseStandardEnvelope() {
         String json = """

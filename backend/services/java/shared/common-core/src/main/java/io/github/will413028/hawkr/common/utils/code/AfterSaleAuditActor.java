@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 售後稽核日誌操作者類型。獨立於 AccountType（前者表「稽核行為的觸發者」，後者表「使用者帳號類型」）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum AfterSaleAuditActor implements CodeMeta {
 
     BUYER("BUYER", "8401", "買家", "買家行為觸發"),

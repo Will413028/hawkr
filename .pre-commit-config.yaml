@@ -1,10 +1,6 @@
-# repo 管理的本機 git hook。clone 之後執行一次：pre-commit install
-# 既有 clone 要重跑一次，才會裝上 pre-commit、commit-msg 與 pre-push 的 hook type。
-# CI 用同一支腳本檢查推上來的 commit（.github/workflows/commit-messages.yml）。
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
 repos:
-  # 規則與上限在 .agentfile-lint.toml；掃全部追蹤的 AGENTS.md，所以不傳檔名。CI 同一份：.github/workflows/repo-hygiene.yml。
   - repo: https://github.com/Will413028/agentfile-lint
     rev: c43d985cf02d1134c31d11e755d0e12c2990b442 # v0.17.0
     hooks:
@@ -25,7 +21,6 @@ repos:
         stages: [pre-push]
         pass_filenames: false
         always_run: true
-      # 只掃要推的範圍，離線且很快；沒裝 gitleaks 時只警告（CI 掃完整歷史）。
       - id: gitleaks-pre-push
         name: gitleaks（要推的 commit）
         entry: bash scripts/pre-push-gitleaks.sh

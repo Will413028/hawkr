@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * ADM 審核賣家稅務資格時的風險提示。**封閉三值，沒有「其他」**——沒有定義的風險標記等於沒有標記（58 §6.1.12 逐字）。⚠️ 這些是**提示不是駁回理由**（`58A` §B-3.5 逐字：`TAX_ID_MISMATCH_KYC` 只是「提醒有差異」）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceTaxRiskFlag implements CodeMeta {
 
     TAX_ID_MISMATCH_KYC("TAX_ID_MISMATCH_KYC", "TAX_ID_MISMATCH_KYC", "統編與實名資料不符", "申請填寫的統編與賣家 KYC 認證單上的統編不同；提示 ADM 追問，不是駁回理由"),

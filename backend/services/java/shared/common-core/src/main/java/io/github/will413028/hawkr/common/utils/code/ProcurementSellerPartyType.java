@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 買家比較清單上那一列回價來自哪一種賣家身分（#2538 wire 契約 §6.3）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementSellerPartyType implements CodeMeta {
 
     PLATFORM_STORE("PLATFORM_STORE", "PLATFORM_STORE", "平台賣家", "有平台 store 身分，`storeCode` 可用於賣家頁連結"),

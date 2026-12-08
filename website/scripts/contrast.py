@@ -1,31 +1,4 @@
 #!/usr/bin/env python3
-"""website 與 admin 色票的前景色 × 背景色 WCAG 對比檢查，website CI 以 `pnpm run contrast:check` 當常駐閘門（任何不合格或解不出來的組合即 exit 1）。
-
-新增或改動 token 時，先看有沒有被現有的組合表（如 WEB_SURFACES、WEB_TEXT、STATUS_PAIRS）涵蓋，沒有就在對應的表加一組（以 token 名稱解析值，不寫死色碼）；掃描涵蓋的目錄改了，同步 website-ci.yml 的 paths。
-
-讀 website 與 admin 的 token 值（不寫死色碼）：
-  - website  styles/foundation/00-color-config.css、01-tokens-theme.css、styles/components/ui-kit.css
-  - admin    src/app/globals.css、src/styles/AdminVisualRefresh.css（側欄深底）
-
-另掃使用處：淡底（primary 的半透明選取底、surface-panel）上的強調文字必須用 text-accent-on-tint；違反就列出檔案與行號並 exit 1。
-另掃三類使用處（scan_usage_extra）：(a) 輔色（secondary）當文字色；(b) 透明度寫法的底（bg-hk-*/NN、rgb(var(--x-rgb) / a)）以白與 page 合成後的對比；(c) 暗色底上的主色文字與圖形（文字 4.5、圖形 3）。
-
-另掃第三類（scan_usage_text）：(1) 品牌色系的淺色 token（對白底 < 3:1，如 primarySoft）被用在文字 `color:`，
-同規則沒有夠深的底就不合格；(2) 掃 admin 的 CSS 與 TSX（admin 沒有暗色模式，只看亮色）；(3) 固定色（品牌色 token）的亮色規則沒有暗色覆寫時，在暗色 page／card／elevated 上也算一次
-（半透明底疊上去），TSX 的 `dark:bg-*` 群組與同變體的字色比對。
-限制（這支腳本是啟發式，不是語意分析）：
-  - 找「同 widget 的底」只往前看 14 行；CSS 只看同一條規則，不看祖先元素的底；找不到底的 on-dark 色只放行白、cream、inkOnDark 三個值。
-  - 狀態色（status-*、warning、danger…）與中性灰的文字不在 (1) 範圍（D11：狀態色保留原值）。
-  - (4) 的既有缺口記在 KNOWN_DARK_GAPS（每個檔的筆數，舊綠色時代就沒有暗色覆寫，值只是跟著換成橘；不得增加），不是已修好；新增的規則會被擋。
-  - 純裝飾字（DECORATIVE_SELECTORS）是明列的例外。
-  - TSX 只看字串字面值內的 Tailwind class，不看條件式組出來的 class。
-
-規則（WCAG 2.x）：一般文字 < 4.5 或非文字 UI 元件 < 3.0 就 exit 1；
-大字（>= 24px，或 >= 18.66px 粗體）門檻 3.0。狀態色（成功、警告、危險、資訊）值沒變，
-列在「狀態色（值未變，只列出不判定）」，不參與 exit code。
-
-用法：python3 contrast.py [--root <repo 根目錄>] [--quiet]
-"""
 
 from __future__ import annotations
 
@@ -40,7 +13,6 @@ DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def tracked_files(root: Path, directory: str, pattern: str = "*") -> list[Path]:
-    """git 追蹤中、位於 directory 之下、檔名符合 pattern 的檔（不掃 .gitignore 排除的 build 輸出）。"""
     out = subprocess.run(
         ["git", "ls-files", "-z", "--", directory],
         cwd=root, check=True, capture_output=True,
@@ -74,7 +46,6 @@ def over(fg: RGBA, bg: RGBA) -> RGBA:
 
 
 def mix(a: RGBA, pa: float, b: RGBA) -> RGBA:
-    """srgb 空間的 color-mix(a pa%, b)。"""
     return tuple(a[i] * pa + b[i] * (1 - pa) for i in range(4))  # type: ignore[return-value]
 
 
@@ -150,7 +121,6 @@ def _decls(body: str) -> dict[str, str]:
 
 
 def _blocks(source: str, selector: str) -> list[str]:
-    """回傳頂層 `selector {…}` 區塊的內容。"""
     out = []
     for m in re.finditer(r"(?m)^" + re.escape(selector) + r"\s*\{", source):
         depth, j = 1, m.end()
@@ -687,7 +657,6 @@ def _canonical_on_dark(c: RGBA) -> bool:
 
 
 def scan_usage_text(root: Path, css: Css, admin_css: Css, rep: Report) -> list[str]:
-    """掃描淺色 token 文字、admin 樣式、暗色覆寫與 TSX dark: 群組。"""
     bad: list[str] = []
     dark_surfs = [css.token(n, "dark") for n in ("--theme-surface-page", "--theme-surface-card", "--theme-surface-elevated")]
 

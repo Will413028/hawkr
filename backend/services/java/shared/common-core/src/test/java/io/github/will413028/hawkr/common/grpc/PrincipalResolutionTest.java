@@ -12,15 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-/**
- * {@link PrincipalResolution} 的語意契約（issue #2789 階段 B1）。
- *
- * <p>這個型別存在的唯一理由是：{@code ResolvePrincipals} 對查無在架列的 id 會把輸入
- * 原樣回吐進 {@code principals}，那個值與真實解析結果逐位元無法區分。所以每一支測試
- * 都刻意用「map 有 entry ＋ 該 id 同時在 unresolvedIds」這個 server 真實會回的形狀。
- */
 class PrincipalResolutionTest {
-
     private static final long ID = 2683382637L;
 
     @Test

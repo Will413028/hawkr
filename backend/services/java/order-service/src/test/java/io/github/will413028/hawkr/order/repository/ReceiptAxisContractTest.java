@@ -12,25 +12,11 @@ import java.lang.reflect.Method;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 收貨確認軸（E 軸）的契約守護。
- *
- * <p>🔴 <b>這一軸最容易出的錯是「有入口沒有出口」</b>：送達事件把 {@code receipt_status}
- * 寫成 {@code PENDING}，然後沒有任何一句 SQL 把它推走 ⇒ 訂單軸走到 COMPLETED 了、
- * 收貨確認軸一格都沒動。而撥款資格的其中一條正是讀這一軸 ⇒ 撥款永遠不成立，
- * <b>且沒有任何錯誤訊息</b>（不是 500、不是紅燈，就只是那筆錢不會出去）。
- *
- * <p>本測試因此同時守兩件事：映射本身，以及「那句 SQL 真的有寫這一欄」。
- * 只驗映射不驗 SQL，是本 repo 已經踩過的形狀——契約測試只斷言「有呼叫」，
- * 而實際寫進去的是另一條軸的軌跡。
- */
 @DisplayName("收貨確認軸（E 軸）契約")
 class ReceiptAxisContractTest {
-
     @Nested
     @DisplayName("確認方式 → E 軸狀態的映射")
     class Mapping {
-
         @Test
         @DisplayName("買家主動確認 → BUYER_CONFIRMED")
         void manualIsBuyerConfirmed() {
@@ -45,10 +31,6 @@ class ReceiptAxisContractTest {
                     .isEqualTo(ReceiptStatus.AUTO_CONFIRMED.value());
         }
 
-        /**
-         * 兩者分開的理由要有測試指著：撥款資格的收貨確認條件只認買家或平台的<b>明示</b>確認。
-         * 合成一個值，會讓「買家從沒表示過意見」的訂單通過那一條。
-         */
         @Test
         @DisplayName("兩種確認方式必須映射到不同的值")
         void manualAndAutoAreDistinct() {
@@ -68,7 +50,6 @@ class ReceiptAxisContractTest {
     @Nested
     @DisplayName("SQL 形狀：入口與出口都必須真的寫這一欄")
     class SqlShape {
-
         private String sqlOf(String methodName) {
             for (Method m : OrderRepository.class.getDeclaredMethods()) {
                 if (!m.getName().equals(methodName)) {
@@ -108,10 +89,6 @@ class ReceiptAxisContractTest {
                     .contains("receipt_status_entered_at");
         }
 
-        /**
-         * 🔴 錨在「同一句」而不是「有寫到」：兩軸分兩句寫，中間任何一次失敗都會讓它們分歧，
-         * 而分歧之後沒有任何東西會發現（沒有跨軸的 CHECK）。
-         */
         @Test
         @DisplayName("兩軸必須在同一句 UPDATE 內（不得拆兩句）")
         void bothAxesInSameStatement() {

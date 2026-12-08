@@ -18,28 +18,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
-/**
- * {@code order.refund.finalized} 的<b>唯一</b>寫入點（58 §6.3.2.3）。
- *
- * <p>三個發布點（E1 售後退款完成／E2 自動退款／E3 賣家取消出貨）共用本 writer，
- * 目的是讓「payload 怎麼組」只有一份：三份各自組裝的話，欄位漂移不會編譯錯、不會測試紅，
- * 只會讓其中一條路徑的折讓金額算錯。
- *
- * <p><b>本類別沒有自己的 {@code @Transactional}</b>——它必須參與呼叫端<b>既有</b>的交易
- * （Spring 預設 {@code REQUIRED}）。這是刻意的：直接 publish 會讓「交易 rollback 但事件已發出」
- * 變成可能，而退款事件一旦多發一則，下游就是一張無法撤回的折讓單。
- *
- * <p><b>呼叫順序契約</b>：必須在 {@code FinancialLogRepository.insertIdempotent} <b>之後</b>呼叫
- * ——{@code cumulative_refund_amount} 由同一交易內的 {@code sumAmountByType} 算出，
- * 提前呼叫會少算本筆。
- */
 @Component
 public class OrderRefundFinalizedOutboxWriter {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderRefundFinalizedOutboxWriter.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /** {@code financial_logs.external_txn_id} 是 {@code VARCHAR(128)}，refund_ref 與它同一個值。 */
     static final int REFUND_REF_MAX_LEN = 128;
 
     private final OrderRepository orderRepository;
@@ -57,14 +40,6 @@ public class OrderRefundFinalizedOutboxWriter {
         this.obsContext = obsContext;
     }
 
-    /**
-     * 在呼叫端的交易內落一列 {@code order_outbox}。
-     *
-     * @param refundRef   ＝ {@code financial_logs.external_txn_id}；下游冪等鍵 {@code REFUND:{refundRef}}
-     * @param refundOutcome FULL_REFUND / PARTIAL_REFUND，僅 {@link RefundSource#AFTERSALE_CASE} 有值，其餘傳 null
-     * @param caseNo      售後單號，僅 {@link RefundSource#AFTERSALE_CASE} 有值
-     * @param cancelId    取消單號，僅 {@link RefundSource#SELLER_CANCEL} 有值
-     */
     public void write(String orderNo,
                       RefundSource refundSource,
                       String refundRef,

@@ -31,29 +31,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 訂單政策五欄的<b>可執行契約</b>：resolver 算出來的值必須逐欄等於最後那一列 DB row。
- *
- * <h2>為什麼這支測試必須用真 DB</h2>
- * 這個 bug 的失效機制<b>只存在於 DB 層</b>：MyBatis-Plus 的 {@code insertStrategy=NOT_NULL}
- * 讓沒有被 setter 設過的欄位<b>根本不出現在 INSERT 語句裡</b>，於是 PostgreSQL 套用
- * {@code DEFAULT 'SELLER_MANAGED'} / {@code DEFAULT 'v0-legacy'}。
- * 結果是：Java 端沒有例外、沒有警告、entity 上那六個欄位是 null 而 DB 上是「看起來合理的值」。
- * <b>任何 mock 或 SQL 形狀測試對這個失效模式都是全綠的</b>——V14 部署後 dev 上
- * 每一筆新訂單都寫錯，而 211 支既有測試沒有一支變紅。
- *
- * <h2>鑑別力（M1 變異）</h2>
- * 拿掉 {@code OrderCreationTxHandler.applyPolicySnapshot} 的任何一行，
- * 對應那一欄就會落回 DB DEFAULT，本檔對應斷言轉紅。
- * 🔴 斷言的期望值<b>不從被測物取得</b>：{@code fulfillment_mode} 的期望值是硬寫的字面字串
- * {@code "PLATFORM_LOGISTICS"}，不是 {@code resolver.resolve(...).fulfillmentMode()}
- * ——後者會跟著被測物一起變，把 resolver 改壞也照樣綠。
- */
 @SpringBootTest(classes = OrderPolicySnapshotPersistenceIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class OrderPolicySnapshotPersistenceIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("order_policy_snapshot_test")
@@ -103,7 +84,6 @@ class OrderPolicySnapshotPersistenceIT {
         jdbc.update("DELETE FROM orders WHERE order_no LIKE 'ITPOL%'");
     }
 
-
     @Test
     @DisplayName("結帳採用的政策五欄逐欄等於 resolver 輸出，且不是 DB DEFAULT")
     void checkoutOrderPersistsResolvedPolicy() {
@@ -120,7 +100,6 @@ class OrderPolicySnapshotPersistenceIT {
         assertThat(row.get("fulfillment_mode")).isEqualTo("SELLER_MANAGED");
         assertThat(row.get("policy_version")).isEqualTo("v0-legacy");
     }
-
 
     private void assertPersisted(String orderNo) {
         OrderPolicySnapshot policy = resolver.resolve();

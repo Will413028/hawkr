@@ -38,19 +38,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Cart Service gRPC 實作（設計書 §5 全 7 個 API）
- */
 @GrpcService
 public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
-
     private static final ObsLogger log = ObsLogger.forClass(CartGrpcService.class);
     private final CartService cartService;
 
     public CartGrpcService(CartService cartService) {
         this.cartService = cartService;
     }
-
 
     @Override
     public void addItem(AddItemRequest request, StreamObserver<AddItemResponse> responseObserver) {
@@ -82,7 +77,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
             GrpcErrorHandler.handleException(responseObserver, AddItemResponse.newBuilder(), e, "CartGrpcService", "addItem");
         }
     }
-
 
     @Override
     public void getCart(GetCartRequest request, StreamObserver<GetCartResponse> responseObserver) {
@@ -158,7 +152,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
         }
     }
 
-
     @Override
     public void mergeCart(MergeCartRequest request, StreamObserver<MergeCartResponse> responseObserver) {
         try {
@@ -186,7 +179,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
             GrpcErrorHandler.handleException(responseObserver, MergeCartResponse.newBuilder(), e, "CartGrpcService", "mergeCart");
         }
     }
-
 
     @Override
     public void setItemQuantity(SetItemQuantityRequest request, StreamObserver<SetItemQuantityResponse> responseObserver) {
@@ -219,7 +211,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
         }
     }
 
-
     @Override
     public void checkoutLock(CheckoutLockRequest request, StreamObserver<CheckoutLockResponse> responseObserver) {
         try {
@@ -251,7 +242,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
         }
     }
 
-
     @Override
     public void checkoutUnlock(CheckoutUnlockRequest request, StreamObserver<CheckoutUnlockResponse> responseObserver) {
         try {
@@ -282,7 +272,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
             GrpcErrorHandler.handleException(responseObserver, CheckoutUnlockResponse.newBuilder(), e, "CartGrpcService", "checkoutUnlock");
         }
     }
-
 
     @Override
     public void removeItemsByCheckoutId(RemoveItemsByCheckoutIdRequest request,
@@ -318,12 +307,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
         }
     }
 
-
-    /**
-     * 解析 owner 身分（設計書 §1.2.1）
-     * - metadata 有 account_id → member flow
-     * - 無 account_id → guest flow（需要 guest_id）
-     */
     private OwnerInfo resolveOwner(String guestId) {
         Long buyerId = GrpcAuthContext.getAccountId();
         if (buyerId != null) {
@@ -345,7 +328,6 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
         return ProtoConversionUtils.parseIntRequired(value, fieldName);
     }
 
-    /** SkuCartInfo.stock_qty 是 string；ProductPurchasabilityRules 簽章為 long，這裡轉換。空 / 非數字一律回 0 視為缺貨。 */
     private static long parseLongOrZero(String value) {
         if (value == null || value.isEmpty()) {
             return 0L;

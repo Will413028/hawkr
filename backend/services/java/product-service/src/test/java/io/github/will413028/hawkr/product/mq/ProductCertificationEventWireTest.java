@@ -15,11 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 認證三個決定事件與 verify.requested 的 wire 形狀：snake_case key、ID 為 JSON 字串、不外洩 internal_note。
- */
 class ProductCertificationEventWireTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
@@ -37,9 +33,6 @@ class ProductCertificationEventWireTest {
         }
     }
 
-    /**
-     * {@code internal_note} 絕不能被序列化出來。
-     */
     @Test
     @DisplayName("裁決 payload 永遠不含 internal_note")
     void neverEmitsInternalNote() {
@@ -52,9 +45,6 @@ class ProductCertificationEventWireTest {
         }
     }
 
-    /**
-     * {@code product.certification.verify.requested} 由 product-service 自己消費，它的 wire 形狀在這裡守。
-     */
     @Test
     @DisplayName("verify.requested 的 wire key 為 snake_case 且 id 皆為 JSON 字串")
     void verifyRequestedWireShape() {
@@ -74,7 +64,6 @@ class ProductCertificationEventWireTest {
         assertTrue(node.get("store_id").isTextual(), "TSID 必須是 JSON 字串");
         assertTrue(node.get("requires_manual_review").isBoolean());
     }
-
 
     private ProductCertificationDecidedPayload decided(ProductEventType type,
                                                        String reasonCode, String publicReason) {

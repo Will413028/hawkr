@@ -25,14 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * issue #2294 H1 / H1-DEAD：order outbox 的 claim 閘門與候選述詞。
- *
- * <p>本排程是 {@link OrderOutboxPublisher#publish} 的<b>唯一</b>呼叫點，
- * 所以閘門放在這裡、在 publish 之前，是 <b>lease on {@code next_retry_at}</b>。
- */
 class OrderOutboxPublisherSchedulerClaimTest {
-
     private static OrderOutboxEntity pendingEvent(long id) {
         OrderOutboxEntity e = new OrderOutboxEntity();
         e.setId(id);
@@ -46,11 +39,6 @@ class OrderOutboxPublisherSchedulerClaimTest {
         return e;
     }
 
-    /**
-     * ⚠️ 鑑別點：Mockito 對 {@code int} 預設回 <b>0</b>，
-     * 「忘記 stub claim」與「claim 真的回 0」長得一樣。沒有本測試，
-     * 把 claim 閘門整個拿掉不會有任何測試轉紅。
-     */
     @Test
     @DisplayName("claim 回 0（另一個 pod 已認領）→ 完全不呼叫 publisher")
     void claimLost_doesNotPublish() {
@@ -119,17 +107,6 @@ class OrderOutboxPublisherSchedulerClaimTest {
         verifyNoInteractions(publisher);
     }
 
-    /**
-     * issue #2294 <b>R4-P1-2</b>：租約基準必須在<b>迴圈內</b>取，不能用 tick 起點。
-     *
-     * <p>用 tick 起點時，全批共用同一個到期時間 ⇒ 第 k 筆的<b>有效</b>租約
-     * = {@code CLAIM_LEASE_SEC} − (前 k−1 筆的耗時)。本排程 {@code BATCH_SIZE=50}、
-     * 單筆最壞 30 秒（enrich gRPC 3×10 秒 deadline）⇒ 批次上界 ≈ 25 分鐘 ≫ 60 秒租約
-     * ⇒ 租約在原持有者仍在跑 enrich 時就到期，另一個 pod 合法搶走同一筆、重複投遞。
-     *
-     * <p><b>鑑別方式</b>：讓第一筆的 publish 耗掉一段可觀測的時間，然後比較兩筆的租約。
-     * 基準在迴圈內 ⇒ 第二筆的租約嚴格晚於第一筆；基準是 tick 起點 ⇒ 兩者<b>完全相等</b>。
-     */
     @Test
     @DisplayName("R4-P1-2：租約基準取 claim 當下——後一筆的租約嚴格晚於前一筆（共用 tick 起點會轉紅）")
     void leaseBaselineIsTakenPerItemNotPerTick() throws Exception {
@@ -159,17 +136,6 @@ class OrderOutboxPublisherSchedulerClaimTest {
                         + "在 claim 當下就已經吃掉前面所有項目的耗時，批次夠長時租約直接是過去時間。");
     }
 
-    /**
-     * issue #2294 <b>H1-DEAD</b>：候選述詞必須是<b>正面枚舉</b> {@code IN (PENDING, FAILED)}。
-     *
-     * <p>舊述詞 {@code status <> '8222'}(SENT) 對 {@code '8224'}(DEAD) <b>恆真</b>，
-     * 且 {@code markDead} 把 {@code next_retry_at} 設 NULL（第二個條件對 NULL 也恆真）
-     * ⇒ DEAD 列每 5 秒被撈回一次、永遠佔住 {@code ORDER BY id ASC LIMIT 50} 的最前面
-     * ⇒ 累積 50 筆即整條 outbox starvation（<b>單 pod 也壞</b>）。
-     *
-     * <p>本測試不連 DB，改驗 default method 傳給 SQL 的兩個狀態參數就是
-     * PENDING / FAILED —— 那正是「正面枚舉」這件事在 Java 側唯一可斷言的地方。
-     */
     @Test
     @DisplayName("H1-DEAD：候選述詞正面枚舉 PENDING/FAILED（DEAD 與 SENT 皆被排除）")
     void candidatePredicateEnumeratesPendingAndFailedOnly() {

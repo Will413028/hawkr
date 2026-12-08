@@ -16,13 +16,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
 
-/**
- * 冪等性檢查服務
- * 確保相同請求只會被處理一次
- */
 @Service
 public class IdempotencyService {
-
     private static final ObsLogger log = ObsLogger.forClass(IdempotencyService.class);
 
     private final IdempotencyRepository idempotencyRepository;
@@ -33,12 +28,6 @@ public class IdempotencyService {
         this.objectMapper = objectMapper;
     }
 
-    /**
-     * 計算請求內容的 SHA-256 雜湊值
-     *
-     * @param payload 請求內容物件
-     * @return SHA-256 雜湊值（十六進位字串）
-     */
     public String calculateHash(Object payload) {
         try {
             String json = objectMapper.writeValueAsString(payload);
@@ -51,16 +40,6 @@ public class IdempotencyService {
         }
     }
 
-    /**
-     * 嘗試取得冪等鎖
-     *
-     * @param key 冪等鍵
-     * @param storeId 賣家 store 代理鍵
-     * @param endpoint 端點名稱（如：CreateProduct）
-     * @param requestHash 請求內容的雜湊值
-     * @return 如果是重複請求，回傳之前的結果；否則回傳 empty
-     * @throws IdempotencyConflictException 如果請求正在處理中或請求內容不一致
-     */
     @Transactional
     public <T> Optional<T> acquireLock(String key, Long storeId, String endpoint, String requestHash, Class<T> responseType) {
         int inserted = idempotencyRepository.tryInsert(key, storeId, endpoint, requestHash);
@@ -121,9 +100,6 @@ public class IdempotencyService {
         }
     }
 
-    /**
-     * 標記請求成功並保存回應
-     */
     @Transactional
     public void markSucceeded(String key, Long storeId, Object response) {
         try {
@@ -136,19 +112,12 @@ public class IdempotencyService {
         }
     }
 
-    /**
-     * 標記請求失敗
-     * 使用 REQUIRES_NEW 確保在新事務中執行，避免原事務失敗後無法更新
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markFailed(String key, Long storeId) {
         idempotencyRepository.markFailed(key, storeId);
         log.info("success", "標記冪等請求失敗", "key", key);
     }
 
-    /**
-     * 清理過期的冪等記錄
-     */
     @Transactional
     public int cleanupExpired() {
         int deleted = idempotencyRepository.deleteExpired();

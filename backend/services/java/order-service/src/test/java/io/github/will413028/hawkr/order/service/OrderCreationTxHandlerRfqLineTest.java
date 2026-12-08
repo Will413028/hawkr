@@ -25,21 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * RFQ 建單在持久層的兩件事：<b>non-catalog 明細</b>與<b>自己的付款期限</b>。
- *
- * <h2>兩個變異</h2>
- * <ul>
- *   <li>把 {@code createRfqOrderInTx} 的付款期限改回讀 {@code getPaymentDeadlineSeconds}
- *       ⇒ {@link #rfqOrderUsesItsOwnTwelveHourPaymentDeadline} 轉紅。這條錯了<b>不會有人發現</b>：
- *       訂單照建、付款照收，只是買家多拿到 12 小時，而 64 號 §6.4.11 的依據是賣家把貨
- *       留給這筆成交的時間。</li>
- *   <li>在 {@code insertOrderItems} 給 {@code sku_id} 補一個預設值（例如 0）⇒
- *       {@link #rfqLinePersistsNullSkuId} 轉紅。</li>
- * </ul>
- */
 class OrderCreationTxHandlerRfqLineTest {
-
     private static final long CATALOG_DEADLINE_SECONDS = 86400L;
     private static final long RFQ_DEADLINE_SECONDS = 43200L;
 

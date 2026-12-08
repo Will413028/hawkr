@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a member updates an address
- * Consumers: order-service (update cached address)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class MemberAddressUpdatedEvent extends BaseEvent {
-
     private Long memberId;
     private Long addressId;
     private String receiverName;

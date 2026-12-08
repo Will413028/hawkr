@@ -15,36 +15,11 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * 優惠券核銷補償 Worker
- *
- * 付款成功後非同步執行優惠券核銷、訂單取消後非同步釋放優惠券（task_type 區分），失敗時自動重試。
- * 避免 Coupon Service 暫時不可用導致優惠券永久鎖定。
- *
- * <p><b>搶佔語意（issue #2294 C5）</b>：claim 是 <b>lease on {@code next_retry_time}</b>
- * （{@link #CLAIM_LEASE_SEC} 秒），不是 {@code SET status=PROCESSING} 的永久旗標。
- * ⚠️ 這一支曾被 #2294 §1-4 的「不納入」清單明文判為「已正確」（理由是「閘門在副作用之前」
- * ＋「副作用是 gRPC 不是 publish」）——兩個理由都不成立：閘門位置正確不代表<b>搶佔語意</b>正確
- * （§二 通則 0），而 C2／C3 的副作用同樣是 gRPC 卻被納入。零 migration。
- */
 @Component
 public class CouponConsumptionWorker {
-
     private static final ObsLogger log = ObsLogger.forClass(CouponConsumptionWorker.class);
     private static final int BATCH_SIZE = 20;
 
-    /**
-     * issue #2294 C5：claim 租約長度（秒）。
-     *
-     * <p><b>上界</b>：候選述詞無時間上界 ⇒ 窗口寬度 <b>∞</b> ⇒ 任何租約都合格；
-     * tick 45 秒遠小於窗口。
-     *
-     * <p><b>下界</b>（《多副本排程搶佔規範》§三第 5 步）：claim 之後唯一的長工作是
-     * {@link CheckoutCouponGrpcClient#consumeCoupon}（coupon 端本地 DB 寫入），其最壞耗時由
-     * {@link CheckoutCouponGrpcClient#INTERNAL_READ_DEADLINE_SEC}（10 秒）硬性封頂
-     * （在此之前該呼叫<b>沒有任何 deadline</b>）。取 <b>135 秒</b> = tick 45 秒 × 3，
-     * 同時是最壞耗時的 13 倍。
-     */
     static final long CLAIM_LEASE_SEC = 135L;
 
     private final CouponConsumptionTaskRepository couponConsumptionTaskRepository;
@@ -59,9 +34,6 @@ public class CouponConsumptionWorker {
         this.orderRepository = orderRepository;
     }
 
-    /**
-     * 每 45 秒掃描一次
-     */
     @Scheduled(fixedDelay = 45000, initialDelay = 20000)
     public void process() {
         List<CouponConsumptionTaskEntity> tasks = couponConsumptionTaskRepository.findRetryable(BATCH_SIZE);
@@ -105,10 +77,6 @@ public class CouponConsumptionWorker {
         }
     }
 
-    /**
-     * 依 task_type 執行：CONSUME 核銷、RELEASE 以 order_no 釋券（失敗拋出，由呼叫端走重試）。
-     * 不認得的型別（含 null）拋出，不當成核銷：寫錯型別的任務重試到上限後轉人工，不會悄悄做錯事。
-     */
     private void runTask(CouponConsumptionTaskEntity task) {
         String type = task.getTaskType();
         if (OrderConstants.COUPON_TASK_TYPE_CONSUME.equals(type)) {
@@ -120,10 +88,6 @@ public class CouponConsumptionWorker {
         }
     }
 
-    /**
-     * 核銷。coupon 回「這筆訂單沒有持有券」（7009）時：訂單已取消（取消時券已釋放）是終態，任務視為完成；
-     * 其他情況券遺失，照樣拋出走重試與轉人工。
-     */
     private void consume(CouponConsumptionTaskEntity task) {
         try {
             checkoutCouponGrpcClient.consumeCoupon(task.getCouponInstanceId(), task.getBuyerId(), task.getOrderNo());

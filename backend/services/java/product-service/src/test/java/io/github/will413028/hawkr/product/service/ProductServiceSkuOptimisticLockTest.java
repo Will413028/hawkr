@@ -30,39 +30,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * SKU 層樂觀鎖（#2545）——兩條必須**同時**成立的不變式。
- *
- * <p><b>① 賣家帶舊 version 寫回 SKU 必須被擋。</b> 扣庫存走
- * {@code ProductRepository.reaggregateStockFromSku}，它刻意不 bump {@code product.version}
- * （56 §5.4 F41 第 11 列：那四條是 MQ 驅動的反正規化計數欄，bump 會讓代行編輯在高流量商品上
- * 幾乎必然 409）。於是 product 層的 {@code expectedVersion} 對「表單開著期間發生的扣庫存」
- * 完全失明，而賣家的 PUT 會把 client 送來的 {@code stockQty} 逐 SKU 原樣寫回 ⇒
- * <b>只改個商品名稱存檔就把中間賣掉的庫存復活</b>，HTTP 200、稽核記 SUCCEEDED、DB 真的錯，
- * 沒有任何訊號。窗口 ＝ 表單開著多久。
- *
- * <p><b>② 同一情境下只改 product 其他欄位不得 409。</b> 這條與 ① 一樣重要：只驗 ① 的話，
- * 「把 {@code product.version} 也一起 bump」會是一個看起來能過測試的修法——而那正是設計書
- * 明令避開的 409 阻斷器。SKU 層的鎖之所以不會製造 409 風暴，就是因為它只在請求**確實帶了
- * 那筆 SKU** 時才比對；沒帶 SKU 的商品編輯一條 CAS 都不會發生。
- *
- * <p><b>為什麼 mock 的 {@code updateById} 要按 entity.version 決定回 0 還是 1</b>：
- * 真實的 CAS 由 MyBatis-Plus 的 {@code OptimisticLockerInnerInterceptor} 加上
- * {@code AND version = #{et.version}} 述詞、由 DB 判定，版本不符只回 0 列**不拋例外**。
- * 這裡把那個契約寫成 stub，本測要守的是 service 層的責任：把 <b>client 的</b>
- * expectedVersion 放進送去 CAS 的 entity（不放就是拿本次交易剛讀到的新版本比對自己，
- * 永遠命中，加了 {@code @Version} 也擋不住任何東西），以及 {@code rows == 0} 必須轉成 409。
- *
- * <p>SQL 層那一半（扣庫存／歸還庫存的 {@code @Update} 必須手寫 {@code version = version + 1}）
- * 由 {@code scripts/check-version-bump-coverage.py} 這支 repo 級 gate 守，不在此重複。
- */
 @ExtendWith(MockitoExtension.class)
 @org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class ProductServiceSkuOptimisticLockTest {
-
-    /** 賣家開啟編輯表單那一刻讀到的 SKU 版本。 */
     private static final long VERSION_WHEN_FORM_OPENED = 5L;
-    /** 表單開著的期間有買家下單扣了庫存 ⇒ deductStock 把 SKU 版本推到這裡。 */
     private static final long VERSION_AFTER_STOCK_DEDUCTED = 6L;
 
     @Mock ProductSkuRepository productSkuRepository;
@@ -92,16 +63,8 @@ class ProductServiceSkuOptimisticLockTest {
         return e;
     }
 
-    /**
-     * CAS 當下 entity 帶的版本。
-     *
-     * <p>不能用 {@code ArgumentCaptor}：它捕捉的是**參考**，而 updateSkus 在 CAS 成功之後會把
-     * 同一個 entity 的 version +1 ⇒ 事後讀 captor 讀到的是寫入後的值，斷言會對著錯的東西成立
-     * 或失敗（本測第一版即如此）。要驗「送去 CAS 的是哪個版本」，只能在 stub 內當場記下來。
-     */
     private final List<Long> versionsSeenByCas = new ArrayList<>();
 
-    /** DB 現在停在 dbVersion；entity 帶的版本對得上才寫得進去（＝ MyBatis-Plus 樂觀鎖的契約）。 */
     private void dbIsAtVersion(long dbVersion) {
         when(productSkuRepository.updateById(any())).thenAnswer(inv -> {
             ProductSkuEntity e = inv.getArgument(0);
@@ -110,7 +73,6 @@ class ProductServiceSkuOptimisticLockTest {
         });
     }
 
-    /** 與 {@link #dbIsAtVersion} 同樣會記錄版本，但一律回寫入成功（用於只看「送出什麼」的測）。 */
     private void casAlwaysHits() {
         when(productSkuRepository.updateById(any())).thenAnswer(inv -> {
             versionsSeenByCas.add(((ProductSkuEntity) inv.getArgument(0)).getVersion());
@@ -121,7 +83,6 @@ class ProductServiceSkuOptimisticLockTest {
     private void skuInDbIs(ProductSkuEntity entity) {
         when(productSkuRepository.findByProductId(1L)).thenReturn(new ArrayList<>(List.of(entity)));
     }
-
 
     @Test
     @DisplayName("⓪ ProductSkuEntity.version 必須帶 @Version —— 少了它，本檔其餘每一測都是裝飾品")
@@ -135,7 +96,6 @@ class ProductServiceSkuOptimisticLockTest {
                         + "本檔其餘測試的 rows=0 全部由 mock stub 自己算出來（見類別 javadoc），"
                         + "分辨不出真實述詞在不在 ⇒ 拿掉註解後那些測試照樣全綠。");
     }
-
 
     @Test
     @DisplayName("① 表單開著期間被扣了庫存 → 賣家帶舊 version 寫回，必須 409 而不是把庫存復活")
@@ -185,7 +145,6 @@ class ProductServiceSkuOptimisticLockTest {
         assertInstanceOf(DelegationDeniedException.class, cause);
     }
 
-
     @Test
     @DisplayName("② 只改 product 其他欄位（skus 未帶）→ 一條 SKU CAS 都不做，扣過庫存也不會 409")
     void productOnlyEditNeverTouchesSkuVersion() {
@@ -210,7 +169,6 @@ class ProductServiceSkuOptimisticLockTest {
         assertEquals(List.of(VERSION_AFTER_STOCK_DEDUCTED), versionsSeenByCas,
                 "未提供時 entity 保持剛讀到的版本 ⇒ CAS 必命中 ⇒ 行為與本次修改前完全相同");
     }
-
 
     @Test
     @DisplayName("CAS 成功後回傳的 entity 版本要 +1，才不會把舊版本再下發給 client")

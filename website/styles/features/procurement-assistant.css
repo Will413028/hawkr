@@ -722,7 +722,6 @@
 	border-color: transparent;
 }
 
-
 .assistant-candidate-identity {
 	display: flex;
 	align-items: center;
@@ -2767,25 +2766,6 @@
 	color: var(--hkui-foreground-muted);
 }
 
-/* ⚠️ 以下選擇器比對的 data-status 字面值現在兩條分支同源：兩者都把 backend 的
- * ProcurementStepStatus 字面值未經轉換寫進 data-status。（T23 之前 activity
- * 分支是依 event.text 是否為空自己合成 "RUNNING"／"SUCCEEDED" 兩個值——那個推導
- * 對沒有 narrator 的候選搜尋 run 恆為 RUNNING，已經移除。）
- *
- * 值域是 7 個而不是 4 個：PENDING／WAITING_FOR_INPUT／CANCELLED 目前沒有專屬
- * 樣式，落到未加樣式的預設外觀（狀態字仍然畫得出來，見 .hawkr-agent-rail__state），
- * 這是刻意的降級而不是遺漏。
- *
- * 這條 CSS → DOM 的管線沒有任何自動化把關——`styles/` 不在 package.json
- * 的 biome 檢查路徑清單裡，tsc 也看不到 CSS，e2e 不斷言樣式。backend 的
- * ProcurementStepStatus 改名，或前端把 activity 分支那兩個合成字面值改名，
- * 這裡漏改都不會有任何東西變紅。
- *
- * SUCCEEDED 是契約凍結後唯一的成功終態（見 features/procurement-assistant/steps.ts
- * 的 AgentStepStatus）。改名前的舊值 DONE 已隨 backend 一起移除。
- *
- * 完成的那一列收斂成安靜的既成事實；進行中的一列才用品牌色帶起注意力。
- * 狀態不只靠顏色——完成列的字重也降一階（§V.11.1 Accessibility）。 */
 .hawkr-agent-rail__row[data-status="SUCCEEDED"],
 .hawkr-agent-rail__row[data-status="SKIPPED"] {
 	font-weight: 550;
@@ -3440,7 +3420,6 @@
 	}
 }
 
-
 .hawkr-agent-thread .thread-page__head-status[data-state="assistant"]::before {
 	display: none;
 }
@@ -3634,7 +3613,6 @@
 		text-align: left;
 	}
 }
-
 
 .hawkr-agent-entry {
 	display: flex;
@@ -4024,7 +4002,6 @@
 	color: var(--hkui-foreground-muted);
 }
 
-
 .hawkr-agent-processing {
 	align-self: flex-start;
 	width: 100%;
@@ -4066,7 +4043,6 @@
 .hawkr-agent-processing .assistant-progress__list {
 	padding: 0;
 }
-
 
 .hawkr-agent-panel {
 	display: flex;

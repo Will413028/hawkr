@@ -57,14 +57,8 @@ import java.util.Map;
 
 import io.github.will413028.hawkr.order.grpc.OrderServiceGrpc;
 
-/**
- * Order Service gRPC 實作
- *
- * 統一買家/賣家/管理端 API
- */
 @GrpcService
 public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderGrpcService.class);
 
     private final OrderService orderService;
@@ -106,11 +100,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         this.eventPublisher = eventPublisher;
     }
 
-    /**
-     * 聚合買家資訊（graceful fallback：失敗時回傳空 Map）。
-     * order.buyer_id 是 PK（下單當下的買家身分），不是 account_id，故走
-     * batchGetBuyerDisplayByBuyerIds（PK 查詢），見 2026-07-26 事故。
-     */
     private Map<Long, BuyerDisplay> fetchBuyerDisplayQuietly(List<Long> buyerIds) {
         if (buyerIds == null || buyerIds.isEmpty()) {
             return Collections.emptyMap();
@@ -124,9 +113,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * 聚合賣家資訊（graceful fallback：失敗時回傳空 Map）
-     */
     private Map<Long, SellerMeta> fetchSellerMetaQuietly(List<Long> storeIds) {
         if (storeIds == null || storeIds.isEmpty()) {
             return Collections.emptyMap();
@@ -140,8 +126,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
-    /** Pair of provider status + message（避免多處重建） */
     private record ProviderPair(String status, String message) {
         static final ProviderPair EMPTY = new ProviderPair("", "");
     }
@@ -199,15 +183,11 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * 取單筆 order 的 provider 狀態（給 detail endpoint 用，不走 batch）。
-     */
     private ProviderPair resolveProviderStatusFor(OrderEntity order) {
         Map<String, ProviderPair> map = resolveProviderStatusMap(List.of(order));
         return map.getOrDefault(order.getOrderNo(), ProviderPair.EMPTY);
     }
 
-    /** 將 ProviderPair 寫入既有的 OrderDetailView（避免破壞 converter signature）。 */
     private static OrderDetailView enrichProvider(OrderDetailView base, ProviderPair pair) {
         if (pair == null || (pair.status().isEmpty() && pair.message().isEmpty())) {
             return base;
@@ -218,7 +198,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                 .build();
     }
 
-    /** 將 ProviderPair 寫入既有的 OrderSummaryView。 */
     private static OrderSummaryView enrichProvider(OrderSummaryView base, ProviderPair pair) {
         if (pair == null || (pair.status().isEmpty() && pair.message().isEmpty())) {
             return base;
@@ -229,9 +208,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                 .build();
     }
 
-    /**
-     * 取得 CDN base URL（供 Converter 組裝圖片 URL）
-     */
     private String getCdnBaseUrl() {
         return mediaUrlProperties.getBaseUrl();
     }
@@ -297,17 +273,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * RFQ 成交建單（64 號 §6.4）——兩條 lane 都走這裡，差別只在賣方身分與政策五欄。
-     *
-     * <p><b>internal-only</b>：呼叫端是 ai-service 的 outbox worker，沒有使用者情境。
-     * 簽章由 server interceptor 驗（52 號 HMAC 四 header），這裡只讀判定結果。
-     * ⛔ 不得用 {@code requireAccountType(BUYER)}——那條路徑需要一個買家 JWT，
-     * 而 worker 手上沒有、也不該有。
-     *
-     * <p>冪等：同一個 {@code acceptanceId} 重送回既有 {@code orderNo} ＋
-     * {@code replayed: true}，不建第二張。
-     */
     @Override
     public void createRfqOrder(CreateRfqOrderRequest request,
                                StreamObserver<CreateRfqOrderResponse> responseObserver) {
@@ -773,19 +738,10 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
-
-    /** proto3 message 欄位天生有 presence：未帶 = 賣家本人操作，帶了 = 代行操作。 */
     private static DelegationContext delegationOrNull(boolean present, DelegationContext delegation) {
         return present ? delegation : null;
     }
 
-    /**
-     * 列表項的代行投影：地址遮罩 ＋ 履約／金流欄位淨空。
-     *
-     * 履約與金流欄位的排除靠的是這裡，不是路由禁字斷言——那條斷言只掃<b>路徑</b>，
-     * 漏掉這些欄位不會 panic、不會轉紅，只會靜默把託運單與金流資訊交給代行者。
-     */
     private static OrderSummaryView applyDelegatedProjection(OrderSummaryView summary) {
         return summary.toBuilder()
                 .setShippingAddress(nullToEmpty(MaskUtils.maskAddressToDistrict(summary.getShippingAddress())))
@@ -795,13 +751,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                 .build();
     }
 
-    /**
-     * 詳情的代行投影。
-     *
-     * @param reveal true 僅由 {@code recipient-contact} 端點傳入，且該路徑已斷言過 audit_log_id；
-     *               false（含未設定）一律遮罩——proto3 bool 零值就是 false，所以任何忘記填、
-     *               任何新的呼叫點，預設都落在安全的那一邊
-     */
     private static OrderDetailView applyDelegatedProjection(OrderDetailView detail, boolean reveal) {
         OrderDetailView.Builder builder = detail.toBuilder()
                 .clearShipmentNo()
@@ -819,17 +768,10 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         return builder.build();
     }
 
-    /** 空字串→null（proto 的 string 欄位沒有 null，空字串就是「未提供」）。 */
     private static String emptyToNull(String value) {
         return (value == null || value.isBlank()) ? null : value;
     }
 
-    /**
-     * 空字串→null，否則解析成 Long。
-     *
-     * <p>解析失敗一律拋 {@link NumberFormatException} 讓外層轉 500，<b>不要吞成 null</b>：
-     * 吞掉的後果是「買家指定了某張常用發票資料，而系統靜默當成沒指定」。
-     */
     private static Long emptyToNullLong(String value) {
         return (value == null || value.isBlank()) ? null : Long.valueOf(value.trim());
     }
@@ -837,7 +779,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private static String nullToEmpty(String value) {
         return value != null ? value : "";
     }
-
 
     @Override
     public void getOrderForPayment(GetOrderForPaymentRequest request, StreamObserver<GetOrderForPaymentResponse> responseObserver) {
@@ -913,7 +854,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             GrpcErrorHandler.handleException(responseObserver, GetOrderForReviewResponse.newBuilder(), e, "OrderGrpcService", "getOrderForReview", GrpcResponseCode.INTERNAL_ERROR);
         }
     }
-
 
     @Override
     public void checkoutValidate(CheckoutValidateRequest request, StreamObserver<CheckoutValidateResponse> responseObserver) {
@@ -1077,12 +1017,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * 釋放優惠券（軟依賴：失敗僅記錄警告）
-     */
-    /**
-     * 關閉付款交易（best-effort，失敗僅記錄日誌）
-     */
     private void closePaymentForOrder(String orderNo) {
         try {
             paymentGrpcClient.closePaymentByOrderNo(orderNo);
@@ -1213,18 +1147,12 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * §29 依 order.status 決定 provider 取源（與 resolveProviderStatusMap 內的分組一致）。
-     * 回傳空字串代表「此訂單目前沒有第三方環節可對帳」——那不是 ProviderSource 的成員，
-     * 所以這裡回字串而非 enum。
-     */
     private static String resolveProviderSource(String status) {
         if (status == null) return "";
         if (STATUS_PAYMENT_SOURCE.contains(status)) return ProviderSource.PAYMENT.value();
         if (STATUS_REFUND_SOURCE.contains(status)) return ProviderSource.PAYMENT_REFUND.value();
         return "";
     }
-
 
     @Override
     public void listAbnormalOrdersForAdmin(ListAbnormalOrdersForAdminRequest request,
@@ -1313,7 +1241,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
     @Override
     public void getBuyerMerchantSummary(GetBuyerMerchantSummaryRequest request,
                                         StreamObserver<GetBuyerMerchantSummaryResponse> responseObserver) {
@@ -1393,7 +1320,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
     @Override
     public void getSellerOrderStatusCounts(GetSellerOrderStatusCountsRequest request,
                                            StreamObserver<GetSellerOrderStatusCountsResponse> responseObserver) {
@@ -1414,7 +1340,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
             GrpcErrorHandler.handleException(responseObserver, GetSellerOrderStatusCountsResponse.newBuilder(), e, "OrderGrpcService", "getSellerOrderStatusCounts", GrpcResponseCode.INTERNAL_ERROR);
         }
     }
-
 
     @Override
     public void getTopSellersByRevenue(GetTopSellersByRevenueRequest request,
@@ -1443,12 +1368,10 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
     private static final int STORE_ORDER_STATS_MAX_DAYS = 90;
     private static final int STORE_ORDER_STATS_DEFAULT_PAGE_SIZE = 500;
     private static final int STORE_ORDER_STATS_MAX_PAGE_SIZE = 1000;
 
-    /** 空字串＝從頭（0）；非十進位數字或負數回 -1（呼叫端視為 INVALID_PARAM）。 */
     private static long parseStoreOrderStatsCursor(String raw) {
         if (raw.isEmpty()) {
             return 0L;
@@ -1501,11 +1424,9 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
     private static final int STORE_PERIOD_STATS_MAX_WINDOWS = 4;
     private static final long STORE_PERIOD_STATS_MAX_WINDOW_MS = 90L * 24 * 60 * 60 * 1000;
 
-    /** Unix ms 數字字串；不是十進位正整數回 -1（呼叫端視為 INVALID_PARAM）。 */
     private static long parseEpochMillis(String raw) {
         try {
             long v = Long.parseLong(raw);
@@ -1515,7 +1436,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /** 驗證並轉成 [start, end) 的毫秒對；任何一窗不合法回 null。 */
     private static List<long[]> parseStatsWindows(List<StatsWindow> windows) {
         if (windows.isEmpty() || windows.size() > STORE_PERIOD_STATS_MAX_WINDOWS) {
             return null;
@@ -1564,11 +1484,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
-    /**
-     * 售後用：查詢訂單詳情（含買家地址、金額、送達時間）
-     * 內部呼叫（x-internal-service），無權限檢查
-     */
     @Override
     public void getOrderForAfterSales(GetOrderForAfterSalesRequest request,
                                        StreamObserver<GetOrderForAfterSalesResponse> responseObserver) {
@@ -1604,15 +1519,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * 售後用：內部取消訂單（CAS status IN (0,10,20)）
-     * 內部呼叫（x-internal-service），無權限檢查
-     *
-     * 1. CAS 更新狀態 → CANCELLED(80)
-     * 2. 若 0 rows → 回傳 CANCEL_NOT_ALLOWED
-     * 3. 發布庫存歸還事件（best-effort）
-     * 4. 釋放優惠券（best-effort）
-     */
     @Override
     public void cancelOrderInternal(CancelOrderInternalRequest request,
                                      StreamObserver<CancelOrderInternalResponse> responseObserver) {
@@ -1662,11 +1568,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * 賣家停權 IM 訂單關聯回填（14 號設計書 §6.5.1 路徑②、46 號 §4.4）：
-     * 反查買賣雙方之間是否存在「關聯」訂單（status NOT IN (0,80)，§6.5.2）。
-     * 內部呼叫（x-internal-service），無權限檢查。
-     */
     @Override
     public void hasOrderBetween(io.github.will413028.hawkr.order.grpc.HasOrderBetweenRequest request,
                                  StreamObserver<io.github.will413028.hawkr.order.grpc.HasOrderBetweenResponse> responseObserver) {
@@ -1688,26 +1589,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-
-    /**
-     * invoice-service 的 {@code order.paid} consumer 專用：取開票所需的訂單不可變快照。
-     *
-     * <p><b>唯讀</b>——不改任何狀態、不寫任何表。
-     *
-     * <p>🔴 <b>查無訂單、或該訂單沒有發票快照列 ⇒ 回非 0 業務碼，不得回 code=0 ＋ 空 data</b>
-     * （proto 註解逐字）。呼叫端唯一安全的行為是讓事件重試三次後進 DLQ；空 data 會被當成
-     * 「這張訂單沒有品項」而開出一張金額為 0 的發票，而發票不可回收。
-     *
-     * <p><b>型別</b>：所有數值（TSID、金額、數量、版本號）一律字串。
-     * {@code protonumericlint} 走訪任何 RPC output type 可達的 message，response 側寫
-     * int64 會直接被 {@code make proto-lint-numeric} 擋下。
-     *
-     * <p><b>{@code discount_funding} 恆為空字串</b>：判別欄是 coupon-service 的
-     * {@code coupon_templates.issuer_type}，而 {@code CouponValidateResult} 不帶它
-     * （58 號 U-7）⇒ order-service 判不出來。呼叫端必須把空值當 <b>fail-closed</b>
-     * （轉 AWAITING_MANUAL ＋ PLATFORM_FUNDED_DISCOUNT），不得當成 "SELLER"——
-     * 把平台補貼那一段從賣家銷售額扣掉＝賣家短漏報銷售額。
-     */
     @Override
     public void getOrderInvoiceSnapshotInternal(GetOrderInvoiceSnapshotInternalRequest request,
                                                StreamObserver<GetOrderInvoiceSnapshotInternalResponse> responseObserver) {
@@ -1787,34 +1668,6 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /**
-     * 買家於開立前更正發票資料（58 號 §6.2.5、§7.3.5 R03）。
-     *
-     * <p><b>order-service 是 {@code snapshot_version} 的唯一寫入者</b>（I-50）。
-     * invoice-service 只能複製本 RPC 回傳的版本號、不得自行 +1。
-     *
-     * <p><b>append-only</b>：成功時 INSERT 一列 v(n+1)，<b>絕不 UPDATE</b> 既有列——
-     * 「下單當下宣告了什麼」是爭議發生時唯一的憑據，原地改會讓它消失。
-     *
-     * <p><b>{@code notify_email} 不在本 RPC 的可更正欄位內</b>（§6.2.5 定版 7）：
-     * {@code snapshot_version} 是內容軸，只承載發票上會印出來的東西；通知信箱只決定
-     * 通知寄到哪。讓它遞增內容軸，「同內容重開一張票」與「內容真的變了」在冪等鍵上就
-     * 無法區分，而那正是 {@code issue_attempt_seq} 實體軸存在的理由。本方法把前一版的
-     * 值原樣帶過來。
-     *
-     * <p><b>三道防線，方向一致（都是「寧可失敗不要覆蓋」）</b>：
-     * <ol>
-     *   <li>冪等鍵命中 ⇒ 回同一個版本，不新增列</li>
-     *   <li>{@code expectedSnapshotVersion} 與最新版不符 ⇒ 9308，不寫入</li>
-     *   <li>並行時兩邊都算出同一個 v(n+1) ⇒ {@code uk_order_invoice_snapshots} 擋下，
-     *       {@link DuplicateKeyException} 轉 9308 讓呼叫端重讀重試</li>
-     * </ol>
-     *
-     * <p>🔴 <b>本方法刻意不加 {@code @Transactional}</b>：全程只有一句 INSERT，而
-     * PostgreSQL 的交易內任一句失敗會讓整個交易 aborted（SQLSTATE 25P02）——包在交易裡
-     * 再 catch {@code DuplicateKeyException}，後面任何一句 SQL 都會炸成 500。
-     * auto-commit 下捕捉它才是安全的（{@code .claude/rules/10-engineering-contracts.md} §11.1）。
-     */
     @Override
     public void reviseOrderInvoiceSnapshotInternal(ReviseOrderInvoiceSnapshotInternalRequest request,
                                                    StreamObserver<ReviseOrderInvoiceSnapshotInternalResponse> responseObserver) {
@@ -1922,11 +1775,9 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         }
     }
 
-    /** 金額／數量：null 一律送 "0"（DB 上這些欄位都有值，null 只可能來自極舊的殘列）。 */
     private static String amountStr(Long v) {
         return v == null ? "0" : String.valueOf(v);
     }
-
 
     @Override
     public void retryGrant(io.github.will413028.hawkr.order.grpc.RetryGrantRequest request,

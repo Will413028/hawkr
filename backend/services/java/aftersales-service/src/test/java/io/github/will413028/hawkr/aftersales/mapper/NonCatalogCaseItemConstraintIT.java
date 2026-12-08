@@ -28,20 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * non-catalog line 的 aftersales 半邊（V10）：<b>放寬了什麼、以及刻意沒放寬什麼</b>。
- *
- * <p>🔴 本檔是 {@code aftersale_case_items} 的<b>第一個</b> IT 守門面——在此之前該表零 IT 覆蓋
- * （{@code AfterSaleCaseMapperIT} 460 行但完全不碰 case items）。
- *
- * <p>⚠️ 表名是 {@code aftersale_case_items}（<b>無中間底線</b>）。doc 64 §6.4.9 與 :476 的 SQL
- * 逐字寫的是 {@code after_sale_case_items}，那是錯的——照抄會 relation does not exist。
- */
 @Testcontainers
 @SpringBootTest(classes = NonCatalogCaseItemConstraintIT.TestBoot.class)
 @Tag("integration")
 class NonCatalogCaseItemConstraintIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine")
             .withDatabaseName("aftersales_non_catalog_test")
@@ -108,13 +98,6 @@ class NonCatalogCaseItemConstraintIT {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    /**
-     * A-4 的真驗收：建案時 {@code OrderItemForAfterSales.sku_id} 是<b>空字串</b>
-     * （order-service 對 NULL 走 {@code formatLong} 輸出 ""），這一串必須不拋錯且落成 NULL。
-     *
-     * <p>逐字重現 {@code AfterSaleCaseService} 那一行的轉換 ＋ 真的經 MyBatis 寫進 DB，
-     * 兩層一起驗：只驗 parse 不驗寫入的話，entity 型別若是 primitive 仍會炸而測試看不到。
-     */
     @Test
     @DisplayName("建案路徑：空字串 sku_id 不拋錯，且經 MyBatis 落成 NULL")
     void blankSkuIdFromOrderServiceBecomesNull() {

@@ -6,15 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 內部身分 HMAC 簽章跨語言一致性測試（issue #1366 PR-B）。
- *
- * 黃金值由同一 HMAC-SHA256 演算法對固定輸入產出，Go 端
- * {@code pkg/middleware/grpc/interceptor/internal_auth_test.go} 斷言相同的兩組值，
- * 證明 Java signer 與 Go signer 對同一 (serviceName, ts, nonce, accountId) 逐位元組一致。
- */
 class InternalAuthSignerTest {
-
     private static final String SECRET = "test-shared-secret-please-change";
 
     private static final String SVC_1 = "order-service";

@@ -17,32 +17,14 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 區間熱門 Hashtag 查詢 Service（33-商品 Hashtag 模組詳細設計書 §5.2）。
- *
- * <p>處理：
- * <ul>
- *   <li>YYYY-MM-DD 日期字串解析</li>
- *   <li>§5.2.2 日期區間補值規則（兩端皆可空，預設近 1 個月）</li>
- *   <li>區間驗證（≤ 1 年、start ≤ end）</li>
- *   <li>內部 SQL 邊界轉換（左閉右開：endDate.plusDays(1).atStartOfDay()）</li>
- *   <li>呼叫 {@link ProductHashtagRepository#selectPopularInRange} 查詢</li>
- * </ul>
- *
- * <p>純讀 Service，不引入快取、不引入 reconciliation（33 §11 / docs/dev-guidelines/backend-service-responsibility-boundaries.md）。
- */
 @Service
 public class PopularHashtagService {
-
     private static final ObsLogger log = ObsLogger.forClass(PopularHashtagService.class);
 
-    /** 預設區間長度：1 個月（兩端皆空時用） */
     private static final int DEFAULT_RANGE_MONTHS = 1;
 
-    /** 最大區間長度：1 年（含） */
     private static final int MAX_RANGE_YEARS = 1;
 
-    /** 預設與最大 limit */
     public static final int DEFAULT_LIMIT = 50;
     public static final int MAX_LIMIT = 50;
 
@@ -54,13 +36,6 @@ public class PopularHashtagService {
         this.productHashtagRepository = productHashtagRepository;
     }
 
-    /**
-     * 查詢區間熱門 hashtag。
-     *
-     * @param startFromRaw 區間下界（YYYY-MM-DD，可空）
-     * @param endToRaw     區間上界（YYYY-MM-DD，可空）
-     * @param limit        筆數上限（0 或負數視為 DEFAULT_LIMIT；> MAX_LIMIT 視為 MAX_LIMIT）
-     */
     public List<PopularHashtagItemDTO> getPopularHashtags(String startFromRaw, String endToRaw, int limit) {
         log.info("PopularHashtagService.query.start",
                 "start_from=" + startFromRaw + ", end_to=" + endToRaw + ", limit=" + limit);
@@ -99,7 +74,6 @@ public class PopularHashtagService {
         return records;
     }
 
-    /** §5.2.2 規則計算 [startDate, endDate] 區間（兩端皆 inclusive）。 */
     private DateRange resolveRange(LocalDate startFrom, LocalDate endTo, LocalDate today) {
         LocalDate startDate;
         LocalDate endDate;

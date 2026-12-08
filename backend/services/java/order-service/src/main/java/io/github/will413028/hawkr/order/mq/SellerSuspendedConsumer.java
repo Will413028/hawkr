@@ -22,26 +22,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * 賣家停權批次取消未付款單消費者（03 §5.1a.2 / 36 §3.6f）。
- *
- * <p>消費 seller-service 發布的 {@code seller.suspended} 事件 → 以事件的 {@code store_id}
- * （非 {@code accountId}——帳號重開店後兩者會分岔，orders.store_id 存的是 resolved store_id，
- * 比照 coupon-service 同款修復）掃描該賣家全部 {@code PENDING_PAYMENT(0)} 訂單號 → 逐筆透過
- * {@link OrderExpiryCancellationService#cancelPendingOrder} 複用付款逾時取消的既有防護
- * （悲觀鎖 CAS + 付款 SoT gate + TX 外 best-effort 補償），cancel_reason 帶
- * {@code OrderCancelReason.SELLER_SUSPENDED}（9104）。
- *
- * <p>order-service 不消費 {@code seller.unsuspended}——批次取消為不可逆動作（訂單一旦取消
- * 不會因解除停權而恢復），與 product/coupon 的可逆下架/停用語意不同。
- *
- * <h3>冪等</h3>
- * 掃描結果僅為候選；每筆最終取消動作走 CAS（{@code status = PENDING_PAYMENT}），已被其他流程
- * 處理（已付款/已取消）的訂單會在 CAS 階段 0 副作用跳過。單筆失敗記錄續跑其餘，不中斷整批。
- */
 @Component
 public class SellerSuspendedConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(SellerSuspendedConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

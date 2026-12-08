@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 文件／作業／調整被取消或終止的機器可讀原因（**5 值**）。與 InvoiceManualReason 的分工：後者是「不自己處理、轉人工」，本值域是「這件事不做了」。🔴 **沒有 PROVIDER_DRAIN_TIMEOUT**（2026-08-25 依 58 §7.3.4 刪除）：它唯一的寫入者 P19（drain 期限屆滿硬停）已隨 DRAIN 分支整條刪除 ⇒ 留著就是一個 A05「依取消原因分類統計」永遠查不到資料的分類，而**空集合看起來就像今天沒有這類案件**。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceCancelReason implements CodeMeta {
 
     FULLY_REFUNDED_BEFORE_ISSUE("FULLY_REFUNDED_BEFORE_ISSUE", "FULLY_REFUNDED_BEFORE_ISSUE", "開立前已全額退款", "累計退款 = 實付總額；document 與 operation 同轉 CANCELLED_BEFORE_ISSUE"),

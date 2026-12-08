@@ -17,17 +17,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 賣家工作台 Dashboard 四桶 count 的命名契約（03 §2.1 SSOT）。
- * <p>
- * 本測試釘的不是數字，是**第三桶裝了什麼**：它含 {@code CANCELLED(80)} 與
- * {@code FULLY_REFUNDED(70)}，所以賣家面不能把它叫「已完成」（那是 OrderStatus 50 單一狀態的
- * CodeMeta Label）。前端標籤側各有一支對應測試（web {@code tests/seller-order-tab-labels.test.ts}、
- * App {@code test/features/order/data/order_tab_mapper_test.dart}）。三支合起來守同一條契約：
- * 桶的成員與桶的名字必須對得上。
- */
 class OrderServiceSellerStatusCountsTest {
-
     private static final long STORE_ID = 2685914682L;
 
     @Test

@@ -26,11 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * D10：鎖券帶店家與訂單金額讓 coupon 端重驗；核銷失敗一律拋出，worker 才有機會重試。
- */
 class CheckoutCouponGrpcClientTest {
-
     private CouponServiceGrpc.CouponServiceBlockingStub stub;
     private CheckoutCouponGrpcClient client;
 

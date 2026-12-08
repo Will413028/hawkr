@@ -1,5 +1,3 @@
-# 單體存活告警 ProdMonolithAbsent。
-# 反面案例：up 存在（即使為 0）時 absent() 為空，不得觸發。
 rule_files:
   - ../rules/service-alerts.yml
 evaluation_interval: 1m

@@ -21,18 +21,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Java 訂單在 B8 出貨重建前的運費固定為 0。期望值一律硬寫字面 0，
- * 不引用 {@code OrderConstants.CHECKOUT_SHIPPING_FEE}：用常數當期望值會讓常數與斷言一起變。
- */
 class OrderCreationTxHandlerShippingFeeTest {
-
     @BeforeAll
     static void initTsid() {
         try {
             TsidUtil.init(300, 0);
         } catch (Exception ignored) {
-            // 已初始化
         }
     }
 

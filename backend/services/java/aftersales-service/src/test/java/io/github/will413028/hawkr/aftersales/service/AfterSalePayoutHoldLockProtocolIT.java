@@ -42,37 +42,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * backend#3262 P0 修復的<b>語義證明</b>：撥款放行與「一筆已取得申訴資格的在途交易」
- * 在真實 PostgreSQL 上<b>不可能同時成立</b>。
- *
- * <h3>它取代了什麼</h3>
- * 獨立 QA 的 {@code Qa3262PayoutGraceRaceReproIT} 證明了舊版的缺口：deadline 已過 28 小時、
- * 遠超 15 分鐘 grace，{@code getPayoutHold} 回 {@code hold=false}（撥款發動）的<b>同一時刻</b>，
- * {@code markAppealed} 仍回 {@code UPDATE 1} ⇒ 錢撥出去了、申訴還能成立、全 repo 無扣回機制。
- * 那個缺口的根因是「用交易耗時的上界證明資金安全」，而該交易<b>沒有</b>可證明的上界。
- *
- * <h3>新的證明形狀</h3>
- * 改成<b>順序保證</b>：{@code submitAppeal} 在做任何資格判定之前先
- * {@code SELECT … FOR UPDATE} 鎖住該 case（持有到 commit/rollback）；撥款閘門在因
- * 「窗已過」而放行之前先以 {@code FOR UPDATE SKIP LOCKED} 探測同一列。於是：
- * <ul>
- *   <li>鎖被持有期間 ⇒ 閘門 fail-closed，撥款不可能發動（{@link #gateNeverReleasesWhileAppealTransactionIsInFlight}）</li>
- *   <li>鎖釋放後只有兩種結果 ⇒ 申訴已 commit（閘門看得到 {@code appeal_state='10'}，無時間界 hold）
- *       或已 rollback（deadline 已過，A3 會擋下重試 ⇒ 申訴永遠不可能成立）</li>
- * </ul>
- * <b>兩條都不依賴任何耗時假設</b>——這正是與舊版的本質差異。
- *
- * <p>⚠️ 本測試需要真實 PostgreSQL 的 row lock 語義（{@code FOR UPDATE} / {@code SKIP LOCKED}），
- * 無法以 mock 取代 ⇒ {@code @Tag("integration")}，CI 預設不跑（見 pom 的 surefire 註解）。
- * CI 跑得到的等價守衛是 {@code AfterSalePayoutHoldServiceTest} 與
- * {@code AfterSalePayoutHoldBoundaryTest}（探測邏輯層），本檔守的是「PostgreSQL 真的這樣行為」。
- */
 @Testcontainers
 @SpringBootTest(classes = AfterSalePayoutHoldLockProtocolIT.TestBoot.class)
 @Tag("integration")
 class AfterSalePayoutHoldLockProtocolIT {
-
     private static final String CASE_NO = "AS-P0-LOCK";
     private static final String ORDER_NO = "O-P0-LOCK";
 
@@ -114,7 +87,6 @@ class AfterSalePayoutHoldLockProtocolIT {
     @Autowired private TransactionTemplate txTemplate;
 
     private AfterSalePayoutHoldService payoutHold;
-    /** 模擬「另一個 pod 上正在跑 submitAppeal 的那個交易」，必須是獨立連線。 */
     private Connection appealTx;
 
     @BeforeEach
@@ -133,7 +105,6 @@ class AfterSalePayoutHoldLockProtocolIT {
             appealTx.close();
         }
     }
-
 
     @Test
     @DisplayName("P0：申訴交易在途（已通過 A3、持鎖未 commit）期間，撥款閘門一律不放行——不論過了多久")
@@ -243,15 +214,12 @@ class AfterSalePayoutHoldLockProtocolIT {
         assertFalse(payoutHold.getPayoutHold(ORDER_NO).hold(), "鎖釋放後必須恢復放行");
     }
 
-
-    /** 模擬 submitAppeal 的第一個動作：持鎖讀（之後才做 A1/A2/A3）。 */
     private void lockCaseRowInAppealTransaction() throws Exception {
         try (Statement st = appealTx.createStatement()) {
             st.execute("SELECT * FROM aftersale_cases WHERE case_no = '" + CASE_NO + "' FOR UPDATE");
         }
     }
 
-    /** 模擬 submitAppeal 的 CAS（與 AfterSaleCaseMapper#markAppealed 同述詞）。 */
     private int markAppealedInAppealTransaction() throws Exception {
         try (PreparedStatement ps = appealTx.prepareStatement("""
                 UPDATE aftersale_cases

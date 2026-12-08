@@ -17,21 +17,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * issue #2294 B1：待寄回逾時自動關案的短 tx（出路 4）。
- *
- * <p>本 class 在本 issue 之前不存在（邏輯散在 {@code ReturnTimeoutWorker} 的 private 方法內、
- * 完全沒有事務、也沒有任何測試），三條分支都是新覆蓋：
- * <ul>
- *   <li>CAS 成功 ＋ publish 成功 → 關案（audit ＋ event 都發生）</li>
- *   <li>CAS affected=0（買家壓哨寄出 20→25）→ 回 false，<b>不寫 audit、不發 event</b></li>
- *   <li>publish 失敗 → 拋 {@link EventPublishFailedException} 讓整個 tx rollback（下一 tick 重來）</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReturnPendingTimeoutCloseServiceTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSaleAuditService auditService;
     @Mock private AfterSalesEventPublisher eventPublisher;
@@ -39,7 +27,6 @@ class ReturnPendingTimeoutCloseServiceTest {
     private ReturnPendingTimeoutCloseService service;
     private final LocalDateTime now = LocalDateTime.of(2026, 8, 8, 3, 0);
 
-    /** issue #2294 P1-2：身分欄位由 worker 在 tx 外解析好後傳入，service 內不再有 gRPC。 */
     private final EventPrincipals principals = new EventPrincipals(4001L, 5001L);
 
     @BeforeEach

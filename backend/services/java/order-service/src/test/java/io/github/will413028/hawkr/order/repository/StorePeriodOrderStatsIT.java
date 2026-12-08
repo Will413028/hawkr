@@ -30,15 +30,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * {@code findStorePeriodOrderStats}（GetStorePeriodOrderStats）在真實 PostgreSQL 上的語意：成立訂單口徑（與
- * ListStoreOrderStats 同一組狀態）、不重複買家、營收扣除已退款金額、時間窗 [start, end) 以付款時間計、只算指定的店。
- */
 @SpringBootTest(classes = StorePeriodOrderStatsIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class StorePeriodOrderStatsIT {
-
     private static final List<String> QUALIFYING = OrderService.QUALIFYING_ORDER_STATUSES;
     private static final String CANCELLED = OrderStatus.CANCELLED.value();
 

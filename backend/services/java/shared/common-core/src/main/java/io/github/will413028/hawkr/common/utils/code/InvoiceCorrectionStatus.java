@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 買家付款後修改發票資料的請求狀態（**6 值**）。與 provider 層的 InvoiceOperationStatus 分開：本值域是「買家看得到的處理進度」，operation 才是「對 AMEGO 的一次呼叫」。⚠️ **沒有 VOID_FAILED**（2026-08-25 依 58 §7.3.6 自值域刪除）：它是陷阱狀態，R05 進得去而兩條出邊 R06／R07 全書沒有任何端點、排程或 MQ consumer 走得到 ⇒ 作廢被 AMEGO 拒絕的請求會永久卡在非終態，而 uq_invcorr_open_per_document 會讓買家再也提不出第二次修改。定版改為 **R05 直接落 REJECTED ＋ reject_reason_code**（三個 f0501 回應碼各自對應一個已存在的拒絕理由，可自動判定、不需人來裁決）。**不要因為「作廢失敗與預檢不通過是兩件事」就把它加回來**——買家看到的答案是同一句，差別只在發現的時點。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceCorrectionStatus implements CodeMeta {
 
     REQUESTED("REQUESTED", "REQUESTED", "已送出", "買家送出，等待預檢"),

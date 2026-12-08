@@ -32,27 +32,9 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3290：backend#3262 兩道持鎖保證的 <b>CI 可見</b> 結構性守衛。
- *
- * <p><b>為什麼要有本檔</b>：#3262 的順序保證由兩句 SQL 承載——{@code submitAppeal} 的
- * {@code FOR UPDATE} 與撥款閘門探測的 {@code FOR UPDATE SKIP LOCKED}。把任一句拿掉，
- * P0 立刻復活，而<b>當時只有需要真 PostgreSQL 的 Testcontainers IT 抓得到</b>
- * （獨立 QA 的 M5 / M8 變異：正常 CI 全綠）。CI 預設不跑 Docker ⇒ 那道保護在 PR 上等於不存在
- * （同 {@code 10-engineering-contracts.md} §17.5）。本檔補上不依賴 Docker 的那一半。
- *
- * <p><b>為什麼不是「grep 全 repo 有沒有 FOR UPDATE」</b>：那種寫法對「SQL 還在、但生產路徑
- * 已經改呼叫別的方法」完全失明。本檔改成<b>跑真正的生產方法</b>（{@code submitAppeal} /
- * {@code getPayoutHold}），從 Mockito 的 invocation 記錄取出<b>它實際呼叫的那一支 mapper 方法</b>，
- * 再讀那一支的 {@code @Select} 字面值。SQL 與呼叫點兩者只要有一邊被換掉，本檔就轉紅。
- *
- * <p>真 PostgreSQL 的行為層驗證（鎖真的鎖得住、SKIP LOCKED 真的不等待）仍由
- * {@code AfterSalePayoutHoldLockProtocolIT} 承擔，本檔不取代它。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSaleLockSqlContractTest {
-
     private static final Long BUYER_ID = 1001L;
     private static final String CASE_NO = "AS-3290";
     private static final String ORDER_NO = "O20260909-3290";
@@ -67,15 +49,6 @@ class AfterSaleLockSqlContractTest {
     @Mock private EvidenceService evidenceService;
     @Mock private AfterSalesEventPublisher eventPublisher;
 
-
-    /**
-     * 取本次執行中，{@code caseMapper} 上第一個<b>由 {@link AfterSaleCaseMapper} 自己宣告</b>的
-     * 被呼叫方法。
-     *
-     * <p>刻意排除繼承自 MyBatis-Plus {@code BaseMapper} 的方法（{@code selectList} 等）：
-     * 那些是非持鎖的一般查詢，不可能承載 {@code FOR UPDATE}。若生產路徑改成只用 wrapper 查詢，
-     * 這裡會找不到候選而轉紅——那正是我們要的（wrapper 查不出持鎖讀）。
-     */
     private Method firstDeclaredMapperCall(String what) {
         List<Invocation> invocations = List.copyOf(mockingDetails(caseMapper).getInvocations());
         return invocations.stream()
@@ -86,7 +59,6 @@ class AfterSaleLockSqlContractTest {
                         what + " 沒有呼叫任何 AfterSaleCaseMapper 自宣告的方法 ⇒ 持鎖讀已不在生產路徑上"));
     }
 
-    /** 讀該 mapper 方法的 {@code @Select} 字面值（壓平空白）。沒有 {@code @Select} 即為不合格。 */
     private static String selectSqlOf(Method method, String what) {
         Select select = method.getAnnotation(Select.class);
         assertThat(select)
@@ -95,7 +67,6 @@ class AfterSaleLockSqlContractTest {
                 .isNotNull();
         return String.join(" ", select.value()).replaceAll("\\s+", " ").trim();
     }
-
 
     @Test
     @DisplayName("M5 guard：submitAppeal 實際使用的鎖查詢必須帶 FOR UPDATE（拿掉＝#3262 P0 復活）")
@@ -133,7 +104,6 @@ class AfterSaleLockSqlContractTest {
                         不是「買家少一點權利」），而且順序保證所需的互斥根本沒有建立。""")
                 .doesNotContainIgnoringCase("SKIP LOCKED");
     }
-
 
     @Test
     @DisplayName("M8 guard：撥款放行前的探測必須帶 FOR UPDATE SKIP LOCKED（缺 SKIP LOCKED ＝ 探測會等待）")

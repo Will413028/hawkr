@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 買家「沒收到發票」申訴案件的狀態，含 3 個工作天 SLA。**UI 的分頁是視圖不是狀態**：S09 三分頁與 A07 五分頁都是對本值域的查詢定義，不各自維護狀態欄。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceComplaintStatus implements CodeMeta {
 
     OPEN("OPEN", "OPEN", "待賣家處理", "建案或被 ADM 退回重辦；SLA 倒數中"),

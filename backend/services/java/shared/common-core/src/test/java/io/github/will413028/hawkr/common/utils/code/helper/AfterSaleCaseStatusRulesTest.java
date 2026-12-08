@@ -6,17 +6,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * issue #1188 驗收標準 #7：售後 active / terminal canonical 判定，涵蓋全 14 個 status。
- * <p>
- * 重點糾正：AUTO_COMPLETED_STORE_PICKUP_TIMEOUT(31) / AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT(32)
- * 為退款中間態（→40→50），屬 active，非終態。
- */
 class AfterSaleCaseStatusRulesTest {
-
     private static final String NONE = AfterSaleAppealState.NONE.value();
     private static final String APPEALED = AfterSaleAppealState.APPEALED.value();
-
 
     @Test
     void activeStatusesWhenNoAppeal() {
@@ -65,7 +57,6 @@ class AfterSaleCaseStatusRulesTest {
         assertFalse(AfterSaleCaseStatusRules.isActive(null, NONE));
     }
 
-
     @Test
     void terminalOverrideIsClosedAndReturnPendingTimeoutNoAppeal() {
         assertTrue(AfterSaleCaseStatusRules.isTerminalOverrideToCompleted(AfterSaleCaseStatus.CLOSED, NONE));
@@ -85,7 +76,6 @@ class AfterSaleCaseStatusRulesTest {
         assertFalse(AfterSaleCaseStatusRules.isTerminalOverrideToCompleted(AfterSaleCaseStatus.AUTO_COMPLETED_STORE_PICKUP_TIMEOUT, NONE));
     }
 
-
     @Test
     void rejectedAndCancelledDoNotOverrideLifecycle() {
         assertFalse(AfterSaleCaseStatusRules.overridesOrderLifecycle(AfterSaleCaseStatus.REJECTED));
@@ -99,7 +89,6 @@ class AfterSaleCaseStatusRulesTest {
         assertTrue(AfterSaleCaseStatusRules.overridesOrderLifecycle(AfterSaleCaseStatus.AUTO_COMPLETED_RETURN_PENDING_TIMEOUT));
         assertTrue(AfterSaleCaseStatusRules.overridesOrderLifecycle(AfterSaleCaseStatus.AUTO_COMPLETED_STORE_PICKUP_TIMEOUT));
     }
-
 
     @Test
     void activeAndTerminalOverrideAreMutuallyExclusiveAcrossAllStatuses() {

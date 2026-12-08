@@ -31,24 +31,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Flyway {@code V12} 的 {@code order_invoice_snapshots} 在<b>真實 PostgreSQL</b> 上跑一次
- * （58 號 §5.4.3）。
- *
- * <p><b>為什麼需要真 DB</b>：CHECK 約束在 PostgreSQL 上「運算式為 NULL 時放行」
- * （§5.5 通則）——一條寫錯的 CHECK 會<b>看起來在擋、實際對最該擋的那一組輸入永遠放行</b>，
- * 而那在任何 mock 測試上都是全綠。§5.5 逐字要求：每一條新增的 CHECK 都要有一筆
- * 「應該被擋下」的 INSERT 測試，且該測試要真的看到 {@code 23514}。本檔就是那些測試。
- *
- * <p>同時驗兩件只有真 DB 看得到的事：V12 這張表真的存在（Flyway 跑得過），
- * 以及 MyBatis 有沒有把每一欄映回 {@link OrderInvoiceSnapshotEntity}
- * ——SQL 形狀測試對這兩件事全盲。
- */
 @SpringBootTest(classes = OrderInvoiceSnapshotConstraintIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class OrderInvoiceSnapshotConstraintIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("order_invoice_snapshot_test")
@@ -96,8 +82,6 @@ class OrderInvoiceSnapshotConstraintIT {
         jdbc.update("DELETE FROM order_invoice_snapshots");
     }
 
-
-    /** 直接走 SQL 而非 Entity：要測的是 DB 層的 CHECK，不能被 Java 端的驗證擋在前面。 */
     private void insertRaw(long id, String orderNo, String kind, String mode,
                            Long prefId, String taxId, String title, String donation, String email) {
         jdbc.update("""
@@ -108,14 +92,6 @@ class OrderInvoiceSnapshotConstraintIT {
                 """, id, orderNo, kind, mode, prefId, taxId, title, donation, email);
     }
 
-    /**
-     * 斷言這一筆被指名的約束以指定 SQLSTATE 擋下。
-     *
-     * <p>⚠️ 不能只看訊息字串：Spring 會把 {@code PSQLException} 翻譯成
-     * {@code DataIntegrityViolationException}，翻譯後的訊息<b>不含 SQLSTATE</b>
-     * ⇒ 斷言 {@code hasStackTraceContaining("23514")} 會對「約束確實生效」的情況誤判成失敗。
-     * 要拿 SQLSTATE 只能往 cause 鏈裡找真正的 {@link java.sql.SQLException}。
-     */
     private static void assertSqlState(org.junit.jupiter.api.function.Executable e,
                                        String sqlState, String constraint) {
         Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(e::execute);
@@ -142,11 +118,9 @@ class OrderInvoiceSnapshotConstraintIT {
         assertSqlState(e, "23514", constraint);
     }
 
-    /** 只斷言 SQLSTATE，不指名約束——用在「多條 CHECK 都可能先命中」的情境。 */
     private static void assertSqlStateOnly(org.junit.jupiter.api.function.Executable e, String sqlState) {
         assertSqlState(e, sqlState, null);
     }
-
 
     @Test
     @DisplayName("缺省快照（B2C ＋ USE_BUYER_DEFAULT，三個目標全 NULL）寫得進去，且每一欄映得回 Entity")
@@ -188,7 +162,6 @@ class OrderInvoiceSnapshotConstraintIT {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_invoice_snapshots", Integer.class))
                 .isEqualTo(3);
     }
-
 
     @Test
     @DisplayName("chk_ois_kind：invoice_kind 只有 B2C／B2B（RECEIPT 是 invoice_documents 的值域，不是本表的）")
@@ -298,7 +271,6 @@ class OrderInvoiceSnapshotConstraintIT {
                         insertRaw(25L, "ODUP", "B2C", "USE_BUYER_DEFAULT", null, null, null, null, null),
                 "23505", "uk_order_invoice_snapshots");
     }
-
 
     @Test
     @DisplayName("刻意不建 (order_no) 單欄索引：唯一鍵的前綴已足夠，多一個窄索引只是結帳 hot path 的寫入放大")

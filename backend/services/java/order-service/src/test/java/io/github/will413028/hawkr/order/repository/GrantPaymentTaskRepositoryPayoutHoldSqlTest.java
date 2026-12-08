@@ -15,14 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-/**
- * backend#3262：{@code deferForPayoutHold} 的 SQL 形狀與參數注入。
- *
- * <p>讀正式碼的 {@code @Update} 字面值，不抄一份 SQL 進測試——抄過來的那份會與正式碼各自演化
- * （同 {@link MapperSql} 的存在理由）。
- */
 class GrantPaymentTaskRepositoryPayoutHoldSqlTest {
-
     private static String deferSql() {
         try {
             return MapperSql.flatten(GrantPaymentTaskRepository.class

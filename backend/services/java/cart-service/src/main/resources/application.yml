@@ -1,7 +1,6 @@
 server:
   port: 9926
 
-# gRPC Server Configuration
 grpc:
   server:
     port: ${GRPC_PORT:9927}
@@ -27,7 +26,6 @@ spring:
           grpc-port: ${GRPC_PORT:9927}
           version: 1.0.0
   rabbitmq:
-    # #1426：consume seller.profile.changed evict seller:meta。與其他服務同一實例（§10.8 環境隔離）
     host: ${RABBITMQ_HOST:127.0.0.1}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME}
@@ -38,9 +36,9 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
     hikari:
-      minimum-idle: 2            # 閒置時最少保持的連線數
-      maximum-pool-size: 10      # 連線池上限（含閒置+使用中）
-      connection-timeout: 30000  # 取得連線的最長等待時間（毫秒），超時拋 SQLException
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-timeout: 30000
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -65,7 +63,6 @@ mybatis-plus:
     map-underscore-to-camel-case: true
   type-handlers-package: io.github.will413028.hawkr.common.mybatis
 
-# Hawkr Observability 配置
 hawkr:
   obs:
     service: cart-service
@@ -75,7 +72,7 @@ hawkr:
           host: ${PRODUCT_SERVICE_HOST:127.0.0.1}
           port: ${PRODUCT_SERVICE_GRPC_PORT:9913}
           plaintext: true
-        seller:  # Seller Service 由其他團隊維護
+        seller:
           host: ${LEGACY_SELLER_GRPC_HOST:127.0.0.1}
           port: ${LEGACY_SELLER_GRPC_PORT:9941}
           plaintext: true
@@ -85,20 +82,17 @@ hawkr:
           plaintext: true
   tsid:
     enabled: true
-    node-id-base: 400  # Cart Service: 400-499
+    node-id-base: 400
     pod-index: ${POD_INDEX:0}
 
-# OTel / Actuator / Tracing 配置已統一至 observability-common（observability-defaults.properties）
-
-# 排程配置
 cart:
   scheduler:
     unlock-expired:
       enabled: ${UNLOCK_EXPIRED_ENABLED:true}
-      cron: "0 */1 * * * ?"  # 每 1 分鐘掃描過期鎖定（與 LOCK_TTL_MINUTES=2 搭配，最壞等待 ≤ 3 分鐘）
+      cron: "0 */1 * * * ?"
     guest-cleanup:
       enabled: ${GUEST_CLEANUP_ENABLED:true}
-      cron: "0 0 3 * * ?"    # 每日凌晨 03:00 清理 30 天前訪客資料
+      cron: "0 0 3 * * ?"
     guest-cleanup-days: ${GUEST_CLEANUP_DAYS:30}
 
 logging:

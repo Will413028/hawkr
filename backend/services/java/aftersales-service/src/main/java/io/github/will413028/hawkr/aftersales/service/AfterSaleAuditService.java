@@ -8,30 +8,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/**
- * 售後稽核日誌服務。
- * 記錄所有售後相關操作的稽核軌跡。
- */
 @Service
 @RequiredArgsConstructor
 public class AfterSaleAuditService {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSaleAuditService.class);
 
     private final AfterSaleAuditLogMapper auditLogMapper;
     private final ObjectMapper objectMapper;
 
-    /**
-     * 記錄稽核日誌。
-     *
-     * @param caseNo    售後單編號（可為 null，賣家取消出貨場景）
-     * @param cancelId  賣家取消請求 ID（可為 null，售後案件場景）
-     * @param actorId   操作者 ID——依 actorType 分屬不同 id space（ADMIN=真實登入帳號 account_id /
-     *                  BUYER=buyer_id / SELLER=store_id），內部路由進對應欄位；SYSTEM 傳入 null
-     * @param actorType 操作者類型（AfterSaleAuditActor value：8401=BUYER / 8402=SELLER / 8403=SYSTEM / 8404=ADMIN）
-     * @param action    操作行為
-     * @param detail    詳細資訊（非 null 時序列化為 JSON）
-     */
     public void log(String caseNo, Long cancelId, Long actorId,
                     String actorType, String action, Object detail) {
         AfterSaleAuditLogEntity entity = new AfterSaleAuditLogEntity();

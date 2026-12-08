@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 認證申請稽核事件（append-only）的**動作發起者身分**。⚠️ 與 `ProductCertificationSource` 是兩件事、且**不是一對一**：source 記的是「這筆申請從哪條寫入路徑產生」，本值域記的是「這個事件是誰做的」。`actorRoleForSource` 把四種 source 收斂成兩種 role（`SELLER` → `SELLER`、`DELEGATED_ADMIN` → `ADMIN`、其餘一律 `SYSTEM`），而 `ADMIN` 還會由 approve／reject／revoke 這些**根本沒有 source 概念**的裁決動作產生 ⇒ 拿 source 反推 role 會漏掉全部人工裁決事件。與 `ProductCertificationReviewAction` 的關係是「誰（role）做了什麼（action）」，兩者必須並看：`AUTO_APPROVE` 恆為 `SYSTEM`、`APPROVE` 恆為 `ADMIN`，合併任一邊都會查不出「這張標章是誰放行的」。⚠️ **`WITHDRAW` 是唯一 role 不唯一的 action**：賣家主動撤回是 `SELLER`、商品軟刪的連帶撤回是 `SYSTEM`（#2820）⇒ 查「賣家撤回了哪些宣稱」必須同時篩 `action=WITHDRAW AND actor_role='SELLER'`，只篩 action 會把平台的連帶撤回也算進去。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProductCertificationActorRole implements CodeMeta {
 
     SYSTEM("SYSTEM", "SYSTEM", "系統", "背景查驗自動核准（`AUTO_APPROVE`）、被新號碼取代（`SUPERSEDE`），以及匯入／seed／存量遷移路徑送出的申請。`actor_account_id` 必為 null——沒有具體的人在按按鈕，不得拿 `store_id` 頂替"),

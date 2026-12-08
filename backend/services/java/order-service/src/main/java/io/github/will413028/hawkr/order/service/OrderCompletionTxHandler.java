@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrderCompletionTxHandler {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderCompletionTxHandler.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -43,13 +42,6 @@ public class OrderCompletionTxHandler {
         this.orderOutboxMapper = orderOutboxMapper;
     }
 
-    /**
-     * 完成訂單（TX 內）：DELIVERED(40) → COMPLETED(50) + 建立撥款任務
-     * + {@code order.completed} / {@code order.receipt_confirmed} 落 outbox（同事務原子）。
-     *
-     * @param receiptPhotoKeysJson buyer 上傳照片 objectKey 轉為 JSON 字串（null 表示無）
-     * @return true=成功完成, false=冪等跳過（非 DELIVERED 或已完成）
-     */
     @Transactional
     public boolean completeOrderInTx(String orderNo, String confirmType, String receiptPhotoKeysJson) {
         int rows = orderRepository.completeDeliveredOrder(orderNo, confirmType, receiptPhotoKeysJson);

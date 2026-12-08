@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 一張稅務文件（發票／收據）的當前狀態。⚠️ **折讓不是 document**：折讓走獨立的 `invoice_adjustments` ＋ `invoice_adjustment_lines`（58 §5 T-B04③ 定版，`chk_invdoc_kind` 維持三值），本值域不承載折讓單的狀態。**只表達當前值，歷程在 `invoice_status_history`**（58 §7.3 規則 2）。買家端看到的是本值域的**投影**而非原值（58 §6.1.3 的 `state` 欄，7 個值），因為法規要求 provider 異常時只顯示「處理中」。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceDocumentStatus implements CodeMeta {
 
     PENDING("PENDING", "PENDING", "待開立", "文件已建立、ISSUE operation 尚未進入 SENDING"),

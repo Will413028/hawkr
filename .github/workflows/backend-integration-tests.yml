@@ -1,13 +1,5 @@
 name: backend integration tests
 
-# Go 模組帶 //go:build integration 的測試：testcontainers 跑真 postgres，
-# 斷言 mock 驗不到的 SQL 行為。
-# 由 backend/.github/workflows/integration-tests.yml 搬來，差異：
-#   - 原本各模組串成一條 needs 鏈（self-hosted 共用一台 VM，平行跑會把記憶體榨乾），
-#     hosted runner 每個 job 各自一台，改成 matrix 平行
-#   - 只跑這次動到的模組；動到 pkg（所有服務的共用模組）就全跑
-#   - 直接從 Docker Hub 拉映像，不再經 ghcr 鏡像
-
 on:
   pull_request:
     paths: &integration_paths
@@ -43,7 +35,6 @@ jobs:
               - 'backend/pkg/**'
               - '.github/workflows/backend-integration-tests.yml'
             invoice-service: ['backend/services/invoice-service/**']
-      # 手動觸發、或動到 pkg／本 workflow 時全跑。
       - name: Resolve modules to test
         id: modules
         env:
@@ -63,7 +54,6 @@ jobs:
   integration:
     name: ${{ matrix.module }} integration
     needs: changes
-    # 開往 dev 的 PR 不跑，merge 進 dev 的 push 與 dev→main PR 才跑。
     if: needs.changes.outputs.modules != '[]' && (github.event_name != 'pull_request' || github.base_ref == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 20

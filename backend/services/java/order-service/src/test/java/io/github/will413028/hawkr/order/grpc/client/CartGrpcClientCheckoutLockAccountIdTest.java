@@ -28,34 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * Discriminating regression test for the checkout/confirm CHECKOUT_LOCK_FAILED (6005)
- * bug hit by every buyer whose buyer_id has diverged from their login account_id
- * (buyer_id rekey epic, blocked Phase 7 live verification 2026-07-19).
- *
- * <p>Root cause: {@code CartGrpcClient}'s "cart" gRPC channel has
- * {@link GrpcAuthClientInterceptor} globally baked in via {@link GrpcChannelRegistry}
- * (every Java service's outbound channel gets it — it propagates order-service's own
- * <b>ambient</b>/incoming {@code x-account-id} onto every outbound call). The old
- * implementation additionally attached an explicit {@code x-account-id} Metadata header
- * carrying the correct, resolved buyer_id. Because grpc-java's duplicate-header
- * {@code Metadata.get()} returns the <b>last</b>-appended value, and the baked-in
- * interceptor's {@code start()} runs <b>after</b> the explicitly attached one, the stale
- * ambient value silently won on the wire — cart-service locked the wrong buyer_id and
- * {@code UPDATE cart_items ... WHERE buyer_id = ?} matched 0 rows.
- *
- * <p>This test wires the exact same shared interceptor
- * ({@link GrpcAuthClientInterceptor}, the real production bean, not a fake) around a
- * real localhost gRPC server so a regression of the duplicate-header bug is caught the
- * same way it actually manifested: the caller's ambient identity ({@code accountId}
- * attached to {@link GrpcAuthContext#ACCOUNT_ID} before the call, standing in for
- * order-service's own unresolved account_id from its inbound request) is deliberately
- * DIFFERENT from the resolved buyer_id passed as {@link CartGrpcClient}'s
- * explicit argument — a same-value test cannot distinguish the bug (wrong id silently
- * wins because it happens to equal the right one) from the fix.
- */
 class CartGrpcClientCheckoutLockAccountIdTest {
-
     private static final long STALE_AMBIENT_ACCOUNT_ID = 111L;
     private static final long RESOLVED_BUYER_ID = 999L;
 

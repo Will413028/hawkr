@@ -16,11 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 取消的 transaction 內寫入釋券任務：與狀態變更在同一個 @Transactional 方法裡、在狀態 CAS 之後呼叫，任務與取消一起提交或回滾。
- */
 class OrderServiceCancelCouponReleaseTest {
-
     private static final String ORDER_NO = "ORD-CANCEL";
 
     private final OrderRepository orderRepository = mock(OrderRepository.class);

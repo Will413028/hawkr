@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 售後處置決策來源（區分賣家自行處置 vs 平台裁決）；詳見設計書 §10.4.2
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum AfterSaleResolutionSource implements CodeMeta {
 
     SELLER("SELLER", "SELLER", "賣家決策", "賣家自行處置（既有路徑，預設值）"),

@@ -1,10 +1,6 @@
 package io.github.will413028.hawkr.common.obs.context;
 
-/**
- * Defines all fixed key names for MDC and transport headers.
- */
 public final class ObsKeys {
-
     private ObsKeys() {
     }
 

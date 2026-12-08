@@ -31,12 +31,8 @@ import java.util.Set;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
-/**
- * ProductEntity 與 DTO 之間的轉換器
- */
 @Component
 public class ProductEntityConverter {
-
     private final ProductSkuConverter skuConverter;
     private final ObjectMapper objectMapper;
 
@@ -45,9 +41,6 @@ public class ProductEntityConverter {
         this.objectMapper = objectMapper;
     }
 
-    /**
-     * CreateProductDTO → ProductEntity
-     */
     public ProductEntity toEntity(CreateProductDTO dto) {
         ProductEntity entity = new ProductEntity();
         entity.setId(TsidUtil.generate());
@@ -66,9 +59,6 @@ public class ProductEntityConverter {
         return entity;
     }
 
-    /**
-     * 更新 ProductEntity（從 UpdateProductDTO）
-     */
     public void updateEntity(ProductEntity entity, UpdateProductDTO dto) {
         if (dto.getName() != null && !dto.getName().isBlank()) {
             entity.setName(dto.getName());
@@ -86,11 +76,6 @@ public class ProductEntityConverter {
 
     }
 
-    /**
-     * ProductEntity + ProductSkuEntity list → ProductDetailDTO
-     *
-     * @param storeExposable 商品所屬店家目前是否可曝光（{@code store_exposure}，沒有列 = false）
-     */
     public ProductDetailDTO toDetailDTO(ProductEntity entity, List<ProductSkuEntity> skus, boolean storeExposable) {
         ProductDetailDTO dto = ProductDetailDTO.builder()
                 .id(entity.getId().toString())
@@ -177,9 +162,6 @@ public class ProductEntityConverter {
         return dto;
     }
 
-    /**
-     * ProductEntity → ProductListItemDTO（不含 skus）
-     */
     public ProductListItemDTO toListItemDTO(ProductEntity entity) {
         ProductListItemDTO dto = ProductListItemDTO.builder()
                 .id(entity.getId().toString())
@@ -247,10 +229,6 @@ public class ProductEntityConverter {
         return dto;
     }
 
-
-    /**
-     * ProductDescriptionDTO → ProductEntity.ProductDescription
-     */
     public ProductEntity.ProductDescription convertDescriptionToEntity(ProductDescriptionDTO dto) {
         if (dto == null) {
             return null;
@@ -271,9 +249,6 @@ public class ProductEntityConverter {
         return description;
     }
 
-    /**
-     * DescriptionBlockDTO → ProductEntity.DescriptionBlock
-     */
     private ProductEntity.DescriptionBlock convertBlockToEntity(DescriptionBlockDTO dto) {
         ProductEntity.DescriptionBlock block = new ProductEntity.DescriptionBlock();
         block.setType(dto.getType());
@@ -310,9 +285,6 @@ public class ProductEntityConverter {
         return block;
     }
 
-    /**
-     * InlineRunDTO → ProductEntity.InlineRun
-     */
     private ProductEntity.InlineRun convertRunToEntity(InlineRunDTO dto) {
         ProductEntity.InlineRun run = new ProductEntity.InlineRun();
         run.setText(dto.getText());
@@ -324,9 +296,6 @@ public class ProductEntityConverter {
         return run;
     }
 
-    /**
-     * ProductEntity.ProductDescription → ProductDescriptionDTO
-     */
     public ProductDescriptionDTO convertDescriptionToDTO(ProductEntity.ProductDescription entity) {
         if (entity == null) {
             return null;
@@ -347,10 +316,6 @@ public class ProductEntityConverter {
         return dto;
     }
 
-    /**
-     * ProductEntity.DescriptionBlock → DescriptionBlockDTO
-     * 注意：url 不在此處組裝，由 Service 層透過 CDN_BASE + object_key 組合
-     */
     private DescriptionBlockDTO convertBlockToDTO(ProductEntity.DescriptionBlock entity) {
         DescriptionBlockDTO dto = new DescriptionBlockDTO();
         dto.setType(entity.getType());
@@ -383,9 +348,6 @@ public class ProductEntityConverter {
         return dto;
     }
 
-    /**
-     * ProductEntity.InlineRun → InlineRunDTO
-     */
     private InlineRunDTO convertRunToDTO(ProductEntity.InlineRun entity) {
         return InlineRunDTO.builder()
                 .text(entity.getText())

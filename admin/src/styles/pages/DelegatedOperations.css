@@ -7,9 +7,6 @@
 	max-width: 100%;
 }
 
-/* ⚠️ 配套的寬度上限 `.adm-operation-entry .adm-operation-error` 不在這裡，而在
-   `.adm-operation-error` 的定義之後（同一份檔案下方）—— 特異性較高的規則必須排在
-   後面，否則 biome 的 noDescendingSpecificity 會警告，而它警告的正是真實風險。 */
 .adm-merchant-row-actions {
 	display: flex;
 	align-items: center;

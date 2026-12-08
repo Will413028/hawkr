@@ -10,22 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 
-/**
- * PayUni 加密服務
- * <p>
- * 根據 PayUni 官方 Java 範例實作
- * <p>
- * 加密規格：
- * - 演算法: AES-256-GCM (使用標準 Java Provider)
- * - Tag 長度: 128 bits
- * - 輸出格式: hex(base64(ciphertext) + ":::" + base64(tag))
- * <p>
- * 簽章規格：
- * - 演算法: SHA256
- * - 格式: SHA256(merKey + encryptStr + merIV).toUpperCase()
- */
 public class PayUniCryptoService {
-
     private static final Logger log = LoggerFactory.getLogger(PayUniCryptoService.class);
 
     private static final String AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding";
@@ -50,12 +35,6 @@ public class PayUniCryptoService {
         }
     }
 
-    /**
-     * 加密請求參數
-     *
-     * @param params 請求參數 Map
-     * @return 加密後的字串（EncryptStr）
-     */
     public String encrypt(Map<String, String> params) {
         try {
             TreeMap<String, String> sortedParams = new TreeMap<>(params);
@@ -79,12 +58,6 @@ public class PayUniCryptoService {
         }
     }
 
-    /**
-     * 解密回應資料
-     *
-     * @param encryptedStr 加密字串（EncryptStr）
-     * @return 解密後的參數 Map
-     */
     public Map<String, String> decrypt(String encryptedStr) {
         try {
             String decrypted = aesGcmDecrypt(encryptedStr);
@@ -97,12 +70,6 @@ public class PayUniCryptoService {
         }
     }
 
-    /**
-     * 計算簽章
-     *
-     * @param encryptStr 加密後的字串
-     * @return 簽章（大寫 SHA256）
-     */
     public String calculateHash(String encryptStr) {
         try {
             String rawData = merchantKey + encryptStr + merchantIv;
@@ -127,13 +94,6 @@ public class PayUniCryptoService {
         }
     }
 
-    /**
-     * 驗證簽章
-     *
-     * @param encryptStr 加密字串
-     * @param hash       預期的簽章
-     * @return 驗證是否通過
-     */
     public boolean verifyHash(String encryptStr, String hash) {
         String calculated = calculateHash(encryptStr);
         if (hash == null || !hash.matches("(?i)[0-9a-f]{64}")) {
@@ -142,11 +102,6 @@ public class PayUniCryptoService {
         return MessageDigest.isEqual(hexToBytes(calculated), hexToBytes(hash));
     }
 
-    /**
-     * AES-256-GCM 加密（完全按照 PayUni 官方範例實作）
-     * <p>
-     * 輸出格式: hex(base64(ciphertext) + ":::" + base64(tag))
-     */
     private String aesGcmEncrypt(String plainText) throws Exception {
         SecretKeySpec secretKeySpec = new SecretKeySpec(
                 merchantKey.getBytes(StandardCharsets.UTF_8), "AES");
@@ -168,11 +123,6 @@ public class PayUniCryptoService {
         return bytesToHex(finalString.getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * AES-256-GCM 解密（完全按照 PayUni 官方範例實作）
-     * <p>
-     * 輸入格式: hex(base64(ciphertext) + ":::" + base64(tag))
-     */
     private String aesGcmDecrypt(String encryptedStr) throws Exception {
         Cipher cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION);
         SecretKeySpec secretKeySpec = new SecretKeySpec(
@@ -203,9 +153,6 @@ public class PayUniCryptoService {
         return new String(decodeInfo, StandardCharsets.UTF_8);
     }
 
-    /**
-     * URL Encode（與 PHP rawurlencode 等效）
-     */
     private String urlEncode(String value) {
         if (value == null) {
             return "";
@@ -220,9 +167,6 @@ public class PayUniCryptoService {
         }
     }
 
-    /**
-     * 解析 URL Query String
-     */
     private Map<String, String> parseQueryString(String queryString) {
         Map<String, String> result = new LinkedHashMap<>();
         if (queryString == null || queryString.isEmpty()) {
@@ -241,9 +185,6 @@ public class PayUniCryptoService {
         return result;
     }
 
-    /**
-     * URL Decode
-     */
     private String urlDecode(String value) {
         try {
             return java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
@@ -252,9 +193,6 @@ public class PayUniCryptoService {
         }
     }
 
-    /**
-     * Bytes to Hex String
-     */
     private String bytesToHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) {
@@ -263,9 +201,6 @@ public class PayUniCryptoService {
         return sb.toString();
     }
 
-    /**
-     * Hex String to Bytes
-     */
     private byte[] hexToBytes(String hex) {
         int len = hex.length();
         byte[] data = new byte[len / 2];

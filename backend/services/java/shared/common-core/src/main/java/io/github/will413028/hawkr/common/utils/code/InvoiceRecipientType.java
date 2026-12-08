@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 受票主體（買受人）的類型。通用 issuer→recipient 模型的另一半。`recipient_ref_id` 的語意隨本值改變，三者必須成對解讀。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceRecipientType implements CodeMeta {
 
     BUYER("BUYER", "BUYER", "買家", "recipient_ref_id = buyers.buyer_id（buyer surrogate，非 account_id）"),

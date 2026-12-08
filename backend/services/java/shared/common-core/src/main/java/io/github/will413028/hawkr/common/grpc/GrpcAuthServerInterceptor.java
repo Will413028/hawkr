@@ -10,23 +10,7 @@ import io.grpc.Status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * gRPC Server 端攔截器：從 metadata 提取身分資訊與內部呼叫標記
- *
- * 提取的 metadata：
- * - x-account-id：帳號 ID（Gateway JWT 注入）
- * - x-account-type：帳號類型 buyer/seller/admin（Gateway JWT 注入）
- * - x-internal-service：內部微服務呼叫標記（由 GrpcAuthClientInterceptor 自動注入）
- *
- * 提取後放入 GrpcAuthContext 的 Context.Key，供 Service 方法透過
- * GrpcAuthContext.getAccountId() / getAccountType() / isInternalCall() 取用。
- *
- * 此攔截器僅做提取，不做強制驗證（允許匿名 / SERVICE_ONLY 流程）。
- * 授權邏輯由各 Service 方法自行呼叫 GrpcAuthContext.requireXxx() 實現，
- * 內部呼叫時 requireXxx() 自動跳過。
- */
 public class GrpcAuthServerInterceptor implements ServerInterceptor {
-
     private static final Logger log = LoggerFactory.getLogger(GrpcAuthServerInterceptor.class);
 
     private static final Metadata.Key<String> KEY_ACCOUNT_ID =
@@ -52,7 +36,6 @@ public class GrpcAuthServerInterceptor implements ServerInterceptor {
             ServerCall<ReqT, RespT> call,
             Metadata headers,
             ServerCallHandler<ReqT, RespT> next) {
-
         Context ctx = Context.current();
 
         String internalService = headers.get(KEY_INTERNAL_SERVICE);
@@ -104,7 +87,6 @@ public class GrpcAuthServerInterceptor implements ServerInterceptor {
         return Contexts.interceptCall(ctx, call, headers, next);
     }
 
-    /** enforcing mode 下拒絕無有效簽章的內部呼叫（UNAUTHENTICATED）。 */
     private static <ReqT, RespT> ServerCall.Listener<ReqT> reject(ServerCall<ReqT, RespT> call, String message) {
         call.close(Status.UNAUTHENTICATED.withDescription(message), new Metadata());
         return new ServerCall.Listener<>() {};

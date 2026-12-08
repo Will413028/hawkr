@@ -56,26 +56,16 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link ProductCertificationApplicationService} 的行為契約（19 號設計書《農業認證驗證》§6／§7）。
- *
- * <p>每一組測試對應設計書裡一個「失效訊號為零」的缺口 —— 這些缺口的共同特徵是
- * <b>HTTP 200、資料形狀正常、稽核表有列</b>，只有語意是錯的，任何 schema 檢查與型別測試都抓不到。
- * 所以斷言全部下在「哪一句 SQL 被呼叫、帶什麼參數、以什麼順序」。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductCertificationApplicationServiceTest {
-
     private static final Long PRODUCT_ID = 843856384063471755L;
     private static final Long STORE_ID = 2685914682L;
     private static final Long ACCOUNT_ID = 2685914682L;
-    /** 賣家登入 principal；刻意與 {@link #STORE_ID} 不同（re-key 過的店家），頂替會被抓到 */
     private static final Long SELLER_ACCOUNT_ID = 9002685914682L;
     private static final int ORGANIC = 3701;
     private static final String CERT_A = "1-009-300022";
     private static final String CERT_B = "1-009-300099";
-    /** §8.5.1 那一組共用的申請 id 與「政府查驗回的業者名稱」（與 {@link #validResult} 同值） */
     private static final Long HOLDER_APP_ID = 55L;
     private static final String HOLDER_NAME = "○○農場";
 
@@ -118,7 +108,6 @@ class ProductCertificationApplicationServiceTest {
                         .build());
     }
 
-    /** 預設：查不到任何既有申請、商品存在且投影為空。{@code reset(mock)} 之後要重新套用。 */
     private void stubEmptyRepository() {
         when(applicationRepository.findByProductTypeCertNoAndStatuses(anyLong(), anyInt(), anyString(), any()))
                 .thenReturn(List.of());
@@ -144,17 +133,9 @@ class ProductCertificationApplicationServiceTest {
         return org.mockito.ArgumentMatchers.anyBoolean();
     }
 
-
     @Nested
     @DisplayName("§6.3 Step 0：effectiveUpdate 閘門")
     class Step0Gate {
-
-        /**
-         * 這一格就是設計書點名「本設計書最危險的一個缺口」：任何部分更新（舊 App 只改名稱、
-         * 代行只改單一欄位）都會讓「本次送出的 type 集合」變成空集合，
-         * §6.4 於是把該商品<b>全部 APPROVED 一次轉 WITHDRAWN</b> ⇒ 法規標章消失，
-         * 而 HTTP 200、稽核有列、WITHDRAWN 不發推播 ⇒ 零訊號。
-         */
         @Test
         @DisplayName("旗標 false ＋ 未帶認證 ⇒ 一筆都不能動（既有 APPROVED 不得被撤回）")
         void partialUpdateMustNotTouchAnyCertification() {
@@ -177,12 +158,6 @@ class ProductCertificationApplicationServiceTest {
             verify(applicationRepository, never()).lockApprovedByProductExcludingTypes(anyLong(), any());
         }
 
-        /**
-         * 反方向的零訊號失效：條件若寫成 {@code if (!updateCertifications) return;}，
-         * 舊 App 送了認證但沒設旗標的請求會直接 return ⇒ 賣家送出的認證靜默蒸發。
-         * proto 該欄註解明訂「相容期：未設但 certifications 非空仍視為要更新」，
-         * 而 api/proto 的契約優先序高於設計書。
-         */
         @Test
         @DisplayName("旗標 false ＋ 認證非空（舊 App）⇒ 仍然要建立申請")
         void legacyClientWithoutFlagStillCreatesApplication() {
@@ -218,15 +193,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§6.4 換號：舊號碼保持公開到新號碼核准為止")
     class CertificateNumberSwap {
-
-        /**
-         * 粒度若寫成 (type, certNo)，賣家把 A 改成 B 時 payload 只有 B ⇒ A 落入「沒送」
-         * ⇒ 送出當下就 WITHDRAWN、標章立即消失，而 B 還在待審。
-         */
         @Test
         @DisplayName("送出同 type 的新號碼 B ⇒ 舊的 A 仍是 APPROVED、投影不動")
         void submittingNewNumberKeepsOldApprovedPublic() {
@@ -275,18 +244,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§6.6 核准交易：① SUPERSEDE 必須在 ② APPROVE 之前")
     class ApproveOrdering {
-
-        /**
-         * {@code uk_pca_active} 是 partial unique <b>index</b>，PostgreSQL 無法 deferrable、
-         * 逐句即時檢查。順序顛倒 ⇒ 那一瞬間同 (product, type) 有兩列 APPROVED
-         * ⇒ 23505 ⇒ 整個交易 abort。而換號核准是主路徑不是邊角情境。
-         *
-         * <p>本測試的鑑別力：把實作裡 ①② 兩段對調，{@code InOrder} 會直接紅。
-         */
         @Test
         @DisplayName("先把舊 APPROVED 轉 SUPERSEDED，再把本筆轉 APPROVED")
         void supersedeMustHappenBeforeApprove() {
@@ -343,11 +303,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§7.2 投影重建的四個觸發點")
     class ProjectionTriggers {
-
         @Test
         @DisplayName("APPROVE（人工）")
         void approveRebuildsProjection() {
@@ -365,11 +323,6 @@ class ProductCertificationApplicationServiceTest {
             verify(productRepository).updateCertificationProjection(eq(PRODUCT_ID), any());
         }
 
-        /**
-         * APPROVE（系統自動）—— 同步快取命中「有效」且 type 允許自動核准（§8.5 只有 3701／3702）。
-         * 這條路徑同時驗證了「Step 5 一律以 SUBMITTED 插入、再走 §6.6 兩步」，
-         * 而不是直接以 APPROVED 插入（那會撞 uk_pca_active 被 DO NOTHING 靜默丟棄）。
-         */
         @Test
         @DisplayName("APPROVE（系統）：同步快取命中有效 ⇒ 插 SUBMITTED 後在同一交易內核准並重建投影")
         void systemAutoApproveRebuildsProjection() {
@@ -482,7 +435,6 @@ class ProductCertificationApplicationServiceTest {
                     anyString(), any(), any(), any(), any(), any());
         }
 
-        /** 投影沒變就不寫 —— 否則每次商品編輯都白白 bump 一次 product.version，代行的 expectedVersion 平白失效。 */
         @Test
         @DisplayName("approved 集合沒變 ⇒ 不覆寫投影、不 bump version")
         void unchangedProjectionIsNotRewritten() {
@@ -500,15 +452,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§6.2 非法輸入：剔除該筆，不拋例外、不回 4xx")
     class InvalidInput {
-
-        /**
-         * certNo 的非法值在舊版 App 上可達（AI 上架助手 patch 的值會繞過畫面驗證直接送出）。
-         * 改成 400 ⇒ 已上架 App 的 AI 上架流程當場壞掉。
-         */
         @Test
         @DisplayName("非法 type 與非法 certNo 各自被剔除，其他合法筆數照常進申請表")
         void illegalEntriesAreDroppedWithoutThrowing() {
@@ -529,10 +475,6 @@ class ProductCertificationApplicationServiceTest {
                     eq(ORGANIC), eq(CERT_B), any(), anyBooleanArg(), any(), any(), any(), any());
         }
 
-        /**
-         * 序列情境插不出衝突（Step 4 已先清掉同 type 的異號待審）⇒ 只有併發才會走到這裡。
-         * 不顯式檢查 rowsAffected 就是靜默資料遺失：無列、無錯。
-         */
         @Test
         @DisplayName("ON CONFLICT DO NOTHING 沒插進去 ⇒ 落進 certificationWarnings，不 rollback、不回 4xx")
         void concurrentConflictBecomesWarningNotError() {
@@ -558,16 +500,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
-
     @Nested
     @DisplayName("§6.2.9：certNo 的合法性依類型而異")
     class CertNoRuleByType {
-
-        /**
-         * <b>本組最鋒利的一支</b>：同一個字面值、兩個 type、相反結果。
-         * 分流不存在（六型都套嚴格）⇒ 3705 那格會紅；分流反了 ⇒ 兩格都紅。
-         */
         @Test
         @DisplayName("同一個 ISO 22000:2018：3705 保留、3701 剔除")
         void sameValueOppositeOutcomeAcrossTypes() {
@@ -604,7 +539,6 @@ class ProductCertificationApplicationServiceTest {
                     eq(3706), eq("GMP/2026/0031"), any(), anyBooleanArg(), any(), any(), any(), any());
         }
 
-        /** 放寬 ≠ 不驗：控制字元與角括號仍要擋（後者是 ADM 詳情頁的注入面）。 */
         @Test
         @DisplayName("放寬類仍擋控制字元與角括號")
         void relaxedTypesStillRejectControlCharsAndAngleBrackets() {
@@ -619,10 +553,6 @@ class ProductCertificationApplicationServiceTest {
                     any(), any(), any(), anyBooleanArg(), any(), any(), any(), any());
         }
 
-        /**
-         * 長度上限用<b>字元數</b>不是位元組：「食品GMP認證字第○○號」這類編號在 UTF-8 下
-         * 一個中文字佔 3 bytes，用 byte 長度會讓 22 個中文字就爆掉。
-         */
         @Test
         @DisplayName("長度用字元數不是位元組：64 個中文字通過、65 個被擋")
         void relaxedLengthIsCountedInCharactersNotBytes() {
@@ -643,10 +573,6 @@ class ProductCertificationApplicationServiceTest {
             assertEquals(CertificationWarningDTO.REASON_INVALID_CERT_NO, warnings.get(0).reason());
         }
 
-        /**
-         * 🔴 驗什麼就存什麼。若「驗 trim 後的值、存原值」，從試算表貼進來的尾端換行會通過驗證
-         * 然後原樣落進申請表——驗證看起來有做，被擋的東西卻進去了。
-         */
         @Test
         @DisplayName("放寬類：存進 DB 的必須是正規化（trim）後的值，不是原值")
         void relaxedTypesPersistNormalizedValue() {
@@ -657,10 +583,6 @@ class ProductCertificationApplicationServiceTest {
                     eq(3704), eq("HACCP-2026-DP-0047"), any(), anyBooleanArg(), any(), any(), any(), any());
         }
 
-        /**
-         * 嚴格類刻意<b>不 trim</b>：它與 {@code GovCertificationService.isValidCertNo} 是同一條規則的
-         * 拷貝，多做一次 trim 會讓「兩邊逐字一致」變得不精確。
-         */
         @Test
         @DisplayName("嚴格類對原值判：前後空白直接判不合法，不先 trim 再放行")
         void strictTypesJudgeRawValueWithoutTrimming() {
@@ -673,10 +595,6 @@ class ProductCertificationApplicationServiceTest {
                     any(), any(), any(), anyBooleanArg(), any(), any(), any(), any());
         }
 
-        /**
-         * 單筆端點刻意不走剔除（§6.2.9 末段）：被靜默剔掉的話賣家看到的是
-         * 「送出成功但列表沒有這筆」，比回一個 typed 錯誤更糟。
-         */
         @Test
         @DisplayName("單筆 submit：非法 certNo 回業務碼，不走剔除")
         void singleSubmitReturnsBusinessCodeInsteadOfDropping() {
@@ -708,16 +626,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§6.3 Step 1–3：冪等與裁決不可被重送繞過")
     class IdempotencyAndManualReview {
-
-        /**
-         * Step 1 若不在最前面：全量取代語意下每次商品編輯都會把整份 approved 投影原樣送回，
-         * 而同 (type, certNo) 已 APPROVED 時不觸發任何唯一索引衝突
-         * ⇒ 每存一次商品就替每個已核准認證多建一筆 SUBMITTED，ADM 佇列被灌爆。
-         */
         @Test
         @DisplayName("Step 1：同組已 APPROVED ⇒ no-op，不再建申請、也不執行 Step 4")
         void alreadyApprovedIsNoop() {
@@ -758,10 +669,6 @@ class ProductCertificationApplicationServiceTest {
                     anyString(), any(), any(), any(), any(), any());
         }
 
-        /**
-         * §8.5：3703 CAS 的 {@code Emblem_ID} 是工廠標誌編號，實測一個編號對到 173 個產品
-         * ⇒ 查得到只證明該工廠有 CAS 資格，自動核准等於讓賣家用工廠編號給任意商品掛 CAS 標章。
-         */
         @Test
         @DisplayName("3703 CAS 即使查驗通過也不得自動核准")
         void casTypeIsNeverAutoApproved() {
@@ -784,7 +691,6 @@ class ProductCertificationApplicationServiceTest {
             verify(productRepository, never()).updateCertificationProjection(anyLong(), any());
         }
 
-        /** 3704／3705／3706 無政府開放資料介面 ⇒ 直接 UNSUPPORTED，不排背景查驗、不打任何外部呼叫。 */
         @Test
         @DisplayName("3704 HACCP ⇒ UNSUPPORTED，且不讀查驗快取")
         void unsupportedTypeSkipsVerification() {
@@ -796,10 +702,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService, never()).readCachedResult(anyString(), any());
         }
 
-        /**
-         * §8.2：同步階段一律不發外部呼叫。同步打政府 API 會在 timeout／IO 例外時打開
-         * per-type、TTL 60 秒、Redis 全域共享的 circuit，把緊接著排出去的背景查驗一起封死。
-         */
         @Test
         @DisplayName("同步階段只讀快取，絕不呼叫政府 API")
         void syncPathNeverCallsGovApi() {
@@ -811,28 +713,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
-    /**
-     * §8.5.1：政府 API 只回答「這個編號存在且有效」，<b>不回答「這張證書屬於誰」</b>。
-     *
-     * <p>少了這一問的後果 2026-08-27 已實測坐實：真實編號 {@code 1-009-300022}
-     * （持有人 {@code Acme Road LLC}、涵蓋松子與堅果）被自動核准到<b>另一家</b>的「文旦禮盒」上
-     * 並公開標章 ⇒ 任何賣家只要填一個查得到的他人編號就能取得標章。前四個條件
-     * （SUBMITTED／非人工複審／VERIFIED／type 允許自動核准）在那次實測中<b>全部成立</b>，
-     * 所以本組每個案例都刻意讓前四條件成立，只讓第五條件變動。
-     *
-     * <p>🔴 四種不放行的成因一律導向<b>人工審核</b>、不得導向<b>拒絕</b>——拒絕會退回本設計書
-     * 要取代的舊行為（§0.2），因此另有 {@link #neverRejectsForAnyReason} 逐一釘住這條不變式。
-     */
     @Nested
     @DisplayName("§8.5.1 持有人歸屬比對（自動核准的第五個條件）")
     class HolderAttribution {
-
-        /**
-         * 布置一筆「前四條件全部成立」的待審申請，只留第五條件待判。
-         *
-         * @param holderName 政府查驗回的業者名稱；null／空字串模擬 payload 沒帶名稱
-         */
         private ProductCertificationApplicationEntity arrangeEligible(String holderName) {
             ProductCertificationApplicationEntity app = application(HOLDER_APP_ID, ORGANIC, CERT_A,
                     ProductCertificationStatus.SUBMITTED.value(), 0L);
@@ -856,7 +739,6 @@ class ProductCertificationApplicationServiceTest {
             return app;
         }
 
-        /** 不放行的共同結果：沒核准、沒重建投影、而且這一筆被標成只能人工裁決。 */
         private void assertParkedForManualReview(boolean approved) {
             assertFalse(approved, "業者名稱歸屬未通過時不得自動核准");
             verify(applicationRepository).markRequiresManualReview(HOLDER_APP_ID);
@@ -865,12 +747,6 @@ class ProductCertificationApplicationServiceTest {
             verify(productRepository, never()).updateCertificationProjection(anyLong(), any());
         }
 
-        /**
-         * 唯一可以放行的情況：{@code available && hasReference && matched}。
-         *
-         * <p>這條同時是本組的鑑別力保險——若第五個條件被整條拿掉，其他案例會轉紅，
-         * 但只有這一條能證明「新加的條件沒有把正常賣家一起擋掉」。
-         */
         @Test
         @DisplayName("業者名稱屬於本賣家 ⇒ 照常自動核准（新條件不得誤傷正常賣家）")
         void matchedHolderIsAutoApproved() {
@@ -891,10 +767,6 @@ class ProductCertificationApplicationServiceTest {
                     "自動核准仍須寫 AUTO_APPROVE 事件");
         }
 
-        /**
-         * 確定不符（{@code hasReference=true, matched=false}）—— 就是 2026-08-27 那次實測的形狀：
-         * 證書真實有效，只是持有人是別人。
-         */
         @Test
         @DisplayName("HOLDER_MISMATCH：賣家有已通過的名稱但對不上 ⇒ 不核准並轉人工")
         void mismatchedHolderIsParkedForManualReview() {
@@ -905,11 +777,6 @@ class ProductCertificationApplicationServiceTest {
             assertParkedForManualReview(service.approveBySystem(HOLDER_APP_ID));
         }
 
-        /**
-         * 賣家沒有任何「已通過實名認證」的名稱（{@code hasReference=false}）⇒ 無從判斷。
-         * 🔴 未通過審核的 KYC 名稱是賣家自己填的、平台沒驗過，拿它當基準等於讓賣家
-         * 填一個假名字去匹配任意一張他人的證書 —— 所以「無從判斷 ≠ 通過」。
-         */
         @Test
         @DisplayName("SELLER_HAS_NO_VERIFIED_NAME：賣家無已通過 KYC ⇒ 不核准並轉人工")
         void sellerWithoutVerifiedNameIsParkedForManualReview() {
@@ -920,10 +787,6 @@ class ProductCertificationApplicationServiceTest {
             assertParkedForManualReview(service.approveBySystem(HOLDER_APP_ID));
         }
 
-        /**
-         * RPC 失敗／逾時 ⇒ <b>fail-closed</b>。這與 {@code SellerGrpcClient} 其他方法
-         * 「降級繼續跑」的慣例相反：那些失敗只是少一點資訊，這一支失敗而放行等於把漏洞打開。
-         */
         @Test
         @DisplayName("LOOKUP_UNAVAILABLE：比對 RPC 失敗 ⇒ fail-closed，不核准並轉人工")
         void lookupFailureFailsClosed() {
@@ -934,7 +797,6 @@ class ProductCertificationApplicationServiceTest {
             assertParkedForManualReview(service.approveBySystem(HOLDER_APP_ID));
         }
 
-        /** payload 沒帶業者名稱（3702 就沒有這個欄位）⇒ 無從歸屬，且不該白花一次 RPC。 */
         @Test
         @DisplayName("NO_HOLDER_NAME（null）：不核准並轉人工，且完全不呼叫 seller-service")
         void nullHolderNameSkipsRpcAndParks() {
@@ -964,16 +826,6 @@ class ProductCertificationApplicationServiceTest {
                     Arguments.of("NO_HOLDER_NAME", null, null));
         }
 
-        /**
-         * 🔴 <b>不得退回舊行為</b>（§8.5.1 末段 ／ §0.2）。
-         *
-         * <p>把歸屬未通過的申請改成 {@code REJECTED} 同樣能堵住漏洞，所以這是最容易被「順手改一下」
-         * 改壞的地方；但那正是本設計書要取代的舊行為 —— 賣家一旦被駁回就只能重送，
-         * 而重送會再被 §6.3 Step 3 標成人工複審，等於把一個可救的案子變成死結。
-         *
-         * <p>斷言下在「完全沒有狀態轉換」：既沒有 CAS 到 APPROVED，也沒有任何終態轉換，
-         * 連 review_event 都不該有一筆 —— 這一筆自始至終停在 SUBMITTED 等人來看。
-         */
         @ParameterizedTest(name = "{0}")
         @MethodSource("blockingReasons")
         @DisplayName("四種不放行的成因，沒有一種可以導向 REJECTED")
@@ -996,11 +848,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§9.1 賣家專用端點")
     class SellerEndpoints {
-
         @Test
         @DisplayName("非本人商品一律當成不存在（防 IDOR 枚舉）")
         void foreignProductLooksMissing() {
@@ -1038,11 +888,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§9.3 ADM 重新查驗：只查驗、不改 status")
     class Reverify {
-
         @Test
         @DisplayName("查驗通過也不自動核准，只回寫查驗欄位")
         void reverifyNeverChangesStatus() {
@@ -1062,10 +910,6 @@ class ProductCertificationApplicationServiceTest {
                     anyString(), any(), any(), any(), any(), any());
         }
 
-        /**
-         * §8.4 防線 1：金鑰失效／配額用盡時政府 API 回 HTTP 200 且完全沒有 Data 欄。
-         * 落成 NOT_FOUND ⇒ 全站所有認證編號都會被判成假的，而且沒有任何錯誤訊號。
-         */
         @Test
         @DisplayName("政府 API 不可用 ⇒ 落 UNAVAILABLE，絕不得落成 NOT_FOUND")
         void govUnavailableNeverBecomesNotFound() {
@@ -1100,18 +944,6 @@ class ProductCertificationApplicationServiceTest {
                     eq(ProductCertificationGovVerifyState.UNSUPPORTED.value()), any(), any());
         }
 
-        /**
-         * 🔴 本節的重點測試：<b>ADM「重新查驗」不得讀結果快取</b>（§9.3）。
-         *
-         * <p>dev 實測的病徵：對一筆已查驗過的申請按「重新查驗」，{@code version} 有 bump、
-         * {@code updated_at} 有動，但 {@code gov_verified_at} 與 payload 的 {@code queriedAt}
-         * 紋風不動——因為它走的是會讀結果快取的背景路徑，而 {@code VALID} 的 TTL 是
-         * <b>7 天</b>。⇒ 賣家在申請之後才補登證書時（這正是這顆按鈕存在的第一個理由），
-         * ADM 七天內按幾次都拿不到新答案，<b>畫面上也沒有任何線索</b>。
-         *
-         * <p>把 {@code runVerify(applicationId, true)} 改回 {@code false}、或讓
-         * {@code runGovVerify} 忽略 {@code forceRefresh}，這支就會轉紅。
-         */
         @Test
         @DisplayName("🔴 reverify 走繞過結果快取的路徑，不得走會讀快取的背景路徑")
         void reverifyBypassesResultCache() {
@@ -1129,13 +961,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService, never()).verifyDetailedForBackground(anyString(), any());
         }
 
-        /**
-         * 反向：MQ 背景查驗<b>仍然讀快取</b>，不得跟著一起繞。
-         *
-         * <p>背景查驗是「第一次補課」，命中快取正是我們要的省呼叫；把它也改成繞過，
-         * 等於每一筆商品建立都必打一次政府 API，會把每日配額燒在不需要新鮮度的路徑上。
-         * 這支守的是「修 A 不要順手把 B 也改掉」。
-         */
         @Test
         @DisplayName("反向：MQ 背景查驗仍走讀快取的路徑（配額只花在 ADM 手動觸發上）")
         void backgroundVerifyStillUsesCache() {
@@ -1153,15 +978,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService, never()).verifyDetailedForceRefresh(anyString(), any());
         }
 
-
-        /**
-         * 🔴 繞過結果快取之後，每按一次「重新查驗」都真的打農業部並消耗每日配額，
-         * 而這支端點<b>沒有</b> {@code expectedVersion} 可以擋、冪等鍵又刻意每次點擊都換新
-         * ⇒ 沒有任何東西擋得住連點。冷卻窗是最低限度的護欄。
-         *
-         * <p>斷言「<b>完全沒有打外部</b>」而不只是「有拋例外」：拋了例外但已經打過，
-         * 配額照樣花掉，那等於沒守到。
-         */
         @Test
         @DisplayName("🔴 冷卻窗內重複觸發 ⇒ 回 3030，且完全不打政府 API")
         void cooldownBlocksRepeatedReverify() {
@@ -1180,10 +996,6 @@ class ProductCertificationApplicationServiceTest {
                     .casUpdateGovVerifyResult(anyLong(), anyLong(), anyString(), any(), any());
         }
 
-        /**
-         * ADM 必須看得到<b>為什麼</b>被擋，不是靜默無反應。訊息要同時帶「多久以前查的」
-         * 與「還要等多久」——只說「請稍後再試」等於叫人盲目重按。
-         */
         @Test
         @DisplayName("被擋時訊息講得出「幾秒前查的」與「還要等多久」")
         void cooldownMessageTellsAdminWhy() {
@@ -1201,11 +1013,6 @@ class ProductCertificationApplicationServiceTest {
                     "要講出為什麼有這個限制，否則管理員只會覺得系統壞了：" + e.getMessage());
         }
 
-        /**
-         * <b>elapsed 為 0 是連按兩下的常態</b>，不是罕見邊界——上一句測試涵蓋的 10 秒
-         * 反而少見。最容易撞到的那一次，訊息不該是「剛在 0 秒前查驗過」這種讀起來
-         * 像字串壞掉的句子。
-         */
         @Test
         @DisplayName("剛查完就再按（elapsed=0）⇒ 訊息說「剛剛」，不說「0 秒前」")
         void cooldownMessageReadsNaturallyAtZeroElapsed() {
@@ -1223,11 +1030,6 @@ class ProductCertificationApplicationServiceTest {
             assertTrue(e.getMessage().contains("60 秒後"), "還要等多久仍要講出來：" + e.getMessage());
         }
 
-        /**
-         * 🔴 <b>legacy 列的首次查驗不得被擋</b>（§15.3）。那些 migration 產生的列沒有 MQ 事件，
-         * §8.3 又明令禁止掃 {@code PENDING} 的排程 ⇒「重新查驗」是它們<b>唯一</b>的觸發方式。
-         * 擋掉首次查驗＝那批列永遠停在待查驗，而且沒有任何人會發現。
-         */
         @Test
         @DisplayName("🔴 gov_verified_at 為 NULL（legacy 列首次查驗）不套用冷卻")
         void cooldownDoesNotBlockLegacyFirstVerify() {
@@ -1263,11 +1065,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService).verifyDetailedForceRefresh(CERT_A, CertificationType.ORGANIC);
         }
 
-        /**
-         * 🔴 「多位管理員同時看同一筆」＝ 第一個呼叫<b>還在飛</b>的時候第二個進來。
-         * 這段窗口最長 90 秒（背景 read-timeout），而在這段期間 {@code gov_verified_at}
-         * <b>還沒被更新</b> ⇒ 光靠時間差那一關會直接放行。租約是唯一擋得住它的東西。
-         */
         @Test
         @DisplayName("🔴 租約被別人持有（另一個查驗還在飛）⇒ 擋下，且不打政府 API")
         void leaseHeldByConcurrentAdminBlocks() {
@@ -1285,10 +1082,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService, never()).verifyDetailedForceRefresh(anyString(), any());
         }
 
-        /**
-         * 租約用完必須還（§29：lease 不是永久旗標）。不還的話下一次要等 TTL（120 秒）
-         * 才解得開，而使用者看到的訊息會說「60 秒後可再試」——說一套做一套。
-         */
         @Test
         @DisplayName("查驗結束會釋放租約；即使查驗拋例外也要還")
         void leaseIsAlwaysReleased() {
@@ -1312,10 +1105,6 @@ class ProductCertificationApplicationServiceTest {
             verify(redisTemplate).delete("cert:reverify:lease:99");
         }
 
-        /**
-         * Redis 失聯不得讓「重新查驗」整個不能按：這是配額護欄不是正確性不變式，
-         * 而 {@code gov_verified_at} 那一關不依賴 Redis、仍然有效（02 §2.7.3 降級契約）。
-         */
         @Test
         @DisplayName("Redis 失聯 ⇒ 租約 fail-open，功能不中斷")
         void redisOutageFailsOpen() {
@@ -1335,10 +1124,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService).verifyDetailedForceRefresh(CERT_A, CertificationType.ORGANIC);
         }
 
-        /**
-         * 反向：MQ 背景查驗<b>不受冷卻窗拘束</b>。它不是使用者觸發的、也讀快取，
-         * 把冷卻套上去會讓「商品建立後的第一次補課」在重試時被自己擋掉。
-         */
         @Test
         @DisplayName("反向：MQ 背景查驗不套用冷卻（它讀快取，本來就不燒配額）")
         void backgroundVerifyNotSubjectToCooldown() {
@@ -1356,11 +1141,6 @@ class ProductCertificationApplicationServiceTest {
             verify(govCertificationService).verifyDetailedForBackground(CERT_A, CertificationType.ORGANIC);
         }
 
-        /**
-         * {@code gov_verified_at} 是「這個答案是什麼時候問到的」。回寫時若沿用快取裡的舊
-         * {@code queriedAt}，畫面上的查驗時間就會停在七天前——那正是 dev 實測看到的現象。
-         * 繞過快取之後，回寫的時間必須跟著這次查詢走。
-         */
         @Test
         @DisplayName("回寫的 gov_verified_at 來自這一次查詢的 queriedAt，不是舊快取的時間")
         void reverifyWritesFreshVerifiedAt() {
@@ -1385,16 +1165,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
-
     @Nested
     @DisplayName("§4.1 source 與 submitted_by_account_id")
     class WriteSourceAndSubmitter {
-
-        /**
-         * 賣家自助與 ADM 代行是<b>不同的人</b>做同一件事。記成同一個 source，
-         * 稽核就永遠分不出「這張標章是店主自己掛的，還是平台代行掛上去的」。
-         */
         @Test
         @DisplayName("代行寫入 ⇒ source = DELEGATED_ADMIN，稽核 actor_role = ADMIN")
         void delegatedWriteIsRecordedAsDelegatedAdmin() {
@@ -1411,11 +1184,6 @@ class ProductCertificationApplicationServiceTest {
             assertEquals("ADMIN", capturedEvents().get(0).getActorRole());
         }
 
-        /**
-         * 🔴 {@code store_id} 是<b>營運鍵</b>、{@code account_id} 是<b>登入 principal</b>，
-         * 兩者只在「首任 grandfather」時恰好相等 ⇒ 拿 storeId 頂替會讓 dev 與所有 fixture 全綠，
-         * <b>只有 re-key 過的店家錯，而且沒有任何告警</b>（CLAUDE.md §6）。
-         */
         @Test
         @DisplayName("submitted_by_account_id 絕不可被 storeId 頂替")
         void submitterIsNeverSubstitutedByStoreId() {
@@ -1430,15 +1198,9 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     @Nested
     @DisplayName("§16.3 冪等：idempotencyKey 必須真的被消費")
     class Idempotency {
-
-        /**
-         * reverify <b>沒有</b> {@code expectedVersion} 可以擋重送，冪等鍵是它唯一的保護。
-         * 不消費這個欄位 ⇒ ADM 連點兩次就打兩次政府 API，白白消耗每日配額。
-         */
         @Test
         @DisplayName("reverify 重放 ⇒ 不再打政府 API")
         void reverifyReplayDoesNotCallGovApiAgain() {
@@ -1454,11 +1216,6 @@ class ProductCertificationApplicationServiceTest {
                     anyString(), any(), any());
         }
 
-        /**
-         * 🔴 重放要<b>重讀當前狀態</b>，不是回放寫入當下的快照。
-         * 冪等記錄存的是申請 ID，而申請在那之後可能已被裁決／被換號 SUPERSEDE
-         * ——回放快照等於回一個過時狀態而呼叫端無從分辨。
-         */
         @Test
         @DisplayName("核准重放 ⇒ 重讀當前狀態，且不重複執行狀態轉移")
         void approveReplayRereadsCurrentStateAndDoesNotRerun() {
@@ -1506,7 +1263,6 @@ class ProductCertificationApplicationServiceTest {
         }
     }
 
-
     private ProductCertificationApplicationService.CertificationSyncCommand syncCommand(
             boolean updateCertifications,
             List<ProductCertificationApplicationService.CertificationInput> certs) {
@@ -1550,7 +1306,6 @@ class ProductCertificationApplicationServiceTest {
         return product;
     }
 
-    /** 起始投影已含一筆已核准認證的商品。 */
     private static ProductEntity productWithProjection(int type, String certNo) {
         ProductEntity product = productWithProjection();
         ProductEntity.CertificationItem item = new ProductEntity.CertificationItem();

@@ -14,18 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code listStoreIDsWithPublicProducts}（02 §5.13c）必須沿用
- * {@code findPublicProductCountsByStore} 這句既有聚合。
- *
- * <p>為什麼要把「呼叫了哪一支查詢」也守住：另寫一句 SQL 也能讓回傳值測試全綠，
- * 但「什麼叫公開上架」（{@code deleted_at IS NULL AND seller_deleted_at IS NULL AND status='4004'}）
- * 就會出現第二份定義，之後兩邊各自漂移 —— 城市聚合與推薦賣家 filter 會對同一家店
- * 給出相反答案，而且不會有任何測試變紅。
- */
 @ExtendWith(MockitoExtension.class)
 class ProductServiceStoresWithPublicProductsTest {
-
     @Mock ProductRepository productRepository;
     @InjectMocks ProductService productService;
 

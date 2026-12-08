@@ -9,7 +9,6 @@ import java.time.LocalDateTime;
 @Data
 @TableName("aftersale_case_items")
 public class AfterSaleCaseItemEntity {
-
     @TableId(type = IdType.INPUT)
     private Long id;
 
@@ -17,7 +16,6 @@ public class AfterSaleCaseItemEntity {
 
     private Long orderItemId;
 
-    /** catalog 的 SKU UUID；NULL ＝ non-catalog line（RFQ 成交） */
     private UUID skuId;
 
     private String skuName;

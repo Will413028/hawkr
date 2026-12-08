@@ -13,20 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * proto3 的 repeated 分不出「空清單」與「未提供」，所以只看 count>0 等於宣告認證只增不減。
- *
- * 實測坐實的症狀（dev，2026-08-18）：移除唯一一張認證 → UI 顯示移除了 → PATCH 回 200 →
- * 頁面重抓後標章又回來；DB 原封不動，稽核列卻是 result=SUCCEEDED 而 changed_fields 為空。
- * 認證是賣家對買家的法規宣稱，「掛得上拿不下來」比一般欄位嚴重，而且賣家自助端與代行端
- * 走同一支 RPC ⇒ 影響的是所有賣家，不只代行者。
- *
- * 這幾條守的是旗標語意本身。沒有它們，把 converter 的 {@code ||} 條件改回單看 count
- * 不會讓任何東西轉紅 —— 那正是這個 bug 活到今天的原因。
- */
 @ExtendWith(MockitoExtension.class)
 class ProductProtoConverterCertificationClearTest {
-
     private final ProductProtoConverter converter = new ProductProtoConverter();
 
     private static UpdateProductRequest.Builder base() {

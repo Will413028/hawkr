@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 買家接受報價之後，那張 order shell 建到哪一步（#2538 決策 D3、doc 64 §6.2 決策 B）。acceptance 寫在 Go `ai-service` 的 DB、order shell 建在 Java `order-service` 的 DB，兩者之間**必然有一個可觀察的窗口**——這個欄位就是把那個窗口講出來，而不是假裝它不存在。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementOrderProvisioningState implements CodeMeta {
 
     CREATING_ORDER("CREATING_ORDER", "CREATING_ORDER", "訂單建立中", "已接受、價格已凍結、**尚未付款**；`orderNo` 與 `paymentDeadline` 為空字串"),

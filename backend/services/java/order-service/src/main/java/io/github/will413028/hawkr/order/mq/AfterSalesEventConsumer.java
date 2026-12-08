@@ -17,18 +17,8 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 售後事件 MQ 消費者
- *
- * 監聽兩個 Queue：
- * 1. order.aftersales.refund.completed       — 退款完成（交易段委託 AfterSalesRefundEventHandler；commit 後嘗試恢復倒數）
- * 2. order.aftersales.cancel.completed       — 取消出貨完成
- *
- * 手動 ACK，at-least-once，冪等處理
- */
 @Component
 public class AfterSalesEventConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesEventConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -44,24 +34,6 @@ public class AfterSalesEventConsumer {
         this.countdownService = countdownService;
     }
 
-    /**
-     * 退款完成事件（03 §5.7.1，ORD-02 雙 queue 收斂：單一 consumer）
-     *
-     * Payload: { event_id, case_no, order_no, refund_outcome, refund_amount, payment_method, external_ref_id, occurred_at }
-     *
-     * 處理分兩段：
-     * 1. 交易段（{@link AfterSalesRefundEventHandler}，獨立 @Service 確保 @Transactional proxy 生效）：
-     *    financial_log 冪等守門 → 依 outcome 分流（FULL → 70 CAS；PARTIAL → 單一原子 UPDATE 累加
-     *    refund_total_amount，僅 50 轉 60），同事務原子。
-     * 2. 倒數恢復段（本方法，交易段 commit 後執行）：tryResume——內含 AfterSales HasActiveCase gRPC
-     *    反查，該反查為 fail-safe（例外時吞掉並回「仍有活躍 case」→ 本輪靜默不恢復、不拋錯）。
-     *    因此恢復<b>沒有重投保證</b>：反查失敗時訊息仍會被 ack，漏恢復由 CountdownRecoveryWorker
-     *    （03 §5.8.7 對帳兜底）補救；僅 resumeCountdown 本身的 DB 例外會走 MqErrorHandler 重投
-     *    （交易段有 financial_log 冪等守門，可安全重跑）。
-     *
-     * Fail-loud（→ MqErrorHandler → DLQ）：refund_outcome 為空 / 不在 enum 內 / REJECT_APPEAL、
-     * refund_amount 非合法數字、PARTIAL 且 refund_amount<=0。
-     */
     @RabbitListener(queues = MqConstants.QUEUE_ORDER_AFTERSALES_REFUND_COMPLETED, containerFactory = "manualAckContainerFactory")
     public void onRefundCompleted(org.springframework.amqp.core.Message message, Channel channel,
                                    @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
@@ -120,17 +92,6 @@ public class AfterSalesEventConsumer {
         }
     }
 
-    /**
-     * 取消出貨完成事件
-     *
-     * Payload: { event_id, order_no, cancel_id, occurred_at }
-     *
-     * 交易段委託 {@link SellerCancelRefundTxHandler}（獨立 @Service 確保 @Transactional proxy 生效）：
-     * 1. 冪等寫入 financial_log（取消記錄——本方法過去只寫在 JavaDoc、從未實作，58 §6.3.2.3 E3 補上）
-     * 2. 落 {@code order.refund.finalized} outbox
-     *
-     * Fail-loud（→ MqErrorHandler → DLQ）：cancel_id 為空（它是 refund_ref 的唯一組成）。
-     */
     @RabbitListener(queues = MqConstants.QUEUE_ORDER_AFTERSALES_CANCEL_COMPLETED, containerFactory = "manualAckContainerFactory")
     public void onCancelCompleted(org.springframework.amqp.core.Message message, Channel channel,
                                    @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
