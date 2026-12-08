@@ -15,10 +15,8 @@ autoInstallPeers: false
 auditConfig:
   ignoreGhsas:
     - GHSA-333x-w4r6-6crp
-    - GHSA-3g3m-2fjr-6pw4
     - GHSA-9wx9-5pv9-3349
     - GHSA-f86p-h4j2-7qgj
-    - GHSA-g3hv-75wg-m249
     - GHSA-w74x-v6f9-j3xg
     - GHSA-wjr9-j795-jxcr
     - GHSA-xhq7-xmqj-769h
@@ -64,11 +62,13 @@ minimumReleaseAgeExclude:
   - "@react-aria/color@3.2.0"
   - "tinybench@6.2.3"
   - "cross-spawn@7.1.0"
+  - "cross-spawn@7.1.1"
+  - "minimatch@11.0.10"
   - "terser@5.51.3"
 
-# Will approved these fixed versions on 2026-12-04; cross-spawn reaches two
-# weeks on 2026-12-12 and terser reached it on 2026-12-04.
-# REMOVE-WHEN: 2026-12-13
+# Will approved these fixed versions on 2026-12-04 and 2026-12-08; the last of
+# them (minimatch 11.0.10) reaches two weeks on 2026-12-14.
+# REMOVE-WHEN: 2026-12-15
 
 # Every entry below is a security floor we impose on a TRANSITIVE dependency
 # we do not control. Each one is checked by the scripts/check-dependency-overrides.ts
@@ -86,26 +86,25 @@ minimumReleaseAgeExclude:
 #      red; list somebody we no longer overshoot and it turns red too.
 overrides:
   # GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh (critical/high): cross-spawn
-  # 7.1.0 is the Will-approved fix on 2026-12-04 before the two-week release age.
-  # REMOVE-WHEN: requesters-demand >=7.1.0
-  cross-spawn@^7.0.0: 7.1.0
+  # 7.1.1 is the Will-approved fix on 2026-12-08 before the two-week release age.
+  # REMOVE-WHEN: requesters-demand >=7.1.1
+  cross-spawn@^7.0.0: 7.1.1
   # GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75:
-  # 11.0.8 is the Will-approved patched release for the 11.x line on 2026-12-04.
-  # REMOVE-WHEN: requesters-demand >=11.0.8
-  minimatch@^11.0.0: 11.0.8
+  # 11.0.10 is the Will-approved patched release for the 11.x line on 2026-12-08.
+  # REMOVE-WHEN: requesters-demand >=11.0.10
+  minimatch@^11.0.0: 11.0.10
   # GHSA-6jpm-p5cq-9q44: terser 5.51.3 is the Will-approved patched 5.x release on 2026-12-04.
   # EXCEEDS-UPSTREAM: @node-minify/terser — exact 5.16.9 pin is vulnerable to GHSA-6jpm-p5cq-9q44.
   # REMOVE-WHEN: requesters-demand >=5.51.3
   terser@^5.0.0: 5.51.3
-  # GHSA-rgw5-rvv9-x895 (supersedes GHSA-mh99-v99m-4gvg / GHSA-3jxr-9vmj-r5cp):
-  # DoS via unbounded intermediate arrays. Only the 5.x line is affected, and
-  # minimatch 3.x/8.x still legitimately sit on 1.x/2.x — so this is scoped to
-  # the 5.x resolution rather than a blanket override. Scoped by `^5.0.0` (not
-  # by the exact resolved version, which changes every time upstream moves).
-  # 2026-10-04：GHSA-q2hr-2g5m-vwhr 等新一批 advisory 把修補線推到 >=5.0.12，
-  # 經 @sentry/nextjs>@sentry/bundler-plugin-core>glob>minimatch 進 --prod。
-  # REMOVE-WHEN: requesters-demand >=5.0.12
-  brace-expansion@^5.0.0: ^5.0.12
+  # GHSA-c6wh-w8c3-cv3g (glob <=14.0.5) and GHSA-c859-jr93-m5j4 via the minimatch 8/10 that glob 9/12 pull in.
+  # No 9.x or 12.x fix exists; 14.0.6 keeps the named glob/globSync exports both requesters call.
+  # EXCEEDS-UPSTREAM: @node-minify/core — exact 9.3.5 pin; every 9.x release is inside GHSA-c6wh-w8c3-cv3g.
+  # REMOVE-WHEN: requesters-demand >=14.0.6
+  glob@^9.0.0: 14.0.6
+  # EXCEEDS-UPSTREAM: @opennextjs/cloudflare — exact 12.0.0 pin is vulnerable to GHSA-c6wh-w8c3-cv3g.
+  # REMOVE-WHEN: requesters-demand >=14.0.6
+  glob@12.0.0: 14.0.6
   # GHSA-3jxr-9vmj-r5cp 等（brace-expansion 2.1.x <2.1.6）：經 minimatch 的 `^2.x` 宣告進來。
   # 修補線 >=2.1.6；下限取 ^2.1.7，與 1.x、5.x 同樣用有界下限，仍在 requester 宣告的 2.x 範圍內，
   # 不需要 EXCEEDS-UPSTREAM。
