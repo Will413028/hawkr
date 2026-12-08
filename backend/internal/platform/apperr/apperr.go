@@ -184,6 +184,10 @@ var ReasonProductHasActiveMeasure = newReason("PRODUCT_HAS_ACTIVE_MEASURE")
 
 var ReasonContentMatchReviewPending = newReason("CONTENT_MATCH_REVIEW_PENDING")
 
+var ReasonInsufficientStock = newReason("INSUFFICIENT_STOCK")
+
+var ReasonCartLineLimitReached = newReason("CART_LINE_LIMIT_REACHED")
+
 type FieldViolation struct {
 	Field   string
 	Message string

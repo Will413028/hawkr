@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 141 份 ADR：現行有效 106 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 142 份 ADR：現行有效 107 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -60,6 +60,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-08 | [cart 模組 B6 的決定：只記登入買家要買的規格與件數，不鎖、不存快照，結帳的扣住歸訂單](2026-12-08-cart-b6-design.md) |  |
 | 2026-11-23 | [buyer、seller 遷移 A3 的執行決定：先 buyer 後 seller、入口帶業務身分、追蹤留在 buyer、外部依賴拿掉而不接替代](2026-11-23-buyer-seller-a3-execution-decisions.md) |  |
 | 2026-09-18 | [買家會員分級與 Agent 額度模型的設計裁決](2026-09-18-buyer-membership-entitlement-model.md) |  |
 
