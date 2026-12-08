@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -31,4 +32,12 @@ func TestNewSocialWiresStoreBlocks(t *testing.T) {
 	if newSocial(nil, events.NewBus(), nil, nil, fakeSocialSellers{}, nil, nil, socialProducts{}, delegation.NewScheduleAuthorizer(delegation.Deps{Seller: fakeSocialSellers{}}), nil) == nil {
 		t.Fatal("newSocial 要回傳模組")
 	}
+}
+
+func (fakeSocialSellers) HasOpenMatchReview(context.Context, seller.ContentRef) (bool, error) {
+	return false, nil
+}
+
+func (fakeSocialSellers) AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
+	return seller.AssessRepostResult{}, errors.New("此測試組裝不做重刊比對")
 }

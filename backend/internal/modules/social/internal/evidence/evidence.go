@@ -21,13 +21,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 const (
-	batchSize = 100
+	batchSize   = 100
+	UnheldGrace = time.Hour
 )
 
 type Media interface {
@@ -66,6 +68,8 @@ type FreezeInput struct {
 type Image struct {
 	OriginalAssetID uuid.UUID `json:"original_asset_id"`
 	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
+	PDQHash         []byte    `json:"pdq_hash,omitempty"`
+	PDQQuality      *int16    `json:"pdq_quality,omitempty"`
 }
 
 type Content struct {
@@ -153,6 +157,12 @@ func (s *Service) RegisterFingerprints(ctx context.Context, event seller.Measure
 	slices.SortFunc(postIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
 	q := s.db.Conn(ctx)
 	for _, postID := range postIDs {
+		if ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentPost, ID: postID}]; ok && ref.OwnerKind == seller.EvidenceOwnerSocial {
+			if err := s.registerSnapshot(ctx, event, postID, ref, rootMeasureID, applicableKinds); err != nil {
+				return err
+			}
+			continue
+		}
 		current, err := s.reader.EvidenceContent(ctx, model.Target{Kind: model.TargetPost, ID: postID})
 		if err != nil {
 			return err
@@ -501,7 +511,7 @@ func (s *Service) release(ctx context.Context, rows []claimed) error {
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	var after uuid.UUID
 	return s.sweep(ctx, func(ctx context.Context, q *store.Queries, now time.Time) ([]claimed, error) {
-		rows, err := q.ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: batchSize})
+		rows, err := q.ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now.Add(-UnheldGrace), AfterID: after, MaxRows: batchSize})
 		if len(rows) > 0 {
 			after = rows[len(rows)-1].ID
 		}
@@ -614,3 +624,191 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 }
 
 func (w *cleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration { return 30 * time.Minute }
+
+type SnapshotNotOwnedError struct {
+	SnapshotID uuid.UUID
+	PostID     uuid.UUID
+}
+
+func (e *SnapshotNotOwnedError) Error() string {
+	return fmt.Sprintf("social: evidence snapshot %s is not a frozen copy of post %s", e.SnapshotID, e.PostID)
+}
+
+func (s *Service) snapshotOf(ctx context.Context, ref seller.EvidenceSnapshotRef, postID uuid.UUID, storeID int64) (uuid.UUID, Content, error) {
+	notOwned := &SnapshotNotOwnedError{SnapshotID: ref.SnapshotID, PostID: postID}
+	if ref.OwnerKind != seller.EvidenceOwnerSocial {
+		return uuid.Nil(), Content{}, notOwned
+	}
+	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, []uuid.UUID{ref.SnapshotID})
+	if err != nil {
+		return uuid.Nil(), Content{}, err
+	}
+	if len(rows) != 1 || rows[0].ContentKind != string(contentkind.Post) || rows[0].ContentID != postID || rows[0].StoreID != storeID {
+		return uuid.Nil(), Content{}, notOwned
+	}
+	var content Content
+	if err := json.Unmarshal(rows[0].Content, &content); err != nil {
+		return uuid.Nil(), Content{}, fmt.Errorf("social: decode evidence snapshot: %w", err)
+	}
+	return rows[0].ID, content, nil
+}
+
+func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCreated, postID uuid.UUID, ref seller.EvidenceSnapshotRef, rootMeasureID uuid.UUID, applicableKinds []contentkind.Kind) error {
+	_, content, err := s.snapshotOf(ctx, ref, postID, event.StoreID)
+	if err != nil {
+		return err
+	}
+	q := s.db.Conn(ctx)
+	var missing []uuid.UUID
+	for _, image := range content.Images {
+		if len(image.PDQHash) != len(pdq.Hash{}) || image.PDQQuality == nil {
+			missing = append(missing, image.OriginalAssetID)
+		}
+	}
+	var stored map[uuid.UUID]media.ImageFingerprint
+	if len(missing) > 0 {
+		if s.fingerprints == nil {
+			return errors.New("social: media fingerprint reader is required for takedown images")
+		}
+		slices.SortFunc(missing, func(a, b uuid.UUID) int { return a.Compare(b) })
+		if stored, err = s.fingerprints.ImageFingerprints(ctx, q, slices.Compact(missing)); err != nil {
+			return err
+		}
+	}
+	var linkedIDs []int64
+	linkedIDsLoaded := false
+	seen := make(map[uuid.UUID]struct{}, len(content.Images))
+	for _, image := range content.Images {
+		if _, dup := seen[image.OriginalAssetID]; dup {
+			continue
+		}
+		seen[image.OriginalAssetID] = struct{}{}
+		var hash pdq.Hash
+		var quality int16
+		if len(image.PDQHash) == len(pdq.Hash{}) && image.PDQQuality != nil {
+			copy(hash[:], image.PDQHash)
+			quality = *image.PDQQuality
+		} else if fp, ok := stored[image.OriginalAssetID]; ok {
+			hash, quality = fp.Hash, fp.Quality
+		} else {
+			continue
+		}
+		if quality <= 49 {
+			continue
+		}
+		if !linkedIDsLoaded {
+			if s.linkedIDs == nil || s.contentmatch == nil {
+				return errors.New("social: content match dependencies are required for takedown images")
+			}
+			if linkedIDs, err = s.linkedIDs(ctx, q, event.MeasureID, event.AccountID); err != nil {
+				return err
+			}
+			linkedIDsLoaded = true
+		}
+		if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
+			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Post, ContentID: postID,
+			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
+			Quality: quality, Title: content.Body, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) FreezeScreened(ctx context.Context, p store.SocialPost, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return seller.EvidenceSnapshotRef{}, errors.New("social: screened evidence must be frozen in a transaction")
+	}
+	authoredAt := p.CreatedAt
+	if p.PublishedAt != nil {
+		authoredAt = *p.PublishedAt
+	}
+	content := Content{Body: p.Body, AuthoredAt: authoredAt.UTC(), PostID: p.ID, Images: []Image{}}
+	if p.ImageAssetID != nil {
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, *p.ImageAssetID)
+		if err != nil {
+			if apperr.KindOf(err) == apperr.KindNotFound {
+				return seller.EvidenceSnapshotRef{}, &EvidenceImageUnavailableError{ContentID: p.ID}
+			}
+			return seller.EvidenceSnapshotRef{}, fmt.Errorf("social: copy screened evidence image %s: %w", *p.ImageAssetID, err)
+		}
+		image := Image{OriginalAssetID: *p.ImageAssetID, SecureAssetID: secureID}
+		if fp, ok := prints[*p.ImageAssetID]; ok {
+			quality := fp.Quality
+			image.PDQHash, image.PDQQuality = slices.Clone(fp.Hash[:]), &quality
+		}
+		content.Images = append(content.Images, image)
+	}
+	encoded, err := json.Marshal(content)
+	if err != nil {
+		return seller.EvidenceSnapshotRef{}, fmt.Errorf("social: encode screened evidence snapshot: %w", err)
+	}
+	hashInput, err := json.Marshal(struct {
+		StoreID int64
+		Version int64
+		Content Content
+	}{p.StoreID, p.Version, content})
+	if err != nil {
+		return seller.EvidenceSnapshotRef{}, err
+	}
+	contentHash := sha256.Sum256(hashInput)
+	now := s.now().UTC()
+	snapshotID := s.newID()
+	inserted, err := s.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
+		ID: snapshotID, CaptureID: s.newID(), ContentKind: string(contentkind.Post), ContentID: p.ID,
+		StoreID: p.StoreID, AuthorKind: string(model.ActorStore), AuthorID: p.StoreID,
+		CapturedAt: now, Content: encoded, ContentSha256: contentHash[:], CreatedAt: now,
+	})
+	if err != nil {
+		return seller.EvidenceSnapshotRef{}, err
+	}
+	if inserted == 0 {
+		return seller.EvidenceSnapshotRef{}, errors.New("social: screened evidence capture id collided")
+	}
+	return seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: snapshotID}, nil
+}
+
+func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("social: MatchReviewOpened requires the seller transaction")
+	}
+	if event.Content.Kind != seller.ContentPost {
+		return nil
+	}
+	ref, ok := event.EvidenceSnapshots[event.Content]
+	if !ok {
+		return fmt.Errorf("social: match review for post %s carries no frozen evidence", event.Content.ID)
+	}
+	id, _, err := s.snapshotOf(ctx, ref, event.Content.ID, event.StoreID)
+	if err != nil {
+		return err
+	}
+	return s.place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+}
+
+func (s *Service) Unchanged(ctx context.Context, current store.SocialPost, evidence seller.EvidenceSnapshotRef) (bool, error) {
+	if evidence.OwnerKind != seller.EvidenceOwnerSocial {
+		return false, nil
+	}
+	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, []uuid.UUID{evidence.SnapshotID})
+	if err != nil || len(rows) != 1 || rows[0].ContentID != current.ID {
+		return false, err
+	}
+	var frozen Content
+	if err := json.Unmarshal(rows[0].Content, &frozen); err != nil {
+		return false, fmt.Errorf("social: decode evidence snapshot: %w", err)
+	}
+	if frozen.Body != current.Body {
+		return false, nil
+	}
+	var before, after []uuid.UUID
+	for _, image := range frozen.Images {
+		before = append(before, image.OriginalAssetID)
+	}
+	if current.ImageAssetID != nil {
+		after = append(after, *current.ImageAssetID)
+	}
+	slices.SortFunc(before, func(a, b uuid.UUID) int { return a.Compare(b) })
+	return slices.Equal(slices.Compact(before), after), nil
+}

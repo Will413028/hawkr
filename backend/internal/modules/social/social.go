@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -83,6 +84,8 @@ type ContentMatcher interface {
 	Register(context.Context, db.DBTX, contentmatch.Registration) error
 }
 
+type MatchCandidates = screen.CandidateSource
+
 type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 
 // 商品驗證 port 的結果（port 的實作回傳它們，句子由 social 的目錄給）。
@@ -101,6 +104,10 @@ type Deps struct {
 	ContentMatch            ContentMatcher
 	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
+	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
+	MatchCandidates         MatchCandidates
+	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	StoreAccount            func(context.Context, int64) (int64, error)
 	Buyers                  Buyers
 	Stores                  Stores
 	// StoreBlocks 檢查店家是否封鎖了買家；正式組裝傳 seller.Module。
@@ -264,6 +271,8 @@ type Module struct {
 	evidence *evidence.Service
 	stats    *stats.Service
 	purge    *purge.Service
+	screen   *screen.Service
+	cache    readcache.Cache
 	jobs     jobs.Enqueuer
 	cancel   schedule.Canceler
 	now      func() time.Time
@@ -291,11 +300,14 @@ func New(d Deps) *Module {
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Now, d.NewID)
+	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, OpenReview: d.HasOpenMatchReview, Now: d.Now})
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Authorizers: authorizers,
-			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+			HasOpenReview: d.HasOpenMatchReview, Screen: sc.Enqueue, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
+		screen:   sc,
+		cache:    cache,
 		comment:  comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
 		forum:    forum.New(forum.Deps{DB: d.DB, Actors: actors, NewID: d.NewID, Now: d.Now}),
 		engage:   engage.New(engage.Deps{DB: d.DB, Events: d.Events, Actors: actors, Now: d.Now}),
@@ -759,19 +771,53 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	if err := m.stats.ReleaseTakedowns(ctx, e.MeasureID); err != nil {
 		return err
 	}
-	if !hasSocialTakedownContent(e.Contents) {
-		return nil
+	for _, ref := range e.Contents {
+		if ref.Kind != seller.ContentPost {
+			continue
+		}
+		var snapshot *seller.EvidenceSnapshotRef
+		if s, ok := e.EvidenceSnapshots[ref]; ok {
+			snapshot = &s
+		}
+		if err := m.screen.EnqueueSince(ctx, ref.ID, snapshot); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func hasSocialTakedownContent(refs []seller.ContentRef) bool {
-	for _, ref := range refs {
-		if ref.Kind.Social() {
-			return true
-		}
+func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOpened) error {
+	if e.Content.Kind != seller.ContentPost {
+		return nil
 	}
-	return false
+	if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
+		return err
+	}
+	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
+}
+
+func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewClosed) error {
+	if e.Content.Kind != seller.ContentPost {
+		return nil
+	}
+	if err := m.cache.BustPost(ctx, e.Content.ID, e.StoreID); err != nil {
+		return err
+	}
+	if e.Status != seller.MatchReviewReleased && e.Status != seller.MatchReviewVoided {
+		return nil
+	}
+	return m.screen.EnqueueSince(ctx, e.Content.ID, e.EvidenceRef)
+}
+
+func (m *Module) ScreenPost(ctx context.Context, postID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
+	return m.screen.Screen(ctx, postID, since)
+}
+
+func (m *Module) AddScreenWorkers(workers *river.Workers) {
+	if err := m.screen.Ready(); err != nil {
+		panic(err.Error())
+	}
+	screen.AddWorkers(workers, m.screen)
 }
 
 func takedownContents(refs []seller.ContentRef) []stats.Content {

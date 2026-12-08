@@ -264,45 +264,59 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		}
 	}
 	rootCandidate := register(matchRoot.Measure, "來源貼文")
-	var automatic seller.AssessRepostResult
-	if err := d.InTx(ctx, func(tx context.Context) error {
-		var err error
-		automatic, err = sellers.AssessRepostInTx(tx, seller.AssessRepostInput{
-			StoreID: store.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17,
-		})
-		return err
-	}); err != nil {
+	screenPost := func(body string, hash pdq.Hash) uuid.UUID {
+		p, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: body, ImageToken: uuid.NewV7().String(), Publish: true}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var asset uuid.UUID
+		if err := d.Pool().QueryRow(ctx, `SELECT image_asset_id FROM social.posts WHERE id = $1`, p.ID).Scan(&asset); err != nil {
+			t.Fatal(err)
+		}
+		med.Fingerprints[asset] = media.ImageFingerprint{Hash: hash, Quality: 88}
+		if err := socialModule.ScreenPost(ctx, p.ID, nil); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	automaticPost := screenPost("自動下架的重刊貼文", rootCandidate.Fingerprint)
+	automaticTakedown, err := sellers.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: automaticPost})
+	if err != nil || automaticTakedown == nil {
+		t.Fatalf("social screen high confidence takedown = %v, %v", automaticTakedown, err)
+	}
+	automatic, err := sellers.CurrentMeasure(ctx, *automaticTakedown)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if automatic.Measure == nil || automatic.Review == nil {
-		t.Fatalf("automatic repost assessment = %+v", automatic)
+	childCandidate := register(automatic, "中間下架內容")
+	lowPostHash := childCandidate.Fingerprint
+	for i := range 20 {
+		lowPostHash[8+i/8] ^= 1 << (i % 8)
 	}
-	childCandidate := register(*automatic.Measure, "中間下架內容")
-	var pending seller.AssessRepostResult
-	if err := d.InTx(ctx, func(tx context.Context) error {
-		var err error
-		pending, err = sellers.AssessRepostInTx(tx, seller.AssessRepostInput{
-			StoreID: store.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5,
-		})
-		return err
-	}); err != nil {
+	repostID := screenPost(childCandidate.Title, lowPostHash)
+	var pendingID uuid.UUID
+	if err := d.Pool().QueryRow(ctx, `SELECT id FROM seller.match_reviews WHERE content_kind = 'POST' AND content_id = $1 AND status = 'OPEN'`, repostID).Scan(&pendingID); err != nil {
+		t.Fatalf("social screen low confidence review: %v", err)
+	}
+	pendingReview, err := sellers.GetMatchReview(ctx, pendingID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if pending.Review == nil || pending.Action != seller.AssessActionPendingReview {
-		t.Fatalf("pending repost assessment = %+v", pending)
+	if pendingReview.EntryMeasureID != childCandidate.MeasureID {
+		t.Fatalf("social screen matched %+v, want the intermediate entry %s", pendingReview, childCandidate.MeasureID)
 	}
 	if _, err := sellers.ResolveMatchReview(ctx, seller.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 1, Action: "test.match_review.resolve"}, ReviewID: pending.Review.ID, ExpectedVersion: pending.Review.Version,
+		Actor: adminaudit.Actor{AdminID: 1, Action: "test.match_review.resolve"}, ReviewID: pendingReview.ID, ExpectedVersion: pendingReview.Version,
 		Decision: seller.MatchReviewConfirm, Category: policy.Spam,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sellers.RevokeMeasure(ctx, seller.RevokeMeasureInput{
-		MeasureID: automatic.Measure.ID, AdminID: 1, ExpectedVersion: automatic.Measure.Version, Reason: seller.RevokeAdminCorrection,
+		MeasureID: automatic.ID, AdminID: 1, ExpectedVersion: automatic.Version, Reason: seller.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := sellers.GetMatchReview(ctx, pending.Review.ID)
+	reopened, err := sellers.GetMatchReview(ctx, pendingReview.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
