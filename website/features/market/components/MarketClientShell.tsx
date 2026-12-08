@@ -8,6 +8,7 @@ import FeedStories, {
 	type StoryTabKey,
 } from "@/features/feed/components/FeedStories";
 import type { StoryItem } from "@/features/feed/components/StoryRail";
+import { useAccountStatus } from "@/lib/auth/use-account-status";
 import {
 	FIRST_MARKET_PAGE,
 	fetchMarketProductsPage,
@@ -15,6 +16,7 @@ import {
 	nextMarketProductsPage,
 } from "@/lib/hooks/useMarketProducts";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { followGate } from "@/lib/market/followGate";
 import {
 	FOLLOW_FETCH_PARAMS,
 	type MarketFetchParams,
@@ -51,6 +53,7 @@ export default function MarketClientShell({
 }: MarketClientShellProps) {
 	const queryClient = useQueryClient();
 	const { accountId, activeRole } = useQueryIdentity();
+	const status = useAccountStatus();
 	const isFollowTab = currentTab === "follow";
 	const setTab = React.useCallback((value: string | null) => {
 		updateUrlParams({ tab: value });
@@ -61,8 +64,7 @@ export default function MarketClientShell({
 			previewMode ||
 			!fetchParams ||
 			!pageSize ||
-			accountId === null ||
-			activeRole !== "buyer"
+			followGate(status, activeRole) !== "ready"
 		) {
 			return;
 		}
@@ -83,7 +85,15 @@ export default function MarketClientShell({
 			getNextPageParam: nextMarketProductsPage,
 			staleTime: 30_000,
 		});
-	}, [accountId, activeRole, fetchParams, pageSize, previewMode, queryClient]);
+	}, [
+		accountId,
+		activeRole,
+		fetchParams,
+		pageSize,
+		previewMode,
+		queryClient,
+		status,
+	]);
 
 	React.useEffect(() => {
 		if (currentTab === "follow") return;

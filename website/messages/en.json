@@ -316,5 +316,17 @@
 		"orderNo": "Order number",
 		"succeeded": "Payment received. Taking you to your order.",
 		"title": "Payment"
+	},
+	"market": {
+		"follow": {
+			"guestTitle": "Log in to see new items from stores you follow",
+			"guestDescription": "Follow stores you like and their new listings appear here, newest first.",
+			"guestAction": "Log in / Sign up",
+			"switchRoleTitle": "Switch to your buyer account to see this",
+			"switchRoleDescription": "New items from followed stores are available on buyer accounts.",
+			"errorTitle": "Couldn't load items from stores you follow",
+			"errorDescription": "Please try again in a moment.",
+			"retry": "Try again"
+		}
 	}
 }

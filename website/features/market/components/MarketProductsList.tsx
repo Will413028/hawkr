@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Link from "@/components/shared/Link";
@@ -25,6 +26,7 @@ import {
 	takeMarketListSnapshot,
 } from "@/lib/market/listSnapshot";
 import type { MarketProductItem } from "@/lib/market/types";
+import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 export type { MarketProductItem } from "@/lib/market/types";
 
@@ -94,7 +96,8 @@ export default function MarketProductsList({
 	React.useLayoutEffect(() => {
 		if (previewMode || originFetchKeyRef.current === fetchKey) return;
 		originFetchKeyRef.current = fetchKey;
-		setOriginToken(readLoadMoreUrlToken());
+		writeLoadMoreUrlToken("");
+		setOriginToken("");
 	}, [fetchKey, previewMode]);
 	const snapshotConsumedRef = React.useRef(false);
 	React.useLayoutEffect(() => {
@@ -119,6 +122,9 @@ export default function MarketProductsList({
 		done,
 		loading,
 		initialLoading,
+		failed,
+		retry,
+		followGate,
 		loadMore,
 		refreshing,
 		hasPendingFresh,
@@ -243,9 +249,30 @@ export default function MarketProductsList({
 		trackViewItemList(fresh, listContext);
 	}, [products, listContext, previewMode]);
 
-	const followPending = isFollowMode && initialLoading;
+	const t = useTranslations("market.follow");
+	const loginPayload = React.useMemo(
+		() => ({
+			title: t("guestTitle"),
+			description: t("guestDescription"),
+			actionLabel: t("guestAction"),
+		}),
+		[t],
+	);
+	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
+	const followPending =
+		isFollowMode && (followGate === "checking" || initialLoading);
+	const followBlocked =
+		isFollowMode &&
+		(followGate === "guest" ||
+			followGate === "switchRole" ||
+			followGate === "unavailable" ||
+			failed);
 	const followEmpty =
-		isFollowMode && !initialLoading && !loading && visibleProducts.length === 0;
+		isFollowMode &&
+		!followBlocked &&
+		!initialLoading &&
+		!loading &&
+		visibleProducts.length === 0;
 	const initialPending =
 		!isFollowMode &&
 		!previewMode &&
@@ -327,6 +354,41 @@ export default function MarketProductsList({
 
 			{followPending || initialPending ? (
 				<ProductGridSkeleton />
+			) : followBlocked ? (
+				<div className="col-[1/-1] flex flex-col items-center gap-[var(--hkui-space-4)]">
+					<EmptyStatePanel
+						className="min-h-[360px] bg-transparent! border-transparent!"
+						icon="box"
+						title={
+							followGate === "guest"
+								? t("guestTitle")
+								: followGate === "switchRole"
+									? t("switchRoleTitle")
+									: t("errorTitle")
+						}
+						description={
+							followGate === "guest"
+								? t("guestDescription")
+								: followGate === "switchRole"
+									? t("switchRoleDescription")
+									: t("errorDescription")
+						}
+						iconSize={128}
+					/>
+					{followGate === "guest" ? (
+						<Button
+							variant="solid"
+							color="primary"
+							onClick={() => openLoginRequired()}
+						>
+							{t("guestAction")}
+						</Button>
+					) : failed ? (
+						<Button variant="bordered" onClick={() => void retry()}>
+							{t("retry")}
+						</Button>
+					) : null}
+				</div>
 			) : followEmpty ? (
 				<EmptyStatePanel
 					className="col-[1/-1] min-h-[360px] bg-transparent! border-transparent!"

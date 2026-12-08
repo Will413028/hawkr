@@ -21,7 +21,7 @@ export default async function MarketProductsListPage({
 	locale?: AppLocale;
 } = {}) {
 	const [categories, trendingHashtags, recommendedSellers] = await Promise.all([
-		getCachedCategoryTree().catch(() => [] as CategoryNode[]),
+		getCachedCategoryTree(locale).catch(() => [] as CategoryNode[]),
 		getCachedPopularHashtags(8).catch(() => []),
 		getCachedRecommendedSellers(12).catch(() => []),
 	]);

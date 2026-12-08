@@ -316,5 +316,17 @@
 		"orderNo": "訂單編號",
 		"succeeded": "付款成功，正在導向訂單頁。",
 		"title": "付款"
+	},
+	"market": {
+		"follow": {
+			"guestTitle": "登入後查看追蹤店家的新品",
+			"guestDescription": "追蹤喜歡的店家，他們上架的商品會依時間排在這裡。",
+			"guestAction": "登入 / 註冊",
+			"switchRoleTitle": "切換到買家帳號後查看",
+			"switchRoleDescription": "追蹤店家的新品只在買家帳號提供。",
+			"errorTitle": "暫時無法載入追蹤店家的商品",
+			"errorDescription": "請稍後再試一次。",
+			"retry": "重試"
+		}
 	}
 }

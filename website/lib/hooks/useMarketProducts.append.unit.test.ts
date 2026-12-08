@@ -12,8 +12,15 @@ import { useMarketProducts } from "./useMarketProducts";
 vi.mock("@/lib/market/fetchMarketPage", () => ({
 	fetchMarketTokenPage: vi.fn(),
 }));
+const viewer = vi.hoisted(() => ({
+	status: "signedIn" as "unknown" | "guest" | "signedIn" | "unavailable",
+	activeRole: "buyer" as "buyer" | "seller" | null,
+}));
 vi.mock("./useQueryIdentity", () => ({
-	useQueryIdentity: () => ({ accountId: null }),
+	useQueryIdentity: () => ({ accountId: "7", activeRole: viewer.activeRole }),
+}));
+vi.mock("@/lib/auth/use-account-status", () => ({
+	useAccountStatus: () => viewer.status,
 }));
 vi.mock("@/lib/hooks/useMainTabActivationRefresh", () => ({
 	useMainTabActivationRefresh: () => ({ refreshing: false }),
@@ -85,6 +92,8 @@ function expectSameItems(
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	viewer.status = "signedIn";
+	viewer.activeRole = "buyer";
 	window.history.replaceState(null, "", "/market/products");
 	Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
@@ -339,5 +348,36 @@ describe("useMarketProducts token list state", () => {
 		vi.mocked(fetchMarketTokenPage).mockRejectedValueOnce(new Error("expired"));
 		const { result } = mountWith({ originToken: "expired-token" });
 		await waitFor(() => expect(result.current.originFailed).toBe(true));
+	});
+});
+
+describe("useMarketProducts followed-stores gate", () => {
+	const follow = { keyword: "", followedStores: true };
+
+	it.each([
+		["unknown", "buyer", "checking"],
+		["guest", null, "guest"],
+		["unavailable", null, "unavailable"],
+		["signedIn", "seller", "switchRole"],
+	] as const)(
+		"does not request the timeline when the viewer is %s/%s",
+		async (status, role, gate) => {
+			viewer.status = status;
+			viewer.activeRole = role;
+			const { result } = mountWith({ fetchParams: follow });
+			await act(async () => {
+				await Promise.resolve();
+			});
+			expect(fetchMarketTokenPage).not.toHaveBeenCalled();
+			expect(result.current.followGate).toBe(gate);
+			expect(result.current.initialLoading).toBe(false);
+		},
+	);
+
+	it("requests the timeline for a signed-in buyer and reports a failure apart from an empty list", async () => {
+		vi.mocked(fetchMarketTokenPage).mockRejectedValueOnce(new Error("down"));
+		const { result } = mountWith({ fetchParams: follow });
+		await waitFor(() => expect(result.current.failed).toBe(true));
+		expect(result.current.followGate).toBe("ready");
 	});
 });

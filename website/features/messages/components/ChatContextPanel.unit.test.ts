@@ -128,3 +128,56 @@ describe("ChatContextPanel products", () => {
 		);
 	});
 });
+
+describe("ChatContextPanel seller switch", () => {
+	it("drops the previous seller's products when the next seller's fetch fails", async () => {
+		mocks.cards = new Map(
+			["7", "8"].map((id) => [
+				id,
+				create(StoreCardSchema, {
+					id,
+					storeCode: `shop${id}`,
+					name: `店${id}`,
+					status: StoreCardStatus.OPEN,
+				}),
+			]),
+		);
+		listProducts
+			.mockResolvedValueOnce({
+				items: [
+					{
+						id: "p1",
+						categoryId: "c",
+						title: "高山茶",
+						coverUrl: "https://img/p1",
+						minPrice: 300,
+						maxPrice: 300,
+						available: true,
+						salesCount: 0,
+						favoriteCount: 0,
+						reviewCount: 0,
+					},
+				],
+				nextPageToken: "",
+			})
+			.mockRejectedValueOnce(new Error("down"));
+		const client = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const tree = (sellerId: string) =>
+			React.createElement(NextIntlClientProvider, {
+				locale: "zh-TW",
+				messages: messagesFor("zh-TW"),
+				children: React.createElement(
+					QueryClientProvider,
+					{ client },
+					React.createElement(ChatContextPanel, { sellerId }),
+				),
+			});
+		const view = render(tree("7"));
+		expect(await screen.findByText("高山茶")).toBeTruthy();
+		view.rerender(tree("8"));
+		await screen.findByText("店8");
+		expect(screen.queryByText("高山茶")).toBeNull();
+	});
+});

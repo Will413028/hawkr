@@ -112,10 +112,7 @@ export async function timedFetch<T>(
 	);
 }
 
-export async function getCachedProduct(
-	id: string,
-	locale: AppLocale = defaultLocale,
-) {
+export async function getCachedProduct(id: string, locale: AppLocale) {
 	return settled(await readProduct(id, locale));
 }
 
@@ -418,7 +415,7 @@ async function readCategoryTree(locale: AppLocale) {
 	);
 }
 
-export async function getCachedCategoryTree(locale: AppLocale = defaultLocale) {
+export async function getCachedCategoryTree(locale: AppLocale) {
 	return settled(await readCategoryTree(locale));
 }
 

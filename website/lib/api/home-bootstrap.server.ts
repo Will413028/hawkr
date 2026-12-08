@@ -27,7 +27,7 @@ export async function loadHomeRenderBootstrap(): Promise<HomeTabBootstrapV1> {
 			getCachedProductsFirstPage(100),
 			getCachedRecommendedSellers(24),
 			getCachedPublicPosts(8),
-			getCachedCategoryTree(),
+			getCachedCategoryTree(defaultLocale),
 		]);
 	return {
 		schemaVersion: "home.v3",

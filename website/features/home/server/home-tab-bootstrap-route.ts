@@ -193,7 +193,7 @@ async function fallbackDiscoveryBootstrap(
 		withDeadline(getCachedRecommendedSellers(24), budgetMs, "sellers"),
 		withDeadline(getCachedPublicPosts(8), budgetMs, "posts"),
 		withDeadline(
-			getCachedCategoryTree().then(categoryGroupsFromTree),
+			getCachedCategoryTree(defaultLocale).then(categoryGroupsFromTree),
 			budgetMs,
 			"categories",
 		),

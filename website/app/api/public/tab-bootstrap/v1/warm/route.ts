@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 	} else if (tab === "market") {
 		await Promise.all([
 			getCachedProductsFirstPage(100).catch(() => null),
-			getCachedCategoryTree().catch(() => null),
+			getCachedCategoryTree(defaultLocale).catch(() => null),
 			getCachedPopularHashtags(8).catch(() => null),
 			getCachedRecommendedSellers(12).catch(() => null),
 		]);

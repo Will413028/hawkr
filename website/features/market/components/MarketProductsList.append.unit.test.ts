@@ -51,7 +51,7 @@ vi.mock("@/components/shared/AppImage", () => ({
 }));
 vi.mock("@/components/shared/Avatar", () => ({ default: () => null }));
 vi.mock("@/components/shared/EmptyStatePanel", () => ({
-	default: () => null,
+	default: ({ title }: { title: string }) => title,
 }));
 vi.mock("@/components/shared/FavoriteButton", () => ({
 	default: (props: { initialFavorited?: boolean }) =>
@@ -103,6 +103,20 @@ const loadMore = vi.fn();
 let products: MarketProductItem[];
 let loading: boolean;
 let initialLoading: boolean;
+const listState = vi.hoisted(() => ({
+	failed: false,
+	retry: vi.fn(),
+	followGate: "ready" as
+		| "checking"
+		| "guest"
+		| "unavailable"
+		| "switchRole"
+		| "ready",
+}));
+const loginOverlay = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("@/lib/state/use-login-required-overlay", () => ({
+	useLoginRequiredOverlay: () => loginOverlay.open,
+}));
 
 function list() {
 	return React.createElement(MarketProductsList, {
@@ -127,6 +141,9 @@ beforeEach(() => {
 				products,
 				nextPageToken: "t2",
 				originFailed: false,
+				failed: listState.failed,
+				retry: listState.retry,
+				followGate: listState.followGate,
 				done: false,
 				loading,
 				initialLoading,
@@ -168,6 +185,8 @@ beforeEach(() => {
 	});
 });
 afterEach(() => {
+	listState.failed = false;
+	listState.followGate = "ready";
 	hydration.clientRender = true;
 	cleanup();
 	vi.restoreAllMocks();
@@ -405,7 +424,11 @@ describe("list origin token", () => {
 		window.history.replaceState(null, "", "/market/products?after=t2");
 		const view = render(list(), { wrapper: IntlTestWrapper });
 		expect(lastOptions()?.originToken).toBe("t2");
-		window.history.replaceState(null, "", "/market/products?sort=price");
+		window.history.replaceState(
+			null,
+			"",
+			"/market/products?tab=follow&after=t2",
+		);
 		view.rerender(
 			React.createElement(MarketProductsList, {
 				products,
@@ -417,6 +440,7 @@ describe("list origin token", () => {
 			}),
 		);
 		expect(lastOptions()?.originToken).toBe("");
+		expect(new URLSearchParams(window.location.search).get("after")).toBeNull();
 	});
 
 	it("keeps the preview from writing load-more tokens into the page URL", () => {
@@ -433,5 +457,51 @@ describe("list origin token", () => {
 			{ wrapper: IntlTestWrapper },
 		);
 		expect(lastOptions()?.syncUrl).toBe(false);
+	});
+});
+
+describe("follow tab by sign-in state", () => {
+	function renderFollow() {
+		products = [];
+		return render(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams: { keyword: "", followedStores: true },
+				sortLinks,
+				currentSort: "推薦",
+				isFollowMode: true,
+				pageSize: 24,
+				initialDone: false,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+	}
+
+	it("asks a guest to log in instead of claiming there are no followed stores", () => {
+		listState.followGate = "guest";
+		renderFollow();
+		expect(screen.getByText("登入後查看追蹤店家的新品")).toBeTruthy();
+		expect(screen.queryByText("追蹤的商家目前沒有上架的商品")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "登入 / 註冊" }));
+		expect(loginOverlay.open).toHaveBeenCalled();
+	});
+
+	it("asks a seller to switch to the buyer account", () => {
+		listState.followGate = "switchRole";
+		renderFollow();
+		expect(screen.getByText("切換到買家帳號後查看")).toBeTruthy();
+	});
+
+	it("shows a retry state, not the empty state, when the timeline fails", () => {
+		listState.failed = true;
+		renderFollow();
+		expect(screen.queryByText("追蹤的商家目前沒有上架的商品")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		expect(listState.retry).toHaveBeenCalled();
+	});
+
+	it("shows the empty state only for a signed-in buyer with nothing to show", () => {
+		renderFollow();
+		expect(screen.getByText("追蹤的商家目前沒有上架的商品")).toBeTruthy();
 	});
 });

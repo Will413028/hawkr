@@ -13,6 +13,7 @@ import {
 	getCachedCategoryTree,
 	getCachedTrendingPostTags,
 } from "@/lib/api/cached";
+import { defaultLocale } from "@/lib/intl/locales";
 
 export const FOOTER_COLUMN_ITEM_CAP = 8;
 
@@ -77,7 +78,7 @@ function FooterDataColumn({
 
 export default async function FooterCategoryColumns() {
 	const [categoryTree, trendingTags] = await Promise.all([
-		getCachedCategoryTree().catch(() => []),
+		getCachedCategoryTree(defaultLocale).catch(() => []),
 		getCachedTrendingPostTags(FOOTER_COLUMN_ITEM_CAP).catch(() => []),
 	]);
 

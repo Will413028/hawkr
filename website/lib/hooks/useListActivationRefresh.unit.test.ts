@@ -28,8 +28,14 @@ vi.mock("@/lib/auth/context", () => ({
 vi.mock("@/lib/api/main-tab-pages", () => ({
 	fetchCanonicalFeedPage: vi.fn(),
 }));
-const identity = vi.hoisted(() => ({ accountId: null as string | null }));
+const identity = vi.hoisted(() => ({
+	accountId: null as string | null,
+	activeRole: "buyer" as const,
+}));
 vi.mock("./useQueryIdentity", () => ({ useQueryIdentity: () => identity }));
+vi.mock("@/lib/auth/use-account-status", () => ({
+	useAccountStatus: () => "signedIn",
+}));
 
 const clients: QueryClient[] = [];
 const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");

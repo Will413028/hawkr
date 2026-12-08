@@ -14,6 +14,7 @@ export default function ChatContextPanel({ sellerId }: { sellerId: string }) {
 	const [products, setProducts] = React.useState<ProductCard[]>([]);
 
 	React.useEffect(() => {
+		setProducts([]);
 		if (!sellerId) return;
 		const controller = new AbortController();
 		listProducts(

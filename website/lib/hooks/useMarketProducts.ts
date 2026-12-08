@@ -2,14 +2,17 @@
 
 import {
 	type InfiniteData,
+	skipToken,
 	useInfiniteQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import * as React from "react";
+import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { useListFreshnessScope } from "@/lib/hooks/useListFreshnessScope";
 import { writeLoadMoreUrlToken } from "@/lib/hooks/useLoadMoreList";
 import { useMainTabActivationRefresh } from "@/lib/hooks/useMainTabActivationRefresh";
 import { fetchMarketTokenPage } from "@/lib/market/fetchMarketPage";
+import { type FollowGate, followGate } from "@/lib/market/followGate";
 import {
 	type MarketHeadPage,
 	marketHeadRequiresReplacement,
@@ -77,12 +80,9 @@ export function marketProductsListQueryKey(
 	accountId: string | null,
 	originToken = "",
 ) {
-	const viewerScope = fetchParams.followedStores
-		? { viewerId: accountId ?? "anon" }
-		: {};
 	return queryKeys.products.list({
 		...fetchParams,
-		...viewerScope,
+		viewerId: fetchParams.followedStores ? accountId : undefined,
 		pageSize,
 		after: originToken || undefined,
 	});
@@ -133,7 +133,11 @@ export function useMarketProducts({
 	enableScopedActivationRefresh = false,
 	seedInitialData = true,
 }: UseMarketProductsOptions) {
-	const { accountId } = useQueryIdentity();
+	const { accountId, activeRole } = useQueryIdentity();
+	const status = useAccountStatus();
+	const gate: FollowGate = fetchParams.followedStores
+		? followGate(status, activeRole)
+		: "ready";
 	const queryClient = useQueryClient();
 	const queryKey = React.useMemo(
 		() =>
@@ -208,7 +212,10 @@ export function useMarketProducts({
 			: initialNextPageToken;
 	const query = useInfiniteQuery({
 		queryKey,
-		queryFn: ({ pageParam, signal }) => fetchPage(pageParam, signal),
+		queryFn:
+			gate === "ready"
+				? ({ pageParam, signal }) => fetchPage(pageParam, signal)
+				: skipToken,
 		initialPageParam: originToken,
 		initialData: hasSeed
 			? {
@@ -581,7 +588,10 @@ export function useMarketProducts({
 		originFailed: originToken !== "" && query.isError && pages.length === 0,
 		done: !query.hasNextPage,
 		loading: query.isFetchingNextPage,
-		initialLoading: query.isPending,
+		initialLoading: gate === "ready" && query.isPending,
+		failed: gate === "ready" && query.isError && pages.length === 0,
+		retry: query.refetch,
+		followGate: gate,
 		refreshing:
 			activationRefresh.refreshing || fullActivationRefresh.refreshing,
 		hasPendingFresh: activePendingRefresh !== null,
