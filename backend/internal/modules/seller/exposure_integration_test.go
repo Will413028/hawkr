@@ -9,6 +9,8 @@ import (
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -90,6 +92,62 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 	f.setPayment(t, s.StoreID, enabledSnapshot)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(logoAt) {
 		t.Fatalf("PublishedAt=%v moved after reject and re-approval, want %v", got, logoAt)
+	}
+}
+
+func TestConcurrentWritesThatTogetherExposeAStoreStampItsFirstExposure(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	accountID, s := f.approvedStore(t)
+	f.setPayment(t, s.StoreID, rejectedSnapshot)
+
+	stampedByWriter := make(chan struct{})
+	release := make(chan struct{})
+	writer := make(chan error, 1)
+	go func() {
+		writer <- f.db.InTx(ctx, func(ctx context.Context) error {
+			if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.payout_capabilities SET transfers_active = true WHERE store_id = $1", s.StoreID); err != nil {
+				return err
+			}
+			if err := exposure.StampFirstExposed(ctx, store.New(f.db.Conn(ctx)), f.now, s.StoreID); err != nil {
+				return err
+			}
+			close(stampedByWriter)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-stampedByWriter:
+	case err := <-writer:
+		t.Fatalf("writer ended before stamping: %v", err)
+	}
+
+	logo := make(chan struct{})
+	go func() {
+		defer close(logo)
+		f.logoed(t, accountID, s)
+	}()
+	deadline := time.Now().Add(15 * time.Second)
+waiting:
+	for {
+		select {
+		case <-logo:
+			break waiting
+		default:
+		}
+		if f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	close(release)
+	must(t, <-writer)
+	<-logo
+
+	if at := f.firstExposedAt(t, s.StoreID); at == nil || !at.Equal(f.now) {
+		t.Fatalf("first_exposed_at=%v, want %v: each write computed exposure from input the other had not committed", at, f.now)
 	}
 }
 

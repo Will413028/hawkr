@@ -81,6 +81,19 @@ func (q *Queries) ExposableStoresByCounty(ctx context.Context, arg ExposableStor
 	return items, nil
 }
 
+const lockStoresForExposure = `-- name: LockStoresForExposure :exec
+SELECT store_id
+FROM seller.stores
+WHERE store_id = ANY($1::bigint[])
+ORDER BY store_id
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockStoresForExposure(ctx context.Context, storeIds []int64) error {
+	_, err := q.db.Exec(ctx, lockStoresForExposure, storeIds)
+	return err
+}
+
 const stampFirstExposed = `-- name: StampFirstExposed :execrows
 UPDATE seller.stores
 SET first_exposed_at = $1::timestamptz

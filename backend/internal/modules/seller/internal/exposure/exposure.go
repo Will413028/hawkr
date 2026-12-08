@@ -52,6 +52,9 @@ func StampFirstExposed(ctx context.Context, q *store.Queries, at time.Time, stor
 	if len(storeIDs) == 0 {
 		return nil
 	}
+	if err := q.LockStoresForExposure(ctx, storeIDs); err != nil {
+		return err
+	}
 	_, err := q.StampFirstExposed(ctx, store.StampFirstExposedParams{At: at.UTC(), StoreIds: storeIDs})
 	return err
 }

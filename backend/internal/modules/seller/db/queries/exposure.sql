@@ -11,6 +11,13 @@ WHERE store_id IN (
     FOR NO KEY UPDATE OF s
 );
 
+-- name: LockStoresForExposure :exec
+SELECT store_id
+FROM seller.stores
+WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+ORDER BY store_id
+FOR NO KEY UPDATE;
+
 -- name: ExposableStoresByCounty :many
 SELECT s.store_id, left(s.town_code, 5)::text AS county_code
 FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e
