@@ -1,9 +1,15 @@
 -- name: StampFirstExposed :execrows
-UPDATE seller.stores s
+UPDATE seller.stores
 SET first_exposed_at = sqlc.arg(at)::timestamptz
-FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e
-WHERE s.store_id = e.store_id AND s.first_exposed_at IS NULL
-  AND (sqlc.narg(store_ids)::bigint[] IS NULL OR s.store_id = ANY(sqlc.narg(store_ids)::bigint[]));
+WHERE store_id IN (
+    SELECT s.store_id
+    FROM seller.stores s
+    JOIN seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e ON e.store_id = s.store_id
+    WHERE s.first_exposed_at IS NULL
+      AND (sqlc.narg(store_ids)::bigint[] IS NULL OR s.store_id = ANY(sqlc.narg(store_ids)::bigint[]))
+    ORDER BY s.store_id
+    FOR NO KEY UPDATE OF s
+);
 
 -- name: ExposableStoresByCounty :many
 SELECT s.store_id, left(s.town_code, 5)::text AS county_code

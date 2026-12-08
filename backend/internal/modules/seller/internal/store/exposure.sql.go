@@ -82,11 +82,17 @@ func (q *Queries) ExposableStoresByCounty(ctx context.Context, arg ExposableStor
 }
 
 const stampFirstExposed = `-- name: StampFirstExposed :execrows
-UPDATE seller.stores s
+UPDATE seller.stores
 SET first_exposed_at = $1::timestamptz
-FROM seller.pub_exposable_stores($1::timestamptz) e
-WHERE s.store_id = e.store_id AND s.first_exposed_at IS NULL
-  AND ($2::bigint[] IS NULL OR s.store_id = ANY($2::bigint[]))
+WHERE store_id IN (
+    SELECT s.store_id
+    FROM seller.stores s
+    JOIN seller.pub_exposable_stores($1::timestamptz) e ON e.store_id = s.store_id
+    WHERE s.first_exposed_at IS NULL
+      AND ($2::bigint[] IS NULL OR s.store_id = ANY($2::bigint[]))
+    ORDER BY s.store_id
+    FOR NO KEY UPDATE OF s
+)
 `
 
 type StampFirstExposedParams struct {

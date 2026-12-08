@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/agreement"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/kyc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
@@ -122,7 +123,11 @@ ON CONFLICT (store_id) DO UPDATE SET
     logo_key = COALESCE(seller.stores.logo_key, EXCLUDED.logo_key), logo_asset_id = COALESCE(seller.stores.logo_asset_id, EXCLUDED.logo_asset_id),
     prize = NULL, website_url = NULL,
     onboarding_completed = true,
-    updated_at = EXCLUDED.updated_at
+    updated_at = EXCLUDED.updated_at,
+    public_updated_at = CASE
+        WHEN (seller.stores.store_name, seller.stores.description, seller.stores.town_code, seller.stores.prize, seller.stores.website_url, seller.stores.logo_key)
+            IS DISTINCT FROM (EXCLUDED.store_name, EXCLUDED.description, EXCLUDED.town_code, NULL::text, NULL::text, COALESCE(seller.stores.logo_key, EXCLUDED.logo_key))
+        THEN EXCLUDED.updated_at ELSE seller.stores.public_updated_at END
 WHERE seller.stores.status = 'ACTIVE' AND seller.stores.pii_purged_at IS NULL`
 
 const advanceSequenceSQL = `
@@ -476,7 +481,7 @@ func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now t
 	if err := agreement.Record(ctx, q, st.StoreID, st.AccountID, current(model.SubmitKYCAgreements), now, agreement.Subject{SubmissionReviewID: &submitID}, agreement.Source{}); err != nil {
 		return err
 	}
-	return nil
+	return exposure.StampFirstExposed(ctx, q, now, st.StoreID)
 }
 
 func current(kinds []model.AgreementKind) []model.AgreementAcceptance {

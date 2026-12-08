@@ -199,6 +199,13 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 		if !exposable[s.StoreID] {
 			t.Errorf("種子帳號名下的店家 %d 不在可曝光的集合裡（%v）", s.StoreID, got)
 		}
+		var firstExposed *time.Time
+		if err := d.Pool().QueryRow(ctx, `SELECT first_exposed_at FROM seller.stores WHERE store_id = $1`, s.StoreID).Scan(&firstExposed); err != nil {
+			t.Fatal(err)
+		}
+		if firstExposed == nil {
+			t.Errorf("種子店家 %d 在種子的寫入裡就要記下首次公開時間", s.StoreID)
+		}
 		var fees int
 		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM seller.shipping_fee_settings WHERE store_id = $1`, s.StoreID).Scan(&fees); err != nil {
 			t.Fatal(err)
