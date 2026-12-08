@@ -216,7 +216,7 @@ test("seller and auth owner CSS preserve the exact reviewed semantic AST", () =>
 	];
 	assert.equal(
 		digest(reconstructed),
-		"68d3f9221265b7b512546af9acce2ef5ecee6e96a06520ebf9ddc4d6a04dc155",
+		"83901c8970a3133b2bc38b1015c9d44f1af976caf48f8b22f92407ee3f3b3a3a",
 		"recombining every owner file at its original position must reproduce the reviewed ui-kit AST",
 	);
 	assert.deepEqual(

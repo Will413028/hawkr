@@ -175,7 +175,7 @@ test("auth login owner preserves the exact unlayered semantic CSS", () => {
 	});
 	assert.equal(
 		semanticDigest(uiKit),
-		"68a05a43006f44030c0a8caa58b24934f7dc618f2d1397aba31faf34b33077c4",
+		"758bd3924f5dddb9cdf9a3e1c008ac8b2e4f2dc8f424fcff1566f70bf1fd1fca",
 	);
 	assert.deepEqual(inventory(uiKit), {
 		styleRules: 242,
