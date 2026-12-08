@@ -114,7 +114,7 @@ func (h *Delegated) ListStoreProducts(ctx context.Context, req *connect.Request[
 	err = h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
 		page, err := h.m.ListSellerProducts(ctx, st.StoreID, f, after, size)
 		if err != nil {
-			return failure(err, sellerListPaths)
+			return failure(ctx, err, sellerListPaths)
 		}
 		if out.Products, err = sellerSummaries(h.images, page.Items); err != nil {
 			return err
@@ -141,7 +141,7 @@ func (h *Delegated) GetStoreProduct(ctx context.Context, req *connect.Request[pb
 	err = h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
 		p, err := h.m.Product(ctx, st.StoreID, id)
 		if err != nil {
-			return failure(err, noPaths)
+			return failure(ctx, err, noPaths)
 		}
 		out.Product, err = sellerProduct(h.images, p)
 		return err
@@ -179,7 +179,7 @@ func (h *Delegated) delegatedWrite(ctx context.Context, w moddelegation.Delegate
 			}
 		}
 		if p, err = h.m.Product(ctx, res.Store.StoreID, id); err != nil {
-			return nil, "", failure(err, noPaths)
+			return nil, "", failure(ctx, err, noPaths)
 		}
 	} else {
 		if written == nil {
@@ -213,7 +213,7 @@ func (h *Delegated) CreateStoreProduct(ctx context.Context, req *connect.Request
 		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductCreate, raw),
 	}, uuid.UUID{}, func(ctx context.Context, c moddelegation.DelegatedCaller, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 		p, err := h.m.CreateProduct(ctx, st.StoreID, uploaderOf(c, st), op.RequestID, in, actor)
-		return p, failure(err, delegatedCreatePaths)
+		return p, failure(ctx, err, delegatedCreatePaths)
 	})
 	if err != nil {
 		return nil, err
@@ -358,10 +358,10 @@ func (h *Delegated) UpdateStoreProduct(ctx context.Context, req *connect.Request
 	}, id, func(ctx context.Context, c moddelegation.DelegatedCaller, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 		cur, err := h.m.Product(ctx, st.StoreID, id)
 		if err != nil {
-			return catalog.Product{}, failure(err, noPaths)
+			return catalog.Product{}, failure(ctx, err, noPaths)
 		}
 		p, err := h.m.UpdateProduct(ctx, st.StoreID, uploaderOf(c, st), id, version, mergeInput(currentInput(cur), patch, paths), actor)
-		return p, failure(err, updatePaths)
+		return p, failure(ctx, err, updatePaths)
 	})
 	if err != nil {
 		return nil, err
@@ -386,7 +386,7 @@ func (h *Delegated) transition(ctx context.Context, op *commonpb.DelegatedOperat
 		Op: o, ResourceID: id.String(), Version: &version, PayloadHash: moddelegation.DelegatedPayloadHash(action, id, version),
 	}, id, func(ctx context.Context, _ moddelegation.DelegatedCaller, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 		p, err := h.m.SetProductStatus(ctx, st.StoreID, id, version, to, actor)
-		out := failure(err, statusPaths)
+		out := failure(ctx, err, statusPaths)
 		var ae *apperr.Error
 		if errors.Is(err, catalog.ErrNotPublished) && errors.As(out, &ae) {
 			_ = ae.WithMetadata("notPublishedProductIds", id.String())
@@ -457,7 +457,7 @@ func (h *Delegated) BatchUnpublishStoreProducts(ctx context.Context, req *connec
 	}, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		var err error
 		written, err = h.m.UnpublishProducts(ctx, st.StoreID, items, actor)
-		return failure(err, batchPaths)
+		return failure(ctx, err, batchPaths)
 	})
 	if err != nil {
 		return nil, err

@@ -14,9 +14,11 @@ import { targetStoreLabel } from "@/features/delegated-operations/confirm-conten
 import { useOptionalDelegatedSession } from "@/features/delegated-operations/state/DelegatedSessionContext";
 import AiImageEnhanceDialog from "@/features/seller/components/AiImageEnhanceDialog";
 import { fetchSellerProducts } from "@/lib/api";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { useResettableError } from "@/lib/hooks/useResettableError";
 import { useInvalidateSellerPosts } from "@/lib/hooks/useSellerPosts";
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import {
 	isGifMedia,
@@ -66,6 +68,7 @@ export default function PostComposeClient({
 } = {}) {
 	const router = useObservedRouter("seller_post_compose");
 	const scope = useSellerDataScope();
+	const errorDefaults = useDefaultErrorText();
 	const delegated = scope.mode === "delegated";
 	const delegatedSession = useOptionalDelegatedSession();
 	const canPublishPosts = scope.hasCapability("posts.publish");
@@ -391,7 +394,7 @@ export default function PostComposeClient({
 			router.refresh();
 		} catch (e) {
 			setError(
-				e instanceof Error ? e.message : isEdit ? "更新失敗" : "儲存失敗",
+				actionErrorText(e, errorDefaults, isEdit ? "更新失敗" : "儲存失敗"),
 			);
 			setSubmittingIntent(null);
 		}

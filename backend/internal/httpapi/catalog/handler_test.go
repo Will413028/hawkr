@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -585,14 +586,30 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"沒有分類的錯誤原樣", errors.New("db down"), noPaths, connect.CodeInternal, "", nil},
 	}
 	for _, c := range cases {
-		err := failure(c.err, c.paths)
+		err := failure(context.Background(), c.err, c.paths)
 		reason, fields := reasonAndFields(err)
 		if codeOf(err) != c.code || reason != c.reason || !slices.Equal(fields, c.fields) {
 			t.Errorf("%s：code=%v reason=%q 欄位=%v，預期 %v %q %v", c.name, codeOf(err), reason, fields, c.code, c.reason, c.fields)
 		}
 	}
-	if failure(nil, noPaths) != nil {
+	if failure(context.Background(), nil, noPaths) != nil {
 		t.Fatal("nil 要回 nil")
+	}
+}
+
+func TestMatchReviewPendingUsesRequestLocale(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		locale uitext.Locale
+		want   string
+	}{
+		{uitext.ZhTW, "這件商品正在審核中，審核完成前暫時無法上架"},
+		{uitext.EN, "This product is under review and can't be listed until the review is complete"},
+	} {
+		var ae *apperr.Error
+		if err := failure(uitext.WithLocale(context.Background(), c.locale), catalog.ErrMatchReviewPending, noPaths); !errors.As(err, &ae) || ae.Message != c.want {
+			t.Errorf("%v：err=%v，預期訊息 %q", c.locale, err, c.want)
+		}
 	}
 }
 

@@ -971,6 +971,69 @@
       "new": "if down, err := store.New(conn).PostIsTakenDown(ctx, &p.ID); err != nil || down && false {",
       "test": "internal/modules/social ^TestScreenDoesNotFreezeWhenPostIsTakenDown$",
       "why": "已生效下架的貼文篩選不得凍結快照。"
+    },
+    {
+      "id": "b4-5g2-confirm-drops-finding",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "\t\tcategory: form.category,\n\t\tseverity: form.severity,\n\t\tstatement: form.statement.trim(),\n",
+      "new": "",
+      "test": "tests/match-review.test.ts ^確認重刊送出認定欄位與判定$",
+      "why": "確認重刊要把管理員選的認定欄位送出。"
+    },
+    {
+      "id": "b4-5g2-confirm-sends-release",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "decision: MatchReviewDecision.CONFIRM,",
+      "new": "decision: MatchReviewDecision.RELEASE,",
+      "test": "tests/match-review.test.ts ^確認重刊送出認定欄位與判定$",
+      "why": "確認按鈕送出的判定必須是 CONFIRM。"
+    },
+    {
+      "id": "b4-5g2-confirm-skips-category-applicability",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "!confirmCategoryOptions(review).includes(form.category)",
+      "new": "false",
+      "test": "tests/match-review.test.ts ^類別只能選適用這種內容的$",
+      "why": "確認重刊只能選適用內容種類的類別。"
+    },
+    {
+      "id": "b4-5g2-resolve-ignores-can-resolve",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "return review.canResolve && review.status === MatchReviewStatus.OPEN;",
+      "new": "return review.status === MatchReviewStatus.OPEN;",
+      "test": "tests/match-review.test.ts ^只有 OPEN 且可判定時顯示判定按鈕$",
+      "why": "沒有判定權限時不顯示判定按鈕。"
+    },
+    {
+      "id": "b4-5g2-queue-match-review-link",
+      "stack": "admin",
+      "file": "admin/src/app/admin/queue/queue-item.ts",
+      "old": "return `/admin/match-reviews/${subject.value}`;",
+      "new": "return undefined;",
+      "test": "tests/review-queue-page.test.ts ^itemHref：逐種（含錨點）$",
+      "why": "待辦的疑似重刊項目要連到待審頁。"
+    },
+    {
+      "id": "b4-5g2-website-connect-error-prefix",
+      "stack": "website",
+      "file": "website/lib/connect/error-text.ts",
+      "old": "if (err instanceof ConnectError) return errorText(err, defaults);",
+      "new": "",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts Connect 錯誤顯示伺服器的在地化訊息",
+      "why": "Connect 錯誤要顯示伺服器的在地化訊息，不顯示帶代碼前綴的 message。"
+    },
+    {
+      "id": "b4-5g2-catalog-match-review-text-locale",
+      "stack": "go",
+      "file": "backend/internal/modules/catalog/catalog.go",
+      "old": "return text.ProductMatchReviewPending(uitext.LocaleFrom(ctx)).Text",
+      "new": "return text.ProductMatchReviewPending(uitext.ZhTW).Text",
+      "test": "internal/httpapi/catalog ^TestMatchReviewPendingUsesRequestLocale$",
+      "why": "商品待審訊息依請求語系。"
     }
   ]
 }

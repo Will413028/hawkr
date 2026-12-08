@@ -25,8 +25,10 @@ import {
 	POST_PUBLISH_STATUS_LABEL,
 	PostPublishStatus,
 } from "@/lib/codemeta/enums";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { postCardPresetForMedia } from "@/lib/media/cdn";
 import { capabilityStatus, storeIdOf } from "@/lib/seller/store";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
@@ -162,6 +164,7 @@ function MobilePostStatus({ post }: { post: PostListItem }) {
 export default function SellerPostsClient() {
 	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();
+	const errorDefaults = useDefaultErrorText();
 	const delegated = scope.mode === "delegated";
 	const { data: seller, loading: sellerLoading } = useSellerSelf();
 	const { isSuspended } = useSellerIdentity();
@@ -263,7 +266,9 @@ export default function SellerPostsClient() {
 		onMutate: () => setPublishError(null),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: postsKey }),
 		onError: (e) =>
-			setPublishError(e instanceof Error ? e.message : "操作失敗，請稍後再試"),
+			setPublishError(
+				actionErrorText(e, errorDefaults, "操作失敗，請稍後再試"),
+			),
 	});
 
 	const handleTogglePublish = (

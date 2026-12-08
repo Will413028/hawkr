@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"context"
 	"errors"
 	"regexp"
 	"strings"
@@ -87,7 +88,7 @@ var reasonText = map[string]string{
 	catalog.ReasonInvalid:    "格式不正確",
 }
 
-func failure(err error, paths rpc.FieldPaths) error {
+func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 	if err == nil {
 		return nil
 	}
@@ -140,7 +141,7 @@ func failure(err error, paths rpc.FieldPaths) error {
 	case errors.Is(err, catalog.ErrActiveMeasure):
 		return apperr.FailedPrecondition("商品有進行中的下架措施，暫時不能重新上架").WithReason(apperr.ReasonProductHasActiveMeasure)
 	case errors.Is(err, catalog.ErrMatchReviewPending):
-		return apperr.FailedPrecondition("商品有待處理的重刊比對審查，暫時不能上架").WithReason(apperr.ReasonContentMatchReviewPending)
+		return apperr.FailedPrecondition("%s", catalog.MatchReviewPendingText(ctx)).WithReason(apperr.ReasonContentMatchReviewPending)
 	case errors.Is(err, catalog.ErrIdempotencyKeyReused):
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求"), paths)
 	case errors.As(err, &shortage):

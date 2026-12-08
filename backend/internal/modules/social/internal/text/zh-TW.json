@@ -104,7 +104,7 @@
       "description": "修改貼文同時要求換圖與清圖。"
     },
     "post.match_review_pending": {
-      "message": "貼文有待處理的重刊比對審查，暫時不能發布或排程",
+      "message": "這則貼文正在審核中，審核完成前暫時無法發布或排程",
       "description": "店家對有未結重刊比對待審的貼文發布或排程發布（待審結案前貼文不公開）。"
     },
     "post.not_found": {

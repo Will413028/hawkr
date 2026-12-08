@@ -211,7 +211,7 @@ test("itemHref：逐種（含錨點）", () => {
 				kind: ReviewQueueItemKind.CONTENT_MATCH,
 				subject: { case: "matchReviewId", value: "mr1" },
 			},
-			undefined,
+			"/admin/match-reviews/mr1",
 		],
 	];
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");

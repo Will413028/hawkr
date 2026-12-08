@@ -170,7 +170,11 @@ func PostImageReplaceAndClear(l uitext.Locale) uitext.Message {
 }
 
 func PostMatchReviewPending(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "貼文有待處理的重刊比對審查，暫時不能發布或排程", Locale: uitext.ZhTW}
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This post is under review and can't be published or scheduled until the review is complete", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這則貼文正在審核中，審核完成前暫時無法發布或排程", Locale: uitext.ZhTW}
 }
 
 func PostNotFound(l uitext.Locale) uitext.Message {
