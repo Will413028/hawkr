@@ -5,6 +5,9 @@
     },
     "product.match_review_pending": {
       "message": "This product is under review and can't be listed until the review is complete"
+    },
+    "product.shipping_fee_required": {
+      "message": "Set up your store's shipping fee before publishing products"
     }
   }
 }

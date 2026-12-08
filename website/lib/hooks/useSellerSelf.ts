@@ -153,10 +153,12 @@ export function useMyOnboarding(options?: {
 	const { hasSeller } = useAuth();
 	const scope = useSellerDataScope();
 	const identity = useQueryIdentity();
+	const enabled =
+		scope.mode === "seller" && hasSeller && (options?.enabled ?? true);
 	const query = useQuery({
 		queryKey: queryKeys.seller.onboarding(identity),
 		queryFn: () => fetchMyOnboarding(),
-		enabled: scope.mode === "seller" && hasSeller && (options?.enabled ?? true),
+		enabled,
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
 	});
@@ -164,9 +166,11 @@ export function useMyOnboarding(options?: {
 		onboarding: query.data ?? null,
 		loading: query.isLoading,
 		error: query.error,
-		refetch: query.refetch,
+		refetch: enabled ? query.refetch : skipRefetch,
 	};
 }
+
+const skipRefetch = (): Promise<void> => Promise.resolve();
 
 export function useRefreshPaymentAccount(): () => Promise<void> {
 	const queryClient = useQueryClient();

@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "drop-shipping-gate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "\t\tif !configured {\n",
+      "new": "\t\tif false && !configured {\n",
+      "test": "internal/modules/catalog ^TestActivationRequiresStoreShippingFee$",
+      "why": "拿掉上架前的運費設定檢查，未設定運費的店家也能上架"
+    },
+    {
+      "id": "gate-repeat-publish",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "\tfrom := model.ProductStatus(cur.Status)\n",
+      "new": "\tfrom := model.ProductStatus(cur.Status)\n\tif ok, _ := s.d.ShippingFeeSet(ctx, storeID); !ok && to == model.StatusActive {\n\t\treturn apperr.FailedPrecondition(\"%s\", text.ProductShippingFeeRequired(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)\n\t}\n",
+      "test": "internal/modules/catalog ^TestActivationRequiresStoreShippingFee$",
+      "why": "運費檢查也套到已上架商品的重送，違反 R6 已上架商品不受影響"
+    },
+    {
+      "id": "wire-always-configured",
+      "stack": "go-integration",
+      "file": "backend/internal/app/catalog.go",
+      "old": "\treturn l.module.ShippingFeeConfigured(ctx, storeID)\n",
+      "new": "\treturn true, nil\n",
+      "test": "internal/app ^TestActivationReadsSellerShippingFeeSettings$",
+      "why": "接線不讀 seller 的運費設定，檢查形同虛設"
+    },
+    {
+      "id": "drop-reason-mapping",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": ".WithReason(apperr.ReasonShippingFeeNotConfigured)",
+      "new": "",
+      "test": "internal/modules/catalog ^TestActivationRequiresStoreShippingFee$",
+      "why": "拿掉 SHIPPING_FEE_NOT_CONFIGURED，client 無法依代碼導向運費設定"
+    }
+  ]
+}
