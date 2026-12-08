@@ -505,11 +505,12 @@ func (q *Queries) InsertSku(ctx context.Context, arg InsertSkuParams) error {
 }
 
 const listAdminProducts = `-- name: ListAdminProducts :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.sku_ids_head, t.sort_key
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
     FROM catalog.products p
     WHERE p.deleted_at IS NULL
@@ -547,6 +548,7 @@ type ListAdminProductsRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -583,6 +585,7 @@ func (q *Queries) ListAdminProducts(ctx context.Context, arg ListAdminProductsPa
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -678,6 +681,7 @@ const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
        (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key
 FROM catalog.products AS p
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
@@ -727,6 +731,7 @@ type ListPublicProductsLatestRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -769,6 +774,7 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -785,6 +791,7 @@ const listPublicProductsPriceAsc = `-- name: ListPublicProductsPriceAsc :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
        (-p.min_price)::bigint AS sort_key
 FROM catalog.products AS p
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
@@ -834,6 +841,7 @@ type ListPublicProductsPriceAscRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -876,6 +884,7 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -892,6 +901,7 @@ const listPublicProductsPriceDesc = `-- name: ListPublicProductsPriceDesc :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
        p.max_price AS sort_key
 FROM catalog.products AS p
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
@@ -941,6 +951,7 @@ type ListPublicProductsPriceDescRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -983,6 +994,7 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -999,6 +1011,7 @@ const listPublicProductsRating = `-- name: ListPublicProductsRating :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
        round(p.rating_average * 1000)::bigint AS sort_key
 FROM catalog.products AS p
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
@@ -1048,6 +1061,7 @@ type ListPublicProductsRatingRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -1090,6 +1104,7 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1103,12 +1118,13 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 }
 
 const listPublicProductsRelevance = `-- name: ListPublicProductsRelevance :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.sku_ids_head, t.sort_key
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
            round(word_similarity($1::text, p.searchable_text) * 1000000)::bigint AS sort_key,
            COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-           COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock
+           COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+           ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head
     FROM catalog.products AS p
     WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
       AND (cardinality($3::uuid[]) = 0
@@ -1159,6 +1175,7 @@ type ListPublicProductsRelevanceRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -1202,6 +1219,7 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1218,6 +1236,7 @@ const listPublicProductsSales = `-- name: ListPublicProductsSales :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
        p.sales_count::bigint AS sort_key
 FROM catalog.products AS p
 WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
@@ -1267,6 +1286,7 @@ type ListPublicProductsSalesRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -1309,6 +1329,7 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1322,11 +1343,12 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 }
 
 const listSellerProducts = `-- name: ListSellerProducts :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.sku_ids_head, t.sort_key
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
+       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
     FROM catalog.products p
     WHERE p.store_id = $1 AND p.deleted_at IS NULL
@@ -1375,6 +1397,7 @@ type ListSellerProductsRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -1414,6 +1437,7 @@ func (q *Queries) ListSellerProducts(ctx context.Context, arg ListSellerProducts
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
+			&i.SkuIdsHead,
 			&i.SortKey,
 		); err != nil {
 			return nil, err

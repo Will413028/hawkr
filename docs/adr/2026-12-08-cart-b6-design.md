@@ -1,0 +1,51 @@
+# cart 模組 B6 的決定：只記登入買家要買的規格與件數，不鎖、不存快照，結帳的扣住歸訂單
+
+| 項目 | 值 |
+|---|---|
+| 狀態 | accepted（Will，2026-12-08） |
+| 領域 | buyer |
+| 日期 | 2026-12-08 |
+| 影響範圍 | `backend/internal/modules/catalog`（可購買性匯出、商品卡片的單一規格）、`api/` 的 cart 與 catalog 契約、`ErrorReason`、website 的購物車與加入購物車、Java cart-service 與 gateway 的 cart 路由（刪除） |
+| 相關 | 單體 ADR `2026-09-24-go-modular-monolith.md`；B6 計畫 `backend/docs/plans/2026-12-08-b6-cart.md`（決定 D0–D12；附件 `design-brief.md` 有業界基線、限制清單與各選項的失敗條件，`defects.md` 有舊服務的缺陷 CD1–CD24） |
+
+## 脈絡
+
+Java cart-service 改寫成單體模組。約束：
+
+- external：catalog 一次批次查詢最多 200 個 SKU（`MaxBatchIDs`）。
+- inherited，仍成立：系統從未上線，不搬購物車資料、不受舊契約相容約束；依賴方向 cart → catalog、buyer、seller，ordering → cart（`internal/arch/modules.go`）。
+- inherited，不再成立：訪客購物車與合併（website 加入購物車要先登入，從不送訪客 id）；結帳時鎖定購物車列、到期解鎖排程與 order 端的清理重試；加入時的價格、名稱、限購快照；Redis 快取與 `seller.profile.changed` 的快取失效消費者；配送溫層。舊服務留下的缺陷（鎖到期後已買的列回到購物車、部分鎖定不回滾、快取與資料庫不一致、超過 200 列時整車無法確認）都出在這些機制上。
+- 業界基線：Shopify Storefront Cart、Saleor、Medusa、commercetools 的購物車都是「想買什麼」的清單，價格與庫存讀取時即時算；庫存的預留或扣除在結帳或下單時，由結帳單或訂單持有；只有訂單存價格快照。
+
+## 考慮過的方案
+
+| 題目 | 方案 | 代價 | 判定 |
+|---|---|---|---|
+| 擁有者（D1） | **A 只有登入買家，一張 `cart_lines`，主鍵（買家、SKU）** | 之後開放訪客加入購物車時要加 `CartPublicService` 與合併 | ✓ |
+| | B 照舊支援訪客車、合併與清理 | 三個機制沒有任何呼叫方 | ✗ |
+| 結帳扣住（D2） | **A 購物車不鎖；訂單在同一個 transaction 扣庫存、建單、刪已買列** | 結帳頁開著時庫存可能被別人買走，下單時才知道 | ✓ |
+| | B 購物車鎖列（舊做法） | 鎖到期與清理的競態，CD1、CD3–CD5 | ✗ |
+| 快照（D3） | **A 不存，即時讀 catalog** | 每次讀購物車都要批次查 catalog | ✓ |
+| | B 存加入時的價格與名稱 | 顯示舊價，需要失效機制 | ✗ |
+| 可購買性（D4） | **A 規則只在 catalog 一份，cart 與 ordering 共用；列數上限 100、每列 1–99；寫入時檢查即時庫存，不足就拒絕並帶可買件數** | 讀 catalog 失敗時整個請求失敗，不再顯示「暫時無法確認」 | ✓ |
+| | B cart 自己判斷 | 與 catalog 的可見性定義漂移 | ✗ |
+| 運費預覽（D10） | **A `GetCart` 依請求帶的勾選 SKU 算每店運費，伺服器不存勾選** | 勾選不跨裝置保存 | ✓ |
+| | B 購物車存勾選欄 | 沒有跨裝置保存的需求 | ✗ |
+| 多規格加入購物車（D11） | **A 商品卡片在只有一個規格時帶 `single_sku_id`，client 直接加入；多規格先選規格；刪 website 的 `resolve.ts`** | 多規格商品從卡片加入要多一步 | ✓ |
+| | B client 抓商品詳情、取第一個規格、自己算特價（舊做法） | client 猜規格與價格 | ✗ |
+
+## 決定
+
+1. **D0** B6 不做給 Java order-service 的轉接層，也不和 B8 合併：Java 結帳目前全部被驗證拒絕，呼叫 cart 的 9 處走不到。B4 計畫的 D59 隨之改判，B4-6c 不等 B6。
+2. **D1–D3** 如上表方案 A。
+3. **D4** 錯誤原因只給 client 要分支的：`PRODUCT_NOT_PURCHASABLE`（沿用 catalog 扣庫存已用的值，client 提示移除）、`INSUFFICIENT_STOCK`（metadata `availableQuantity`，0 是缺貨，client 提示改件數）、`CART_LINE_LIMIT_REACHED`（client 提示先移除）。單列超過 99 與買自己店的商品只回 failed_precondition 與伺服器的句子（API 規範第八節）。購物車列的原因是 `CartLineUnavailableReason`，文字由伺服器給（`CartLineUnavailability.message`）。
+4. **D5** `hawkr.cart.v1alpha1.CartAppService`：`GetCart`、`AddCartItem`（加總，非冪等，client 不自動重送）、`UpdateCartItemQuantity`（絕對值，冪等）、`RemoveCartItems`（冪等）。
+5. **D6–D8** 不要 Redis 快取、排程、MQ 消費者；`sellerrelay` 的 `seller.profile.changed` 路由隨唯一的消費者刪除。
+6. **D9** 新契約不帶配送溫層；Java 端的溫層隨 B8 刪 Java order-service 消失。
+7. **D10、D11** 如上表方案 A。
+
+## 結果
+
+- 購物車沒有要同步或解鎖的狀態：讀取永遠是 catalog 的現況，結帳的一致性由訂單的單一 transaction 保證。
+- catalog 的可購買性判斷成為 cart 與 ordering 共用的單一定義。
+- `cart.proto`（舊 gRPC）、Java 生成碼、`CartItemUnavailableReason` 與 Java order-service 的 cart client 保留到 B8 刪 Java order-service。

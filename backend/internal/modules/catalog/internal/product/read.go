@@ -204,6 +204,7 @@ type summaryRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
+	SkuIdsHead        []uuid.UUID
 	SortKey           int64
 }
 
@@ -211,8 +212,16 @@ func (r summaryRow) summary() model.ProductSummary {
 	return model.ProductSummary{
 		ID: r.ID, StoreID: r.StoreID, CategoryID: r.CategoryID, Title: r.Title, Status: model.ProductStatus(r.Status), FirstPublishedAt: r.FirstPublishedAt,
 		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
-		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock, LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
+		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock, SingleSkuID: singleSku(r.SkuIdsHead),
+		LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
 	}
+}
+
+func singleSku(head []uuid.UUID) *uuid.UUID {
+	if len(head) != 1 {
+		return nil
+	}
+	return &head[0]
 }
 
 func finishPage(rows []summaryRow, size int32) model.ProductPage {

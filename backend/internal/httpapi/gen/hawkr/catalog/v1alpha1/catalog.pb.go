@@ -2819,8 +2819,10 @@ type ProductSummary struct {
 	FavoriteCount    int32                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	RatingAverage    *float32               `protobuf:"fixed32,12,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
 	ReviewCount      int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 商品只有一個規格時是那個規格的 ID；有多個規格時不設，client 先讓使用者選規格。能不能買看 availability，這個欄位只識別規格。
+	SingleSkuId   *string `protobuf:"bytes,14,opt,name=single_sku_id,json=singleSkuId,proto3,oneof" json:"single_sku_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProductSummary) Reset() {
@@ -2942,6 +2944,13 @@ func (x *ProductSummary) GetReviewCount() int32 {
 		return x.ReviewCount
 	}
 	return 0
+}
+
+func (x *ProductSummary) GetSingleSkuId() string {
+	if x != nil && x.SingleSkuId != nil {
+		return *x.SingleSkuId
+	}
+	return ""
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
@@ -4965,7 +4974,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x04axes\x18\x0f \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x124\n" +
 	"\x04skus\x18\x10 \x03(\v2\x1b.hawkr.catalog.v1alpha1.SkuB\x03\xe0A\x03R\x04skus\x12G\n" +
 	"\bhashtags\x18\x11 \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtagsB\x11\n" +
-	"\x0f_rating_average\"\x8e\x05\n" +
+	"\x0f_rating_average\"\xce\x05\n" +
 	"\x0eProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12;\n" +
 	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12$\n" +
@@ -4983,8 +4992,10 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"salesCount\x12*\n" +
 	"\x0efavorite_count\x18\v \x01(\x05B\x03\xe0A\x03R\rfavoriteCount\x12/\n" +
 	"\x0erating_average\x18\f \x01(\x02B\x03\xe0A\x03H\x00R\rratingAverage\x88\x01\x01\x12&\n" +
-	"\freview_count\x18\r \x01(\x05B\x03\xe0A\x03R\vreviewCountB\x11\n" +
-	"\x0f_rating_average\"\xc2\b\n" +
+	"\freview_count\x18\r \x01(\x05B\x03\xe0A\x03R\vreviewCount\x12,\n" +
+	"\rsingle_sku_id\x18\x0e \x01(\tB\x03\xe0A\x03H\x01R\vsingleSkuId\x88\x01\x01B\x11\n" +
+	"\x0f_rating_averageB\x10\n" +
+	"\x0e_single_sku_id\"\xc2\b\n" +
 	"\rSellerProduct\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +

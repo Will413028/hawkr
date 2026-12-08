@@ -45,10 +45,11 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSummary {
 	first := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
 	low := int32(7)
+	sku := uuid.UUID{3}
 	return catalog.ProductSummary{
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
-		CreatedAt: first.Add(-time.Hour), TotalStock: stock, LowStockThreshold: &low, Version: 13,
+		CreatedAt: first.Add(-time.Hour), TotalStock: stock, SingleSkuID: &sku, LowStockThreshold: &low, Version: 13,
 	}
 }
 
@@ -144,6 +145,18 @@ func TestPublicSummaryMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireAllSet(t, "ProductSummary", got[0], "store.review_count", "store.rating_average")
+	if want := (uuid.UUID{3}).String(); got[0].GetSingleSkuId() != want {
+		t.Fatalf("single_sku_id = %q, want %q", got[0].GetSingleSkuId(), want)
+	}
+	multi := fullSummary(catalog.StatusActive, 5)
+	multi.SingleSkuID = nil
+	got, err = p.Summaries(context.Background(), []catalog.ProductSummary{multi})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].SingleSkuId != nil {
+		t.Fatalf("a multi-SKU product must leave single_sku_id unset, got %q", got[0].GetSingleSkuId())
+	}
 }
 
 func TestAvailabilityFollowsStatusAndStock(t *testing.T) {

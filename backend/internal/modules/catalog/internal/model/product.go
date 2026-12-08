@@ -264,6 +264,7 @@ type ProductSummary struct {
 	CreatedAt        time.Time
 
 	TotalStock        int32
+	SingleSkuID       *uuid.UUID
 	LowStockThreshold *int32
 	Version           int64
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"uuid"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
@@ -81,6 +83,7 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 			FirstPublishTime: optTime(s.FirstPublishedAt),
 			MinPrice:         s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
+			SingleSkuId: optUUID(s.SingleSkuID),
 		}
 	}
 	return out, nil
@@ -257,4 +260,12 @@ func optTime(t *time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(*t)
+}
+
+func optUUID(id *uuid.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	s := id.String()
+	return &s
 }
