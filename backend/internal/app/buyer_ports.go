@@ -33,8 +33,8 @@ func productInfo(card catalog.ProductCard) httpbuyer.ProductInfo {
 	return httpbuyer.ProductInfo{
 		ID: card.ID, StoreID: card.StoreID, Name: card.Title, ImageKey: card.CoverKey,
 		MinPrice: card.MinPrice, MaxPrice: card.MaxPrice, Rating: rating,
-		Available: card.Status == catalog.StatusActive && card.TotalStock > 0,
-		Visible:   card.Visible,
+		Availability: catalog.AvailabilityOf(card.Status, card.TotalStock > 0),
+		Visible:      card.Visible,
 	}
 }
 
@@ -53,14 +53,15 @@ func (a buyerSkus) RestockSku(ctx context.Context, skuID uuid.UUID) (httpbuyer.R
 	if err != nil {
 		return httpbuyer.RestockSku{}, false, err
 	}
-	if card, found := cards[snapshot.ProductID]; !found || !card.Visible {
+	card, found := cards[snapshot.ProductID]
+	if !found || !card.Visible {
 		return httpbuyer.RestockSku{}, false, nil
 	}
 	purchasable, err := a.catalog.SkuPurchasable(ctx, skuID)
 	if err != nil {
 		return httpbuyer.RestockSku{}, false, err
 	}
-	return httpbuyer.RestockSku{ProductID: snapshot.ProductID, InStock: purchasable}, true, nil
+	return httpbuyer.RestockSku{ProductID: snapshot.ProductID, Availability: catalog.AvailabilityOf(card.Status, purchasable)}, true, nil
 }
 
 type buyerOrders struct{ client *orderservice.Client }

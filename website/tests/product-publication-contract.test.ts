@@ -1,30 +1,42 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { derivePurchaseAvailability } from "../lib/products/publication";
 
-test("an unavailable SKU that still has stock disables buying without offering restock", () => {
-	assert.deepEqual(derivePurchaseAvailability({ available: false, stock: 9 }), {
-		unavailable: true,
+test("an out-of-stock SKU disables buying and offers restock", () => {
+	assert.deepEqual(
+		derivePurchaseAvailability(ProductAvailability.OUT_OF_STOCK),
+		{
+			purchasable: false,
+			canSubscribeRestock: true,
+			discontinued: false,
+		},
+	);
+});
+
+test("a discontinued SKU disables buying without offering restock", () => {
+	assert.deepEqual(
+		derivePurchaseAvailability(ProductAvailability.DISCONTINUED),
+		{
+			purchasable: false,
+			canSubscribeRestock: false,
+			discontinued: true,
+		},
+	);
+});
+
+test("an in-stock SKU is purchasable", () => {
+	assert.deepEqual(derivePurchaseAvailability(ProductAvailability.IN_STOCK), {
+		purchasable: true,
 		canSubscribeRestock: false,
-		label: "暫不可購買",
+		discontinued: false,
 	});
 });
 
-test("an unavailable SKU with zero stock keeps the restock flow", () => {
-	assert.deepEqual(derivePurchaseAvailability({ available: false, stock: 0 }), {
-		unavailable: true,
-		canSubscribeRestock: true,
-		label: "已售完",
-	});
-});
-
-test("buying follows the server's availability, not the stock count", () => {
-	assert.equal(
-		derivePurchaseAvailability({ available: true, stock: 0 }).unavailable,
-		false,
-	);
-	assert.equal(
-		derivePurchaseAvailability({ available: false, stock: 5 }).unavailable,
-		true,
-	);
+test("a missing or unspecified availability is never purchasable nor restockable", () => {
+	for (const value of [undefined, ProductAvailability.UNSPECIFIED]) {
+		const got = derivePurchaseAvailability(value);
+		assert.equal(got.purchasable, false);
+		assert.equal(got.canSubscribeRestock, false);
+	}
 });

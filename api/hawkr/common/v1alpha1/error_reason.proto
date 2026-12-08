@@ -171,4 +171,5 @@ enum ErrorReason {
   SHIPPING_FEE_NOT_CONFIGURED = 55;
   // 內容有待處理的重刊比對待審，暫時不能上架或發佈（搭配 failed_precondition）：SellerCatalogAppService.SetProductStatus、CatalogDelegatedService.PublishStoreProduct。
   CONTENT_MATCH_REVIEW_PENDING = 56;
+  RESTOCK_PRODUCT_DISCONTINUED = 57;
 }

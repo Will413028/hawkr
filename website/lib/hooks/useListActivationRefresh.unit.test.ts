@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 /** @vitest-environment jsdom */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -333,7 +334,9 @@ describe("filtered market activation", () => {
 			);
 		const first = mount();
 		await waitFor(() =>
-			expect(first.result.current.products[0]?.available).toBe(false),
+			expect(first.result.current.products[0]?.availability).toBe(
+				ProductAvailability.OUT_OF_STOCK,
+			),
 		);
 		expect(
 			Object.keys(useMainTabFreshnessStore.getState().scopes),
@@ -344,7 +347,9 @@ describe("filtered market activation", () => {
 		seedMarket(client, params);
 		const second = mount();
 		await waitFor(() =>
-			expect(second.result.current.products[0]?.available).toBe(false),
+			expect(second.result.current.products[0]?.availability).toBe(
+				ProductAvailability.OUT_OF_STOCK,
+			),
 		);
 		expect(fetchMarketTokenPage).toHaveBeenCalledTimes(2);
 	});
@@ -413,7 +418,7 @@ describe("filtered market activation", () => {
 		const restoredSnapshot: MarketListSnapshot = {
 			key: "/market/products?q=蔬菜",
 			products: [mapProduct(record("removed"), 0), mapProduct(record("2"), 1)],
-			version: 2,
+			version: 3,
 			nextPageToken: "",
 			originToken: "",
 			scrollY: 500,
@@ -445,7 +450,7 @@ describe("filtered market activation", () => {
 		const restoredSnapshot: MarketListSnapshot = {
 			key: "/market/products?followed=1",
 			products: [mapProduct(record("viewer-a"), 0)],
-			version: 2,
+			version: 3,
 			nextPageToken: "",
 			originToken: "",
 			scrollY: 500,
@@ -510,7 +515,7 @@ describe("filtered market activation", () => {
 		expect(result.current.products.map((item) => item.id)).toEqual(["1", "2"]);
 		expect(client.getQueryData(oldKey)).toMatchObject({
 			pages: [
-				{ products: [{ id: "1", available: true }] },
+				{ products: [{ id: "1", availability: ProductAvailability.IN_STOCK }] },
 				{ products: [{ id: "2" }] },
 			],
 		});
@@ -579,9 +584,13 @@ describe("filtered market activation", () => {
 			);
 		const first = mount();
 		await waitFor(() =>
-			expect(first.result.current.products[0]?.available).toBe(false),
+			expect(first.result.current.products[0]?.availability).toBe(
+				ProductAvailability.OUT_OF_STOCK,
+			),
 		);
-		expect(first.result.current.products[1]?.available).toBe(true);
+		expect(first.result.current.products[1]?.availability).toBe(
+			ProductAvailability.IN_STOCK,
+		);
 		expect(
 			vi
 				.mocked(fetchMarketTokenPage)
@@ -593,7 +602,9 @@ describe("filtered market activation", () => {
 		now += 11_000;
 		const second = mount();
 		await waitFor(() =>
-			expect(second.result.current.products[1]?.available).toBe(false),
+			expect(second.result.current.products[1]?.availability).toBe(
+				ProductAvailability.OUT_OF_STOCK,
+			),
 		);
 		expect(
 			vi
@@ -640,7 +651,9 @@ describe("filtered market activation", () => {
 			{ wrapper },
 		);
 		await waitFor(() =>
-			expect(result.current.products[1]?.available).toBe(false),
+			expect(result.current.products[1]?.availability).toBe(
+				ProductAvailability.OUT_OF_STOCK,
+			),
 		);
 		expect(
 			vi

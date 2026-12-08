@@ -2,6 +2,7 @@ import type { HomeMerchantItem } from "@/features/home/components/HomeCompactMer
 import type { MarketplaceProduct } from "@/lib/api";
 import type { PostListItem } from "@/lib/api/openapi-types";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
+import { ProductAvailability } from "@/lib/catalog/public";
 import type { RecommendedStore } from "@/lib/discovery/recommended";
 import {
 	type CategoryGroup,
@@ -215,7 +216,10 @@ function toProduct(product: ProductSource, index: number): MarketProductItem {
 		href: `/products/${id}`,
 		priceValue: Number(priceDisplay.effectiveText?.replace(/[^\d.]/g, "")) || 0,
 		salesCount: Number(product.salesCount) || 0,
-		available: (productSourceStock(product) ?? 1) > 0,
+		availability:
+			(productSourceStock(product) ?? 1) > 0
+				? ProductAvailability.IN_STOCK
+				: ProductAvailability.OUT_OF_STOCK,
 		isFavorited: Boolean(product.isFavorited),
 		favoriteCount:
 			product.favoriteCount == null || product.favoriteCount === ""

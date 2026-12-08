@@ -1,7 +1,7 @@
 import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
 import type { MarketProductItem } from "./types";
 
-export const MARKET_LIST_SNAPSHOT_VERSION = 2;
+export const MARKET_LIST_SNAPSHOT_VERSION = 3;
 
 export interface MarketListSnapshot {
 	version: typeof MARKET_LIST_SNAPSHOT_VERSION;

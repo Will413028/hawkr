@@ -1,4 +1,4 @@
-import { ProductSort } from "@/lib/catalog/public";
+import { ProductAvailability, ProductSort } from "@/lib/catalog/public";
 import {
 	getProductPriceDisplay,
 	type PriceFields,
@@ -146,7 +146,10 @@ export function mapProduct(
 		href: `/products/${id}`,
 		priceValue,
 		salesCount: readNumeric(product.salesCount),
-		available: (readStock(product) ?? 1) > 0,
+		availability:
+			(readStock(product) ?? 1) > 0
+				? ProductAvailability.IN_STOCK
+				: ProductAvailability.OUT_OF_STOCK,
 		isFavorited: Boolean(product?.isFavorited),
 		favoriteCount: readFavoriteCount(product),
 	};

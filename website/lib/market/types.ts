@@ -1,3 +1,4 @@
+import type { ProductAvailability } from "@/lib/catalog/public";
 export interface MarketProductItem {
 	id: string;
 	name: string;
@@ -21,7 +22,7 @@ export interface MarketProductItem {
 	priceValue: number;
 	salesCount: number;
 
-	available: boolean;
+	availability: ProductAvailability;
 
 	defaultSkuId?: string;
 

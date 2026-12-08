@@ -7,6 +7,7 @@ import {
 	type Image as ApiImage,
 	ImageSchema,
 } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ProductAvailability } from "@/lib/catalog/public";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { buildImageUrl, type ImagePreset } from "@/lib/media/cdn";
 import { parseRating, parseReviewCount } from "@/lib/products/rating";
@@ -142,7 +143,11 @@ function legacySkus(product: Record<string, unknown>): DetailSku[] {
 			price,
 			...(list > price ? { listPrice: list } : {}),
 			...(known ? { stock } : {}),
-			available: purchasable && !(known && stock <= 0),
+			availability: !purchasable
+				? ProductAvailability.DISCONTINUED
+				: known && stock <= 0
+					? ProductAvailability.OUT_OF_STOCK
+					: ProductAvailability.IN_STOCK,
 		};
 	});
 }

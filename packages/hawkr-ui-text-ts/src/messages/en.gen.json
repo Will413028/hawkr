@@ -24,6 +24,16 @@
       "gender_unset": "Not set"
     }
   },
+  "catalog": {
+    "Product": {
+      "discontinued_notice": "This item is no longer available"
+    },
+    "ProductAvailability": {
+      "PRODUCT_AVAILABILITY_DISCONTINUED": "Discontinued",
+      "PRODUCT_AVAILABILITY_IN_STOCK": "In stock",
+      "PRODUCT_AVAILABILITY_OUT_OF_STOCK": "Sold out"
+    }
+  },
   "chat": {
     "Message": {
       "unsupported_kind": "Unsupported message"

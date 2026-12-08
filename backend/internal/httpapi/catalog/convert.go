@@ -78,7 +78,7 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 		out[i] = &pb.ProductSummary{
 			Id: s.ID.String(), Store: cards[s.StoreID], CategoryId: s.CategoryID.String(), Title: s.Title,
 			CoverImage:       p.images.Image(s.CoverKey),
-			Availability:     availability(s.Status == catalog.StatusActive && s.TotalStock > 0),
+			Availability:     availability(catalog.AvailabilityOf(s.Status, s.TotalStock > 0)),
 			FirstPublishTime: optTime(s.FirstPublishedAt),
 			MinPrice:         s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
@@ -107,7 +107,7 @@ func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Produc
 	}
 	return &pb.Product{
 		Id: pr.ID.String(), Store: cards[pr.StoreID], CategoryId: pr.CategoryID.String(), Title: pr.Title,
-		Availability:     availability(v.available),
+		Availability:     availability(catalog.AvailabilityOf(pr.Status, v.inStock)),
 		FirstPublishTime: optTime(pr.FirstPublishedAt),
 		MinPrice:         pr.MinPrice, MaxPrice: pr.MaxPrice, SalesCount: pr.SalesCount, FavoriteCount: pr.FavoriteCount,
 		RatingAverage: rating(pr.RatingAverage, pr.ReviewCount), ReviewCount: pr.ReviewCount,
@@ -121,7 +121,7 @@ type view struct {
 	axes        []*pb.OptionAxis
 	skus        []*pb.Sku
 	hashtags    []*pb.ProductHashtag
-	available   bool
+	inStock     bool
 }
 
 func newView(images rpc.Images, p catalog.Product, withAsset bool) (view, error) {
@@ -136,13 +136,11 @@ func newView(images rpc.Images, p catalog.Product, withAsset bool) (view, error)
 	for _, a := range p.Axes {
 		v.axes = append(v.axes, &pb.OptionAxis{Name: a.Name, Values: a.Values})
 	}
-	active := p.Status == catalog.StatusActive
 	for _, s := range p.Skus {
-		sellable := active && s.StockQty > 0
-		v.available = v.available || sellable
+		v.inStock = v.inStock || s.StockQty > 0
 		v.skus = append(v.skus, &pb.Sku{
 			Id: s.ID.String(), Option1: s.Option1, Option2: s.Option2, Price: s.Price, CompareAtPrice: s.CompareAtPrice,
-			StockQty: s.StockQty, Availability: availability(sellable),
+			StockQty: s.StockQty, Availability: availability(catalog.AvailabilityOf(p.Status, s.StockQty > 0)),
 		})
 	}
 	for _, h := range p.Hashtags {
@@ -244,15 +242,12 @@ func sellerSku(st catalog.SkuState) *pb.Sku {
 	s := st.Sku
 	return &pb.Sku{
 		Id: s.ID.String(), Option1: s.Option1, Option2: s.Option2, Price: s.Price, CompareAtPrice: s.CompareAtPrice,
-		StockQty: s.StockQty, Availability: availability(st.Sellable),
+		StockQty: s.StockQty, Availability: availability(st.Availability),
 	}
 }
 
-func availability(ok bool) pb.ProductAvailability {
-	if ok {
-		return pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE
-	}
-	return pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE
+func availability(a catalog.Availability) pb.ProductAvailability {
+	return rpc.EnumToProto[pb.ProductAvailability](a)
 }
 
 func rating(avg float64, reviews int32) *float32 {

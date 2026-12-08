@@ -862,11 +862,11 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 func TestStockWritesRespondWithTheAppliedStateEvenWhenTheSkuIsGone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: uuid.UUID{3}, Price: 100, StockQty: 7}, Sellable: false}
+	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: uuid.UUID{3}, Price: 100, StockQty: 7}, Availability: catalog.AvailabilityDiscontinued}
 	ctx := signedIn()
 	sku := uuid.UUID{3}.String()
 	adj, err := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))
-	if err != nil || adj.Msg.GetSku().GetStockQty() != 7 || adj.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE {
+	if err != nil || adj.Msg.GetSku().GetStockQty() != 7 || adj.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
 		t.Fatalf("AdjustStock = %v, %v", adj, err)
 	}
 	set, err := r.app.SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: 7, ExpectedQuantity: 5, RequestId: validRequestID()}))

@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 /** @vitest-environment jsdom */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +10,7 @@ import {
 
 const KEY = "/market/products";
 const current: MarketListSnapshot = {
-	version: 2,
+	version: 3,
 	key: KEY,
 	products: [
 		{
@@ -24,7 +25,7 @@ const current: MarketListSnapshot = {
 			href: "/products/p1",
 			priceValue: 100,
 			salesCount: 0,
-			available: true,
+			availability: ProductAvailability.IN_STOCK,
 			isFavorited: false,
 		},
 	],
@@ -56,6 +57,8 @@ describe("market list snapshot version", () => {
 
 	it("ignores a snapshot from another format version", () => {
 		store({ ...current, version: 1 });
+		expect(peekMarketListSnapshot(KEY)).toBeNull();
+		store({ ...current, version: 2 });
 		expect(peekMarketListSnapshot(KEY)).toBeNull();
 	});
 });

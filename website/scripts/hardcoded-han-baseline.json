@@ -2905,7 +2905,6 @@
 		"尚無評價": 1,
 		"已加入購物車": 1,
 		"已售出 ${}": 1,
-		"已售完": 1,
 		"查看商品：": 1,
 		"查看商品：${}": 1,
 		"預覽": 1,
@@ -6723,7 +6722,6 @@
 	"features/sellers/card/SellerCardProductRail.tsx": {
 		"上架的商品": 1,
 		"商品暫時無法載入。": 1,
-		"已售完": 1,
 		"本店商品": 1,
 		"查看下一批商品": 1,
 		"查看前一批商品": 1,
@@ -8132,10 +8130,6 @@
 	"lib/posts/repo.ts": {
 		"Hawkr 選品": 2,
 		"fetchPostsPage: storeId 與 tag 不能同時設": 1
-	},
-	"lib/products/publication.ts": {
-		"已售完": 2,
-		"暫不可購買": 2
 	},
 	"lib/products/rating.ts": {
 		"尚無買家評價": 1,

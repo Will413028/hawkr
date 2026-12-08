@@ -244,8 +244,7 @@ message ProductCard {
   int64 max_price = 6;
   // 平均評分 0–5；沒有評價時不設。
   optional float rating = 7;
-  // 現在可以購買；下架或售完時是 false。
-  bool available = 8;
+  hawkr.catalog.v1alpha1.ProductAvailability availability = 8;
   // 呼叫者已訂閱這個商品任一規格（SKU）的補貨通知。
   bool restock_subscribed = 9;
   string store_id = 10;

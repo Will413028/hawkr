@@ -57,7 +57,8 @@
 
 ## 6. 讀取與列表
 
-- `Product`（賣家，任何狀態、沒刪除）、`PublicProduct`（ACTIVE 或 ARCHIVED、沒刪除、店家在 `at` 可曝光；草稿回 `ErrProductNotFound`，下架的商品頁保留，呼叫端以 `Status` 決定 `availability`，D24 Q10）與 `AdminProduct`（任何店家、任何狀態、沒刪除）回完整內容：描述區塊、圖庫、選項軸、SKU、hashtag、`LowStockThreshold`、`Version`。
+- `Product`（賣家，任何狀態、沒刪除）、`PublicProduct`（ACTIVE 或 ARCHIVED、沒刪除、店家在 `at` 可曝光；草稿回 `ErrProductNotFound`，下架的商品頁保留，D24 Q10）與 `AdminProduct`（任何店家、任何狀態、沒刪除）回完整內容：描述區塊、圖庫、選項軸、SKU、hashtag、`LowStockThreshold`、`Version`。
+- 供貨狀態（D70，ADR `docs/adr/2026-12-09-public-product-availability-states.md`）：`AvailabilityOf(status, inStock)` 是唯一規則，公開商品、卡片、SKU、收藏卡片、補貨訂閱與賣家 SKU 回應都用它。商品不是 `ACTIVE`（下架、草稿、已刪的 SKU）是 `DISCONTINUED`；`ACTIVE` 時 SKU 庫存大於 0、商品至少一個 SKU 庫存大於 0 是 `IN_STOCK`，否則 `OUT_OF_STOCK`。對外是 `ProductAvailability` 的同名值，client 只依它分支，不由庫存推導。
 - 版本與 etag（D24 Q5）：`Product.Version` 起始為 1，只在賣家可編輯的內容（`UpdateProduct`）與狀態（`SetProductStatus` 實際改變狀態）改變時加一；庫存調整與設定、扣減與歸還、銷量、收藏數、評分、價格區間重算都不加。`UpdateProduct` 與 `SetProductStatus` 的 `version` 必填（`< 1` 回 `*InvalidInputError`），在鎖住商品列之後比對，不符回 `ErrVersionConflict`；`DeleteProduct` 的 `version` 選填（0 不比對）。對外 etag 是 `Etag(version)`，`ParseEtag` 還原。
 - 建立的冪等（D24 Q4）：`CreateProduct(…, requestID, in)`；`(store_id, request_id)` 唯一，`request_hash` 是原始輸入（含新圖 token）的雜湊。同鍵同內容回第一次建立的商品目前的樣子（不再 Confirm 新圖），不同內容回 `ErrIdempotencyKeyReused`，已刪除的回 `ErrProductNotFound`。同鍵併發：`INSERT … ON CONFLICT DO NOTHING` 回 0 列的請求整筆回滾（新圖的 Confirm 也不留），在 transaction 外讀回先到的那筆、比對雜湊。帶新圖 token 的併發重送，後到者可能先在 `Confirm` 失敗（token 已被先到者用掉）而不是走重送路徑。
 - 賣家清單與計數（Q6a、Q11）：`ListSellerProducts(storeID, SellerFilter{Status, StockStatus, Query}, after, size)` 與 `CountSellerProducts` 共用篩選。`Query` 以 `searchable_text ILIKE %query%` 比對（`%`、`_`、`\` 跳脫）；`StockStatus` 的 `LOW`、`OUT_OF_STOCK` 只比對 ACTIVE 的商品：`LOW` 是至少一個沒刪除的 SKU 庫存大於 0 且小於或等於商品的門檻（`low_stock_threshold`，沒設用 `DefaultLowStockThreshold` = 5），`OUT_OF_STOCK` 是至少一個 SKU 庫存為 0，兩者各自獨立。門檻範圍 0–9999（0 表示只有售完才提醒）。

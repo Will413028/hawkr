@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type {
 	BreadcrumbList,
 	FAQPage,
@@ -57,11 +58,26 @@ export interface ProductSchemaInput {
 
 	priceRange?: { low: number; high: number };
 
-	availability?: "InStock" | "OutOfStock";
+	availability?: SchemaAvailability;
 
 	purchasable?: boolean;
 
 	rating?: { value: number; count: number };
+}
+
+export type SchemaAvailability = "InStock" | "OutOfStock" | "Discontinued";
+
+export function schemaAvailability(
+	availability: ProductAvailability,
+): SchemaAvailability {
+	switch (availability) {
+		case ProductAvailability.IN_STOCK:
+			return "InStock";
+		case ProductAvailability.OUT_OF_STOCK:
+			return "OutOfStock";
+		default:
+			return "Discontinued";
+	}
 }
 
 export function productSchema(input: ProductSchemaInput): WithContext<Product> {

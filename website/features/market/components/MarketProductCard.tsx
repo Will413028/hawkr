@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AddToCartButton from "@/components/shared/AddToCartButton";
@@ -11,6 +12,8 @@ import Link from "@/components/shared/Link";
 import RestockNotifyButton from "@/components/shared/RestockNotifyButton";
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
 import { trackSelectItem } from "@/lib/analytics/events";
+import { ProductAvailability } from "@/lib/catalog/public";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { sellerPath } from "@/lib/seo/urls";
 
@@ -56,7 +59,12 @@ function MarketProductCard({
 			? `已售出 ${formatCompactCount(product.salesCount)}`
 			: null;
 	const sellerHref = sellerPath(product.sellerStoreCode);
-	const soldOut = !product.available;
+	const ut = useUiText();
+	const soldOut = product.availability !== ProductAvailability.IN_STOCK;
+	const restockable = product.availability === ProductAvailability.OUT_OF_STOCK;
+	const availabilityMessage = catalogProductAvailability(product.availability);
+	const availabilityLabel =
+		soldOut && availabilityMessage ? ut(availabilityMessage) : "";
 	const cartItem = {
 		id: product.id,
 		productId: product.id,
@@ -180,7 +188,9 @@ function MarketProductCard({
 							{soldLabel}
 							{soldLabel && soldOut ? "｜" : null}
 							{soldOut ? (
-								<span className="font-bold text-hk-danger">已售完</span>
+								<span className="font-bold text-hk-danger">
+									{availabilityLabel}
+								</span>
 							) : null}
 						</span>
 					) : null}
@@ -196,13 +206,13 @@ function MarketProductCard({
 					) : null}
 				</div>
 				<div className="market-product-card__buy-row mt-3 flex items-center gap-2 max-[840px]:mt-1.5">
-					{soldOut && !previewMode ? (
+					{restockable && !previewMode ? (
 						<RestockNotifyButton
 							className={`${CART_BUTTON_LAYOUT} flex-1 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-70`}
 							href={product.href}
 							productName={product.name}
 						/>
-					) : product.defaultSkuId ? (
+					) : product.defaultSkuId && !soldOut ? (
 						<AddToCartButton
 							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1`}
 							item={cartItem}

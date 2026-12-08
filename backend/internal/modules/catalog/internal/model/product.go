@@ -24,6 +24,25 @@ func (s ProductStatus) Valid() bool {
 	return s == StatusDraft || s == StatusActive || s == StatusArchived
 }
 
+type Availability string
+
+const (
+	AvailabilityInStock      Availability = "IN_STOCK"
+	AvailabilityOutOfStock   Availability = "OUT_OF_STOCK"
+	AvailabilityDiscontinued Availability = "DISCONTINUED"
+)
+
+func AvailabilityOf(status ProductStatus, inStock bool) Availability {
+	switch {
+	case status != StatusActive:
+		return AvailabilityDiscontinued
+	case inStock:
+		return AvailabilityInStock
+	default:
+		return AvailabilityOutOfStock
+	}
+}
+
 const MaxListPageSize int32 = 100
 
 var (
@@ -203,8 +222,8 @@ type Sku struct {
 }
 
 type SkuState struct {
-	Sku      Sku
-	Sellable bool
+	Sku          Sku
+	Availability Availability
 }
 
 type Hashtag struct{ Name, Display string }

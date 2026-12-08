@@ -8,6 +8,7 @@ import MarketProductCard from "@/features/market/components/MarketProductCard";
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
 import AssistantEntryLink from "@/features/procurement-assistant/AssistantEntryLink";
 import { HAWKR_AGENT_ENABLED } from "@/features/procurement-assistant/availability";
+import { ProductAvailability } from "@/lib/catalog/public";
 import { getProductPriceDisplay } from "@/lib/products/pricing";
 import { parseRating, parseReviewCount } from "@/lib/products/rating";
 import { type SearchProductHit, searchProducts } from "@/lib/search/repo";
@@ -209,7 +210,7 @@ export default function SearchResultsClient({
 							href: `/products/${id}`,
 							priceValue: 0,
 							salesCount: 0,
-							available: true,
+							availability: ProductAvailability.IN_STOCK,
 						};
 						return (
 							<MarketProductCard

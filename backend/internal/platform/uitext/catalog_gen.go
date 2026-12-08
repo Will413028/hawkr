@@ -73,6 +73,35 @@ func (t Text) BuyerProfileGenderUnset() string {
 	return "尚未設定"
 }
 
+func (t Text) CatalogProductDiscontinuedNotice() string {
+	if t.Locale() == EN {
+		return "This item is no longer available"
+	}
+	return "此商品已停售"
+}
+
+func (t Text) CatalogProductAvailability(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "IN_STOCK":
+			return "In stock", true
+		case "OUT_OF_STOCK":
+			return "Sold out", true
+		case "DISCONTINUED":
+			return "Discontinued", true
+		}
+	}
+	switch v {
+	case "IN_STOCK":
+		return "有貨", true
+	case "OUT_OF_STOCK":
+		return "已售完", true
+	case "DISCONTINUED":
+		return "已停售", true
+	}
+	return "", false
+}
+
 func (t Text) ChatMessageUnsupportedKind() string {
 	if t.Locale() == EN {
 		return "Unsupported message"

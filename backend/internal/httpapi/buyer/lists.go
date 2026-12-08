@@ -9,10 +9,12 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -140,7 +142,10 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 		}
 		card.Name, card.Image, card.StoreId, card.Store = p.Name, h.images.Image(p.ImageKey), rpc.FormatID(p.StoreID), store
 		card.MinPrice, card.MaxPrice, card.Rating = p.MinPrice, p.MaxPrice, p.Rating
-		card.Available = p.Available && store.GetStatus() == commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN
+		card.Availability = rpc.EnumToProto[catalogpb.ProductAvailability](p.Availability)
+		if store.GetStatus() != commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN {
+			card.Availability = catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED
+		}
 		card.RestockSubscribed = restock[id]
 		out[id] = card
 	}
@@ -494,7 +499,10 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 	if !found || sku.ProductID != productID {
 		return nil, apperr.NotFound("找不到商品規格")
 	}
-	if sku.InStock {
+	if sku.Availability == catalog.AvailabilityDiscontinued {
+		return nil, apperr.FailedPrecondition("這個商品已停售，不接受補貨通知").WithReason(apperr.ReasonRestockProductDiscontinued)
+	}
+	if sku.Availability == catalog.AvailabilityInStock {
 		return nil, apperr.FailedPrecondition("這個規格目前有貨，不需要訂閱補貨通知").WithReason(apperr.ReasonRestockSKUInStock)
 	}
 	if err := h.lists().SubscribeRestock(ctx, buyerID, productID, skuID); err != nil {

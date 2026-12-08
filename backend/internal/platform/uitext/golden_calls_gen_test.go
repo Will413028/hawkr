@@ -44,6 +44,10 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.BuyerProfileDeletedName(), true
 	case "buyer.Profile.gender_unset":
 		return t.BuyerProfileGenderUnset(), true
+	case "catalog.Product.discontinued_notice":
+		return t.CatalogProductDiscontinuedNotice(), true
+	case "catalog.ProductAvailability":
+		return t.CatalogProductAvailability(goldenEnum(c.Value, "PRODUCT_AVAILABILITY_"))
 	case "chat.Message.unsupported_kind":
 		return t.ChatMessageUnsupportedKind(), true
 	case "chat.Preview.erased":

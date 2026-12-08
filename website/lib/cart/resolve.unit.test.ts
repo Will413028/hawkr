@@ -43,14 +43,14 @@ describe("resolveCartInputSku", () => {
 				{
 					id: "k1",
 					price: BigInt(100),
-					availability: ProductAvailability.UNAVAILABLE,
+					availability: ProductAvailability.OUT_OF_STOCK,
 				},
 				{
 					id: "k2",
 					option1: "大",
 					option2: "紅",
 					price: BigInt(250),
-					availability: ProductAvailability.AVAILABLE,
+					availability: ProductAvailability.IN_STOCK,
 				},
 			]),
 		);
@@ -78,7 +78,7 @@ describe("resolveCartInputSku", () => {
 				{
 					id: "k1",
 					price: BigInt(100),
-					availability: ProductAvailability.UNAVAILABLE,
+					availability: ProductAvailability.OUT_OF_STOCK,
 				},
 			]),
 		);

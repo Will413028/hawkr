@@ -15,7 +15,7 @@ function withFreshCommerceFields(
 		originalPrice: fresh.originalPrice,
 		isOnSale: fresh.isOnSale,
 		priceValue: fresh.priceValue,
-		available: fresh.available,
+		availability: fresh.availability,
 		salesCount: fresh.salesCount,
 		favoriteCount: fresh.favoriteCount,
 		rating: fresh.rating,
@@ -43,7 +43,7 @@ function presentationFingerprint(product: MarketProductItem): string {
 		rating: _rating,
 		reviews: _reviews,
 		salesCount: _salesCount,
-		available: _available,
+		availability: _availability,
 		...presentation
 	} = product;
 	return JSON.stringify(presentation);

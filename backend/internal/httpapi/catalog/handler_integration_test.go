@@ -203,7 +203,7 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	}
 	setReq := &pb.SetStockRequest{SkuId: sku, Quantity: 8, ExpectedQuantity: 5, RequestId: uuid.NewV4().String()}
 	set, err := e.seller(acctA).SetStock(ctx, connect.NewRequest(setReq))
-	if err != nil || set.Msg.GetSku().GetStockQty() != 8 || set.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE {
+	if err != nil || set.Msg.GetSku().GetStockQty() != 8 || set.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("A 設定庫存 = %v, %v", set, err)
 	}
 	again, err := e.seller(acctA).SetStock(ctx, connect.NewRequest(setReq))
@@ -329,7 +329,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 		return r.Msg.GetProduct(), nil
 	}
 	got, err := get(p.ID)
-	if err != nil || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE {
+	if err != nil || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("ACTIVE = %v, %v", got, err)
 	}
 	e.w.SetStatus(store, p.ID, catalog.StatusArchived)
@@ -337,7 +337,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("下架的商品頁要讀得到：%v", err)
 	}
-	if got.GetTitle() != "香蕉" || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE || got.GetSkus()[0].GetStockQty() != 4 {
+	if got.GetTitle() != "香蕉" || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED || got.GetSkus()[0].GetStockQty() != 4 {
 		t.Fatalf("ARCHIVED 的商品頁 = %v", got)
 	}
 	l, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{}))
@@ -494,7 +494,7 @@ func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, err := s.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: rid}))
-	if err != nil || again.Msg.GetSku().GetStockQty() != 7 || again.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE {
+	if err != nil || again.Msg.GetSku().GetStockQty() != 7 || again.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
 		t.Fatalf("商品刪除後重送同一個 request_id 要回已生效的結果：%v, %v", again, err)
 	}
 	_, otherAcct := e.w.Store()

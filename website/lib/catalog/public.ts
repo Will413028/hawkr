@@ -33,7 +33,7 @@ export interface ProductCard {
 	coverUrl: string;
 	minPrice: number;
 	maxPrice: number;
-	available: boolean;
+	availability: ProductAvailability;
 	salesCount: number;
 	favoriteCount: number;
 	ratingAverage?: number;
@@ -102,7 +102,7 @@ export function toProductCard(p: ProductSummary): ProductCard {
 		coverUrl: imageUri(p.coverImage, "card") ?? "",
 		minPrice: Number(p.minPrice),
 		maxPrice: Number(p.maxPrice),
-		available: p.availability === ProductAvailability.AVAILABLE,
+		availability: p.availability,
 		salesCount: p.salesCount,
 		favoriteCount: p.favoriteCount,
 		...(p.ratingAverage !== undefined

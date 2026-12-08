@@ -102,7 +102,8 @@ type (
 
 	Media = model.Media
 
-	SkuState = model.SkuState
+	SkuState     = model.SkuState
+	Availability = model.Availability
 
 	SalesItem = model.SalesItem
 
@@ -142,9 +143,12 @@ type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([
 const (
 	MaxBatchIDs = model.MaxBatchIDs
 
-	StatusDraft    = model.StatusDraft
-	StatusActive   = model.StatusActive
-	StatusArchived = model.StatusArchived
+	StatusDraft              = model.StatusDraft
+	StatusActive             = model.StatusActive
+	AvailabilityInStock      = model.AvailabilityInStock
+	AvailabilityOutOfStock   = model.AvailabilityOutOfStock
+	AvailabilityDiscontinued = model.AvailabilityDiscontinued
+	StatusArchived           = model.StatusArchived
 
 	SortLatest    = model.SortLatest
 	SortPriceAsc  = model.SortPriceAsc
@@ -166,6 +170,7 @@ const (
 )
 
 var (
+	AvailabilityOf             = model.AvailabilityOf
 	ErrInvalidStockInput       = model.ErrInvalidStockInput
 	ErrSkuNotFound             = model.ErrSkuNotFound
 	ErrProductNotPurchasable   = model.ErrProductNotPurchasable

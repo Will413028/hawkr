@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 /** @vitest-environment jsdom */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -49,7 +50,7 @@ const product: MarketProductItem = {
 	href: "/products/test-card",
 	priceValue: 100,
 	salesCount: 0,
-	available: true,
+	availability: ProductAvailability.IN_STOCK,
 	defaultSkuId: "sku-1",
 };
 afterEach(() => {
@@ -146,7 +147,7 @@ describe("MarketProductCard", () => {
 	it("shows the restock control for sold-out products and a disabled cart for preview", () => {
 		const view = render(
 			React.createElement(MarketProductCard, {
-				product: { ...product, available: false },
+				product: { ...product, availability: ProductAvailability.OUT_OF_STOCK },
 			}),
 			{ wrapper: IntlTestWrapper },
 		);
@@ -165,5 +166,18 @@ describe("MarketProductCard", () => {
 		expect(
 			view.container.querySelector(".market-product-card__cart-btn-icon"),
 		).not.toBeNull();
+	});
+
+	it("labels a discontinued product without restock or cart controls", () => {
+		const view = render(
+			React.createElement(MarketProductCard, {
+				product: { ...product, availability: ProductAvailability.DISCONTINUED },
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(screen.queryByRole("link", { name: /補貨通知/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: /加入購物車/ })).toBeNull();
+		expect(view.container.textContent).toContain("已停售");
+		expect(view.container.textContent).not.toContain("已售完");
 	});
 });

@@ -86,9 +86,13 @@ func (s *Service) OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (m
 	if err != nil {
 		return model.SkuState{}, err
 	}
+	status := model.ProductStatus(r.Status)
+	if !r.Live {
+		status = model.StatusArchived
+	}
 	return model.SkuState{
-		Sku:      model.Sku{ID: r.ID, Option1: deref(r.Option1Value), Option2: deref(r.Option2Value), Price: r.Price, CompareAtPrice: r.CompareAtPrice, StockQty: r.StockQty},
-		Sellable: r.Sellable,
+		Sku:          model.Sku{ID: r.ID, Option1: deref(r.Option1Value), Option2: deref(r.Option2Value), Price: r.Price, CompareAtPrice: r.CompareAtPrice, StockQty: r.StockQty},
+		Availability: model.AvailabilityOf(status, r.StockQty > 0),
 	}, nil
 }
 

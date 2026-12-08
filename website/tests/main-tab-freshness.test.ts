@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PostListItem } from "../lib/api/openapi-types.ts";
 import {
 	type FeedHeadPage,
@@ -55,7 +56,9 @@ function product(
 		href: `/products/${id}`,
 		priceValue: Number(price),
 		salesCount: 0,
-		available,
+		availability: available
+			? ProductAvailability.IN_STOCK
+			: ProductAvailability.OUT_OF_STOCK,
 		isFavorited: true,
 		favoriteCount: 1,
 	};
@@ -188,7 +191,10 @@ test("market head refresh reconciles commerce fields without moving cards until 
 		["a", "b"],
 	);
 	assert.equal(pending.pages[0].products[0].price, "80");
-	assert.equal(pending.pages[0].products[0].available, false);
+	assert.equal(
+		pending.pages[0].products[0].availability,
+		ProductAvailability.OUT_OF_STOCK,
+	);
 	assert.equal(pending.pages[0].products[0].favoriteCount, 9);
 	assert.equal(pending.pages[0].products[0].name, oldA.name);
 	assert.equal(
@@ -213,7 +219,7 @@ test("market head refresh reconciles commerce fields without moving cards until 
 	assert.equal(applied.pages[0].hasMore, true);
 	assert.equal(
 		marketHeadRequiresReplacement(pages[0].products, [
-			{ ...oldA, price: "80", available: false },
+			{ ...oldA, price: "80", availability: ProductAvailability.OUT_OF_STOCK },
 			oldB,
 		]),
 		false,

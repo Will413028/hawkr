@@ -184,8 +184,8 @@
    "id": "archived-sku-still-purchasable",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/convert.go",
-   "old": "sellable := active && s.StockQty > 0",
-   "new": "sellable := (active || true) && s.StockQty > 0",
+   "old": "Availability: availability(catalog.AvailabilityOf(p.Status, s.StockQty > 0))",
+   "new": "Availability: availability(catalog.AvailabilityOf(catalog.StatusActive, s.StockQty > 0))",
    "test": "internal/httpapi/catalog ^TestArchivedProductPageIsReadableButNotPurchasable$",
    "why": "可購買性不看商品狀態：下架商品的 SKU 仍標為可購買，下架頁的 availability 斷言要紅。"
   },
@@ -481,8 +481,8 @@
    "id": "stock-readback-excludes-deleted-sku",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-   "old": "AS sellable\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2\n",
-   "new": "AS sellable\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2 AND s.deleted_at IS NULL AND p.deleted_at IS NULL\n",
+   "old": "AS live\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2\n",
+   "new": "AS live\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2 AND s.deleted_at IS NULL AND p.deleted_at IS NULL\n",
    "test": "internal/httpapi/catalog ^TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted$",
    "why": "庫存調整後的讀回排除已刪除的 SKU 與商品：已生效的操作在並行刪除或重送時回 not_found，測試要紅。"
   }

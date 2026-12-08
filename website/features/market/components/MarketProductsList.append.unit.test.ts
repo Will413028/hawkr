@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 /** @vitest-environment jsdom */
 
 import {
@@ -94,7 +95,7 @@ function product(index: number): MarketProductItem {
 		reviews: 0,
 		href: `/products/${index}`,
 		salesCount: 0,
-		available: true,
+		availability: ProductAvailability.IN_STOCK,
 	};
 }
 const fetchParams = { keyword: "" };
@@ -311,7 +312,7 @@ describe("product list append render isolation", () => {
 						name: "更新商品",
 						price: "$80",
 						priceValue: 80,
-						available: false,
+						availability: ProductAvailability.OUT_OF_STOCK,
 						isFavorited: true,
 						href: "/products/updated",
 					}

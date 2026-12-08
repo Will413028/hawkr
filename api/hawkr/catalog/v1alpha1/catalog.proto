@@ -154,13 +154,11 @@ enum ProductStatus {
   PRODUCT_STATUS_ARCHIVED = 3;
 }
 
-// ProductAvailability 是公開訊息裡商品或 SKU 現在能不能買。公開訊息只帶它，不帶賣家的狀態。
 enum ProductAvailability {
   PRODUCT_AVAILABILITY_UNSPECIFIED = 0;
-  // 可購買：上架中（ACTIVE）而且有庫存。
-  PRODUCT_AVAILABILITY_AVAILABLE = 1;
-  // 不可購買：已下架（ARCHIVED）或沒有庫存。client 以它決定能不能加入購物車，不自己由庫存推導。
-  PRODUCT_AVAILABILITY_UNAVAILABLE = 2;
+  PRODUCT_AVAILABILITY_IN_STOCK = 1;
+  PRODUCT_AVAILABILITY_OUT_OF_STOCK = 2;
+  PRODUCT_AVAILABILITY_DISCONTINUED = 3;
 }
 
 // StockStatus 是賣家清單與計數依庫存的篩選。兩個值都只比對 ACTIVE 的商品（草稿與下架不在賣，提醒是噪音）。
@@ -489,7 +487,6 @@ message Sku {
   optional int64 compare_at_price = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 現在的庫存，不為負。
   int32 stock_qty = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 這個 SKU 現在能不能買：商品上架中（ACTIVE）而且庫存大於 0。
   ProductAvailability availability = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
@@ -508,7 +505,6 @@ message Product {
   hawkr.common.v1alpha1.StoreCard store = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string category_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string title = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 商品現在能不能買：上架中而且至少一個 SKU 有庫存。已下架（ARCHIVED）的商品是不可購買。
   ProductAvailability availability = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 第一次上架的時間。
   google.protobuf.Timestamp first_publish_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];

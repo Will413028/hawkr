@@ -312,7 +312,7 @@
       "name": "hawkr.catalog.v1alpha1.ProductAvailability",
       "tsName": "ProductAvailability",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {

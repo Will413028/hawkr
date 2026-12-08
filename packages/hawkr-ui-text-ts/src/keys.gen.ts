@@ -2,6 +2,7 @@
 import { Code } from "@connectrpc/connect";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import type { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
@@ -28,6 +29,10 @@ export type UiTextKey =
 	| "buyer.Gender.GENDER_OTHER"
 	| "buyer.Profile.deleted_name"
 	| "buyer.Profile.gender_unset"
+	| "catalog.Product.discontinued_notice"
+	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED"
+	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK"
+	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK"
 	| "chat.Message.unsupported_kind"
 	| "chat.Preview.erased"
 	| "chat.Preview.hidden"
@@ -395,6 +400,22 @@ export function buyerProfileDeletedName(): UiMessage {
 
 export function buyerProfileGenderUnset(): UiMessage {
 	return { key: "buyer.Profile.gender_unset" };
+}
+
+export function catalogProductDiscontinuedNotice(): UiMessage {
+	return { key: "catalog.Product.discontinued_notice" };
+}
+
+const CATALOG_PRODUCT_AVAILABILITY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK",
+	2: "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK",
+	3: "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED",
+};
+
+export function catalogProductAvailability(v: ProductAvailability): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_AVAILABILITY[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 export function chatMessageUnsupportedKind(): UiMessage {

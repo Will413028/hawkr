@@ -328,6 +328,11 @@ export default function ProductDetailLayout({
 							}}
 							skus={skus}
 							previewMode={previewMode}
+							{...(categoryTrail.length > 0
+								? {
+										similarHref: `/market/products?categories=${encodeURIComponent(categoryTrail.at(-1) ?? "")}`,
+									}
+								: {})}
 						/>
 					</div>
 				</div>

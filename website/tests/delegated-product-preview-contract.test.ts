@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { delegatedPreviewProduct } from "../features/delegated-operations/products/preview-props";
 import type { DelegatedProductDetail } from "../features/delegated-operations/products/repo";
 import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutProps";
@@ -209,7 +210,7 @@ test("預覽真的渲染得出來，且畫面上沒有通往買家公開面的�
 	assert.ok(html.includes("梨山盛花園"), "自繪賣家卡沒有掛上去");
 
 	assert.ok(
-		html.includes("暫不可購買") || html.includes("已售完"),
+		html.includes("此商品已停售"),
 		"不可購買的商品在預覽裡沒有畫出任何不可購買的字樣——代行者看不出買家買不到它",
 	);
 	assert.ok(
@@ -234,7 +235,10 @@ test("預覽真的渲染得出來，且畫面上沒有通往買家公開面的�
 			}),
 		),
 	);
-	assert.ok(!activeHtml.includes("暫不可購買"), "可購買的商品被誤判成不可購買");
+	assert.ok(
+		!activeHtml.includes("此商品已停售"),
+		"可購買的商品被誤判成不可購買",
+	);
 
 	for (const forbidden of [
 		'href="/products/',
@@ -269,7 +273,9 @@ test("預覽映射：purchasable=false 必須傳到 derive 之後（漏掉＝草
 		"mapper 必須帶出 purchasable",
 	);
 	assert.ok(
-		derive().view.skus.every((sku) => !sku.available),
+		derive().view.skus.every(
+			(sku) => sku.availability === ProductAvailability.DISCONTINUED,
+		),
 		"derive 之後每個規格仍必須不可購買 —— 這是畫面真正吃到的值",
 	);
 
@@ -281,7 +287,9 @@ test("預覽映射：purchasable=false 必須傳到 derive 之後（漏掉＝草
 			purchasable: true,
 			publicationState: "published",
 			skus: DETAIL.skus.map((sku) => ({ ...sku, stockQty: "10" })),
-		}).view.skus.every((sku) => sku.available),
+		}).view.skus.every(
+			(sku) => sku.availability === ProductAvailability.IN_STOCK,
+		),
 		true,
 	);
 });

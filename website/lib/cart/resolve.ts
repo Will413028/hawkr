@@ -8,9 +8,8 @@ import { imageUri } from "@/lib/media/image";
 
 function pickSku(product: Product) {
 	return (
-		product.skus.find(
-			(s) => s.availability === ProductAvailability.AVAILABLE,
-		) ?? product.skus[0]
+		product.skus.find((s) => s.availability === ProductAvailability.IN_STOCK) ??
+		product.skus[0]
 	);
 }
 

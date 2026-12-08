@@ -5,6 +5,7 @@ import {
 	FavoriteSchema,
 	RestockSubscriptionSchema,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
 import { buildHomeSnapshot } from "../features/home/homeSnapshot";
 import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutProps";
@@ -402,7 +403,10 @@ test("PDP exposes backend purchasable as the purchase-box authority", () => {
 		sellerStats: null,
 		reviewsResult: null,
 	});
-	assert.equal(derived.view.skus[0]?.available, false);
+	assert.equal(
+		derived.view.skus[0]?.availability,
+		ProductAvailability.DISCONTINUED,
+	);
 });
 
 test("PDP review photos come from the normalized imageUrls", () => {

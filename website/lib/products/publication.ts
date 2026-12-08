@@ -1,20 +1,19 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+
 export interface PurchaseAvailability {
-	unavailable: boolean;
+	purchasable: boolean;
 	canSubscribeRestock: boolean;
-	label: "已售完" | "暫不可購買";
+	discontinued: boolean;
 }
 
-export function derivePurchaseAvailability({
-	available,
-	stock,
-}: {
-	available: boolean;
-	stock?: number;
-}): PurchaseAvailability {
-	const soldOut = typeof stock === "number" && stock <= 0;
+export function derivePurchaseAvailability(
+	availability: ProductAvailability | undefined,
+): PurchaseAvailability {
 	return {
-		unavailable: !available,
-		canSubscribeRestock: !available && soldOut,
-		label: !available && !soldOut ? "暫不可購買" : "已售完",
+		purchasable: availability === ProductAvailability.IN_STOCK,
+		canSubscribeRestock: availability === ProductAvailability.OUT_OF_STOCK,
+		discontinued:
+			availability !== ProductAvailability.IN_STOCK &&
+			availability !== ProductAvailability.OUT_OF_STOCK,
 	};
 }

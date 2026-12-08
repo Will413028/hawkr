@@ -24,6 +24,16 @@
       "gender_unset": "尚未設定"
     }
   },
+  "catalog": {
+    "Product": {
+      "discontinued_notice": "此商品已停售"
+    },
+    "ProductAvailability": {
+      "PRODUCT_AVAILABILITY_DISCONTINUED": "已停售",
+      "PRODUCT_AVAILABILITY_IN_STOCK": "有貨",
+      "PRODUCT_AVAILABILITY_OUT_OF_STOCK": "已售完"
+    }
+  },
   "chat": {
     "Message": {
       "unsupported_kind": "不支援的訊息"

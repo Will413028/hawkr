@@ -12,7 +12,7 @@ describe("toProductCard", () => {
 			create(ProductSummarySchema, {
 				id: "p1",
 				title: "高山茶",
-				availability: ProductAvailability.AVAILABLE,
+				availability: ProductAvailability.IN_STOCK,
 				minPrice: BigInt(300),
 				maxPrice: BigInt(500),
 				compareAtMinPrice: BigInt(400),
@@ -24,7 +24,7 @@ describe("toProductCard", () => {
 			compareAtMinPrice: 400,
 			compareAtMaxPrice: 650,
 			defaultSkuId: "s1",
-			available: true,
+			availability: ProductAvailability.IN_STOCK,
 		});
 	});
 

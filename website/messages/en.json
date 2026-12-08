@@ -49,7 +49,8 @@
 		"detail": {
 			"skuDefault": "Default",
 			"skuIndexed": "Option {n}",
-			"uncategorized": "Uncategorized"
+			"uncategorized": "Uncategorized",
+			"similarProducts": "See similar items"
 		},
 		"card": {
 			"addToCart": "Add to cart: {name}",

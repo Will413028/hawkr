@@ -2,9 +2,9 @@ import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alp
 import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { townByCode } from "@hawkr/twaddr/lookup";
-import {
-	type CatalogCategory,
-	type Product,
+import type {
+	CatalogCategory,
+	Product,
 	ProductAvailability,
 } from "@/lib/catalog/public";
 
@@ -14,7 +14,7 @@ export interface DetailSku {
 	price: number;
 	listPrice?: number;
 	stock?: number;
-	available: boolean;
+	availability: ProductAvailability;
 }
 
 export interface DetailStore {
@@ -101,7 +101,7 @@ export function productDetailView(
 				price,
 				...(compareAt > price ? { listPrice: compareAt } : {}),
 				stock: s.stockQty,
-				available: s.availability === ProductAvailability.AVAILABLE,
+				availability: s.availability,
 			};
 		}),
 		description: product.description,

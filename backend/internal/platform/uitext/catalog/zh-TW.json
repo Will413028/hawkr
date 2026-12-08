@@ -36,6 +36,25 @@
       "message": "尚未設定",
       "description": "買家沒有填性別時，性別欄位顯示的文字；也是選單裡清除性別的那一項。"
     },
+    "catalog.Product.discontinued_notice": {
+      "message": "此商品已停售",
+      "description": "商品頁購買區在商品停售時的說明。"
+    },
+    "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED": {
+      "message": "已停售",
+      "description": "商品已由賣家停售（下架），不接受補貨通知。",
+      "descriptionOverride": "商品已由賣家停售（下架），不接受補貨通知。"
+    },
+    "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK": {
+      "message": "有貨",
+      "description": "商品或規格上架中而且有庫存，可以購買。",
+      "descriptionOverride": "商品或規格上架中而且有庫存，可以購買。"
+    },
+    "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK": {
+      "message": "已售完",
+      "description": "商品或規格上架中但沒有庫存，可以等補貨。",
+      "descriptionOverride": "商品或規格上架中但沒有庫存，可以等補貨。"
+    },
     "chat.Message.unsupported_kind": {
       "message": "不支援的訊息",
       "description": "訊息的 kind 是 UNSPECIFIED 或 client 不認得的值時，取代內容顯示的文字（MessageKind 的約定：顯示成「不支援的訊息」，不當成錯誤）。"

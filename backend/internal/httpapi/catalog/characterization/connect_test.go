@@ -108,7 +108,7 @@ func publicProduct(p *pb.Product) Product {
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: p.GetStore().GetId(), CategoryID: p.GetCategoryId(),
 		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
-		Purchasable: p.GetAvailability() == pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE,
+		Purchasable: p.GetAvailability() == pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK,
 	}
 }
 
@@ -116,7 +116,7 @@ func publicSummary(p *pb.ProductSummary) Product {
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: p.GetStore().GetId(), CategoryID: p.GetCategoryId(),
 		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(),
-		Purchasable: p.GetAvailability() == pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE,
+		Purchasable: p.GetAvailability() == pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK,
 	}
 }
 

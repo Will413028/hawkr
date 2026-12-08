@@ -267,12 +267,12 @@ func TestBuyerSkusReportsStockFromTheCatalogSnapshot(t *testing.T) {
 	inStock, soldOut := product.Skus[0].ID, product.Skus[1].ID
 	skus := buyerSkus{catalog: f.catalog}
 	for name, c := range map[string]struct {
-		sku     uuid.UUID
-		found   bool
-		inStock bool
-	}{"in stock": {inStock, true, true}, "sold out": {soldOut, true, false}, "unknown": {uuid.NewV7(), false, false}} {
+		sku   uuid.UUID
+		found bool
+		want  catalog.Availability
+	}{"in stock": {inStock, true, catalog.AvailabilityInStock}, "sold out": {soldOut, true, catalog.AvailabilityOutOfStock}, "unknown": {uuid.NewV7(), false, ""}} {
 		got, found, err := skus.RestockSku(ctx, c.sku)
-		if err != nil || found != c.found || got.InStock != c.inStock || (found && got.ProductID != product.ID) {
+		if err != nil || found != c.found || got.Availability != c.want || (found && got.ProductID != product.ID) {
 			t.Fatalf("%s: sku=%+v found=%v err=%v", name, got, found, err)
 		}
 	}
@@ -290,7 +290,7 @@ func TestBuyerSkusDoesNotFindTheSKUOfAnUnexposableStore(t *testing.T) {
 	product := f.product(ctx, 3)
 	sku := product.Skus[0].ID
 	skus := buyerSkus{catalog: f.catalog}
-	if got, found, err := skus.RestockSku(ctx, sku); err != nil || !found || !got.InStock {
+	if got, found, err := skus.RestockSku(ctx, sku); err != nil || !found || got.Availability != catalog.AvailabilityInStock {
 		t.Fatalf("exposable store: sku=%+v found=%v err=%v, want in stock", got, found, err)
 	}
 	if err := sellerfixture.SetPayoutCapability(ctx, f.d, f.storeID, catalogBuyerNow(), false); err != nil {
@@ -316,5 +316,25 @@ func TestSocialCardsAreNotAvailableWhenTheProductIsNotBuyerVisible(t *testing.T)
 	got, err = cards.Cards(ctx, []uuid.UUID{product.ID}, true)
 	if err != nil || len(got) != 1 || got[product.ID].Available {
 		t.Fatalf("unexposable store: cards=%+v err=%v, want the card present and not available", got, err)
+	}
+}
+
+func TestBuyerSkusReportsAnArchivedProductAsDiscontinued(t *testing.T) {
+	ctx := context.Background()
+	f := newCatalogBuyerFixture(t)
+	product := f.product(ctx, 3, 0)
+	current, err := f.catalog.Product(ctx, f.storeID, product.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.catalog.SetProductStatus(ctx, f.storeID, product.ID, current.Version, catalog.StatusArchived, nil); err != nil {
+		t.Fatal(err)
+	}
+	skus := buyerSkus{catalog: f.catalog}
+	for _, sku := range []uuid.UUID{product.Skus[0].ID, product.Skus[1].ID} {
+		got, found, err := skus.RestockSku(ctx, sku)
+		if err != nil || !found || got.Availability != catalog.AvailabilityDiscontinued {
+			t.Fatalf("archived sku=%+v found=%v err=%v, want discontinued", got, found, err)
+		}
 	}
 }

@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
 import type { RecommendedStore } from "@/lib/discovery/recommended";
@@ -87,7 +88,7 @@ describe("home hot products", () => {
 						coverUrl: "",
 						minPrice: 100,
 						maxPrice: 100,
-						available: true,
+						availability: ProductAvailability.IN_STOCK,
 						salesCount: 9,
 						favoriteCount: 0,
 						reviewCount: 0,

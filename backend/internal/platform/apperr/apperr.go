@@ -184,6 +184,8 @@ var ReasonProductHasActiveMeasure = newReason("PRODUCT_HAS_ACTIVE_MEASURE")
 
 var ReasonContentMatchReviewPending = newReason("CONTENT_MATCH_REVIEW_PENDING")
 
+var ReasonRestockProductDiscontinued = newReason("RESTOCK_PRODUCT_DISCONTINUED")
+
 type FieldViolation struct {
 	Field   string
 	Message string

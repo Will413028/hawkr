@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { FavoriteSchema } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import {
 	displayableFavorites,
 	isDisplayableFavorite,
@@ -13,7 +14,7 @@ function favorite(id: string, product: Record<string, unknown> = {}) {
 			id,
 			name: "彰化溪州珍珠芭樂",
 			image: { uriTemplate: "https://media.example/i/{preset}/product.png" },
-			available: true,
+			availability: ProductAvailability.IN_STOCK,
 			...product,
 		},
 	});
@@ -23,7 +24,9 @@ test("only active products with a name and image appear in the overview rail", (
 	assert.equal(isDisplayableFavorite(favorite("1")), true);
 	assert.equal(isDisplayableFavorite(favorite("2", { deleted: true })), false);
 	assert.equal(
-		isDisplayableFavorite(favorite("3", { available: false })),
+		isDisplayableFavorite(
+			favorite("3", { availability: ProductAvailability.OUT_OF_STOCK }),
+		),
 		false,
 	);
 	assert.equal(isDisplayableFavorite(favorite("4", { name: " " })), false);

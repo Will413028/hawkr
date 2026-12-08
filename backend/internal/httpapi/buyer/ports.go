@@ -5,19 +5,20 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 type ProductInfo struct {
-	ID        uuid.UUID
-	StoreID   int64
-	Name      string
-	ImageKey  string
-	MinPrice  int64
-	MaxPrice  int64
-	Rating    *float32
-	Available bool
-	Visible   bool
+	ID           uuid.UUID
+	StoreID      int64
+	Name         string
+	ImageKey     string
+	MinPrice     int64
+	MaxPrice     int64
+	Rating       *float32
+	Availability catalog.Availability
+	Visible      bool
 }
 
 type MerchantSummary struct {
@@ -44,8 +45,8 @@ type Products interface {
 }
 
 type RestockSku struct {
-	ProductID uuid.UUID
-	InStock   bool
+	ProductID    uuid.UUID
+	Availability catalog.Availability
 }
 
 type Skus interface {

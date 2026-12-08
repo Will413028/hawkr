@@ -8,10 +8,13 @@ import type { GA4Item } from "@/lib/analytics/types";
 import { getCachedCategoryTree, getCachedProduct } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
 import { SENTINEL_PRODUCT_ID } from "@/lib/api/static-params";
-import { ProductAvailability } from "@/lib/catalog/public";
 import type { AppLocale } from "@/lib/intl/locales";
 import { imageUri } from "@/lib/media/image";
-import { breadcrumbSchema, productSchema } from "@/lib/seo/jsonld";
+import {
+	breadcrumbSchema,
+	productSchema,
+	schemaAvailability,
+} from "@/lib/seo/jsonld";
 import {
 	localeFromParam,
 	productSeoTitle,
@@ -82,7 +85,7 @@ export default async function Page({ params }: Props) {
 
 	const low = Number(product.minPrice);
 	const high = Number(product.maxPrice);
-	const available = product.availability === ProductAvailability.AVAILABLE;
+	const availability = schemaAvailability(product.availability);
 	const rating = product.ratingAverage;
 
 	const jsonLd = (
@@ -98,7 +101,7 @@ export default async function Page({ params }: Props) {
 						: low > 0
 							? { price: low }
 							: {}),
-					availability: available ? "InStock" : "OutOfStock",
+					availability,
 					...(rating !== undefined && product.reviewCount > 0
 						? { rating: { value: rating, count: product.reviewCount } }
 						: {}),

@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import type { ProductCard } from "@/lib/catalog/public";
 import { productCardToItem } from "./productItem";
@@ -9,7 +10,7 @@ const base: ProductCard = {
 	coverUrl: "https://img/p1",
 	minPrice: 300,
 	maxPrice: 500,
-	available: true,
+	availability: ProductAvailability.IN_STOCK,
 	salesCount: 4,
 	favoriteCount: 2,
 	reviewCount: 0,
@@ -46,8 +47,11 @@ describe("productCardToItem", () => {
 	});
 
 	it("marks a sold-out card unavailable", () => {
-		expect(productCardToItem({ ...base, available: false }).available).toBe(
-			false,
-		);
+		expect(
+			productCardToItem({
+				...base,
+				availability: ProductAvailability.OUT_OF_STOCK,
+			}).availability,
+		).toBe(ProductAvailability.OUT_OF_STOCK);
 	});
 });

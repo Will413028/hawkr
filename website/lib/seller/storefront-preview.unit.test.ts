@@ -1,4 +1,5 @@
 import { create } from "@bufbuild/protobuf";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import {
 	GetMyStoreResponseSchema,
 	SellerCapability,
@@ -110,7 +111,7 @@ describe("preview products", () => {
 			sellerName: "預覽店",
 			sellerStoreCode: "123456",
 			isOnSale: true,
-			available: true,
+			availability: ProductAvailability.IN_STOCK,
 		});
 	});
 

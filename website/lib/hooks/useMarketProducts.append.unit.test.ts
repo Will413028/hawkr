@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 /** @vitest-environment jsdom */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -230,7 +231,9 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 			await result.current.refresh();
 		});
 		await waitFor(() =>
-			expect(result.current.products[0]?.available).toBe(false),
+			expect(result.current.products[0]?.availability).toBe(
+				ProductAvailability.OUT_OF_STOCK,
+			),
 		);
 		expect(result.current.products.map((item) => item.id)).toEqual([
 			"1",
@@ -242,7 +245,7 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 		expect(result.current.products[0]).toMatchObject({
 			name: initial[0]?.name,
 			priceValue: 180,
-			available: false,
+			availability: ProductAvailability.OUT_OF_STOCK,
 			favoriteCount: 9,
 			isFavorited: true,
 		});
@@ -264,7 +267,7 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 		expect(result.current.products[1]).toMatchObject({
 			name: "更新商品名稱",
 			priceValue: 180,
-			available: false,
+			availability: ProductAvailability.OUT_OF_STOCK,
 			isFavorited: true,
 		});
 		expect(result.current.hasPendingFresh).toBe(false);
@@ -301,7 +304,7 @@ describe("useMarketProducts token list state", () => {
 		);
 		const { result } = mountWith({
 			restoredSnapshot: {
-				version: 2,
+				version: 3,
 				key: "/market/products",
 				products: restored,
 				nextPageToken: "saved-next",

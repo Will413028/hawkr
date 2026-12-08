@@ -90,28 +90,28 @@ func (ProductStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{0}
 }
 
-// ProductAvailability 是公開訊息裡商品或 SKU 現在能不能買。公開訊息只帶它，不帶賣家的狀態。
 type ProductAvailability int32
 
 const (
-	ProductAvailability_PRODUCT_AVAILABILITY_UNSPECIFIED ProductAvailability = 0
-	// 可購買：上架中（ACTIVE）而且有庫存。
-	ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE ProductAvailability = 1
-	// 不可購買：已下架（ARCHIVED）或沒有庫存。client 以它決定能不能加入購物車，不自己由庫存推導。
-	ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE ProductAvailability = 2
+	ProductAvailability_PRODUCT_AVAILABILITY_UNSPECIFIED  ProductAvailability = 0
+	ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK     ProductAvailability = 1
+	ProductAvailability_PRODUCT_AVAILABILITY_OUT_OF_STOCK ProductAvailability = 2
+	ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED ProductAvailability = 3
 )
 
 // Enum value maps for ProductAvailability.
 var (
 	ProductAvailability_name = map[int32]string{
 		0: "PRODUCT_AVAILABILITY_UNSPECIFIED",
-		1: "PRODUCT_AVAILABILITY_AVAILABLE",
-		2: "PRODUCT_AVAILABILITY_UNAVAILABLE",
+		1: "PRODUCT_AVAILABILITY_IN_STOCK",
+		2: "PRODUCT_AVAILABILITY_OUT_OF_STOCK",
+		3: "PRODUCT_AVAILABILITY_DISCONTINUED",
 	}
 	ProductAvailability_value = map[string]int32{
-		"PRODUCT_AVAILABILITY_UNSPECIFIED": 0,
-		"PRODUCT_AVAILABILITY_AVAILABLE":   1,
-		"PRODUCT_AVAILABILITY_UNAVAILABLE": 2,
+		"PRODUCT_AVAILABILITY_UNSPECIFIED":  0,
+		"PRODUCT_AVAILABILITY_IN_STOCK":     1,
+		"PRODUCT_AVAILABILITY_OUT_OF_STOCK": 2,
+		"PRODUCT_AVAILABILITY_DISCONTINUED": 3,
 	}
 )
 
@@ -2500,8 +2500,7 @@ type Sku struct {
 	// 原價（劃線價）；沒有設不設。
 	CompareAtPrice *int64 `protobuf:"varint,5,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
 	// 現在的庫存，不為負。
-	StockQty int32 `protobuf:"varint,6,opt,name=stock_qty,json=stockQty,proto3" json:"stock_qty,omitempty"`
-	// 這個 SKU 現在能不能買：商品上架中（ACTIVE）而且庫存大於 0。
+	StockQty      int32               `protobuf:"varint,6,opt,name=stock_qty,json=stockQty,proto3" json:"stock_qty,omitempty"`
 	Availability  ProductAvailability `protobuf:"varint,7,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2646,10 +2645,9 @@ type Product struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 賣這個商品的店家；店家卡片讀不到時不設。
-	Store      *v1alpha1.StoreCard `protobuf:"bytes,2,opt,name=store,proto3" json:"store,omitempty"`
-	CategoryId string              `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
-	Title      string              `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	// 商品現在能不能買：上架中而且至少一個 SKU 有庫存。已下架（ARCHIVED）的商品是不可購買。
+	Store        *v1alpha1.StoreCard `protobuf:"bytes,2,opt,name=store,proto3" json:"store,omitempty"`
+	CategoryId   string              `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	Title        string              `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	Availability ProductAvailability `protobuf:"varint,5,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
 	// 第一次上架的時間。
 	FirstPublishTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
@@ -5224,11 +5222,12 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x1aPRODUCT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PRODUCT_STATUS_DRAFT\x10\x01\x12\x19\n" +
 	"\x15PRODUCT_STATUS_ACTIVE\x10\x02\x12\x1b\n" +
-	"\x17PRODUCT_STATUS_ARCHIVED\x10\x03*\x85\x01\n" +
+	"\x17PRODUCT_STATUS_ARCHIVED\x10\x03*\xac\x01\n" +
 	"\x13ProductAvailability\x12$\n" +
-	" PRODUCT_AVAILABILITY_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1ePRODUCT_AVAILABILITY_AVAILABLE\x10\x01\x12$\n" +
-	" PRODUCT_AVAILABILITY_UNAVAILABLE\x10\x02*`\n" +
+	" PRODUCT_AVAILABILITY_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dPRODUCT_AVAILABILITY_IN_STOCK\x10\x01\x12%\n" +
+	"!PRODUCT_AVAILABILITY_OUT_OF_STOCK\x10\x02\x12%\n" +
+	"!PRODUCT_AVAILABILITY_DISCONTINUED\x10\x03*`\n" +
 	"\vStockStatus\x12\x1c\n" +
 	"\x18STOCK_STATUS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10STOCK_STATUS_LOW\x10\x01\x12\x1d\n" +
