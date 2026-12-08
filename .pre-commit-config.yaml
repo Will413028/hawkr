@@ -1,4 +1,4 @@
-default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg, pre-push]
 
 repos:
   - repo: https://github.com/Will413028/agentfile-lint
@@ -26,5 +26,19 @@ repos:
         entry: bash scripts/pre-push-gitleaks.sh
         language: system
         stages: [pre-push]
+        pass_filenames: false
+        always_run: true
+      - id: no-comments
+        name: 不寫註解（TS／JS 以外的語言與設定檔）
+        entry: python3 scripts/check-no-comments.py
+        language: system
+        stages: [pre-commit, pre-merge-commit, pre-push]
+        pass_filenames: false
+        always_run: true
+      - id: no-comments-ts
+        name: 不寫註解（TS／JS）
+        entry: node scripts/check-no-comments.ts
+        language: system
+        stages: [pre-commit, pre-merge-commit, pre-push]
         pass_filenames: false
         always_run: true
