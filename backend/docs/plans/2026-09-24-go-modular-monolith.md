@@ -421,7 +421,10 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - B2 留給 B8 的付款項（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`）：多店一次結帳（拿掉 Java `DIFFERENT_SELLER` 的等價限制，前提 B6、B3），`CreatePayment` 傳 N 張訂單；平台券依比例分攤到各店訂單、coupon 改鎖結帳群組（D14）；結帳頁內嵌付款（Stripe deferred intent，付款頁只留重試入口）；`CloseForOrder` 在 N>1 時只關那一張訂單。
     - 結帳呼叫 seller 的報價純函式（B3 交付），把運費快照進訂單；契約不帶配送方式。
     - 開工前先補出貨的特性測試：B3 沒有保留任何 Java 出貨或運費端點的語意，這份責任在本步（B3 計畫「驗收基線」）。
-  - checkout 在單一 transaction 內完成：鎖購物車、扣庫存、建單、鎖定優惠券。
+  - checkout 在單一 transaction 內完成：扣庫存、建單、鎖定優惠券、移除購物車已買的件數（ADR `2026-12-08-cart-b6-design.md` 2026-12-09 修訂，Will）。
+    - 訂單依結帳請求帶的買家確認內容 `(sku, 件數, 預期單價)` 建立，不重讀購物車；任一列的現價與預期單價不符就整筆拒絕（「價格已變動」，經 `ErrorReason`），client 重新整理結帳頁。驗收：價格變動拒絕的 integration，mutation 拿掉比對要變紅。
+    - 購物車只經 `cart.RemovePurchased(buyerID, [(sku, 件數)])` 扣件數（在本 transaction 內、扣完 catalog 庫存之後，依 `lockorder`）；購物車不是要買什麼的依據，請求裡不在購物車的規格照樣可以結帳。
+    - 開工時決定建單與付款確認的先後：若要先確認付款再建單（例如 Stripe deferred intent 先確認），改成伺服器端的結帳紀錄（列、單價、總額、版本，進入結帳頁時建立），本條的請求內容就是它的雛形。
   - 發票快照移交給 invoice。
   - 訂單上的物流投影欄與付款副本刪除。
   - 訂單的付款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；`order.proto` 的 `shipping_status` 不再是 PayUni 狀態碼字串。

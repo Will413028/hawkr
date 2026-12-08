@@ -1,0 +1,588 @@
+//go:build integration
+
+package cart_test
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+)
+
+var pg *testdb.Server
+
+func TestMain(m *testing.M) { testdb.Main(m, &pg) }
+
+const (
+	buyerA   int64 = 101
+	buyerB   int64 = 102
+	accountA int64 = 9001
+	storeX   int64 = 11
+	storeY   int64 = 12
+	storeOwn int64 = 13
+)
+
+var ownerA = cart.Owner{BuyerID: buyerA, AccountID: accountA}
+
+type fakeCatalog struct {
+	mu    sync.Mutex
+	skus  map[uuid.UUID]catalog.SkuSnapshot
+	fails error
+}
+
+func (c *fakeCatalog) SkuCartInfo(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.fails != nil {
+		return nil, c.fails
+	}
+	out := map[uuid.UUID]catalog.SkuSnapshot{}
+	for _, id := range ids {
+		if s, ok := c.skus[id]; ok {
+			out[id] = s
+		}
+	}
+	return out, nil
+}
+
+type fakeStores struct {
+	own  map[int64][]int64
+	fees map[int64]seller.ShippingFeeRule
+}
+
+func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID int64) ([]int64, error) {
+	return s.own[accountID], nil
+}
+
+func (s *fakeStores) ShippingFee(_ context.Context, storeID int64) (*seller.ShippingFeeSettings, error) {
+	rule, ok := s.fees[storeID]
+	if !ok {
+		return nil, apperr.NotFound("not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
+	}
+	return &seller.ShippingFeeSettings{Rule: rule}, nil
+}
+
+type fixture struct {
+	t       *testing.T
+	db      *db.DB
+	catalog *fakeCatalog
+	stores  *fakeStores
+	m       *cart.Module
+	clock   time.Time
+	mu      sync.Mutex
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "cart", Dir: cart.Migrations()}))
+	f := &fixture{
+		t:       t,
+		db:      d,
+		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
+		stores: &fakeStores{
+			own:  map[int64][]int64{accountA: {storeOwn}},
+			fees: map[int64]seller.ShippingFeeRule{storeX: {FlatFee: 60, FreeShippingThreshold: ptr(int64(500))}},
+		},
+		clock: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
+	}
+	f.m = cart.New(cart.Deps{DB: d, Catalog: f.catalog, Stores: f.stores, Now: f.now})
+	return f
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func (f *fixture) now() time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.clock = f.clock.Add(time.Second)
+	return f.clock
+}
+
+func (f *fixture) sku(storeID int64, price int64, stock int32) uuid.UUID {
+	id := uuid.New()
+	f.catalog.mu.Lock()
+	defer f.catalog.mu.Unlock()
+	f.catalog.skus[id] = catalog.SkuSnapshot{SkuID: id, ProductID: uuid.New(), StoreID: storeID, ProductTitle: "p-" + strconv.Itoa(len(f.catalog.skus)), Price: price, StockQty: stock, Active: true}
+	return id
+}
+
+func (f *fixture) setSku(id uuid.UUID, edit func(*catalog.SkuSnapshot)) {
+	f.catalog.mu.Lock()
+	defer f.catalog.mu.Unlock()
+	s := f.catalog.skus[id]
+	edit(&s)
+	f.catalog.skus[id] = s
+}
+
+func (f *fixture) add(owner cart.Owner, id uuid.UUID, qty int32) {
+	f.t.Helper()
+	if _, err := f.m.AddItem(context.Background(), owner, id, qty); err != nil {
+		f.t.Fatalf("AddItem: %v", err)
+	}
+}
+
+func (f *fixture) lines(buyerID int64) map[uuid.UUID]int32 {
+	f.t.Helper()
+	rows, err := f.db.Pool().Query(context.Background(), "SELECT sku_id, quantity FROM cart.cart_lines WHERE buyer_id = $1", buyerID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]int32{}
+	for rows.Next() {
+		var id uuid.UUID
+		var q int32
+		if err := rows.Scan(&id, &q); err != nil {
+			f.t.Fatal(err)
+		}
+		out[id] = q
+	}
+	if err := rows.Err(); err != nil {
+		f.t.Fatal(err)
+	}
+	return out
+}
+
+func wantErr(t *testing.T, err error, kind apperr.Kind, reason apperr.Reason) {
+	t.Helper()
+	_ = appErr(t, err, kind, reason)
+}
+
+func appErr(t *testing.T, err error, kind apperr.Kind, reason apperr.Reason) *apperr.Error {
+	t.Helper()
+	var e *apperr.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("err = %v, want apperr %v", err, kind)
+	}
+	if e.Kind() != kind || e.Reason != reason {
+		t.Fatalf("err = %v (kind %v, reason %q), want kind %v reason %q", err, e.Kind(), e.Reason, kind, reason)
+	}
+	return e
+}
+
+func TestAddItemSumsQuantityAndCapsALineAt99(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 100, 500)
+	f.add(ownerA, id, 60)
+	f.add(ownerA, id, 39)
+	if got := f.lines(buyerA)[id]; got != 99 {
+		t.Fatalf("quantity = %d, want 99", got)
+	}
+	_, err := f.m.AddItem(context.Background(), ownerA, id, 1)
+	e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
+	if e.Message == "" {
+		t.Fatal("over-99 error has no sentence")
+	}
+	if got := f.lines(buyerA)[id]; got != 99 {
+		t.Fatalf("quantity after rejected add = %d, want 99", got)
+	}
+	for _, q := range []int32{0, -1, 100} {
+		_, err := f.m.AddItem(context.Background(), ownerA, id, q)
+		wantErr(t, err, apperr.KindInvalidInput, apperr.Reason{})
+		_, err = f.m.SetItemQuantity(context.Background(), ownerA, id, q)
+		wantErr(t, err, apperr.KindInvalidInput, apperr.Reason{})
+	}
+}
+
+func TestAddItemRejectsTheHundredAndFirstLineButAcceptsMoreOfAnExistingOne(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	const limit = 100
+	var first uuid.UUID
+	for i := range limit {
+		id := f.sku(storeX, 10, 50)
+		if i == 0 {
+			first = id
+		}
+		f.add(ownerA, id, 1)
+	}
+	_, err := f.m.AddItem(context.Background(), ownerA, f.sku(storeX, 10, 50), 1)
+	wantErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonCartLineLimitReached)
+	f.add(ownerA, first, 1)
+	got := f.lines(buyerA)
+	if len(got) != limit || got[first] != 2 {
+		t.Fatalf("lines = %d, first = %d; want %d lines and first = 2", len(got), got[first], limit)
+	}
+}
+
+func TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	for range cart.MaxLines - 1 {
+		f.add(ownerA, f.sku(storeX, 10, 50), 1)
+	}
+	const racers = 8
+	ids := make([]uuid.UUID, racers)
+	for i := range ids {
+		ids[i] = f.sku(storeX, 10, 50)
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, racers)
+	start := make(chan struct{})
+	for i, id := range ids {
+		wg.Go(func() {
+			<-start
+			_, errs[i] = f.m.AddItem(context.Background(), ownerA, id, 1)
+		})
+	}
+	close(start)
+	wg.Wait()
+	ok := 0
+	for _, err := range errs {
+		if err == nil {
+			ok++
+			continue
+		}
+		wantErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonCartLineLimitReached)
+	}
+	if n := len(f.lines(buyerA)); ok != 1 || n != cart.MaxLines {
+		t.Fatalf("successful adds = %d, lines = %d; want 1 and %d", ok, n, cart.MaxLines)
+	}
+}
+
+func TestConcurrentAddsOfTheSameSkuSumEveryQuantity(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 500)
+	const racers = 10
+	var wg sync.WaitGroup
+	errs := make([]error, racers)
+	start := make(chan struct{})
+	for i := range racers {
+		wg.Go(func() {
+			<-start
+			_, errs[i] = f.m.AddItem(context.Background(), ownerA, id, 3)
+		})
+	}
+	close(start)
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatalf("AddItem: %v", err)
+		}
+	}
+	if got := f.lines(buyerA)[id]; got != racers*3 {
+		t.Fatalf("quantity = %d, want %d", got, racers*3)
+	}
+}
+
+func TestWritesCheckPurchasabilityAndStockAgainstTheCatalog(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+
+	_, err := f.m.AddItem(ctx, ownerA, uuid.New(), 1)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+
+	hidden := f.sku(storeX, 10, 50)
+	f.setSku(hidden, func(s *catalog.SkuSnapshot) { s.Active = false })
+	_, err = f.m.AddItem(ctx, ownerA, hidden, 1)
+	wantErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonProductNotPurchasable)
+
+	soldOut := f.sku(storeX, 10, 0)
+	_, err = f.m.AddItem(ctx, ownerA, soldOut, 1)
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonInsufficientStock); e.Metadata["availableQuantity"] != "0" {
+		t.Fatalf("out of stock metadata = %v, want availableQuantity 0", e.Metadata)
+	}
+
+	few := f.sku(storeX, 10, 5)
+	f.add(ownerA, few, 3)
+	_, err = f.m.AddItem(ctx, ownerA, few, 3)
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonInsufficientStock); e.Metadata["availableQuantity"] != "5" {
+		t.Fatalf("insufficient stock metadata = %v, want availableQuantity 5", e.Metadata)
+	}
+	_, err = f.m.SetItemQuantity(ctx, ownerA, few, 6)
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonInsufficientStock); e.Metadata["availableQuantity"] != "5" {
+		t.Fatalf("set quantity metadata = %v, want availableQuantity 5", e.Metadata)
+	}
+	if _, err := f.m.SetItemQuantity(ctx, ownerA, few, 5); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.lines(buyerA); len(got) != 1 || got[few] != 5 {
+		t.Fatalf("lines = %v, want only %v = 5", got, few)
+	}
+
+	_, err = f.m.SetItemQuantity(ctx, ownerA, f.sku(storeX, 10, 5), 1)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+}
+
+func TestBuyersCannotAddTheirOwnStoresProducts(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	own := f.sku(storeOwn, 10, 50)
+	_, err := f.m.AddItem(context.Background(), ownerA, own, 1)
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{}); e.Message == "" {
+		t.Fatal("own store error has no sentence")
+	}
+	if got := f.lines(buyerA); len(got) != 0 {
+		t.Fatalf("lines = %v, want none", got)
+	}
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, own, 1)
+}
+
+func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	x1 := f.sku(storeX, 200, 50)
+	y1 := f.sku(storeY, 30, 50)
+	x2 := f.sku(storeX, 100, 1)
+	gone := f.sku(storeY, 10, 50)
+	f.add(ownerA, x1, 2)
+	f.add(ownerA, y1, 1)
+	f.add(ownerA, x2, 1)
+	f.add(ownerA, gone, 1)
+	f.setSku(x2, func(s *catalog.SkuSnapshot) { s.StockQty = 0 })
+	f.catalog.mu.Lock()
+	delete(f.catalog.skus, gone)
+	f.catalog.mu.Unlock()
+
+	c, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x2, y1, uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TotalQuantity != 5 || len(c.Groups) != 3 {
+		t.Fatalf("total = %d, groups = %d; want 5 and 3", c.TotalQuantity, len(c.Groups))
+	}
+	x, y, missing := c.Groups[0], c.Groups[1], c.Groups[2]
+	if x.StoreID != storeX || len(x.Lines) != 2 || x.Lines[0].SkuID != x1 || x.Lines[1].SkuID != x2 {
+		t.Fatalf("store X group = %+v", x)
+	}
+	if x.Lines[1].Purchase.Status != catalog.PurchaseOutOfStock || x.Lines[0].Purchase.Status != catalog.PurchaseOK {
+		t.Fatalf("store X statuses = %v, %v", x.Lines[0].Purchase, x.Lines[1].Purchase)
+	}
+	if x.SelectedSubtotal != 400 || x.ShippingFee == nil || !x.ShippingFee.Configured || x.ShippingFee.Fee != 60 {
+		t.Fatalf("store X subtotal = %d, fee = %+v; want 400 and configured 60", x.SelectedSubtotal, x.ShippingFee)
+	}
+	if y.StoreID != storeY || y.SelectedSubtotal != 30 || y.ShippingFee == nil || y.ShippingFee.Configured {
+		t.Fatalf("store Y group = %+v, fee = %+v; want subtotal 30 and fee not configured", y, y.ShippingFee)
+	}
+	if missing.StoreID != 0 || len(missing.Lines) != 1 || missing.Lines[0].Sku != nil || missing.Lines[0].Purchase.Status != catalog.PurchaseNotPurchasable || missing.ShippingFee != nil {
+		t.Fatalf("missing sku group = %+v", missing)
+	}
+
+	free, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := free.Groups[0]; g.SelectedSubtotal != 400 || g.ShippingFee.Fee != 60 {
+		t.Fatalf("duplicate selection group = %+v", g)
+	}
+	f.setSku(x1, func(s *catalog.SkuSnapshot) { s.Price = 300 })
+	free, err = f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := free.Groups[0]; g.SelectedSubtotal != 600 || g.ShippingFee.Fee != 0 {
+		t.Fatalf("free shipping group = %+v, fee = %+v; want 600 and fee 0", g, g.ShippingFee)
+	}
+	if free.Groups[1].ShippingFee != nil {
+		t.Fatal("unselected store has a shipping preview")
+	}
+}
+
+func TestGetCartFailsWhenTheCatalogCannotBeRead(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.add(ownerA, f.sku(storeX, 10, 5), 1)
+	f.catalog.mu.Lock()
+	f.catalog.fails = errors.New("catalog down")
+	f.catalog.mu.Unlock()
+	if _, err := f.m.Cart(context.Background(), buyerA, nil); err == nil {
+		t.Fatal("Cart succeeded while the catalog failed")
+	}
+}
+
+func TestRemoveItemsIgnoresUnknownSkusAndRejectsAnEmptyList(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	keep, drop := f.sku(storeX, 10, 5), f.sku(storeX, 10, 5)
+	f.add(ownerA, keep, 1)
+	f.add(ownerA, drop, 1)
+	if _, err := f.m.RemoveItems(context.Background(), buyerA, []uuid.UUID{drop, uuid.New()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.lines(buyerA); len(got) != 1 || got[keep] != 1 {
+		t.Fatalf("lines = %v, want only keep", got)
+	}
+	_, err := f.m.RemoveItems(context.Background(), buyerA, nil)
+	wantErr(t, err, apperr.KindInvalidInput, apperr.Reason{})
+}
+
+func TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	f.add(ownerA, id, 1)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, id, 1)
+	bus := events.NewBus()
+	events.Subscribe(bus, f.m.OnBuyerDeleted)
+	rollback := errors.New("rollback")
+	publish := func(fail bool) error {
+		return f.db.InTx(context.Background(), func(ctx context.Context) error {
+			if err := events.Publish(ctx, bus, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerA, AccountID: accountA}); err != nil {
+				return err
+			}
+			if fail {
+				return rollback
+			}
+			return nil
+		})
+	}
+	if err := publish(true); !errors.Is(err, rollback) {
+		t.Fatalf("publish = %v", err)
+	}
+	if len(f.lines(buyerA)) != 1 {
+		t.Fatal("rolled back buyer deletion still erased the cart")
+	}
+	if err := publish(false); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.lines(buyerA)) != 0 || len(f.lines(buyerB)) != 1 {
+		t.Fatalf("after delete: A = %v, B = %v", f.lines(buyerA), f.lines(buyerB))
+	}
+}
+
+func TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	all, more, less, gone, untouched := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50), f.sku(storeY, 10, 50)
+	f.add(ownerA, all, 2)
+	f.add(ownerA, more, 5)
+	f.add(ownerA, less, 1)
+	f.add(ownerA, untouched, 4)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, all, 2)
+	ctx := context.Background()
+	bought := []cart.Purchased{{SkuID: all, Quantity: 2}, {SkuID: more, Quantity: 1}, {SkuID: more, Quantity: 1}, {SkuID: less, Quantity: 2}, {SkuID: gone, Quantity: 1}}
+
+	if err := f.m.RemovePurchased(ctx, buyerA, bought); err == nil {
+		t.Fatal("RemovePurchased outside a transaction succeeded")
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.m.RemovePurchased(ctx, buyerA, []cart.Purchased{{SkuID: all, Quantity: 0}})
+	}); err == nil {
+		t.Fatal("RemovePurchased accepted a zero quantity")
+	}
+	rollback := errors.New("order failed")
+	err := f.db.InTx(ctx, func(ctx context.Context) error {
+		if err := f.m.RemovePurchased(ctx, buyerA, bought); err != nil {
+			return err
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatalf("InTx = %v", err)
+	}
+	if got := f.lines(buyerA); len(got) != 4 || got[more] != 5 {
+		t.Fatalf("lines after rollback = %v, want all 4 unchanged", got)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.m.RemovePurchased(ctx, buyerA, bought)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := f.lines(buyerA)
+	want := map[uuid.UUID]int32{more: 3, untouched: 4}
+	if len(got) != len(want) || got[more] != 3 || got[untouched] != 4 {
+		t.Fatalf("lines after commit = %v, want %v", got, want)
+	}
+	if b := f.lines(buyerB); b[all] != 2 {
+		t.Fatalf("other buyer's lines = %v, want untouched", b)
+	}
+}
+
+func TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	own := f.sku(storeOwn, 10, 50)
+	_, err := f.m.SetItemQuantity(context.Background(), ownerA, own, 1)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+	f.catalog.mu.Lock()
+	f.catalog.fails = errors.New("catalog down")
+	f.catalog.mu.Unlock()
+	_, err = f.m.SetItemQuantity(context.Background(), ownerA, uuid.New(), 1)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+}
+
+func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	writes := map[string]func(context.Context) error{
+		"add": func(ctx context.Context) error { _, err := f.m.AddItem(ctx, ownerA, id, 1); return err },
+		"set": func(ctx context.Context) error { _, err := f.m.SetItemQuantity(ctx, ownerA, id, 2); return err },
+		"remove": func(ctx context.Context) error {
+			_, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{id})
+			return err
+		},
+		"purchased": func(ctx context.Context) error {
+			return f.db.InTx(ctx, func(ctx context.Context) error {
+				return f.m.RemovePurchased(ctx, buyerA, []cart.Purchased{{SkuID: id, Quantity: 1}})
+			})
+		},
+		"erase": func(ctx context.Context) error {
+			return f.db.InTx(ctx, func(ctx context.Context) error {
+				return f.m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerA, AccountID: accountA})
+			})
+		},
+	}
+	for name, write := range writes {
+		f.add(ownerA, id, 1)
+		ctx := context.Background()
+		holder, err := f.db.Pool().Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := holder.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('cart.lines:' || $1::bigint, 0))", buyerA); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- write(ctx) }()
+		waited, early := false, false
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
+			var n int
+			if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n > 0 {
+				waited = true
+				break
+			}
+			select {
+			case err := <-done:
+				early = true
+				done <- err
+			case <-time.After(10 * time.Millisecond):
+			}
+			if early {
+				break
+			}
+		}
+		if err := holder.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if early {
+			t.Fatalf("%s finished while the buyer lock was held", name)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !waited {
+			t.Fatalf("%s never waited for the buyer lock", name)
+		}
+	}
+}
