@@ -11,6 +11,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
+const searchTotalCap int32 = 1000
+
 var (
 	maxFilterCategories = limitOf(&pb.ProductFilter{}, "category_ids").GetMaxItems()
 	maxFilterHashtags   = limitOf(&pb.ProductFilter{}, "hashtags").GetMaxItems()

@@ -58,6 +58,7 @@ var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
 	"ListPublicProductsSales":      {Variants: []CatalogVariant{CatalogVisible}},
 	"ListPublicProductsRating":     {Variants: []CatalogVariant{CatalogVisible}},
 	"ListPublicProductsRelevance":  {Variants: []CatalogVariant{CatalogVisible}},
+	"CountPublicProducts":          {Variants: []CatalogVariant{CatalogVisible}},
 	"SuggestProductNames":          {Variants: []CatalogVariant{CatalogVisible}},
 	"SuggestHashtags":              {Variants: []CatalogVariant{CatalogVisible}},
 	"TrendingHashtags":             {Variants: []CatalogVariant{CatalogVisible}},

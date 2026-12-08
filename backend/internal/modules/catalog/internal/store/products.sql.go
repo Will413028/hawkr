@@ -32,6 +32,54 @@ func (q *Queries) CountAdminProducts(ctx context.Context, arg CountAdminProducts
 	return column_1, err
 }
 
+const countPublicProducts = `-- name: CountPublicProducts :one
+SELECT count(*)::integer
+FROM (
+    SELECT 1
+    FROM catalog.products AS p
+    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+      AND (cardinality($2::uuid[]) = 0
+           OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
+      AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
+      AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
+      AND (cardinality($5::text[]) = 0
+           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
+              >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
+      AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
+      AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
+    LIMIT $9
+) t
+`
+
+type CountPublicProductsParams struct {
+	At           time.Time
+	CategoryIds  []uuid.UUID
+	PriceMin     *int64
+	PriceMax     *int64
+	Hashtags     []string
+	HashtagAll   bool
+	StoreIds     []int64
+	QueryPattern string
+	CountLimit   int32
+}
+
+func (q *Queries) CountPublicProducts(ctx context.Context, arg CountPublicProductsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicProducts,
+		arg.At,
+		arg.CategoryIds,
+		arg.PriceMin,
+		arg.PriceMax,
+		arg.Hashtags,
+		arg.HashtagAll,
+		arg.StoreIds,
+		arg.QueryPattern,
+		arg.CountLimit,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countSellerProducts = `-- name: CountSellerProducts :one
 SELECT count(*)::integer
 FROM catalog.products p

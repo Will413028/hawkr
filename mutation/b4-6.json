@@ -58,5 +58,15 @@
    "file": "backend/internal/app/app.go",
    "old": "\tregistry.addPeriodic(deps.Events.Delegation.PeriodicJobs())\n", "new": "",
    "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-   "why": "worker 不排刪除重送回應的週期 job，賣家內容永久留在回應表。"}
+   "why": "worker 不排刪除重送回應的週期 job，賣家內容永久留在回應表。"},
+  {"id": "b4-6b1-search-total-never-lower-bound", "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/read.go",
+   "old": "\tif n > limit {\n", "new": "\tif n > limit+1 {\n",
+   "test": "internal/modules/catalog ^TestPublicCountMatchesTheVisibleListAndStopsAtTheLimit$",
+   "why": "超過上限時不標示下限，搜尋總數會把「至少 N 件」顯示成剛好 N 件。"},
+  {"id": "b4-6b1-search-total-unfiltered", "stack": "go",
+   "file": "backend/internal/httpapi/catalog/public.go",
+   "old": "\ttotal, err := h.m.CountPublicProducts(ctx, at, f, searchTotalCap)\n", "new": "\ttotal, err := h.m.CountPublicProducts(ctx, at, catalog.PublicFilter{Query: f.Query}, searchTotalCap)\n",
+   "test": "internal/httpapi/catalog ^TestSearchProductsReportsACappedTotalOverTheSameFilter$",
+   "why": "計數不帶列表的篩選，總數與實際結果不一致。"}
 ]}

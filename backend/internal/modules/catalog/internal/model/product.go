@@ -283,6 +283,11 @@ type ProductPage struct {
 	Next  *ListCursor
 }
 
+type CappedCount struct {
+	Size       int32
+	LowerBound bool
+}
+
 type HashtagCount struct {
 	Name         string
 	Display      string

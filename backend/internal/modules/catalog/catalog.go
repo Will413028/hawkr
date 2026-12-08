@@ -92,6 +92,8 @@ type (
 
 	PublicFilter = model.PublicFilter
 
+	CappedCount = model.CappedCount
+
 	SellerFilter = model.SellerFilter
 
 	AdminFilter = model.AdminFilter
@@ -506,6 +508,10 @@ func (m *Module) ListPublicProductsOfStores(ctx context.Context, at time.Time, s
 		return ProductPage{Items: []ProductSummary{}}, nil
 	}
 	return m.product.ListPublic(ctx, at, PublicFilter{StoreIDs: storeIDs}, SortLatest, after, size)
+}
+
+func (m *Module) CountPublicProducts(ctx context.Context, at time.Time, f PublicFilter, limit int32) (CappedCount, error) {
+	return m.product.CountPublic(ctx, at, f, limit)
 }
 
 func (m *Module) SuggestProductNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error) {

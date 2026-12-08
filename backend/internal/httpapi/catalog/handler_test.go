@@ -51,6 +51,8 @@ type fakeModule struct {
 	product  catalog.Product
 	sku      catalog.SkuState
 	page     catalog.ProductPage
+	count    catalog.CappedCount
+	limits   []int32
 	evidence catalog.EvidenceSnapshot
 	err      error
 }
@@ -67,6 +69,12 @@ func (f *fakeModule) ListPublicProducts(_ context.Context, at time.Time, fl cata
 	f.rec("ListPublicProducts")
 	f.at, f.filters, f.sorts, f.sizes = append(f.at, at), append(f.filters, fl), append(f.sorts, sort), append(f.sizes, size)
 	return f.page, f.err
+}
+
+func (f *fakeModule) CountPublicProducts(_ context.Context, at time.Time, fl catalog.PublicFilter, limit int32) (catalog.CappedCount, error) {
+	f.rec("CountPublicProducts")
+	f.at, f.filters, f.limits = append(f.at, at), append(f.filters, fl), append(f.limits, limit)
+	return f.count, f.err
 }
 
 func (f *fakeModule) SuggestProductNames(_ context.Context, at time.Time, query string, _ int32) ([]string, error) {
@@ -423,8 +431,8 @@ func TestPublicReadsPassTheRequestClock(t *testing.T) {
 	if _, err := r.pub.SuggestTrendingHashtags(ctx, connect.NewRequest(&pb.SuggestTrendingHashtagsRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.m.at) != 6 {
-		t.Fatalf("模組被呼叫 %d 次，預期 6", len(r.m.at))
+	if len(r.m.at) != 7 {
+		t.Fatalf("模組被呼叫 %d 次，預期 7", len(r.m.at))
 	}
 	for _, at := range r.m.at {
 		if !at.Equal(fixedNow) {
@@ -897,5 +905,41 @@ func TestAdminListProductsChecksTheQueryAgainstItsOwnLimit(t *testing.T) {
 	_, err := r.adm.ListProducts(ctx, connect.NewRequest(&adminpb.ListProductsRequest{Query: exact + "山"}))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("超過上限要回 invalid_argument：%v", err)
+	}
+}
+
+func TestSearchProductsReportsACappedTotalOverTheSameFilter(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		count catalog.CappedCount
+	}{
+		{"exact", catalog.CappedCount{Size: 37}},
+		{"lower bound", catalog.CappedCount{Size: 1000, LowerBound: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			r.m.count = tc.count
+			res, err := r.pub.SearchProducts(context.Background(), connect.NewRequest(&pb.SearchProductsRequest{
+				Query:  "山藥",
+				Filter: &pb.ProductFilter{Hashtags: []string{"有機"}},
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Msg.GetTotalSize() != tc.count.Size || res.Msg.GetTotalSizeIsLowerBound() != tc.count.LowerBound {
+				t.Fatalf("總數 = (%d, %v)，預期 (%d, %v)", res.Msg.GetTotalSize(), res.Msg.GetTotalSizeIsLowerBound(), tc.count.Size, tc.count.LowerBound)
+			}
+			if len(r.m.limits) != 1 || r.m.limits[0] != 1000 {
+				t.Fatalf("計數上限 = %v，預期 [1000]", r.m.limits)
+			}
+			if len(r.m.filters) != 2 || r.m.filters[0].Query != r.m.filters[1].Query || len(r.m.filters[1].Hashtags) != 1 {
+				t.Fatalf("計數與列表要用同一個篩選：%+v", r.m.filters)
+			}
+			if r.m.at[0] != r.m.at[1] {
+				t.Fatal("計數與列表要用同一個時間點")
+			}
+		})
 	}
 }

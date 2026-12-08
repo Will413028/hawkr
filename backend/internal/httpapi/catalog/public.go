@@ -89,7 +89,12 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	if sort == "" {
 		sort = catalog.SortRelevance
 	}
-	page, err := h.m.ListPublicProducts(ctx, h.now(), f, sort, after, msg.GetPageSize())
+	at := h.now()
+	page, err := h.m.ListPublicProducts(ctx, at, f, sort, after, msg.GetPageSize())
+	if err != nil {
+		return nil, failure(ctx, err, publicListPaths)
+	}
+	total, err := h.m.CountPublicProducts(ctx, at, f, searchTotalCap)
 	if err != nil {
 		return nil, failure(ctx, err, publicListPaths)
 	}
@@ -97,7 +102,12 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.SearchProductsResponse{Products: products, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&pb.SearchProductsResponse{
+		Products:              products,
+		NextPageToken:         nextToken(scope, page.Next),
+		TotalSize:             total.Size,
+		TotalSizeIsLowerBound: total.LowerBound,
+	}), nil
 }
 
 func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[pb.SuggestProductNamesRequest]) (*connect.Response[pb.SuggestProductNamesResponse], error) {

@@ -388,6 +388,28 @@ func convertRows[R any](rows []R, conv func(R) summaryRow) []summaryRow {
 	return out
 }
 
+func (s *Service) CountPublic(ctx context.Context, at time.Time, f model.PublicFilter, limit int32) (model.CappedCount, error) {
+	if limit <= 0 {
+		return model.CappedCount{}, model.Invalid("Limit", model.ReasonInvalid)
+	}
+	names, err := filterHashtags(f.Hashtags)
+	if err != nil {
+		return model.CappedCount{}, err
+	}
+	n, err := s.q(ctx).CountPublicProducts(ctx, store.CountPublicProductsParams{
+		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), QueryPattern: likePattern(f.Query),
+		CountLimit: limit + 1,
+	})
+	if err != nil {
+		return model.CappedCount{}, err
+	}
+	if n > limit {
+		return model.CappedCount{Size: limit, LowerBound: true}, nil
+	}
+	return model.CappedCount{Size: n}, nil
+}
+
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}

@@ -247,6 +247,10 @@ message SearchProductsRequest {
 message SearchProductsResponse {
   repeated ProductSummary products = 1;
   string next_page_token = 2;
+  // 符合 query 與 filter 的商品數，最多計到 1000；超過時是 1000，total_size_is_lower_bound 為 true。每一頁都回。
+  int32 total_size = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // total_size 只是下限（實際筆數更多）。
+  bool total_size_is_lower_bound = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SuggestProductNamesRequest {

@@ -14,6 +14,7 @@ import (
 type PublicModule interface {
 	PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (catalog.Product, error)
 	ListPublicProducts(ctx context.Context, at time.Time, f catalog.PublicFilter, sort catalog.ProductSort, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
+	CountPublicProducts(ctx context.Context, at time.Time, f catalog.PublicFilter, limit int32) (catalog.CappedCount, error)
 	SuggestProductNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error)
 	SuggestHashtags(ctx context.Context, at time.Time, query string, contains bool, limit int32) ([]catalog.HashtagCount, error)
 	TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]catalog.HashtagCount, error)

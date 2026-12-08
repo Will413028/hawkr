@@ -747,3 +747,38 @@ func (f *productFixture) must(err error) {
 		f.t.Fatal(err)
 	}
 }
+
+func TestPublicCountMatchesTheVisibleListAndStopsAtTheLimit(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	hidden, hiddenAcct := f.store()
+	for i := range 5 {
+		f.active(storeID, acct, f.input(fmt.Sprintf("有機蘋果 %d", i)))
+	}
+	f.active(storeID, acct, f.input("香蕉"))
+	f.create(storeID, acct, f.input("草稿蘋果"))
+	f.active(hidden, hiddenAcct, f.input("停權蘋果"))
+	f.setExposable(hidden, false)
+	apple := PublicFilter{Query: "蘋果"}
+	for _, tc := range []struct {
+		limit int32
+		want  CappedCount
+	}{
+		{10, CappedCount{Size: 5}},
+		{5, CappedCount{Size: 5}},
+		{4, CappedCount{Size: 4, LowerBound: true}},
+	} {
+		got, err := f.m.CountPublicProducts(f.ct, f.clock(), apple, tc.limit)
+		if err != nil || got != tc.want {
+			t.Fatalf("limit %d: got %+v %v, want %+v", tc.limit, got, err, tc.want)
+		}
+	}
+	page, err := f.m.ListPublicProducts(f.ct, f.clock(), apple, SortRelevance, nil, 50)
+	if err != nil || len(page.Items) != 5 {
+		t.Fatalf("the count must agree with the visible list: %d %v", len(page.Items), err)
+	}
+	if _, err := f.m.CountPublicProducts(f.ct, f.clock(), apple, 0); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("a non-positive limit is rejected: %v", err)
+	}
+}
