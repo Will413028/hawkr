@@ -300,7 +300,7 @@ func New(d Deps) *Module {
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Now, d.NewID)
-	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, Now: d.Now})
+	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, OpenReview: d.HasOpenMatchReview, Now: d.Now})
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Authorizers: authorizers,
@@ -786,7 +786,6 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	return nil
 }
 
-// OnMatchReviewOpened 是 seller 開重刊比對待審時同 transaction 的訂閱者：替篩選時凍結的貼文快照掛上待審的保全，並清貼文的快取（待審中的貼文不公開）。
 func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOpened) error {
 	if e.Content.Kind != seller.ContentPost {
 		return nil
@@ -797,7 +796,6 @@ func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOp
 	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
 }
 
-// OnMatchReviewClosed 是 seller 結案重刊比對待審時同 transaction 的訂閱者：清貼文的快取；放行或作廢時排帶著待審快照的篩選 job，worker 在 transaction 外比對，內容沒變就不篩（訂閱者不鎖貼文：同一 transaction 之後的事件可能鎖 catalog 的列）。
 func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewClosed) error {
 	if e.Content.Kind != seller.ContentPost {
 		return nil
@@ -811,12 +809,10 @@ func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewCl
 	return m.screen.EnqueueSince(ctx, e.Content.ID, e.EvidenceRef)
 }
 
-// ScreenPost 是 social.screen_post job 的內容，給 worker 與測試呼叫：since 不是 nil 時，貼文的內文與圖和該快照相同就不篩。
 func (m *Module) ScreenPost(ctx context.Context, postID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
 	return m.screen.Screen(ctx, postID, since)
 }
 
-// AddScreenWorkers 登記重刊比對的篩選 worker；依賴沒給齊時 panic（組裝時失敗）。
 func (m *Module) AddScreenWorkers(workers *river.Workers) {
 	if err := m.screen.Ready(); err != nil {
 		panic(err.Error())

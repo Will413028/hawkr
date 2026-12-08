@@ -36,7 +36,6 @@ var rowCondIndex = regexp.MustCompile(`Index Cond: .*ROW\(`)
 
 var errPlanDone = errors.New("plan done")
 
-// 公開讀取加上內容下架與重刊比對待審的 NOT EXISTS 之後，各個貼文讀取在 generic plan 下仍然沒有 Function Scan、不對 posts 做 Seq Scan，keyset 的列比較仍是 Index Cond。
 // 資料量夠大（planner 才會選索引），其中一部分貼文被下架。
 func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 	t.Parallel()

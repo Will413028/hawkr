@@ -40,6 +40,7 @@ type Deps struct {
 	Assess       func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	Freeze       Freeze
 	Unchanged    func(context.Context, store.SocialPost, seller.EvidenceSnapshotRef) (bool, error)
+	OpenReview   func(context.Context, uuid.UUID) (bool, error)
 	Now          func() time.Time
 }
 
@@ -69,7 +70,7 @@ func (s *Service) EnqueueSince(ctx context.Context, postID uuid.UUID, since *sel
 }
 
 func (s *Service) Ready() error {
-	if s.d.DB == nil || s.d.Fingerprints == nil || s.d.Candidates == nil || s.d.StoreAccount == nil || s.d.Assess == nil || s.d.Freeze == nil || s.d.Unchanged == nil || s.d.Now == nil {
+	if s.d.DB == nil || s.d.Fingerprints == nil || s.d.Candidates == nil || s.d.StoreAccount == nil || s.d.Assess == nil || s.d.Freeze == nil || s.d.Unchanged == nil || s.d.OpenReview == nil || s.d.Now == nil {
 		return errors.New("social: screen dependencies are not configured")
 	}
 	return nil
@@ -119,6 +120,12 @@ func (s *Service) Screen(ctx context.Context, postID uuid.UUID, since *seller.Ev
 	hit, ok := contentmatch.BestMatch(candidates, []contentmatch.ImageFingerprint{{Hash: fp.Hash, Quality: fp.Quality}}, p.Body)
 	if !ok {
 		return nil
+	}
+	if open, err := s.d.OpenReview(ctx, p.ID); err != nil || open {
+		return err
+	}
+	if down, err := store.New(conn).PostIsTakenDown(ctx, &p.ID); err != nil || down {
+		return err
 	}
 	var evidence seller.EvidenceSnapshotRef
 	if err := s.d.DB.InTx(ctx, func(ctx context.Context) error {

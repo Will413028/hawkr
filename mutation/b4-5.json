@@ -950,9 +950,27 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/screen/screen.go",
       "old": "model.PostStatus(p.Status) != model.StatusPublished || p.ImageAssetID == nil",
-      "new": "p.ImageAssetID == nil",
+      "new": "model.PostStatus(p.Status) == \"\" || p.ImageAssetID == nil",
       "test": "internal/modules/social ^TestScreenSkipsUnpublishedAndDeletedPosts$",
       "why": "未發布的貼文不篩選。"
+    },
+    {
+      "id": "b4-5g1c4c-screen-freezes-under-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/screen/screen.go",
+      "old": "if open, err := s.d.OpenReview(ctx, p.ID); err != nil || open {",
+      "new": "if open, err := s.d.OpenReview(ctx, p.ID); err != nil || open && false {",
+      "test": "internal/modules/social ^TestScreenDoesNotFreezeWhenReviewIsAlreadyOpen$",
+      "why": "已有 OPEN 待審時篩選不得凍結快照。"
+    },
+    {
+      "id": "b4-5g1c4c-screen-freezes-taken-down",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/screen/screen.go",
+      "old": "if down, err := store.New(conn).PostIsTakenDown(ctx, &p.ID); err != nil || down {",
+      "new": "if down, err := store.New(conn).PostIsTakenDown(ctx, &p.ID); err != nil || down && false {",
+      "test": "internal/modules/social ^TestScreenDoesNotFreezeWhenPostIsTakenDown$",
+      "why": "已生效下架的貼文篩選不得凍結快照。"
     }
   ]
 }

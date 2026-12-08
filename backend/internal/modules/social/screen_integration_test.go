@@ -396,12 +396,10 @@ func TestUnheldScreenSnapshotSurvivesCleanupUntilGraceEnds(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(24))
-	w.exec(t, `INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
-		SELECT uuidv7(), uuidv7(), $1, s.account_id, m.id, 'POST', $2, $3::timestamptz, $3::timestamptz + interval '2 days', $3::timestamptz, $3::timestamptz
-		FROM seller.measures m JOIN seller.stores s ON s.store_id = m.store_id WHERE m.store_id = $1 ORDER BY m.created_at LIMIT 1`, w.storeID, p.ID, w.clock())
+	w.exec(t, `UPDATE contentmatch.bank_entries SET measure_id = uuidv7(), root_measure_id = uuidv7() WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = $1)`, w.storeID)
 	w.screen(p.ID)
-	if got := w.scalar(t, `SELECT count(*) FROM seller.match_reviews WHERE content_id = $1`, p.ID); got != 1 {
-		t.Fatalf("已有待審時篩選又開了待審：%d", got)
+	if got := w.reviews(p.ID); got != 0 {
+		t.Fatalf("條目的措施已不存在時篩選開了待審：%d", got)
 	}
 	orphans := func() int64 {
 		return w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots s WHERE s.content_id = $1 AND NOT EXISTS (SELECT 1 FROM preservation.holds h WHERE h.owner_module = 'social' AND h.snapshot_id = s.id)`, p.ID)
@@ -457,5 +455,30 @@ func TestScreenJobSinceSnapshotSkipsUnchangedPost(t *testing.T) {
 	must(t, w.module.ScreenPost(context.Background(), p.ID, since))
 	if got := w.reviews(p.ID); got != 2 {
 		t.Fatalf("內文和快照不同卻沒有重新篩選：待審 %d", got)
+	}
+}
+
+func TestScreenDoesNotFreezeWhenReviewIsAlreadyOpen(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	p := w.repost(w.near(24))
+	w.screen(p.ID)
+	w.openReview(p.ID)
+	before := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID)
+	w.screen(p.ID)
+	if after := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); after != before {
+		t.Fatalf("已有待審時再篩選凍結了快照：%d → %d", before, after)
+	}
+}
+
+func TestScreenDoesNotFreezeWhenPostIsTakenDown(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	p := w.repost(w.near(4))
+	w.td.create(t, w.storeID, ref(seller.ContentPost, p.ID))
+	before := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID)
+	w.screen(p.ID)
+	if after := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); after != before {
+		t.Fatalf("已下架時再篩選凍結了快照：%d → %d", before, after)
 	}
 }
