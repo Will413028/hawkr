@@ -19,15 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 消費 order.cancelled 事件，非同步歸還庫存
- *
- * 冪等保證：StockService.restoreStock() 內部以 (stockTxId, RESTORE) 複合鍵檢查，
- * 重複消費回傳 ALREADY_APPLIED，不會重複歸還。
- */
 @Component
 public class OrderCancelledConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderCancelledConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private final StockService stockService;

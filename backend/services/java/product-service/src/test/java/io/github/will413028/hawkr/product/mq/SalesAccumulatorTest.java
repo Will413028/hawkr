@@ -22,12 +22,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 銷量累計冪等測試：同一 order_no 重投只累計一次（由 order_no dedup claim 保證）。
- */
 @ExtendWith(MockitoExtension.class)
 class SalesAccumulatorTest {
-
     @Mock ProductRepository productRepository;
     @Mock SalesCountEventDedupRepository dedupRepository;
     @InjectMocks SalesAccumulator accumulator;

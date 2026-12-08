@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 public class CouponGrpcClient {
-
     private static final ObsLogger log = ObsLogger.forClass(CouponGrpcClient.class);
 
     public static final long INTERNAL_DEADLINE_SEC = 10L;
@@ -20,10 +19,6 @@ public class CouponGrpcClient {
         this.grpcStubFactory = grpcStubFactory;
     }
 
-    /**
-     * @param sourceId 售後單 id（{@code after_sale_cases.id}）：coupon 端以 (AFTERSALES_CASE, sourceId) 去重，
-     *                 重送同一張售後單只發一張券
-     */
     public GrantSellerCompensationCouponResponse grantSellerCompensationCoupon(String storeId,
                                                                                String buyerId,
                                                                                String amount,

@@ -2,10 +2,6 @@ package io.github.will413028.hawkr.order.entity;
 
 import java.math.BigDecimal;
 
-/**
- * MyBatis-Plus 投影：賣家營收排名結果
- * 用於 OrderRepository.findTopSellersByRevenue
- */
 public class SellerRevenueResult {
     private long storeId;
     private BigDecimal totalRevenue;

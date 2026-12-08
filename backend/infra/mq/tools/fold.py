@@ -1,9 +1,3 @@
-"""一次性摺疊器：攤平的 topology.json → 宣告式 topology.yaml。
-
-P1 遷移後保留作災難復原用（broker dump → definitions_to_topology.py → fold.py）。
-正常維護流程不需要跑這支。
-"""
-
 import argparse
 import json
 import sys

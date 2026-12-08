@@ -18,23 +18,11 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * 2026-05-22 §5.3.10.1 AutoConfirmReceiptScheduler 測試。
- *
- * <p>覆蓋：
- * <ul>
- *   <li>mapper 返回 case list → 每筆呼 autoConfirmReceipt</li>
- *   <li>單筆 throw exception 不中斷後續批次</li>
- *   <li>空 list 不呼叫 service</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 class AutoConfirmReceiptSchedulerTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private ReturnReceiptService returnReceiptService;
 
-    /** 排程在 tx 外預解好的身分欄位（issue #2294 B5/B6）。 */
     private static final EventPrincipals OK = new EventPrincipals(42L, 55L);
 
     private AfterSalesProperties properties;
@@ -87,7 +75,6 @@ class AutoConfirmReceiptSchedulerTest {
         verify(returnReceiptService).autoConfirmReceipt("B002", OK);
         verify(returnReceiptService).autoConfirmReceipt("B003", OK);
     }
-
 
     @Test
     void resolvesPrincipalsBeforeEnteringTx() {

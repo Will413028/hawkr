@@ -14,16 +14,8 @@ import io.github.will413028.hawkr.common.obs.log.ObsLogger;
 import io.github.will413028.hawkr.common.utils.proto.ProtoConversionUtils;
 import org.springframework.stereotype.Component;
 
-/**
- * AfterSales Service gRPC Client（內部呼叫）
- *
- * 用於：
- * 1. 訂單自動完成倒數恢復前反查活躍 case（03 §5.8 / 09 §4.4.1）。
- * 2. 賣家工作台 Dashboard 四桶 count 的售後分類（03 §2.1 SSOT）。
- */
 @Component
 public class AfterSalesGrpcClient {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesGrpcClient.class);
 
     public static final long INTERNAL_READ_DEADLINE_SEC = 10L;
@@ -34,10 +26,6 @@ public class AfterSalesGrpcClient {
         this.stub = grpcStubFactory.blocking("aftersales", AfterSalesServiceGrpc::newBlockingStub);
     }
 
-    /**
-     * 訂單是否有活躍 case。
-     * 失敗時回傳 true（保守：不恢復倒數，等下一次事件 / 對帳 worker 再試）。
-     */
     public boolean hasActiveCase(String orderNo) {
         try {
             HasActiveCaseResponse resp = stub
@@ -52,48 +40,12 @@ public class AfterSalesGrpcClient {
         }
     }
 
-    /**
-     * backend#3262 撥款資格反查的 deadline（秒）。
-     *
-     * <p><b>為什麼一定要有</b>（《多副本排程搶佔規範》§三 第 5 步）：本呼叫發生在
-     * {@code GrantPaymentWorker} 的<b>租約窗口內</b>，而租約下界的定義是
-     * 「> 單筆最壞耗時，含該筆會打的每一個外部呼叫的 deadline」。
-     * 沒有 deadline ⇒ 最壞耗時無上界 ⇒ {@code CLAIM_LEASE_SEC} 的下界推導直接失效，
-     * 兩個 pod 有機會同時處理同一筆撥款。
-     *
-     * <p><b>為什麼是 5 秒</b>：server 端只做一次 {@code order_no} 上的索引查詢
-     * ＋ 記憶體分類（{@code AfterSalePayoutHoldService}），無外部呼叫、無交易。
-     * 5 秒對這個工作量有數量級餘裕，而它進入租約下界的算式：
-     * {@code 5（本呼叫）＋ 100（PaymentGrpcClient.MONEY_MOVEMENT_DEADLINE_SEC）= 105 < 120（CLAIM_LEASE_SEC）}。
-     * 這條不等式由 {@code GrantPaymentWorkerPayoutHoldTest.leaseCoversBothExternalCallDeadlines} 機械斷言。
-     *
-     * <p>逾時走 fail-closed（視為 hold），不是失敗——見 {@link #getPayoutHold}。
-     *
-     * <p>⚠️ {@code withDeadlineAfter} 換算<b>絕對</b>時間，必須每次呼叫時套用，
-     * 不可在建構子把 stub 存成帶 deadline 的欄位（那個 deadline 會在第一次呼叫後就過期）。
-     */
     public static final long PAYOUT_HOLD_DEADLINE_SEC = 5L;
 
-    /** backend#3262 撥款資格反查結果。 */
     public enum PayoutHoldReason { NONE, ACTIVE_CASE, APPEAL_WINDOW_OPEN, APPEAL_IN_FLIGHT, LOOKUP_FAILED }
 
-    /**
-     * @param hold      true = 該訂單仍可能生出退款，禁止撥款
-     * @param holdUntil hold 且<b>有時間界</b>時帶；無時間界（申訴審理中 / 反查失敗）為 null
-     */
     public record PayoutHold(boolean hold, java.time.LocalDateTime holdUntil, PayoutHoldReason reason, String caseNo) {}
 
-    /**
-     * 撥款資格反查（backend#3262）：這張訂單還會不會再生出退款。
-     *
-     * <p><b>fail-closed</b>：RPC 失敗 / 逾時 / 回非 0 code → 一律回 hold（無時間界），
-     * 呼叫端把撥款任務推遲後重問。理由不對稱——<b>撥錯款追不回來</b>（全 repo 無賣家扣回機制），
-     * <b>撥晚了只是等</b>。與 {@link #hasActiveCase}（失敗保守回 true）同一個哲學。
-     *
-     * <p>刻意<b>不</b>拋例外：拋出去會走 {@code GrantPaymentWorker} 的 retry 分支而累加
-     * {@code retry_count}，一次 aftersales 短暫不可用就會把撥款任務推進 MANUAL_INTERVENTION，
-     * 那是把依賴故障誤報成撥款失敗。回 hold 讓它單純延後、不消耗重試額度。
-     */
     public PayoutHold getPayoutHold(String orderNo) {
         try {
             GetOrderPayoutHoldResponse resp = stub
@@ -120,7 +72,6 @@ public class AfterSalesGrpcClient {
         }
     }
 
-    /** proto enum → client enum；未知值（含 REASON_UNSPECIFIED）保守歸為 ACTIVE_CASE（無時間界 hold）。 */
     private static PayoutHoldReason toReason(GetOrderPayoutHoldResponse.Reason reason) {
         return switch (reason) {
             case NONE -> PayoutHoldReason.NONE;
@@ -130,12 +81,6 @@ public class AfterSalesGrpcClient {
         };
     }
 
-    /**
-     * 賣家工作台 Dashboard 售後分類（03 §2.1 SSOT）。
-     * <p>
-     * 失敗時 fail-loud 拋出 RuntimeException：dashboard count 必須準確（issue #1188 的核心），
-     * 寧可整頁明確報錯讓賣家重整，不靜默回不準的數字（不做售後覆蓋會讓有售後的訂單重複計）。
-     */
     public SellerCaseClassification getSellerCaseClassification(long storeId) {
         try {
             GetSellerCaseClassificationResponse resp = stub
@@ -153,18 +98,10 @@ public class AfterSalesGrpcClient {
         }
     }
 
-    /** §2.1.1 / §8.2.1（#1225）確認收貨同步處置進行中售後 case 的結果。 */
     public enum ConfirmReceiptOutcome { NO_ACTIVE_CASE, TERMINATED, BLOCKED }
 
-    /** outcome + caseNo + blockingStatus（BLOCKED 時帶擋住的 case status value，供組裝訊息）。 */
     public record ConfirmReceiptCaseResult(ConfirmReceiptOutcome outcome, String caseNo, String blockingStatus) {}
 
-    /**
-     * 確認收貨同步處置進行中售後 case（03 §5.4 階段 0.5，#1225）。
-     * <p>
-     * <b>fail-closed</b>：RPC 失敗 / 逾時 → 拋 RuntimeException，由 OrderService 阻擋確認收貨讓買家重試。
-     * 不可 fail-open，否則撥款後才發現有退款中 case（對齊 {@link #hasActiveCase} 保守哲學）。
-     */
     public ConfirmReceiptCaseResult cancelActiveCaseOnConfirmReceipt(String orderNo, long buyerId) {
         try {
             CancelActiveCaseOnConfirmReceiptResponse resp = stub

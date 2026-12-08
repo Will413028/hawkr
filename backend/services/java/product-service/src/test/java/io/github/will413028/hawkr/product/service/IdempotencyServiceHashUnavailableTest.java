@@ -25,25 +25,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 冪等鍵撞鍵時，hash 不可用的處理（#2295 ②）。
- *
- * <p>釘的是 fail-closed：這一關的作用是「確認撞到的確實是同一個請求」，確認不了
- * 時的正解是拒絕。原本寫成「hash 為空就跳過比對」，配上冪等鍵<b>沒有主體維度</b>
- * （PK 只有 key、{@code findByKey} 不帶 storeId），效果是另一個賣家用同一把 key
- * 進來會拿到 HTTP 200 加上前一位賣家的完整商品資料。
- *
- * <p>空 hash 不是理論情況：{@code calculateHash} 序列化失敗時回 {@code ""}，
- * {@code request_hash} 欄位本身也是 nullable。
- *
- * <p>⚠️ 本測試擋住的是「拿到別人的資料」，不是「撞鍵」本身——鍵少了 store_id 這件
- * 事要改主鍵，另案處理。修好之後這個測試仍然必要：同一個賣家自撞也會拿到錯的快取。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("IdempotencyService: hash 不可用時必須拒絕，不得重用既有記錄")
 class IdempotencyServiceHashUnavailableTest {
-
     private static final String KEY = "b5-072009-9";
     private static final Long STORE_A = 4L;
     private static final Long STORE_B = 9L;

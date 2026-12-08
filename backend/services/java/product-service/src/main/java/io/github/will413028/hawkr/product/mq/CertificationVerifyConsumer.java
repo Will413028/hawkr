@@ -21,35 +21,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
-/**
- * 消費 {@code product.certification.verify.requested}，打政府開放資料 API 做<b>背景查驗補課</b>
- * （19 號設計書《農業認證驗證》§8.3 / §12，36 §3.6h.1，#2755）。
- *
- * <p><b>它存在的理由</b>：同步階段（商品建立／更新／匯入 commit／賣家單筆申請）一律
- * <b>只讀結構化快取、零外部呼叫</b>（§8.2）——快取未命中的申請就停在
- * {@code gov_verify_state = PENDING}。沒有這支 consumer，那些申請只能靠 ADM 在詳情頁
- * 手動按「重新查驗」補課，而 §15.3 migration 建出的 legacy 列與所有政府 API 逾時的案件全在這一類。
- *
- * <p><b>timeout 與斷路器</b>：走 {@code GovCertificationService.verifyDetailedForBackground}
- * （read-timeout 90 秒、<b>既不讀也不寫</b> circuit breaker key）。背景路徑本來就預期慢，
- * 不該被同步路徑的判斷短路；反向也成立——背景的慢不該回頭把同步 circuit 打開（§8.3）。
- *
- * <p><b>冪等</b>（36 §3.6h.1）：
- * <ol>
- *   <li>第一道是<b>狀態閘門</b>：申請只要離開 {@code SUBMITTED}（已核准／駁回／撤回／被取代），
- *       重送的訊息直接 ack 丟棄——不再打政府 API、不再核准、<b>不再發第二則通知</b>。</li>
- *   <li>第二道是 {@code version} CAS：回寫查驗結果與核准都帶「讀取當下的 version」，
- *       {@code rowsAffected = 0} ⇒ 期間已被人工裁決 ⇒ 放棄不重試（人工裁決優先）。</li>
- * </ol>
- * 兩道都不需要 dedup 表。
- *
- * <p>🔴 <b>不得</b>為了救「事件遺失／consumer 持續失敗」而新增掃 {@code gov_verify_state='PENDING'}
- * 的排程 job：那會同時踩《後端服務責任邊界規範》（禁 reconciliation job）與《多副本排程搶佔規範》。
- * 可靠性靠本 queue 的 retry／DLQ，人工補救靠 ADM 的「重新查驗」端點（§9.3）。
- */
 @Component
 public class CertificationVerifyConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(CertificationVerifyConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String CONSUMER_NAME = "CertificationVerifyConsumer";
@@ -117,12 +90,6 @@ public class CertificationVerifyConsumer {
         }
     }
 
-    /**
-     * 自動核准的快篩：查驗結論為<b>有效</b> ＋ {@code requires_manual_review = false}。
-     *
-     * <p>⚠️ {@code UNAVAILABLE}（我方／上游故障）<b>不是</b>查驗結論，必須讓例外或下一次重送去補
-     * ——把故障當成「查無」會讓全站認證靜默變成假的（§8.4 防線 1）。這裡只認 {@code VERIFIED}。
-     */
     private boolean isAutoApproveCandidate(ProductCertificationApplicationEntity app) {
         return ProductCertificationGovVerifyState.VERIFIED.value().equals(app.getGovVerifyState())
                 && !Boolean.TRUE.equals(app.getRequiresManualReview());

@@ -14,38 +14,14 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-/**
- * Media Service gRPC 客戶端
- * 遵循設計書規範：3 次重試，每次間隔 500ms
- */
 @Component
 public class MediaGrpcClient {
-
     private static final ObsLogger log = ObsLogger.forClass(MediaGrpcClient.class);
 
     private static final int MAX_RETRIES = 3;
     private static final long RETRY_DELAY_MS = 500;
     private static final String MEDIA_TARGET = "media";
 
-    /**
-     * issue #3332：media-service 呼叫的 gRPC deadline（秒）。
-     *
-     * <p><b>為什麼非有不可</b>：共用元件 {@code GrpcStubFactory} 全域<b>零</b> deadline，
-     * Java {@code ManagedChannelBuilder} 預設無 keepalive ⇒ 下游掛住時 blocking stub 永不返回。
-     *
-     * <p><b>20 秒不是 10 秒</b>：這四支是<b>寫入</b>路徑——轉正要搬 object storage、
-     * link/unlink/release 要寫 DB，工作量與「下游本地 DB 讀取」不是同一個量級。
-     * 取 20 秒是為了與<b>同一個下游</b>的既有值一致，不是自造數字：
-     * {@code order-service} / {@code aftersales-service} 的
-     * MediaGrpcClient 都是 {@code MEDIA_DEADLINE_SEC = 20L}，理由逐字寫著「同一個下游、同一種工作量」。
-     *
-     * <p>⚠️ 本 client 外層還有 {@code executeWithRetry}（{@code MAX_RETRIES}=3、間隔 500ms）
-     * ⇒ 單一業務方法的最壞耗時 ≈ 3 × 20s ＋ 2 × 500ms ≈ 61 秒。
-     *
-     * <p>⚠️ {@code withDeadlineAfter} 換算的是<b>絕對</b>時間 ⇒ 必須<b>每次呼叫時</b>套用
-     * （每次重試都會重新執行 lambda，因此每次重試也各自拿到新的 20 秒）。
-     * 不得挪進 {@link #getStub()} 以外的建構期，也<b>不得</b>改共用的 {@code GrpcStubFactory}。
-     */
     public static final long MEDIA_DEADLINE_SEC = 20L;
 
     private final GrpcStubFactory grpcStubFactory;
@@ -54,18 +30,6 @@ public class MediaGrpcClient {
         this.grpcStubFactory = grpcStubFactory;
     }
 
-    /**
-     * 將暫存圖片轉正為正式資產（僅轉正，不建立引用）
-     * <p>
-     * 呼叫端必須在業務資料落盤後，自行呼叫 {@link #linkImages} 建立引用關係。
-     * 正確順序：FinalizeImages → 業務 DB 寫入 → LinkImages
-     * <p>
-     * 原因：若先 Link 後寫 DB，DB 回滾時 asset_reference 已存在，
-     * GC 無法清理該資產（有引用），造成永久孤兒與持續的儲存成本。
-     *
-     * @param stagedTokens 暫存 token 列表
-     * @return 已轉正的資產列表
-     */
     public List<FinalizedImage> finalizeImages(List<String> stagedTokens, String refType) {
         if (stagedTokens == null || stagedTokens.isEmpty()) {
             return new ArrayList<>();
@@ -105,9 +69,6 @@ public class MediaGrpcClient {
         return results;
     }
 
-    /**
-     * 建立資產與業務實體的引用關係
-     */
     public void linkImages(List<String> assetIds, String refType, String refId) {
         if (assetIds == null || assetIds.isEmpty()) {
             return;
@@ -129,9 +90,6 @@ public class MediaGrpcClient {
         log.info("success", "資產引用建立成功，linked_count=" + response.getLinkedCount() + "，ref_type=" + refType, "ref_id", refId);
     }
 
-    /**
-     * 解除資產與業務實體的引用關係
-     */
     public void unlinkImages(List<String> assetIds, String refType, String refId) {
         if (assetIds == null || assetIds.isEmpty()) {
             return;
@@ -153,12 +111,6 @@ public class MediaGrpcClient {
         log.info("success", "資產引用解除成功，unlinked_count=" + response.getUnlinkedCount() + "，ref_type=" + refType, "ref_id", refId);
     }
 
-    /**
-     * 釋放引用：依 (ref_type, ref_id) 批次移除所有關聯，不需 asset_ids。
-     * <p>
-     * 用於刪除業務實體時一次釋放該實體的全部媒體引用（如商品軟刪除釋放 PRODUCT / PRODUCT_DESC）。
-     * 釋放後資產若無其他引用即成孤兒，由 media-service GC 回收 OSS。
-     */
     public void releaseReferences(String refType, List<String> refIds) {
         if (refIds == null || refIds.isEmpty()) {
             return;
@@ -179,18 +131,10 @@ public class MediaGrpcClient {
         log.info("success", "資產引用釋放成功，released_count=" + response.getReleasedCount() + "，ref_type=" + refType);
     }
 
-
-    /**
-     * 取得 gRPC stub（使用 GrpcStubFactory，自動注入 trace context）
-     */
     private MediaServiceGrpc.MediaServiceBlockingStub getStub() {
         return grpcStubFactory.blocking(MEDIA_TARGET, MediaServiceGrpc::newBlockingStub);
     }
 
-    /**
-     * 執行 gRPC 呼叫，包含重試邏輯
-     * 3 次重試，每次間隔 500ms
-     */
     private <T> T executeWithRetry(String operation, GrpcCall<T> call) {
         int attempt = 0;
         StatusRuntimeException lastException = null;
@@ -220,10 +164,6 @@ public class MediaGrpcClient {
         throw GrpcClientErrorTranslator.translate(lastException, ProductBusinessException::new);
     }
 
-    /**
-     * media 的業務碼原樣沿用，讓「這張圖不是你的」與「media 掛了」在前端分得開；
-     * 未登錄的碼退回 INTERNAL_ERROR，不猜。
-     */
     private GrpcResponseCode finalizeFailureCode(int mediaCode) {
         try {
             return GrpcResponseCode.fromCode(mediaCode);
@@ -232,24 +172,15 @@ public class MediaGrpcClient {
         }
     }
 
-    /**
-     * 生成冪等鍵
-     */
     private String generateIdempotencyKey(String operation, String refType, String refId) {
         return String.format("%s:%s:%s:%d", operation, refType, refId, System.currentTimeMillis());
     }
 
-    /**
-     * gRPC 呼叫函數介面
-     */
     @FunctionalInterface
     private interface GrpcCall<T> {
         T execute();
     }
 
-    /**
-     * 已轉正的圖片資訊
-     */
     public static class FinalizedImage {
         private final String stagedToken;
         private final String assetId;

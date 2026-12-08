@@ -1,13 +1,5 @@
 name: backend Java tests
 
-# 全 reactor `services/java/**` 的單元測試，以及 @Tag("integration") 的 testcontainers IT
-# （交易原子性、FOR UPDATE 序列化、partial UNIQUE 並行、CAS 述詞——撥款與退款的錢）。
-# 由 backend/.github/workflows/java-tests.yml 搬來，差異：
-#   - 拿掉 decide job：它是為了 self-hosted runner slot 不足而做的「本次 push 沒動 Java 就 skip」
-#   - 直接從 Docker Hub 拉映像，不再經 ghcr 鏡像與 GHCR_PAT
-#   - 開 setup-java 的 maven cache
-# Java 服務改寫成 Go 單體之後，這支 workflow 隨之退場。
-
 on:
   pull_request:
     paths: &java_paths
@@ -48,10 +40,8 @@ jobs:
       - name: Run full reactor tests
         run: ./mvnw test -B -fae
 
-  # 與 unit 分開：失敗語意不同（本 job 紅也可能是容器環境問題），時間量級也差一截。
   integration-test:
     name: integration tests (testcontainers)
-    # 慢的 job：開往 dev 的 PR 不跑，merge 進 dev 的 push 與 dev→main PR 才跑。
     if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -65,15 +55,11 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/services/java/**/pom.xml
-      # 擺在跑測試之前：漏 includes 的症狀是「少跑幾支、仍然全綠」。
       - name: Assert surefire includes cover *IT.java
         working-directory: backend
         run: python3 scripts/check-surefire-it-includes.py
-      # -Dgroups=integration 只跑帶 tag 的；-DexcludedGroups= 覆寫各 pom 預設的排除；
-      # -fae 跑完全部再報告。
       - name: Run @Tag("integration") suites against real PostgreSQL
         run: ./mvnw test -B -fae -Dgroups=integration -DexcludedGroups=
-      # tag 選取若失效，上一步會「零支測試、綠燈通過」，所以對執行數設下限。
       - name: Assert the suite actually ran
         if: always()
         run: |

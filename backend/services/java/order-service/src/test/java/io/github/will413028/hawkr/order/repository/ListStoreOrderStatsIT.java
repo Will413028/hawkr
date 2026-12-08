@@ -29,15 +29,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * {@code findStoreOrderStats}（ListStoreOrderStats）在真實 PostgreSQL 上的語意：成立訂單口徑、不重複買家、
- * 賣家取消、時間窗（成立訂單以付款時間、賣家取消以取消時間計，不是下單時間）、空店排除與 keyset 分頁。Mockito 驗不到 FILTER／COUNT(DISTINCT) 的結果。
- */
 @SpringBootTest(classes = ListStoreOrderStatsIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class ListStoreOrderStatsIT {
-
     private static final List<String> QUALIFYING = List.of(
             OrderStatus.PAID.value(), OrderStatus.PENDING_SHIPMENT.value(),
             OrderStatus.IN_TRANSIT.value(), OrderStatus.WAITING_PICKUP.value(),
@@ -185,7 +180,6 @@ class ListStoreOrderStatsIT {
         assertThat(rows.get(0).getQualifyingOrders()).isZero();
     }
 
-    /** 沒有指定 createdAge 時，下單時間比相關的時間戳再早一天（付款或取消一定在下單之後）。 */
     private void order(String storeId, long buyerId, String status, String age) {
         order(storeId, buyerId, status, age, null);
     }

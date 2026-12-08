@@ -5,14 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
-/**
- * {@code seller.exposure.changed} 事件內容：店家目前可不可曝光，與該店單調遞增的版本。
- *
- * <p>{@code store_id}、{@code exposure_version} 容忍 JSON number 或 string；{@code exposable} 必須是 JSON boolean。
- * 缺欄位、null 或格式不符一律丟 {@link IllegalArgumentException}，由 consumer 送進 DLQ。
- */
 public record SellerExposureChangedPayload(String eventType, long storeId, boolean exposable, long exposureVersion) {
-
     public static final String EVENT_TYPE = "SELLER_EXPOSURE_CHANGED";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

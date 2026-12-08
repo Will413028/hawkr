@@ -38,19 +38,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code order.sales.accumulated} 改走**例外 A**（與 {@code order.paid} 同一事務落 order_outbox）。
- *
- * <p>修復前的形狀：dedup INSERT 在事務內（正確），但 sales.accumulated 走
- * {@code afterCommit} ＋ {@code OrderEventPublisher.publish}（吞掉所有例外）
- * ⇒ commit 之後 publish 失敗、事件遺失，而同一則 {@code payment.success} 重投一律被 dedup 擋掉
- * ⇒ {@code product.sales_count} <b>永久少算</b>，且 docs/dev-guidelines/backend-service-responsibility-boundaries.md 禁止寫 reconciliation job ⇒ 無救濟。
- *
- * <p>鑑別力：把 sales.accumulated 改回 {@code afterCommit + publishOrderSalesAccumulated}
- * ⇒ outbox 只會被 insert 一次（order.paid）⇒ 本檔第一支測試轉紅。
- */
 class PaymentEventHandlerSalesOutboxTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private OrderRepository orderRepository;

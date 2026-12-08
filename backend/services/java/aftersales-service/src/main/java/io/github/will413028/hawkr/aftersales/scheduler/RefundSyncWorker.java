@@ -15,30 +15,10 @@ import io.github.will413028.hawkr.common.utils.DateTimeUtils;
 
 import java.util.List;
 
-/**
- * 退款同步 Worker。
- * 每小時（:30）檢查已完成但可能遺漏 MQ 通知的退款任務，重新發佈事件。
- *
- * <p><b>搶佔語意（issue #2294 L5）</b>：原本<b>完全沒有搶佔</b>（純 {@code selectList} → publish），
- * prod {@code replicas=2} 下同一則補發事件會被兩個 pod 各發一次。修法＝
- * <b>lease on {@code refund_tasks.resync_at}</b>（租約 3 小時 = 排程週期 × 3），
- * claim 成功才 publish。候選述詞無時間上界 ⇒ 候選窗口寬度 ∞ ⇒ 任何租約長度都合格。
- *
- * <p>🚨 <b>相鄰缺陷（本 issue 不解，但必須寫明，否則會以為加了租約就修好了）</b>：候選述詞是
- * {@code status=DONE AND updated_at < NOW()-1h}，而 {@code DONE} 是<b>終態</b>——沒有任何後續寫入
- * 會把它推出候選集合。加租約只是把「每小時重發一次」變成「每 3 小時重發一次」，<b>沒有終止條件</b>：
- * 歷史上每一筆退款成功的 task 都會被無限期週期性重發（{@code LIMIT 50} 是唯一節流），
- * 真正遺失的那一筆的補發延遲 ≈ (歷史 DONE 筆數 ÷ 50) × 3h，隨單量線性成長。
- * 終局形態（二選一）見 09 §8.5：① 補發成功後標終態欄讓 DONE 真正離開候選 ② 改由通用事件 outbox 承接。
- * 重複投遞現在可接受，是因為 order 側 {@code financial_log (type, external_txn_id)} UNIQUE
- * 會把重複判成 skip ⇒ 是噪音不是金額重複累加。
- */
 @Component
 public class RefundSyncWorker {
-
     private static final ObsLogger log = ObsLogger.forClass(RefundSyncWorker.class);
 
-    /** issue #2294 L5：租約長度（小時）＝ 排程週期（1 小時）× 3 */
     private static final long RESYNC_LEASE_HOURS = 3L;
 
     private final RefundTaskMapper refundTaskMapper;

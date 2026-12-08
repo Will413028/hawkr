@@ -24,17 +24,8 @@ import org.springframework.stereotype.Component;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
-/**
- * 售後事件 MQ 發佈實作。
- *
- * <p>所有 payload 採 {@code @JsonNaming(SnakeCaseStrategy)} typed record，
- * 對齊 36 §7.4 Idempotency Conformance Contract（snake_case wire + event_id 必含）。
- *
- * <p>Publisher 使用 {@link ObsRabbitPublisher} 發佈事件，自動注入 observability headers。
- */
 @Component
 public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesEventPublisherImpl.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -81,21 +72,6 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
                 nowIso8601());
     }
 
-    /**
-     * 發佈退款完成事件。
-     * 由 RefundResultConsumer / RefundTaskWorker / RefundSyncWorker / AtmRefundReconciler
-     * 在退款成功後呼叫。
-     *
-     * <p>{@code outcome} 強型別必填（FULL_REFUND / PARTIAL_REFUND），決定 order-service 將訂單推進到
-     * FULLY_REFUNDED(70) 或 PARTIALLY_REFUNDED(60)。null 一律 fail-loud；REJECT_APPEAL 不應走到此 method
-     * （案件被駁回不建立 refund task，不會觸發本事件）。
-     *
-     * <p>issue #1626：{@code storeId}/{@code buyerId} 解析出的 seller_account_id/notify_buyer_account_id
-     * 是這次新增——這個事件從建立起就沒有身份欄位，是 notification-service 持續
-     * "cannot extract user_id" 的根因。{@code storeId} 參數原本誤名 {@code sellerAccountId}
-     * （呼叫端傳的實際上一直是 store_id），這次一併正名（2026-08-01 commit 7cb0a01c8
-     * 的整檔盲改把這句歷史敘述也一起改掉了，2026-08-05 全量掃描修回）。
-     */
     public void publishRefundCompleted(String caseNo, String orderNo, Long storeId, Long buyerId,
                                         AfterSalePlatformDecisionOutcome outcome,
                                         Long refundAmount, String paymentMethod, String externalRefId) {
@@ -115,20 +91,6 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
                 storeId, orderNo, caseNo);
     }
 
-    /**
-     * {@link #publishRefundCompleted} 的<b>會傳遞失敗 ＋ 零 gRPC</b> 變體。
-     *
-     * <p>issue #2294 後續：{@code RefundResultConsumer} 的 ATM webhook 成功路徑是
-     * 「refund_task → DONE ＋ case → CLOSED(50)」這種<b>永久狀態轉換</b>，重投時
-     * {@code isTerminalState} 直接 ack skip、{@code closeIfNotClosed} CAS 回 0
-     * ⇒ 事件一旦遺失就<b>永遠不會重來</b>（錢已退、訂單卻永遠停在未退款）。
-     * ⇒ 該路徑必須拿得到 publish 的失敗訊號，讓短 tx rollback（《多副本排程搶佔規範》§四 出路 4）。
-     *
-     * <p>{@code principals} 必須由呼叫端<b>在進 tx 之前</b>解析好——本方法內零 gRPC
-     * （出路 4 硬性邊界：tx 內只准有那一列 CAS 與那一次 publish）。
-     *
-     * @return true = domain event 已送出；false = 送出失敗（已記 error log）
-     */
     public boolean tryPublishRefundCompleted(String caseNo, String orderNo, Long storeId, Long buyerId,
                                               AfterSalePlatformDecisionOutcome outcome,
                                               Long refundAmount, String paymentMethod, String externalRefId,
@@ -376,12 +338,6 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
                 storeId, orderNo, caseNo);
     }
 
-
-    /**
-     * {@inheritDoc}
-     *
-     * <p>strict 版：任一側 gRPC 失敗即拋，<b>不降級</b>。只給 tx 外的預先解析用。
-     */
     @Override
     public EventPrincipals resolveEventPrincipals(Long storeId, Long buyerId) {
         Long sellerAccountId = sellerGrpcClient.resolveAccountIdForStore(storeId);
@@ -401,55 +357,23 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
         }
     }
 
-    /**
-     * best-effort 版：維持既有降級語意（seller 失敗回 {@code null}、buyer 失敗回 {@code 0L}），
-     * 供 API 路徑與既有 {@code publishXxx} 呼叫點使用——它們沒有「下一個 tick」，
-     * 不能因為身分反解抖一下就整批失敗。
-     *
-     * <p>抽出來的第二個作用：把「一次事件最多只反解一次」變成結構性事實。
-     * <p>⚠️ 解析結果現在<b>只</b>餵給 domain event payload。{@link #emitSellerAfterSaleUpdated}
-     * 自 2026-09-03 起直接用 store_id（賣家工作區 SSE 的訂閱 topic 就是 store_id 空間），
-     * 不再需要這個反解值。
-     */
     private EventPrincipals resolveBestEffort(Long storeId, Long buyerId) {
         return new EventPrincipals(
                 sellerGrpcClient.resolveAccountIdForStore(storeId),
                 resolveNotifyBuyerAccountId(buyerId));
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>issue #2294 B5/B6/B7：把 {@link #resolveBestEffort} 開放給 API 路徑的呼叫端，
-     * 讓它們也能「tx 外解好、當參數傳進 tx」——降級語意不變，改變的只是<b>解析發生的位置</b>。
-     */
     @Override
     public EventPrincipals resolveEventPrincipalsBestEffort(Long storeId, Long buyerId) {
         return resolveBestEffort(storeId, buyerId);
     }
 
-
-    /**
-     * 統一 case 事件發送（#1226 根治覆蓋缺口）：發 domain event 到 {@code aftersales.events}
-     * + 同步補發賣家工作區 realtime {@code seller.after_sale.updated}。
-     *
-     * <p>所有「會改 case 狀態」的 publisher 方法一律經此 helper，把「補發 realtime」結構性綁定在
-     * 「發 case 事件」這件事上，而非個別方法各自記得呼叫——杜絕日後新增轉換又漏推。
-     * {@code storeId} 缺失時 {@link #emitSellerAfterSaleUpdated} 內部跳過 realtime，
-     * 不影響 domain event 發送。
-     */
     private void publishCaseEvent(String routingKey, Object payload, String eventType,
                                    Long storeId, String orderNo, String caseNo) {
         publish(MqConstants.EXCHANGE_AFTERSALES, routingKey, payload, eventType, orderNo);
         emitSellerAfterSaleUpdated(storeId, orderNo, caseNo);
     }
 
-    /**
-     * {@link #publishCaseEvent} 的會傳遞失敗變體（issue #2294 前置 (i)）。
-     *
-     * <p>回傳值<b>只</b>反映 domain event 的成敗；賣家工作區 realtime 維持 best-effort
-     * （它的漏推有前端 {@code ready.bufferMiss} + REST 全刷兜底，不該讓業務 tx rollback）。
-     */
     private boolean tryPublishCaseEvent(String routingKey, Object payload, String eventType,
                                          Long storeId, String orderNo, String caseNo) {
         boolean ok = tryPublish(MqConstants.EXCHANGE_AFTERSALES, routingKey, payload, eventType, orderNo);
@@ -457,11 +381,6 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
         return ok;
     }
 
-    /**
-     * 發布 seller.after_sale.updated 事件（賣家工作區 realtime invalidation，41 §四之二）。
-     * best-effort：失敗僅記 error，不影響主流程；漏推由前端 {@code ready.bufferMiss} + REST 全刷兜底。
-     * source 固定 {@code after_sale}。{@code storeId} 缺失則跳過（gateway 無法解析 topic）。
-     */
     private void emitSellerAfterSaleUpdated(Long storeId, String orderNo, String caseNo) {
         if (storeId == null || storeId <= 0) {
             return;
@@ -475,20 +394,11 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
                 orderNo);
     }
 
-    /**
-     * best-effort 發佈：失敗僅記錄，呼叫端拿不到訊號。
-     * <b>只給 API 路徑與「事件遺失可自癒」的路徑用</b>；排程 + 永久狀態轉換一律改用
-     * {@link #tryPublish}（issue #2294 前置 (i)）。
-     */
     private void publish(String exchange, String routingKey, Object payload,
                           String eventType, String orderNo) {
         tryPublish(exchange, routingKey, payload, eventType, orderNo);
     }
 
-    /**
-     * 會傳遞失敗的發佈（issue #2294 前置 (i)）：回傳 false 代表事件沒送出去。
-     * 失敗照樣記 error log（觀測性與 best-effort 版一致），差別只在呼叫端拿得到訊號。
-     */
     private boolean tryPublish(String exchange, String routingKey, Object payload,
                                 String eventType, String orderNo) {
         try {
@@ -508,16 +418,6 @@ public class AfterSalesEventPublisherImpl implements AfterSalesEventPublisher {
         return DateTimeUtils.nowUtc().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
     }
 
-    /**
-     * 反解 buyer_id → 登入 principal account_id，供 notification-service 推播路由用
-     * （device_tokens 以登入 account_id 為鍵）。fail-closed 回 0L + error log（不可靜默吞掉，
-     * 0 是安全的「查無此人」路由值，不會誤投給別人）。鏡像 order-service
-     * {@code OrderService.completeOrder} 的 {@code notifyBuyerAccountId} 手法。
-     * buyer_id 8-service rekey Phase 7 新增。
-     *
-     * <p>查無存活買家（{@code unresolved_ids}）時回 0L（{@code PrincipalResolution#principalOrZero}，記 warn），
-     * 不回吐未反解的 raw buyer_id（單體的 buyer_id 與 account_id 是兩個序列，回吐值是另一個帳號）。
-     */
     private Long resolveNotifyBuyerAccountId(Long buyerId) {
         if (buyerId == null) {
             return 0L;

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 農產品認證類型
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum CertificationType implements CodeMeta {
 
     ORGANIC("ORGANIC", "3701", "有機農產品", "有機農業認證"),

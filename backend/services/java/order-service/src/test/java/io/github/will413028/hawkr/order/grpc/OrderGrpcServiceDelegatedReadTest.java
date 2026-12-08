@@ -34,16 +34,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 代行讀取訂單（56 §6.1.10 / §8.1.5）。
- *
- * <p>三件事：遮罩由 order-service 執行而非 Gateway、履約與金流欄位不得出現在代行回應、
- * PII 揭露必須帶 audit_log_id。三者漏掉都不會有錯誤訊號——回應照樣 200。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OrderGrpcServiceDelegatedReadTest {
-
     private static final long STORE_ID = 7001L;
 
     @Mock private OrderService orderService;

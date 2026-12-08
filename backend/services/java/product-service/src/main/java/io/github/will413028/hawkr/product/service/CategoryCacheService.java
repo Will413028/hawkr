@@ -15,21 +15,10 @@ import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 分類表快取服務
- *
- * 整表快取策略：分類表資料量小（幾十～幾百筆），
- * 以 cat:all → Map&lt;Long, CategoryEntity&gt; 的形式快取整張表，
- * 所有讀取操作從快取取，寫入操作清除快取。
- */
 @Service
 public class CategoryCacheService {
-
     private static final ObsLogger log = ObsLogger.forClass(CategoryCacheService.class);
 
-    /**
-     * 分類快取過期時間（2 小時）
-     */
     private static final Duration CATEGORY_TTL = Duration.ofHours(2);
 
     private final StringRedisTemplate redisTemplate;
@@ -44,11 +33,6 @@ public class CategoryCacheService {
         this.categoryRepository = categoryRepository;
     }
 
-    /**
-     * 取得所有分類的 Map（快取優先）
-     *
-     * @return Map&lt;categoryId, CategoryEntity&gt;
-     */
     public Map<Long, CategoryEntity> getAllCategoryMap() {
         try {
             String json = redisTemplate.opsForValue().get(CacheKeyConstants.CATEGORY_ALL);
@@ -83,9 +67,6 @@ public class CategoryCacheService {
         return map;
     }
 
-    /**
-     * 根據 ID 取得分類（從快取）
-     */
     public Optional<CategoryEntity> findById(Long id) {
         if (id == null) {
             return Optional.empty();
@@ -93,9 +74,6 @@ public class CategoryCacheService {
         return Optional.ofNullable(getAllCategoryMap().get(id));
     }
 
-    /**
-     * 根據狀態取得分類列表（從快取過濾）
-     */
     public List<CategoryEntity> findByStatus(String status) {
         return getAllCategoryMap().values().stream()
                 .filter(c -> status.equals(c.getStatus()))
@@ -103,9 +81,6 @@ public class CategoryCacheService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * 根據 parent_id 取得子分類（從快取過濾）
-     */
     public List<CategoryEntity> findByParentId(Long parentId) {
         return getAllCategoryMap().values().stream()
                 .filter(c -> parentId.equals(c.getParentId()))
@@ -113,9 +88,6 @@ public class CategoryCacheService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * 取得頂層分類（parent_id IS NULL）
-     */
     public List<CategoryEntity> findTopCategories() {
         return getAllCategoryMap().values().stream()
                 .filter(c -> c.getParentId() == null)
@@ -123,26 +95,17 @@ public class CategoryCacheService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * 取得所有分類列表（從快取）
-     */
     public List<CategoryEntity> findAll() {
         return getAllCategoryMap().values().stream()
                 .sorted(Comparator.comparing(CategoryEntity::getId))
                 .collect(Collectors.toList());
     }
 
-    /**
-     * 清除分類快取
-     */
     public void evict() {
         safeDelete(CacheKeyConstants.CATEGORY_ALL);
         log.info("evicted", "分類快取已清除");
     }
 
-    /**
-     * best-effort 刪除：Redis 失聯時 log.warn 不拋（02 §2.7.3），不阻斷觸發清除的寫入業務。
-     */
     private void safeDelete(String key) {
         try {
             redisTemplate.delete(key);

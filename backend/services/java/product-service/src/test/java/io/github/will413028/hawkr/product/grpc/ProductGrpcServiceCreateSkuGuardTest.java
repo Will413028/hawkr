@@ -32,26 +32,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 「商品至少一個 SKU」的 gRPC 收斂點（{@code createProduct} 的 skus_count 守衛）。
- *
- * <p><b>它守的是什麼</b>：商品的價格 / 庫存 / 材積全部掛在 SKU 上，零 SKU 商品建出來是
- * 「上架但不可購買」的破損狀態——{@code product.price_min} 為 NULL、{@code stock_qty} 為 0，
- * 而 {@code product_sku.price} 是 {@code BIGINT NOT NULL}，因此
- * <b>{@code price_min IS NULL} ⟺ 零 SKU</b>。整條不變式的維繫靠三件事：本守衛（建立側）、
- * {@code ProductService.updateSkus} 的兩個分支（更新側，見
- * {@code ProductServiceUpdateSkusEmptyListTest}）、以及 Gateway binding 的 {@code min=1}。
- *
- * <p><b>為什麼要有這支測試</b>：守衛整段刪掉之後 maven 全綠——沒有任何東西在守它。而它一旦
- * 消失不會有錯誤訊號：RPC 回 code 0、商品建立成功、只是永遠賣不出去。
- *
- * <p><b>為什麼要斷言「沒有呼叫 productService」</b>：只斷言回傳碼的話，「先建再擋」
- * （建完商品才回 INVALID_PARAM）這種錯誤實作照樣會通過——那會留下一筆孤兒商品。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductGrpcServiceCreateSkuGuardTest {
-
     private static final long STORE_ID = 2685914682L;
 
     @Mock private ProductService productService;
@@ -71,13 +54,6 @@ class ProductGrpcServiceCreateSkuGuardTest {
 
     private Context previousContext;
 
-    /**
-     * 賣家本人路徑要通過 requireAccountType(SELLER)，該檢查讀 gRPC Context。
-     *
-     * <p>同時把「守衛之後」的整條 happy path 都 stub 齊——這是刻意的：守衛被拿掉時，零 SKU 的
-     * 請求必須一路跑到底並回 code 0，紅字才會直指真正的後果（商品被建出來了）。少 stub 任何一段，
-     * 拿掉守衛會炸成 NPE / 500，測試雖然照樣轉紅，但紅的理由是 mock 沒接好，不是不變式被破壞。
-     */
     @BeforeEach
     void attachSellerContext() {
         previousContext = Context.current()

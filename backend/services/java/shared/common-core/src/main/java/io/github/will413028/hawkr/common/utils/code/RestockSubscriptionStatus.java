@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 補貨通知訂閱狀態機（買家對單一商品的補貨訂閱）。`ACTIVE` 為唯一活躍態（partial UNIQUE `(buyer_id, product_id) WHERE status='9501'`）；補貨 fan-out consumer 將 ACTIVE 轉為 `NOTIFIED` 並寫入 `notified_at`（one-shot 模式）；買家主動取消則轉為 `CANCELLED`。NOTIFIED / CANCELLED 行皆保留作審計（不物理刪除），亦不參與 unique constraint，買家可重複訂閱建立新 ACTIVE 行。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum RestockSubscriptionStatus implements CodeMeta {
 
     ACTIVE("ACTIVE", "9501", "活躍中", "已訂閱，等待補貨事件；唯一可被 fan-out consumer 通知的狀態"),

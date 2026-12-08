@@ -29,20 +29,9 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * issue #2294 C1：{@code RefundTaskWorker} 的 claim 從「{@code SET status=PROCESSING} 永久旗標」
- * 改成「推 {@code next_retry_time} 的 lease」。
- *
- * <p>本 worker 在本 issue 之前<b>零測試</b>，claim 閘門的兩條分支都是新覆蓋：
- * <ul>
- *   <li>claim=1（搶到租約）→ 才呼叫 payment {@code CreateRefund}</li>
- *   <li>claim=0（租約由他人持有）→ <b>絕不</b>呼叫 {@code CreateRefund}（真實退款是不可逆副作用）</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class RefundTaskWorkerClaimTest {
-
     @Mock private RefundTaskMapper refundTaskMapper;
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private SellerCancelRequestMapper cancelMapper;
@@ -90,16 +79,6 @@ class RefundTaskWorkerClaimTest {
         verify(paymentGrpcClient, never()).createRefund(anyString(), anyString(), anyString(), anyString());
     }
 
-    /**
-     * issue #2294 P1-1：租約的<b>下界</b>不變式 —— 《多副本排程搶佔規範》§三第 5 步
-     * 「租約長度必須 &gt; 單筆工作的最壞耗時」。
-     *
-     * <p>claim 之後、下一次狀態寫入之前唯一的長工作是 {@code CreateRefund}，其最壞耗時由
-     * {@link PaymentGrpcClient#CREATE_REFUND_DEADLINE_SEC} 封頂。兩個常數任一被單獨調整
-     * （典型誤修：「租約 30 秒好像太長，調短一點」／「deadline 拉長一點比較保險」）
-     * 就會讓租約短於最壞耗時 ⇒ 原持有者還在打 PayUni、租約已到期、下一 tick 直接重做同一筆
-     * ⇒ <b>搶佔等於沒有</b>。這條斷言是那個退化的唯一機械攔截點。
-     */
     @Test
     void claimLease_mustExceedCreateRefundDeadline() {
         org.junit.jupiter.api.Assertions.assertTrue(

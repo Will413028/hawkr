@@ -23,12 +23,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 
-/**
- * AOP advice for RabbitMQ listeners. Extracts observability headers from
- * incoming messages and manages context.
- */
 public class ObsRabbitListenerAdvice implements MethodInterceptor {
-
     private final ObsContext obsContext;
     private final ObsProperties obsProperties;
     private final Tracer tracer;
@@ -120,7 +115,6 @@ public class ObsRabbitListenerAdvice implements MethodInterceptor {
     }
 
     private static class HeadersGetter implements TextMapGetter<Map<String, Object>> {
-
         @Override
         public Iterable<String> keys(Map<String, Object> carrier) {
             return carrier != null ? carrier.keySet() : Collections.emptySet();

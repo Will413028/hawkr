@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 賣家的營業主體類型。⚠️ **正式值域待會計師／法務覆核**（需求書明標）；本表為 Phase 1 的最小可用集合，補值時只改本檔再 generate.sh，不動 schema（欄位為 varchar(32)，無 CHECK）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum SellerTaxEntityType implements CodeMeta {
 
     FARMER("FARMER", "FARMER", "農漁民／農戶", "個人從事農林漁牧生產"),

@@ -22,16 +22,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 重開店 regression（2026-07-15）：getProduct 的擁有權判斷必須讀
- * request.store_id（gateway 已解析的 store surrogate id），不可讀
- * GrpcAuthContext（請求進入時的原始 JWT accountId）——兩者在賣家重開過店時
- * 會分岔，讀錯會讓賣家看不到自己非上架中的商品。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductGrpcServiceGetProductOwnerTest {
-
     @Mock private ProductService productService;
     @Mock private ProductProtoConverter protoConverter;
     @Mock private io.github.will413028.hawkr.product.service.ProductCacheService cacheService;

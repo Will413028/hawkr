@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Outbox pattern 投遞狀態，由 payment 與 order 共用。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum OutboxEventStatus implements CodeMeta {
 
     PENDING("PENDING", "8221", "待投遞", "待 MQ 投遞"),

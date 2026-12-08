@@ -20,14 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * buyer_id 8-service rekey Phase 7: discriminating test for the
- * notify_buyer_account_id reverse-resolve fix. Uses divergent buyer_id/account_id
- * values (buyer_id != account_id) — a same-value test cannot distinguish the bug
- * from the fix.
- */
 class AfterSalesEventPublisherImplNotifyFieldTest {
-
     @Test
     @DisplayName("publishCaseAutoRejected resolves buyer_id to login account_id in notify_buyer_account_id (discriminating)")
     void publishCaseAutoRejected_resolvesBuyerIdForNotification() throws Exception {

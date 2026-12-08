@@ -46,13 +46,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 訂單金額上限（{@link OrderAmountLimit#ORDER_MAX_AMOUNT}）：confirm 對超過者回 ORDER_AMOUNT_EXCEEDS_LIMIT，恰好等於上限放行。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OrderAmountLimitConfirmTest {
-
     private static final long STORE_ID = 2685914682L;
     private static final long BUYER_ID = 2623900520L;
     private static final String SKU_ID = TestIds.id(5001L).toString();

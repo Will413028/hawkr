@@ -16,35 +16,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * §5.3.10.3 退貨 24 小時預警 Scheduler（2026-05-22 新增；2026-06-15 加入待寄回分支）。
- *
- * <p>每 5 分鐘掃描三類 case，發送剩 24h 預警 FCM：
- * <ul>
- *   <li>{@code status='26' AND warned_store_pickup_24h_at IS NULL AND store_pickup_deadline_at 在 (now, now+24h]}
- *       —— 超商待取，推給賣家</li>
- *   <li>{@code status='27' AND warned_confirm_receipt_24h_at IS NULL AND auto_confirm_at 在 (now, now+24h]}
- *       —— 確認收貨，推給賣家</li>
- *   <li>{@code status='20' AND warned_ship_back_24h_at IS NULL AND ship_back_deadline_at 在 (now, now+24h]}
- *       —— 待寄回 D-1，推給買家（2026-06-15 新增）</li>
- * </ul>
- *
- * <p><b>搶佔語意：例外 B（issue #2294 A1–A3，見《多副本排程搶佔規範》§四）</b>——本排程<b>不加</b>
- * 任何 DB 搶佔，順序是 <b>publish → 成功後才 stamp</b>：
- * <ul>
- *   <li>{@code warned_*_24h_at} 已<b>不是</b>冪等閘門，只是<b>事後記錄</b>（成功發過的下次不必再撈，屬效率優化）。
- *       因此 {@code NULL} 不再保證「沒發過」——stamp 失敗時就會是 NULL 但已發。</li>
- *   <li>publish 失敗（{@code tryPublishCaseTransitionWithContext} 回 false）即<b>不 stamp</b>，
- *       下一輪重發——這正是換順序要換到的東西（舊順序下 publish 失敗＝該筆預警永久遺失）。</li>
- *   <li>跨 pod／重複 tick 的重複投遞由 notification 端 {@code notifications_inbox_dedup_idx}
- *       （{@code reference_id = case_return_*_24h_#{case_no}}，不含日期）吸收，收件匣仍只有一則。</li>
- * </ul>
- * ⚠️ 不要把這個順序推廣到本服務其他排程：例外 B 只授權移動「事後記錄」，
- * 移動業務狀態轉換會讓 CAS affected=0 變成「事件說了一件沒發生的事」（設計書 09 §5.3.10.5）。
- */
 @Component
 public class ReturnTwentyFourHourWarnScheduler {
-
     private static final ObsLogger log = ObsLogger.forClass(ReturnTwentyFourHourWarnScheduler.class);
 
     private static final int BATCH_LIMIT = 200;
@@ -155,11 +128,6 @@ public class ReturnTwentyFourHourWarnScheduler {
         log.info("ReturnTwentyFourHourWarnScheduler.confirmWarn.done", "送出 FCM 數=" + sent);
     }
 
-    /**
-     * §5.3.10.3 待寄回 D-1 預警掃描分支（2026-06-15 新增）。
-     * 條件：status='20' AND warned_ship_back_24h_at IS NULL AND ship_back_deadline_at 在 (now, now+24h]。
-     * 推送目標 = 買家（與 26/27 分支推給賣家不同）。
-     */
     private void scanShipBackWarn(LocalDateTime now, LocalDateTime cutoff) {
         List<String> candidates = caseMapper.findShipBack24hWarnCandidates(now, cutoff, BATCH_LIMIT);
         if (candidates.isEmpty()) return;

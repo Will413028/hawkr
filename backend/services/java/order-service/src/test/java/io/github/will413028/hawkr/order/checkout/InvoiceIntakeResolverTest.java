@@ -12,21 +12,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 結帳發票採集的映射與 fail-fast 驗證（58 號 §5.4.3 DDL、§6.1.2(b)、§7.1.2 步驟 1）。
- *
- * <p><b>本檔守的第一件事是「選填」</b>：{@code hawkr_buyer} 已上架 App 直接呼叫
- * {@code /app/checkout/confirm} 且完全不知道 {@code invoice} 這個欄位存在
- * ⇒ 把它改成必填會立刻打爛線上結帳。鑑別力：把 {@code resolve} 對
- * {@code hasInvoice == false} 改成拋例外 ⇒ {@code OptionalBlock#omittedBlockFallsBackToBuyerDefault} 轉紅。
- *
- * <p>第二件是<b>值域必須落在 DDL 的 CHECK 之內</b>：這裡產出的每一組
- * {@code (invoice_kind, carrier_selection_mode, …)} 都要能通過 {@code chk_ois_*}。
- * 產出違反 CHECK 的組合不會在這裡失敗，會在建單交易內炸 23514——買家看到 500 而不是可修正的 9305。
- * DDL 那一側由 {@code OrderInvoiceSnapshotConstraintIT} 用真 PostgreSQL 守。
- */
 class InvoiceIntakeResolverTest {
-
     private static CheckoutInvoiceRequest.Builder req() {
         return CheckoutInvoiceRequest.newBuilder();
     }
@@ -44,7 +30,6 @@ class InvoiceIntakeResolverTest {
     @Nested
     @DisplayName("選填：沒帶 invoice 區塊的路徑必須永遠成立（線上 App 走的就是它）")
     class OptionalBlock {
-
         @Test
         @DisplayName("整包省略 → B2C ＋ USE_BUYER_DEFAULT，其餘欄位全 null")
         void omittedBlockFallsBackToBuyerDefault() {
@@ -84,7 +69,6 @@ class InvoiceIntakeResolverTest {
     @Nested
     @DisplayName("三選一的映射（chk_ois_exclusive／chk_ois_pref_pair／chk_ois_donation_pair）")
     class TargetMapping {
-
         @Test
         @DisplayName("統編＋抬頭 → B2B ＋ NONE（chk_ois_b2b 三個條件同時成立）")
         void taxIdMapsToB2b() {
@@ -148,7 +132,6 @@ class InvoiceIntakeResolverTest {
     @Nested
     @DisplayName("格式 fail-fast（9305）——讓買家當場改，而不是建單交易內炸 23514")
     class Format {
-
         @Test
         @DisplayName("統編非 8 碼數字")
         void malformedTaxId() {
@@ -204,7 +187,6 @@ class InvoiceIntakeResolverTest {
     @Nested
     @DisplayName("notify_email：漏了它，invoice_documents.recipient_email 恆空、通知寄不出去而不報錯")
     class NotifyEmail {
-
         @Test
         @DisplayName("合法信箱原樣帶下去（缺這一欄 ＝ §5.4.3 DDL 的漏列，本案補上）")
         void validEmailIsCarried() {

@@ -18,17 +18,9 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * #2820：商品軟刪必須連帶撤回該商品**待審**的認證申請。
- *
- * <p>修復前 {@code softDeleteProduct} 的七個步驟完全不觸及
- * {@code product_certification_application}，而 19 §8.3 明令禁止掃 PENDING 的排程
- * ⇒ {@code SUBMITTED} 的申請永久留在 ADM 待審佇列，沒有任何路徑會收掉。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductServiceCertificationCascadeTest {
-
     @Mock ProductRepository productRepository;
     @Mock ProductCacheService cacheService;
     @Mock ProductRevalidationService productRevalidationService;

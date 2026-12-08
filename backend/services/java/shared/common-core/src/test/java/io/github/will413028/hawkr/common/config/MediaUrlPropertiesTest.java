@@ -4,14 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * MediaUrlProperties 單元測試。
- *
- * 重點：buildUrl(objectKey) 走 Image Gateway 原圖契約（base + "/i/original/" + objectKey，49 §6.1/§6.5）；
- * 另覆蓋 preset 變體（base + "/i/{preset}/" + objectKey）。
- */
 class MediaUrlPropertiesTest {
-
     private MediaUrlProperties props(String baseUrl) {
         MediaUrlProperties p = new MediaUrlProperties();
         p.setBaseUrl(baseUrl);

@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""RabbitMQ definitions export（dev+prod 兩份）→ canonical topology.json + drift report。
-raw export 含 password_hash，只在 scratchpad 使用；輸出 topology.json 不含任何 credential。"""
 import argparse
 import json
 

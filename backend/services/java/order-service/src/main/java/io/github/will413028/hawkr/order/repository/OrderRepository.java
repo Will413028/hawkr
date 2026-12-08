@@ -22,14 +22,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface OrderRepository extends BaseMapper<OrderEntity> {
-
     @Select("SELECT * FROM orders WHERE order_no = #{orderNo}")
     OrderEntity findByOrderNo(@Param("orderNo") String orderNo);
 
     @Select("SELECT * FROM orders WHERE order_no = #{orderNo} FOR UPDATE")
     OrderEntity findByOrderNoForUpdate(@Param("orderNo") String orderNo);
 
-    /** 取賣家 store_id（[B-207] #1181：seller workspace realtime emit 用，scalar projection 非 Entity） */
     @Select("SELECT store_id FROM orders WHERE order_no = #{orderNo}")
     Long findStoreIdByOrderNo(@Param("orderNo") String orderNo);
 
@@ -64,10 +62,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
     """)
     long countByUserIdAndStatus(@Param("buyerId") long buyerId, @Param("statusList") List<String> statusList);
 
-    /**
-     * 買家各 OrderStatus 原始筆數（GROUP BY status，筆數為 0 的狀態不回）
-     * WHERE 條件必須與 countByUserIdAndStatus 完全一致（僅 buyer_id），SSOT 見 03 §2.1
-     */
     @Select("""
         SELECT status, COUNT(*) AS count
         FROM orders
@@ -76,25 +70,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     List<OrderStatusCountResult> countMyOrdersGroupByStatus(@Param("buyerId") long buyerId);
 
-    /**
-     * 賣家訂單列表與筆數共用的 WHERE 片段（56 號設計書 §6.1.10）。
-     * <p>
-     * 分頁是手寫 LIMIT/OFFSET ＋ 獨立 COUNT，兩句 SQL 的條件一旦分岔，total 就會與 records
-     * 對不上（前端翻頁看到空白頁，且不會報錯）。這裡用編譯期常數把片段共用出去，讓「兩邊一致」
-     * 由結構保證而不是靠人眼比對；{@code OrderRepositorySellerFilterSqlTest} 另從渲染後的 SQL
-     * 反向釘住這條不變式，防止之後有人把片段就地展開回其中一句。
-     * <p>
-     * ⚠️ <b>keyword 的比對範圍恰為 order_no、recipient_name，以及 order_items 的 product_name／
-     * sku_name 四者，不得加入 recipient_phone 或完整 shipping_address。</b>
-     * 判準是「列表投影看得到的才可以搜」：收件人姓名在賣家與代行的列表投影裡本來就未遮罩顯示
-     * （代行投影只把地址遮到縣市區），搜尋它只是省去翻頁；而電話這支列表 RPC 從不回傳、
-     * 地址也只給到縣市區 ⇒ 拿它們當搜尋條件等於造出一支 oracle——輸入一個值看有沒有命中，
-     * 就能在完全不揭露該值的前提下確認它存在，而且不會留下 ORDER_PII_REVEAL 稽核紀錄
-     * （56 號設計書 §8.1.5／A16）。
-     * <p>
-     * 訂單編號是 "O" + 9 位數字（TSID 取模，不含日期、不遞增），故只能 {@code ILIKE '%q%'}，
-     * prefix 匹配沒有意義。品名走 order_items 半連接而非 JOIN，避免一單多品時列表出現重複列。
-     */
     String SELLER_ORDER_FILTER = """
             WHERE store_id = #{q.storeId}
               AND buyer_id != #{q.storeId}
@@ -168,10 +143,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("status") String status
     );
 
-    /**
-     * 付款成功：原子更新狀態 + 付款資訊（status/transaction_id/pay_time/payment_method）
-     * 僅當 status = PENDING_PAYMENT('0') 時才更新，避免 updateById 全欄位覆蓋問題
-     */
     @Update("""
         UPDATE orders
         SET status = #{newStatus},
@@ -191,10 +162,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("paymentMethod") String paymentMethod
     );
 
-    /**
-     * 條件式狀態更新（多種合法舊狀態）：僅當當前狀態在允許清單內時才更新
-     * 用於退款等可從多種狀態轉換的場景
-     */
     @Update("""
         <script>
         UPDATE orders SET status = #{newStatus}, updated_at = NOW()
@@ -231,14 +198,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("cancelled") String cancelled
     );
 
-    /**
-     * 根據 checkout_id 查詢訂單（冪等檢查用）
-     * 排除已取消訂單，允許使用者取消後以相同 checkout_id 重新下單
-     * <p>
-     * checkout_id 上沒有唯一約束（同一個 checkout_id 取消後可再建單），所以 LIMIT 1 是從一個
-     * 可能不只一列的集合裡挑一列——沒有 ORDER BY 就是任意挑，冪等重試會回到不同的訂單號。
-     * 取最新一筆才對應「這個結帳最後成立的訂單」。
-     */
     @Select("""
         SELECT * FROM orders
         WHERE checkout_id = #{checkoutId} AND status != '80'
@@ -250,10 +209,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
     @Select("SELECT * FROM orders WHERE acceptance_id = #{acceptanceId}")
     OrderEntity findByAcceptanceId(@Param("acceptanceId") Long acceptanceId);
 
-    /**
-     * 反查 buyer 是否已有 PENDING_PAYMENT 訂單包含當前任一 sku（03 §5.1.2）
-     * 用於 CartService.CheckoutLock 失敗時分流：有 → ORDER_ALREADY_CREATED(4092)；無 → CHECKOUT_LOCK_FAILED(6005)
-     */
     @Select("""
         <script>
         SELECT o.* FROM orders o
@@ -274,9 +229,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("skuIds") List<UUID> skuIds
     );
 
-    /**
-     * 查詢已超時的待付款訂單
-     */
     @Select("""
         SELECT * FROM orders
         WHERE status = '0'
@@ -287,10 +239,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     List<OrderEntity> findExpiredPendingOrders();
 
-    /**
-     * §5.9 賣家完成處理（CVS 取號 / 宅配叫件成功）→ 清空 processing_deadline
-     * 冪等：僅當 processing_deadline IS NOT NULL 時才更新（避免無謂寫入）
-     */
     @Update("""
         UPDATE orders
         SET processing_deadline = NULL,
@@ -337,10 +285,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
                 ReceiptStatus.PENDING.value());
     }
 
-    /**
-     * 查詢已到期的已送達訂單（待自動完成）。
-     * 暫停中（countdown_paused_at IS NOT NULL）的訂單跳過，03 §5.8。
-     */
     @Select("""
         SELECT * FROM orders
         WHERE status = '40'
@@ -352,10 +296,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     List<OrderEntity> findAutoCompleteOrders(@Param("limit") int limit);
 
-    /**
-     * 暫停自動完成倒數（03 §5.8）。
-     * 冪等：僅當 status=40 且尚未暫停時生效。
-     */
     @Update("""
         UPDATE orders
         SET countdown_paused_at = NOW(),
@@ -367,11 +307,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     int pauseCountdown(@Param("orderNo") String orderNo);
 
-    /**
-     * 恢復自動完成倒數（03 §5.8）。
-     * stopwatch 模式：auto_complete_at += (NOW - countdown_paused_at)；恢復後清空 countdown_paused_at。
-     * 冪等：僅當 status=40 且暫停中時生效。
-     */
     @Update("""
         UPDATE orders
         SET auto_complete_at = auto_complete_at + (NOW() - countdown_paused_at),
@@ -383,9 +318,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     int resumeCountdown(@Param("orderNo") String orderNo);
 
-    /**
-     * 對帳兜底（03 §5.8.7）：暫停早於 thresholdAt 的訂單，由 worker 反查 AfterSales 確認是否需要恢復。
-     */
     @Select("""
         SELECT order_no FROM orders
         WHERE status = '40'
@@ -396,10 +328,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     List<String> scanStalledPausedOrders(@Param("thresholdAt") LocalDateTime thresholdAt, @Param("limit") int limit);
 
-    /**
-     * 確認收貨或自動完成：DELIVERED(40) → COMPLETED(50)
-     * 冪等：僅當 status = DELIVERED(40) 時才更新
-     */
     default int completeDeliveredOrder(String orderNo, String confirmType, String receiptPhotoKeys) {
         return completeDeliveredOrderByStatus(orderNo, confirmType, receiptPhotoKeys,
                 OrderStatus.COMPLETED.value(), OrderStatus.DELIVERED.value(),
@@ -444,9 +372,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("receiptStatus") String receiptStatus
     );
 
-    /**
-     * 遞增付款嘗試次數
-     */
     @Update("""
         UPDATE orders
         SET payment_attempts = COALESCE(payment_attempts, 0) + 1,
@@ -455,52 +380,17 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
         """)
     int incrementPaymentAttempts(@Param("orderNo") String orderNo);
 
-    /**
-     * 標記訂單已評論（冪等：僅 is_reviewed = FALSE 時更新）
-     */
     @Update("UPDATE orders SET is_reviewed = TRUE, updated_at = NOW() WHERE order_no = #{orderNo} AND is_reviewed = FALSE")
     int markReviewed(@Param("orderNo") String orderNo);
 
-    /**
-     * 寫入訂單評論快照（訂單層級單一）。most-recent-wins：僅當尚無快照、或新評論的 createdAt
-     * 晚於現存快照時才覆寫，確保訂單詳情顯示「最近一筆」商品評論（不受 MQ 到達順序影響）。
-     * 評論不可改/刪 → 凍結快照，重送同事件不覆寫（03 設計書 §6.1 / §8.9）。
-     */
     @Update("UPDATE orders SET review = #{review,jdbcType=OTHER,typeHandler=io.github.will413028.hawkr.order.config.typehandler.ReviewSnapshotTypeHandler}, updated_at = NOW() "
             + "WHERE order_no = #{orderNo} AND (review IS NULL OR (review->>'createdAt') < #{createdAt})")
     int updateOrderReview(@Param("orderNo") String orderNo, @Param("review") ReviewSnapshot review, @Param("createdAt") String createdAt);
 
-    /**
-     * 消費紀錄（買家會員卡 / 賣家顧客消費明細）納入的訂單狀態（SSOT，三支查詢共用）。
-     * <p>
-     * <b>COMPLETED(50)</b>：買家確認收貨的正常已完成消費。
-     * <b>PARTIALLY_REFUNDED(60)</b>：CodeMeta「唯一進入轉移 = 50→60」，且本 repository
-     * 的 {@link #applyPartialRefundByStatus} 也只有 {@code status = CASE WHEN status = '50'}
-     * 這一條路徑會寫成 60——所以 60 在語意上就是「一筆已完成的消費，事後退了部分款」，
-     * 漏掉它會讓買家自己退過款的那幾筆整個從消費紀錄消失。
-     * <p>
-     * <b>刻意不含 FULLY_REFUNDED(70)</b>，兩個獨立理由：
-     * <ol>
-     *   <li>70 可由 10/20/30/32/35/40/50/60 任一狀態進入
-     *       （AfterSalesRefundEventHandler.applyFullRefund 的 allowedStatuses），
-     *       不等於「已完成的消費」——可能是付了款根本沒收到貨就整筆退掉；</li>
-     *   <li>更關鍵：FULL 路徑<b>不維護</b> {@code refund_total_amount}（applyFullRefund 只做
-     *       狀態 CAS），納入只會顯示「金額 X／退回 0」這種錯誤資訊。crm-service 也是同一個
-     *       判斷（{@code crm.go}「FULL_REFUND does not trust order-service's
-     *       refund_total_amount (known unreliable on that path)」）。</li>
-     * </ol>
-     */
     private static List<String> spendingRecordStatuses() {
         return List.of(OrderStatus.COMPLETED.value(), OrderStatus.PARTIALLY_REFUNDED.value());
     }
 
-    /**
-     * 查詢買家在各賣家的累計消費金額與累計退款額
-     * 用於買家「會員卡」清單。狀態集合見 {@link #spendingRecordStatuses()}。
-     * <p>
-     * total_spending 是<b>毛額</b>（不扣退款），total_refund 另欄回傳——與明細列表的
-     * 「金額 / 退回」兩欄同語意，逐列相加即等於這裡的兩個總和，前端不會加不起來。
-     */
     default List<BuyerMerchantSummaryResult> findBuyerMerchantSummary(long buyerId) {
         return findBuyerMerchantSummaryByStatuses(buyerId, spendingRecordStatuses());
     }
@@ -524,10 +414,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("statuses") List<String> statuses
     );
 
-    /**
-     * 查詢買家在特定賣家的消費紀錄（含折扣與已完成退款金額）
-     * 用於買家「消費紀錄」明細與賣家 CRM 顧客消費紀錄。狀態集合見 {@link #spendingRecordStatuses()}。
-     */
     default List<BuyerSellerOrderResult> findBuyerOrdersForSeller(long buyerId, long storeId, int size, int offset) {
         return findBuyerOrdersForSellerByStatuses(buyerId, storeId, spendingRecordStatuses(), size, offset);
     }
@@ -554,7 +440,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("offset") int offset
     );
 
-    /** 與 {@link #findBuyerOrdersForSeller} 必須同一組狀態，否則 total 與 records 對不上、分頁破掉。 */
     default long countBuyerOrdersForSeller(long buyerId, long storeId) {
         return countBuyerOrdersForSellerByStatuses(buyerId, storeId, spendingRecordStatuses());
     }
@@ -599,12 +484,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("statuses") List<String> statuses
     );
 
-    /**
-     * 賣家工作台 Dashboard 桶 count（03 §2.1 SSOT）：status IN(statuses) 且 order_no 不在 excludeOrderNos。
-     * <p>
-     * excludeOrderNos 為被售後覆蓋（active ∪ terminal-override）需從生命週期三桶排除的訂單；
-     * 空集合時不加 NOT IN 條件。用於 pending / in_progress / completed 第一段。
-     */
     @Select("""
         <script>
         SELECT COUNT(*) FROM orders
@@ -628,13 +507,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("excludeOrderNos") List<String> excludeOrderNos
     );
 
-    /**
-     * 賣家工作台 Dashboard completed 第二段（03 §2.1 SSOT）：order_no IN(includeOrderNos) 且 status IN(statuses)。
-     * <p>
-     * includeOrderNos 為 terminal-override 售後（已排除 active）的訂單；statuses 傳生命週期非終態集
-     * {10,20,30,32,35,40}，把「售後已結但 order.status 尚未達終態」的訂單補入 completed。
-     * includeOrderNos 空集合時回 0（AND 1=0）。
-     */
     @Select("""
         <script>
         SELECT COUNT(*) FROM orders
@@ -663,10 +535,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("statuses") List<String> statuses
     );
 
-    /**
-     * 查詢近 N 天營收排名前 N 的賣家
-     * 用於推薦商家 API
-     */
     @Select("""
         <script>
         SELECT store_id,
@@ -689,15 +557,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("statuses") List<String> statuses
     );
 
-    /**
-     * 近 N 天各店的訂單統計（ListStoreOrderStats，單體 discovery 推薦排行用）。
-     * 成立訂單（qualifying）= status IN #{qualifyingStatuses}（已付款、未取消、未全額退款；與
-     * findTopSellersByRevenue 同一組狀態集合，部分退款仍是成立的購買），時間窗以付款時間 {@code pay_time} 計；
-     * 賣家取消 = status = #{cancelledStatus} 且 cancel_by_role = #{sellerRole}，時間窗以取消時間
-     * {@code cancelled_at} 計。兩個條件互斥（一筆訂單只有一個狀態），所以 FILTER 只看狀態、時間窗在 WHERE。
-     * 只回至少有一筆成立或賣家取消訂單的店；以 store_id 升冪做 keyset 分頁（store_id &gt; #{afterStoreId}，
-     * 0＝從頭；store_id 是 BIGINT，游標與排序同為數值比較）。
-     */
     @Select("""
         <script>
         SELECT store_id,
@@ -737,13 +596,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("sellerRole") String sellerRole
     );
 
-    /**
-     * 單店在時間窗 [startMs, endMs)（Unix ms）內的成立訂單統計（GetStorePeriodOrderStats，單體賣家儀表板用）。
-     * 成立訂單與 findStoreOrderStats 同一組狀態集合（#{qualifyingStatuses}），時間窗以付款時間 {@code pay_time} 計；
-     * 不排除自買單（與 findStoreOrderStats 一致）。營收 = 實付金額 total_actual_amount 減去已完成的退款金額
-     * refund_total_amount（NOT NULL DEFAULT 0；部分退款在進行中狀態也會累加），所以部分退款的訂單只計實際收到的部分。
-     * 時間以毫秒傳入、由資料庫轉成 timestamptz，不依賴 JDBC 連線的時區。沒有符合的訂單時回一列全為 0。
-     */
     @Select("""
         <script>
         SELECT COUNT(*)                                                   AS qualifying_orders,
@@ -780,10 +632,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("cancelByRole") String cancelByRole
     );
 
-    /**
-     * Buyer 自願取消未付款訂單：CAS 狀態更新 + cancel_by_role='BUYER'（cancel_reason / cancel_remark 留 NULL，03 §5.3.1）
-     * ＋ cancelled_at 結案時間（issue #2471，理由見 {@link #cancelOrderInternalCas}）
-     */
     @Update("""
         UPDATE orders SET status = #{newStatus}, cancel_by_role = 'BUYER',
             cancelled_at = NOW(), updated_at = NOW()
@@ -807,11 +655,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("cancelReason") String cancelReason
     );
 
-    /**
-     * 賣家停權批次取消未付款單掃描（03 §5.1a.2）：查該賣家全部 {@code PENDING_PAYMENT(0)} 訂單號。
-     * 逐筆走 {@code PaymentEventHandler.cancelExpiredOrderInTx}，繼承悲觀鎖 + CAS 全部既有防護，
-     * 本查詢僅負責「挑出候選 orderNo」，非最終取消判定（CAS 於取消當下才鎖定真實狀態）。
-     */
     @Select("""
         SELECT order_no FROM orders
         WHERE store_id = #{storeId}
@@ -821,10 +664,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("storeId") long storeId,
             @Param("status") String status);
 
-    /**
-     * Coupon Reserve 成功後回填 coupon_instance_id（冪等：僅當欄位為 NULL 時寫入）。
-     * 03 §2.1 INV-3：只動 coupon_instance_id 一個欄位，避免 updateById 全欄位覆蓋。
-     */
     @Update("""
         UPDATE orders
         SET coupon_instance_id = #{instanceId},
@@ -837,12 +676,6 @@ public interface OrderRepository extends BaseMapper<OrderEntity> {
             @Param("instanceId") String instanceId
     );
 
-    /**
-     * 賣家停權 IM 訂單關聯回填（14 號設計書 §6.5.1 路徑②／§6.5.2）：
-     * 反查買賣雙方之間「關聯」訂單的最近一筆 order_no。
-     * 判準 status NOT IN (0,80)：排除 PENDING_PAYMENT(0) 與 CANCELLED(80)，
-     * 其餘（PAID 10 ～ FULLY_REFUNDED 70）皆算關聯。取最近一筆即可（HasOrderBetween 只需 bool + 參考單號）。
-     */
     @Select("""
         SELECT order_no FROM orders
         WHERE buyer_id = #{buyerId}

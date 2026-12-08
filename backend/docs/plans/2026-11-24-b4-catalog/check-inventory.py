@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""B4 inventory gate: no empty 去向／對照 cell, every CD has a 處置 line.
-
-Usage: check-inventory.py [path ...]
-Without arguments it checks the four inventories next to this script.
-Files with "CDn. **" items (defects.md style) are checked for a non-empty
-"   - 處置：" line under each item; everything else for tables whose last
-header cell is 去向 or 對照 (integration-tests.md).
-"""
 import os
 import re
 import sys

@@ -1,9 +1,3 @@
-"""Compare `pnpm knip --reporter json` against knip-baseline.json.
-
-Findings are keyed by (category, file, name); line/column are ignored.
-  python3 knip-diff.py --normalize < raw.json > knip-baseline.json
-  pnpm -s knip --reporter json | python3 knip-diff.py   # exit 1 on new findings
-"""
 import json, pathlib, sys
 
 def keys(raw):

@@ -37,23 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code GetOrderInvoiceSnapshotInternal}（58 號 §7.1.2 步驟 5 ①）。
- *
- * <p>三件事在守：
- * <ol>
- *   <li><b>internal-only</b>：它把整張訂單的品項與買家發票選擇一次吐出來，沒有任何買家授權檢查
- *       （因為呼叫端不是使用者）。少了 {@code isInternalCall()} 這道閘門，任何持有 JWT 的買家
- *       都能用別人的 order_no 讀走別人的訂單明細——<b>而它不會報錯</b>。</li>
- *   <li><b>查無訂單／查無快照一律回非 0</b>：proto 註解逐字要求。回 {@code code=0} ＋ 空 data
- *       會讓 invoice-service 把它當成「這張訂單沒有品項」而開出一張金額為 0 的發票，
- *       而發票開出去不可回收。</li>
- *   <li><b>22 個欄位逐項對帳</b>：所有數值是字串、金額取自 {@code orders}（不是請求）、
- *       {@code discount_funding} 恆空（order-service 判不出來，呼叫端必須 fail-closed）。</li>
- * </ol>
- */
 class OrderInvoiceSnapshotInternalTest {
-
     private static final String ORDER_NO = "O20260830001";
     private OrderRepository orderRepository;
     private OrderItemRepository orderItemRepository;
@@ -75,7 +59,6 @@ class OrderInvoiceSnapshotInternalTest {
         orderItemRepository = mock(OrderItemRepository.class);
         invoiceSnapshotRepository = mock(OrderInvoiceSnapshotRepository.class);
     }
-
 
     private static OrderEntity order(String merId) {
         OrderEntity o = new OrderEntity();
@@ -115,11 +98,9 @@ class OrderInvoiceSnapshotInternalTest {
         return i;
     }
 
-
     private record Result(GetOrderInvoiceSnapshotInternalResponse response, Throwable error) {
     }
 
-    /** 以「內部呼叫」情境跑一次；internal=false 時模擬使用者面呼叫。 */
     private Result call(OrderGrpcService service, boolean internal) {
         AtomicReference<GetOrderInvoiceSnapshotInternalResponse> resp = new AtomicReference<>();
         List<Throwable> errors = new ArrayList<>();
@@ -147,7 +128,6 @@ class OrderInvoiceSnapshotInternalTest {
 
         return new Result(resp.get(), errors.isEmpty() ? null : errors.get(0));
     }
-
 
     @Test
     @DisplayName("非內部呼叫一律 PERMISSION_DENIED（少了這道閘門＝任何買家可讀走任何訂單的明細，且不報錯）")

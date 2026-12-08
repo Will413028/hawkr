@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 品項行的課稅別。Phase 1 每一行都複製賣家的 default_tax_category（唯一合法來源是 ADM 依核定函所填的單一稅別），因此一張文件內必然同值。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceTaxCategory implements CodeMeta {
 
     TAXABLE("TAXABLE", "1", "應稅", "稅率 5%；Phase 1 的預設值"),

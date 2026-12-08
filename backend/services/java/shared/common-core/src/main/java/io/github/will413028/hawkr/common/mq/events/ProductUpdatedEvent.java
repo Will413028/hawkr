@@ -10,17 +10,12 @@ import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 
-/**
- * Event published when a product is updated.
- * Consumers: cart-service (update cached prices).
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class ProductUpdatedEvent extends BaseEvent {
-
     private Long productId;
     private Long sellerAccountId;
     private String productName;

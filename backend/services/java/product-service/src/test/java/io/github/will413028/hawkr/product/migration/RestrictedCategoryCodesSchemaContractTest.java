@@ -20,45 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@code V19__add_product_sku_restricted_category_codes.sql} 的 schema 契約釘樁
- * （66 號詳細設計書 §5.1.9 ②：禁運品／品類守門的 SKU 標記欄）。
- *
- * <p><b>它證明什麼</b>：那一欄、它的 {@code NOT NULL DEFAULT '[]'}、以及把「值域尚未定案」
- * 翻譯成 fail-closed 的那條 CHECK，確實出現在 migration 的 <b>DDL</b> 裡；
- * 而且 entity 側真的接上了對應的 TypeHandler。
- *
- * <p><b>為什麼這一支非釘不可</b>：本波這一欄<b>零程式碼消費者</b>
- * （寫入者是 66 §5.1.9 ③ 的賣家上架 UI、讀取者是 §7.4 道 6 的結帳檢查，都在後續波次）
- * ⇒ 沒有任何 service／mapper 會因為欄位打錯、CHECK 被拿掉而編譯失敗或測試轉紅。
- * 在那兩件接上來之前，這支測試是這份 DDL 唯一的自動化守門。
- *
- * <p>🔴 <b>斷言跑在「剝掉 {@code --} 註解」的 DDL 上（{@link #CODE}）</b>：
- * 那份 migration 的註解<b>刻意</b>寫出了它現在不該做的事
- * （UP-4 定案後才該出現的 {@code jsonb_array_elements_text} 逐值列舉範例）。
- * 直接對全文比對的話，否定斷言會被自己的說明文字打成假紅，
- * 肯定斷言則可能被一段描述性註解餵飽而假綠——兩個方向都會壞。
- * {@link #註解剝除器本身有效()} 就是那個剝除器的對照組。
- *
- * <p><b>它不證明什麼（誠實標註）</b>：這是對 SQL <b>字面</b>的斷言，不是對 PostgreSQL
- * 執行結果的斷言——product-service 沒有 DB 測試基礎設施（testcontainers 只在
- * cart／aftersales／coupon）。它擋得住「有人把欄位或 CHECK 刪掉或改掉」這個回歸；
- * 擋不住「這段 DDL 在真的 PostgreSQL 上跑不起來」。
- *
- * <p>🔴 所有期望值一律<b>硬寫字面值</b>：期望值若來自被測檔案自己（或它引用的常數），
- * 這支測試就只是在自己跟自己對，必然全綠。
- */
 @DisplayName("V19 product_sku.restricted_category_codes schema 契約")
 class RestrictedCategoryCodesSchemaContractTest {
-
     private static final String MIGRATION_RESOURCE =
             "db/migration/V19__add_product_sku_restricted_category_codes.sql";
     private static final String MIGRATION_PATH = "src/main/resources/" + MIGRATION_RESOURCE;
 
-    /** 原始檔內容。 */
     private static final String RAW = readMigration();
 
-    /** 🔴 剝掉 {@code --} 註解、再把空白壓成單一空格的「純 DDL」視圖。所有 DDL 斷言都跑在它上面。 */
     private static final String CODE = stripLineComments(RAW).replaceAll("\\s+", " ");
 
     private static String readMigration() {
@@ -83,7 +52,6 @@ class RestrictedCategoryCodesSchemaContractTest {
         }
     }
 
-    /** 逐行剝掉 {@code --} 之後的內容；字串字面值內的 {@code --} 不算註解。 */
     private static String stripLineComments(String sql) {
         StringBuilder out = new StringBuilder(sql.length());
         boolean inString = false;

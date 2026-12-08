@@ -14,12 +14,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 
-/**
- * gRPC client interceptor for observability.
- * Injects traceparent, correlation_id, and request_id into outgoing metadata.
- */
 public class ObsGrpcClientInterceptor implements ClientInterceptor {
-
     private static final Metadata.Key<String> KEY_CORRELATION_ID =
             Metadata.Key.of(ObsKeys.HEADER_CORRELATION_ID, Metadata.ASCII_STRING_MARSHALLER);
     private static final Metadata.Key<String> KEY_REQUEST_ID =
@@ -38,10 +33,8 @@ public class ObsGrpcClientInterceptor implements ClientInterceptor {
             MethodDescriptor<ReqT, RespT> method,
             CallOptions callOptions,
             Channel next) {
-
         return new ForwardingClientCall.SimpleForwardingClientCall<>(
                 next.newCall(method, callOptions)) {
-
             @Override
             public void start(Listener<RespT> responseListener, Metadata headers) {
                 String correlation = obsContext.getCorrelationIdOrNull();
@@ -65,7 +58,6 @@ public class ObsGrpcClientInterceptor implements ClientInterceptor {
     }
 
     private static class MetadataSetter implements TextMapSetter<Metadata> {
-
         @Override
         public void set(Metadata carrier, String key, String value) {
             Metadata.Key<String> metadataKey = Metadata.Key.of(key, Metadata.ASCII_STRING_MARSHALLER);

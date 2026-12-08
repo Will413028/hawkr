@@ -13,13 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * ② re-key：toEntity 必須同時 stamp 擁有權欄位 store_id（= 請求 storeId，
- * resolver 上線後為 store surrogate）與 audit 欄位 created_by。
- */
 @ExtendWith(MockitoExtension.class)
 class ProductEntityConverterOwnerTest {
-
     @Mock ProductSkuConverter skuConverter;
 
     @BeforeAll

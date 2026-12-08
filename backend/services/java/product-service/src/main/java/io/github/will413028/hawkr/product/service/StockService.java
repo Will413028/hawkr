@@ -27,14 +27,8 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-/**
- * 庫存操作 Service
- *
- * 提供原子性庫存扣減/歸還，搭配冪等性保證（stock_tx_id）
- */
 @Service
 public class StockService {
-
     private static final ObsLogger log = ObsLogger.forClass(StockService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -63,12 +57,6 @@ public class StockService {
         this.storeExposureRepository = storeExposureRepository;
     }
 
-    /**
-     * 對庫存變動波及到的 product 觸發 frontend cache bust（後端服務責任邊界規範 §9.3）。
-     * 庫存 0↔有貨改變 storefront 商品卡的可購買狀態，但不改變「賣家有哪些公開商品」
-     * → 只發 {@code product:<id>}×N，列表面由 web expansion（{@code product:<id> → products:list}）
-     * 涵蓋；不共發 {@code seller:<id>}（賣家層 surface 不嵌商品欄位，共發只會霰彈失效推薦賣家 rail）。
-     */
     private void revalidateAffectedProducts(List<StockItemParam> sortedItems) {
         try {
             List<Long> skuIds = sortedItems.stream().map(StockItemParam::skuId).toList();
@@ -83,14 +71,8 @@ public class StockService {
         }
     }
 
-    /**
-     * 庫存項目參數
-     */
     public record StockItemParam(Long skuId, int quantity) {}
 
-    /**
-     * 庫存操作結果
-     */
     public enum StockResult {
         SUCCESS,
         INSUFFICIENT_STOCK,
@@ -99,12 +81,6 @@ public class StockService {
         SYSTEM_ERROR
     }
 
-    /**
-     * 原子扣減庫存（全部成功或全部失敗）
-     *
-     * 冪等性：相同 (stockTxId, DEDUCT) 重複呼叫回傳 ALREADY_APPLIED
-     * 死鎖防護：按 skuId 升序加鎖
-     */
     @Transactional
     public StockResult deductStock(String stockTxId, List<StockItemParam> items) {
         if (stockTxRepository.existsByStockTxIdAndOperation(stockTxId, StockTxPhase.DEDUCT.value())) {
@@ -137,11 +113,6 @@ public class StockService {
         return StockResult.SUCCESS;
     }
 
-    /**
-     * 原子歸還庫存（補償/取消）
-     *
-     * 冪等性：相同 (stockTxId, RESTORE) 重複呼叫回傳 ALREADY_APPLIED
-     */
     @Transactional
     public StockResult restoreStock(String stockTxId, List<StockItemParam> items) {
         if (stockTxRepository.existsByStockTxIdAndOperation(stockTxId, StockTxPhase.RESTORE.value())) {
@@ -179,14 +150,6 @@ public class StockService {
         return StockResult.SUCCESS;
     }
 
-    /**
-     * 反正規化欄位 cascade（02 §3.2 / §5.8）：將 SKU 層級 stock_qty 變動同步到 product 層級。
-     * <p>
-     * 按 productId ASC 排序避免多訂單併發死鎖（docs/dev-guidelines/backend-service-responsibility-boundaries.md §三）。
-     *
-     * @param items SKU 變動清單（已按 skuId ASC 排序）
-     * @param sign  +1（restore）或 -1（deduct）
-     */
     private void cascadeProductStock(List<StockItemParam> items, int sign) {
         List<Long> skuIds = items.stream().map(StockItemParam::skuId).toList();
         List<SkuProductRef> skus = skuRepository.findSkuProductRefs(skuIds);
@@ -233,15 +196,6 @@ public class StockService {
         registerCacheEvictionAfterCommit(productIds, ownerIds);
     }
 
-    /**
-     * 將受影響 product 的快取失效（detail + list）註冊為 afterCommit callback（#1455）。
-     * <p>
-     * 捕獲 productIds / ownerIds 為區域 final 快照（避免跨交易污染）；於交易 commit 後執行一次
-     * detail evict + list batch evict。快取清除失敗不影響業務（僅記 warn）。
-     * <p>
-     * 防禦：庫存寫路徑皆 {@code @Transactional}，理論上必有 active synchronization；若無（
-     * {@code isSynchronizationActive()==false}）則 fallback 直接 evict，避免快取靜默陳舊。
-     */
     private void registerCacheEvictionAfterCommit(java.util.Collection<Long> productIds, List<Long> ownerIds) {
         final List<Long> productIdsSnapshot = List.copyOf(productIds);
         final List<Long> ownerIdsSnapshot = List.copyOf(ownerIds);
@@ -270,10 +224,6 @@ public class StockService {
         }
     }
 
-    /**
-     * 將 transition projection 組裝為 product.restock MQ payload（02 §5.13b）。
-     * imageKey 帶商品主圖 objectKey（49 §6.3，顯示 URL 由消費端組）；無圖則為空字串。
-     */
     private ProductRestockPayload buildRestockPayload(RestockTransitionProjection proj) {
         String imageKey = proj.primaryObjectKey() == null ? "" : proj.primaryObjectKey();
         return new ProductRestockPayload(
@@ -286,9 +236,6 @@ public class StockService {
                 DateTimeUtils.formatIso8601(DateTimeUtils.nowUtc()));
     }
 
-    /**
-     * 批量查詢庫存
-     */
     public Map<Long, Integer> getStock(List<Long> skuIds) {
         List<SkuProductRef> skus = skuRepository.findSkuProductRefs(skuIds);
         return skus.stream()
@@ -306,9 +253,6 @@ public class StockService {
         }
     }
 
-    /**
-     * 庫存不足例外（觸發 @Transactional 回滾）
-     */
     public static class InsufficientStockException extends RuntimeException {
         private final Long skuId;
         private final int requestedQuantity;

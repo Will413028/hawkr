@@ -7,10 +7,6 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/**
- * 三層分類層級 DTO
- * lv3 = product.category 指向的分類，向上查 parent_id 填充 lv2/lv1
- */
 @Data
 @Builder
 @NoArgsConstructor

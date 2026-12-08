@@ -15,16 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-/**
- * 賣家刪除批次下架核心邏輯測試。
- *
- * 對應 bug：賣家帳號刪除後商品仍停在 ACTIVE，導致公開面向洩漏已刪除賣家的商品。
- * 修法為消費 seller.deleted 事件把該賣家 ACTIVE 商品下架（ACTIVE→INACTIVE），
- * 連帶維護 hashtag 計數與快取失效，並具天然冪等。
- */
 @ExtendWith(MockitoExtension.class)
 class SellerProductOffShelfServiceTest {
-
     @Mock ProductRepository productRepository;
     @Mock ProductCacheService cacheService;
     @Mock ProductRevalidationService productRevalidationService;

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 平台不為這張訂單開立發票的原因。每個值對應履約模式決策樹的一個 NOT_APPLICABLE 葉節點，**不多不少**（多一個＝死碼，少一個＝該分支寫不進 DB）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceNotApplicableReason implements CodeMeta {
 
     ZERO_AMOUNT("ZERO_AMOUNT", "ZERO_AMOUNT", "訂單金額為零", "全額折抵（PaymentMethod ZERO_AMOUNT 2900）；仍照發 order.paid，但不開票"),

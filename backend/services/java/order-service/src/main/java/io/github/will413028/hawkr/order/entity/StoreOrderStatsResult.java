@@ -1,9 +1,5 @@
 package io.github.will413028.hawkr.order.entity;
 
-/**
- * MyBatis-Plus 投影：單店近期訂單統計（成交買家數、成交訂單數、賣家取消訂單數）
- * 用於 OrderRepository.findStoreOrderStats
- */
 public class StoreOrderStatsResult {
     private long storeId;
     private int distinctBuyers;

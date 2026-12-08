@@ -3,10 +3,6 @@ package io.github.will413028.hawkr.common.utils;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Unified API Response Wrapper
- * Compatible with existing R class but with improved design
- */
 public class R extends HashMap<String, Object> {
     private static final long serialVersionUID = 1L;
 

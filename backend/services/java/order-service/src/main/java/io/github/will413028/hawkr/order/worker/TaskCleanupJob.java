@@ -13,16 +13,8 @@ import org.springframework.stereotype.Component;
 import io.github.will413028.hawkr.common.utils.DateTimeUtils;
 import java.time.LocalDateTime;
 
-/**
- * 任務表清理排程（03 §8.4）
- *
- * 定期清理已完成的 stock_tx_records、auto_refund_tasks、coupon_consumption_tasks、
- * cart_cleanup_retry_tasks、grant_payment_tasks（DONE），
- * 避免任務表無限膨脹。
- */
 @Component
 public class TaskCleanupJob {
-
     private static final ObsLogger log = ObsLogger.forClass(TaskCleanupJob.class);
 
     private final StockTxRecordRepository stockTxRecordRepository;
@@ -51,9 +43,6 @@ public class TaskCleanupJob {
         this.grantPaymentTaskRepository = grantPaymentTaskRepository;
     }
 
-    /**
-     * 每週日凌晨 02:00 執行任務表清理
-     */
     @Scheduled(cron = "${order.cleanup.cron:0 0 2 * * SUN}")
     public void cleanup() {
         if (!enabled) {

@@ -31,12 +31,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** UUID 型的 sku_id / product_id 經 MyBatis 寫入、讀回，以及 {@code <foreach>} 展開 List&lt;UUID&gt;。 */
 @SpringBootTest(classes = OrderItemUuidMappingIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class OrderItemUuidMappingIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("order_item_uuid_test")

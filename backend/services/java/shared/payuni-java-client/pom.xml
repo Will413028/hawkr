@@ -19,7 +19,6 @@
     </properties>
 
     <dependencies>
-        <!-- SLF4J API（日誌門面，由消費端提供實作） -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -27,7 +26,6 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- OkHttp HTTP 客戶端（optional，由消費端決定是否引入） -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
@@ -35,7 +33,6 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Jackson JSON 序列化（optional，由消費端決定是否引入） -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
@@ -43,7 +40,6 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- JUnit 5 測試框架 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -51,7 +47,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- SLF4J Simple（測試時使用） -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
@@ -59,7 +54,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Mockito（測試 PaymentClient 對 PayUniHttpClient 的呼叫參數） -->
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 訂單取消原因。涵蓋系統 / 賣家 / 買家三種觸發來源，編碼前綴區分：91xx 系統觸發、92xx 賣家觸發、93xx 預留買家觸發。買家自願取消未付款訂單時不寫此欄位（NULL），僅以 OrderCancelByRole=BUYER 區分。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum OrderCancelReason implements CodeMeta {
 
     PAYMENT_TIMEOUT("PAYMENT_TIMEOUT", "9101", "付款逾時自動取消", "系統排程：訂單超過付款期限未付款"),

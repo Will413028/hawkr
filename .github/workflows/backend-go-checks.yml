@@ -1,14 +1,5 @@
 name: backend Go checks
 
-# gofmt / go vet -tags integration / go test（含未登記 skip 檢查）/ go mod tidy。
-# 由 backend/.github/workflows/go-checks.yml 搬來，差異：
-#   - runner 改 ubuntu-latest，開 setup-go cache
-#   - push 到 main、dev 也跑：base 取 github.event.before，取不到就全模組
-#
-# ⚠️ step 順序是硬性要求：gofmt（唯讀）→ 找模組 / vet / test（唯讀）→ go mod tidy
-# （會改工作樹，必須最後）。失敗用 accumulator + if: always() 讓每項都跑完，
-# 不用 continue-on-error（step 會顯示 success，看 step 清單會看走眼）。
-
 on:
   pull_request:
     paths: &go_paths
@@ -21,8 +12,6 @@ on:
       - 'backend/scripts/check-test-skips.py'
       - 'backend/scripts/expected-skips.json'
       - '.github/workflows/backend-go-checks.yml'
-      # 單體（backend/ 根 module）不在這裡檢查：這個 workflow 只 vet／test 舊模組，單體的 gofmt、
-      # vet、test、tidy 由 backend-monolith 負責。只改單體時觸發它，是白跑一次全部舊模組的 tidy。
       - '!backend/cmd/**'
       - '!backend/internal/**'
       - '!backend/go.mod'
@@ -53,7 +42,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Go 版本以 .go-version 為準（go-base image 也吃它），不用某個 module 的 go.mod。
       - name: 安裝 libvips（media 模組以 cgo 連結）
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -61,8 +49,6 @@ jobs:
           go-version-file: backend/.go-version
           cache-dependency-path: backend/**/go.sum
 
-      # ── 1. gofmt（唯讀，必須在 go mod tidy 之前）──────────────────────────
-      # -z + xargs -0：repo 有中文路徑，git ls-files 預設會替非 ASCII 路徑加引號。
       - name: gofmt -l
         run: |
           set -e
@@ -77,7 +63,6 @@ jobs:
           fi
           echo "全部 $(git ls-files '*.go' | wc -l | tr -d ' ') 個 .go 檔皆符合 gofmt。"
 
-      # ── 2. 找出這次動到的模組，只測那些（動到 pkg 或無法判定 base 時全測）─────
       - name: 找出被改動的 Go 模組
         id: mods
         if: always()
@@ -96,7 +81,6 @@ jobs:
 
           base=""
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            # 用 FETCH_HEAD 的實際 SHA，不依賴 checkout 是否更新了 remote-tracking ref。
             git fetch --no-tags origin "$BASE_REF"
             base=$(git rev-parse FETCH_HEAD)
           elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] &&
@@ -109,8 +93,6 @@ jobs:
             echo "無可用的 base（$EVENT_NAME），測試全部模組"
             mods=$(all_mods | tr '\n' ' ')
           else
-            # --relative：輸出相對於 backend/ 的路徑（monorepo 的 git 頂層在上一層）。
-            # AG-UI golden fixture 不是 .go 檔，但 gateway 的 golden test 逐位元組比對它們。
             changed=$(git diff --relative --name-only "$base"...HEAD -- \
               '*.go' 'go.mod' 'go.sum' '**/go.mod' '**/go.sum' go.work .go-version \
               'gateway/internal/proxy/testdata/agui-frames/*' || true)
@@ -119,16 +101,13 @@ jobs:
               d=$(dirname "$f")
               while [ "$d" != "." ] && [ ! -f "$d/go.mod" ]; do d=$(dirname "$d"); done
               [ -f "$d/go.mod" ] && mods="$mods $d"
-              # go.work / .go-version 影響全部模組
               case "$f" in go.work|.go-version) mods="$mods pkg" ;; esac
             done
-            # pkg 是所有服務的共用模組，動到它就等於動到全部。
             if echo "$mods" | grep -qw "pkg"; then
               mods=$(all_mods | tr '\n' ' ')
             fi
           fi
 
-          # scripts/ 有自己的 go.mod 但刻意不是 go.work 成員，只保留真正的成員。
           work_mods=$(grep -oE '\./[a-zA-Z0-9/_-]+' go.work | sed 's#^\./##')
           filtered=""
           for m in $mods; do
@@ -142,8 +121,6 @@ jobs:
           echo "modules=$uniq_mods" >> "$GITHUB_OUTPUT"
           echo "將測試：${uniq_mods:-（無）}"
 
-      # 帶 //go:build integration 的測試檔不會被下面的 go test 編譯；
-      # vet -tags integration 只編譯不執行，讓它們的編譯錯誤在這裡就現形。
       - name: 帶 tag 的測試檔要編譯得過
         if: always() && steps.mods.outputs.modules != ''
         env:
@@ -179,7 +156,6 @@ jobs:
           fi
           exit $exit_code
 
-      # ── 3. go mod tidy（會改工作樹，所以放最後）───────────────────────────
       - name: go mod tidy（全模組）
         if: always()
         run: |

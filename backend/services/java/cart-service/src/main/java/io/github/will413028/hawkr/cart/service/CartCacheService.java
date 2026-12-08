@@ -11,15 +11,8 @@ import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 購物車 Redis 快取操作（設計書 §3.2）
- *
- * - 僅快取 NORMAL items（LOCKED items 不進 Redis）
- * - 所有寫操作後需 DEL cache key（Cache-Aside invalidation）
- */
 @Service
 public class CartCacheService {
-
     private static final ObsLogger log = ObsLogger.forClass(CartCacheService.class);
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -149,12 +142,6 @@ public class CartCacheService {
         }
     }
 
-    /**
-     * 清除單一賣家的 seller:meta 快取（#1426 方案 A）。
-     * <p>由 {@code seller.profile.changed} consumer 呼叫：賣家改店名 / logo / 封面後主動失效，
-     * 下次 GetCart miss 經 gRPC lazy 回填新值，取代等 24h TTL safety net。delete 天然冪等，
-     * 重放同 key 無副作用；Redis 不可用時靜默跳過（不阻斷 consumer ack）。
-     */
     public void evictSellerMeta(Long storeId) {
         try {
             redisTemplate.delete(CacheKeyConstants.sellerMetaKey(storeId));
@@ -164,15 +151,7 @@ public class CartCacheService {
         }
     }
 
-    /** 賣家資訊快取條目（name + logoUrl + city + district + storeCode） */
     public record SellerMetaCacheEntry(String name, String logoUrl, String city, String district, String storeCode) {
-
-        /**
-         * storeCode 是唯一「一定有值」的欄位：{@code sellers.store_code} 是 bigint NOT NULL +
-         * unique（db/schema/schema.sql），seller-service 也是無條件 FormatInt 出來的。所以空值只
-         * 代表這份快取殘缺（舊 schema 或寫入時上游降級），不代表這個賣家沒有 store_code。
-         * <p>name / city / district 相反 —— 它們業務上就可以是空字串，不能拿來判斷完整性。
-         */
         public boolean hasStoreCode() {
             return storeCode != null && !storeCode.isBlank();
         }

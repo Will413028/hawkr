@@ -20,24 +20,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * issue #2294 B2／B3：賣家處理逾時代決的 publish 已從 worker 移進 service 既有 {@code @Transactional}
- * （出路 4 短 tx），且改用會傳遞失敗的 publish 變體。
- *
- * <p>兩支 service 在本 issue 之前皆<b>零測試</b>。四條分支都是新覆蓋：
- * <ul>
- *   <li>autoReject：CAS 成功 → publish 成功 → true</li>
- *   <li>autoReject：publish 失敗 → 拋 {@link EventPublishFailedException}（tx rollback，下一 tick 重來）</li>
- *   <li>escalate：CAS 成功 → publish 成功 → true</li>
- *   <li>escalate：publish 失敗 → 拋 {@link EventPublishFailedException}</li>
- * </ul>
- * 另補 CAS affected=0 時<b>不得 publish</b>（否則買家會收到「賣家逾時未回應、系統代拒」，
- * 而案件其實被賣家正常處理了——那正是不能走例外 B 的理由）。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CaseTimeoutPublishInTxTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSaleResolutionMapper resolutionMapper;
     @Mock private AfterSaleAppealEventMapper appealEventMapper;
@@ -49,7 +34,6 @@ class CaseTimeoutPublishInTxTest {
 
     private final LocalDateTime now = LocalDateTime.of(2026, 8, 8, 3, 0);
 
-    /** issue #2294 P1-2：身分欄位由 worker 在 tx 外解析好後傳入，service 內不再有 gRPC。 */
     private final EventPrincipals principals = new EventPrincipals(4001L, 5001L);
 
     @BeforeAll
@@ -66,7 +50,6 @@ class CaseTimeoutPublishInTxTest {
         escalationService = new CaseEscalationService(
                 caseMapper, appealEventMapper, properties, eventPublisher);
     }
-
 
     @Test
     void autoReject_casAndPublishSucceed_returnsTrue() {
@@ -99,7 +82,6 @@ class CaseTimeoutPublishInTxTest {
         verify(eventPublisher, never()).tryPublishCaseAutoRejected(
                 anyString(), anyString(), any(), any(), anyInt(), any());
     }
-
 
     @Test
     void escalate_casAndPublishSucceed_returnsTrue() {

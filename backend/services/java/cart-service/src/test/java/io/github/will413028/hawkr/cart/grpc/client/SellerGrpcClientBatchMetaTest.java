@@ -28,21 +28,7 @@ import java.util.function.BiConsumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-/**
- * {@code batchGetSellerMeta} 的失敗處理（backend#2098）。
- *
- * <p>賣家 meta 裡的 store_code 是店面連結的 canonical key，缺了它前端 {@code sellerPath()}
- * 會渲染出指回目前頁面的死連結。修正前這裡有兩個「安靜地失敗」：
- * <ul>
- *   <li>非 0 業務碼被無視 —— {@code getSellersMap()} 對失敗回應就是空 Map，
- *       和「成功但這些賣家都不存在」完全無法區分；</li>
- *   <li>單次 transport 失敗即降級為空，連一次重試都沒有。</li>
- * </ul>
- * 兩者都用真的 gRPC server 驗（比照 order-service CartGrpcClientCheckoutLockAccountIdTest），
- * 因為要驗的正是「client 對回應/錯誤的判讀」，mock 掉 stub 就等於把待驗行為一起 mock 掉了。
- */
 class SellerGrpcClientBatchMetaTest {
-
     private static final long STORE_ID = 2685914682L;
     private static final String STORE_CODE = "2612345678";
 
@@ -61,7 +47,6 @@ class SellerGrpcClientBatchMetaTest {
         }
     }
 
-    /** 起一個假的 seller-service，行為由 handler 決定；handler 收到「這是第幾次呼叫」。 */
     private SellerGrpcClient clientBackedBy(
             BiConsumer<Integer, StreamObserver<BatchGetSellerMetaResponse>> handler) throws IOException {
         SellerServiceGrpc.SellerServiceImplBase fakeSeller = new SellerServiceGrpc.SellerServiceImplBase() {

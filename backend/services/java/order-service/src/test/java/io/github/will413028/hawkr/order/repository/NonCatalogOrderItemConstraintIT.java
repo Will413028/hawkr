@@ -26,19 +26,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * non-catalog line（Wave A）的 <b>schema 層可執行契約</b>：V17 放寬了什麼、
- * 以及<b>刻意沒有放寬什麼</b>。
- *
- * <p>🔴 為什麼要用真 DB 而不是單元測試：這四條全是 Postgres 的約束語意
- * （NOT NULL、UNIQUE 對 NULL 的處理），mock 不出來；而 A-7 的整個推論
- *  「Postgres 視 NULL 相異 ⇒ UNIQUE 與索引都不用動」只有真 DB 驗得了。
- */
 @Testcontainers
 @SpringBootTest(classes = NonCatalogOrderItemConstraintIT.MinimalConfig.class)
 @Tag("integration")
 class NonCatalogOrderItemConstraintIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("non_catalog_order_item_test")

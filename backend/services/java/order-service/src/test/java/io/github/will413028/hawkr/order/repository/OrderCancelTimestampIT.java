@@ -29,22 +29,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 三條取消路徑在**真實 PostgreSQL** 上確實寫下 {@code cancelled_at}（issue #2471）。
- *
- * <p>為什麼要真 DB：{@link OrderCancelTimestampSqlTest} 只看得到 SQL 的形狀，看不到
- * 「V11 這一欄到底存不存在」「MyBatis 有沒有把它映回 {@link OrderEntity}」。這三件事任一沒對上，
- * 前端就是拿不到結案時間，而 SQL 形狀測試會全綠——所以這裡跑 Flyway 全套 migration 再打實際的
- * mapper 方法，從 DDL 到 Entity 一路串起來驗。
- *
- * <p>另外兩個案例守的是 V11 刻意的取捨：**沒有 DEFAULT**（未取消的訂單必須是 NULL，不能被
- * migration 執行時刻填滿）、以及 **CAS 未命中時不得留下時間戳**（時間戳與狀態同句原子落地）。
- */
 @SpringBootTest(classes = OrderCancelTimestampIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class OrderCancelTimestampIT {
-
     private static final long STORE_ID = 2685914682L;
     private static final long BUYER_ID = 2623900520L;
 
@@ -161,7 +149,6 @@ class OrderCancelTimestampIT {
                 .as("狀態沒變卻留下取消時間 ⇒ 時間戳被寫在 CAS 之外")
                 .isNull();
     }
-
 
     private void assertCancelled(String orderNo) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);

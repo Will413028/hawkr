@@ -15,16 +15,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class OrderProtoConverterTest {
-
-    /**
-     * #2137：訂單列表／詳情的賣家連結先前只有 store_id（內部代理鍵），前端連
-     * /sellers/{store_id} 每次都要多吃一次 middleware 308。賣家頁 canonical 網址
-     * 走 store_code，而這個值本來就在同一份 SellerMeta 裡（店名與 logo 就是從那裡
-     * 抄的），只是組 proto 時被丟掉——補齊零額外 RPC。
-     *
-     * store_code 刻意設成與 store_id 不同：兩者相等的賣家（由已綁定的 PayUni
-     * merchant_code 回填）驗不出有沒有真的讀對欄位。
-     */
     @Test
     void summaryAndDetailViewsCarrySellerStoreCode() {
         OrderEntity order = baseOrder();
@@ -43,7 +33,6 @@ class OrderProtoConverterTest {
         assertThat(detail.getStoreCode()).isEqualTo("2649605557");
     }
 
-    /** 賣家聚合失敗時整個賣家區塊留空，前端據此不渲染連結（而不是連 store_id）。 */
     @Test
     void viewsLeaveStoreCodeBlankWhenSellerLookupDegrades() {
         OrderEntity order = baseOrder();
@@ -54,16 +43,6 @@ class OrderProtoConverterTest {
         assertThat(summary.getSellerName()).isEmpty();
     }
 
-    /**
-     * non-catalog line（RFQ 成交的訂單明細）：{@code order_items.sku_id} 為 NULL。
-     * 三條讀取路徑都必須原樣通過 —— summary／detail 是訂單查詢，afterSales 是
-     * aftersales-service 建案時撈的那一份。
-     *
-     * <p>🔴 {@code ProtoConversionUtils.formatLong} 對 null 回空字串（:85-87），而 gateway 的
-     * 訂單明細 DTO 是 {@code SkuID string `json:"skuId,omitempty"`} ⇒ 缺值自然不出現在 JSON。
-     * <p>⚠️ 品名不受影響：{@code sku_name} 維持 NOT NULL —— doc 64 §6.4.9 禁止 sentinel 的是
-     * <b>品名</b>，那條禁令不約束 {@code sku_id} 指向誰。
-     */
     @Test
     void nonCatalogLineWithNullSkuIdPassesAllReadPaths() {
         OrderEntity order = baseOrder();
@@ -84,7 +63,6 @@ class OrderProtoConverterTest {
         assertThat(afterSales.getItems(0).getSkuName()).isEqualTo("文旦柚 200 公斤");
     }
 
-    /** catalog line 不受影響：有 SKU 就照原樣輸出，放寬只針對缺值。 */
     @Test
     void catalogLineStillCarriesSkuId() {
         OrderEntity order = baseOrder();

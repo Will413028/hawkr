@@ -60,49 +60,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * <b>訂單政策快照的跨層契約守衛（R3）—— 不需 Docker，跑在一般 CI。</b>
- *
- * <h2>它守的是哪一段</h2>
- * B1 的失效不是「某一層寫錯」，而是<b>四段接力中任何一棒掉了都完全無聲</b>：
- * <pre>
- *   ① OrderPolicyResolver.resolve      算出政策
- *   ② CheckoutService.buildPriceSnapshot  放進 Redis 快照（JSON 字串）
- *   ③ CheckoutService.extractPolicySnapshot  confirm 讀回
- *   ④ OrderService.createOrderFromCheckout → OrderCreationTxHandler → OrderEntity
- * </pre>
- * 掉棒的症狀是 {@code OrderEntity} 的政策欄為 null；而 MyBatis-Plus 的
- * {@code insertStrategy=NOT_NULL} 會把 null 欄位<b>整個排除在 INSERT 之外</b>
- * ⇒ DB DEFAULT 生效 ⇒ 每張新單都拿到 {@code v0-legacy}／{@code SELLER_MANAGED}，
- * 而且沒有任何錯誤、沒有任何 log。這正是 Independent QA 找到的第一個 Foundation blocker。
- *
- * <h2>為什麼既有的兩支測試補不上這個洞</h2>
- * <ul>
- *   <li>{@code OrderPolicyPersistenceOnCreationPathsTest} 直接把 policy 物件餵進 handler
- *       ——<b>整段跳過 ②③</b>，快照掉欄它照樣全綠。</li>
- *   <li>{@code CheckoutConfirmInvoiceIntakeTest} 把 {@code OrderService} mock 掉
- *       ——<b>斷在 ④ 之前</b>，{@code params.policySnapshot()} 有沒有真的傳給 handler 沒人驗。</li>
- * </ul>
- * 兩支各覆蓋一半、中間那條縫兩邊都綠——那是「自己跟自己對」的典型形狀。
- * 本檔用<b>真的</b> {@code OrderService} ＋ 真的 {@code OrderCreationTxHandler}，
- * 一路走到 {@code orderRepository.insert} 的那個 entity 上斷言。
- *
- * <h2>與真 PostgreSQL IT 的分工</h2>
- * {@code OrderPolicySnapshotPersistenceIT}（Testcontainers ＋ 完整 Flyway）仍是最強證據，
- * 但它被 {@code excludedGroups=integration} 排除在 CI 之外，而理由是基建面的：
- * {@code java-tests.yml} 檔頭寫著 {@code postgres:15/17-alpine 未鏡像到 ghcr}。
- * ⇒ 兩層並存：<b>本檔守跨層傳遞（CI 每次跑）、IT 守 DB 行為（本地／未來 CI 跑）</b>。
- * 本檔驗不到的是「MyBatis 對 null 欄位的實際 INSERT 行為」——那是 IT 的職責，
- * 這裡只能驗它的<b>前提</b>：送進 mapper 的 entity 五欄皆非 null。
- *
- * <h2>期望值一律硬寫字面值</h2>
- * 不從 {@code OrderPolicyResolver} 取期望值——那會讓斷言跟著被測物一起變，
- * 把 +400 改成 +399 測試照樣綠。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OrderPolicySnapshotChainContractTest {
-
     private static final long STORE_ID = 2685914682L;
     private static final long BUYER_ID = 2623900520L;
     private static final String SKU_ID = TestIds.id(5001L).toString();
@@ -185,14 +145,6 @@ class OrderPolicySnapshotChainContractTest {
                 new OrderPolicyResolver(), redisTemplate, null, null);
     }
 
-
-    /**
-     * 🔴 <b>主測試：四段接力一次走完，在 INSERT 的那個 entity 上斷言。</b>
-     *
-     * <p>快照用<b>產線那一支</b> {@code buildPriceSnapshot} 組（不手寫 JSON），
-     * 再原樣經過 Redis 的 String 往返餵回 confirm——那就是真實路徑，
-     * Redis 存的本來就是字串。
-     */
     @Test
     @DisplayName("preview → Redis 快照 → confirm → 建單：政策五欄一路到 INSERT 的 entity 上")
     void policySurvivesTheWholeChainFromPreviewToInsert() {
@@ -277,12 +229,6 @@ class OrderPolicySnapshotChainContractTest {
         assertThat(new OrderPolicyResolver().resolve().fulfillmentMode()).isEqualTo("SELLER_MANAGED");
     }
 
-    /**
-     * 🔴 <b>fail-closed 的那一半</b>：快照缺政策時<b>不得</b>靜默用預設值建單。
-     *
-     * <p>B1 的驗收條件裡「不得用 provider heuristic 事後重新推導」與這一條是同一件事的兩面：
-     * 讀不到權威快照時唯一正確的行為是中止，而不是猜一組看起來合理的值填進去。
-     */
     @Test
     @DisplayName("快照缺政策區塊 ⇒ confirm 中止，不得用預設值建單")
     void missingPolicyInSnapshotAbortsInsteadOfDefaulting() {
@@ -296,7 +242,6 @@ class OrderPolicySnapshotChainContractTest {
         }
         verify(orderRepository, org.mockito.Mockito.never()).insert(any());
     }
-
 
     private OrderEntity confirmAndCaptureInsertedOrder() {
         CheckoutPreviewData preview = service.preview(

@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a member changes their avatar
- * Consumers: content-service, im-service (update cached avatar)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class MemberAvatarChangedEvent extends BaseEvent {
-
     private Long memberId;
     private String oldAvatarUrl;
     private String newAvatarUrl;

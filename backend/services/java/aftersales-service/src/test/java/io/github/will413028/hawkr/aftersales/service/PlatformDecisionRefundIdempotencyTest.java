@@ -29,19 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 鏈路第 7 格的冪等性：<b>Admin 裁決不得重複建立退款</b>。
- *
- * <p>本票的資損鏈路是「撥款 → 之後仍可成立退款」。閘門把撥款擋在退款可能性之後，
- * 而這一支守的是另一半——退款側本身不得被重複觸發（否則擋住撥款也只是換一種賠法）。
- *
- * <p>唯一的保護是 {@code markAppealResolved} 的樂觀鎖 CAS（{@code WHERE appeal_state = '10'}）：
- * 它必須<b>在建立 refund_task 之前</b>執行且 affected=1 才繼續。順序寫反、或把 CAS 的回傳值
- * 當成可忽略的，都會讓兩次併發裁決各建一張退款單。
- */
 @ExtendWith(MockitoExtension.class)
 class PlatformDecisionRefundIdempotencyTest {
-
     private static final String CASE_NO = "AS3262001";
     private static final long ADMIN_ID = 26000000L;
 

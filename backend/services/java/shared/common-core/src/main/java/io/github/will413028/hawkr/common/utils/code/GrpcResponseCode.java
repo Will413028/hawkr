@@ -4,20 +4,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * 跨服務統一 gRPC Response Code。
- *
- * <p>適用於所有使用 int32 code 模式的 gRPC Response。
- * 成功時 code=0，失敗時使用對應錯誤碼。</p>
- *
- * <p>{@link #message()} 為 API 回應的 {@code message} 欄位值（前端顯示值），
- * 禁止在各服務中硬編碼錯誤訊息字串。</p>
- *
- * <p>含 {@code %s} 的 message 為模板，由 BusinessException 透過
- * {@code String.format(message, args)} 組裝動態訊息。</p>
- *
- * <p>⚠ 此檔案由 generate.sh 自動生成，請以 docs/codemeta/error-codes.md 為唯一來源。</p>
- */
 public enum GrpcResponseCode {
 
     SUCCESS(0, "success"),
@@ -292,18 +278,10 @@ public enum GrpcResponseCode {
         return code;
     }
 
-    /**
-     * API 回應的 message 欄位值（前端顯示值）。
-     * 含 %s 的為模板，需透過 {@code String.format(message(), args)} 組裝。
-     */
     public String message() {
         return message;
     }
 
-    /**
-     * 組裝動態訊息（含 %s 模板替換）。
-     * 無參數時直接回傳 {@link #message()}。
-     */
     public String formatMessage(Object... args) {
         if (args == null || args.length == 0) {
             return message;

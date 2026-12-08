@@ -45,7 +45,6 @@
 	left: var(--hkui-space-3);
 }
 
-/* Header row: avatar left, name+meta center, follow CTA right */
 .hkui-seller-profile__head {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;

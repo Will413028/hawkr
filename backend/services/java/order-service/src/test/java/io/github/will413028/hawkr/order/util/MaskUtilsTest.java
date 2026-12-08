@@ -6,9 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** 56 §8.1.5 的訂單 PII 遮罩規則。 */
 class MaskUtilsTest {
-
     @Test
     @DisplayName("手機保留前 4 後 3，中間固定三個 *")
     void maskPhone_keepsPrefixAndSuffix() {

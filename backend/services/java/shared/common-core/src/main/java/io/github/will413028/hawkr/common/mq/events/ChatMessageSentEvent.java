@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a chat message is sent
- * Consumers: notification-service (push notification if offline), analytics-service
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class ChatMessageSentEvent extends BaseEvent {
-
     private Long messageId;
     private Long conversationId;
     private Long senderId;

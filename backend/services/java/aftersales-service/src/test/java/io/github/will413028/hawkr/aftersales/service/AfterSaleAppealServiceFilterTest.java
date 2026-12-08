@@ -28,18 +28,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code AfterSaleAppealService#listAppealsForAdmin} 的 appeal_state filter 值域測試。
- *
- * <p>appeal_state 全鏈路只有一種表示法 = AfterSaleAppealState 的 Value：DB 存 Value、
- * 回應欄位吐 Value、Gateway 也只放行 Value（非法值直接 400）。本測試釘住微服務側
- * 同樣只收 Value —— CodeMeta 的 Name（APPEALED / INVESTIGATING / RESOLVED）必須被拒，
- * 否則就是把 #2104 修掉的那條雙軌又接回來。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSaleAppealServiceFilterTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSaleCaseService caseService;
     @Mock private AfterSaleAppealEventMapper appealEventMapper;

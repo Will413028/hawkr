@@ -55,8 +55,6 @@ class TestGen(unittest.TestCase):
         self.assertIn("x-message-ttl", report)
 
     def test_json_args_split(self):
-        """queue 的 arguments 含任何非 string 值 → 分流進 queues_json_args，不進 queues；
-        binding 指向 queues_json_args 裡的 queue 仍要保留（不可被誤判成「指向被剔除 queue」）。"""
         topo, report = self._run(DEV_JSON_ARGS, EMPTY)
         json_args_names = {q["name"] for q in topo["queues_json_args"]}
         plain_names = {q["name"] for q in topo["queues"]}

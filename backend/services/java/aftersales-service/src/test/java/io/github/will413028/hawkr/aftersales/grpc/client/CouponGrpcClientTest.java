@@ -8,11 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-/**
- * D4：補償券以 source_id 去重，空的 source_id 不能送出去（否則重送會重複發券）。
- */
 class CouponGrpcClientTest {
-
     @Test
     @DisplayName("source_id 為 null、空字串或空白 → 在呼叫 coupon 之前拒絕")
     void blankSourceIdIsRejectedBeforeAnyCall() {

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 開票主體的類型。通用 issuer→recipient 模型的一半。**兩個值 Phase 1 都可用**：SELLER 走自動線（訂單付款成功）與 ADM 手動；PLATFORM 走 ADM 手動開票（端點 57／畫面 A11），涵蓋平台代製收據、平台對賣家的服務費、平台對買家的訂閱費、平台對非會員的對外收費。PLATFORM 的自動線（週期結算／訂閱週期）為 Phase 2。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceIssuerType implements CodeMeta {
 
     SELLER("SELLER", "SELLER", "賣家", "issuer_ref_id = sellers.store_id（store surrogate，非 account_id）"),

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 一筆認證申請是從哪條寫入路徑產生的。19 §6.1 定義五條寫入路徑收斂到單一收斂點，本值域是那五條路徑在資料上留下的唯一區分——缺了它，事後查不出「這筆是賣家自己送的、還是 ADM 代行送的、還是 migration 造出來的」，而三者的追責對象完全不同。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProductCertificationSource implements CodeMeta {
 
     SELLER("SELLER", "SELLER", "賣家送出", "賣家自行透過商品建立／編輯或專用申請端點送出"),

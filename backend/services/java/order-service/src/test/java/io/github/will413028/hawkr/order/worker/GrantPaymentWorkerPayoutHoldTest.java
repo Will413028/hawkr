@@ -38,22 +38,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 撥款資格閘門在 {@link GrantPaymentWorker} 的行為。
- *
- * <p>對應 issue 的 Regression Case：
- * <ul>
- *   <li><b>Case C</b>（確認收貨 race）：hold 成立時<b>一次 payment 都不能打</b>
- *       ——撥款是不可逆的外部副作用，「先撥了再說」沒有回頭路</li>
- *   <li><b>Case E</b>：hold 到期後正常撥款，不得永久 block</li>
- *   <li><b>Case F</b>（duplicate / retry）：租約沒搶到不查也不撥；推遲 CAS 回 0 時冪等 skip</li>
- *   <li><b>Case G</b>（crash / restart）：閘門在 claim 之後、payment 之前，
- *       任何重跑都必須重新過閘（本檔以「每次 execute 都呼叫 getPayoutHold」斷言）</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 class GrantPaymentWorkerPayoutHoldTest {
-
     private static final String ORDER_NO = "O3262";
     private static final long TASK_ID = 42L;
 
@@ -96,7 +82,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         return counter == null ? 0d : counter.count();
     }
 
-
     @Test
     @DisplayName("租約必須涵蓋『兩個』外部呼叫的 deadline 總和——閘門加進租約窗口後這條才是完整的")
     void leaseCoversBothExternalCallDeadlines() {
@@ -118,7 +103,6 @@ class GrantPaymentWorkerPayoutHoldTest {
                 "反查只做一次索引查詢 ＋ 記憶體分類，deadline 不該與同步打第三方的撥款同量級；"
                         + "調大它之前先重算租約下界");
     }
-
 
     @Test
     @DisplayName("Case C：申訴窗未關 ⇒ 不打 payment，推遲到 hold_until，且不動 retry_count")
@@ -207,7 +191,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         }
     }
 
-
     @Test
     @DisplayName("Case E：hold 解除 ⇒ 正常撥款（Hotfix 不得讓賣家款項永久卡住）")
     void released_grantsNormally() {
@@ -224,7 +207,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         verify(grantPaymentTaskRepository).markGrantTaskDone(TASK_ID);
         verify(grantPaymentTaskRepository, never()).deferForPayoutHold(anyLong(), any(), anyString());
     }
-
 
     @Test
     @DisplayName("Case F：租約沒搶到（claim=0）⇒ 連反查都不做，一個副作用都沒有")
@@ -252,7 +234,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         verifyNoInteractions(paymentGrpcClient);
         assertEquals(0d, heldCount("APPEAL_WINDOW_OPEN"), "CAS 沒生效就不該記一次 hold");
     }
-
 
     @Test
     @DisplayName("Case G：同一筆任務被重複處理（crash 後重跑 / 租約到期）⇒ 每一次都重新反查資格")

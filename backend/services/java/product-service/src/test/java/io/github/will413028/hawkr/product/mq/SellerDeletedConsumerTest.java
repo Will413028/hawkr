@@ -17,16 +17,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * ② re-key：seller.deleted 的 owner 識別優先用 store_id（store 代理鍵，enqueue 時
- * snapshot；Phase 2 account_id 命名債 campaign Task 3 起，proto/wire key 從
- * sellerAccountId 正名為 store_id）。仍相容舊鍵 sellerAccountId 一個 rollout 窗口
- * （尚未部署完成的舊版 seller-service 送來的事件）；再退一步 fallback accountId
- * — pre-incarnation surrogate == account_id，安全。
- */
 @ExtendWith(MockitoExtension.class)
 class SellerDeletedConsumerTest {
-
     @Mock SellerProductOffShelfService offShelfService;
     @Mock Channel channel;
     @InjectMocks SellerDeletedConsumer consumer;

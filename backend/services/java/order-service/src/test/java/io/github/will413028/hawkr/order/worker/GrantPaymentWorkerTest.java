@@ -33,14 +33,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * GrantPaymentWorker 任務終態分流（03 §3.11.2 / §8.8）。
- *
- * <p>GRANTED → DONE；業務錯誤 / 例外 → 既有 MANUAL_INTERVENTION / retry 路徑。
- */
 @ExtendWith(MockitoExtension.class)
 class GrantPaymentWorkerTest {
-
     @Mock private GrantPaymentTaskRepository grantPaymentTaskRepository;
     @Mock private PaymentGrpcClient paymentGrpcClient;
     @Mock private OrderRepository orderRepository;
@@ -236,14 +230,6 @@ class GrantPaymentWorkerTest {
         verify(grantPaymentTaskRepository).markGrantTaskRetryScheduled(eq(1L), eq(1), any(), anyString());
     }
 
-    /**
-     * issue #2294 C4 鑑別力測試：claim 回 0（另一個 pod 持有租約）⇒ <b>一個副作用都不做</b>。
-     *
-     * <p>⚠️ 這一支非有不可：Mockito 對 {@code int} 的預設回傳是 <b>0</b>，
-     * 所以「忘記 stub claim」與「claim 真的回 0」在測試裡長得一模一樣——
-     * 若沒有本測試，把 claim 閘門整個拿掉不會有任何測試轉紅。
-     * 本測試斷言的是<b>相反方向</b>：claim 失敗時 gRPC 與所有狀態寫入都不得發生。
-     */
     @Test
     @DisplayName("claim 回 0（另一個 pod 持有租約）→ 不打 gRPC、不寫任何狀態、不發 payout")
     void claimLost_doesNothing() {
@@ -259,12 +245,6 @@ class GrantPaymentWorkerTest {
         verify(orderEventPublisher, never()).publishPayoutCompleted(any());
     }
 
-    /**
-     * issue #2294 C4：claim 必須帶「未來時間」的租約（lease），不是永久旗標。
-     *
-     * <p>並機械守住不變式 <b>租約長度 &gt; grantPayment 的 deadline</b>
-     * （《多副本排程搶佔規範》§三第 5 步）。
-     */
     @Test
     @DisplayName("claim 帶未來租約時間，且租約長度 > grantPayment deadline")
     void claimUsesFutureLease_longerThanGrantDeadline() {

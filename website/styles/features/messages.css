@@ -908,11 +908,6 @@ body .page-content:has(.chat-page) {
 	transform: translateY(0) scale(0.97);
 }
 
-/* Thread intro — conversation-start block shown inline in the thread
- * body when the thread has no messages yet (Instagram DM pattern:
- * peer avatar + name + a "view profile" affordance at the top of the
- * thread, no card chrome). Replaces the old floating `.thread-empty`
- * card, which read as a box floating inside the box. */
 .thread-intro {
 	margin: auto;
 	display: flex;
@@ -1298,17 +1293,12 @@ body .page-content:has(.chat-page) {
 	text-align: right;
 }
 
-
-
 .chat-card--order {
 	border-radius: var(--radius-lg);
 }
 .chat-card--order[data-self="true"] {
 	border-radius: 20px;
 }
-
-
-
 
 .thread-page__bubble small {
 	float: right;
@@ -2449,7 +2439,6 @@ body .page-content:has(.chat-page) {
 	.thread-page__compose {
 		padding: var(--hkui-space-3);
 	}
-
 
 	.chat-sidebar__head {
 		padding: var(--hkui-space-4) var(--hkui-space-4) var(--hkui-space-2);

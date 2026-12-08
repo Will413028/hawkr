@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a member's profile is updated
- * Consumers: notification-service, im-service
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class MemberProfileUpdatedEvent extends BaseEvent {
-
     private Long memberId;
     private String nickname;
     private String mobile;

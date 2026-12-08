@@ -10,16 +10,8 @@ import org.springframework.amqp.core.TopicExchange;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * RabbitMQ 配置
- *
- * 訂單服務消費：payment.events Exchange 的 payment.success / payment.expired / refund.succeeded / refund.failed
- * 含 DLQ 配置：毒訊息超過重試上限後進入死信佇列
- */
 @Configuration
 public class RabbitMqConfig {
-
-
     @Bean
     public TopicExchange paymentEventsExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_PAYMENT, true, false);
@@ -29,7 +21,6 @@ public class RabbitMqConfig {
     public TopicExchange paymentDlxExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_PAYMENT_DLX, true, false);
     }
-
 
     @Bean
     public Queue orderPaymentResultQueue() {
@@ -56,7 +47,6 @@ public class RabbitMqConfig {
     public Queue orderRefundResultDlq() {
         return QueueBuilder.durable(MqConstants.QUEUE_ORDER_REFUND_RESULT_DLQ).build();
     }
-
 
     @Bean
     public Binding bindPaymentSuccess(Queue orderPaymentResultQueue, TopicExchange paymentEventsExchange) {
@@ -107,7 +97,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.ROUTING_KEY_REFUND_FAILED);
     }
 
-
     @Bean
     public TopicExchange orderDlxExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_ORDER_DLX, true, false);
@@ -118,16 +107,10 @@ public class RabbitMqConfig {
         return new TopicExchange(MqConstants.EXCHANGE_ORDER, true, false);
     }
 
-    /**
-     * 賣家工作區 realtime exchange（[B-207] #1181）。
-     * order-service publish seller.order.updated；gateway SSE 消費。宣告確保
-     * 全新 RabbitMQ 上 producer publish 前 exchange 已存在（與 gateway 端宣告 idempotent）。
-     */
     @Bean
     public TopicExchange sellerWorkspaceExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_SELLER_WORKSPACE, true, false);
     }
-
 
     @Bean
     public TopicExchange aftersalesExchange() {
@@ -212,16 +195,10 @@ public class RabbitMqConfig {
         return BindingBuilder.bind(orderAftersalesCountdownQueue).to(aftersalesExchange).with(AfterSalesEventType.PLATFORM_DECISION_MADE.value());
     }
 
-
-    /**
-     * 2026-06-15 §5.3.8 待寄回逾時自動關案（status 20→33）→ order-service 嘗試恢復倒數。
-     * 與 cancelled_by_buyer / auto_rejected 同性質（案件已終結 + 無退款）。
-     */
     @Bean
     public Binding bindAftersalesCountdownAutoCompletedReturnPendingTimeout(Queue orderAftersalesCountdownQueue, TopicExchange aftersalesExchange) {
         return BindingBuilder.bind(orderAftersalesCountdownQueue).to(aftersalesExchange).with(AfterSalesEventType.CASE_AUTO_COMPLETED_RETURN_PENDING_TIMEOUT.value());
     }
-
 
     @Bean
     public Queue orderAftersalesRefundCompletedDlq() {
@@ -253,7 +230,6 @@ public class RabbitMqConfig {
         return BindingBuilder.bind(orderAftersalesCountdownDlq).to(orderDlxExchange).with(MqConstants.QUEUE_ORDER_AFTERSALES_COUNTDOWN_DLQ);
     }
 
-
     @Bean
     public TopicExchange reviewExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_REVIEW, true, false);
@@ -284,13 +260,6 @@ public class RabbitMqConfig {
         return BindingBuilder.bind(orderReviewCreatedDlq).to(orderDlxExchange).with(MqConstants.QUEUE_ORDER_REVIEW_CREATED_DLQ);
     }
 
-
-    /**
-     * hawkr.seller exchange（既有 {@link MqConstants#EXCHANGE_SELLER_BIZ}，product-service 已宣告過）。
-     * order-service 作為 consumer 端亦自行宣告，原因同 product-service 註解：
-     * seller-service 透過 pkg/mq.Publisher 發訊息不會 ExchangeDeclare，consumer 端宣告才能保證 exchange 存在
-     * （多個 Java consumer 各自宣告同一 topic exchange 是 RabbitMQ 冪等操作，非衝突）。
-     */
     @Bean
     public TopicExchange sellerExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_SELLER_BIZ, true, false);
@@ -322,7 +291,6 @@ public class RabbitMqConfig {
                 .to(orderDlxExchange)
                 .with(MqConstants.QUEUE_ORDER_SELLER_SUSPENDED_DLQ);
     }
-
 
     @Bean
     public Binding bindPaymentResultDlq(Queue orderPaymentResultDlq, TopicExchange paymentDlxExchange) {

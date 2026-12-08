@@ -32,14 +32,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 售後案件核心服務。
- * 負責案件建立、補充舉證、取消等生命週期管理。
- */
 @Service
 @RequiredArgsConstructor
 public class AfterSaleCaseService {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSaleCaseService.class);
 
     private final AfterSaleCaseMapper caseMapper;
@@ -51,26 +46,14 @@ public class AfterSaleCaseService {
     private final AfterSalesProperties properties;
     private final AfterSalesEventPublisher eventPublisher;
 
-    /** 允許申請售後的訂單狀態：僅已送達(40)；確認收貨(50)後自動撥款，不再受理售後 */
     private static final Set<String> APPLY_ALLOWED_ORDER_STATUSES = Set.of(
             OrderStatus.DELIVERED.value()
     );
 
-    /** 允許補充舉證 / 取消的案件狀態：僅待處理(0)（reopen 已於 #1228 淘汰，65 不再可達） */
     private static final Set<String> MODIFIABLE_CASE_STATUSES = Set.of(
             AfterSaleCaseStatus.PENDING.value()
     );
 
-    /**
-     * 建立售後案件。
-     *
-     * @param buyerId     買家 buyer_id（buyers PK surrogate，Gateway resolver 解析後傳入）
-     * @param orderNo     訂單編號
-     * @param reason      退款原因（RefundReason code）
-     * @param description 問題描述
-     * @param photoTokens 舉證圖片 staged tokens（可為 null 或空）
-     * @return 建立的售後案件 Entity
-     */
     @Transactional
     public AfterSaleCaseEntity createCase(Long buyerId, String orderNo, String reason,
                                            String description, List<String> photoTokens) {
@@ -174,14 +157,6 @@ public class AfterSaleCaseService {
         return caseEntity;
     }
 
-    /**
-     * 補充舉證。
-     *
-     * @param buyerId        買家 buyer_id（buyers PK surrogate，Gateway resolver 解析後傳入）
-     * @param caseNo         售後單編號
-     * @param photoTokens    舉證圖片 staged tokens
-     * @param additionalDesc 補充說明（可為 null）
-     */
     @Transactional
     public void supplementEvidence(Long buyerId, String caseNo,
                                     List<String> photoTokens, String additionalDesc) {
@@ -218,9 +193,6 @@ public class AfterSaleCaseService {
                 "補充舉證成功, newPhotos=" + newCount, "caseNo", caseNo);
     }
 
-    /**
-     * 買家取消售後案件。
-     */
     @Transactional
     public void cancelCase(Long buyerId, String caseNo) {
         AfterSaleCaseEntity caseEntity = getCaseForBuyer(buyerId, caseNo);
@@ -245,23 +217,10 @@ public class AfterSaleCaseService {
                 "buyer");
     }
 
-    /** §2.1.1 / §8.2.1（#1225）確認收貨同步處置結果。 */
     public enum ConfirmReceiptCancelOutcome { NO_ACTIVE_CASE, TERMINATED, BLOCKED }
 
-    /** 處置結果：outcome + caseNo（TERMINATED/BLOCKED 時帶）+ blockingStatus（BLOCKED 時帶擋住的 case status value）。 */
     public record ConfirmReceiptCancelResult(ConfirmReceiptCancelOutcome outcome, String caseNo, String blockingStatus) {}
 
-    /**
-     * §2.1.1 / §8.2.1（#1225）確認收貨同步處置進行中售後 case。
-     * <p>
-     * 由 order-service confirmReceipt 於完成訂單前同步呼叫。撈該訂單唯一活躍 case（duplicate guard 保證 ≤1），
-     * 以 {@code markCancelledByConfirmReceipt} CAS（WHERE status IN 0,65）作為 A 桶權威定義：
-     * <ul>
-     *   <li>無活躍 case → {@code NO_ACTIVE_CASE}（訂單可完成）</li>
-     *   <li>A 桶（CAS affected=1）→ 終結至 71 + audit + publishCaseTransition（自動 realtime + 通知）→ {@code TERMINATED}</li>
-     *   <li>B 桶（active 但 CAS affected=0，已進退貨/退款/申訴或競態離開 0/65）→ 重讀分類 → {@code BLOCKED} + blockingStatus</li>
-     * </ul>
-     */
     @Transactional
     public ConfirmReceiptCancelResult cancelActiveCaseOnConfirmReceipt(Long buyerId, String orderNo) {
         List<AfterSaleCaseEntity> cases = caseMapper.selectList(
@@ -300,10 +259,6 @@ public class AfterSaleCaseService {
         return new ConfirmReceiptCancelResult(ConfirmReceiptCancelOutcome.BLOCKED, caseNo, reread.getStatus());
     }
 
-    /**
-     * §10 凍結檢查：申訴中（appeal_state != NONE）禁止所有改寫操作。
-     * 由買家 cancel/supplement 與賣家 resolve/confirm_receipt 入口呼叫。
-     */
     public void assertNotUnderAppeal(AfterSaleCaseEntity caseEntity) {
         String state = caseEntity.getAppealState();
         if (state != null && !AfterSaleAppealState.NONE.value().equals(state)) {
@@ -311,9 +266,6 @@ public class AfterSaleCaseService {
         }
     }
 
-    /**
-     * 依案件編號查詢，不存在則拋 NOT_FOUND。
-     */
     public AfterSaleCaseEntity getCase(String caseNo) {
         AfterSaleCaseEntity caseEntity = caseMapper.selectOne(
                 new LambdaQueryWrapper<AfterSaleCaseEntity>()
@@ -325,9 +277,6 @@ public class AfterSaleCaseService {
         return caseEntity;
     }
 
-    /**
-     * 依案件編號查詢，並驗證買家身分。
-     */
     public AfterSaleCaseEntity getCaseForBuyer(Long buyerId, String caseNo) {
         AfterSaleCaseEntity caseEntity = getCase(caseNo);
         if (!caseEntity.getBuyerId().equals(buyerId)) {
@@ -336,9 +285,6 @@ public class AfterSaleCaseService {
         return caseEntity;
     }
 
-    /**
-     * 依案件編號查詢，並驗證賣家身分。
-     */
     public AfterSaleCaseEntity getCaseForSeller(Long storeId, String caseNo) {
         AfterSaleCaseEntity caseEntity = getCase(caseNo);
         if (!caseEntity.getStoreId().equals(storeId)) {
@@ -347,10 +293,6 @@ public class AfterSaleCaseService {
         return caseEntity;
     }
 
-
-    /**
-     * 驗證案件是否處於可修改狀態（待處理 / 已重啟）。
-     */
     private void validateModifiableStatus(AfterSaleCaseEntity caseEntity) {
         if (!MODIFIABLE_CASE_STATUSES.contains(caseEntity.getStatus())) {
             throw new AfterSalesBusinessException(GrpcResponseCode.AFTERSALE_INVALID_STATUS);

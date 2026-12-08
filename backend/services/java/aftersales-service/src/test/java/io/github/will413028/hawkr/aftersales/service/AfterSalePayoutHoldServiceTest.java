@@ -29,23 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 撥款資格閘門（{@link AfterSalePayoutHoldService}）。
- *
- * <p>對應 issue 的 Regression Case：
- * <ul>
- *   <li><b>Case A</b> 售後被拒 → 不申訴 → 合法窗口結束 → 撥款放行（{@link #caseA_windowClosed_released}）</li>
- *   <li><b>Case B</b> 合法 appeal → 無時間界 hold，撥款不得先於裁決（{@link #caseB_appealed_indefiniteHold}）</li>
- *   <li><b>Case D</b> AutoComplete 路徑（33 待寄回逾時關案）與 appeal window 的關係
- *       （{@link #caseD_autoClosed33_holdsUntilAppealDeadline}）</li>
- *   <li><b>Case E</b> 窗到期 ⇒ 最終必然放行，不得形成永久 block（{@link #caseE_neverPermanentlyBlocked}）</li>
- * </ul>
- *
- * <p>時間一律用相對 {@link DateTimeUtils#nowUtc()} 的偏移，不 sleep、不依賴本機 timezone。
- */
 @ExtendWith(MockitoExtension.class)
 class AfterSalePayoutHoldServiceTest {
-
     private static final String ORDER_NO = "O20260909001";
     private static final int DEADLINE_HOURS = 72;
     private static final int GRACE_MINUTES = 15;
@@ -75,17 +60,9 @@ class AfterSalePayoutHoldServiceTest {
         when(caseMapper.selectList(any())).thenReturn(List.of(cases));
     }
 
-    /**
-     * backend#3262 P0：模擬「該 case 當下無人持鎖」＝沒有在途申訴。
-     *
-     * <p>刻意<b>不</b>做成預設行為：Mockito 對未 stub 的方法回 null，而 null ＝「被持鎖」
-     * ＝ fail-closed 不放行。於是任何「期望放行」的測試都<b>必須顯式</b>宣告這件事，
-     * 忘了寫就會轉紅——這正是我們要的方向（漏掉探測的預設結果是擋，不是放）。
-     */
     private void givenNobodyHoldsLock(AfterSaleCaseEntity fresh) {
         when(caseMapper.tryLockCaseForPayoutRelease(fresh.getCaseNo())).thenReturn(fresh);
     }
-
 
     @Test
     @DisplayName("訂單無售後 case ⇒ 不 hold（撥款 cadence 完全不受本閘門影響）")
@@ -103,7 +80,6 @@ class AfterSalePayoutHoldServiceTest {
         when(caseMapper.selectList(any())).thenReturn(null);
         assertFalse(service.getPayoutHold(ORDER_NO).hold());
     }
-
 
     @Test
     @DisplayName("Case A/E：REJECTED(60) 未申訴、last_rejected_at 已超過 72h+grace ⇒ 放行")
@@ -133,7 +109,6 @@ class AfterSalePayoutHoldServiceTest {
                     s.name() + " 窗已過必須放行");
         }
     }
-
 
     @Test
     @DisplayName("REJECTED(60) 未申訴、仍在 72h 窗內 ⇒ hold 到 deadline+grace（有時間界）")
@@ -176,7 +151,6 @@ class AfterSalePayoutHoldServiceTest {
         assertEquals(closedAt.plusHours(DEADLINE_HOURS).plusMinutes(GRACE_MINUTES), hold.holdUntil());
     }
 
-
     @Test
     @DisplayName("Case B：60＋APPEALED ⇒ 無時間界 hold（等 Admin 裁決，不得靠時間自動放行）")
     void caseB_appealed_indefiniteHold() {
@@ -209,7 +183,6 @@ class AfterSalePayoutHoldServiceTest {
         givenCases(aCase("AS1", AfterSaleCaseStatus.CLOSED, AfterSaleAppealState.RESOLVED.value()));
         assertFalse(service.getPayoutHold(ORDER_NO).hold());
     }
-
 
     @Test
     @DisplayName("REJECTED 但 last_rejected_at 為 null ⇒ submitAppeal 的 A3 也會拒絕 ⇒ 不 hold")
@@ -278,7 +251,6 @@ class AfterSalePayoutHoldServiceTest {
         assertEquals(HoldReason.ACTIVE_CASE, hold.reason());
         assertNotNull(hold.caseNo());
     }
-
 
     @Test
     @DisplayName("🔴 P0：窗（含 grace）已過但該 case 正被持鎖 ⇒ fail-closed 不放行（在途申訴）")

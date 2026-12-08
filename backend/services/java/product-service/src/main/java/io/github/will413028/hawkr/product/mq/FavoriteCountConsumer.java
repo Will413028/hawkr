@@ -13,28 +13,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * 收藏計數同步消費者（02 §5.14）。
- *
- * 消費 buyer-service 發布的 {@code buyer.favorite.added} / {@code buyer.favorite.removed} 事件，
- * 透過 {@link FavoriteCountService#applyCountUpdate} 同事務維護 {@code product.favorite_count}
- * 反正規化欄位。
- *
- * <h3>異常處理</h3>
- * <ul>
- *   <li>Payload JSON parse 失敗 / UUID / productId 格式錯 → 記 WARN + ACK（不重試，避免 retry 風暴）</li>
- *   <li>eventType 與 routing key 不一致 → 記 WARN + ACK</li>
- *   <li>DB 例外（Service 端 transaction rollback） → NACK 進 DLQ</li>
- *   <li>重複事件 / 商品不存在 → Service 端 return false，consumer 端 ACK 不重試</li>
- * </ul>
- *
- * <h3>為何把 transactional 業務抽到 Service</h3>
- * Spring CGLIB {@code @Transactional} proxy 對 self-invocation 失效，因此本 class 內**不**標 {@code @Transactional}，
- * 由 {@link FavoriteCountService}（注入式）提供事務邊界（跨 bean 呼叫才會經過 proxy）。
- */
 @Component
 public class FavoriteCountConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(FavoriteCountConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

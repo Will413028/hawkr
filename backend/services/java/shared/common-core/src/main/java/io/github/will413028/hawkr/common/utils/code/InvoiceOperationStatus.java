@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 對 provider 的一次操作（＝排程 job）的執行狀態。六種 `operation_type` 共用同一套值域（58 §7.3.0 規則 1）。**搶佔不用狀態欄**——租約走 `next_attempt_at` 的 CAS（多副本排程搶佔規範），所以 SENDING 就是「正在送」而不是「被誰鎖住」。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceOperationStatus implements CodeMeta {
 
     CREATED("CREATED", "CREATED", "已建立", "剛落庫，尚未判定可否立即執行（同一事務內即離開）"),

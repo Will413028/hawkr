@@ -27,14 +27,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * ② re-key：擁有權判定改讀 store_id（store 代理鍵，D7 Stage 2 更名），created_by 降級 audit。
- * 每個 site 正反成對，確保不是仍在讀 created_by。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductServiceOwnerRekeyTest {
-
     @Mock ProductRepository productRepository;
     @Mock io.github.will413028.hawkr.product.repository.StoreExposureRepository storeExposureRepository;
     @Mock ProductSkuRepository productSkuRepository;
@@ -60,7 +55,6 @@ class ProductServiceOwnerRekeyTest {
         return e;
     }
 
-
     @Test
     @DisplayName("getProduct：INACTIVE + 請求者 == store_id（≠ created_by）→ 視為 owner，可見")
     void getProductOwnerByStoreId() {
@@ -83,7 +77,6 @@ class ProductServiceOwnerRekeyTest {
         assertThrows(ProductAccessDeniedException.class,
                 () -> productService.getProduct(String.valueOf(PID), OLD_LOGIN_ID));
     }
-
 
     @Test
     @DisplayName("softDelete：請求者 == store_id → 通過擁有者驗證並軟刪")

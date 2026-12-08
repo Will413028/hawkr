@@ -16,18 +16,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * seller.order.updated 的 sellerId 必須與 gateway SSE 訂閱端同一個身分空間（store_id）。
- *
- * <p>這支測試的前身斷言的正好相反 —— 「sellerId 必須是反解析後的 login account_id」。
- * 那在 2026-08-30 之前是對的：當時 gateway 的 {@code resolveNotificationUserID} 對賣家
- * 回傳 account_id。commit {@code 57cefff9f} 把訂閱端改成 current store_id（為了讓買賣兩端
- * 對稱、修 device_token 寫出永遠查不到的列），發布端與這支測試都沒有跟著回灌 ⇒ 對
- * {@code store_id != account_id} 的賣家，發布 topic 與訂閱 topic 永不相等，事件 100% 送不到，
- * 而且 Hub 以精確鍵 fan-out，查無訂閱者不產生任何錯誤或 log。
- */
 class OrderEventPublisherSellerOrderUpdatedTest {
-
     @Test
     @DisplayName("emitSellerOrderUpdated 的 sellerId 是 store_id 本身，不做身分反解析")
     void emitSellerOrderUpdated_publishesStoreIdVerbatim() throws Exception {

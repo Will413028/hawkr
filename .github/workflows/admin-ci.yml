@@ -5,14 +5,9 @@ on:
     paths:
       - 'admin/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -25,14 +20,9 @@ on:
     paths:
       - 'admin/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'

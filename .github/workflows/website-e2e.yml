@@ -1,24 +1,14 @@
 name: website e2e
 
-# website 的 Playwright e2e（tests/e2e 等，server 回應全由 page.route 攔截）與元件 browser 測試（`*.browser.test.tsx`）。
-# 本機不跑瀏覽器測試（AGENTS.local.md），這支是它們唯一的執行位置。
-# admin 沒有 Playwright 或瀏覽器測試（admin/package.json 沒有相關依賴與指令），所以沒有對應的 admin-e2e。
-
 on:
   pull_request:
     paths:
       - 'website/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -31,16 +21,10 @@ on:
     paths:
       - 'website/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -62,33 +46,23 @@ defaults:
     working-directory: website
 
 env:
-  # 不得連到任何真的主機：未被 page.route 攔截的 SSR 請求打到 loopback 的丟棄埠，漏掉的 mock 會失敗而不是連出去。
   API_BASE_URL: http://127.0.0.1:9/api/v1
-  # NEXT_PUBLIC_* 在 build 時被字面替換，要與 playwright.config.ts 的 webServer 同源（預設 port 3000）。
   NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api/v1
   PLAYWRIGHT_E2E_API_PROXY: '1'
   NEXT_PUBLIC_DEV_OVERLAYS: 'off'
   NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e-dummy-client-id.apps.googleusercontent.com
   WEB_PROCUREMENT_RFQ_PRICE_RANGE_V1: 'true'
   WEB_PROCUREMENT_RFQ_APPROVAL_V1: 'true'
-  # 媒體 origin（測試用假網域，不指向任何真的主機）：沒設時 buildImageUrl 不組網址，e2e 的圖片全部缺席；
-  # reliability 與 public-dynamic-routes spec 也讀它來攔截媒體請求。
   NEXT_PUBLIC_MEDIA_BASE_URL: https://test-media.example.com
-  # 容器以 root 執行，/github/home 與 node_modules 的上層目錄沒有 sticky 保護，@swc/core 會拒絕把 native binding 快取放在那裡；
-  # /tmp 有 sticky bit，可通過它的檢查。
   SWC_NATIVE_BINDING_CACHE: /tmp/swc-native-binding-cache
 
 jobs:
   e2e:
     name: Playwright e2e (${{ matrix.shard }}/8)
-    # 慢的 job：開往 dev 的 PR 不跑，merge 進 dev 的 push 與 dev→main PR 才跑。
     if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-24.04
-    # 官方映像已含瀏覽器與系統相依套件，省掉每次 apt 安裝（實測在 runner 上會卡十幾分鐘）。
     container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     timeout-minutes: 30
-    # 596 個測試在單一 worker 約需數小時：以 --shard 切成 8 份，每份是獨立 job（自己 build、自己的 server）。
-    # 測試之間沒有共用狀態（每個 test 一個 browser context，伺服器回應全由 page.route 攔截），可以任意切分。
     strategy:
       fail-fast: false
       matrix:
@@ -98,12 +72,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
-      # 映像的版本要和 lockfile 的 @playwright/test 相同，否則找不到瀏覽器；升級時兩邊一起改。
       - name: 確認 Playwright 版本與映像一致
         run: test "$(pnpm exec playwright --version)" = "Version 1.65.1"
-      # CI 的 webServer 是 `pnpm start`，吃這一步 build 出的產物。
       - run: pnpm run build
-      # @live 的 spec 會打外部服務，不跑。
       - name: e2e
         env:
           SHARD: ${{ matrix.shard }}
@@ -121,7 +92,6 @@ jobs:
 
   component-browser:
     name: 元件 browser 測試
-    # 慢的 job：開往 dev 的 PR 不跑，merge 進 dev 的 push 與 dev→main PR 才跑。
     if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -131,7 +101,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
-      # 映像的版本要和 lockfile 的 @playwright/test 相同，否則找不到瀏覽器；升級時兩邊一起改。
       - name: 確認 Playwright 版本與映像一致
         run: test "$(pnpm exec playwright --version)" = "Version 1.65.1"
       - run: pnpm run test:browser

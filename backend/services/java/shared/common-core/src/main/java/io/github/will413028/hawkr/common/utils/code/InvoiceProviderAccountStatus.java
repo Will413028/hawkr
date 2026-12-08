@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 賣家的 AMEGO 帳戶連線狀態（**11 個 DB 值 ＋ 2 個投影值 ＝ 13**）。🔴 **沒有 SUSPENDING**（2026-08-25 依 58 §7.3.4 刪除）：它是 DRAIN 停用（等既有 job 跑完再停用）的中間狀態，而 **DRAIN 整條分支已刪除**——端點與畫面兩側都沒有處置選項（端點 45 的 request 只有 `Reason`／`Confirmed`／`ExpectedVersion`）、它要解的問題已有解（在途 job 被打成 FAILED_PERMANENT 之後不是終態，恢復後由 ADM 逐筆安全重試），而它自帶一個反向風險（SUSPENDING 期間憑證仍可用，但按下停用最常見的理由正是「AppKey 外洩」）。⚠️ **不要因為「停用應該要溫和一點」就把它加回來**——那要同批動 58 §5 的兩個 drain 欄與兩條 CHECK、58 §7 的四列轉移、一支取消端點與一組 UI。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceProviderAccountStatus implements CodeMeta {
 
     NOT_CONFIGURED("NOT_CONFIGURED", "NOT_CONFIGURED", "未設定", "已建立列但未填憑證"),

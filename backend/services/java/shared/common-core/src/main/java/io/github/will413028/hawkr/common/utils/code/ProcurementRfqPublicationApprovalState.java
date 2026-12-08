@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * publication approval 的生命週期狀態（issue #2450 Scope 3）。approval 的**內容不可變、狀態可變**；每次狀態轉移一律伴隨 `version + 1`，`version` 是狀態轉移的 CAS token 而不是 data schema 版本（後者是 `schema_version` 欄）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementRfqPublicationApprovalState implements CodeMeta {
 
     PENDING("PENDING", "PENDING", "待執行", "preview 已建立核准意圖，尚未 execute"),

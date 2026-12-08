@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""遷移盤點 gate：舊服務刪除時，屬於它的 RPC、事件、副本都必須已經決定去向。
-
-盤點資料：backend/docs/plans/2026-09-24-go-modular-monolith/（計畫的「模組完成的定義」）。
-每一列的 disposition 欄寫成「<種類>: <說明>」：
-
-  rpc-servers.csv  api（模組 API）、http（對外 endpoint）、removed（刪除）
-  events.csv       call（直接呼叫）、in-tx-event（同 transaction 事件）、job（River job）、removed
-  replicas.csv     snapshot（保留的時點快照）、query（刪除副本、改查詢）、read-model（讀取模型）、removed
-
-何時必須填：
-  rpc-servers.csv  實作它的服務目錄已刪除
-  events.csv       producer 與 consumer 的目錄都已刪除（只刪一邊時，事件還經由 legacy adapter 流動）；
-                   只存在於設計書、程式裡從來沒有的列（verified_in_code = doc-only）不需要
-  replicas.csv     持有副本的服務目錄已刪除
-
-用法：
-  python3 scripts/check-migration-inventory.py
-  python3 scripts/check-migration-inventory.py --assume-gone content-service   # 刪除前先看要補哪些
-"""
 import argparse
 import csv
 import sys

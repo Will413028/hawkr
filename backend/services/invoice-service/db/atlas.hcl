@@ -17,7 +17,6 @@ env "dev" {
   dev = "docker://postgres/18/dev?search_path=public"
   src = "file://schema/schema.sql"
 
-  # Target Database: hawkr_invoice
   url = "postgres://dbadmin:${var.DB_PASSWORD}@${var.DB_HOST}:5432/hawkr_invoice?search_path=public&sslmode=disable"
 
   migration {
@@ -34,7 +33,6 @@ env "prod" {
   dev = "docker://postgres/18/dev?search_path=public"
   src = "file://schema/schema.sql"
 
-  # Target Database: hawkr_invoice
   url = "postgres://${var.DB_USER}:${var.DB_PASSWORD}@${var.DB_HOST}:5432/hawkr_invoice?search_path=public&sslmode=require"
 
   migration {

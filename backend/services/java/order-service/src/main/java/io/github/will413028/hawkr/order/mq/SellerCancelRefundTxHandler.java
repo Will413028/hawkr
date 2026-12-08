@@ -10,34 +10,8 @@ import io.github.will413028.hawkr.order.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 賣家取消出貨完成事件的交易性處理（E3，58 §6.3.2.3）。
- *
- * <p>從 {@link AfterSalesEventConsumer#onCancelCompleted} 獨立出來，確保 Spring
- * {@code @Transactional} proxy 正常運作（同 class 內 {@code this.} 呼叫不經 proxy，
- * 事務完全失效——order-service 曾有四處帶「InTx」之名卻從未有事務的前例）。
- *
- * <p><b>本 handler 補上了一個長期缺口</b>：{@code onCancelCompleted} 的 JavaDoc 從第一天就寫著
- * 「冪等寫入 financial_log」，但方法本體只做了 {@code updateNeedRefundPage}——
- * <b>賣家取消出貨的退款從來不在資金流水裡</b>。而 {@code order.refund.finalized} 的
- * {@code refund_ref} 依定義就是 {@code financial_logs.external_txn_id}，
- * 不補這一筆流水，這條發布點就沒有合法的冪等鍵可用。
- *
- * <p>同一事務內依序：
- * <ol>
- *   <li>冪等寫入 financial_log（{@code REFUND_ORIGINAL}，{@code external_txn_id = "AS_CANCEL_" + cancelId}）</li>
- *   <li>落 {@code order.refund.finalized} outbox</li>
- * </ol>
- *
- * <p><b>金額來源是 {@code orders.total_actual_amount}</b>，不改 aftersales 的 payload：
- * {@code seller_cancel_requests} 的語意就是「未出貨前整單取消 ＋ 全額退款」，
- * 且 {@code uk_seller_cancel_order_no} 保證一訂單一筆。
- *
- * <p>{@code @Transactional} 內不做 gRPC。
- */
 @Service
 public class SellerCancelRefundTxHandler {
-
     private static final ObsLogger log = ObsLogger.forClass(SellerCancelRefundTxHandler.class);
 
     private final OrderRepository orderRepository;
@@ -52,9 +26,6 @@ public class SellerCancelRefundTxHandler {
         this.refundFinalizedOutboxWriter = refundFinalizedOutboxWriter;
     }
 
-    /**
-     * @param cancelId 取消單號；空值 fail-loud（見方法內註解）
-     */
     @Transactional
     public void handleCancelCompleted(String orderNo, String cancelId) {
         if (cancelId == null || cancelId.isBlank()) {

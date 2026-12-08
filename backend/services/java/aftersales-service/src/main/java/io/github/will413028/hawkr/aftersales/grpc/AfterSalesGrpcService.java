@@ -26,13 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 售後服務 gRPC 實作。
- * 提供買家端、賣家端、內部 RPC 共 13 個介面。
- */
 @GrpcService
 public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServiceImplBase {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesGrpcService.class);
     private static final String CLASS_NAME = "AfterSalesGrpcService";
 
@@ -91,7 +86,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         this.sellerGrpcClient = sellerGrpcClient;
         this.orderGrpcClient = orderGrpcClient;
     }
-
 
     @Override
     public void createAfterSaleCase(CreateAfterSaleCaseRequest request,
@@ -242,7 +236,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
                     e, CLASS_NAME, "cancelAfterSaleCase");
         }
     }
-
 
     @Override
     public void getSellerAfterSaleCases(GetSellerAfterSaleCasesRequest request,
@@ -401,7 +394,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-
     @Override
     public void cancelShipment(CancelShipmentRequest request,
                                 StreamObserver<CancelShipmentResponse> observer) {
@@ -443,10 +435,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-
-    /**
-     * 組裝案件列表摘要。
-     */
     private AfterSaleCaseSummary toSummary(AfterSaleCaseEntity entity, String buyerAvatarKey,
                                              ProviderStatusPair providerPair) {
         RefundTaskSnapshot snapshot = loadRefundTaskSnapshot(entity.getCaseNo());
@@ -519,9 +507,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         return out;
     }
 
-    /**
-     * 組裝買家收件地址：city + district + addressDetail（不含郵遞區號）。
-     */
     private String composeShippingAddress(AfterSaleCaseEntity entity) {
         StringBuilder sb = new StringBuilder();
         if (StringUtils.hasText(entity.getBuyerCity())) {
@@ -536,9 +521,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         return sb.toString();
     }
 
-    /**
-     * 組裝案件詳情（含商品明細、舉證、決議歷程）。
-     */
     private AfterSaleCaseDetailView buildDetailView(AfterSaleCaseEntity caseEntity) {
         String caseNo = caseEntity.getCaseNo();
 
@@ -697,17 +679,10 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         return detailBuilder.build();
     }
 
-    /** case 聚合 provider 結果，空字串代表無值（收斂規範 §6.2 部分失敗容忍）。 */
     private record ProviderStatusPair(String status, String message) {
         static final ProviderStatusPair EMPTY = new ProviderStatusPair("", "");
     }
 
-    /**
-     * 依 case 當下 status 決定 providerStatus / providerMessage 取源：
-     * - 退款相關（REFUND_PROCESSING）→ refund_tasks.provider_*（本地 snapshot）
-     * - 退貨物流相關（RETURN_SHIPPING）→ 呼 Shipping.BatchGetProviderStatusByOrderIds(isReturn=true)（單筆）
-     * - 其他狀態 → 空字串
-     */
     private ProviderStatusPair resolveCaseProviderStatus(AfterSaleCaseEntity caseEntity,
                                                           RefundTaskSnapshot snapshot) {
         String status = caseEntity.getStatus();
@@ -724,10 +699,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         return ProviderStatusPair.EMPTY;
     }
 
-    /**
-     * 退款任務 snapshot（供 Summary / Detail 組裝使用）。
-     * 無對應 refund_task 時所有欄位為空字串。
-     */
     private record RefundTaskSnapshot(String status, String failureMessage) {
         static final RefundTaskSnapshot EMPTY = new RefundTaskSnapshot("", "");
     }
@@ -753,7 +724,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
     private static String nullToEmpty(String value) {
         return value != null ? value : "";
     }
-
 
     @Override
     public void submitAppeal(SubmitAppealRequest request,
@@ -878,7 +848,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-    /** §10.6.6 Buyer profile 降級包裝：查詢失敗回空 map。 */
     private java.util.Map<Long, io.github.will413028.hawkr.buyer.grpc.BuyerDisplay> safeBatchGetBuyerDisplay(java.util.List<Long> buyerIds) {
         try {
             return buyerGrpcClient.batchGetBuyerDisplayByBuyerIds(buyerIds);
@@ -921,9 +890,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-    /**
-     * 組裝 GetArbitrationResponse（買家 / 賣家共用）。
-     */
     private GetArbitrationResponse buildArbitrationResponse(AfterSaleAppealService.ArbitrationResult result) {
         var dataBuilder = ArbitrationData.newBuilder()
                 .setState(nullToEmpty(result.getAppealState()));
@@ -955,7 +921,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
                 .setData(dataBuilder.build())
                 .build();
     }
-
 
     @Override
     public void getAppealDetailForAdmin(GetAppealDetailForAdminRequest request,
@@ -1042,7 +1007,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
                     e, CLASS_NAME, "getAppealDetailForAdmin");
         }
     }
-
 
     @Override
     public void listAfterSaleCasesForAdmin(ListAfterSaleCasesForAdminRequest request,
@@ -1152,10 +1116,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-    /**
-     * §5.3.12 Admin 強制確認收貨。
-     * 允許 status ∈ 20/25/27/28；走 ReturnReceiptService.forceConfirmReceiptByAdmin 共用流程。
-     */
     @Override
     public void forceConfirmReceiptForAdmin(ForceConfirmReceiptForAdminRequest request,
                                               StreamObserver<ForceConfirmReceiptForAdminResponse> observer) {
@@ -1199,11 +1159,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-    /**
-     * §29 依 case 當下 status 聚合 provider_*。
-     * REFUND_PROCESSING → 呼叫 Payment.GetRefund(refund_no=case_no)
-     * 其他 → null
-     */
     private AdminProviderContext buildProviderContextForCase(AfterSaleCaseEntity caseEntity) {
         if (caseEntity == null || caseEntity.getStatus() == null) return null;
         String status = caseEntity.getStatus();
@@ -1230,16 +1185,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         return null;
     }
 
-    /**
-     * 訂單撥款資格反查（Order Service {@code GrantPaymentWorker} 撥款前呼叫，backend#3262）。
-     *
-     * <p>與 {@link #hasActiveCase} 是<b>不同的問題</b>：那支問「倒數要不要 hold」，
-     * 這支問「還會不會再生出退款」——兩者在 {@code 60/33 ＋ 未申訴} 上分歧，而那個分歧
-     * 正是本票的資損鏈路。
-     *
-     * <p>例外一律 fail-loud（回非 0 code）：呼叫端 fail-closed 視為 hold。
-     * 撥錯款追不回來，撥晚了只是等——方向固定往「不撥」倒。
-     */
     @Override
     public void getOrderPayoutHold(io.github.will413028.hawkr.aftersales.grpc.GetOrderPayoutHoldRequest request,
                                    StreamObserver<io.github.will413028.hawkr.aftersales.grpc.GetOrderPayoutHoldResponse> observer) {
@@ -1291,9 +1236,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         };
     }
 
-    /**
-     * 訂單活躍 case 反查（Order Service 自動完成倒數恢復前呼叫，03 §5.8 / 09 §4.4.1）。
-     */
     @Override
     public void hasActiveCase(io.github.will413028.hawkr.aftersales.grpc.HasActiveCaseRequest request,
                               StreamObserver<io.github.will413028.hawkr.aftersales.grpc.HasActiveCaseResponse> observer) {
@@ -1317,10 +1259,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         observer.onCompleted();
     }
 
-    /**
-     * 確認收貨同步處置進行中售後 case（order-service confirmReceipt 完成訂單前同步呼叫，09 §2.1.1 / §8.2.1，#1225）。
-     * <p>internal RPC，免外部權限（由 order-service 已驗證訂單歸屬）。</p>
-     */
     @Override
     public void cancelActiveCaseOnConfirmReceipt(
             io.github.will413028.hawkr.aftersales.grpc.CancelActiveCaseOnConfirmReceiptRequest request,
@@ -1366,13 +1304,6 @@ public class AfterSalesGrpcService extends AfterSalesServiceGrpc.AfterSalesServi
         }
     }
 
-    /**
-     * 賣家工作台 Dashboard 售後分類（09 §4.4，order-service 內部反查）。
-     * <p>
-     * 撈該賣家所有 case 的 (orderNo, status, appealState)，以 {@link AfterSaleCaseStatusRules}
-     * canonical 在記憶體分類：active（→ aftersales queue + 從訂單三桶排除）、
-     * terminal-override（case status∈{33,50} 無申訴且無 active → 歸已完成）。active 優先。
-     */
     @Override
     public void getSellerCaseClassification(io.github.will413028.hawkr.aftersales.grpc.GetSellerCaseClassificationRequest request,
                                             StreamObserver<io.github.will413028.hawkr.aftersales.grpc.GetSellerCaseClassificationResponse> observer) {

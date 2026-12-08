@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * ADM 駁回（`REJECTED`）或撤銷（`REVOKED`）認證申請時必填的結構化原因碼，兩個動作共用同一值域。⚠️ 與 `public_reason` 是兩件事：本值域是**可篩選、可統計、前端可自行翻譯**的碼，`public_reason` 是 ADM 自由填寫、直接展示給賣家的補充說明；只有後者不足以做治理分析，只有前者則說不清個案。缺 `reason_code` 時回 `3028 CERT_REVIEW_REASON_REQUIRED`。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProductCertificationRejectReason implements CodeMeta {
 
     CERT_NOT_FOUND("CERT_NOT_FOUND", "CERT_NOT_FOUND", "查無此證書", "政府資料庫查無此編號（`gov_verify_state = NOT_FOUND`），或 ADM 人工查證後確認不存在"),

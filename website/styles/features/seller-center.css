@@ -3213,7 +3213,6 @@ body .page-content:has(.seller-shell) {
 	padding-right: 0;
 }
 
-
 .seller-orders__row--has-case .seller-orders__order-no {
 	color: var(--hkui-danger, #d94747);
 }
@@ -3253,7 +3252,6 @@ body .page-content:has(.seller-shell) {
 	transition: background-color 160ms ease;
 }
 
-
 .seller-orders__field {
 	display: flex;
 	flex-direction: column;
@@ -3291,8 +3289,6 @@ body .page-content:has(.seller-shell) {
 	gap: 4px;
 	cursor: pointer;
 }
-
-
 
 .seller-orders__card {
 	background: var(--hkui-content1);
@@ -3414,9 +3410,6 @@ body .page-content:has(.seller-shell) {
 		z-index: 3;
 	}
 
-	/* The product list's frozen 商品 column is image + name + tags, which would
-	 * otherwise eat ~260px (min-width 200) and hide every data column. Cap it,
-	 * shrink the thumbnail, and ellipsise the name so the data columns get room. */
 	.seller-products-table tbody td:nth-child(2),
 	.seller-products-table thead th:nth-child(2) {
 		max-width: 42vw;
@@ -3482,9 +3475,6 @@ body .page-content:has(.seller-shell) {
 	color: var(--hkui-foreground-muted);
 }
 
-/* Buyer column — avatar + name + phone. After-sale dot uses brand
- * danger to flag rows needing the seller's attention without
- * relying on the row-level tint (which doubles up on selection). */
 .seller-orders__buyer {
 	display: flex;
 	align-items: center;
@@ -3619,8 +3609,6 @@ body .page-content:has(.seller-shell) {
 	font-size: var(--text-xs);
 }
 
-
-
 .seller-orders__deadline {
 	display: block;
 	font-weight: 600;
@@ -3688,8 +3676,6 @@ body .page-content:has(.seller-shell) {
 .seller-orders__status-stack .seller-orders__status {
 	flex: 0 0 auto;
 }
-
-
 
 .seller-orders__status--warning {
 	background: var(--color-brand-secondary);
@@ -3760,8 +3746,6 @@ body .page-content:has(.seller-shell) {
 		transition: none;
 	}
 }
-
-
 
 .seller-orders__action--secondary {
 	border: 1px solid var(--hkui-border);
@@ -4204,11 +4188,6 @@ body .page-content:has(.seller-shell) {
 .seller-products-table__muted {
 	color: var(--hkui-foreground-soft);
 	white-space: nowrap;
-	/* Same reason as the product name: nowrap in a fixed-layout cell with no
-	 * clipping paints over the next column. 分類 is the one that actually bites
-	 * — 96px allocated, but a 9-character category name needs 125px and the dev
-	 * catalogue holds a 13-character one (193px). Truncating inside 分類 is
-	 * recoverable (the full name is on the product); overprinting 價格 is not. */
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
@@ -5018,7 +4997,6 @@ button.seller-inventory__stat:focus-visible {
 .seller-inventory__eta--none {
 	color: var(--hkui-foreground-muted);
 }
-
 
 .shipping-client__head h1 {
 	margin: 0 0 4px;
@@ -6636,8 +6614,6 @@ button.seller-inventory__stat:focus-visible {
 	color: var(--hkui-foreground-soft);
 }
 
-
-
 .seller-order-detail__grid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
@@ -6780,8 +6756,6 @@ button.seller-inventory__stat:focus-visible {
 	color: var(--theme-text-accent);
 }
 
-
-
 .seller-order-detail__side {
 	display: flex;
 	flex-direction: column;
@@ -6816,8 +6790,6 @@ button.seller-inventory__stat:focus-visible {
 	flex-direction: column;
 	gap: 10px;
 }
-
-
 
 .seller-order-detail__info > div {
 	display: grid;
@@ -6880,8 +6852,6 @@ button.seller-inventory__stat:focus-visible {
 	gap: 8px;
 	margin-top: 12px;
 }
-
-
 
 .seller-cert {
 	display: flex;
@@ -8670,8 +8640,6 @@ button.seller-inventory__stat:focus-visible {
 	background: rgb(var(--color-ink-100-rgb) / 0.1);
 	color: rgb(var(--color-ink-100-rgb) / 0.58);
 }
-
-
 
 [data-theme="dark"]
 	.seller-shell
@@ -10961,8 +10929,6 @@ html[data-theme="dark"] body .seller-shell .seller-sidebar {
 		min-width: 0;
 	}
 
-
-
 	.seller-orders__mobile-list {
 		display: grid;
 		gap: 10px;
@@ -11052,8 +11018,6 @@ html[data-theme="dark"] body .seller-shell .seller-sidebar {
 	.seller-order-detail__item-amt small {
 		margin-top: 0;
 	}
-
-
 
 	.seller-orders__mobile-card--has-case {
 		border-inline-start: 3px solid var(--color-status-danger);
@@ -11324,8 +11288,6 @@ html[data-theme="dark"] body .seller-shell .seller-sidebar {
 		height: 24px;
 	}
 
-
-
 	.seller-orders__mobile-loading,
 	.seller-orders__mobile-empty {
 		display: flex;
@@ -11343,7 +11305,6 @@ html[data-theme="dark"] body .seller-shell .seller-sidebar {
 		margin-top: 10px;
 		border: 0;
 	}
-
 
 }
 

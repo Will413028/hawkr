@@ -18,14 +18,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * GetCart 帶出 store_code 的路徑（backend#2098）。
- *
- * <p>store_code 是店面連結的 canonical key；購物車每一個賣家分組的標題都是一個連往店面的
- * 連結，缺值時前端 {@code sellerPath()} 會退回 store_id、兩者都空就渲染 {@code href=""}。
- */
 class CartServiceSellerMetaTest {
-
     private static final long BUYER_ID = 2623900520L;
     private static final long STORE_ID = 2685914682L;
     private static final String STORE_CODE = "2612345678";

@@ -9,15 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * ProductSkuEntity 與 DTO 之間的轉換器
- */
 @Component
 public class ProductSkuConverter {
-
-    /**
-     * ProductSkuDTO → ProductSkuEntity
-     */
     public ProductSkuEntity toEntity(ProductSkuDTO dto, Long productId) {
         ProductSkuEntity entity = new ProductSkuEntity();
         entity.setProductId(productId);
@@ -50,9 +43,6 @@ public class ProductSkuConverter {
         return entity;
     }
 
-    /**
-     * ProductSkuEntity → ProductSkuDTO
-     */
     public ProductSkuDTO toDTO(ProductSkuEntity entity) {
         ProductSkuDTO dto = ProductSkuDTO.builder()
                 .id(entity.getId().toString())
@@ -85,9 +75,6 @@ public class ProductSkuConverter {
         return dto;
     }
 
-    /**
-     * 更新 ProductSkuEntity（從 ProductSkuDTO）
-     */
     public void updateEntity(ProductSkuEntity entity, ProductSkuDTO dto) {
         if (dto.getSkuName() != null && !dto.getSkuName().isBlank()) {
             entity.setSkuName(dto.getSkuName());

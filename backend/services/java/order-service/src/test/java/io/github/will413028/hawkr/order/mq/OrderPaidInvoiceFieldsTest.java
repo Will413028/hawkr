@@ -39,26 +39,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code order.paid} 的兩個發票欄位（58 號 §6.3.2.1、§6.2.4 order-service ⑤）。
- *
- * <p><b>correlation_id 為什麼非有不可</b>：invoice-service 的
- * {@code invoice_status_history.correlation_id} 與 {@code invoice_admin_audit_logs.correlation_id}
- * 存在的理由逐字是「ADM 稽核 UI 要一鍵對到 Loki 與 Tempo」。開票是主路徑，它的 correlation 若恆為空，
- * 那兩欄在最常查的那條鏈上就是死的——而且<b>不會有任何訊號</b>：欄位可為空、寫入不報錯、測試不紅，
- * 只有真的有人去查一筆發票的來龍去脈時才會發現查不到。本檔就是那個訊號。
- *
- * <p><b>不能改走 AMQP header</b>：{@code pkg/mq} 的 consumer 不從 header 取 correlation
- * （{@code grep -n correlation pkg/mq/*.go} 只命中出向 {@code BaseEvent} 的欄位定義）
- * ⇒ 讀 payload 是目前唯一可行的機制。
- *
- * <p><b>鑑別力</b>：把 {@code correlationId} 從 payload 拿掉（或改成永遠傳 null）
- * ⇒ {@link #paidPayloadCarriesCorrelationIdFromTheConsumingChain} 轉紅；
- * 把 {@code invoiceSnapshotId} 拿掉 ⇒ {@link #paidPayloadCarriesInvoiceSnapshotId} 轉紅；
- * 只改 {@code enrich} 而讓兩欄在派送時被抹掉 ⇒ {@link #enrichKeepsBothInvoiceFields} 轉紅。
- */
 class OrderPaidInvoiceFieldsTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private OrderRepository orderRepository;

@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 賣家這一版回價的種類（issue #2538）。⛔ **兩個值的必填欄位完全相同**——「接受非價格條款」不是少填金額的捷徑，v6.0 逐字要求不論哪一種都必須建立含實際品相、unit basis、goods／shipping／tax／total 與 validUntil 的 immutable 版本。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementSellerResponseType implements CodeMeta {
 
     MANUAL_QUOTE("MANUAL_QUOTE", "MANUAL_QUOTE", "自行報價", "賣家提出自己的商務條件"),

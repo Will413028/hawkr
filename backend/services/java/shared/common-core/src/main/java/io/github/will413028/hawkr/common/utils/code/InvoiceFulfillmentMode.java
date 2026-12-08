@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 這張文件由誰、以什麼方式履行開立義務。在 order.paid 消費當下由決策樹判定一次並寫死，**不隨賣家後續狀態變動回溯改寫**。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceFulfillmentMode implements CodeMeta {
 
     AMEGO_AUTO("AMEGO_AUTO", "AMEGO_AUTO", "平台自動開立", "賣家已核定應開統一發票、provider 連線可用、且已過自動化切點"),

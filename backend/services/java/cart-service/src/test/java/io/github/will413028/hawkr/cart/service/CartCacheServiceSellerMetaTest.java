@@ -12,17 +12,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * seller:meta 快取的「完整性」語意（backend#2098）。
- *
- * <p>背景：{@code SellerMetaCacheEntry} 這個 record 歷史上被擴充過三次
- * （name+logoUrl → +city+district → +storeCode）。每次擴充，Redis 裡都還躺著上一版寫入的
- * JSON，TTL 24h。關鍵事實是 —— Jackson 對 record 少掉的欄位是<b>以 null 補齊</b>，不是拋
- * {@code JsonProcessingException}。所以舊格式條目會被當成 Cache <b>Hit</b>，呼叫端不回源、
- * 沒有任何錯誤訊號，store_code 就這樣空到 TTL 到期為止。
- */
 class CartCacheServiceSellerMetaTest {
-
     private static final long STORE_ID = 2685914682L;
     private static final String KEY = "seller:meta:" + STORE_ID;
 

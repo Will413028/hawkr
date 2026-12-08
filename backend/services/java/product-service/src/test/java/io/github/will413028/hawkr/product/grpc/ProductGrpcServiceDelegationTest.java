@@ -34,16 +34,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 代行商品讀寫（56 §6.2.4 / §7.1.2 Q4 / §7.2.8）。
- *
- * <p>兩件漏掉不會有任何錯誤訊號的事：代行讀取沒做 Q4 歸屬斷言（跨店讀取成功且不落稽核）、
- * 批次用單一交易或全批假成功（一項版本衝突把其他項一起吃掉）。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductGrpcServiceDelegationTest {
-
     private static final long STORE_ID = 2685914682L;
 
     @Mock private ProductService productService;

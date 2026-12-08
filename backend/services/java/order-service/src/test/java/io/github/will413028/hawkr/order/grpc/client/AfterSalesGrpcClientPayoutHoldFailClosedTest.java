@@ -25,27 +25,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 P1-a：{@link AfterSalesGrpcClient#getPayoutHold} 的 <b>fail-closed 不變式</b>。
- *
- * <p><b>為什麼這支測試必須存在</b>（獨立 QA 的 FAIL 判定）：把 client 的 catch 分支從
- * {@code PayoutHold(true, …, LOOKUP_FAILED)} 改成 {@code PayoutHold(false, …, NONE)}
- * （＝aftersales 掛掉就照撥），order-service 全部 243 支測試<b>沒有一支轉紅</b>。
- * 根因是既有的 {@code GrantPaymentWorkerPayoutHoldTest} 用 Mockito 把
- * {@code AfterSalesGrpcClient} 整個換掉、直接餵 {@code LOOKUP_FAILED} 進去
- * ——那等於<b>假設</b>了 client 的行為，真正實作 fail-closed 的三個分支
- * （catch / {@code code != 0} / {@code toReason} 的 default）從來沒有被執行過。
- *
- * <p>本檔把 mock 的位置<b>下移一層</b>：mock 的是 gRPC blocking stub，
- * 跑的是<b>真的</b> {@link AfterSalesGrpcClient}。例外一律用 gRPC 自己的
- * {@link StatusRuntimeException} ＋ 真實 {@link Status} 碼，回應一律用真實的
- * generated proto 物件——沒有任何手寫的形狀假設。
- *
- * <p><b>不對稱的理由</b>（為什麼方向只能是 hold）：撥錯款<b>追不回來</b>
- * （全 repo 無賣家扣回機制），撥晚了只是等。所以「查不出來」必須等同「不准撥」。
- */
 class AfterSalesGrpcClientPayoutHoldFailClosedTest {
-
     private static final String ORDER_NO = "O3262FC";
 
     private AfterSalesServiceGrpc.AfterSalesServiceBlockingStub stub;
@@ -70,7 +50,6 @@ class AfterSalesGrpcClientPayoutHoldFailClosedTest {
         when(stub.getOrderPayoutHold(any(GetOrderPayoutHoldRequest.class))).thenReturn(resp);
     }
 
-    /** 每一種失敗形態的共同斷言：擋、無時間界、原因誠實標成查不到。 */
     private void assertFailedClosed(PayoutHold hold, String situation) {
         assertTrue(hold.hold(), situation + " ⇒ 必須 fail-closed（撥錯款追不回來）");
         assertEquals(PayoutHoldReason.LOOKUP_FAILED, hold.reason(),
@@ -78,7 +57,6 @@ class AfterSalesGrpcClientPayoutHoldFailClosedTest {
         assertNull(hold.holdUntil(),
                 situation + " ⇒ 查不到就沒有可信的時間界，必須無時間界（呼叫端定期重問）");
     }
-
 
     @Test
     @DisplayName("AfterSales gRPC timeout（DEADLINE_EXCEEDED）⇒ hold，不得撥款")
@@ -160,7 +138,6 @@ class AfterSalesGrpcClientPayoutHoldFailClosedTest {
         assertTrue(hold.hold());
         assertEquals(PayoutHoldReason.ACTIVE_CASE, hold.reason());
     }
-
 
     @Test
     @DisplayName("對照：正常回 hold=false ⇒ 必須真的放行（否則賣家款項永久卡死）")

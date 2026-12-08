@@ -5,9 +5,7 @@ import io.github.will413028.hawkr.common.utils.code.ProductPublicationState;
 
 import java.util.Optional;
 
-/** Maps public product existence/publication state to stable CodeMeta errors. */
 public final class ProductPublicVisibilityPolicy {
-
     private ProductPublicVisibilityPolicy() {}
 
     public static Optional<GrpcResponseCode> notFoundCode(

@@ -16,32 +16,8 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 售後事件 → 訂單 60h 自動完成倒數 暫停 / 恢復（03 §5.8）。
- *
- * 訂閱（同一 queue 綁多個 routing key）：
- * <pre>
- * 暫停：
- *   - aftersales.case.applied
- *   - aftersales.appeal.submitted
- *   - aftersales.case.auto_escalated
- * 恢復（嘗試）：
- *   - aftersales.case.rejected
- *   - aftersales.case.auto_rejected
- *   - aftersales.case.cancelled_by_buyer
- *   - aftersales.case.coupon_compensated
- *   - aftersales.platform_decision.made
- *   - aftersales.case.auto_completed_return_pending_timeout (2026-06-15 新增；待寄回逾時自動關案，與 cancelled/auto_rejected 同性質)
- *
- * aftersales.refund.completed 已收斂至 AfterSalesEventConsumer.onRefundCompleted 同事務處理
- * （ORD-02 雙 queue 收斂，03 §5.7.1），本 queue 的 binding 已移除，不在此消費。
- * </pre>
- *
- * 手動 ACK；任何例外都 ACK（不重試），由對帳 worker 兜底。
- */
 @Component
 public class AfterSalesCountdownConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(AfterSalesCountdownConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -88,10 +64,6 @@ public class AfterSalesCountdownConsumer {
         }
     }
 
-    /**
-     * payload 取 order_no（snake_case wire；對齊 36 §7.4 Conformance Contract）。
-     * 兼容頂層 / data.order_no 兩種包裝。
-     */
     private String extractOrderNo(String body) throws IOException {
         JsonNode root = MAPPER.readTree(body);
         String orderNo = root.path("order_no").asText("");

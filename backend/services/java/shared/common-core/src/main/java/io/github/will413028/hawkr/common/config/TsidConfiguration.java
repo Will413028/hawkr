@@ -7,25 +7,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * TSID 自動配置類
- * <p>
- * 在服務啟動時自動初始化 TsidUtil
- * <p>
- * 配置方式（application.yml）：
- * <pre>
- * hawkr:
- *   tsid:
- *     enabled: true                    # 啟用 TSID（預設 true）
- *     node-id-base: 0                  # 服務基礎 node id
- *     pod-index: ${POD_INDEX:0}        # Pod 索引（從環境變數讀取）
- * </pre>
- * <p>
- * Node ID 分配規則：
- * - payment-service: node-id-base=0
- * - media-service: node-id-base=100
- * - product-service: node-id-base=200
- */
 @Slf4j
 @Configuration
 @ConditionalOnProperty(
@@ -35,7 +16,6 @@ import org.springframework.context.annotation.Configuration;
     matchIfMissing = true
 )
 public class TsidConfiguration {
-
     @Value("${hawkr.tsid.node-id-base:0}")
     private int nodeIdBase;
 

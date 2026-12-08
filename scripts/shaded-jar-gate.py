@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""shaded jar 內含函式庫的漏洞門檻。
-
-osv-scanner（scan source --no-resolve）只看 pom.xml 與 lockfile 寫出的座標，看不到被打包進別的 jar 的函式庫
-（例如 io.grpc:grpc-netty-shaded 內含 netty、nacos-client 內含 guava）。這裡掃已解析的 runtime jar：
-
-  - META-INF/*versions.properties（netty 格式：`<artifact>.version=<版本>`）→ io.netty:<artifact>
-  - META-INF/maven/<group>/<artifact>/pom.properties，扣掉 jar 自己的那一筆 → 內含的 <group>:<artifact>
-
-再以 OSV querybatch（ecosystem Maven）查漏洞。漏洞 id（或其別名）在 osv-scanner.toml 的 IgnoredVulns 且
-ignoreUntil 未到期 → 放行（與 osv-scanner 相同：ignoreUntil 當天即視為過期；沒寫 ignoreUntil 的永不過期）；其餘失敗。
-
-用法：
-  shaded-jar-gate.py --jars <放 jar 的目錄> [--config osv-scanner.toml] [--today YYYY-MM-DD]
-jar 目錄的產生：backend/services/java 下
-  ./mvnw -B -q -DskipTests package dependency:copy-dependencies -DoutputDirectory=<目錄> \
-      -DincludeScope=runtime -DexcludeGroupIds=io.github.will413028.hawkr
-"""
 import argparse
 import datetime
 import json
@@ -47,7 +30,6 @@ def read_props(text: str) -> dict[str, str]:
 
 
 def own_coordinates(jar_name: str, poms: list[tuple[str, str, str]]) -> tuple[str, str] | None:
-    """jar 自己的座標：artifactId 是檔名開頭、且最長的那筆。"""
     best = None
     for group, artifact, _ in poms:
         if jar_name.startswith(artifact + "-") and (best is None or len(artifact) > len(best[1])):
@@ -56,8 +38,6 @@ def own_coordinates(jar_name: str, poms: list[tuple[str, str, str]]) -> tuple[st
 
 
 def bundled_in_jar(jar_name: str, files: dict[str, str]) -> list[tuple[str, str, str]]:
-    """files 是 {jar 內路徑: 文字內容}（只含 versions.properties 與 pom.properties）。
-    回傳 [(group:artifact, version, 來源)]。"""
     poms = []
     for path, text in files.items():
         m = POM_PROPS_RE.match(path)
@@ -98,7 +78,6 @@ def _as_date(value) -> datetime.date:
 
 
 def load_ignores(toml_text: str) -> dict[str, datetime.date]:
-    """沒有 ignoreUntil 的項目不過期（同 osv-scanner）；TOML datetime 正規化成日期。"""
     data = tomllib.loads(toml_text)
     return {
         e["id"]: _as_date(e["ignoreUntil"]) if "ignoreUntil" in e else datetime.date.max
@@ -107,8 +86,6 @@ def load_ignores(toml_text: str) -> dict[str, datetime.date]:
 
 
 def evaluate(findings: dict[tuple[str, str], list[dict]], ignores: dict[str, datetime.date], today: datetime.date):
-    """findings: {(座標, 版本): [{id, aliases}]}。回傳 (失敗 [((座標, 版本), 訊息)], 放行訊息)。
-    ignoreUntil 當天即過期（同 osv-scanner）。"""
     failed: list[tuple[tuple[str, str], str]] = []
     allowed: list[str] = []
     for key, vulns in sorted(findings.items()):
@@ -127,7 +104,6 @@ def evaluate(findings: dict[tuple[str, str], list[dict]], ignores: dict[str, dat
 
 
 def _retry(fn, attempts: int = 5, base_delay: float = 2.0):
-    """暫時性錯誤（連線、逾時、5xx、429）以指數退避重試。"""
     for n in range(attempts):
         try:
             return fn()
@@ -160,7 +136,6 @@ def _get(url: str) -> dict:
 def query_osv(
     coords: list[tuple[str, str]], ignores: dict[str, datetime.date]
 ) -> dict[tuple[str, str], list[dict]]:
-    """querybatch 只回 id；id 不在 ignores 時才取別名。分頁以 next_page_token 追到底。"""
     result: dict[tuple[str, str], list[dict]] = {}
     for start in range(0, len(coords), 500):
         chunk = coords[start:start + 500]

@@ -13,25 +13,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * 賣家刪除下架消費者。
- *
- * <p>消費 seller-service 發布的 {@code seller.deleted} 事件（{@code SellerDeletedEvent}），
- * 透過 {@link SellerProductOffShelfService#offShelfAllByMerchant} 把該賣家所有 ACTIVE 商品
- * 下架為 INACTIVE，避免已刪除賣家的商品繼續出現在公開面向。</p>
- *
- * <p>事件無條件在賣家刪除時發布（即使底層帳號因仍有買家身分而未軟刪），因此這是比
- * {@code account.deleted} 更正確的觸發點。</p>
- *
- * <h3>異常處理（同 {@link FavoriteCountConsumer}）</h3>
- * <ul>
- *   <li>Payload parse 失敗 / 缺 store_id/accountId / eventType 不符 → 記 WARN + ACK（不重試）</li>
- *   <li>DB 例外（Service 端 transaction rollback） → NACK 進 DLQ</li>
- * </ul>
- */
 @Component
 public class SellerDeletedConsumer {
-
     private static final ObsLogger log = ObsLogger.forClass(SellerDeletedConsumer.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

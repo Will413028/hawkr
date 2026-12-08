@@ -31,9 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** ListStoreOrderStats 的參數驗證、預設頁大小與欄位映射。 */
 class OrderGrpcServiceStoreOrderStatsTest {
-
     private final OrderService orderService = mock(OrderService.class);
 
     private OrderGrpcService buildService() {

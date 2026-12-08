@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 電子發票事件 MQ 類型，由 invoice-service 的 outbox dispatcher 發布到 `hawkr.invoice` exchange（58 §6.3）。Code 與 Value 一致（UPPER_SNAKE），**與 routing key 不同**——routing key 是點分式 `invoice.issued`、event_type 是 `INVOICE_ISSUED`；consumer 用 routing key 分支，event_type 僅作事件 envelope 的 metadata。此為 Go 領域慣例，對齊 BuyerEventType／SocialEventType／DelegationEventType；routing key 常數另寫在 `pkg/mq/exchanges.go`。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceEventType implements CodeMeta {
 
     INVOICE_ISSUED("INVOICE_ISSUED", "INVOICE_ISSUED", "發票已開立", "Routing key `invoice.issued`；consumer notification-service；冪等鍵 `INV:{invoice_document_id}`"),

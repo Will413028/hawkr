@@ -5,14 +5,7 @@ import io.github.will413028.hawkr.common.utils.code.ProductStatus;
 
 import java.time.LocalDateTime;
 
-/**
- * Keeps the public lifecycle independent from the product review/sale status.
- *
- * <p>This policy covers a single product. Lists and counts apply the same store-exposure rule in SQL
- * ({@code store_exposure}) so that pagination and totals stay exact.
- */
 public final class ProductPublicationPolicy {
-
     private ProductPublicationPolicy() {
     }
 

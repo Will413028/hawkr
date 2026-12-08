@@ -29,29 +29,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 P0：撥款閘門的 <b>deadline / grace 邊界矩陣</b>，以及
- * 「grace 已被降級成安全餘裕」這件事的機械斷言。
- *
- * <p><b>兩件事要分清楚，本檔各自有斷言</b>：
- * <ul>
- *   <li><b>時間邊界</b>決定「什麼時候<i>可以考慮</i>放行」——那仍然是 grace 說了算，
- *       因為它是時鐘偏移預算（{@link #graceBoundary_beforeAndAfter}）。</li>
- *   <li><b>能不能<i>真的</i>放行</b>由持鎖探測決定，與 grace 的長度無關
- *       （{@link #atEveryReleasableInstant_lockProbeStillDecides}）。</li>
- * </ul>
- *
- * <p><b>為什麼「窗內」用 ±1ms 而「窗外」也用 1ms、但「剛好在窗內」用 2 秒</b>：
- * 本 service 讀的是真實 wall clock（{@code DateTimeUtils.nowUtc()}），測試無法注入時鐘。
- * 服務讀到的 {@code now} 必然<b>晚於</b>測試計算基準點數微秒到數毫秒 ⇒
- * 「已經在窗外 1ms」是<b>單調安全</b>的（只會更晚、更確定在外）；
- * 「還差 1ms 才出窗」則會被那點漂移翻面 ⇒ 該方向一律取 2 秒，
- * 讓斷言只在「行為錯了」時轉紅，不在「機器慢了」時轉紅。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSalePayoutHoldBoundaryTest {
-
     private static final String ORDER_NO = "O3262BND";
     private static final String CASE_NO = "AS-BND";
     private static final int DEADLINE_HOURS = 72;
@@ -73,10 +53,6 @@ class AfterSalePayoutHoldBoundaryTest {
         return new AfterSalePayoutHoldService(caseMapper, props);
     }
 
-    /**
-     * 讓 {@code deadline + grace}（＝閘門的放行時點）落在「現在 + offsetMillis」。
-     * offsetMillis 為正 ＝ 還沒到放行時點；為負 ＝ 已過。
-     */
     private void givenReleaseInstantAt(long offsetMillis, int graceMinutes) {
         LocalDateTime lastRejectedAt = DateTimeUtils.nowUtc()
                 .plusNanos(offsetMillis * 1_000_000L)
@@ -92,14 +68,12 @@ class AfterSalePayoutHoldBoundaryTest {
         current = c;
     }
 
-    /** {@link #givenReleaseInstantAt} 建出的那一列，供持鎖重讀回傳（＝重讀結果與快照一致）。 */
     private AfterSaleCaseEntity current;
 
     private void nobodyHoldsLock() {
         when(caseMapper.tryLockCaseForPayoutRelease(anyString()))
                 .thenAnswer(inv -> current);
     }
-
 
     @Test
     @DisplayName("deadline − 1ms / deadline / deadline + 1ms ⇒ 三者皆在 grace 內 ⇒ 一律有時間界 hold")
@@ -114,7 +88,6 @@ class AfterSalePayoutHoldBoundaryTest {
             assertTrue(hold.holdUntil() != null, "窗內的 hold 必須帶時間界（否則賣家款項無到期日）");
         }
     }
-
 
     @Test
     @DisplayName("grace 邊界：尚未跨過 ⇒ 有時間界 hold；已跨過 ⇒ 才輪到持鎖探測決定")
@@ -131,7 +104,6 @@ class AfterSalePayoutHoldBoundaryTest {
         assertFalse(after.hold(), "已跨過 deadline+grace 且無人持鎖 ⇒ 放行，不得永久卡住賣家款項");
         assertEquals(HoldReason.NONE, after.reason());
     }
-
 
     @Test
     @DisplayName("在每一個『可放行』的時點上，真正決定放不放行的都是持鎖探測，不是 grace 的長度")
@@ -154,7 +126,6 @@ class AfterSalePayoutHoldBoundaryTest {
             }
         }
     }
-
 
     @Test
     @DisplayName("submitAppeal 交易內的 media RPC 必須有有限 deadline——否則 case row lock 持有時間無上界")

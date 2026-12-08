@@ -19,14 +19,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-/**
- * processImageUpdate 的 gallery 組裝順序（#1424）：最終順序必須完全等於前端送出的 newImages 陣列順序，
- * 既有圖（assetId）與新圖（stagedToken）可交錯混用，不得被切成「既有群組 → 新增群組」兩段式重排。
- */
 @ExtendWith(MockitoExtension.class)
 @org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class ProductServiceImageUpdateOrderTest {
-
     @Mock MediaGrpcClient mediaGrpcClient;
     @InjectMocks ProductService productService;
 

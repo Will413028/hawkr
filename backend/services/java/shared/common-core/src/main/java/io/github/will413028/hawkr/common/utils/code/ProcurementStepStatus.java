@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 單一步驟（`StepCode`，見 `services/ai-service/internal/procurement/domain/steps.go`）的執行狀態。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProcurementStepStatus implements CodeMeta {
 
     PENDING("PENDING", "PENDING", "待執行", "尚未開始，且無 work queue 語意（與 Run 的 QUEUED 區分）"),

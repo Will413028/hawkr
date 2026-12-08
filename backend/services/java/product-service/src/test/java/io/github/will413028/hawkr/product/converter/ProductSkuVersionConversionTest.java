@@ -15,22 +15,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/**
- * SKU 樂觀鎖 token 的往返（#2545）。
- *
- * <p>樂觀鎖是一個**往返協定**：server 下發 {@code version}、client 下次寫回時帶
- * {@code expectedVersion}。轉換層漏掉任一個方向，DB 欄位與 CAS 邏輯都還在，鎖卻完全不生效，
- * 而且**沒有任何東西會轉紅**——那正是同一支檔案裡 {@code stockQty="0"}（賣家設售完不生效）
- * 與 {@code certifications}（認證清不掉）兩個 bug 活到被實測抓出來為止的原因。
- *
- * <p>失效形狀具體是：下發方向漏了 ⇒ client 手上永遠是空字串 ⇒ 一律不比對；
- * 上行方向漏了 ⇒ client 送了也到不了 service 層。兩者都是 HTTP 200、行為與沒有鎖時一模一樣。
- */
 class ProductSkuVersionConversionTest {
-
     private final ProductProtoConverter protoConverter = new ProductProtoConverter();
     private final ProductSkuConverter skuConverter = new ProductSkuConverter();
-
 
     @Test
     @DisplayName("Entity.version → DTO.version：不下發，client 就沒有東西可以在下次寫回時回送")
@@ -53,7 +40,6 @@ class ProductSkuVersionConversionTest {
         assertNull(skuConverter.toDTO(entity).getVersion());
     }
 
-
     @Test
     @DisplayName("DTO.version → proto version：Gateway 要靠它才有 skus[].version 可以吐給前端")
     void dtoVersionFlowsIntoProto() {
@@ -65,7 +51,6 @@ class ProductSkuVersionConversionTest {
         assertEquals(1, proto.getSkusCount(), "測試前提：只有一個 SKU");
         assertEquals("7", proto.getSkus(0).getVersion());
     }
-
 
     @Test
     @DisplayName("proto expected_version → DTO.expectedVersion：漏了的話 client 送了也到不了 CAS")

@@ -14,14 +14,7 @@ import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-/**
- * 賣家訂單列表查詢條件的正規化（backend#2478，56 號設計書 §6.1.10）。
- *
- * <p>SQL 端的形狀由 {@code OrderRepositorySellerFilterSqlTest} 守，這裡守的是進 SQL 之前
- * 那一層：keyword 的跳脫、日期的解析與邊界補值，以及「列表與筆數拿到的是同一個條件實例」。
- */
 class OrderServiceSellerOrderQueryTest {
-
     private static final long STORE_ID = 2685914682L;
 
     private final OrderRepository orderRepository = mock(OrderRepository.class);

@@ -39,22 +39,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code order.refund.finalized} 三個發布點（58 §6.3.2.3 E1/E2/E3）。
- *
- * <p>本事件是 invoice-service 判定「已開立的發票該作廢還是開折讓」的<b>唯一</b>輸入。
- * 缺一個發布點 ⇒ 該路徑的退款不會作廢也不會折讓 ⇒ 賣家對一筆已退款的訂單仍申報了銷售額，
- * 而且沒有任何訊號。多發一則 ⇒ 多一張無法撤回的折讓單。兩個方向都要守。
- *
- * <p><b>鑑別力</b>（變異測試已實跑，見 PR 說明）：
- * <ul>
- *   <li>拿掉 E1 的 {@code duplicate == false} 守衛 ⇒ {@link E1AfterSaleCase#duplicateDelivery_writesNoOutboxRow} 轉紅</li>
- *   <li>把 outbox 寫入改成直接 publish／移出交易 ⇒ 三個 {@code emits*} 全轉紅
- *       （並由 {@code OrderRefundFinalizedOutboxTxIT} 在真 DB 上守交易邊界）</li>
- * </ul>
- */
 class OrderRefundFinalizedPublishPointsTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final String ORDER_NO = "O2026083000001";
@@ -109,11 +94,9 @@ class OrderRefundFinalizedPublishPointsTest {
         return MAPPER.readTree(row.getPayload());
     }
 
-
     @Nested
     @DisplayName("E1 AfterSalesRefundEventHandler.handleRefundCompleted")
     class E1AfterSaleCase {
-
         private AfterSalesRefundEventHandler handler;
 
         @BeforeEach
@@ -145,11 +128,6 @@ class OrderRefundFinalizedPublishPointsTest {
             assertThat(p.get("cumulative_refund_amount").asText()).isEqualTo("500");
         }
 
-        /**
-         * 🔴 本檔最貴的一條。aftersales 的 {@code RefundSyncWorker}（{@code @Scheduled} 每小時）
-         * 把任何 1 小時前的 DONE refund task 無限重發 ⇒ 守衛被拿掉的話，
-         * 同一筆退款每小時多發一則 ⇒ 下游每小時多開一張<b>無法撤回</b>的折讓單。
-         */
         @Test
         @DisplayName("重複投遞（duplicate == true）：零列 outbox")
         void duplicateDelivery_writesNoOutboxRow() {
@@ -216,11 +194,9 @@ class OrderRefundFinalizedPublishPointsTest {
         }
     }
 
-
     @Nested
     @DisplayName("E2 AutoRefundTxHandler.completeAutoRefund")
     class E2AutoRefund {
-
         private AutoRefundTxHandler handler;
 
         @BeforeEach
@@ -249,10 +225,6 @@ class OrderRefundFinalizedPublishPointsTest {
             assertThat(p.get("cancel_id").isNull()).isTrue();
         }
 
-        /**
-         * E2 走的是 {@code handleCancelledOrderPayment}、從未發出過 {@code order.paid} ⇒ 沒有發票。
-         * 仍然要發：「每一筆落定的退款恰好發出一則」比「除了這一種以外都發」容易驗證得多。
-         */
         @Test
         @DisplayName("沒有發票的訂單也照發（不做『這筆有沒有票』的判斷，那是下游的事）")
         void emitsEvenWhenOrderNeverPaidEvent() {
@@ -267,11 +239,9 @@ class OrderRefundFinalizedPublishPointsTest {
         }
     }
 
-
     @Nested
     @DisplayName("E3 SellerCancelRefundTxHandler.handleCancelCompleted")
     class E3SellerCancel {
-
         private SellerCancelRefundTxHandler handler;
 
         @BeforeEach
@@ -315,11 +285,9 @@ class OrderRefundFinalizedPublishPointsTest {
         }
     }
 
-
     @Nested
     @DisplayName("payload 契約")
     class PayloadContract {
-
         @Test
         @DisplayName("欄位集合恰好等於 58 §6.3.2.3 的 15 欄（多一欄少一欄都轉紅）")
         void fieldSetMatchesSpecExactly() throws Exception {

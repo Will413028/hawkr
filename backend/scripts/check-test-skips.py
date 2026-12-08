@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""測試被 skip 必須是**宣告過的決定**，不是環境剛好不符的意外。
-
-背景（2026-07-31）：gateway/internal/middleware 有 14 支測試因為本機與 CI 的 6379
-帶密碼而長期 skip，其中 3 支若真跑會直接 FAIL——skip 把失敗也一起蓋掉了。同一個
-root cause 在 router（6 支，一跑就 panic 或 503）、pkg/redis（9 支）、crm（19 支）、
-notification（2 支）陸續被翻出來。
-
-所以規則不是「不准 skip」，是**不准未宣告的 skip**：每一支會被跳過的測試都要登記在
-`scripts/expected-skips.json` 並附理由，於是「這支不跑」變成一個會出現在 PR diff、
-需要有人點頭的決定。
-
-雙向檢查（缺一都會讓清單腐化成墳場）：
-  - 出現未登記的 skip → 紅（新的洞）
-  - 登記了卻沒發生的 skip → 紅（測試已修好或已刪除，清單該跟著清）
-
-用法：
-    go test -json ./... | python3 scripts/check-test-skips.py --module <模組相對路徑>
-可重複對多個模組執行，最後一次帶 --final 做「登記了卻沒發生」的反向檢查。
-"""
 
 from __future__ import annotations
 

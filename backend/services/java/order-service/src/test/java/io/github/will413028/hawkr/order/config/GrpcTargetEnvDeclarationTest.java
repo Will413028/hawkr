@@ -9,14 +9,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * order-service 的 {@code hawkr.obs.grpc.targets} 必須宣告 invoice，且指向 gRPC port。
- *
- * <p>{@code GrpcChannelRegistry.getOrCreate} 是 lazy 的：target 沒宣告時，第一次呼叫才拋
- * {@code IllegalArgumentException}，對結帳鏈的兩支 invoice RPC 而言就是買家按下結帳的那一刻。
- */
 class GrpcTargetEnvDeclarationTest {
-
     @Test
     @DisplayName("58 號 §6.2.4 order-service ①：invoice target 已宣告，且指向 gRPC port 而非 HTTP port")
     void invoiceTargetIsDeclared() {

@@ -1,11 +1,5 @@
 name: backend sqlc generated diff
 
-# 守住 sqlc 生成檔與其源檔（services/*/db/{queries,schema}/*.sql）的同步。
-# 版本唯一宣告在 scripts/gen-sqlc.sh 的 IMAGE。對每個 service 複製到暫存路徑、
-# 從 sqlc.yaml 解析全部 out:（可能不只一個）、生成前先清空 out:（才抓得到孤兒檔）、
-# 逐一與原始路徑對拍，全程零寫入 checkout。
-# 由 backend/.github/workflows/sqlc-generated-diff.yml 搬來。
-
 on:
   pull_request:
     paths: &sqlc_paths
@@ -71,8 +65,7 @@ jobs:
           IMAGE: ${{ steps.cfg.outputs.image }}
         run: |
           set -uo pipefail
-          set +e  # GitHub Actions 的 run step 預設帶 -e；這個 step 靠自己的 if 判斷
-                  # 收集全部失敗，不能讓指令替換賦值失敗時被 -e 攔腰砍斷
+          set +e
           FAILED=""
 
           for dir in services/*/db; do

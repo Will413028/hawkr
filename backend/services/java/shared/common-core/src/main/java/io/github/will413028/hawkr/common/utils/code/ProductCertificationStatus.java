@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 商品農產品認證申請的審核狀態。核心不變式是「**只有 `APPROVED` 會進入 `product.certifications` 公開投影**」——賣家填了什麼不等於平台認可什麼。四個終態（`REJECTED`／`WITHDRAWN`／`SUPERSEDED`／`REVOKED`）不再轉出。`WITHDRAWN` 與 `REJECTED` 刻意分開：前者是賣家自己停止宣稱、後者是平台判定不成立，合併會讓稽核誣指平台駁回。`SUPERSEDED` 與 `WITHDRAWN` 也刻意分開：換號碼時舊項要退場但保留歷程，歸到 `WITHDRAWN` 會把「換號」記成「停止宣稱」。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProductCertificationStatus implements CodeMeta {
 
     SUBMITTED("SUBMITTED", "SUBMITTED", "審核中", "賣家已宣稱、平台尚未認可；**不出現在公開投影**。同一 `(product, type)` 最多一筆（partial unique `uk_pca_pending`）"),

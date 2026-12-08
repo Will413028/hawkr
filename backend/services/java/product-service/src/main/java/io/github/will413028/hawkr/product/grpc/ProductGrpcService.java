@@ -51,17 +51,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Product Service gRPC Handler
- * 實作商品 CRUD、快取管理、庫存操作等 RPC
- */
 @GrpcService
 public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBase {
-
     private static final ObsLogger log = ObsLogger.forClass(ProductGrpcService.class);
     private static final String SKU_IDS_REQUIRED_MESSAGE = "sku_ids 不可為空";
 
-    /** 代行批次的單次上限（56 §6.1.8；Gateway binding tag 同值，此處為收斂點的第二道） */
     private static final int BATCH_MAX_ITEMS = 50;
     private static final ObjectMapper SHIPPING_METHOD_MAPPER = new ObjectMapper();
     private static final TypeReference<List<ProductSkuEntity.ShippingMethodItem>> SHIPPING_METHOD_TYPE_REF = new TypeReference<>() {};
@@ -113,9 +107,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         this.certificationConverter = certificationConverter;
     }
 
-    /**
-     * 建立商品
-     */
     @Override
     public void createProduct(CreateProductRequest request, StreamObserver<CreateProductResponse> responseObserver) {
         try {
@@ -211,9 +202,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 更新商品
-     */
     @Override
     public void updateProduct(UpdateProductRequest request, StreamObserver<UpdateProductResponse> responseObserver) {
         try {
@@ -299,13 +287,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 取得商品詳情
-     *
-     * 權限規則：
-     * - ACTIVE (4004) 狀態：任何人都可以查看
-     * - DRAFT (4001) / PENDING_REVIEW (4002) 狀態：只有 owner（storeId == product.store_id）可以查看
-     */
     @Override
     public void getProduct(GetProductRequest request, StreamObserver<GetProductResponse> responseObserver) {
         try {
@@ -367,12 +348,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 公開商品詳情（依 publication contract，支援 Redis 快取）
-     *
-     * 供買家或匿名使用者瀏覽，不需要登入識別；曾公開後暫時下架仍可查看。
-     * 內部使用 Cache-Aside 模式，先查 Redis 快取，未命中再查 DB。
-     */
     @Override
     public void getPublicProduct(GetPublicProductRequest request, StreamObserver<GetProductResponse> responseObserver) {
         try {
@@ -414,9 +389,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 取得商品列表（禁止 join product_sku）
-     */
     @Override
     public void getProductList(GetProductListRequest request, StreamObserver<GetProductListResponse> responseObserver) {
         try {
@@ -473,9 +445,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 管理員取得商品詳情（不檢查擁有者，不限狀態）
-     */
     @Override
     public void getProductForAdmin(GetProductForAdminRequest request,
             StreamObserver<GetProductResponse> responseObserver) {
@@ -523,9 +492,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 管理員更新商品狀態（不檢查擁有者）
-     */
     @Override
     public void updateProductStatus(UpdateProductStatusRequest request,
             StreamObserver<UpdateProductResponse> responseObserver) {
@@ -589,9 +555,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 賣家更新商品狀態（含擁有者驗證 + 狀態轉換驗證）
-     */
     @Override
     public void updateSellerProductStatus(UpdateSellerProductStatusRequest request,
             StreamObserver<UpdateProductResponse> responseObserver) {
@@ -669,12 +632,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 批次取 before 快照與當前 version（代行批次寫入的第一跳，56 §7.2.8 步驟 ②）。
-     *
-     * 唯讀，宣告 capability 為 products.read —— 這一跳在 RecordAuditIntentBatch 之前送出，
-     * audit_log_id 必然為空；寫成 products.publish 會被 S1b 打回 9260，批次下架完全不可用。
-     */
     @Override
     public void batchGetSellerProductsForDelegation(BatchGetSellerProductsForDelegationRequest request,
             StreamObserver<BatchGetSellerProductsForDelegationResponse> responseObserver) {
@@ -737,13 +694,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 賣家批次更新商品狀態（56 §7.2.8 步驟 ④）。
-     *
-     * 逐項獨立成敗：逐項 try-catch、逐項一次交易、逐項 version CAS，例外一律轉成 per-item result
-     * 而非外拋；頂層 code 恆為 0（部分失敗以 data.failed 呈現），因為前端對非零頂層 code 一律整包
-     * 判失敗並丟棄 results ⇒ 逐項的 auditLogId 會連同結果一起消失。
-     */
     @Override
     public void batchUpdateSellerProductStatus(BatchUpdateSellerProductStatusRequest request,
             StreamObserver<BatchUpdateSellerProductStatusResponse> responseObserver) {
@@ -815,10 +765,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 逐項執行一筆狀態更新，任何例外都轉成 per-item result（不外拋，否則整批一起死）。
-     * 失敗項回現行版本，讓前端能直接重試。
-     */
     private BatchProductStatusResult applyBatchStatusItem(BatchUpdateSellerProductStatusRequest request,
             BatchProductStatusItem item) {
         BatchProductStatusResult.Builder result = BatchProductStatusResult.newBuilder()
@@ -855,7 +801,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-    /** 失敗項的現行版本；查不到（不存在／不屬本店）回 "0"。 */
     private String currentVersionOf(long storeId, String productId) {
         try {
             List<ProductSnapshotDTO> snapshots =
@@ -868,7 +813,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-    /** 批次共通形狀檢查：1–50 筆、id 非空且不重複。回 null 表示通過。 */
     private String validateBatchProductIds(List<String> productIds) {
         if (productIds.isEmpty()) {
             return "至少需要一筆商品";
@@ -888,14 +832,10 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         return null;
     }
 
-    /** proto3 message 欄位天生有 presence：未帶 = 賣家本人操作，帶了 = 代行操作。 */
     private static DelegationContext delegationOrNull(boolean present, DelegationContext delegation) {
         return present ? delegation : null;
     }
 
-    /**
-     * 清除商品快取
-     */
     @Override
     public void purgeProductCache(PurgeProductCacheRequest request, StreamObserver<PurgeProductCacheResponse> responseObserver) {
         try {
@@ -997,10 +937,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * best-effort 依 pattern 清除快取 key，回傳實際清除筆數；
-     * Redis 失聯時 log.warn 回 0，不讓 PurgeProductCache 因 redis 失聯回 500（02 §2.7.3）。
-     */
     private int safePurgeByPattern(String pattern) {
         try {
             return (int) RedisPatternEvictor.scanUnlink(redisTemplate, pattern);
@@ -1010,10 +946,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-
-    /**
-     * 扣減庫存（Order Service 呼叫，冪等）
-     */
     @Override
     public void deductStock(DeductStockRequest request, StreamObserver<StockOperationResponse> responseObserver) {
         try {
@@ -1046,7 +978,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
                     .setStatus(mapStockStatus(result))
                     .setMessage(result == StockService.StockResult.SUCCESS ? "庫存扣減成功" : "重複請求，已忽略")
                     .build());
-
 
             log.info("ProductGrpcService.deductStock.success", "庫存扣減完成",
                     "stockTxId", request.getStockTxId());
@@ -1091,9 +1022,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 歸還庫存（取消/補償，冪等）
-     */
     @Override
     public void restoreStock(RestoreStockRequest request, StreamObserver<StockOperationResponse> responseObserver) {
         try {
@@ -1127,7 +1055,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
                     .setMessage(result == StockService.StockResult.SUCCESS ? "庫存歸還成功" : "重複請求，已忽略")
                     .build());
 
-
             log.info("ProductGrpcService.restoreStock.success", "庫存歸還完成",
                     "stockTxId", request.getStockTxId());
 
@@ -1147,9 +1074,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 批量查詢庫存（Order Service 呼叫）
-     */
     @Override
     public void getStock(GetStockRequest request, StreamObserver<GetStockResponse> responseObserver) {
         try {
@@ -1197,7 +1121,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-
     private Long parseLong(String value) {
         return ProtoConversionUtils.parseLongRequired(value, "數字欄位");
     }
@@ -1206,13 +1129,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         return ProtoConversionUtils.parseIntRequired(value, "數字欄位");
     }
 
-    /**
-     * Long → Proto string，null 一律成 {@code "0"}（委派 {@link ProtoConversionUtils#formatAmount}）。
-     *
-     * <p>名字刻意不叫 {@code formatLong}：{@link ProtoConversionUtils#formatLong} 存在且對 null
-     * 回的是<b>空字串</b>，而本檔兩支都在用（下方 GetProductSimpleBatch / GetSkuInfoBatch 走
-     * {@code ProtoConversionUtils.formatLong}）。同名反義的私有方法會讓讀者以為兩處行為一致。
-     */
     private String formatLongOrZero(Long value) {
         return ProtoConversionUtils.formatAmount(value);
     }
@@ -1230,7 +1146,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             case SYSTEM_ERROR -> StockOperationStatus.SYSTEM_ERROR.value();
         };
     }
-
 
     @Override
     public void getProductSimple(GetProductSimpleRequest request,
@@ -1310,7 +1225,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             GrpcErrorHandler.handleException(responseObserver, GetProductSimpleResponse.newBuilder(), e, "ProductGrpcService", "getProductSimple");
         }
     }
-
 
     @Override
     public void batchGetSkuCartInfo(BatchGetSkuCartInfoRequest request,
@@ -1401,10 +1315,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-    /**
-     * 解析 shipping_method JSONB 為配送溫層集合（保留首次出現順序）。
-     * 解析失敗時 log warn 並回空集合（不擋 cart 顯示）。
-     */
     private Set<String> parseDeliveryTemps(String shippingMethodJson, Long skuId) {
         if (shippingMethodJson == null || shippingMethodJson.isEmpty() || "null".equals(shippingMethodJson)) {
             return java.util.Collections.emptySet();
@@ -1427,7 +1337,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             return java.util.Collections.emptySet();
         }
     }
-
 
     @Override
     public void batchGetProductForCheckout(BatchGetProductForCheckoutRequest request,
@@ -1545,7 +1454,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-
     @Override
     public void getProductsByIDs(GetProductsByIDsRequest request,
                                   StreamObserver<GetProductsByIDsResponse> responseObserver) {
@@ -1602,9 +1510,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-    /**
-     * 取得相關商品（同分類、排除自身、僅 ACTIVE、上限 8 筆）
-     */
     @Override
     public void getRelatedProducts(GetRelatedProductsRequest request,
             StreamObserver<GetRelatedProductsResponse> responseObserver) {
@@ -1681,10 +1586,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 軟刪除商品（賣家用）
-     * 僅 DRAFT 或 INACTIVE 狀態可刪除
-     */
     @Override
     public void deleteProduct(DeleteProductRequest request, StreamObserver<DeleteProductResponse> responseObserver) {
         try {
@@ -1738,10 +1639,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 驗證認證編號是否存在於政府開放資料平台
-     * 僅限 Seller (account_type: 2, 3)
-     */
     @Override
     public void verifyCertification(VerifyCertificationRequest request,
                                     StreamObserver<VerifyCertificationResponse> responseObserver) {
@@ -1825,10 +1722,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-
-    /**
-     * 取分類底下所有商品（admin 用，含分頁，依層級判斷）
-     */
     @Override
     public void listProductsByCategoryForAdmin(ListProductsByCategoryForAdminRequest request,
                                                StreamObserver<ListProductsByCategoryForAdminResponse> responseObserver) {
@@ -1862,9 +1755,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 批次更換商品分類（admin 用，限 L3→L3，連動 lv1/lv2）
-     */
     @Override
     public void batchChangeProductCategoryForAdmin(BatchChangeProductCategoryForAdminRequest request,
                                                    StreamObserver<BatchChangeProductCategoryForAdminResponse> responseObserver) {
@@ -1899,10 +1789,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * Hashtag 自動補全（02 §5.12）。
-     * Public/Seller 皆可呼叫；空 prefix 直接回空陣列。
-     */
     @Override
     public void searchHashtags(io.github.will413028.hawkr.product.grpc.SearchHashtagsRequest request,
                                StreamObserver<io.github.will413028.hawkr.product.grpc.SearchHashtagsResponse> responseObserver) {
@@ -1938,10 +1824,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 區間熱門 Hashtag 查詢（33-商品 Hashtag 模組詳細設計書 §5.2）。
-     * 匿名公開 API；依日期區間回傳被最多 ACTIVE 商品掛上的 hashtag 排行。
-     */
     @Override
     public void getPopularHashtags(io.github.will413028.hawkr.product.grpc.GetPopularHashtagsRequest request,
                                    StreamObserver<io.github.will413028.hawkr.product.grpc.GetPopularHashtagsResponse> responseObserver) {
@@ -1974,9 +1856,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 公開商品產地聚合（02 §5.13）
-     */
     @Override
     public void getPublicOriginsSummary(
             io.github.will413028.hawkr.product.grpc.GetPublicOriginsSummaryRequest request,
@@ -2048,13 +1927,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 有公開上架商品的 store_id 全集（02 §5.13c）——內部 RPC，seller-service 用來把
-     * 空店排除在推薦賣家 / marketplace rail 之外。
-     *
-     * <p>失敗一律走 GrpcErrorHandler 回非零 code；呼叫端據此 fail-open（不過濾），
-     * 所以這裡**不得**把錯誤降級成空集合——空集合的語意是「全平台沒有任何公開商品」。
-     */
     @Override
     public void listStoreIDsWithPublicProductsInternal(
             io.github.will413028.hawkr.product.grpc.ListStoreIDsWithPublicProductsInternalRequest request,
@@ -2079,13 +1951,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-
-    /**
-     * 賣家送出單筆認證申請（§9.1）。
-     *
-     * <p>與商品寫入路徑的差別：單筆明確動作 ⇒ 併發衝突回 typed 409（{@code 3029}），
-     * 而不是靜默跳過落進 {@code certificationWarnings[]}。
-     */
     @Override
     public void submitProductCertification(SubmitProductCertificationRequest request,
                                            StreamObserver<ProductCertificationApplicationResponse> responseObserver) {
@@ -2131,12 +1996,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 賣家查自己商品的認證申請（§9.1）。
-     *
-     * <p>沒有這支端點，賣家 web 的狀態徽章就沒有資料來源 ——
-     * 商品詳情回的 {@code certifications} 已是 approved-only 投影，<b>賣家看不到自己的待審</b>。
-     */
     @Override
     public void listProductCertificationApplications(
             ListProductCertificationApplicationsRequest request,
@@ -2186,7 +2045,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /** 賣家撤回申請（§9.1）。取消勾選走這支，不再靠全量取代把它移除。 */
     @Override
     public void withdrawProductCertification(WithdrawProductCertificationRequest request,
                                              StreamObserver<ProductCertificationApplicationResponse> responseObserver) {
@@ -2233,7 +2091,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /** ADM 審核佇列（§9.2）。 */
     @Override
     public void listProductCertificationApplicationsForAdmin(
             ListProductCertificationApplicationsForAdminRequest request,
@@ -2283,7 +2140,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /** ADM 申請詳情（§9.2）：比賣家版多 {@code govVerifyPayload}、{@code internalNote}、{@code currentApproved}。 */
     @Override
     public void getProductCertificationApplicationForAdmin(
             GetProductCertificationApplicationForAdminRequest request,
@@ -2310,7 +2166,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /** ADM 稽核歷程（§9.2）。 */
     @Override
     public void listProductCertificationAuditLogsForAdmin(
             ListProductCertificationAuditLogsForAdminRequest request,
@@ -2349,12 +2204,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * ADM 核准（§9.2）。
-     *
-     * <p>reviewer 身分一律取 auth context（{@code request.getAccountId()} 由 Gateway 注入），
-     * <b>不得抄 KYC 那個 {@code rid=1, rname="Admin"} fallback</b>（既有瑕疵）。
-     */
     @Override
     public void approveProductCertificationForAdmin(
             ReviewProductCertificationForAdminRequest request,
@@ -2367,7 +2216,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
                         request.getIdempotencyKey()));
     }
 
-    /** ADM 駁回（§9.2）：{@code reasonCode} 必填（缺 → {@code 3028}）。 */
     @Override
     public void rejectProductCertificationForAdmin(
             ReviewProductCertificationForAdminRequest request,
@@ -2381,7 +2229,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
                         request.getIdempotencyKey()));
     }
 
-    /** ADM 撤銷（§9.2）：已公開標章的唯一治理手段；{@code reasonCode} 必填。 */
     @Override
     public void revokeProductCertificationForAdmin(
             ReviewProductCertificationForAdminRequest request,
@@ -2395,12 +2242,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
                         request.getIdempotencyKey()));
     }
 
-    /**
-     * ADM 重新查驗（§9.3）：同步跑一次背景查驗邏輯，<b>只重新查驗、不改 {@code status}</b>。
-     *
-     * <p>它也是 §15.3 migration 產生的 legacy 列唯一的查驗觸發方式
-     * （那些列沒有 MQ 事件，而 §8.3 明令禁止掃 {@code PENDING} 的排程）。
-     */
     @Override
     public void reverifyProductCertificationForAdmin(
             ReverifyProductCertificationForAdminRequest request,
@@ -2431,8 +2272,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-
-    /** approve / reject / revoke 的共用外殼（動作由 RPC 名稱區分，不用 flag 分流角色或動作）。 */
     @FunctionalInterface
     private interface AdminReviewAction {
         io.github.will413028.hawkr.product.entity.ProductCertificationApplicationEntity apply(
@@ -2485,12 +2324,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * 回一筆 Admin 版申請詳情。
-     *
-     * <p>{@code currentApproved} 不是裝飾：核准這一筆會讓它被 SUPERSEDE（§6.6 ①），
-     * ADM 必須先看得到「我核准之後，哪一張標章會被換掉」。
-     */
     private void respondAdminApplication(
             StreamObserver<ProductCertificationApplicationAdminResponse> responseObserver,
             io.github.will413028.hawkr.product.entity.ProductCertificationApplicationEntity app) {
@@ -2506,20 +2339,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         responseObserver.onCompleted();
     }
 
-    /**
-     * ADM 認證審核路徑補齊商品資訊。
-     *
-     * <p>🔴 這裡**必須**用 {@code findPublicationBriefByIdsIncludingDeleted}（不濾
-     * {@code deleted_at}）：認證申請
-     * <b>結構上會指向已軟刪的商品</b>——V18 legacy migration 的 INSERT 不濾 deleted_at、
-     * 賣家送件後可以刪掉自己的商品，而 {@code updateCertificationProjection} 也刻意不濾
-     * （ADM 要能對已下架商品撤銷標章）。用公開視角的查詢會讓 ADM 拿到空白商品名（#2818），
-     * 而同一支端點的 keyword 搜尋（{@code findForAdmin} 的 JOIN product）不濾 deleted_at
-     * ⇒ 同一個請求裡兩個 SQL 對「這個商品存不存在」給出相反答案。
-     *
-     * <p>同服務的 MQ 路徑（{@code publishDecidedAfterCommit} → {@code findByIdIncludingDeleted}）
-     * 一直是對的，只有 gRPC 路徑沒跟上。
-     */
     private Map<Long, ProductPublicationBriefProjection> loadProductBriefsForAdmin(
             List<io.github.will413028.hawkr.product.entity.ProductCertificationApplicationEntity> apps) {
         if (apps.isEmpty()) {
@@ -2561,12 +2380,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         return value == null || value.isBlank() ? null : value;
     }
 
-    /**
-     * 把 service 層的認證警告攤進 response builder（19 §9.5）。
-     *
-     * <p>兩個 response message 各有自己的 {@code addCertificationWarnings}，用 Consumer 收斂
-     * 成一份實作，避免兩邊漂移（漏掉任一邊的症狀是該端點的欄位恆空且無訊號）。
-     */
     private static void addCertificationWarnings(
             ProductWriteOutcome outcome,
             java.util.function.Consumer<CertificationWarning> sink) {
@@ -2581,7 +2394,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         }
     }
 
-    /** 服務層查驗結果 record → proto（{@code matchedCount} 對外是數字字串，§10.3）。 */
     private static GovVerifyResult toGovVerifyResultProto(GovCertificationService.GovVerifyResult r) {
         GovVerifyResult.Builder builder = GovVerifyResult.newBuilder()
                 .setCertType(nullSafe(r.certType()))

@@ -21,17 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 訂單事件發件匣派送器（03 §8.10）。
- *
- * <p>order.paid 在派送前 best-effort 補 seller/buyer meta（payload 形狀與原
- * PaymentEventHandler.afterCommit 等效，下游 IM/通知不受影響）；order.cancelled（#1368）與
- * order.completed（issue #2294 B8）同樣在派送前補身分反解析；其餘事件原樣派送。
- * 失敗時指數退避重試。
- */
 @Component
 public class OrderOutboxPublisher {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderOutboxPublisher.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -50,11 +41,6 @@ public class OrderOutboxPublisher {
         this.buyerGrpcClient = buyerGrpcClient;
     }
 
-    /**
-     * 派送單筆 outbox 事件。
-     *
-     * @return true=成功，false=失敗（已標 FAILED + backoff）
-     */
     public boolean publish(OrderOutboxEntity event) {
         try {
             byte[] body = buildBody(event);
@@ -94,16 +80,6 @@ public class OrderOutboxPublisher {
         return event.getPayload().getBytes(StandardCharsets.UTF_8);
     }
 
-    /**
-     * order.delivered 派送時 enrich。
-     *
-     * <p>讀 core payload 的 {@code buyerId}（consumer 從自己 orders 記錄取得的本地事實），
-     * 反解析成登入 {@code account_id} 填進 {@code notifyBuyerAccountId}（notification 路由用）。
-     * {@code buyerId} 本身維持原始值不動。
-     *
-     * <p>反解析失敗帶 0（notification-service 端 skip），與原 consumer 內直接反解的降級行為
-     * 逐字相同；不阻斷派送（阻斷會讓整筆事件卡在 outbox 重試，代價高於一則路由不到的通知）。
-     */
     private OrderDeliveredPayload enrichDelivered(OrderDeliveredPayload core) {
         String notifyBuyerAccountId = resolveOrZero(
                 core.buyerId(),
@@ -116,17 +92,6 @@ public class OrderOutboxPublisher {
                 notifyBuyerAccountId, core.autoCompleteAt());
     }
 
-    /**
-     * order.completed 派送時 enrich（issue #2294 B8）。
-     *
-     * <p>讀 core payload 的 {@code storeId} / {@code buyerId}（本地事實、原始業務鍵），
-     * 反解析成登入 {@code account_id} 填進 {@code notifySellerAccountId} /
-     * {@code notifyBuyerAccountId}（notification 路由用）。
-     * {@code storeId} / {@code buyerId} 本身<b>維持原始值不動</b>——crm-service 的統計以它們為 key。
-     *
-     * <p>反解析失敗帶 0（notification-service 端 skip），與原 TX 外直發的降級行為逐字相同；
-     * 不阻斷派送（阻斷會讓整筆事件卡在 outbox 重試，代價高於一則路由不到的通知）。
-     */
     private OrderCompletedPayload enrichCompleted(OrderCompletedPayload core) {
         String notifySellerAccountId = resolveOrZero(
                 core.storeId(),
@@ -147,9 +112,6 @@ public class OrderOutboxPublisher {
                 core.confirmType(), core.completedAt());
     }
 
-    /**
-     * 把數字字串業務鍵反解析成登入 account_id 字串；失敗回 {@code "0"}。
-     */
     private String resolveOrZero(String rawId,
                                  java.util.function.LongFunction<Long> resolver,
                                  String errorEvent,
@@ -163,11 +125,6 @@ public class OrderOutboxPublisher {
         }
     }
 
-    /**
-     * order.cancelled 派送時 enrich（#1368）——讀 core payload 的 {@code storeId}，反解析成登入
-     * account_id 填進 {@code notifySellerAccountId}（notification 商家路由用），並補 buyer 反解析與
-     * sellerName/avatar。
-     */
     private OrderCancelledPayload enrichCancelled(OrderCancelledPayload core) {
         Long storeId = core.storeId();
         Long buyerId = core.buyerId();
@@ -258,13 +215,6 @@ public class OrderOutboxPublisher {
                 core.correlationId(), core.invoiceSnapshotId());
     }
 
-    /**
-     * 標記派送失敗 + 指數退避。
-     *
-     * <p>issue #2294 H1：具名守衛 UPDATE（{@code status <> SENT}），取代 {@code updateById}
-     * 全欄覆寫——後者會把「另一個 pod 已標 SENT」的結果回寫成 FAILED，造成重複投遞一輪。
-     * {@code error} 目前只進 log（{@code order_outbox} 無 {@code last_error} 欄）。
-     */
     private void markFailed(OrderOutboxEntity event, String error) {
         int retry = (event.getRetryCount() == null ? 0 : event.getRetryCount()) + 1;
         long delaySec = (long) (5 * Math.pow(3, Math.min(retry - 1, 4)));

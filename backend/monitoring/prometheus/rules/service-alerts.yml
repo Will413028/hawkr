@@ -1,11 +1,8 @@
-# Service Alert Rules
-# Monitors service health and performance
 
 groups:
   - name: service-availability
     interval: 30s
     rules:
-      # Service Down Alert（pod 存在但 /metrics 抓不到 → up==0）
       - alert: ServiceDown
         expr: up == 0
         for: 1m
@@ -15,32 +12,6 @@ groups:
           summary: "Service {{ $labels.job }} is down"
           description: "{{ $labels.job }} has been unreachable for more than 1 minute."
 
-      # Prod Service Absent — 整個服務所有 pod 消失（**scrape 傳輸的服務**）。
-      # App metrics 走 Prometheus Agent（kubernetes_sd）：pod 全滅時 up series 是「消失(absent)」而非 up==0，
-      # 上面的 ServiceDown 抓不到「全服務下線」。用 absent() 對預期存在的 prod 服務補這個偵測缺口
-      # （原本由 file_sd 靜態 target 隱含提供；#1377 收斂雙抓移除 file_sd app 後改由此明確保障）。
-      #
-      # 🔴 2026-09-07 修正：**這條規則之前對 7 個服務永遠 firing**，因為它們沒有、也不可能有 up series。
-      # 原清單 14 個裡：
-      #   - account / buyer / seller / im / ai / content 已改 gRPC-only，指標走 OTLP，**沒有 scrape target**
-      #     ⇒ up{job=…} 這個 series 在 prod 從不存在 ⇒ absent() 恆為真，所以不列在這條。
-      #   - invoice-service 曾因 prod replicas=0（刻意未部署）移出清單；#3230 已把 replicas 改回 1，
-      #     **加回本條**。它不是 gRPC-only：invoice-service 有 HTTP port（10040），
-      #     chart 因此打 prometheus.io/scrape ⇒ 有 up series，與 order／product 同類。
-      #     判準：**看該服務的部署設定有沒有 `transportMode: grpc-only`** —— 那才是 chart
-      #     決定要不要打 prometheus.io/scrape 的條件（deployment.yaml 的 $grpcOnly）。
-      #     ⚠️ 不要用「有沒有 ports.http」當判準：chart 對 ports.http.containerPort 有預設值 8080，
-      #     照字面永遠為真。今天兩者恰好同解（11 個 grpc-only 服務都沒顯式寫 ports），但下一個
-      #     服務若同時寫了 ports.http 與 transportMode: grpc-only，照 ports 判會放錯條、重現永久 firing。
-      #   ⚠️ 本列在 prod 完成部署前會 firing，那是正確的（它說的正是「invoice-service 在 prod
-      #     不存在」這個事實），且有明確終止條件。它同時是 G8（replicas 只有 1 合法）的唯一偵測：
-      #     有人再把 replicas 設回 0 時 deploy job 全綠、kubectl 顯示 0/0，只有這條會響。
-      # 症狀是這條 alert 連續 firing 14 小時以上、7 個實例。**永遠響的告警比沒有告警更糟**——真的有服務
-      # 消失時，新實例會被埋進一條早就紅著的 alert 裡，而把它靜音的人同時失去了真正的訊號。
-      #
-      # ⚠️ 維護規則：**這份清單綁定「該服務用哪種傳輸把指標送出去」**。任何服務改變傳輸（scrape ⇄ OTLP）
-      # 時必須同步搬移它在這兩條規則之間的位置，否則就會重現上述靜默失效。下方 ProdWorkloadNotRunning
-      # 不依賴手寫清單，是這個失效模式的兜底。
       - alert: ProdServiceAbsent
         expr: |
           absent(up{job="gateway", env="prod"})
@@ -55,15 +26,6 @@ groups:
           summary: "Prod service {{ $labels.job }} 完全消失（無任何 up series）"
           description: "{{ $labels.job }}(env=prod) 已 5 分鐘沒有任何 metrics（所有 pod 消失或 agent 停抓）。"
 
-      # Prod Workload Not Running — **不依賴任何手寫服務清單**的兜底。
-      # 上面那條的正確性建立在「清單與實際傳輸方式一致」，而 2026-09-07 的事故正是清單沒跟上傳輸變更。
-      # 這條改由 kube-state-metrics 直接讀宣告面，語意是「宣告要跑但一個可用副本都沒有」：
-      #   - 新增服務、改名、換傳輸 ⇒ 自動涵蓋，不需要改這裡。
-      #   - 刻意 scale 到 0 的 ⇒ spec_replicas > 0 這個守衛會排除，不誤報。
-      #     ⚠️ 這裡曾舉 prod 的 invoice-service 為例，#3230 之後不再成立：`replicas: 0` 已被
-      #     §12.3.0 G8 明文列為非法值（它把「一個功能未開通」放大成「整個服務不存在」且完全靜默）。
-      # 與上面那條互補而非取代：這條答「工作負載在不在」，上面那條答「指標有沒有送到」——
-      # pod 活著但 agent 斷線時只有上面那條會響。
       - alert: ProdWorkloadNotRunning
         expr: |
           kube_deployment_status_replicas_available{env="prod"} == 0
@@ -75,8 +37,6 @@ groups:
           summary: "Prod workload {{ $labels.deployment }} 沒有任何可用副本"
           description: "{{ $labels.deployment }}(env=prod) 宣告 replicas > 0 但可用副本為 0，已持續 5 分鐘。"
 
-      # Prod Monolith Absent — 單體（job="hawkr"）完全沒有 up series。
-      # 單體不在 ProdServiceAbsent 的手寫清單內，這條是它的存活訊號。
       - alert: ProdMonolithAbsent
         expr: absent(up{job="hawkr", env="prod"})
         for: 5m
@@ -86,7 +46,6 @@ groups:
           summary: "Prod 單體（job=hawkr）完全消失（無任何 up series）"
           description: "job=hawkr(env=prod) 已 5 分鐘沒有任何 up series（所有 pod 消失或 Prometheus 抓不到 target）。"
 
-      # High HTTP Error Rate (5xx) — Gateway
       - alert: HighHttpErrorRate
         expr: |
           (
@@ -101,8 +60,6 @@ groups:
           summary: "High HTTP error rate on {{ $labels.job }}"
           description: '{{ $value | humanizePercentage }} of requests returning 5xx (threshold: 5%)'
 
-      # High HTTP Latency (P99 > 3s) — Gateway
-      # 排除 SSE/WebSocket 長連線 path：本身就會撐住連線到逾時，跟真實延遲無關
       - alert: HighHttpLatency
         expr: |
           histogram_quantile(0.99,
@@ -118,7 +75,6 @@ groups:
   - name: service-resources
     interval: 60s
     rules:
-      # High Memory Usage
       - alert: HighMemoryUsage
         expr: |
           (process_resident_memory_bytes / 1024 / 1024 / 1024) > 2
@@ -129,7 +85,6 @@ groups:
           summary: "High memory usage on {{ $labels.job }}"
           description: '{{ $labels.job }} is using {{ printf "%.2f" $value }}GB memory'
 
-      # Java Heap Memory Warning
       - alert: JavaHeapMemoryHigh
         expr: |
           (jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"}) > 0.85
@@ -143,23 +98,6 @@ groups:
   - name: go-runtime-alerts
     interval: 60s
     rules:
-      # ⚠️ 下面兩條的 500／1000 門檻是照**應用服務**校的：2026-09-10 實測 35 條
-      # go_goroutines 裡，gateway 與 12 個 Go 服務全部 <150（最高 gateway/dev 146）。
-      #
-      # 監控棧（Loki／Tempo／Grafana／promtail／alertmanager）必須排除，不是因為
-      # 不想監控它們，而是**這組門檻對它們沒有鑑別力**：它們的正常穩態就在門檻之上
-      # （2026-09-10 加進 scrape 的那一刻實測 tempo 1017、loki 558 ⇒ 立刻 pending，
-      # tempo 那條還是 critical）。Loki／Tempo 的 per-tenant ingester／WAL／compactor
-      # 各自開 goroutine，上千是設計如此。用同一個門檻只會製造一條永遠響的告警，
-      # 而永遠響的告警比沒有告警更糟——真的有事時新實例會被埋進早就紅著的 alert 裡。
-      #
-      # 用明列 job 排除而不是「排除沒有 env label 的」：後者會把 prometheus 與
-      # otel-collector 一起排掉（兩者目前在範圍內且正常，prometheus 131），而且未來
-      # 新增的應用服務若漏設 env label 會被靜默排除——那是往「少偵測」的方向失敗。
-      # 明列的失敗方向是「多一條吵的告警」，看得見、改得掉。
-      #
-      # Followup：監控棧要有自己的 goroutine 門檻，得先收一段真實基線（單一取樣不是
-      # 基線）。追蹤在 wiki backend-payuni Pending 的監控棧存活條目。
       - alert: GoGoroutineLeak
         expr: |
           go_goroutines{job!~"loki|tempo|grafana|promtail|alertmanager"} > 500
@@ -170,7 +108,6 @@ groups:
           summary: "Possible goroutine leak on {{ $labels.job }}"
           description: '{{ $labels.job }} has {{ printf "%.0f" $value }} goroutines'
 
-      # Goroutine Spike — 短時間內 goroutine 數量暴增
       - alert: GoGoroutineSpike
         expr: |
           go_goroutines{job!~"loki|tempo|grafana|promtail|alertmanager"} > 1000
@@ -181,7 +118,6 @@ groups:
           summary: "Goroutine spike on {{ $labels.job }}"
           description: '{{ $labels.job }} has {{ printf "%.0f" $value }} goroutines'
 
-      # GC Pause High — GC 暫停時間佔比過高
       - alert: GoGCPauseHigh
         expr: |
           rate(go_gc_duration_seconds_sum[5m]) > 0.1
@@ -195,7 +131,6 @@ groups:
   - name: grpc-alerts
     interval: 30s
     rules:
-      # gRPC High Error Rate — Go services
       - alert: GrpcHighErrorRate
         expr: |
           (
@@ -213,13 +148,6 @@ groups:
   - name: mq-consumer-alerts
     interval: 30s
     rules:
-      # #1871 OBS-08：handler 級直接信號，互補 infra-alerts.yml rabbitmq-alerts
-      # 既有的 queue 級間接信號（RabbitMQDLQMessages/RabbitMQNoConsumers/
-      # RabbitMQQueueNoConsumersStalled）——那三條抓 consumer 數歸零或訊息堆積，
-      # 抓不到「consumer 仍在跑、但持續處理失敗」的情況。見 MQ 與事件管理規範 §3.3.6。
-      #
-      # MQ Consumer Error Rate High — Go（pkg/mq 唯一共用 consume 入口，有完整
-      # ack/retry/dlq/requeue 四態，可算失敗率比值）
       - alert: MQConsumerErrorRateHigh
         expr: |
           (
@@ -234,9 +162,6 @@ groups:
           summary: "{{ $labels.job }} queue {{ $labels.queue }} consumer 失敗率過高"
           description: '{{ $value | humanizePercentage }} of {{ $labels.queue }} deliveries ended in retry/dlq/requeue over 10m (threshold: 10%)'
 
-      # MQ Consumer Failure Rate High — Java（MqErrorHandler.handleFailure 是
-      # retry/dlq 唯一集中決策點，但成功 ack 分散在 32 個 @RabbitListener 各自
-      # 呼叫，沒有集中的成功計數可當分母，改用絕對速率而非比值）
       - alert: MQJavaConsumerFailureHigh
         expr: |
           sum(rate(mq_java_consume_failure_total[10m])) by (job, queue) > 0.1
@@ -250,13 +175,6 @@ groups:
   - name: rate-limit-alerts
     interval: 30s
     rules:
-      # Gateway 分層限流（ratelimit.go）拒絕率異常飆高 —— 429 已計入
-      # http_requests_total{status="429"}。該 metric 自 #2264 起帶 subject_kind 與
-      # tier label，所以「是哪一條軸在被擋」（visitor / ssr / ci）現在查得到；
-      # 「是哪一個 subject」仍然查不到——subject 是 v:<ip>，基數無界，刻意不做 label，
-      # 那個問題的唯一答案在 logBlocked 抽樣 log 的 subject 欄（同一行還有 ip 欄：
-      # subject 答「算誰頭上」、ip 答「哪台機器在打」，SSR / CI / admin 代打時兩者不同）。
-      # 閾值為首次上線估計值（未經 prod 真實流量量測），上線後依實際 429 基線調整。
       - alert: GatewayRateLimitRejectionSpikeProd
         expr: |
           sum(rate(http_requests_total{job="gateway", env="prod", status="429"}[5m])) > 5
@@ -267,8 +185,6 @@ groups:
           summary: "Gateway 429 拒絕率異常飆高 (env=prod)"
           description: "近 5 分鐘平均每秒 {{ $value }} 次 429，遠高於正常水位，疑似 DDoS / 濫用流量正被限流擋下，查來源 IP 分布（logBlocked 抽樣 log）。"
 
-      # dev 閾值較寬且 for 較長：容忍 e2e 測試套件（如 seller login 90+ 條測試）短時間
-      # 打 auth-tier 端點造成的雜訊，只在真的持續飆高時才報。
       - alert: GatewayRateLimitRejectionSpikeDev
         expr: |
           sum(rate(http_requests_total{job="gateway", env="dev", status="429"}[5m])) > 20
@@ -279,22 +195,6 @@ groups:
           summary: "Gateway 429 拒絕率異常飆高 (env=dev)"
           description: "近 10 分鐘平均每秒 {{ $value }} 次 429，超出 dev 正常水位（含 e2e 測試雜訊的寬容值），查是否為測試誤觸或真實濫用流量。"
 
-      # ── 來源簽章 X-HK-Origin-Auth（#2264，01 設計書 §3.2.11）──────────────────
-      #
-      # 選簽章而不是明文共享 secret 的理由是「失效可量測」，那就必須真的量測。
-      # 失效的形狀是：secret 任一端沒更新 / 輪替沒對齊 / 沒注入 ⇒ 網頁 SSR 的簽章
-      # 全部驗不過 ⇒ fail-open 降級回對端 IP ⇒ **全站 SSR 又共用一把 key，即
-      # #2264 本身 100% 重現**——而服務正常回應、CI 全綠、頁面 200，沒有任何人會知道。
-      #
-      # A：機制根本沒啟用（secret 為空 ⇒ 該把密鑰的驗證停用）。
-      # 用 gauge 而非 rate(result="ok") == 0：counter 在「從未成功過」時**沒有
-      # series**，空向量讓條件永遠求值不成立——而「secret 從沒被建立」正是這個情境，
-      # 也正是最需要被抓到的那一個。gauge 恆有值（程序啟動即為兩個 key 各寫一次），
-      # 這個洞不存在。
-      # 逐 series 判定，**不可以**寫成 min() 或任何聚合掉 key 的形式：兩把密鑰是
-      # 各自獨立的開關，而「人工只建了一把」正是最可能的失誤形狀；聚合會讓有設的
-      # 那把用 1 蓋掉沒設的那把，蓋掉的正好是要抓的東西。by (env) 同理——dev 有設
-      # 不代表 prod 有設。
       - alert: GatewayOriginAuthDisabled
         expr: |
           gateway_origin_auth_enabled{job="gateway"} == 0
@@ -305,9 +205,6 @@ groups:
           summary: "Gateway 來源簽章驗證停用：key={{ $labels.key }} (env={{ $labels.env }})"
           description: "ORIGIN_AUTH{{ if eq $labels.key \"ci\" }}_CI{{ end }}_SECRET 在 env={{ $labels.env }} 未設定，該類 X-HK-Origin-Auth 一律不採信、流量落回 per-ClientIP 配額（#2264 的原始狀態）。secret 由人工在該環境建立。"
 
-      # B：簽章對不上（密鑰漂移 / 輪替沒對齊 / 時鐘偏移）。
-      # 分母排除 absent：絕大多數流量（瀏覽器、App）本來就不帶簽章，也包含「該把
-      # 密鑰停用時的請求」——把它們算進去比率永遠觸發不了，而那正是 A 的職責範圍。
       - alert: GatewayOriginAuthSignatureFailures
         expr: |
           (
@@ -322,10 +219,6 @@ groups:
           summary: "Gateway 來源簽章驗證失敗率過高 (env={{ $labels.env }})"
           description: "近 5 分鐘 {{ $value | humanizePercentage }} 的 X-HK-Origin-Auth 驗不過（fail-open 降級成 per-ClientIP）。查密鑰是否兩端不一致、輪替是否只做了一半，或簽章端時鐘偏移超過 60 秒。"
 
-      # C：SSR 軸逼近配額上限（硬上限依賴接入治理規範 §6 要求的「逼近上限」告警）。
-      # 這條軸的定位是**失控保險絲不是日常節流閥**：網頁是自家系統，日常量應該遠低
-      # 於 200 req/s。40% 門檻對應約 20–24 個並發重度瀏覽訪客——真的長到那個量體是
-      # 好事，但要在觸頂**之前**知道，因為觸頂的症狀是網頁整片 429。
       - alert: GatewaySSRQuotaUtilizationHigh
         expr: |
           (

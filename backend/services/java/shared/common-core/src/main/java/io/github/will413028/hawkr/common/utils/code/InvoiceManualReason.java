@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 系統決定「這一筆不自己處理、轉人工」時的理由碼。**三個來源**：① 送出前的不變式斷言失敗（開立側 A1–A15／A20–A23、折讓側 A16–A19）② 決策層的 fail-closed（平台出資券、混合稅別、期限已過等）③ **58 §6.3 P7 `invoice.operation.review_required` 的 `review_reason_code`**（2026-08-25 新增末三值，共用同一值域、**不另開新 enum**，裁決見 58 §6.3.3.3）。**每個碼 <= 32 字元**（欄位寬度），新增前先數字元。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceManualReason implements CodeMeta {
 
     PROVIDER_RESULT_UNKNOWN("PROVIDER_RESULT_UNKNOWN", "PROVIDER_RESULT_UNKNOWN", "服務商結果未確認", "逾時／連線中斷且重查仍未明；受控人工出口的入口條件"),

@@ -9,14 +9,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * PayUni 加解密 Golden Test
- * <p>
- * 對齊 PHP 官方範例與 CryptoTest.java 測試資料，
- * 確保 SDK 搬出後加密行為完全一致。
- */
 class PayUniCryptoServiceTest {
-
     private static final String TEST_KEY = "12345678901234567890123456789012";
     private static final String TEST_IV = "1234567890123456";
 
@@ -26,7 +19,6 @@ class PayUniCryptoServiceTest {
     @Nested
     @DisplayName("PHP 官方範例驗證")
     class PhpOfficialTest {
-
         private final PayUniCryptoService crypto = new PayUniCryptoService(TEST_KEY, TEST_IV);
 
         private static final String PHP_EXPECTED =
@@ -94,7 +86,6 @@ class PayUniCryptoServiceTest {
     @Nested
     @DisplayName("實際代理商金鑰驗證")
     class AgentKeyTest {
-
         private final PayUniCryptoService crypto = new PayUniCryptoService(AGENT_KEY, AGENT_IV);
 
         @Test
@@ -181,7 +172,6 @@ class PayUniCryptoServiceTest {
     @Nested
     @DisplayName("邊界條件與錯誤處理")
     class EdgeCaseTest {
-
         private final PayUniCryptoService crypto = new PayUniCryptoService(TEST_KEY, TEST_IV);
 
         @Test

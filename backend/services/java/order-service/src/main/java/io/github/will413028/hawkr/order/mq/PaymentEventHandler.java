@@ -35,15 +35,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * 支付事件交易性處理邏輯
- *
- * 從 PaymentEventConsumer 獨立出來，確保 Spring @Transactional proxy 正常運作。
- * Consumer 透過 Spring Bean 呼叫本 class，proxy 才能正確攔截交易邊界。
- */
 @Service
 public class PaymentEventHandler {
-
     private static final ObsLogger log = ObsLogger.forClass(PaymentEventHandler.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String ZERO_AMOUNT_TRADE_NO_PREFIX = "ZERO-";
@@ -86,12 +79,6 @@ public class PaymentEventHandler {
         this.obsContext = obsContext;
     }
 
-    /**
-     * 支付成功處理（transaction_id 冪等，整段交易性）
-     *
-     * dedup INSERT + 訂單更新 + financial_log + 優惠券核銷任務
-     * 任一步驟失敗全部 rollback，確保不會因 partial commit 導致 dedup 中毒。
-     */
     @Transactional
     public void handlePaymentSuccess(JsonNode payload, String rawBody, String payloadHash) {
         String tradeNo = payload.path("trade_no").asText("");
@@ -141,11 +128,6 @@ public class PaymentEventHandler {
         }
     }
 
-    /**
-     * 零元訂單：不經 payment，由訂單方直接確認為已付款（payment 的 CreatePayment 對零元回
-     * FailedPrecondition）。走與 payment.success 相同的處理（狀態轉移、財務日誌、優惠券核銷任務、
-     * order.paid 與銷量事件），付款方式固定 ZERO_AMOUNT；trade_no 由訂單編號決定，重複呼叫被 dedup 擋下。
-     */
     @Transactional
     public void completeZeroAmountOrder(String orderNo) {
         ObjectNode payload = MAPPER.createObjectNode();
@@ -158,9 +140,6 @@ public class PaymentEventHandler {
         handlePaymentSuccess(payload, body, HashUtil.sha256Hex(body));
     }
 
-    /**
-     * 正常付款流程：待付款 → 已付款
-     */
     private void handlePendingPaymentOrder(OrderEntity order, String orderId, String tradeNo, long amount, String payTime, String paymentType) {
         log.info("PaymentEventHandler.handlePending.start",
                 "開始處理待付款訂單: orderNo=" + orderId
@@ -198,7 +177,6 @@ public class PaymentEventHandler {
                 tradeNo
         );
         log.info("PaymentEventHandler.handlePending.financialLogInserted", "財務日誌已寫入", "orderNo", orderId);
-
 
         String couponInstanceId = order.getCouponInstanceId();
         if (couponInstanceId != null && !couponInstanceId.isEmpty()) {
@@ -284,9 +262,6 @@ public class PaymentEventHandler {
         }
     }
 
-    /**
-     * 已取消但收到付款 → 建立自動退款任務
-     */
     private void handleCancelledOrderPayment(String orderId, String tradeNo, long amount, String paymentType) {
         if (PaymentMethod.ZERO_AMOUNT.value().equals(paymentType)) {
             log.warn("PaymentEventHandler.cancelledOrderPayment.zeroAmountIgnored",
@@ -310,9 +285,6 @@ public class PaymentEventHandler {
                 "orderNo", orderId);
     }
 
-    /**
-     * 付款失敗處理：遞增 payment_attempts
-     */
     public void handlePaymentFailed(String orderId) {
         if (orderId.isEmpty()) {
             log.error("PaymentEventHandler.paymentFailed.invalid", "order_id 為空");
@@ -325,16 +297,6 @@ public class PaymentEventHandler {
         }
     }
 
-    /**
-     * 待付款訂單系統批次取消（TX 內只做狀態變更，回傳補償資訊）。
-     *
-     * 由 {@code PaymentDeadlineScheduler}（付款逾時）與
-     * {@code OrderExpiryCancellationService}（賣家停權批次取消，複用同一 TX 內防護，03 §5.1a.2）呼叫，
-     * 皆透過 Spring Bean 呼叫本 class，確保 @Transactional proxy 正常運作。
-     *
-     * @param cancelReason {@code OrderCancelReason.value()}（03 §5.3.1；呼叫端負責語意正確，
-     *                     本方法只驗合法性，寫入前經 {@code CodeMetaValidator}）
-     */
     @Transactional
     public CancelInfo cancelExpiredOrderInTx(String orderNo, String cancelReason) {
         io.github.will413028.hawkr.common.utils.code.CodeMetaValidator.requireValidValue(
@@ -361,14 +323,8 @@ public class PaymentEventHandler {
                 order.getBuyerId(), order.getCouponInstanceId());
     }
 
-    /**
-     * 超時取消補償資訊
-     */
     public record CancelInfo(String orderNo, String checkoutId, long buyerId, String couponInstanceId) {}
 
-    /**
-     * 取消待付款訂單
-     */
     @Transactional
     public boolean cancelOrderIfPending(String orderNo, String reason) {
         OrderEntity order = orderRepository.findByOrderNoForUpdate(orderNo);
@@ -407,13 +363,6 @@ public class PaymentEventHandler {
         }
     }
 
-    /**
-     * fail-loud 取 payload.amount：缺失 / null / 非數字型別 / 非數字字串 → 拋
-     * {@link IllegalStateException}（由 PaymentEventConsumer catch → MqErrorHandler → DLQ）。
-     * 「值為 0」為合法輸入（ZERO_AMOUNT 付款路徑），由呼叫端的 §2A.1 檢查裁決。
-     * wire 上 amount 為 JSON number（PaymentDomainEvent long 欄位）；數字字串兼容
-     * PaymentDeadlineScheduler 反查合成 payload 等邊緣來源。
-     */
     private static long parseRequiredAmount(JsonNode payload, String orderId) {
         JsonNode node = payload.get("amount");
         if (node == null || node.isNull()) {

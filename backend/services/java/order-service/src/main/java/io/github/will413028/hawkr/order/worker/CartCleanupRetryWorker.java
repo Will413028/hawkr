@@ -11,37 +11,11 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * 購物車清理重試 Worker
- *
- * 付款成功後非同步清理購物車中已購買的商品，失敗時自動重試。
- * 最終防線：即使所有重試皆失敗，Cart Service 背景排程（5 分鐘）
- * 會自動解鎖過期鎖定的商品。
- *
- * <p><b>搶佔語意（issue #2294 C3）</b>：claim 是 <b>lease on {@code next_retry_time}</b>
- * （{@link #CLAIM_LEASE_SEC} 秒），不是 {@code SET status=PROCESSING} 的永久旗標。
- * ⚠️ 上面那條「最終防線」<b>救不了本缺陷</b>：cart 的背景排程只解鎖商品鎖，
- * <b>購物車項目本身仍永久不清</b>。零 migration。
- * 詳見 {@code CartCleanupRetryTaskRepository.claimTask}。
- */
 @Component
 public class CartCleanupRetryWorker {
-
     private static final ObsLogger log = ObsLogger.forClass(CartCleanupRetryWorker.class);
     private static final int BATCH_SIZE = 20;
 
-    /**
-     * issue #2294 C3：claim 租約長度（秒）。
-     *
-     * <p><b>上界</b>：候選述詞無時間上界 ⇒ 窗口寬度 <b>∞</b> ⇒ 任何租約都合格；
-     * tick 30 秒遠小於窗口。
-     *
-     * <p><b>下界</b>（《多副本排程搶佔規範》§三第 5 步）：claim 之後唯一的長工作是
-     * {@link CartGrpcClient#removeItemsByCheckoutId}（cart 端本地 DB 寫入），其最壞耗時由
-     * {@link CartGrpcClient#INTERNAL_DEADLINE_SEC}（10 秒）硬性封頂
-     * （在此之前該呼叫<b>沒有任何 deadline</b>）。取 <b>90 秒</b> = tick 30 秒 × 3，
-     * 同時是最壞耗時的 9 倍。
-     */
     static final long CLAIM_LEASE_SEC = 90L;
 
     private final CartCleanupRetryTaskRepository cartCleanupRetryTaskRepository;
@@ -53,9 +27,6 @@ public class CartCleanupRetryWorker {
         this.cartGrpcClient = cartGrpcClient;
     }
 
-    /**
-     * 每 30 秒掃描一次
-     */
     @Scheduled(fixedDelay = 30000, initialDelay = 25000)
     public void process() {
         List<CartCleanupRetryTaskEntity> tasks = cartCleanupRetryTaskRepository.findRetryable(BATCH_SIZE);

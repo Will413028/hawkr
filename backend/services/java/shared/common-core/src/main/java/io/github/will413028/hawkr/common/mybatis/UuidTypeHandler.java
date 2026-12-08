@@ -11,11 +11,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
 
-/** Maps {@link UUID} to a PostgreSQL uuid column. */
 @MappedTypes(UUID.class)
 @MappedJdbcTypes(value = {JdbcType.OTHER, JdbcType.VARCHAR}, includeNullJdbcType = true)
 public class UuidTypeHandler extends BaseTypeHandler<UUID> {
-
     @Override
     public void setNonNullParameter(PreparedStatement ps, int i, UUID parameter, JdbcType jdbcType) throws SQLException {
         ps.setObject(i, parameter);

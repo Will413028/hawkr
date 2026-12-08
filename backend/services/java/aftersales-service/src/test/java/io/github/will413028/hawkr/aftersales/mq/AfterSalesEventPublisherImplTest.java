@@ -19,21 +19,10 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSalesEventPublisherImplTest {
-
     @Mock private ObsRabbitPublisher obsRabbitPublisher;
     @Mock private SellerGrpcClient sellerGrpcClient;
     @Mock private BuyerGrpcClient buyerGrpcClient;
 
-    /**
-     * 賣家工作區 realtime 的 sellerId 是 store_id；domain event 的 seller_account_id 仍是反解後的
-     * account_id —— 兩條線的消費端不同，身分空間也就不同，同一次呼叫要同時驗到。
-     *
-     * <p>本測試的前身斷言 realtime 的 sellerId「必須是反解後的 account_id」。那在 2026-08-30 之前
-     * 是對的：gateway 的 SSE 訂閱 topic 當時用 login account_id 建。commit {@code 57cefff9f} 把
-     * 訂閱端改成 current store_id（讓買賣兩端對稱），發布端與這支測試都沒跟著回灌 ⇒ 對
-     * {@code store_id != account_id} 的賣家，兩個 topic 永不相等、事件 100% 送不到，而 Hub 以
-     * 精確鍵 fan-out ⇒ 查無訂閱者不產生任何錯誤或 log。
-     */
     @Test
     void publishRefundCompleted_realtimeCarriesStoreIdWhileDomainEventCarriesAccountId() throws Exception {
         long storeId = 7001L;
@@ -59,10 +48,6 @@ class AfterSalesEventPublisherImplTest {
                 "domain event payload 必須額外帶未反解的 store_id(" + storeId + ")：" + domainEventJson);
     }
 
-    /**
-     * 身分反解失敗只該影響 domain event 的 seller_account_id（降級帶 0），
-     * 不該連帶讓賣家工作區 realtime 漏推 —— realtime 不再需要那個反解值。
-     */
     @Test
     void publishRefundCompleted_realtimeStillPublishedWhenPrincipalResolutionFails() {
         long storeId = 7001L;

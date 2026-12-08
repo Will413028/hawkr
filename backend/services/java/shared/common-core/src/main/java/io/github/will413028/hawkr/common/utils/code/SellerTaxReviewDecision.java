@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * ADM 對賣家稅務資格的**決定（動詞）**。⚠️ 與 SellerTaxReviewStatus（狀態，名詞）刻意分開命名，兩者不收斂成同一個字（58 §7.3.3 末段）。**8 值定版**＝58 §7.3.3 的七值 ＋ 58 §6 原有的 `KEEP_UNDER_REVIEW`（58 §7.3.3 本輪已補 T16 承載它）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum SellerTaxReviewDecision implements CodeMeta {
 
     APPROVE_INVOICE_REQUIRED("APPROVE_INVOICE_REQUIRED", "APPROVE_INVOICE_REQUIRED", "核定應開統一發票", "端點 40／58 §7 T07；來源狀態 UNDER_REVIEW／SELF_ISSUE_PENDING；需 expectedVersion CAS"),

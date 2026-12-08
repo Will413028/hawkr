@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 收貨確認軸（E 軸）的狀態。**獨立於 `OrderStatus`**：訂單軸會繼續往 50／60／70 走，而收貨確認是一條平行的軸，`confirmed_at`／`confirm_type` 降為附屬事實欄。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ReceiptStatus implements CodeMeta {
 
     PENDING("PENDING", "PENDING", "待確認收貨", "已送達，等待買家確認。**入邊是送達事件**（`delivered_at` 寫入的同一句）"),

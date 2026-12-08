@@ -7,14 +7,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * favorite_count_event_dedup 排程清理（02 §3.5.1 / §8.4）。
- *
- * 預設每日 02:30 清理 30 天前的 row，避免表無限膨脹。
- */
 @Component
 public class FavoriteEventDedupCleanupJob {
-
     private static final ObsLogger log = ObsLogger.forClass(FavoriteEventDedupCleanupJob.class);
 
     private final FavoriteCountEventDedupRepository repository;

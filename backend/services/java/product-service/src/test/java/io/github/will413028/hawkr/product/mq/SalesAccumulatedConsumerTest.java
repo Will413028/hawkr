@@ -27,17 +27,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * SalesAccumulatedConsumer 冪等 / 失敗路徑：
- * <ul>
- *   <li>首次事件 → 累計 + ack + evict cache</li>
- *   <li>重複事件（accumulator 回傳 false）→ ack、不 evict</li>
- *   <li>缺 order_no → reject 進 DLQ、不觸及 accumulator</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 class SalesAccumulatedConsumerTest {
-
     private static final long TAG = 9L;
 
     @Mock SalesAccumulator accumulator;

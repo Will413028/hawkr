@@ -12,32 +12,17 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-/**
- * backend#3262 撥款阻擋分類（{@link AfterSaleCaseStatusRules#payoutBlock}）。
- *
- * <p>本測試的鑑別力來自兩件事：
- * <ol>
- *   <li><b>窮舉</b>：對 {@code AfterSaleCaseStatus} 的<b>每一個</b> enum 值都斷言，
- *       不是挑幾個代表。新增碼值而沒有想過撥款語意時，這裡會直接紅
- *       （放行集合寫死成字面清單，新值落入 else ⇒ INDEFINITE ⇒ 與清單比對時被抓）。</li>
- *   <li><b>deny-by-default 的反面</b>：斷言「不在放行清單裡的一律不是 NONE」，
- *       而不只是斷言放行清單裡的是 NONE——後者對「多放行了一個」零鑑別力。</li>
- * </ol>
- */
 class AfterSaleCaseStatusRulesPayoutBlockTest {
-
     private static final String NONE_STATE = AfterSaleAppealState.NONE.value();
     private static final String APPEALED = AfterSaleAppealState.APPEALED.value();
     private static final String INVESTIGATING = AfterSaleAppealState.INVESTIGATING.value();
     private static final String RESOLVED = AfterSaleAppealState.RESOLVED.value();
 
-    /** 確定不會再生出退款的三個終態。 */
     private static final Set<AfterSaleCaseStatus> RELEASED = EnumSet.of(
             AfterSaleCaseStatus.CLOSED,
             AfterSaleCaseStatus.CANCELLED,
             AfterSaleCaseStatus.CANCELLED_BY_CONFIRM_RECEIPT);
 
-    /** 尚可申訴（有時間界）的兩個狀態。 */
     private static final Set<AfterSaleCaseStatus> APPEALABLE = EnumSet.of(
             AfterSaleCaseStatus.REJECTED,
             AfterSaleCaseStatus.AUTO_COMPLETED_RETURN_PENDING_TIMEOUT);

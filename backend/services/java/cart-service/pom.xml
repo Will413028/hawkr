@@ -22,16 +22,13 @@
         <java.version>21</java.version>
         <mybatis-plus.version>3.5.5</mybatis-plus.version>
         <grpc.version>1.83.0</grpc.version>
-        <!-- 安全底線：整個 netty、jackson 家族一起升（Boot 3.2.1 BOM 管理的版本有已知漏洞）；Boot 升級後移除 -->
         <netty.version>4.1.136.Final</netty.version>
         <jackson-bom.version>2.18.11</jackson-bom.version>
         <protobuf.version>3.25.5</protobuf.version>
         <grpc-spring-boot.version>3.1.0.RELEASE</grpc-spring-boot.version>
         <spring-cloud.version>2023.0.0</spring-cloud.version>
         <spring-cloud-alibaba.version>2023.0.0.0-RC1</spring-cloud-alibaba.version>
-        <!-- 覆寫 Spring Boot 3.2.1 BOM 的 1.19.3，新版 docker-java 才支援 OrbStack/Docker 29.x 嚴格 API 版本檢查 -->
         <testcontainers.version>1.21.3</testcontainers.version>
-        <!-- issue #1504：預設排除 @Tag("integration")；本地/CI 要跑用 -DexcludedGroups= 覆寫（見下方 surefire 註解） -->
         <excludedGroups>integration</excludedGroups>
     </properties>
 
@@ -55,81 +52,66 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- Spring Boot Web 框架 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <!-- Redis 快取（購物車快取） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
-        <!-- 健康檢查與監控端點 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
-        <!-- RabbitMQ consumer（#1426：消費 seller.profile.changed evict seller:meta；
-             common-core 的 amqp 為 provided scope 非傳遞，需本服務自帶，manualAckContainerFactory
-             由 common-core RabbitMqAutoConfiguration 於 ConnectionFactory 上 classpath 時自動提供） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
 
-        <!-- 共用工具、基礎類別、TSID 產生器 -->
         <dependency>
             <groupId>io.github.will413028.hawkr</groupId>
             <artifactId>common-core</artifactId>
             <version>1.0.0</version>
         </dependency>
-        <!-- gRPC Proto 生成碼（統一由 api/proto 產出） -->
         <dependency>
             <groupId>io.github.will413028.hawkr</groupId>
             <artifactId>proto-common</artifactId>
             <version>1.0.0</version>
         </dependency>
-        <!-- 分散式追蹤與結構化日誌 -->
         <dependency>
             <groupId>io.github.will413028.hawkr</groupId>
             <artifactId>observability-common</artifactId>
             <version>1.0.0</version>
         </dependency>
 
-        <!-- Nacos 服務註冊與發現 -->
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
         </dependency>
 
-        <!-- MyBatis-Plus ORM 框架 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
             <version>${mybatis-plus.version}</version>
         </dependency>
 
-        <!-- PostgreSQL 驅動 -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.7.12</version>
         </dependency>
 
-        <!-- Flyway 資料庫版本遷移 -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
         </dependency>
-        <!-- Flyway PostgreSQL 方言支援 -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
             <version>10.4.1</version>
         </dependency>
 
-        <!-- Lombok 程式碼簡化（@Data, @Builder 等） -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -137,13 +119,11 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Jackson Java 8+ 時間型別序列化支援 -->
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
-        <!-- gRPC Server 自動配置（排除內建 gRPC 依賴，由下方統一管控版本） -->
         <dependency>
             <groupId>net.devh</groupId>
             <artifactId>grpc-server-spring-boot-starter</artifactId>
@@ -155,7 +135,6 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- gRPC Client 自動配置（呼叫 Product / Merchant Service） -->
         <dependency>
             <groupId>net.devh</groupId>
             <artifactId>grpc-client-spring-boot-starter</artifactId>
@@ -167,44 +146,37 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- gRPC Netty 傳輸層 -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-netty-shaded</artifactId>
             <version>${grpc.version}</version>
         </dependency>
-        <!-- gRPC Protobuf 序列化 -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-protobuf</artifactId>
             <version>${grpc.version}</version>
         </dependency>
-        <!-- gRPC Stub 基礎類別 -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-stub</artifactId>
             <version>${grpc.version}</version>
         </dependency>
-        <!-- gRPC 健康檢查與反射服務（reflection-service-enabled 需要） -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-services</artifactId>
             <version>${grpc.version}</version>
         </dependency>
-        <!-- Protobuf 核心庫 -->
         <dependency>
             <groupId>com.google.protobuf</groupId>
             <artifactId>protobuf-java</artifactId>
             <version>${protobuf.version}</version>
         </dependency>
-        <!-- gRPC 生成碼所需的 @Generated 註解 -->
         <dependency>
             <groupId>javax.annotation</groupId>
             <artifactId>javax.annotation-api</artifactId>
             <version>1.3.2</version>
         </dependency>
 
-        <!-- 單元測試框架 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -246,16 +218,6 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!--
-                        加入 **/*IT.java 讓 `mvn test` 也掃到整合測試（預設 surefire 忽略 IT 後綴，這是 failsafe 慣例）；
-                        本服務測試規模可控，集中執行較直觀。
-                        -Dapi.version=1.45 為 docker-java client 與 OrbStack/Docker 29.x daemon 的 API 版本協商
-                        （daemon 拒絕 1.32，需明確要求 ≥1.40）。
-                        Task 7：CartItemRepositoryIT（@Tag("integration")）需要 Docker + 從 Docker Hub
-                        拉 postgres:16-alpine，self-hosted CI runner 對 Docker Hub 的可達性未驗證（僅
-                        postgres:16-alpine 有鏡像到 ghcr，見 mirror-testcontainers-images.yml）。預設
-                        `mvn test` 排除，本地/未來 CI 要跑用 `-Dgroups=integration -DexcludedGroups=` 顯式覆寫。
-                    -->
                     <includes>
                         <include>**/Test*.java</include>
                         <include>**/*Test.java</include>

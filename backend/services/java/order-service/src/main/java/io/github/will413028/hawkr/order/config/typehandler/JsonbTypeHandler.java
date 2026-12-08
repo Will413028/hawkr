@@ -12,15 +12,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-/**
- * stock_tx_records.payload_snapshot JSONB TypeHandler
- *
- * 儲存為 String（JSON 字串），讀取也回傳 String
- */
 @MappedTypes(String.class)
 @MappedJdbcTypes(JdbcType.OTHER)
 public class JsonbTypeHandler extends BaseTypeHandler<String> {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Override

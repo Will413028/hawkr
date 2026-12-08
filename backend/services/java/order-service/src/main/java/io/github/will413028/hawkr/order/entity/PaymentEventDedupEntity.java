@@ -7,15 +7,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 支付事件冪等表 Entity
- *
- * 以 transaction_id（Payment Service 的 trade_no）作為冪等 PK
- */
 @Data
 @TableName("payment_event_dedup")
 public class PaymentEventDedupEntity {
-
     @TableId(type = IdType.INPUT, value = "transaction_id")
     private String transactionId;
 

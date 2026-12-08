@@ -12,25 +12,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * ADM 認證審核回應的商品欄位（#2818）。
- *
- * <p>症狀是 ADM 六支端點的 {@code productName} 對已軟刪商品一律空字串，
- * 成因是取名字用了帶 {@code deleted_at IS NULL} 的公開視角查詢——而認證申請
- * <b>結構上就會指向已軟刪商品</b>（§15.3 migration 不濾、賣家送件後可刪商品、
- * 而 {@code updateCertificationProjection} 刻意不濾以便 ADM 對已下架商品撤銷標章）。
- *
- * <p>🔴 這幾條同時守兩件事，缺一都會讓修復悄悄退化：
- * <ul>
- *   <li><b>陽性</b>：已軟刪商品仍取得到名字（症狀本身）</li>
- *   <li><b>陰性</b>：live 商品**不得**被標成已移除——否則「永遠標已移除」也會讓陽性斷言通過</li>
- * </ul>
- * 另外守住「狀態值由 {@code ProductPublicationPolicy} 產生」這個約束：任何人把
- * converter 改成自己寫 {@code deletedAt != null || sellerDeletedAt != null}，
- * {@code seller_deleted_at} 那一條會轉紅。
- */
 class ProductCertificationApplicationConverterAdminProductStateTest {
-
     private static final LocalDateTime T = LocalDateTime.of(2026, 8, 27, 4, 12, 5);
 
     private final ProductCertificationApplicationConverter converter =

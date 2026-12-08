@@ -23,14 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 賣家取消出貨服務。
- * 處理賣家主動取消訂單的流程，包含退款任務建立。
- */
 @Service
 @RequiredArgsConstructor
 public class SellerCancelService {
-
     private static final ObsLogger log = ObsLogger.forClass(SellerCancelService.class);
 
     private final SellerCancelRequestMapper cancelMapper;
@@ -40,21 +35,11 @@ public class SellerCancelService {
     private final AfterSalesProperties properties;
     private final AfterSalesEventPublisher afterSalesEventPublisher;
 
-    /** 待付款訂單狀態 value */
     private static final String ORDER_STATUS_PENDING_PAYMENT = OrderStatus.PENDING_PAYMENT.value();
 
-    /** 允許取消出貨的訂單狀態：待付款 / 已付款 / 待出貨 */
     private static final Set<String> CANCEL_ALLOWED_ORDER_STATUSES = Set.of(
             OrderStatus.PENDING_PAYMENT.value(), OrderStatus.PAID.value(), OrderStatus.PENDING_SHIPMENT.value());
 
-    /**
-     * 賣家取消出貨。
-     *
-     * @param storeId   賣家 store_id（Gateway sellerid resolver 解析後注入）
-     * @param orderNo   訂單編號
-     * @param reason    取消原因（OrderCancelReason 92xx 賣家觸發 value）
-     * @param remark    取消備註（可選）
-     */
     @Transactional
     public void cancelShipment(Long storeId, String orderNo, String reason, String remark) {
         CodeMetaValidator.requireValidValue(OrderCancelReason.class, reason, "reason");
@@ -142,12 +127,6 @@ public class SellerCancelService {
                 "賣家取消出貨完成, cancelId=" + cancelId + ", refundAmount=" + refundAmount, "orderNo", orderNo);
     }
 
-    /**
-     * §5.9 系統自動取消出貨（賣家逾期未處理）。
-     * 與 {@link #cancelShipment} 差異：跳過賣家身分驗證、使用 SYSTEM actor。
-     *
-     * @param orderNo 訂單編號
-     */
     @Transactional
     public void cancelShipmentBySystem(String orderNo, OrderCancelReason cancelReason) {
         String reason = cancelReason.value();

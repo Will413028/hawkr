@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 申訴案件時間軸的事件種類（**7 值**）。⚠️ **不是 MQ 事件**（MQ 事件在 InvoiceEventType），是 append-only 時間軸表的分類欄；S09／A07 兩份 UI 分頁都從這張表投影，不各自維護狀態。⚠️ **`REOPENED` 在這裡是「事件」不是「狀態」**——`InvoiceComplaintStatus` 已依 58 §7.3.5 刪除 `REOPENED` 狀態（理由：它與 `OPEN` 行為完全相同），但「買家重開過」這件事必須在時間軸上留痕，`invoice_complaints.reopen_count`（上限 2）配這一列事件即為其載體。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum InvoiceComplaintEventType implements CodeMeta {
 
     CREATED("CREATED", "CREATED", "買家提出申訴", "actor_type = BUYER"),

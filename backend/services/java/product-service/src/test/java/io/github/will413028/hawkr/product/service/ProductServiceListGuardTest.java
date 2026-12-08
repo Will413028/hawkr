@@ -19,14 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
-/**
- * getProductList 的 seller_deleted exclude 述詞連線測試（Part A / doc 44 §11）。
- * 只驗傳給 findPageByCondition 的 excludeSellerDeleted：賣家自己列表 true、公開篩選 false。
- */
 @ExtendWith(MockitoExtension.class)
 @org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class ProductServiceListGuardTest {
-
     @Mock ProductRepository productRepository;
     @Mock ProductCacheService cacheService;
     @Mock io.github.will413028.hawkr.product.converter.ProductEntityConverter productEntityConverter;

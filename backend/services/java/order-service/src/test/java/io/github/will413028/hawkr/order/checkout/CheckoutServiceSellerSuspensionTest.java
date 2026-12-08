@@ -11,15 +11,7 @@ import org.mockito.Mockito;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 賣家停權收斂點 backstop 測試（03 §5.1a.1 / 46 §6.2 §11，首次接線 A5）。
- *
- * <p>驗證 {@code CheckoutService.requireSellerAcceptingOrders(...)}：validate()/preview()/confirm()
- * 三處呼叫點共用同一條規則，故只需對規則本身 + 其與 sellerGrpcClient 的接線各驗一次
- * （三個 caller 的呼叫序完全相同，見 CheckoutService.java 內三處 requireSellerAcceptingOrders 呼叫）。
- */
 class CheckoutServiceSellerSuspensionTest {
-
     private static final long STORE_ID = 200L;
 
     @Test

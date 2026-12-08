@@ -24,16 +24,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * PENDING_PAYMENT 訂單系統批次取消共用編排測試（03 §5.1a.2 / §8.5）。
- *
- * 覆蓋 gate 各分支：PAID 收斂跳過、確定非 PAID 照舊取消、付款真相未知（RPC 失敗／非成功碼）
- * fail-safe 保守跳過（MQ-01），以及 CAS 0 rows 已被他流程處理。此防護於付款逾時與賣家停權批次
- * 取消兩路徑共用（cancelReason 只是透傳參數，不影響防護本身）。
- */
 @ExtendWith(MockitoExtension.class)
 class OrderExpiryCancellationServiceTest {
-
     @Mock PaymentGrpcClient paymentGrpcClient;
     @Mock PaymentEventHandler paymentEventHandler;
     @Mock CouponReleaseService couponReleaseService;

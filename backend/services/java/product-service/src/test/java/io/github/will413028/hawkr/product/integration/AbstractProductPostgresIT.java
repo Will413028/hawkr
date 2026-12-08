@@ -16,18 +16,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
-/**
- * product-service 在真實 PostgreSQL 上的整合測試基底：Flyway 套用全部 migration，
- * 掛上 repository 的 MyBatis mapper，不啟動 MQ、gRPC、Redis。
- */
 @SpringBootTest(classes = AbstractProductPostgresIT.MinimalConfig.class)
 @Tag("integration")
 abstract class AbstractProductPostgresIT {
-
-    /**
-     * 所有 IT 共用一個容器：Spring 會依 DynamicPropertySource 快取 context，容器若每個類別重啟，
-     * 後面的類別會拿到指向已關閉容器的 context。容器由 Testcontainers 的 Ryuk 在 JVM 結束時回收。
-     */
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withInitScript("product-it/extensions.sql")
             .withDatabaseName("product_it")

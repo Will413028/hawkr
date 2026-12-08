@@ -19,18 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code ListStoreIDsWithPublicProductsInternal}：回「至少有一件公開上架商品」的 store_id 全集。
- *
- * <p>消費端 seller-service 用它把 0 件在架商品的店排除在推薦賣家 / marketplace rail 之外，
- * 並且在 RPC 失敗時 fail-open（不過濾）。因此**空集合與失敗必須可分辨**：
- * 空集合＝「全平台沒有任何公開商品」（正常會把所有店濾掉），失敗＝非零 code（呼叫端不過濾）。
- * 把例外降級成 code=0 + 空 store_ids 會讓推薦欄整個消失，而且沒有任何訊號。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProductGrpcServiceStoresWithPublicProductsTest {
-
     @Mock private ProductService productService;
     @Mock private ProductProtoConverter protoConverter;
     @Mock private io.github.will413028.hawkr.product.service.ProductCacheService cacheService;

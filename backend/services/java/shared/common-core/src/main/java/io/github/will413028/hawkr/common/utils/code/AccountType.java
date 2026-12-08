@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 舊契約的帳號類型：角色的 bitmask，管理員是 4。擁有者是 identity（遷移計畫 A2；ADR `2026-09-25-codemeta-retirement.md` 過渡第 1 步），值由 `internal/legacy` 從角色換算，本表只是投影，不得單獨修改（`TestLegacyAccountTypeMatchesCodeMeta`）
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum AccountType implements CodeMeta {
 
     BUYER("BUYER", "1", "買家", "一般消費者"),

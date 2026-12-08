@@ -8,16 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Map;
 
-/**
- * webhook-service 發布到 MQ 的標準信封格式
- *
- * 所有消費 payuni.events exchange 的 Java Consumer 統一使用此類解析。
- * PayUni 原始欄位在 payload 子物件中，讀取時必須從 payload 取。
- *
- * 兼容兩種格式：
- * 1. 標準 envelope（有 event_id + payload 子物件；envelope 層欄位一律 snake_case）
- * 2. 裸 payload（直接就是 PayUni 欄位，向下兼容）
- */
 public record PayUniWebhookEnvelope(
     String eventId,
     String provider,
@@ -31,18 +21,6 @@ public record PayUniWebhookEnvelope(
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final TypeReference<Map<String, String>> MAP_TYPE = new TypeReference<>() {};
 
-    /**
-     * 從 MQ 消息 body（byte[]）解析 envelope
-     *
-     * 判定邏輯：
-     * - JSON 根層含 "event_id" 欄位 → 標準 envelope，從 payload 子物件提取
-     * - JSON 根層不含 "event_id" → 裸 payload（整個 JSON 視為 payload）
-     *
-     * @param body MQ 消息 body
-     * @return 解析後的 envelope
-     * @throws IllegalArgumentException body 為 null 或空
-     * @throws RuntimeException JSON 解析失敗
-     */
     public static PayUniWebhookEnvelope parse(byte[] body) {
         if (body == null || body.length == 0) {
             throw new IllegalArgumentException("Webhook MQ 消息 body 不得為空");
@@ -81,12 +59,6 @@ public record PayUniWebhookEnvelope(
         }
     }
 
-    /**
-     * 取得 PayUni 原始欄位值
-     *
-     * @param fieldName PayUni 欄位名（如 "ShipTradeNo"、"MerTradeNo"）
-     * @return 欄位值，不存在時回傳空字串
-     */
     public String payloadField(String fieldName) {
         return payload != null ? payload.getOrDefault(fieldName, "") : "";
     }

@@ -7,8 +7,8 @@ services:
     volumes:
       - ./otel-collector/otel-config.yaml:/etc/otel-config.yaml
     ports:
-      - "4317:4317"   # OTLP gRPC（app VM 推 traces/metrics）
-      - "4318:4318"   # OTLP HTTP（app VM 推 traces/metrics）
+      - "4317:4317"
+      - "4318:4318"
     depends_on:
       - loki
       - tempo
@@ -82,8 +82,6 @@ services:
     restart: unless-stopped
     environment:
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:?請在 .env 設定 DISCORD_WEBHOOK_URL}
-      # 業務告警頻道 dev-警報 / prod-警報（channel=business；#1353 退款卡單、#898 假日覆蓋等共用）
-      # 選填；未設則該路徑不註冊，Alertmanager 指向時會 404 可察覺
       - DISCORD_WEBHOOK_URL_DEV_ALERT=${DISCORD_WEBHOOK_URL_DEV_ALERT:-}
       - DISCORD_WEBHOOK_URL_PROD_ALERT=${DISCORD_WEBHOOK_URL_PROD_ALERT:-}
     networks:

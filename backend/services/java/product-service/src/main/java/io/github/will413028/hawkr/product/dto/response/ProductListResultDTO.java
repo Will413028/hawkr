@@ -8,9 +8,6 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 import java.util.List;
 
-/**
- * 商品列表結果 DTO
- */
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,23 +15,11 @@ import java.util.List;
 public class ProductListResultDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    /**
-     * 商品列表
-     */
     private List<ProductListItemDTO> products;
 
-    /**
-     * 總筆數
-     */
     private long total;
 
-    /**
-     * 當前頁碼
-     */
     private int page;
 
-    /**
-     * 每頁筆數
-     */
     private int pageSize;
 }

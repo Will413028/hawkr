@@ -1,8 +1,3 @@
-# OSV-Scanner 設定。CI：osv-scanner scan source --recursive --no-resolve --config osv-scanner.toml .
-# 下面是 2026-10-30 首次全 repo 掃描的已知漏洞基準：新的漏洞會讓 CI 失敗，這裡的項目到 ignoreUntil 之後也會失敗。
-# 期限依 CVSS 分數與根目錄 AGENTS.md 的規則從 2026-10-30 起算：critical(>=9.0) 7 天、high(7.0-8.9) 30 天、
-# medium(4.0-6.9) 90 天、low 沿用 90 天（規則是「下一次相關更新」，工具需要日期）、沒有分數的保守當 high。
-# 升級依賴要先經核准（根目錄 AGENTS.md），修好就從這裡刪掉該筆。同一個漏洞的 GO-／GHSA-／CVE- 編號各列一筆。
 
 [[IgnoredVulns]]
 id = "GHSA-hfg8-hc9c-6c3h"

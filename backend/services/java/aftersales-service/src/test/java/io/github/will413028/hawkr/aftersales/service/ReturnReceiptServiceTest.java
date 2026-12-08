@@ -33,29 +33,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * 2026-05-22 逆物流退貨政策修訂 — ReturnReceiptService 三條路徑（賣家手動 / SYSTEM 雙逾時 / Admin force）測試。
- *
- * <p>覆蓋（對應 commit 46b2f068 / 設計書 §5.3.7 / §5.3.10 / §5.3.12）：
- * <ul>
- *   <li>autoConfirmReceipt(27→30) 走 markAutoCompletedFromDelivered + reason=CONFIRM_RECEIPT_TIMEOUT</li>
- *   <li>autoConfirmReceipt 前置 status≠27 skip return false</li>
- *   <li>autoCompleteFromAtStore(26→30) 走 markAutoCompletedFromAtStore + reason=STORE_PICKUP_TIMEOUT</li>
- *   <li>autoCompleteFromAtStore 前置 status≠26 skip return false</li>
- *   <li>confirmReceipt(賣家) 前置 status=26 拒絕（AFTERSALE_INVALID_STATUS）</li>
- *   <li>forceConfirmReceiptByAdmin status=26 允許（前次擴增 ADMIN_FORCE_ALLOWED_STATUSES）</li>
- * </ul>
- *
- * <p><b>issue #2294 B5/B6/B7 追加</b>：四條路徑的 tx 內<b>不得</b>出現會自己打 gRPC 的 publish 多載。
- * 每個 happy path 都附一組 {@code never()} 斷言鎖住這件事——把任何一處退回不帶
- * {@link EventPrincipals} 的多載，對應測試立刻轉紅。
- * 「那些多載真的零 gRPC」由 {@code EventPrincipalPreResolutionTest} 在 publisher 層面驗證，
- * 兩層合起來才是完整的機械保證。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReturnReceiptServiceTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSaleResolutionMapper resolutionMapper;
     @Mock private RefundTaskMapper refundTaskMapper;
@@ -67,10 +47,6 @@ class ReturnReceiptServiceTest {
     private AfterSalesProperties properties;
     private ReturnReceiptService service;
 
-    /**
-     * 呼叫端在 tx 外解好的身分欄位。刻意與 {@code caseWith(...)} 的 storeId(1001)／buyerId(2001)
-     * 都不同 —— 同值就分不出「有沒有真的用預解值」。
-     */
     private static final EventPrincipals PRINCIPALS = new EventPrincipals(42L, 55L);
 
     @BeforeAll
@@ -94,10 +70,6 @@ class ReturnReceiptServiceTest {
                 .thenReturn(true);
     }
 
-    /**
-     * issue #2294 B5/B6/B7：斷言 tx 內<b>沒有</b>用到任何「自己會打 gRPC」的 publish 多載。
-     * 這四個是全部的候選——publisher 介面上不帶 {@link EventPrincipals} 的 case 事件出口。
-     */
     private void assertNoGrpcDoingPublishOverloadUsed() {
         verify(eventPublisher, never()).publishCaseTransition(
                 anyString(), anyString(), anyString(), anyString(), any(), any(), anyString());
@@ -108,7 +80,6 @@ class ReturnReceiptServiceTest {
                 anyString(), anyString(), anyString(), anyString(), any(), any(), anyString(),
                 any());
     }
-
 
     @Test
     void autoConfirmReceipt_status27_marksFromDeliveredAndPublishesTimeoutEvent() {
@@ -170,7 +141,6 @@ class ReturnReceiptServiceTest {
         verify(eventPublisher, never()).tryPublishCaseTransitionWithContext(
                 anyString(), anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any(EventPrincipals.class));
     }
-
 
     @Test
     void autoCompleteFromAtStore_status26_marksFromAtStoreAndPublishesTimeoutEvent() {
@@ -234,7 +204,6 @@ class ReturnReceiptServiceTest {
                 anyString(), anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any(EventPrincipals.class));
     }
 
-
     @Test
     void autoConfirmReceipt_publishFails_throwsSoTxRollsBack() {
         AfterSaleCaseEntity entity = caseWith("A010", "O1000", "27", "3001",
@@ -267,7 +236,6 @@ class ReturnReceiptServiceTest {
         assertThrows(EventPublishFailedException.class, () -> service.autoCompleteFromAtStore("A011", PRINCIPALS));
     }
 
-
     @Test
     void confirmReceipt_status26_isRejected() {
         AfterSaleCaseEntity entity = caseWith("A007", "O700", "26", "3002",
@@ -285,7 +253,6 @@ class ReturnReceiptServiceTest {
                 anyString(), anyString(), anyString(), anyString(), any(), any(), anyString());
     }
 
-
     @Test
     void confirmReceipt_callerIdDiffersFromCaseStoreId_throwsNotOwner() {
         AfterSaleCaseEntity entity = caseWith("A099", "O990", "27", "3001",
@@ -299,7 +266,6 @@ class ReturnReceiptServiceTest {
 
         verify(caseMapper, never()).markReturnReceived(anyString());
     }
-
 
     @Test
     void forceConfirmReceiptByAdmin_status26_allowedWithExtendedAllowList() {
@@ -360,7 +326,6 @@ class ReturnReceiptServiceTest {
         assertNoGrpcDoingPublishOverloadUsed();
     }
 
-
     @Test
     void resolvePrincipalsForCaseStrict_delegatesToStrictResolver() {
         AfterSaleCaseEntity entity = caseWith("A016", "O1600", "27", "3001",
@@ -402,7 +367,6 @@ class ReturnReceiptServiceTest {
         verify(caseMapper, never()).markReturnReceivedByAdmin(anyString());
     }
 
-
     private AfterSaleCaseEntity caseWith(String caseNo, String orderNo, String status,
                                           String returnShippingMethod, String paymentMethod) {
         AfterSaleCaseEntity e = new AfterSaleCaseEntity();
@@ -417,7 +381,6 @@ class ReturnReceiptServiceTest {
         e.setMerId("HAWK9");
         return e;
     }
-
 
     private void stubLoadCase(AfterSaleCaseEntity entity) {
         when(caseMapper.selectOne(any())).thenReturn(entity);

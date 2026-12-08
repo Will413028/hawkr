@@ -38,21 +38,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Discriminating regression test for the getSellerOrders/getSellerOrderDetail
- * store_id-vs-account_id bug (Plan C Phase 2). login account_id and the
- * gateway-resolved store surrogate are deliberately different values in both
- * tests below — a same-value test cannot distinguish the bug (reads
- * GrpcAuthContext) from the fix (reads request.getStoreId()).
- *
- * Mocking/context-attach pattern follows the established convention in
- * product-service's ProductGrpcServiceGetProductOwnerTest (GrpcAuthContext has
- * no test-only setters; auth values are injected via io.grpc.Context.attach()).
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OrderGrpcServiceSellerOrdersTest {
-
     @Mock private OrderService orderService;
     @Mock private CheckoutService checkoutService;
     @Mock private CouponReleaseService couponReleaseService;

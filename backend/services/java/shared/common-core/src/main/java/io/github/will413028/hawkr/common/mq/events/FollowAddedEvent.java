@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a user follows another user/seller
- * Consumers: notification-service (notify followee), im-service
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class FollowAddedEvent extends BaseEvent {
-
     private Long followId;
     private Long followerId;
     private String followerName;

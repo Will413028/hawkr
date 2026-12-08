@@ -1,10 +1,6 @@
 package io.github.will413028.hawkr.product.exception;
 
-/**
- * 商品不存在例外
- */
 public class ProductNotFoundException extends RuntimeException {
-
     private final String productId;
 
     public ProductNotFoundException(String productId) {

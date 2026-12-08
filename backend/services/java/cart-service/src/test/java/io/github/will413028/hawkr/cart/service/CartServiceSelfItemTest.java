@@ -27,7 +27,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 class CartServiceSelfItemTest {
-
     @BeforeAll
     static void initTsid() {
         try { TsidUtil.init(400, 0); } catch (IllegalStateException ignored) { }
@@ -61,7 +60,6 @@ class CartServiceSelfItemTest {
         return new CartService(repo, cache, productClient, sellerClient, buyerClient);
     }
 
-    /** 買家軸無分岔的預設 mock：任何呼叫者身份原封不動 resolve 回自己（比照 grandfathered 案例）。 */
     private BuyerGrpcClient identityBuyerClient() {
         BuyerGrpcClient buyerClient = Mockito.mock(BuyerGrpcClient.class);
         Mockito.when(buyerClient.resolvePrincipals(Mockito.anyList())).thenAnswer(invocation -> {
@@ -167,7 +165,6 @@ class CartServiceSelfItemTest {
         assertThatThrownBy(() -> service.addItem(100L, null, SKU_ID, 1))
                 .isInstanceOf(CartBusinessException.class);
     }
-
 
     @Test
     void mergeCart_grandfathered_differentSellerAndBuyer_notSelfOwned() {
@@ -281,7 +278,6 @@ class CartServiceSelfItemTest {
 
         Mockito.verify(sellerClient, Mockito.times(1)).resolvePrincipals(Mockito.anyList());
     }
-
 
     private PrincipalResolution echoedBack(long... ids) {
         java.util.Map<Long, Long> echo = new java.util.LinkedHashMap<>();

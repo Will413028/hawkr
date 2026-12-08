@@ -14,18 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Proto Messages 與 DTO 之間的轉換器
- * 負責 gRPC Handler 層的資料轉換
- */
 @Component
 public class ProductProtoConverter {
-
-
-    /**
-     * CreateProductRequest (Proto) → CreateProductDTO
-     * category_id 從 string 轉為 Long
-     */
     public CreateProductDTO toCreateDTO(CreateProductRequest request) {
         CreateProductDTO dto = new CreateProductDTO();
         dto.setIdempotencyKey(request.getIdempotencyKey());
@@ -66,10 +56,6 @@ public class ProductProtoConverter {
         return dto;
     }
 
-    /**
-     * UpdateProductRequest (Proto) → UpdateProductDTO
-     * category_id 從 string 轉為 Long
-     */
     public UpdateProductDTO toUpdateDTO(UpdateProductRequest request) {
         UpdateProductDTO dto = new UpdateProductDTO();
         dto.setIdempotencyKey(request.getIdempotencyKey());
@@ -114,15 +100,6 @@ public class ProductProtoConverter {
         return dto;
     }
 
-    /**
-     * GetProductListRequest (Proto) → ProductQueryDTO
-     *
-     * 狀態篩選由 Gateway 入口控制：
-     * - 公開 API：Gateway 強制 status=4004（ACTIVE）
-     * - 賣家 API：Gateway 傳入 ownerId，status 可選
-     *
-     * category_id, page, page_size 從 string 轉為數字
-     */
     public ProductQueryDTO toQueryDTO(GetProductListRequest request) {
         List<Long> categoryIds = null;
         int rawCatCount = request.getCategoryIdCount();
@@ -203,11 +180,6 @@ public class ProductProtoConverter {
                 .build();
     }
 
-
-    /**
-     * ProductDetailDTO → ProductDetail (Proto)
-     * 所有數字欄位轉為 string
-     */
     public ProductDetail toProductDetailProto(ProductDetailDTO dto) {
         ProductDetail.Builder builder = ProductDetail.newBuilder()
                 .setId(dto.getId())
@@ -364,9 +336,6 @@ public class ProductProtoConverter {
         return builder.build();
     }
 
-    /**
-     * 共用：HashtagItemDTO → HashtagItem (Proto)。
-     */
     public List<io.github.will413028.hawkr.product.grpc.HashtagItem> toHashtagItemProtos(
             List<io.github.will413028.hawkr.product.dto.response.HashtagItemDTO> dtos) {
         if (dtos == null || dtos.isEmpty()) return List.of();
@@ -380,10 +349,6 @@ public class ProductProtoConverter {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * ProductListItemDTO → ProductListItem (Proto)
-     * 所有數字欄位轉為 string
-     */
     public ProductListItem toProductListItemProto(ProductListItemDTO dto) {
         ProductListItem.Builder builder = ProductListItem.newBuilder()
                 .setId(dto.getId())
@@ -497,10 +462,6 @@ public class ProductProtoConverter {
         return builder.build();
     }
 
-
-    /**
-     * ProductImage (Proto) → ProductImageDTO
-     */
     private ProductImageDTO toImageDTO(ProductImage image) {
         return ProductImageDTO.builder()
                 .id(image.getId().isEmpty() ? null : image.getId())
@@ -509,10 +470,6 @@ public class ProductProtoConverter {
                 .build();
     }
 
-    /**
-     * ProductSku (Proto) → ProductSkuDTO
-     * weight, stock_qty, length_cm, width_cm, height_cm 從 string 轉為數字
-     */
     private ProductSkuDTO toSkuDTO(ProductSku sku) {
         ProductSkuDTO.ProductSkuDTOBuilder builder = ProductSkuDTO.builder()
                 .id(sku.getId().isEmpty() ? null : sku.getId())
@@ -542,9 +499,6 @@ public class ProductProtoConverter {
         return builder.build();
     }
 
-    /**
-     * Certification (Proto) → CertificationDTO
-     */
     private CertificationDTO toCertificationDTO(Certification cert) {
         return CertificationDTO.builder()
                 .name(cert.getName())
@@ -552,10 +506,6 @@ public class ProductProtoConverter {
                 .build();
     }
 
-    /**
-     * ProductSkuDTO → ProductSku (Proto)
-     * weight, stock_qty, length_cm, width_cm, height_cm 從數字轉為 string
-     */
     private ProductSku toSkuProto(ProductSkuDTO dto) {
         ProductSku.Builder builder = ProductSku.newBuilder()
                 .setId(dto.getId() != null ? dto.getId() : "")
@@ -586,54 +536,25 @@ public class ProductProtoConverter {
         return builder.build();
     }
 
-    /**
-     * 價格字串 → Long（新台幣元）
-     * Proto string → Java Long
-     * "0" 視為 null（無價格）
-     */
     private Long parsePrice(String priceStr) {
         if ("0".equals(priceStr)) return null;
         return ProtoConversionUtils.parseLongOrNull(priceStr);
     }
 
-    /**
-     * Long → 價格字串（新台幣元，數字字串格式）
-     * Java Long → Proto string
-     */
     private String formatPrice(Long price) {
         return ProtoConversionUtils.formatAmount(price);
     }
 
-    /**
-     * 字串 → Long（接收 Proto string 欄位）
-     * 空字串或 "0" 回傳 null
-     */
     private Long parseLong(String value) {
         if ("0".equals(value)) return null;
         return ProtoConversionUtils.parseLongOrNull(value);
     }
 
-    /**
-     * 字串 → Integer，且**把 "0" 視為「未提供」**（接收 Proto string 欄位）。
-     *
-     * ⚠️ 只適用於「0 本來就不是合法值」的欄位：分頁的 page／pageSize（0 頁無意義），
-     * 以及描述區塊圖片的 width／height（0 像素無意義）。
-     *
-     * <p><b>不要拿它處理庫存、數量、金額這類 0 是真實值的欄位。</b>
-     * `ProductSkuConverter.updateEntity` 對 null 的語意是「跳過不更新」，所以一旦用了
-     * 本方法，「把值設成 0」就會靜默變成 no-op —— 不報錯、不轉紅、稽核還記 SUCCEEDED。
-     * 庫存欄位曾經就是這樣壞掉的（賣家無法把 SKU 設為售完），改用
-     * {@code ProtoConversionUtils.parseIntOrNull}（空字串才回 null）。
-     */
     private Integer parseIntTreatingZeroAsAbsent(String value) {
         if ("0".equals(value)) return null;
         return ProtoConversionUtils.parseIntOrNull(value);
     }
 
-    /**
-     * 字串 → BigDecimal（接收 Proto string 欄位）
-     * 空字串或 "0" 回傳 BigDecimal.ZERO
-     */
     private BigDecimal parseBigDecimal(String value) {
         if (value == null || value.isEmpty() || value.equals("0")) {
             return BigDecimal.ZERO;
@@ -645,9 +566,6 @@ public class ProductProtoConverter {
         }
     }
 
-    /**
-     * LocalDateTime → Unix timestamp (秒)
-     */
     private long toTimestamp(LocalDateTime dateTime) {
         if (dateTime == null) {
             return 0L;
@@ -655,9 +573,6 @@ public class ProductProtoConverter {
         return DateTimeUtils.toEpochSeconds(dateTime);
     }
 
-    /**
-     * Unix timestamp (秒) → LocalDateTime
-     */
     private LocalDateTime fromTimestamp(long timestamp) {
         if (timestamp == 0) {
             return null;
@@ -665,10 +580,6 @@ public class ProductProtoConverter {
         return DateTimeUtils.fromEpochSeconds(timestamp);
     }
 
-
-    /**
-     * ProductDescription (Proto) → ProductDescriptionDTO
-     */
     private ProductDescriptionDTO toDescriptionDTO(io.github.will413028.hawkr.product.grpc.ProductDescription proto) {
         if (proto == null || proto.getSerializedSize() == 0) {
             return null;
@@ -687,10 +598,6 @@ public class ProductProtoConverter {
         return dto;
     }
 
-    /**
-     * DescriptionBlock (Proto) → DescriptionBlockDTO
-     * width, height 從 string 轉為 Integer
-     */
     private DescriptionBlockDTO toDescriptionBlockDTO(io.github.will413028.hawkr.product.grpc.DescriptionBlock proto) {
         DescriptionBlockDTO dto = new DescriptionBlockDTO();
         dto.setType(proto.getType().isEmpty() ? null : proto.getType());
@@ -718,10 +625,6 @@ public class ProductProtoConverter {
         return dto;
     }
 
-    /**
-     * InlineRun (Proto) → InlineRunDTO
-     * proto 為原生 bool（預設 false）→ DTO 用 Boolean，false 轉 null 維持正規形
-     */
     private InlineRunDTO toInlineRunDTO(io.github.will413028.hawkr.product.grpc.InlineRun proto) {
         return InlineRunDTO.builder()
                 .text(proto.getText())
@@ -733,9 +636,6 @@ public class ProductProtoConverter {
                 .build();
     }
 
-    /**
-     * ProductDescriptionDTO → ProductDescription (Proto)
-     */
     private io.github.will413028.hawkr.product.grpc.ProductDescription toDescriptionProto(ProductDescriptionDTO dto) {
         if (dto == null) {
             return io.github.will413028.hawkr.product.grpc.ProductDescription.getDefaultInstance();
@@ -755,11 +655,6 @@ public class ProductProtoConverter {
         return builder.build();
     }
 
-    /**
-     * DescriptionBlockDTO → DescriptionBlock (Proto)
-     * width, height 從 Integer 轉為 string
-     * 注意：回應時需要組裝 URL（CDN_BASE + object_key）
-     */
     private io.github.will413028.hawkr.product.grpc.DescriptionBlock toDescriptionBlockProto(DescriptionBlockDTO dto) {
         io.github.will413028.hawkr.product.grpc.DescriptionBlock.Builder builder =
                 io.github.will413028.hawkr.product.grpc.DescriptionBlock.newBuilder()
@@ -787,10 +682,6 @@ public class ProductProtoConverter {
         return builder.build();
     }
 
-    /**
-     * InlineRunDTO → InlineRun (Proto)
-     * DTO 為 Boolean（null=false）→ proto 原生 bool，僅 true 時 set
-     */
     private io.github.will413028.hawkr.product.grpc.InlineRun toInlineRunProto(InlineRunDTO dto) {
         io.github.will413028.hawkr.product.grpc.InlineRun.Builder b =
                 io.github.will413028.hawkr.product.grpc.InlineRun.newBuilder()

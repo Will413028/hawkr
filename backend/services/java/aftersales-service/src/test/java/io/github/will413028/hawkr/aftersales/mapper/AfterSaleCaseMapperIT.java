@@ -26,31 +26,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * 2026-05-22 逆物流退貨政策修訂 — AfterSaleCaseMapper 整合測試（TestContainers PostgreSQL + Flyway V1）。
- *
- * <p>驗證實際 SQL 在 PostgreSQL 上的行為，避免 Mockito unit test 看不到 affected rows 真相。
- *
- * <p>覆蓋（對應 §5.3.10 / §5.3.11 / §5.3.12 與 V1 migration）：
- * <ul>
- *   <li>markReturnAtStore：from 20/25 OK / from 27 fail (affected=0)</li>
- *   <li>markReturnDelivered：from 20/25/26 OK（退貨跳號 / 送達事件先到時自 RETURN_PENDING 直達 27）</li>
- *   <li>markReturnFailed：from 20/25/26/27 OK</li>
- *   <li>markAutoCompletedFromAtStore：26→31（STORE_PICKUP_TIMEOUT，原因由 status 區分）</li>
- *   <li>markAutoCompletedFromDelivered：27→32（CONFIRM_RECEIPT_TIMEOUT，原因由 status 區分）</li>
- *   <li>markReturnReceivedByAdmin：from 26 允許（2026-05-22 擴增）</li>
- *   <li>stampReturnProviderInfo（碼 55 路徑）：任意 status 都 stamp 成功、不變 status</li>
- *   <li>stamp*24hWarned CAS 條件：第一次 affected=1，第二次 affected=0（issue #2294 A1–A3 起
- *       這個 affected 值**不再是系統的去重保證**——順序已翻轉為 publish → stamp，
- *       去重由 notification 端 notifications_inbox_dedup_idx 承擔；SQL 未變故斷言仍成立）</li>
- *   <li>6 個新部分索引存在（migration 完整性）</li>
- * </ul>
- */
 @Testcontainers
 @SpringBootTest(classes = AfterSaleCaseMapperIT.TestBoot.class)
 @Tag("integration")
 class AfterSaleCaseMapperIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine")
             .withDatabaseName("aftersales_test")
@@ -72,12 +51,6 @@ class AfterSaleCaseMapperIT {
         registry.add("spring.cloud.service-registry.auto-registration.enabled", () -> "false");
     }
 
-    /**
-     * Flyway 手動執行（在 Spring 啟動之前）：application.yml 的 ${FLYWAY_ENABLED:false}
-     * 預設為 false，且 DynamicPropertySource 對其覆蓋在 Spring Boot 3.2 + Spring Cloud
-     * 屬性解析時有時序問題（observed locally），所以乾脆繞過 Spring 的 Flyway
-     * 整合，直接在容器啟動後跑一次 migration。
-     */
     @BeforeAll
     static void runFlywayMigration() {
         Flyway.configure()
@@ -87,9 +60,6 @@ class AfterSaleCaseMapperIT {
                 .migrate();
     }
 
-    /**
-     * 最小化測試 boot：只啟用 DataSource + MyBatis-Plus，Flyway 已在 @BeforeAll 跑完。
-     */
     @SpringBootConfiguration
     @EnableAutoConfiguration
     @Import(MyBatisPlusAutoConfiguration.class)
@@ -103,7 +73,6 @@ class AfterSaleCaseMapperIT {
     void cleanCases() {
         jdbc.execute("TRUNCATE TABLE aftersale_cases RESTART IDENTITY CASCADE");
     }
-
 
     @Test
     @DisplayName("markReturnAtStore: 25→26 成功 + stamp store_arrived_at / store_pickup_deadline_at")
@@ -147,7 +116,6 @@ class AfterSaleCaseMapperIT {
         assertNotNull(loaded.getStorePickupDeadlineAt());
     }
 
-
     @Test
     @DisplayName("markReturnDelivered: from 25（宅配）成功")
     void markReturnDelivered_fromStatus25_succeeds() {
@@ -186,7 +154,6 @@ class AfterSaleCaseMapperIT {
         assertNotNull(loaded.getAutoConfirmAt());
     }
 
-
     @Test
     @DisplayName("markReturnFailed: from 20/25/26/27 都成功")
     void markReturnFailed_fromAllAllowedStatuses_succeeds() {
@@ -208,7 +175,6 @@ class AfterSaleCaseMapperIT {
         int affected = mapper.markReturnFailed("A006", "44", "其他異常");
         assertEquals(0, affected);
     }
-
 
     @Test
     @DisplayName("markAutoCompletedFromAtStore: 26→31 + stamp auto_complete_at_stamp（原因由 status 區分）")
@@ -232,7 +198,6 @@ class AfterSaleCaseMapperIT {
         assertEquals("27", loaded.getStatus());
     }
 
-
     @Test
     @DisplayName("markAutoCompletedFromDelivered: 27→32 + stamp auto_complete_at_stamp（原因由 status 區分）")
     void markAutoCompletedFromDelivered_transitionsTo32() {
@@ -255,7 +220,6 @@ class AfterSaleCaseMapperIT {
         assertEquals("30", loaded.getStatus());
     }
 
-
     @Test
     @DisplayName("markReturnReceivedByAdmin: from 26 允許（2026-05-22 擴增）")
     void markReturnReceivedByAdmin_fromStatus26_succeeds() {
@@ -276,7 +240,6 @@ class AfterSaleCaseMapperIT {
         }
     }
 
-
     @Test
     @DisplayName("stampReturnProviderInfo: 任意 status 都成功 stamp 訊息、不變 status")
     void stampReturnProviderInfo_anyStatus_stampsWithoutStateChange() {
@@ -290,7 +253,6 @@ class AfterSaleCaseMapperIT {
             assertEquals("賣家未取", loaded.getReturnProviderMessage());
         }
     }
-
 
     @Test
     @DisplayName("stampStorePickup24hWarned: 第一次=1，第二次=0（CAS 條件，非系統去重保證）")
@@ -322,7 +284,6 @@ class AfterSaleCaseMapperIT {
         assertEquals(0, mapper.stampStorePickup24hWarned("A022", LocalDateTime.now()));
     }
 
-
     @Test
     @DisplayName("findBuyerIdByCaseNo: 查得到 case 回傳 buyer_id")
     void findBuyerIdByCaseNo_existingCase_returnsBuyerId() {
@@ -341,7 +302,6 @@ class AfterSaleCaseMapperIT {
         assertNull(buyerId);
     }
 
-
     @Test
     @DisplayName("6 個新部分索引存在於 PostgreSQL（V1 migration 結構驗證）")
     void newPartialIndexesExist() {
@@ -356,7 +316,6 @@ class AfterSaleCaseMapperIT {
         assertTrue(indexes.contains("idx_aftersale_cases_return_timeout"));
         assertTrue(indexes.contains("idx_aftersale_cases_process_deadline"));
     }
-
 
     @Test
     @DisplayName("V6 migration: aftersale_cases.store_id 存在、seller_account_id 真的消失、值健在、索引改名")
@@ -411,11 +370,6 @@ class AfterSaleCaseMapperIT {
         assertFalse(indexes.contains("idx_seller_cancel_seller"), "舊索引名不應存在");
     }
 
-
-    /**
-     * 直接 SQL insert（避免走 MyBatis-Plus auto-fill，方便精確控制 status / 欄位）。
-     * 對應 V1 schema 的 NOT NULL 欄位給預設值。
-     */
     private void insertCase(String caseNo, String orderNo, String status, String returnShippingMethod) {
         jdbc.update("""
                 INSERT INTO aftersale_cases

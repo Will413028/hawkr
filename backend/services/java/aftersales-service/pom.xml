@@ -22,16 +22,13 @@
         <java.version>21</java.version>
         <mybatis-plus.version>3.5.5</mybatis-plus.version>
         <grpc.version>1.83.0</grpc.version>
-        <!-- 安全底線：整個 netty、jackson 家族一起升（Boot 3.2.1 BOM 管理的版本有已知漏洞）；Boot 升級後移除 -->
         <netty.version>4.1.136.Final</netty.version>
         <jackson-bom.version>2.18.11</jackson-bom.version>
         <protobuf.version>3.25.5</protobuf.version>
         <grpc-spring-boot.version>3.1.0.RELEASE</grpc-spring-boot.version>
         <spring-cloud.version>2023.0.0</spring-cloud.version>
         <spring-cloud-alibaba.version>2023.0.0.0-RC1</spring-cloud-alibaba.version>
-        <!-- 覆寫 Spring Boot 3.2.1 BOM 的 1.19.3，新版 docker-java 才支援 OrbStack/Docker 29.x 嚴格 API 版本檢查 -->
         <testcontainers.version>1.21.3</testcontainers.version>
-        <!-- issue #1504：預設排除 @Tag("integration")；本地/CI 要跑用 -DexcludedGroups= 覆寫（見下方 surefire 註解） -->
         <excludedGroups>integration</excludedGroups>
     </properties>
 
@@ -55,13 +52,11 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- Nacos Service Discovery -->
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
         </dependency>
 
-        <!-- Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -75,21 +70,18 @@
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
 
-        <!-- MyBatis-Plus -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
             <version>${mybatis-plus.version}</version>
         </dependency>
 
-        <!-- PostgreSQL -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.7.12</version>
         </dependency>
 
-        <!-- Flyway -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
@@ -100,7 +92,6 @@
             <version>10.4.1</version>
         </dependency>
 
-        <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -108,13 +99,11 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Jackson JSR310 -->
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
-        <!-- Hawkr 共用模組 -->
         <dependency>
             <groupId>io.github.will413028.hawkr</groupId>
             <artifactId>common-core</artifactId>
@@ -131,7 +120,6 @@
             <version>1.0.0</version>
         </dependency>
 
-        <!-- gRPC -->
         <dependency>
             <groupId>net.devh</groupId>
             <artifactId>grpc-server-spring-boot-starter</artifactId>
@@ -174,7 +162,6 @@
             <version>1.3.2</version>
         </dependency>
 
-        <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -216,16 +203,6 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!--
-                        加入 **/*IT.java 讓 `mvn test` 也掃到整合測試（預設 surefire 忽略 IT 後綴，這是 failsafe 慣例）；
-                        本服務測試規模可控，集中執行較直觀。
-                        -Dapi.version=1.45 為 docker-java client 與 OrbStack/Docker 29.x daemon 的 API 版本協商
-                        （daemon 拒絕 1.32，需明確要求 ≥1.40）。
-                        issue #1504：AfterSaleCaseMapperIT（@Tag("integration")）需要 Docker + 從 Docker Hub
-                        拉 postgres:15-alpine，self-hosted CI runner 對 Docker Hub 的可達性未驗證（僅
-                        postgres:16-alpine 有鏡像到 ghcr，見 mirror-testcontainers-images.yml）。預設
-                        `mvn test` 排除，本地/未來 CI 要跑用 `-Dgroups=integration -DexcludedGroups=` 顯式覆寫。
-                    -->
                     <includes>
                         <include>**/Test*.java</include>
                         <include>**/*Test.java</include>
@@ -235,15 +212,6 @@
                     <systemPropertyVariables>
                         <api.version>1.45</api.version>
                     </systemPropertyVariables>
-                    <!--
-                        backend#3262（獨立 QA P2）：與 order-service/pom.xml 對齊。
-                        prod 容器是 eclipse-temurin:21-jre-alpine 且未設 TZ ⇒ JVM 跑在 UTC。
-                        pgjdbc 會把 JVM 預設時區當成 session TimeZone，而 LocalDateTime 綁進
-                        timestamptz 欄位時就是靠它換算 ⇒ 測試若跑在開發者的本機時區，
-                        量到的是本機行為而不是 prod 行為（規範 §4：不得以 server local timezone
-                        製造隱性行為）。用 argLine 而非 systemPropertyVariables：後者在 JVM
-                        啟動後才 set，TimeZone 是否已被初始化不可控。
-                    -->
                     <argLine>-Duser.timezone=UTC</argLine>
                     <excludedGroups>${excludedGroups}</excludedGroups>
                 </configuration>

@@ -25,32 +25,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Task 7（group-b-storeid-bugfixes）：CartItemRepository 整合測試（TestContainers PostgreSQL + Flyway）。
- *
- * <p>Task 2 修好 {@code deleteSelfOwnedGuestItemsInternal} 的 MyBatis {@code <foreach>} IN 子句 SQL
- * （自買過濾：MergeCart 時刪除訪客車中由已解析 storeIds 自己上架的 NORMAL 商品），但整條分支審查發現
- * cart-service 模組完全沒有 repository 層真資料庫測試 —— 之前只有 Mockito-mocked 單元測試，看不到
- * 真實 SQL 在 PostgreSQL 上的 affected rows / IN 子句展開行為。本檔補這個缺口，鏡射
- * {@code aftersales-service}（AfterSaleCaseMapperIT）已建立的 testcontainers + Flyway 慣例。
- *
- * <p>Image 選用 postgres:16-alpine（非 aftersales 前例用的 15-alpine）：僅 16-alpine 有鏡像到 ghcr
- * 供 self-hosted CI runner 拉取（見 .github/workflows/mirror-testcontainers-images.yml），匿名拉
- * Docker Hub 其他 tag 在此 repo 的 runner 上會跨境逾時。
- *
- * <p>覆蓋：
- * <ul>
- *   <li>deleteSelfOwnedGuestItems：只刪「同 guestId + storeId 屬於給定清單 + status=NORMAL」的列，
- *       不同 store / LOCKED / 不同 guestId 的列必須存活</li>
- *   <li>deleteSelfOwnedGuestItems：storeIds 為空 list 時是 no-op（repository 層 default method 在
- *       進 SQL 前短路，不會送出格式錯誤的空 {@code IN ()}）</li>
- * </ul>
- */
 @Testcontainers
 @SpringBootTest(classes = CartItemRepositoryIT.TestBoot.class)
 @Tag("integration")
 class CartItemRepositoryIT {
-
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("cart_test")
@@ -72,12 +50,6 @@ class CartItemRepositoryIT {
         registry.add("spring.cloud.service-registry.auto-registration.enabled", () -> "false");
     }
 
-    /**
-     * Flyway 手動執行（在 Spring 啟動之前）：application.yml 的 ${FLYWAY_ENABLED:true}
-     * 預設為 true 且指向本機真實 DB，DynamicPropertySource 對其覆蓋在 Spring Boot 3.2 + Spring Cloud
-     * 屬性解析時有時序問題（aftersales-service 前例已 observed locally），所以乾脆繞過 Spring 的
-     * Flyway 整合，直接在容器啟動後跑一次 migration。
-     */
     @BeforeAll
     static void runFlywayMigration() {
         Flyway.configure()
@@ -87,9 +59,6 @@ class CartItemRepositoryIT {
                 .migrate();
     }
 
-    /**
-     * 最小化測試 boot：只啟用 DataSource + MyBatis-Plus，Flyway 已在 @BeforeAll 跑完。
-     */
     @SpringBootConfiguration
     @EnableAutoConfiguration
     @Import(MyBatisPlusAutoConfiguration.class)
@@ -103,7 +72,6 @@ class CartItemRepositoryIT {
     void cleanCartItems() {
         jdbc.execute("TRUNCATE TABLE cart_items RESTART IDENTITY CASCADE");
     }
-
 
     @Test
     @DisplayName("deleteSelfOwnedGuestItems: deletes only rows matching guestId + one of the given storeIds + NORMAL status")
@@ -187,7 +155,6 @@ class CartItemRepositoryIT {
         assertEquals(1, countById(4003L));
     }
 
-
     private void insertBuyerItem(long id, long buyerId, java.util.UUID skuId) {
         jdbc.update("""
                 INSERT INTO cart_items
@@ -197,11 +164,6 @@ class CartItemRepositoryIT {
                 """, id, buyerId, skuId, new java.util.UUID(6L, id));
     }
 
-    /**
-     * 直接 SQL insert（避免走 MyBatis-Plus auto-fill，方便精確控制 status / store_id）。
-     * 對應 V1（+ V2、V4）schema 的 NOT NULL 欄位給預設值；sku_id 由 id 組成的 UUID 頂替，確保同一
-     * guest_id 底下每列 sku_id 相異（uk_cart_guest_sku 部分唯一索引：guest_id, sku_id）；product_id 無預設值，同樣給一個 UUID。
-     */
     private void insertCartItem(long id, String guestId, long storeId, String status) {
         jdbc.update("""
                 INSERT INTO cart_items

@@ -31,9 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** GetStorePeriodOrderStats 的參數驗證與欄位映射。 */
 class OrderGrpcServiceStorePeriodOrderStatsTest {
-
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
 
     private final OrderService orderService = mock(OrderService.class);

@@ -27,22 +27,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 庫存快取失效收斂為 afterCommit 單一入口的行為測試（#1455）。
- *
- * <p>核心不變式：
- * <ol>
- *   <li>有 active transaction 時，evict 不在 {@code @Transactional} 內執行（race-free），
- *       僅於交易 commit 後（afterCommit）才觸發一次 detail + list 失效。</li>
- *   <li>deduct 與 restore 兩條寫路徑共用同一收斂入口（cascadeProductStock），
- *       OrderCancelledConsumer 經 restoreStock 亦自動取得 post-commit evict。</li>
- *   <li>無 active transaction（防禦路徑）→ fallback 直接 evict。</li>
- * </ol>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class StockServiceCacheEvictionTest {
-
     @Mock ProductSkuRepository skuRepository;
     @Mock StockTransactionRepository stockTxRepository;
     @Mock ProductRepository productRepository;
@@ -76,7 +63,6 @@ class StockServiceCacheEvictionTest {
         }
     }
 
-    /** 手動觸發已註冊的 afterCommit callback（模擬交易 commit）。 */
     private void fireAfterCommit() {
         for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
             sync.afterCommit();

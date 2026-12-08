@@ -1,5 +1,4 @@
 
-
 body .site-nav-action span {
 	position: absolute;
 	width: 1px;
@@ -22,8 +21,6 @@ body .site-nav-user__menu-header span {
 	font-size: var(--text-xs);
 	color: #888;
 }
-/* Dark panel (--color-ink-900): the near-black name + grey subtitle vanish. Lift the
-   name to cream and the subtitle to a readable muted light. */
 [data-theme="dark"] body .site-nav-user__menu-header strong {
 	color: #f5e9c3;
 }
@@ -52,7 +49,6 @@ body .seller-header__user {
 body .seller-header__menu {
 	right: 0;
 }
-
 
 body .seller-header__brand-logo {
 	--brand-logo-render-height: 44px;

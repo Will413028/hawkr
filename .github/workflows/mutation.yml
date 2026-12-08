@@ -1,15 +1,5 @@
 name: mutation
 
-# 跑 mutation 清單（mutation/*.json，格式見 mutation/README.md）：在 CI 的拋棄式 checkout 裡把檔案的 old 換成 new，
-# 指定的測試必須變紅。取代以前「開暫存分支、貼 patch、改 workflow」的手動做法。
-# - 只在清單、runner 或本 workflow 變動時觸發；push／PR 只跑這次事件改到的清單，
-#   runner 或 workflow 改了則各執行環境（kind）挑最小一份清單做煙霧驗證；全量回歸用 workflow_dispatch。
-# - 清單裡用到哪些 stack 就扇出哪些 job：Go integration 要 Docker（testcontainers，ubuntu-latest 內建）、
-#   go:<dir> 是 <dir> 這個獨立 Go 模組（Go 版本仍讀 backend/.go-version）、website、admin 與 ts-package 要 pnpm workspace。
-#   沒用到的 stack 不跑。
-# - mutation 不在開發機跑（機器共用、integration 需要資料庫容器），驗收只看這個 job。
-# - 先在未改動的樹上跑一次基準，紅的基準不能證明什麼（BASELINE-FAILED）。
-
 on:
   push:
     branches: [main, dev]
@@ -32,14 +22,12 @@ on:
 
 concurrency:
   group: mutation-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  # push 的 group 以 sha 區分，互不取消也不會把排隊中的 run 擠掉：每次 push 只比對自己的 diff，被取消的清單不會再被跑到。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
-  # 與 website-ci.yml 相同：測試不得連到真的主機（見該檔註解與 website/tests/setup/hermetic.mjs）。
   API_BASE_URL: http://127.0.0.1:9/api/v1
   NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:9/api/v1
 
@@ -67,14 +55,12 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            # 輸入刻意不加引號，讓空白分隔的路徑與萬用字元在 checkout 裡展開。
             # shellcheck disable=SC2206
             manifests=(${INPUT_MANIFESTS:-mutation/*.json})
           else
             base="$PR_BASE_SHA"
             if [[ "$EVENT_NAME" == "push" ]]; then base="$PUSH_BEFORE_SHA"; fi
             if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-              # 新分支或查不到前一個 commit：沒有可比對的基準，全跑。
               echo "no comparable base ($base), running every manifest"
               manifests=(mutation/*.json)
             else
@@ -170,12 +156,10 @@ jobs:
           MANIFESTS: ${{ needs.plan.outputs.manifests }}
           SHARD: ${{ matrix.shard }}
         run: |
-          # MANIFESTS 刻意不加引號，讓多個路徑各自展開。
           # shellcheck disable=SC2086
           python3 scripts/mutation/run.py --stack "$STACK" ${SHARD:+--shard "$SHARD"} $MANIFESTS
 
   gate:
-    # 只要有一個 mutation job 沒有全部 KILLED 就失敗；plan 判定沒有清單要跑時 mutate 是 skipped，視為通過。
     name: gate (mutation)
     if: always()
     needs: [plan, mutate]

@@ -10,18 +10,12 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.List;
 
-/**
- * Event published when a post is updated.
- * Consumers: (none currently — search-service was retired in 2026-06;
- *  search is now served by product-service)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class PostUpdatedEvent extends BaseEvent {
-
     private Long postId;
     private Long authorId;
     private String content;

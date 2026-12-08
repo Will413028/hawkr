@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""以 PR 為單位計算服務（之後是模組）之間的 co-change 耦合度。
-
-只算 "Merge pull request #N" 的 merge commit：它的 first parent 是合併前的基底，
-所以 `git diff <first parent> <merge>` 就是這個 PR 的淨變更。把 dev 同步進功能分支
-的 merge 不算——那種 diff 是別人的變更，會製造假耦合（第一次盤點就踩過）。
-
-耦合度 = 共同 PR 數 ÷ 兩邊 PR 數的平均（Tornhill 的 degree of coupling）。
-一次碰超過 MAX_UNITS 個單位的 PR 視為橫掃（改名、升版），不代表業務耦合，排除。
-
-用法：python3 cochange.py [--path-prefix backend] [--min-shared 5]
-單體完成後，把 unit_of() 的規則改成 internal/modules/<name>/ 即可重跑同一份分析。
-"""
 import argparse
 import collections
 import itertools

@@ -7,11 +7,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitMqConfig {
-
-
-    /**
-     * hawkr.order 由 order-service 宣告，此處 declare=false 避免覆蓋
-     */
     @Bean
     public TopicExchange orderExchange() {
         TopicExchange exchange = new TopicExchange(MqConstants.EXCHANGE_ORDER, true, false);
@@ -24,12 +19,6 @@ public class RabbitMqConfig {
         return new TopicExchange(MqConstants.EXCHANGE_PRODUCT_DLX, true, false);
     }
 
-
-    /**
-     * 02 §5.13b / 36 §3.6h / 39 §5.5a / #942 — 補貨 transition event 之 exchange。
-     * product-service 為 producer 端，必須自行宣告 (docs/dev-guidelines/mq-and-event-management-guidelines.md §1.3)，避免 buyer-service consumer
-     * 尚未啟動時的首次 publish 因 NOT_FOUND 被 broker 丟棄（review #942 ultra HIGH finding）。
-     */
     @Bean
     public TopicExchange productExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_PRODUCT, true, false);
@@ -62,7 +51,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.QUEUE_PRODUCT_ORDER_CANCELLED_DLQ);
     }
 
-
     @Bean
     public Queue productOrderSalesAccumulatedQueue() {
         return QueueBuilder.durable(MqConstants.QUEUE_PRODUCT_ORDER_SALES_ACCUMULATED)
@@ -90,18 +78,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.QUEUE_PRODUCT_ORDER_SALES_ACCUMULATED_DLQ);
     }
 
-
-    /**
-     * hawkr.buyer exchange。
-     *
-     * <p>選擇由 product-service（consumer）宣告而非 buyer-service（publisher）的原因：
-     * buyer-service 透過 {@code pkg/mq.Publisher.Publish} 發訊息，內部不會呼叫 {@code ExchangeDeclare}。
-     * 若雙方都 {@code shouldDeclare=false}，exchange 從未建立，首批 publish 會被 RabbitMQ 丟棄（不影響 publisher
-     * 的 confirm，因 confirm 只代表訊息進入 broker，但無 exchange 路由的訊息會 silently drop）。
-     *
-     * <p>本服務作為 consumer 端宣告 exchange + queue + binding 是 RabbitMQ 推薦做法 — consumer 啟動順序通常
-     * 早於 first publish，且 consumer 一定會宣告 queue。
-     */
     @Bean
     public TopicExchange buyerExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_BUYER, true, false);
@@ -161,12 +137,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.QUEUE_PRODUCT_BUYER_FAVORITE_REMOVED_DLQ);
     }
 
-
-    /**
-     * hawkr.seller exchange（既有 {@link MqConstants#EXCHANGE_SELLER_BIZ}）。
-     * 由 product-service（consumer）宣告，原因同 {@link #buyerExchange()}：
-     * seller-service 透過 pkg/mq.Publisher 發訊息不會 ExchangeDeclare，consumer 端宣告才能保證 exchange 存在。
-     */
     @Bean
     public TopicExchange sellerExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_SELLER_BIZ, true, false);
@@ -199,7 +169,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.QUEUE_PRODUCT_SELLER_DELETED_DLQ);
     }
 
-
     @Bean
     public Queue productSellerExposureChangedQueue() {
         return QueueBuilder.durable(MqConstants.QUEUE_PRODUCT_SELLER_EXPOSURE_CHANGED)
@@ -227,22 +196,11 @@ public class RabbitMqConfig {
                 .with(MqConstants.QUEUE_PRODUCT_SELLER_EXPOSURE_CHANGED_DLQ);
     }
 
-
-    /**
-     * hawkr.review exchange。
-     * 由 product-service（consumer）宣告，原因同 {@link #buyerExchange()}：
-     * review-service 透過 pkg/mq.Publisher 發訊息不會 ExchangeDeclare，consumer 端宣告才能保證 exchange 存在。
-     */
     @Bean
     public TopicExchange reviewExchange() {
         return new TopicExchange(MqConstants.EXCHANGE_REVIEW, true, false);
     }
 
-    /**
-     * product.review.stats queue：單一 queue 綁定 review.created + review.hidden 兩個 routing key，
-     * 由 {@link io.github.will413028.hawkr.product.mq.ReviewStatsConsumer} 消費，full-recompute 覆寫
-     * product.rating / review_count（02 §5.14a）。DLQ 走 product 服務自有 DLX（與其他 consumer 一致）。
-     */
     @Bean
     public Queue productReviewStatsQueue() {
         return QueueBuilder.durable(MqConstants.QUEUE_PRODUCT_REVIEW_STATS)
@@ -277,18 +235,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.QUEUE_PRODUCT_REVIEW_STATS_DLQ);
     }
 
-
-    /**
-     * product.certification.verify queue：綁<b>自家</b> exchange {@code hawkr.product} 的
-     * {@code product.certification.verify.requested}，由
-     * {@link io.github.will413028.hawkr.product.mq.CertificationVerifyConsumer} 消費。
-     *
-     * <p>🔴 本服務現有 8 條 queue 全部消費<b>別人的</b> exchange，這是第一條「自己 publish、自己
-     * consume」的 queue。dev/prod 已 passive declare（{@code SPRING_RABBITMQ_DYNAMIC=false}）
-     * ⇒ 這幾個 {@code @Bean} 只是<b>意圖宣告</b>，broker 上真正建立資源的唯一 owner 是
-     * {@code infra/mq/topology/topology.yaml}（Terraform）。<b>漏登記 topology ＝ 訂閱靜默失效</b>：
-     * 不 crash、不進 DLQ、無告警，唯一線索是連線當下印的一行 skip。
-     */
     @Bean
     public Queue productCertificationVerifyQueue() {
         return QueueBuilder.durable(MqConstants.QUEUE_PRODUCT_CERTIFICATION_VERIFY)
@@ -310,11 +256,6 @@ public class RabbitMqConfig {
                 .with(MqConstants.ROUTING_KEY_PRODUCT_CERTIFICATION_VERIFY_REQUESTED);
     }
 
-    /**
-     * 🔴 死信 binding key 必須恰為 {@code {queue}.dlq}：{@code hawkr.product.dlx} 是 topic
-     * exchange，{@code x-dead-letter-routing-key} 寫成別的字面會讓死信<b>沒有任何 binding 命中
-     * 而被 broker 直接丟棄</b>——plan 乾淨、apply 成功、consumers ≥ 1，只有訊息無聲消失。
-     */
     @Bean
     public Binding bindProductCertificationVerifyDlq(Queue productCertificationVerifyDlq,
                                                      TopicExchange productDlxExchange) {

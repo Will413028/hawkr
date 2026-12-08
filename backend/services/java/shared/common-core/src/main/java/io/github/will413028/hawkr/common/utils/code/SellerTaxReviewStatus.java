@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 賣家稅務資格的審核狀態。**沒有終態**——REJECTED／EXPIRED／REVOKED 都有出邊，一次審核失誤不等於永久逐出平台。⚠️ 本值域是**狀態（名詞）**，ADM 送出的**決定（動詞）**是另一個值域 SellerTaxReviewDecision，兩者不收斂成同一個字。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum SellerTaxReviewStatus implements CodeMeta {
 
     NOT_STARTED("NOT_STARTED", "NOT_STARTED", "尚未開始", "**不是 DB 值**：`seller_tax_profiles` 查無列時由 usecase 投影出來（`invoice-service/internal/usecase/query_read.go` 的 `taxReviewStatusNotStarted`）。上線當天全體賣家都是這個狀態，把它當錯誤或跳過會讓賣家整批從列表消失"),

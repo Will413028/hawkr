@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a comment is deleted
- * Consumers: notification-service (update notification status)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class CommentDeletedEvent extends BaseEvent {
-
     private Long commentId;
     private Long postId;
     private Long deleterId;

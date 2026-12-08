@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 對政府開放資料平台查驗該證書編號的結果狀態。⚠️ 本值域是**查驗結果**，與審核狀態 `ProductCertificationStatus` 是兩件事：`VERIFIED` 不等於 `APPROVED`（3703 CAS 查得到只證明該工廠有資格、不證明這個商品是 CAS 產品，一律人工審），`NOT_FOUND` 也不等於 `REJECTED`（證書可能在申請之後才登記上政府資料庫，ADM 可按「重新查驗」）。⚠️ 也**不要**與 `ProductCertificationValidity` 合併：那張表是「政府資料判讀出的證書效力」（含 `TERMINATED` 已終止／`SUSPENDED` 暫時終止），本值域是「我方查驗流程走到哪」（含 `PENDING`／`UNSUPPORTED`／`UNAVAILABLE` 這三個與證書效力無關的流程態）；本值域的 `EXPIRED` 是那三個失效值**塌縮後**的結果，有損，ADM 要判斷處置一律讀 `govVerifyPayload.validity`。🔴 **`UNAVAILABLE` 與 `NOT_FOUND` 絕不可合併**：政府 API 金鑰失效時回 `{"RS":"ERROR"}` 且 HTTP 200 無 `Data` 欄，舊實作把它判成「查無此證書」⇒ 金鑰一出事全站所有編號都被判為假的且無任何錯誤訊號（19 §8.4 防線 1 實測）。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProductCertificationGovVerifyState implements CodeMeta {
 
     PENDING("PENDING", "PENDING", "待查驗", "DB 預設值；背景查驗事件尚未處理完成"),

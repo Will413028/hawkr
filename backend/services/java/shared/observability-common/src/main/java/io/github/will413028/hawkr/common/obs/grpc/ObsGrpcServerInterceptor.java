@@ -26,21 +26,7 @@ import org.slf4j.MDC;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Guard-type gRPC server interceptor for observability.
- *
- * Design principles (Hard Rules):
- * - Only observes, never modifies responses
- * - Never swallows exceptions
- * - Never calls responseObserver.onNext/onCompleted/onError
- *
- * Access Log Rules:
- * - ERROR (Status != OK): Always log at ERROR level
- * - SLOW (OK but duration > threshold): Always log at WARN level
- * - OK (normal): Sample-based logging at INFO level
- */
 public class ObsGrpcServerInterceptor implements ServerInterceptor {
-
     private static final Logger log = LoggerFactory.getLogger(ObsGrpcServerInterceptor.class);
 
     private static final Metadata.Key<String> KEY_TRACEPARENT =
@@ -73,7 +59,6 @@ public class ObsGrpcServerInterceptor implements ServerInterceptor {
             ServerCall<ReqT, RespT> call,
             Metadata headers,
             ServerCallHandler<ReqT, RespT> next) {
-
         String fullMethodName = call.getMethodDescriptor().getFullMethodName();
         String[] parts = fullMethodName.split("/");
         String grpcServiceFull = parts.length > 0 ? parts[0] : fullMethodName;
@@ -172,7 +157,6 @@ public class ObsGrpcServerInterceptor implements ServerInterceptor {
         }
 
         return new ForwardingServerCallListener.SimpleForwardingServerCallListener<>(listener) {
-
             @Override
             public void onMessage(ReqT message) {
                 try {
@@ -231,30 +215,12 @@ public class ObsGrpcServerInterceptor implements ServerInterceptor {
         };
     }
 
-    /**
-     * Emit start log when request arrives.
-     *
-     * <p>Event format: {@code <grpcService>.<grpcMethod>.start}
-     * <p>Always logged at INFO level.
-     */
     private void emitStartLog(String grpcService, String grpcMethod) {
         String event = grpcService + "." + grpcMethod + ".start";
         MDC.put(ObsKeys.EVENT, event);
         log.info("");
     }
 
-    /**
-     * Emit access log based on status and duration.
-     *
-     * <p>Event format: {@code <grpcService>.<grpcMethod>.<end|error>}
-     *
-     * <p>Rules (Hard):
-     * <ul>
-     *   <li>Status != OK: ERROR log (always), msg = exception message</li>
-     *   <li>Status == OK && duration > slowThreshold: WARN log (always), msg = empty</li>
-     *   <li>Status == OK && normal: INFO log (sampled), msg = empty</li>
-     * </ul>
-     */
     private void emitAccessLog(Status status, long durationMs, String grpcService, String grpcMethod, Throwable ex) {
         ObsProperties.AccessLog config = obsProperties.getAccessLog();
 
@@ -281,10 +247,6 @@ public class ObsGrpcServerInterceptor implements ServerInterceptor {
         }
     }
 
-    /**
-     * Extract simple name from fully qualified service name.
-     * e.g., "hawkr.user.UserService" -> "UserService"
-     */
     private static String extractSimpleName(String fullName) {
         int lastDot = fullName.lastIndexOf('.');
         if (lastDot >= 0 && lastDot < fullName.length() - 1) {
@@ -293,15 +255,11 @@ public class ObsGrpcServerInterceptor implements ServerInterceptor {
         return fullName;
     }
 
-    /**
-     * Holder for exception caught in listener methods.
-     */
     private static class ExceptionHolder {
         volatile Throwable exception;
     }
 
     private static class MetadataGetter implements TextMapGetter<Metadata> {
-
         @Override
         public Iterable<String> keys(Metadata carrier) {
             return carrier.keys();

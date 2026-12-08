@@ -14,21 +14,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
 
-/**
- * PENDING_PAYMENT 訂單系統批次取消的共用編排（03 §5.1a.2 / §8.5）。
- *
- * <p>抽出自 {@code PaymentDeadlineScheduler}（付款逾時掃描的原始 caller），供賣家停權批次取消
- * （{@code SellerSuspendedConsumer}）複用同一套「取消前反查付款 SoT 收斂 + TX 內悲觀鎖 CAS +
- * TX 外 best-effort 補償」三段式防護，零新增機制（46 §5）。
- *
- * <p>不可與 {@link PaymentEventHandler} 合併：{@link #convergeIfAlreadyPaid} 需透過 Spring proxy
- * 呼叫 {@code paymentEventHandler.handlePaymentSuccess}（@Transactional），同 class 內
- * self-invocation 會繞過 proxy 導致交易邊界失效（同 {@code SellerProductOffShelfService} 註解的
- * CGLIB 限制）。
- */
 @Service
 public class OrderExpiryCancellationService {
-
     private static final ObsLogger log = ObsLogger.forClass(OrderExpiryCancellationService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -46,14 +33,6 @@ public class OrderExpiryCancellationService {
         this.couponReleaseService = couponReleaseService;
     }
 
-    /**
-     * 取消單筆 PENDING_PAYMENT 訂單（付款逾時排程 / 賣家停權批次取消 共用入口）。
-     *
-     * @param orderNo      待取消訂單號
-     * @param cancelReason {@code OrderCancelReason.value()}（03 §5.3.1；由呼叫端決定語意，本方法
-     *                     只透傳，寫入前的合法性驗證在 {@link PaymentEventHandler#cancelExpiredOrderInTx}）
-     * @return true 表示本次呼叫實際取消了訂單；false 表示已被其他流程處理，或付款已成功並收斂為 PAID
-     */
     public boolean cancelPendingOrder(String orderNo, String cancelReason) {
         if (convergeIfAlreadyPaid(orderNo)) {
             return false;
@@ -68,23 +47,6 @@ public class OrderExpiryCancellationService {
         return true;
     }
 
-    /**
-     * 取消前反查付款 SoT（03 §8.5，cancel 動作的同步前置一致性 gate，非 reconcile job）。
-     *
-     * <p>回傳 {@code true} = 本輪跳過取消，三種情境：
-     * <ul>
-     *   <li>PAID → 以 payment {@link PaymentDetail} 組 payload 走既有冪等
-     *       {@link PaymentEventHandler#handlePaymentSuccess} 收斂 order → PAID。
-     *   <li>RPC 失敗（gate 連不上 payment）→ 保守跳過，待下輪排程 gate 成功再判。
-     *   <li>回非成功碼（payment 側查詢自身失敗）→ 同上保守跳過。
-     * </ul>
-     * <p>回傳 {@code false} = 照舊取消，僅限 gate <b>確定判定</b>付款非 PAID（含查無交易＝成功回空 data）。
-     *
-     * <p>設計取捨（fail-safe，MQ-01 窄窗修復）：付款真相「未知」時一律不取消。寧可讓逾期單延後到
-     * 下輪重掃（payment 持續故障期間庫存續佔），也不因 gate 查詢失敗而誤取消實際已付款訂單
-     * （誤取消已付款單＝資損＋客訴）。跳過的訂單仍 PENDING_PAYMENT，由 PaymentDeadlineScheduler
-     * 每輪重掃自癒，無需補償 job（§22）。
-     */
     private boolean convergeIfAlreadyPaid(String orderNo) {
         GetActivePaymentStatusByOrderNoResponse response;
         try {
@@ -115,10 +77,6 @@ public class OrderExpiryCancellationService {
         return true;
     }
 
-    /**
-     * 以 payment {@link PaymentDetail} 組出與 payment.success MQ event 同形狀的 payload，
-     * 沿用 {@link PaymentEventHandler#handlePaymentSuccess} 既讀的同名欄位。
-     */
     private JsonNode buildPaymentSuccessPayload(String orderNo, PaymentDetail detail) {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("trade_no", detail.getTradeNo());
@@ -137,7 +95,6 @@ public class OrderExpiryCancellationService {
         }
     }
 
-    /** PaymentDetail.pay_time 為 Unix epoch 毫秒字串；轉為 handlePaymentSuccess 期望的 ISO LocalDateTime 字串。 */
     private static String toIsoPayTime(String epochMillisStr) {
         try {
             if (epochMillisStr == null || epochMillisStr.isEmpty()) {
@@ -149,12 +106,7 @@ public class OrderExpiryCancellationService {
         }
     }
 
-    /**
-     * TX 外 best-effort 補償：優惠券走 gRPC（庫存歸還已於 cancelExpiredOrderInTx 同事務落 order.cancelled outbox，#1368）
-     */
     private void compensateAfterCancel(PaymentEventHandler.CancelInfo info) {
-
-
         String couponInstanceId = info.couponInstanceId();
         if (couponInstanceId != null && !couponInstanceId.isEmpty()) {
             couponReleaseService.release(info.orderNo(), couponInstanceId);

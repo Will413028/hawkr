@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 從政府開放資料**判讀出來的證書效力**——這張證書現在還算不算數。⚠️ 與 `ProductCertificationGovVerifyState` 是**兩個不同的值域，不得合併**：本值域講的是**證書本身**（政府資料的判讀結論），`ProductCertificationGovVerifyState` 講的是**我方的查驗流程狀態**（`PENDING` 還沒查、`UNSUPPORTED` 這型根本不查、`UNAVAILABLE` 上游故障——這三個沒有任何一個在描述證書效力）。兩者是**多對一**且**有損**的：`toSnapshot` 把 `EXPIRED`／`TERMINATED`／`SUSPENDED` 三值一律塌成 `gov_verify_state = EXPIRED` ⇒ 只看 `govVerifyState` 的人分不出「已終止」（不可逆）與「暫時終止」（可能恢復），而這兩者的處置完全不同。ADM 判斷「這張證書到底能不能核准」的主要依據是本值域，不是塌縮後的那一個。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum ProductCertificationValidity implements CodeMeta {
 
     VALID("VALID", "VALID", "有效", "政府資料查得到，且狀態與效期都通過。⚠️ 只有 3701 有機會據此自動核准（3703 查得到只證明該工廠有 CAS 資格）"),

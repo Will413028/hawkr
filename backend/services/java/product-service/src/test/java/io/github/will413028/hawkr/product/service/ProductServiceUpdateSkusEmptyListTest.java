@@ -28,22 +28,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * updateSkus 的兩條「不得靜默毀損既有 SKU」不變式。
- *
- * <p>① 空 SKU 清單必須是 no-op（原始 regression，dev 實測 2026-08-05）：proto3 的
- * {@code repeated} 無法區分「欄位缺席」與「空陣列」，所以「只改商品名稱」的
- * PUT /app/products/{id} 到 service 層就是一個空 List。舊實作把它讀成「清空 SKU」→
- * 一次局部更新實體刪光該商品所有 SKU（HTTP 仍然 200）。
- *
- * <p>② 帶了不屬於本商品的 skuId 必須整個請求失敗（#2544）：舊實作對 existingMap 查無的 id
- * 靜默略過 ⇒ 該 id 不進 keepIds ⇒ 刪除步驟把**全部**既有 SKU 算成「不在保留清單」而實體刪除，
- * 同事務再以空集合把 stock_qty 重算成 0。賣家送一個打錯的 skuId 就能清空自己商品的全部規格。
- */
 @ExtendWith(MockitoExtension.class)
 @org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class ProductServiceUpdateSkusEmptyListTest {
-
     @Mock ProductSkuRepository productSkuRepository;
     @Mock ProductSkuConverter productSkuConverter;
     @InjectMocks ProductService productService;
@@ -103,7 +90,6 @@ class ProductServiceUpdateSkusEmptyListTest {
         verify(productSkuRepository).deleteByIdIn(List.of(102L));
     }
 
-    /** 取出 reflection 呼叫包起來的真實例外。 */
     private Throwable causeOf(List<ProductSkuDTO> dtos) {
         InvocationTargetException wrapped =
                 assertThrows(InvocationTargetException.class, () -> invoke(dtos));

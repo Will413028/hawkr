@@ -9,24 +9,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * product 反正規化欄位聚合規則（02 §5.13a）。
- *
- * 供 CreateProduct / UpdateProduct 在同事務內計算 {@code product.stock_qty} 與
- * {@code product.shipping_methods}，作為 {@link io.github.will413028.hawkr.product.entity.ProductEntity} 反正規化來源。
- *
- * 設計參考：docs/dev-guidelines/java-microservices-development-guidelines.md §6 helper class 慣例、docs/dev-guidelines/backend-service-responsibility-boundaries.md §五 cascade 同事務原則。
- */
 public final class ProductAggregateRules {
-
     private ProductAggregateRules() {}
 
-    /**
-     * stock_qty 聚合：所有 SKU stock_qty 加總（02 §5.13a）。
-     *
-     * @param skus 全部 SKU 列表（含新增 / 更新後的最終集合）
-     * @return 加總後庫存；空集合 → 0
-     */
     public static long aggregateStock(List<ProductSkuEntity> skus) {
         if (skus == null || skus.isEmpty()) {
             return 0L;
@@ -39,20 +24,6 @@ public final class ProductAggregateRules {
         return total;
     }
 
-    /**
-     * shipping_methods 聯集（02 §5.13a）。
-     *
-     * 規則：
-     * <ul>
-     *   <li>去重維度：(type, temperature)</li>
-     *   <li>free_threshold 衝突：取 MIN（最寬鬆，行銷友善）；空字串 / "0" 視為「無門檻」，不參與比較</li>
-     *   <li>fee_payer 衝突：取 sku.id ASC 第一筆（穩定序）</li>
-     *   <li>輸出排序：(type ASC, temperature ASC)</li>
-     * </ul>
-     *
-     * @param skus 全部 SKU 列表
-     * @return 聯集後運送方式；空集合 → empty list
-     */
     public static List<ShippingMethodItem> mergeShippingMethods(List<ProductSkuEntity> skus) {
         if (skus == null || skus.isEmpty()) {
             return new ArrayList<>();

@@ -33,15 +33,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Plan C Phase 3：{@link SellerCancelService#cancelShipment} 的 account_id vs
- * store_id 判別測試 — 這支比對的是 order-service 回傳的 store_id（非本地
- * entity），呼叫端（gRPC handler）過去傳入未解析的登入 account_id 時必須被拒絕。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class SellerCancelServiceTest {
-
     @Mock private SellerCancelRequestMapper cancelMapper;
     @Mock private RefundTaskMapper refundTaskMapper;
     @Mock private OrderGrpcClient orderGrpcClient;
@@ -52,7 +46,6 @@ class SellerCancelServiceTest {
     @InjectMocks private SellerCancelService service;
 
     private static final long ORDER_STORE_ID = 7001L;
-    /** 刻意與 ORDER_STORE_ID / 退款金額 680 都不同，讓參數錯位一定會 fail */
     private static final long ORDER_BUYER_ID = 4201L;
 
     private OrderAfterSalesView.Builder orderViewBuilder() {
@@ -61,13 +54,6 @@ class SellerCancelServiceTest {
                 .setStatus(OrderStatus.PAID.value());
     }
 
-    /**
-     * cancelShipment 走到建立 cancel/refund task 時會呼叫 {@code TsidUtil.generate()}，
-     * 未初始化會拋 IllegalStateException。TsidUtil 是 JVM 靜態單例、重複 init 會拋，
-     * 而 surefire 預設 reuseForks 讓整個 module 的測試共用同一個 JVM——所以吞掉
-     * 「已初始化」例外。
-     * node-id-base 700 對齊 application.yml。
-     */
     @BeforeAll
     static void initTsid() {
         try {
@@ -108,7 +94,6 @@ class SellerCancelServiceTest {
         verify(cancelMapper).selectCount(any());
     }
 
-    /** 已付款取消：建一筆 PENDING 退款任務交給 RefundTaskWorker，不在取消流程內直接呼叫 payment。 */
     @Test
     @DisplayName("已付款取消 → 建 PENDING 退款任務並標 REFUND_PROCESSING，不直接呼叫 payment")
     void cancelShipment_paid_insertsPendingRefundTask() {

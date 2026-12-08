@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 付款 webhook 的服務商分類，回答「這筆 webhook 來自哪個服務商」。
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/dev-guidelines/java-microservices-development-guidelines.md §6）。
- */
 public enum WebhookProvider implements CodeMeta {
 
     PAYUNI("PAYUNI", "8241", "統一金流", "PayUni（統一金流）所有 webhook");
