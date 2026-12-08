@@ -184,6 +184,9 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	}); err != nil {
 		return 0, err
 	}
+	if _, err := module.SaveShippingFee(ctx, seller.SaveShippingFeeInput{StoreID: created.StoreID, Rule: seller.ShippingFeeRule{FlatFee: 60, HandlingDays: 3}}); err != nil {
+		return 0, err
+	}
 	exposed, err := module.ExposableStores(ctx, []int64{created.StoreID})
 	if err != nil {
 		return 0, err

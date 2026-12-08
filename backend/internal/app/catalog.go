@@ -25,7 +25,7 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 	deps := catalog.Deps{
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
-		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, AssessRepost: lookup.assessRepost,
+		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, AssessRepost: lookup.assessRepost,
 	}
 	if len(storeAccount) > 0 {
 		deps.StoreAccount = storeAccount[0]
@@ -36,6 +36,7 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 type catalogSeller interface {
 	hasActive(context.Context, uuid.UUID) (bool, error)
 	hasOpenReview(context.Context, uuid.UUID) (bool, error)
+	shippingFeeConfigured(context.Context, int64) (bool, error)
 	assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 }
@@ -57,6 +58,13 @@ func (l *sellerMeasureLookup) hasOpenReview(ctx context.Context, productID uuid.
 		return false, errors.New("catalog: seller match review lookup is not bound")
 	}
 	return l.module.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: productID})
+}
+
+func (l *sellerMeasureLookup) shippingFeeConfigured(ctx context.Context, storeID int64) (bool, error) {
+	if l.module == nil {
+		return false, errors.New("catalog: seller shipping fee lookup is not bound")
+	}
+	return l.module.ShippingFeeConfigured(ctx, storeID)
 }
 
 func (l *sellerMeasureLookup) assessRepost(ctx context.Context, in seller.AssessRepostInput) (seller.AssessRepostResult, error) {
@@ -130,6 +138,10 @@ func subscribeCatalogFavorites(bus *events.Bus, module *catalog.Module) {
 		}
 		return nil
 	})
+}
+
+func subscribeCatalogStoreRetired(bus *events.Bus, module *catalog.Module) {
+	events.SubscribeNamed(bus, "catalog.store_retired", module.OnStoreRetired)
 }
 
 func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {

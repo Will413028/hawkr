@@ -42,6 +42,7 @@ type productFixture struct {
 	seq   int64
 	jobs  *recordedJobs
 	open  map[uuid.UUID]bool
+	noFee map[int64]bool
 }
 
 func newProductFixture(t *testing.T) *productFixture {
@@ -58,19 +59,26 @@ func newProductFixture(t *testing.T) *productFixture {
 	f.rn = &recordingNotifier{}
 	f.jobs = &recordedJobs{}
 	f.open = map[uuid.UUID]bool{}
+	f.noFee = map[int64]bool{}
 	f.bus = events.NewBus()
 	f.m = New(f.deps(d, f.media))
 	return f
 }
 
 func (f *productFixture) deps(d *db.DB, m Media) Deps {
-	return Deps{DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview}
+	return Deps{DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured}
 }
 
 func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.open[id], nil
+}
+
+func (f *productFixture) shippingFeeConfigured(_ context.Context, storeID int64) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.noFee[storeID], nil
 }
 
 func (f *productFixture) clock() time.Time {

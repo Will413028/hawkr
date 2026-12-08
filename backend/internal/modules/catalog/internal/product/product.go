@@ -18,11 +18,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -38,6 +41,7 @@ type Deps struct {
 	Events           *events.Bus
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
 	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
+	ShippingFeeSet   func(context.Context, int64) (bool, error)
 	Screen           func(context.Context, uuid.UUID) error
 
 	Restock *restock.Service
@@ -330,6 +334,13 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		}
 		if !slices.ContainsFunc(imgs, func(i store.CatalogProductImage) bool { return i.Kind == kindGallery }) {
 			return model.ErrActiveRequiresGalleryImage
+		}
+		configured, err := s.d.ShippingFeeSet(ctx, storeID)
+		if err != nil {
+			return err
+		}
+		if !configured {
+			return apperr.FailedPrecondition("%s", text.ProductShippingFeeRequired(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)
 		}
 	}
 	if err := q.SetProductStatus(ctx, store.SetProductStatusParams{ID: productID, Status: string(to), Now: s.d.Now()}); err != nil {

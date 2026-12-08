@@ -7,6 +7,10 @@
     "product.match_review_pending": {
       "message": "這件商品正在審核中，審核完成前暫時無法上架",
       "description": "店家對有未結重刊比對待審的商品上架（待審結案前商品不公開）。"
+    },
+    "product.shipping_fee_required": {
+      "message": "商店還沒有設定運費，設定後才能上架商品",
+      "description": "賣家上架商品時，店家尚未設定運費（B3 R6）。"
     }
   }
 }

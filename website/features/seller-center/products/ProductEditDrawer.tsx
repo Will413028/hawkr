@@ -36,6 +36,7 @@ interface Props {
 	onToggleExpanded: () => void;
 
 	onMutated?: () => void;
+	onPublishFailed?: () => void;
 }
 
 export default function ProductEditDrawer({
@@ -44,11 +45,13 @@ export default function ProductEditDrawer({
 	onClose,
 	onToggleExpanded,
 	onMutated,
+	onPublishFailed,
 }: Props) {
 	const form = useProductForm({
 		mode: "edit",
 		productId: productId ?? undefined,
 		onMutated,
+		onPublishFailed,
 	});
 	const [pendingSubmitAction, setPendingSubmitAction] = React.useState<
 		Parameters<typeof form.submit>[0] | null

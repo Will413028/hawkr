@@ -4,6 +4,7 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
 import Button from "@/components/ui/Button";
+import { useMyOnboarding } from "@/lib/hooks/useSellerSelf";
 import ShelfStatusControl from "../components/ShelfStatusControl";
 import { resolveStatusButtons } from "./adapters/productFormAdapter";
 import ProductFormSections, {
@@ -11,6 +12,7 @@ import ProductFormSections, {
 	LockedOverlay,
 } from "./components/ProductFormSections";
 import ProductLoadFailure from "./components/ProductLoadFailure";
+import ShippingFeePrerequisiteNotice from "./components/ShippingFeePrerequisiteNotice";
 import { useProductForm } from "./hooks/useProductForm";
 
 interface Props {
@@ -26,7 +28,12 @@ const WIZARD_STEPS = [
 const LAST_STEP = WIZARD_STEPS.length;
 
 export default function ProductFormPage({ mode, productId }: Props) {
-	const form = useProductForm({ mode, productId });
+	const { onboarding, refetch: refetchOnboarding } = useMyOnboarding();
+	const form = useProductForm({
+		mode,
+		productId,
+		onPublishFailed: () => void refetchOnboarding(),
+	});
 	const [step, setStep] = React.useState(1);
 	const [pendingSubmitAction, setPendingSubmitAction] = React.useState<
 		Parameters<typeof form.submit>[0] | null
@@ -146,6 +153,10 @@ export default function ProductFormPage({ mode, productId }: Props) {
 					左欄填寫商品內容與產地，右欄保留認證與進階設定。必填欄位未填會在儲存時提醒。
 				</p>
 			</header>
+
+			<div className="mb-4 empty:hidden">
+				<ShippingFeePrerequisiteNotice onboarding={onboarding} />
+			</div>
 
 			<ol className="min-[961px]:hidden flex items-center gap-1.5 mb-4 list-none p-0">
 				{WIZARD_STEPS.map((s) => {

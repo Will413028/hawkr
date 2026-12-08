@@ -28,6 +28,8 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"RecomputePriceRange":       "價格區間重算",
 	"SetProductStatus":          "賣家切換自己商品的狀態",
 	"SoftDeleteProduct":         "賣家刪除自己的商品",
+	"LockLiveStoreProductBatch": "店家退場時鎖該店未刪除的商品",
+	"SoftDeleteProducts":        "店家退場時軟刪該店商品",
 	"UpdateProductContent":      "賣家更新自己的商品內容",
 	"AdjustOwnSkuStock":         "賣家調整自己的庫存",
 	"GetOwnLiveSku":             "賣家讀自己的 SKU",

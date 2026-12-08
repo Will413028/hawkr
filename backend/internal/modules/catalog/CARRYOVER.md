@@ -57,4 +57,4 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 | 缺口 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖片 | 退場店家的商品與目前引用圖片要在退場時標記刪除；evidence snapshots 與 SECURE 複本受 preservation 保護（D45） | 現況 catalog 未訂閱 `StoreRetired`，退場商品圖永遠不會 `MarkDeleted` | catalog 在 `StoreRetired` transaction 軟刪商品並對商品目前引用圖片 `MarkDeleted`；不直接清 evidence snapshots 或 SECURE 複本，snapshot cleanup 仍由 preservation holder 決定 | B4-6 仍排入退場商品與 live 圖片清理；B4-5e 的 `AUTHORITY_ORDER` hold 不由 `StoreRetired` 解除，snapshot／SECURE 複本保留到期限或撤銷。 |
+| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖片 | 退場店家的商品與目前引用圖片要標記刪除；evidence snapshots 與 SECURE 複本受 preservation 保護（D45） | 已補（B4-6a） | 事件 transaction 內排工作（transactional outbox），worker 分批處理（social 退場清理同形） | `OnStoreRetired` 在事件 transaction 內排 `catalog.purge_retired_store`（依店家唯一），worker 每批 200 筆鎖商品、軟刪商品與 SKU、清補貨訂閱、對引用圖片 `MarkDeleted`，重跑收斂；不碰 evidence snapshots 與 SECURE 複本。守門：`TestRetiredStoreProductsSoftDeletedAndTheirImagesMarkedDeleted`、`TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers` |

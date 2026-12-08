@@ -132,7 +132,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	products := catalog.New(catalog.Deps{
 		DB: d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
-		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview,
+		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	})
 	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, uuid.NewV7(), catalog.ProductInput{
 		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Price: 100}}, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}},
@@ -209,6 +209,13 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 		}
 		if version != 2 || !announced {
 			t.Errorf("店 %d 的公告列 = (version %d, exposable %v)，want (2, true)", s.StoreID, version, announced)
+		}
+		var fees int
+		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM seller.shipping_fee_settings WHERE store_id = $1`, s.StoreID).Scan(&fees); err != nil {
+			t.Fatal(err)
+		}
+		if fees != 1 {
+			t.Errorf("店 %d 種子後運費設定 %d 列，want 1（R6：上架要求已設定運費）", s.StoreID, fees)
 		}
 		var provider, paymentStatus string
 		var transfers, copied bool

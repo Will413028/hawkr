@@ -202,7 +202,7 @@ func checkDeclarations(table map[string]declaration, svcs []protoreflect.Service
 }
 
 func Check(mounted []protoreflect.ServiceDescriptor) error {
-	return checkDeclarations(rpc.WithoutUnmountedDeferred(declarations, mounted), mounted)
+	return checkDeclarations(declarations, mounted)
 }
 
 func Procedures() []string {

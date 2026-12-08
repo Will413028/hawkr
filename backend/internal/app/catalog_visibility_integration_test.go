@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -910,7 +911,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	}
 	cleanup := catalog.New(catalog.Deps{
 		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
-		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview,
+		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	})
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {
 		t.Fatalf("snapshot 有 active preservation hold 時 cleanup = %d, %v，預期保留", n, err)
@@ -946,4 +947,18 @@ func mediaPhysicalState(t *testing.T, f *visibilityFixture, id uuid.UUID) string
 		t.Fatal(err)
 	}
 	return state
+}
+
+func TestActivationReadsSellerShippingFeeSettings(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM seller.shipping_fee_settings WHERE store_id = $1`, storeID); err != nil {
+		t.Fatal(err)
+	}
+	draft := f.product(storeID, accountID, catalog.StatusDraft, 5)
+	if _, err := f.catalog.SetProductStatus(ctx, storeID, draft.ID, draft.Version, catalog.StatusActive, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("店家沒有運費設定時上架 err = %v，預期 failed_precondition", err)
+	}
 }
