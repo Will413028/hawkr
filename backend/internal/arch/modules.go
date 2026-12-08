@@ -220,7 +220,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"views":      {"model", "store"},
 		"block":      {"model", "store"},
 		"shipfee":    {"model", "store", "stint", "text"},
-		"devseed":    {"agreement", "kyc", "model", "stint", "store"},
+		"devseed":    {"agreement", "exposure", "kyc", "model", "stint", "store"},
 		"stint":      {"model", "store"},
 		"model":      {"text"}, "store": {}, "text": {},
 	}},
