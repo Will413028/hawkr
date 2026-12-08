@@ -66,6 +66,22 @@ describe("public search BFF", () => {
 		);
 	});
 
+	it("caps the keyword at the contract's 100 runes instead of failing the search", async () => {
+		mocks.search.mockResolvedValue({
+			items: [],
+			nextPageToken: "",
+			total: 0,
+			totalIsLowerBound: false,
+		});
+		mocks.suggest.mockResolvedValue([]);
+		const long = "芒".repeat(120);
+		const query = `q=${encodeURIComponent(long)}`;
+		expect((await getProducts(request("products", query))).status).toBe(200);
+		expect((await getSuggestions(request("suggest", query))).status).toBe(200);
+		expect(mocks.search.mock.calls[0][0].query).toBe("芒".repeat(100));
+		expect(mocks.suggest.mock.calls[0][0]).toBe("芒".repeat(100));
+	});
+
 	it("falls back to the default locale for an unsupported locale", async () => {
 		mocks.suggest.mockResolvedValue([]);
 		await getSuggestions(request("suggest", "q=芒果&locale=fr"));

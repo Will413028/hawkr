@@ -427,7 +427,7 @@ async function readPopularHashtags(limit: number, locale: AppLocale) {
 		"popular-hashtags",
 		() => trendingHashtags(limit, { locale, signal: upstreamSignal() }),
 		{
-			key: ["popular-hashtags", String(limit)],
+			key: ["popular-hashtags", String(limit), locale],
 			endpoint: "CatalogPublicService/SuggestTrendingHashtags",
 		},
 	);

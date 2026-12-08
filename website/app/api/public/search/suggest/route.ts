@@ -1,13 +1,16 @@
 import { suggestProductNames } from "@/lib/catalog/public";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import { requestLocale } from "@/lib/intl/request-locale";
-import type { SearchSuggestBffResponse } from "@/lib/search/bff";
+import {
+	clampSearchQuery,
+	type SearchSuggestBffResponse,
+} from "@/lib/search/bff";
 
 const MAX_SUGGESTIONS = 10;
 
 export async function GET(request: Request) {
 	const params = new URL(request.url).searchParams;
-	const q = params.get("q")?.trim() ?? "";
+	const q = clampSearchQuery(params.get("q") ?? "");
 	if (!q) {
 		return Response.json({
 			suggestions: [],

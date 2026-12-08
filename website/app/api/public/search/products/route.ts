@@ -1,7 +1,10 @@
 import { listProducts, searchProducts } from "@/lib/catalog/public";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import { requestLocale } from "@/lib/intl/request-locale";
-import type { SearchProductsBffResponse } from "@/lib/search/bff";
+import {
+	clampSearchQuery,
+	type SearchProductsBffResponse,
+} from "@/lib/search/bff";
 
 const RELATED_CAP = 8;
 const DEFAULT_PAGE_SIZE = 6;
@@ -16,7 +19,7 @@ function pageSizeOf(raw: string | null): number {
 
 export async function GET(request: Request) {
 	const params = new URL(request.url).searchParams;
-	const q = params.get("q")?.trim() ?? "";
+	const q = clampSearchQuery(params.get("q") ?? "");
 	if (!q) {
 		return Response.json({
 			items: [],

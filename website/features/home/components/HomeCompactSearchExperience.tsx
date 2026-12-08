@@ -12,6 +12,7 @@ import {
 import AssistantEntryLink from "@/features/procurement-assistant/AssistantEntryLink";
 import { HAWKR_AGENT_ENABLED } from "@/features/procurement-assistant/availability";
 import { type ProductCard, trendingHashtags } from "@/lib/catalog/public";
+import { activeLocale } from "@/lib/intl/active-locale";
 import { formatPriceRange } from "@/lib/products/pricing";
 import { queryKeys } from "@/lib/query/keys";
 import { storeLocation } from "@/lib/seller/store-location";
@@ -78,6 +79,7 @@ export default function HomeCompactSearchExperience({
 	const popularHashtagsQuery = useQuery({
 		queryKey: queryKeys.productHashtags.popular({
 			limit: POPULAR_HASHTAG_LIMIT,
+			locale: activeLocale(),
 		}),
 		queryFn: () => trendingHashtags(POPULAR_HASHTAG_LIMIT),
 		enabled: open,

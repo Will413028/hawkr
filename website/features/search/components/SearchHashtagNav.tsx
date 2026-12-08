@@ -7,11 +7,13 @@ import {
 	suggestHashtags,
 	trendingHashtags,
 } from "@/lib/catalog/public";
+import { activeLocale } from "@/lib/intl/active-locale";
+import { clampSearchQuery } from "@/lib/search/bff";
 
 const MAX_HASHTAGS = 10;
 
 export function searchHashtags(query: string): Promise<HashtagStat[]> {
-	const keyword = query.trim().replace(/^#+/, "");
+	const keyword = clampSearchQuery(query.trim().replace(/^#+/, ""));
 	return keyword
 		? suggestHashtags(keyword, { contains: true, maxResults: MAX_HASHTAGS })
 		: trendingHashtags(MAX_HASHTAGS);
@@ -19,7 +21,7 @@ export function searchHashtags(query: string): Promise<HashtagStat[]> {
 
 export default function SearchHashtagNav({ query }: { query: string }) {
 	const { data } = useQuery<HashtagStat[]>({
-		queryKey: ["search", "hashtags", query],
+		queryKey: ["search", "hashtags", query, activeLocale()],
 		queryFn: () => searchHashtags(query).catch(() => [] as HashtagStat[]),
 		staleTime: 60_000,
 		gcTime: 5 * 60 * 1000,

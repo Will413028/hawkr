@@ -16,10 +16,15 @@ export const homeSearchQueryKeys = {
 			"search",
 			"home-popover",
 			"related-products",
-			{ query, pageSize: 6 },
+			{ query, pageSize: 6, locale: activeLocale() },
 		] as const,
 	suggestions: (query: string) =>
-		["search", "home-popover", "suggestions", { query }] as const,
+		[
+			"search",
+			"home-popover",
+			"suggestions",
+			{ query, locale: activeLocale() },
+		] as const,
 };
 
 function debounceRequest(ms: number, signal: AbortSignal): Promise<void> {

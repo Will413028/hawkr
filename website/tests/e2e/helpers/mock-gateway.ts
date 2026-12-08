@@ -64,6 +64,12 @@ export function couponMethod(method: string): RegExp {
 	);
 }
 
+export function catalogPublicMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.CatalogPublicService/${method}(?:\\?|$)`,
+	);
+}
+
 export function socialMethod(
 	service: "SocialPublicService" | "SocialAppService",
 	method: string,

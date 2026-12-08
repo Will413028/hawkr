@@ -12,7 +12,9 @@ import {
 	ProductSort,
 	searchProducts,
 } from "@/lib/catalog/public";
+import { activeLocale } from "@/lib/intl/active-locale";
 import { productCardToItem } from "@/lib/market/productItem";
+import { clampSearchQuery } from "@/lib/search/bff";
 
 const sortOptions: Array<{ value: string; label: string }> = [
 	{ value: "推薦", label: "推薦" },
@@ -56,10 +58,14 @@ export default function SearchResultsClient({
 }) {
 	const { data, isPending, isError, isFetching, isPlaceholderData, refetch } =
 		useQuery<ProductSearchPage>({
-			queryKey: ["search", "products", query, sort],
+			queryKey: ["search", "products", query, sort, activeLocale()],
 			queryFn: ({ signal }) =>
 				searchProducts(
-					{ query, sort: searchSortOf(sort), pageSize: PAGE_SIZE },
+					{
+						query: clampSearchQuery(query),
+						sort: searchSortOf(sort),
+						pageSize: PAGE_SIZE,
+					},
 					{ signal },
 				),
 			placeholderData: (previous, previousQuery) =>
