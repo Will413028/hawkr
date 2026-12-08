@@ -93,8 +93,6 @@ var clearChildrenSQL = []string{
 
 const insertShippingFeeSQL = `INSERT INTO seller.shipping_fee_settings (store_id, flat_fee, free_shipping_threshold, handling_days, created_at, updated_at) VALUES ($1, 60, 1000, 3, $2, $2)`
 
-const insertExposureSQL = `INSERT INTO seller.store_exposures (store_id) VALUES ($1) ON CONFLICT (store_id) DO NOTHING`
-
 const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.logo_key, s.logo_asset_id,
     s.prize, s.website_url, s.onboarding_completed)::text`
 
@@ -464,9 +462,6 @@ func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now t
 	}
 	if tag.RowsAffected() == 0 {
 		return errors.New("店家列不在 fixture 的生命週期狀態（ACTIVE、沒有關閉紀錄），種子不還原它")
-	}
-	if _, err := conn.Exec(ctx, insertExposureSQL, st.StoreID); err != nil {
-		return err
 	}
 	if _, err := conn.Exec(ctx, insertShippingFeeSQL, st.StoreID, now); err != nil {
 		return err

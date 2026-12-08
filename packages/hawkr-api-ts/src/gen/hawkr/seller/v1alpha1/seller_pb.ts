@@ -3009,9 +3009,8 @@ export type PublicStore = Message<"hawkr.seller.v1alpha1.PublicStore"> & {
   coverImage?: Image | undefined;
 
   /**
-   * 這家店的公開資料最後更新的時間，給 sitemap 的 lastmod：取店家資料的最後修改時間、第一次可公開曝光的時間與最後一次可曝光狀態翻轉
-   * 的時間中最晚的一個，所以不會早於上架日，停權結束後重新曝光也會前進，
-   * 全量重新公告重發同一個狀態則不會。店家的非公開欄位（例如聯絡資料）改變也會讓它前進，因此偶爾比公開內容的實際變更晚。
+   * 這家店的公開內容最後一次改變的時間，給 sitemap 的 lastmod：店名、介紹、鄉鎮市區、得獎、官網、logo 或封面的值真的改變時前進，
+   * 從沒改過時是開店時間。停權、恢復曝光、非公開欄位（例如聯絡資料）與內容沒變的儲存都不會讓它前進。
    *
    * @generated from field: google.protobuf.Timestamp update_time = 10;
    */

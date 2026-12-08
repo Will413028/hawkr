@@ -66,3 +66,9 @@ Java 判斷店家狀態只有一個布林 `can_accept_orders`（舊 seller-servi
 ## 修訂：B7 coupon 對停權與等待刪除的處理（2026-12-05，Will）
 
 決策 2 的「coupon 停用優惠券照舊」與待辦的「未確認：等待刪除的店是否也要停用優惠券」由 B7 取代：coupon 不改寫活動資料，也不訂閱停權事件；資格判定時經 seller 查店家此刻是否停權或等待刪除，期間擋賣家發行活動的領券與鎖券，解除或取消刪除後自動恢復（ADR `2026-12-05-coupon-b7-execution-decisions.md`，B7 計畫 D8 修訂與 D18）。理由：等待刪除的店結帳已被擋，買家領到的券用不了，和停權是同一種「此刻不能營業」。
+
+## 修訂：刪除可曝光公告管線（2026-12-09，B4-6d，計畫 `backend/docs/plans/2026-11-24-b4-catalog.md`）
+
+**脈絡**：決策 1 的公告（`store_exposures`、`StoreExposureChanged`、`seller.reconcile_exposure`、`make reannounce-exposures`）只為行程外的 Java product 存在（seller 沿用盤點 A′(i)）；商品搬進單體後，行程內的消費者直接讀 `seller.pub_exposable_stores(at)`。
+
+**決策**：刪除公告表、事件、對帳 job、全量重新公告與 legacy relay 的 `seller.exposure.changed`；`ListPublicStores` 以 `pub_exposable_stores(at)` 做 keyset；`ExposableStoreIDsByCounty` 讀同一個函式；`first_exposed_at` 依 ADR `2026-10-03-public-store-identity-and-visibility.md` 2026-12-01 的修訂，在寫入路徑記錄（`exposure.StampFirstExposed`），由 `seller.stamp_first_exposed` job 補記時間造成的轉換。公開更新時間見 ADR `2026-12-09-public-store-update-time.md`。原決策段保留歷史。

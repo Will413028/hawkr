@@ -47,7 +47,7 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 		if endsAt.After(at) {
 			at = endsAt.UTC()
 		}
-		return Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, locked.AccountID, at)
+		return Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, at)
 	})
 }
 
@@ -78,7 +78,7 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 		}
 		for _, id := range ids {
 			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-				return Recompute(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Events, s.d.Jobs, s.d.Exposure, id, s.d.Now().UTC())
+				return Recompute(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Events, s.d.Jobs, id, s.d.Now().UTC())
 			})
 			if err != nil {
 				return scanned, err

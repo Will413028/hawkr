@@ -296,7 +296,7 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 	if f.storeRow(t, s.StoreID).Status != Closed {
 		t.Fatal("應該已關店")
 	}
-	if exposable, _ := f.announced(t, s.StoreID); exposable {
+	if len(f.exposed(t, s.StoreID)) != 0 {
 		t.Fatal("關店之後不可曝光")
 	}
 	kycBefore := f.row(t, "kyc_applications", "store_id", s.StoreID)
@@ -310,7 +310,7 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 	if kycAfter := f.row(t, "kyc_applications", "store_id", s.StoreID); kycAfter["product_type"] != kycBefore["product_type"] || kycAfter["product_type"] == nil {
 		t.Fatal("KYC 欄位仍在")
 	}
-	if exposable, _ := f.announced(t, s.StoreID); !exposable {
+	if len(f.exposed(t, s.StoreID)) != 1 {
 		t.Fatal("可曝光恢復（沒有其他停權）")
 	}
 	if len(reopened.all()) != 1 || len(retired.all()) != 0 || f.storeClosures(t, s.StoreID) != 1 {

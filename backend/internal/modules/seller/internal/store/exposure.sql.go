@@ -10,33 +10,6 @@ import (
 	"time"
 )
 
-const announceStoreExposure = `-- name: AnnounceStoreExposure :one
-UPDATE seller.store_exposures
-SET exposable = $1::boolean,
-    version = version + 1,
-    exposable_changed_at = CASE WHEN exposable_changed_at IS NULL OR exposable <> $1::boolean THEN $2 ELSE exposable_changed_at END
-WHERE store_id = $3
-RETURNING store_id, exposable, version, exposable_changed_at
-`
-
-type AnnounceStoreExposureParams struct {
-	Exposable bool
-	Now       *time.Time
-	StoreID   int64
-}
-
-func (q *Queries) AnnounceStoreExposure(ctx context.Context, arg AnnounceStoreExposureParams) (SellerStoreExposure, error) {
-	row := q.db.QueryRow(ctx, announceStoreExposure, arg.Exposable, arg.Now, arg.StoreID)
-	var i SellerStoreExposure
-	err := row.Scan(
-		&i.StoreID,
-		&i.Exposable,
-		&i.Version,
-		&i.ExposableChangedAt,
-	)
-	return i, err
-}
-
 const exposableStoreIDs = `-- name: ExposableStoreIDs :many
 SELECT s.store_id
 FROM seller.stores s
@@ -72,19 +45,24 @@ func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsPa
 
 const exposableStoresByCounty = `-- name: ExposableStoresByCounty :many
 SELECT s.store_id, left(s.town_code, 5)::text AS county_code
-FROM seller.store_exposures e
+FROM seller.pub_exposable_stores($1::timestamptz) e
 JOIN seller.stores s ON s.store_id = e.store_id
-WHERE e.exposable AND left(s.town_code, 5) = ANY($1::text[])
+WHERE left(s.town_code, 5) = ANY($2::text[])
 ORDER BY s.store_id
 `
+
+type ExposableStoresByCountyParams struct {
+	At          time.Time
+	CountyCodes []string
+}
 
 type ExposableStoresByCountyRow struct {
 	StoreID    int64
 	CountyCode string
 }
 
-func (q *Queries) ExposableStoresByCounty(ctx context.Context, countyCodes []string) ([]ExposableStoresByCountyRow, error) {
-	rows, err := q.db.Query(ctx, exposableStoresByCounty, countyCodes)
+func (q *Queries) ExposableStoresByCounty(ctx context.Context, arg ExposableStoresByCountyParams) ([]ExposableStoresByCountyRow, error) {
+	rows, err := q.db.Query(ctx, exposableStoresByCounty, arg.At, arg.CountyCodes)
 	if err != nil {
 		return nil, err
 	}
@@ -103,130 +81,21 @@ func (q *Queries) ExposableStoresByCounty(ctx context.Context, countyCodes []str
 	return items, nil
 }
 
-const exposureReconcileCandidates = `-- name: ExposureReconcileCandidates :many
-SELECT s.store_id
-FROM seller.stores s
-LEFT JOIN seller.store_exposures e ON e.store_id = s.store_id
-WHERE (s.status <> 'CLOSED' OR COALESCE(e.exposable, false))
-  AND s.store_id > $1::bigint
-ORDER BY s.store_id
-LIMIT $2::int
-`
-
-type ExposureReconcileCandidatesParams struct {
-	AfterStoreID int64
-	BatchSize    int32
-}
-
-func (q *Queries) ExposureReconcileCandidates(ctx context.Context, arg ExposureReconcileCandidatesParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, exposureReconcileCandidates, arg.AfterStoreID, arg.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var store_id int64
-		if err := rows.Scan(&store_id); err != nil {
-			return nil, err
-		}
-		items = append(items, store_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const exposureStoreIDs = `-- name: ExposureStoreIDs :many
-SELECT store_id
-FROM seller.store_exposures
-WHERE store_id > $1::bigint
-ORDER BY store_id
-LIMIT $2::int
-`
-
-type ExposureStoreIDsParams struct {
-	AfterStoreID int64
-	BatchSize    int32
-}
-
-func (q *Queries) ExposureStoreIDs(ctx context.Context, arg ExposureStoreIDsParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, exposureStoreIDs, arg.AfterStoreID, arg.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var store_id int64
-		if err := rows.Scan(&store_id); err != nil {
-			return nil, err
-		}
-		items = append(items, store_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const insertStoreExposure = `-- name: InsertStoreExposure :exec
-INSERT INTO seller.store_exposures (store_id)
-VALUES ($1)
-`
-
-func (q *Queries) InsertStoreExposure(ctx context.Context, storeID int64) error {
-	_, err := q.db.Exec(ctx, insertStoreExposure, storeID)
-	return err
-}
-
-const lockStoreExposures = `-- name: LockStoreExposures :many
-SELECT store_id, exposable, version, exposable_changed_at
-FROM seller.store_exposures
-WHERE store_id = ANY($1::bigint[])
-ORDER BY store_id
-FOR UPDATE
-`
-
-func (q *Queries) LockStoreExposures(ctx context.Context, storeIds []int64) ([]SellerStoreExposure, error) {
-	rows, err := q.db.Query(ctx, lockStoreExposures, storeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SellerStoreExposure{}
-	for rows.Next() {
-		var i SellerStoreExposure
-		if err := rows.Scan(
-			&i.StoreID,
-			&i.Exposable,
-			&i.Version,
-			&i.ExposableChangedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const stampFirstExposed = `-- name: StampFirstExposed :execrows
-UPDATE seller.stores
-SET first_exposed_at = $1
-WHERE store_id = ANY($2::bigint[]) AND first_exposed_at IS NULL
+UPDATE seller.stores s
+SET first_exposed_at = $1::timestamptz
+FROM seller.pub_exposable_stores($1::timestamptz) e
+WHERE s.store_id = e.store_id AND s.first_exposed_at IS NULL
+  AND ($2::bigint[] IS NULL OR s.store_id = ANY($2::bigint[]))
 `
 
 type StampFirstExposedParams struct {
-	Now      *time.Time
+	At       time.Time
 	StoreIds []int64
 }
 
 func (q *Queries) StampFirstExposed(ctx context.Context, arg StampFirstExposedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, stampFirstExposed, arg.Now, arg.StoreIds)
+	result, err := q.db.Exec(ctx, stampFirstExposed, arg.At, arg.StoreIds)
 	if err != nil {
 		return 0, err
 	}

@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -227,10 +226,6 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 			return int64(now.Year()%100)*100_000_000 + f.nextCode, nil
 		},
 	})
-}
-
-func (f *fixture) exposures() *exposure.Service {
-	return exposure.New(exposure.Deps{Events: f.bus})
 }
 
 func must(t *testing.T, err error) {

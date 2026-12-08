@@ -12,7 +12,7 @@ import (
 )
 
 func TestEverySellerTableHasASeedDecision(t *testing.T) {
-	kept := []string{"stores", "store_closures", "store_exposures", "prospects", "prospect_contacts", "prospect_distinct_pairs", "prospect_categories"}
+	kept := []string{"stores", "store_closures", "prospects", "prospect_contacts", "prospect_distinct_pairs", "prospect_categories"}
 	schema, err := os.ReadFile("../../db/schema.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -44,9 +44,6 @@ func TestEverySellerTableHasASeedDecision(t *testing.T) {
 		if !slices.Contains(tables, name) {
 			t.Errorf("clearChildrenSQL 清的 seller.%s 不在 schema.sql", name)
 		}
-	}
-	if strings.Contains(strings.Join(clearChildrenSQL, "\n"), "store_exposures") {
-		t.Error("公告列不能刪：version 只增不減")
 	}
 }
 

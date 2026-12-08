@@ -104,28 +104,6 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 	}
 }
 
-func TestExposureChangedIsTheBaseEventPlusTheAnnouncement(t *testing.T) {
-	want := oldFields(t, mqEvents, "BaseEvent")
-	want["store_id"] = wireField{typ: "int64"}
-	want["exposable"] = wireField{typ: "bool"}
-	want["exposure_version"] = wireField{typ: "int64"}
-	delete(want, "correlation_id")
-	delete(want, "metadata")
-	got := newFields(reflect.TypeOf(sellerExposureChanged{}))
-	for k, v := range got {
-		if v.tag != "" {
-			t.Errorf("%s: unexpected tag option %q", k, v.tag)
-		}
-	}
-	for k, v := range want {
-		v.tag = ""
-		want[k] = v
-	}
-	if !reflect.DeepEqual(want, got) {
-		t.Errorf("exposure.changed fields\n want %v\n got  %v", want, got)
-	}
-}
-
 func TestLegacyBaseEventOmitsTheKeysTheRelayDoesNotCarry(t *testing.T) {
 	old := oldFields(t, mqEvents, "BaseEvent")
 	mine := newFields(reflect.TypeOf(baseEvent{}))

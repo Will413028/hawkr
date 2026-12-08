@@ -1,4 +1,4 @@
-h1:USi7A/UN3bYFw3o3vWaQwPVT2uf4Yiab9t5j/0T3k+M=
+h1:cQH0kfe5LeYdERvNr6TaHjyvfN7b2ozvW8d9cpSOR0g=
 20261001160141_seller_core.sql h1:CwkU3/EUO63Cv9CPEkza/hwcQmiXl5eJ4Wh3XdVU2HU=
 20261002120004_seller_governance.sql h1:GIKp6kEwNICuLToHkdK1b9yofWozN64VZGxEc4M1NWc=
 20261002133159_seller_kyc.sql h1:w5yEs4F6A5t+cOPHmL3azLI6lrdG8YCZXttjI3B+d/0=
@@ -92,3 +92,5 @@ h1:USi7A/UN3bYFw3o3vWaQwPVT2uf4Yiab9t5j/0T3k+M=
 20261207000001_b4_5g1c_3_review_content_match_objects.sql h1:xhtZQmMNr9bJQAQ4ENhtFfkvUSf3tJ9vkSTcImSlBmo=
 20261207120000_b4_5g1c_4a_schema.sql h1:qS9cvq6O19DjW1xZUG1two/gtx1Yzsf22Zzs3iubiRA=
 20261207120001_b4_5g1c_4a_objects.sql h1:waafUlCxWVeQzBkwrvMfbP+A89cEItEvWDPrG72I9Ik=
+20261208154220_seller_drop_store_exposures.sql h1:dRVBqdxpe/sVcb2dQfpDQQ25WzFw96q3THFSyFg6AMI=
+20261208155210_seller_store_public_updated_at.sql h1:fXAyCz+Yv2I0ITzevUYoR8v+5MmzNoHxfQISkhW/aLg=

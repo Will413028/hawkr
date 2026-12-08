@@ -36,8 +36,6 @@ type Deps struct {
 	Jobs   jobs.ReportingEnqueuer
 	Media  model.Media
 
-	Exposure *exposure.Service
-
 	Payment  Payment
 	Identity Identity
 	MAC      *seal.MAC
@@ -176,7 +174,7 @@ func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.
 			return err
 		}
 		if current != nil && current.Status != row.Status {
-			if err := s.d.Exposure.Announce(ctx, q, now, locked.StoreID); err != nil {
+			if err := exposure.StampFirstExposed(ctx, q, now, locked.StoreID); err != nil {
 				return err
 			}
 			if err := stint.Invalidate(ctx, s.d.Jobs, locked); err != nil {
@@ -382,7 +380,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
+		if err := exposure.StampFirstExposed(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		out, err = s.sellerView(ctx, q, updated, locked.AccountID)
@@ -435,7 +433,7 @@ func (s *Service) Cancel(ctx context.Context, in model.CancelKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
+		if err := exposure.StampFirstExposed(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		out, err = s.sellerView(ctx, q, updated, locked.AccountID)

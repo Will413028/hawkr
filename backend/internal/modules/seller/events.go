@@ -24,8 +24,6 @@ type StoreSuspended = model.StoreSuspended
 
 type StoreUnsuspended = model.StoreUnsuspended
 
-type StoreExposureChanged = model.StoreExposureChanged
-
 type StorePendingDeletion = model.StorePendingDeletion
 
 type StoreClosed = model.StoreClosed

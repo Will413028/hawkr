@@ -501,7 +501,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		}
 	}
 	for _, accountID := range plan.accounts {
-		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, accountID, now); err != nil {
+		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, accountID, now); err != nil {
 			return revoked, err
 		}
 	}

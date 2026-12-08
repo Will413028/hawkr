@@ -76,7 +76,7 @@ func (s *Service) effect(ctx context.Context, measureID uuid.UUID) (int64, error
 		if current, ok := currentOf(stores); ok && current.Status == string(model.PendingDeletion) {
 			return nil
 		}
-		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, m.AccountID, at); err != nil {
+		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, m.AccountID, at); err != nil {
 			return err
 		}
 		if current, ok := currentOf(stores); ok && current.Status == string(model.Active) {
